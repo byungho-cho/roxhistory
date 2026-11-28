@@ -1875,8 +1875,11 @@ func finish_battle_transition() -> void:
 			battle_han_view.queue_free()
 			battle_han_view = null
 		if is_instance_valid(battle_han_view) and deer is NativeBoar and deer.native_species == "forest":
-			_install_first_hunt_visual_scale(han.display, FIRST_HUNT_HAN_VISUAL_SCALE)
-			_install_first_hunt_visual_scale(deer.display, FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE)
+			# The Windows frame already uses this zoom. Match its projected
+			# reference size on the live camera without changing camera or contact.
+			var frame_ratio := 1.0 if pc_hunt_frame_locked else PREP_PC_FRAME_ZOOM
+			_install_first_hunt_visual_scale(han.display, FIRST_HUNT_HAN_VISUAL_SCALE * frame_ratio)
+			_install_first_hunt_visual_scale(deer.display, FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE * frame_ratio)
 			first_hunt_skill_frames = HanSkillImpact.load_skill()
 			first_hunt_blade = HanBladeAfterglow.new()
 			first_hunt_blade.projection = _project_first_hunt_blade
@@ -2551,7 +2554,8 @@ func _project_first_hunt_blade(point: Vector3) -> Vector2:
 	var display: Sprite2D = han.display
 	var origin: Vector2 = display.material.get_shader_parameter("foot_origin")
 	var at: Vector2 = han.camera.unproject_position(point)
-	return battlefield.get_global_transform().affine_inverse() * display.to_global(origin + (at - origin) * FIRST_HUNT_HAN_VISUAL_SCALE)
+	var scale_factor: float = display.material.get_shader_parameter("visual_scale")
+	return battlefield.get_global_transform().affine_inverse() * display.to_global(origin + (at - origin) * scale_factor)
 
 func _sample_first_hunt_blade(at: float, skill: bool) -> void:
 	if not is_instance_valid(first_hunt_blade):
