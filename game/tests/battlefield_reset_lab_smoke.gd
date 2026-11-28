@@ -294,7 +294,8 @@ func _gahui_has_size(screen, multiplier: float) -> bool:
 	var body_mesh := model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var height: float = body_mesh.mesh.get_aabb().size.y * model.scale.y
 	var deer_scale: float = screen.b.preview.pivot.scale.y if screen.test_ally == "gahui" else screen.flower_driver._calibration.basis.get_scale().y
-	return is_equal_approx(height / screen.Gahui.DISPLAY_HEIGHT, multiplier) and is_equal_approx(deer_scale, screen.FOREST_DEER_VISIBLE_SCALE if screen.test_ally == "gahui" else 1.8)
+	var expected_deer_scale: float = screen.FOREST_DEER_VISIBLE_SCALE if screen.test_ally == "gahui" else screen.FLOWER_DEER_LAB_SCALE * screen.character_preview_scale()
+	return is_equal_approx(height / screen.Gahui.DISPLAY_HEIGHT, multiplier) and is_equal_approx(deer_scale, expected_deer_scale)
 
 func _check_effect_toggle(view) -> void:
 	var button: Button = _button(view, "MotionEffects")

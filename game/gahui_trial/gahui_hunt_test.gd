@@ -3,6 +3,7 @@ const Gahui = preload("res://gahui_trial/gahui_rig.gd")
 const GahuiVfx = preload("res://gahui_trial/gahui_vfx.gd")
 const GAHUI_LAB_SCALE := 1.5
 const DEER_LAB_SCALE := 1.2
+const FLOWER_DEER_LAB_SCALE := .78
 const DEER_IDS := ["idle","walk","run","attack","skill","hit","heavy_hit"]
 const DEER_LABELS := ["대기","걷기","달리기","평타","3SP 들이받기","일반 피격","큰 피격"]
 const STAG_ALL := ["idle","walk","run","attack","skill","hit","heavy_hit"]
@@ -143,7 +144,7 @@ func _install_gahui():
  b.play("idle")
  shared_world.bodies[1].position = DEER_ORIGIN
  b.preview.pivot.rotation.y = -1.4
- b.preview.pivot.scale *= DEER_LAB_SCALE * character_preview_scale()
+ b.preview.pivot.scale *= FLOWER_DEER_LAB_SCALE * character_preview_scale()
 
  gahui = Gahui.new()
  shared_world.scene.add_child(gahui)
@@ -424,7 +425,8 @@ func _draw_drill_deer_fx()->void:
    _draw_deer_impact({"center":drill_deer_contact,"basic":basic,"axis":caster.direction_to(toward),"floor_point":drill_deer_floor},p,drill_deer_fx)
 
 func _draw_vfx(t:float) -> void:
- var deer_chest := shared_world.bodies[1].global_position + Vector3.UP * (.95 * DEER_LAB_SCALE * character_preview_scale())
+ var target_scale := DEER_LAB_SCALE if subject==2 else FLOWER_DEER_LAB_SCALE
+ var deer_chest := shared_world.bodies[1].global_position + Vector3.UP * (.95 * target_scale * character_preview_scale())
  vfx.draw(selected_index,t,gahui,shared_world.camera,deer_chest)
 
 func _fail_trial(code:int) -> void:
