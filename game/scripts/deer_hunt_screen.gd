@@ -196,7 +196,7 @@ const DEER_SLOT := Vector2(598,245)
 const HanCombatIdleVisual = preload("res://scripts/hunt_han_strong_hit_visual.gd")
 const FirstHuntVisualScale := preload("res://shaders/hunt_actor_visual_scale.gdshader")
 # Match 100 output pixels in the 1280x720 reference view after the approach.
-const FIRST_HUNT_HAN_VISUAL_SCALE := 1.866
+const FIRST_HUNT_HAN_VISUAL_SCALE := 1.662
 const FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE := 1.329
 const FIRST_HUNT_HAN_STANDOFF := 51.0
 const FIRST_HUNT_BODY_CLEARANCE := 36.0
@@ -1867,6 +1867,7 @@ func finish_battle_transition() -> void:
 		var han: HybridCharacter = hunters[0]
 		battle_han_view = HanModel.new()
 		battle_han_view.duel_binding = true
+		battle_han_view.tune_duel_attacks = deer is NativeBoar and deer.native_species == "forest"
 		han.add_child(battle_han_view)
 		if battle_han_view.bind_duel(han.pivot, null, han.camera):
 			solo_deploy_seconds = maxf(solo_deploy_seconds, HanModel.ENTRY_SECONDS)
@@ -1876,6 +1877,11 @@ func finish_battle_transition() -> void:
 		if is_instance_valid(battle_han_view) and deer is NativeBoar and deer.native_species == "forest":
 			_install_first_hunt_visual_scale(han.display, FIRST_HUNT_HAN_VISUAL_SCALE)
 			_install_first_hunt_visual_scale(deer.display, FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE)
+			first_hunt_skill_frames = HanSkillImpact.load_skill()
+			first_hunt_blade = HanBladeAfterglow.new()
+			first_hunt_blade.projection = _project_first_hunt_blade
+			battlefield.add_child(first_hunt_blade)
+			battlefield.move_child(first_hunt_blade, battle_vfx_under.get_index()+1)
 		solo_deploy_clock = 0.0
 	transition_elapsed = -1.0
 	branch_video.stop()
@@ -1947,6 +1953,15 @@ var previous_shield_face := Transform3D.IDENTITY
 var manual_effects: Array[Dictionary] = []
 var manual_front_fx := FrontFx.new()
 var manual_art_ready := false
+const HanBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
+const HanSkillImpact := preload("res://scripts/han_skill_impact.gd")
+var first_hunt_blade: HanBladeAfterglow
+var first_hunt_skill_frames: Array[Texture2D] = []
+var first_hunt_combo_at := -INF
+var first_hunt_combo_impact_at := -INF
+var first_hunt_combo_contact_hint := .38
+var first_hunt_blade_action := 0
+var first_hunt_han_hit_at := -INF
 
 const PreyFx := preload("res://scripts/hunt_production_prey_effects.gd")
 const RallyFx := preload("res://scripts/hunt_production_saebom_rally_vfx.gd")
@@ -2174,7 +2189,10 @@ func _draw_normal_hunt_art(front:bool) -> void:
 					manual_front_fx.draw_uram_gong_dust(dest,prey_art.soft,effect.floor,effect.age)
 			ManualHunt.HAN_SPEAR_2:
 				if front:
-					manual_front_fx.draw_han_skill_hit(dest,position2,effect.axis,effect.age,.85)
+					if first_hunt_skill_frames.is_empty():
+						manual_front_fx.draw_han_skill_hit(dest,position2,effect.axis,effect.age,.85)
+					elif effect.age < HanSkillImpact.SKILL_SECONDS:
+						HanSkillImpact.draw_skill(dest,first_hunt_skill_frames,position2,effect.axis.angle()+.57,effect.age,.85)
 			ManualHunt.HAN_SPEAR_3:
 				if front:
 					manual_front_fx.draw_han_chain_hit(dest,prey_art.soft,position2,effect.floor,effect.age,.85)
@@ -2415,7 +2433,10 @@ func _tick_first_hunt_deer(elapsed:float) -> void:
 	first_hunt_deer_age+=elapsed
 	if first_hunt_deer_hit_pending and first_hunt_deer_age>=IMPACT_SECONDS:
 		first_hunt_deer_hit_pending=false
+		var hp := rules.party_hp[0]
 		rules.resolve_independent_prey_basic(0)
+		if rules.party_hp[0] < hp and rules.party_hp[0] > 0:
+			first_hunt_han_hit_at = manual_combat_clock
 		# A lethal hit cancels an unlanded action, not an already-recorded hit.
 		if not rules.outcome.is_empty():
 			impact_pending=false
@@ -2491,6 +2512,8 @@ func _manual_weapon_contact(elapsed := 0.0) -> void:
 		var fraction := StoneContact.capsule_hit(manual_tip_prev+shift,tip,cap.a,cap.b,float(cap.radius)+skin)
 		if is_finite(fraction):
 			var contact := manual_tip_prev.lerp(tip,fraction)
+			if pose == ManualHunt.HAN_SPEAR_2 and is_finite(first_hunt_combo_at):
+				first_hunt_combo_impact_at = manual_combat_clock - elapsed * (1.0 - fraction)
 			var before := rules.deer_hp
 			rules.resolve_attack(manual_ordered_han_finisher and pose==ManualHunt.HAN_SPEAR_3, elapsed*fraction)
 			manual_ordered_han_finisher = false
@@ -2514,10 +2537,37 @@ func _manual_weapon_contact(elapsed := 0.0) -> void:
 var first_hunt_travel := Vector2.ZERO
 var first_hunt_facing := Vector2.RIGHT
 
+func _first_hunt_combo_clock() -> float:
+	var age := manual_combat_clock - first_hunt_combo_at
+	# This campaign uses its own contact sweep and action clock. Reach the
+	# approved strike pose at the predicted contact without stalling on a miss.
+	var time := HanModel.DUEL_COMBO_IMPACT * minf(1.0, age / first_hunt_combo_contact_hint) + maxf(0.0, age - first_hunt_combo_contact_hint)
+	if is_finite(first_hunt_combo_impact_at):
+		time = maxf(time, HanModel.DUEL_COMBO_IMPACT + manual_combat_clock - first_hunt_combo_impact_at)
+	return time
+
+func _project_first_hunt_blade(point: Vector3) -> Vector2:
+	var han := hunters[0]
+	var display: Sprite2D = han.display
+	var origin: Vector2 = display.material.get_shader_parameter("foot_origin")
+	var at: Vector2 = han.camera.unproject_position(point)
+	return battlefield.get_global_transform().affine_inverse() * display.to_global(origin + (at - origin) * FIRST_HUNT_HAN_VISUAL_SCALE)
+
+func _sample_first_hunt_blade(at: float, skill: bool) -> void:
+	if not is_instance_valid(first_hunt_blade):
+		return
+	var blade := PackedVector3Array()
+	if not skill or at <= HanModel.DUEL_COMBO_LIGHT_END:
+		var weapon := battle_han_view.approved_weapon
+		blade = PackedVector3Array([weapon.to_global(HanModel.APPROVED_BLADE_EDGE), weapon.to_global(HanModel.APPROVED_BLADE_TIP)])
+	var duration := HanModel.DUEL_COMBO_DURATION if skill else RULES.POSE_SECONDS
+	first_hunt_blade.sample(manual_combat_clock, first_hunt_blade_action, at / duration, blade, skill, at - HanModel.DUEL_COMBO_IMPACT)
+
 # Find a short grounded lunge that intersects the real, sampled deer capsule.
 # The lunge changes only presentation; _manual_weapon_contact still owns damage.
 func _sample_first_hunt_travel() -> void:
 	first_hunt_travel=Vector2.ZERO
+	first_hunt_combo_contact_hint = .38
 	var hero:=hunters[0] as Frontline.Han
 	var cap:=_deer_stone_capsule()
 	if not is_instance_valid(hero) or cap.is_empty():return
@@ -2543,6 +2593,7 @@ func _sample_first_hunt_travel() -> void:
 			if offset.length_squared()>=best or offset.length()>92. or (home+offset).distance_to(deer.position)<22.:continue
 			best=offset.length_squared()
 			first_hunt_travel=offset
+			first_hunt_combo_contact_hint = time
 	hero.animate(0.,first_hunt_facing,0.,false,"skill",0.,false)
 
 var han_chain_travel := Vector2.ZERO
@@ -2652,6 +2703,10 @@ func play_pose(id: String) -> void:
 		first_hunt_deer_ready = manual_combat_clock+FIRST_DEER_VISIBLE_DELAY
 	_reset_manual_contact()
 	pose = id
+	if is_instance_valid(first_hunt_blade):
+		first_hunt_blade_action += 1
+		first_hunt_combo_at = manual_combat_clock if id == ManualHunt.HAN_SPEAR_2 else -INF
+		first_hunt_combo_impact_at = -INF
 	guard_prey_origin = Vector2.INF
 	if id == "rally":
 		rally_art.start(RULES.SAEBOM)
@@ -3563,12 +3618,24 @@ func update_actors(delta: float) -> void:
 			if stage_han and battle_han_view != null:
 				if solo_deploy_clock >= 0.0 and solo_deploy_clock < HanModel.ENTRY_SECONDS:
 					battle_han_view.sample_entry(solo_deploy_clock)
+				elif is_finite(first_hunt_combo_at) and _first_hunt_combo_clock() < HanModel.DUEL_COMBO_RECOVERY.length:
+					var combo_clock := _first_hunt_combo_clock()
+					battle_han_view.show_duel_motion("skill", combo_clock, HanModel.DUEL_COMBO_DURATION, true)
+					_sample_first_hunt_blade(combo_clock, true)
 				elif motion.is_empty():
 					var ready_age := maxf(0.0, solo_deploy_clock - HanModel.ENTRY_SECONDS) if solo_deploy_clock >= 0.0 else manual_combat_clock
-					battle_han_view.show_battle_ready(ready_age)
+					var hit_age_now := manual_combat_clock - first_hunt_han_hit_at
+					if hit_age_now < .24:
+						battle_han_view.show_duel_motion("hit", hit_age_now, .24, true)
+					else:
+						battle_han_view.show_battle_ready(ready_age)
+					if is_instance_valid(first_hunt_blade):
+						first_hunt_blade.clear_history()
 				elif HanModel.HUNT_ATTACK_CLIPS.has(motion):
 					var action_span := _manual_duration(pose) if native_manual else JumpMotion.JUMP_SECONDS if side_han_jump else RULES.POSE_SECONDS
 					battle_han_view.show_hunt_attack(motion, pose_clock, action_span, manual_combat_clock)
+					if motion == "basic":
+						_sample_first_hunt_blade(pose_clock, false)
 				else:
 					battle_han_view.show_duel_motion(motion, motion_time, duration, true)
 			elif i==0 and hunter is Frontline.Han:

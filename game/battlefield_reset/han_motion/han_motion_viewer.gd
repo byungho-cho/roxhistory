@@ -1260,9 +1260,14 @@ const HUNT_ATTACK_CLIPS := {
 }
 const HUNT_ATTACK_ENTER_SECONDS := .10
 const HUNT_ATTACK_RECOVER_SECONDS := .08
+const DUEL_GUARD_LOOP := preload("res://battlefield_reset/han_motion/han-battle-guard-loop.res")
 const DUEL_COMBO := preload("res://battlefield_reset/han_motion/han-duel-meshy-combo-92.res")
+const DUEL_COMBO_RECOVERY := preload("res://battlefield_reset/han_motion/han-2sp-short-recovery.res")
+const DUEL_RECOVERY_KEY := &"retouch_duel_recovery"
 const DUEL_COMBO_KEY := &"retouch_duel_combo"
 const DUEL_COMBO_IMPACT := 20.0 / 30.0
+const DUEL_COMBO_FOLLOW_THROUGH := 22.0 / 30.0
+const DUEL_COMBO_LIGHT_END := 24.0 / 30.0
 const DUEL_COMBO_DURATION := 3.10
 const APPROVED_BLADE := "res://battlefield_reset/han_motion/han-approved-stoneblade.glb"
 const APPROVED_BLADE_TIP := Vector3(-.94989, -.001564, -.003134)
@@ -1283,9 +1288,10 @@ var duel_blade_target := Vector3.INF
 var duel_slash_feet: Array[Transform3D] = []
 var duel_skill_ready: Array[Transform3D] = []
 var duel_combo_guard: Array[Transform3D] = []
-var duel_combo_guard_weapon := Transform3D.IDENTITY
+var duel_guard_upper := PackedInt32Array()
 var duel_combo_hips := -1
 var duel_skill_grip := Transform3D.IDENTITY
+
 var hunt_attack_clock := INF
 var hunt_interrupt_pose: Array[Transform3D] = []
 var hunt_interrupt_grip := Transform3D.IDENTITY
@@ -1372,8 +1378,10 @@ func bind_duel(pivot:Node3D,other:Node3D,cam:Camera3D,display_scale := 1.0) -> b
 	duel_model.add_child(ap)
 	library=(load("res://battlefield_reset/han_motion/han-action-library.res") as AnimationLibrary).duplicate(true) as AnimationLibrary
 	for key in APPROVED_RETOUCH.get_animation_list():
-		library.add_animation(key, APPROVED_RETOUCH.get_animation(key))
+		var clip:Animation=DUEL_GUARD_LOOP if tune_duel_attacks and key==&"retouch_guard" else APPROVED_RETOUCH.get_animation(key)
+		library.add_animation(key, clip)
 	library.add_animation(DUEL_COMBO_KEY, DUEL_COMBO)
+	library.add_animation(DUEL_RECOVERY_KEY, DUEL_COMBO_RECOVERY)
 	ap.add_animation_library("",library)
 	install_grip_shape(duel_model)
 	_setup_approved_equipment()
@@ -1391,10 +1399,14 @@ func _setup_approved_equipment() -> void:
 	approved_travel = Node3D.new()
 	approved_travel.name = "HanTravel"
 	duel_model.add_child(approved_travel)
+	if tune_duel_attacks:
+		_cache_combat_guard()
 	for player: AnimationPlayer in approved_weapon.find_children("*", "AnimationPlayer", true, false):
 		var glow := player.get_animation("TipFlow")
 		glow.loop_mode = Animation.LOOP_LINEAR
 		player.play("TipFlow")
+	if tune_duel_attacks:
+		_remember_slash_guard()
 	sample_han_clip(ENTRY_CLIP, ENTRY_SECONDS)
 	for joint in rig.get_bone_count():
 		entry_end_pose.append(rig.get_bone_pose(joint))
@@ -1403,10 +1415,54 @@ func _setup_approved_equipment() -> void:
 	duel_active_key = ""
 
 func sample_entry(time: float) -> void:
+	if tune_duel_attacks and time > ENTRY_SECONDS - 1.35:
+		_finish_armed_entry(time)
+		return
 	ready_from_entry = true
 	sample_han_clip(ENTRY_CLIP, time)
 
+func _cache_combat_guard() -> void:
+	sample_han_clip(&"retouch_guard", 0.0)
+	hand_index = rig.find_bone("RightHand")
+	duel_combo_hips = rig.find_bone("Hips")
+	duel_skill_grip = bone_world(hand_index).affine_inverse() * approved_weapon.global_transform
+	var spine := rig.find_bone("Spine")
+	for joint in rig.get_bone_count():
+		duel_combo_guard.append(rig.get_bone_pose(joint))
+		var ancestor := joint
+		while ancestor >= 0 and ancestor != spine:
+			ancestor = rig.get_bone_parent(ancestor)
+		if ancestor == spine:
+			duel_guard_upper.append(joint)
+
+func _finish_armed_entry(time: float) -> void:
+	# Play the approved draw over the last part of the approach. The weapon
+	# follows its original chest mount up to pickup frame 703, then the wrist.
+	var phase := clampf((time - (ENTRY_SECONDS - 1.35)) / 1.35, 0.0, 1.0)
+	var draw_time := phase * (751.0 - 677.0) / 30.0
+	sample_han_clip(&"retouch_ready", draw_time)
+	var weapon_bone := approved_back_bone if draw_time < (703.0-677.0)/30.0 else hand_index
+	var local_mount := bone_world(weapon_bone).affine_inverse() * approved_weapon.global_transform
+	var draw_pose: Array[Transform3D] = []
+	for joint in rig.get_bone_count():
+		draw_pose.append(rig.get_bone_pose(joint))
+	sample_han_clip(ENTRY_CLIP, time)
+	var stowed := approved_weapon.global_transform
+	var reach := smoothstep(0.0, 0.25, phase)
+	var settle := smoothstep(0.78, 1.0, phase)
+	for joint in rig.get_bone_count():
+		var weight := reach if joint in duel_guard_upper else settle
+		rig.set_bone_pose(joint, rig.get_bone_pose(joint).interpolate_with(draw_pose[joint], weight))
+	rig.force_update_all_bone_transforms()
+	approved_weapon.global_transform = stowed.interpolate_with(bone_world(weapon_bone)*local_mount, reach)
+	ready_from_entry = false
+
 func show_battle_ready(time: float) -> void:
+	if tune_duel_attacks:
+		sample_han_clip(&"retouch_guard", fposmod(time, ap.get_animation(&"retouch_guard").length))
+		approved_weapon.global_transform = bone_world(hand_index) * duel_skill_grip
+		ready_from_entry = false
+		return
 	var blend := smoothstep(0.0, .18, time) if ready_from_entry else 1.0
 	sample_han_clip(&"retouch_guard", fposmod(time, ap.get_animation(&"retouch_guard").length), entry_end_pose, blend)
 	if blend < 1.0:
@@ -1417,6 +1473,7 @@ func show_battle_ready(time: float) -> void:
 func show_hunt_attack(move: String, clock: float, duration: float, ready_time: float) -> void:
 	var key: StringName = HUNT_ATTACK_CLIPS[move]
 	var hand := rig.find_bone("RightHand")
+	var approved_slash := tune_duel_attacks and move == "basic"
 	if duel_active_key != key or clock < hunt_attack_clock:
 		hunt_interrupt_pose.clear()
 		if HUNT_ATTACK_CLIPS.values().has(StringName(duel_active_key)) and clock < HUNT_ATTACK_ENTER_SECONDS:
@@ -1425,11 +1482,14 @@ func show_hunt_attack(move: String, clock: float, duration: float, ready_time: f
 			hunt_interrupt_grip = bone_world(hand).affine_inverse() * approved_weapon.global_transform
 		reset_duel_gait()
 	hunt_attack_clock = clock
-	var attack_time := ap.get_animation(key).length * clampf(clock / duration, 0.0, 1.0)
+	var phase := clampf(clock / duration, 0.0, 1.0)
+	var attack_time := ap.get_animation(key).length * (duel_slash_phase(phase) if approved_slash else phase)
 	var entrance := smoothstep(0.0, HUNT_ATTACK_ENTER_SECONDS, clock)
 	var recover := smoothstep(duration - HUNT_ATTACK_RECOVER_SECONDS, duration, clock)
 	if entrance >= 1.0 and recover <= 0.0:
 		sample_han_clip(key, attack_time)
+		if approved_slash:
+			_pose_duel_slash(phase)
 		return
 
 	# Blend the displayed pose at the edges of the action. The original
@@ -1440,6 +1500,8 @@ func show_hunt_attack(move: String, clock: float, duration: float, ready_time: f
 	for joint in rig.get_bone_count():
 		ready_pose.append(rig.get_bone_pose(joint))
 	var ready_grip := bone_world(hand).affine_inverse() * approved_weapon.global_transform
+	if tune_duel_attacks:
+		ready_grip = duel_skill_grip
 	if not hunt_interrupt_pose.is_empty() and clock < HUNT_ATTACK_ENTER_SECONDS:
 		var interrupt_end := HUNT_ATTACK_ENTER_SECONDS * .5
 		var to_ready := smoothstep(0.0, interrupt_end, clock)
@@ -1449,6 +1511,8 @@ func show_hunt_attack(move: String, clock: float, duration: float, ready_time: f
 		entrance = smoothstep(interrupt_end, HUNT_ATTACK_ENTER_SECONDS, clock)
 	var weight := entrance * (1.0 - recover)
 	sample_han_clip(key, attack_time)
+	if approved_slash:
+		_pose_duel_slash(phase)
 	var attack_grip := bone_world(hand).affine_inverse() * approved_weapon.global_transform
 	for joint in ready_pose.size():
 		rig.set_bone_pose(joint, ready_pose[joint].interpolate_with(rig.get_bone_pose(joint), weight))
@@ -1482,6 +1546,13 @@ func show_duel_motion(move:String,clock:float,duration:float,alive:bool,ground_p
 		show_battle_ready(clock)
 		return
 	if tune_duel_attacks and key == "retouch_sp2":
+		if clock >= DUEL_COMBO_RECOVERY.length:
+			show_battle_ready(clock - DUEL_COMBO_DURATION)
+			return
+		if clock > DUEL_COMBO_FOLLOW_THROUGH+0.00001:
+			sample_han_clip(DUEL_RECOVERY_KEY,clock)
+			approved_weapon.global_transform=bone_world(hand_index)*duel_skill_grip
+			return
 		if duel_active_key != DUEL_COMBO_KEY:
 			_capture_duel_combo_stance()
 		_pose_duel_combo(clock)
@@ -1506,6 +1577,11 @@ func show_duel_motion(move:String,clock:float,duration:float,alive:bool,ground_p
 			to_anchor * bone_world(rig.find_bone("RightFoot")),
 		])
 	sample_han_clip(key, time)
+	if tune_duel_attacks and GAIT_TRAVEL.has(key):
+		for joint in duel_guard_upper:
+			rig.set_bone_pose(joint, duel_combo_guard[joint])
+		rig.force_update_all_bone_transforms()
+		approved_weapon.global_transform = bone_world(hand_index) * duel_skill_grip
 	if tune_duel_attacks and key == "retouch_basic":
 		_pose_duel_slash(phase)
 
@@ -1566,6 +1642,73 @@ func _plant_duel_slash_stance(forward: Vector3, phase: float) -> void:
 	rig.force_update_all_bone_transforms()
 	_plant_duel_boot("Left", left)
 	_plant_duel_boot("Right", right)
+	_settle_slash_legs(forward, phase)
+
+var slash_guard_boots := {}
+var slash_guard_knees := {}
+
+func _remember_slash_guard() -> void:
+	sample_han_clip(&"retouch_guard", 0.0)
+	for side: String in ["Left","Right"]:
+		slash_guard_boots[side] = rig.get_bone_global_pose(rig.find_bone(side+"Foot"))
+		slash_guard_knees[side] = rig.get_bone_global_pose(rig.find_bone(side+"Leg")).origin
+
+func _settle_slash_legs(forward: Vector3, phase: float) -> void:
+	var weight := smoothstep(0.0, 0.16, phase)
+	var recover := smoothstep(0.69, 1.0, phase)
+	if weight < 0.001:
+		return
+	var rightward := Vector3.UP.cross(forward)
+	if rightward.dot(bone_world(rig.find_bone("RightUpLeg")).origin - bone_world(rig.find_bone("LeftUpLeg")).origin) < 0.0:
+		rightward = -rightward
+	var anchor: Vector3 = field.han.global_position
+	for side: String in ["Left","Right"]:
+		var thigh := rig.find_bone(side + "UpLeg")
+		var shin := rig.find_bone(side + "Leg")
+		var ankle := rig.find_bone(side + "Foot")
+		var toe := rig.find_bone(side + "ToeBase")
+		var rest_ankle := rig.global_transform * rig.get_bone_global_rest(ankle)
+		var rest_toe := rig.global_transform * rig.get_bone_global_rest(toe)
+		var before := bone_world(ankle)
+		var guard: Transform3D = rig.global_transform * slash_guard_boots[side]
+		var stance := rightward * 0.045 - forward * 0.16 if side == "Right" else -rightward * 0.04 + forward * 0.04
+		var goal := anchor + stance * model_display_scale
+		goal.y = rest_ankle.origin.y
+		goal = goal.lerp(guard.origin, recover)
+		goal = before.origin.lerp(goal, weight)
+		var hip := bone_world(thigh).origin
+		var knee := bone_world(shin).origin
+		var upper := hip.distance_to(knee)
+		var lower := knee.distance_to(before.origin)
+		var allowed := upper + lower - 0.003
+		var horizontal := Vector2(goal.x - hip.x, goal.z - hip.z)
+		horizontal = horizontal.limit_length(sqrt(maxf(0.0, allowed*allowed - pow(goal.y - hip.y, 2))))
+		goal = Vector3(hip.x + horizontal.x, goal.y, hip.z + horizontal.y)
+		var reach := clampf(goal.distance_to(hip), absf(upper - lower) + 0.002, upper + lower - 0.003)
+		var axis := hip.direction_to(goal)
+		var along := (upper*upper - lower*lower + reach*reach) / (2.0 * reach)
+		var bend := sqrt(maxf(0.0, upper*upper - along*along))
+		var pole := forward + rightward * (0.14 if side == "Right" else -0.14)
+		pole = (pole - axis * axis.dot(pole)).normalized()
+		var guard_pole: Vector3 = rig.to_global(slash_guard_knees[side]) - hip
+		guard_pole = (guard_pole - axis * axis.dot(guard_pole)).normalized()
+		pole = pole.slerp(guard_pole, recover).normalized()
+		var source_pole := knee - hip
+		source_pole = (source_pole - axis * axis.dot(source_pole)).normalized()
+		pole = source_pole.slerp(pole, weight).normalized()
+		aim_bone(thigh, shin, hip + axis * along + pole * bend)
+		aim_bone(shin, ankle, hip + axis * reach)
+		var heading := forward + rightward * (0.72 if side == "Right" else 0.51)
+		var rest_direction := rest_toe.origin - rest_ankle.origin
+		rest_direction.y = 0.0
+		var yaw := rest_direction.signed_angle_to(heading, Vector3.UP)
+		var flat := Basis(Vector3.UP, yaw) * rest_ankle.basis.orthonormalized()
+		flat = flat.slerp(guard.basis.orthonormalized(), recover)
+		var boot := before.basis.orthonormalized().slerp(flat, weight)
+		var parent := bone_world(shin).basis.orthonormalized()
+		rig.set_bone_pose_rotation(ankle, (parent.inverse()*boot).get_rotation_quaternion().normalized())
+		rig.force_update_all_bone_transforms()
+
 
 func _plant_duel_boot(side: String, pose: Transform3D) -> void:
 	plant_leg(side, pose.origin, true)
@@ -1575,17 +1718,11 @@ func _plant_duel_boot(side: String, pose: Transform3D) -> void:
 	rig.force_update_all_bone_transforms()
 
 func _capture_duel_combo_stance() -> void:
-	duel_skill_ready.clear()
-	duel_combo_guard.clear()
-	for joint in rig.get_bone_count():
-		duel_skill_ready.append(rig.get_bone_pose(joint))
-	hand_index = rig.find_bone("RightHand")
-	duel_combo_hips = rig.find_bone("Hips")
-	duel_skill_grip = bone_world(hand_index).affine_inverse() * approved_weapon.global_transform
-	sample_han_clip(&"retouch_guard", 0.0)
-	for joint in rig.get_bone_count():
-		duel_combo_guard.append(rig.get_bone_pose(joint))
-	duel_combo_guard_weapon = approved_weapon.transform
+	duel_skill_ready.assign(duel_combo_guard)
+	# Preserve breathing phase when the input comes directly from combat idle.
+	if duel_active_key == "retouch_guard":
+		for joint in rig.get_bone_count():
+			duel_skill_ready[joint] = rig.get_bone_pose(joint)
 
 func _pose_duel_combo(clock: float) -> void:
 	var time := minf(clock, DUEL_COMBO.length)
@@ -1601,7 +1738,6 @@ func _pose_duel_combo(clock: float) -> void:
 			rig.set_bone_pose(joint, pose.interpolate_with(duel_combo_guard[joint], recovery))
 	rig.force_update_all_bone_transforms()
 	approved_weapon.global_transform = bone_world(hand_index) * duel_skill_grip
-	approved_weapon.transform = approved_weapon.transform.interpolate_with(duel_combo_guard_weapon, recovery)
 
 func _aim_duel_blade(hand: int, grip: Transform3D, weight: float, cut: float) -> void:
 	# Aim the blade and the wrist together around the hand's original grip.

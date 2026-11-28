@@ -110,9 +110,14 @@ var name_labels: Array[Label] = []
 var selection_frames: Dictionary = {}
 var cast_from := Left
 var presentation := Presentation.new()
+const ForestSpirit := preload("res://scripts/forest_deer_spirit_light.gd")
+var forest_spirit: ForestSpirit
 var effects_layer := Node2D.new()
 var ready_light_layer := Node2D.new()
 var deer_skill_light_layer := Node2D.new()
+var aura_preview_mode := "after"
+var rising_aura := preload("res://scripts/han_rising_aura.gd").new()
+var rising_layer := Node2D.new()
 var han_chain_light := Node2D.new()
 const HAN_CHAIN_IMPACT_SECONDS := HanSkillImpact.CHAIN_SECONDS
 const HAN_CHAIN_TAIL := .32
@@ -243,6 +248,8 @@ var camera_base_position:=Vector2.ZERO
 var chain_impact_frames:Array[Texture2D]=[]
 var contact_glow:GradientTexture2D
 var tip_trail:Array[Vector2]=[]
+const BasicBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
+var basic_blade_afterglow: BasicBladeAfterglow
 
 func _prototype_duel()->bool:
 	return rules.ally_id=="hangyeol" and rules.enemy_id in ["forest","stag"]
@@ -384,6 +391,10 @@ func _ready() -> void:
 	han_chain_light.z_index=11
 	han_chain_light.material=glow_material
 	han_chain_light.draw.connect(_draw_han_chain_light)
+	field.add_child(rising_layer)
+	rising_layer.z_index = han_chain_light.z_index
+	rising_layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	rising_layer.draw.connect(_paint_rising_aura)
 	for i in 6:
 		var player := AudioStreamPlayer.new()
 		player.volume_db = -9.0
@@ -700,9 +711,12 @@ func _draw_authored_frames(origin:Vector2,elapsed:float,screen_size:float)->void
 	effects_layer.draw_texture_rect(authored_frames[frame_index],Rect2(origin-anchor,Vector2.ONE*screen_size),false)
 
 func reset_round(after_fade:=false) -> void:
+	if is_instance_valid(basic_blade_afterglow):
+		basic_blade_afterglow.clear_history()
 	rules.ally_id = test_ally if not test_ally.is_empty() else "hangyeol"
 	rules.enemy_id = "forest"
 	han_strong_hit_started = -INF
+	han_forest_knockdown_at = -INF
 	if is_instance_valid(a) and a.key=="hangyeol":HanStrongHitVisual.restore(a.preview)
 	if local_melee_polish and rules.ally_id == "uram":uram_combined.prepare()
 	uram_short_counter_fan.clear()
@@ -736,7 +750,7 @@ func reset_round(after_fade:=false) -> void:
 	_clear_ordinary_counter()
 	if is_instance_valid(local_parry_caption):local_parry_caption.hide()
 	ground.self_modulate=Color.WHITE
-	han_chain_light.queue_redraw()
+	han_chain_light.queue_redraw(); rising_layer.queue_redraw()
 	touch_pointer=-1;touch_target=null
 	damage_numbers.clear()
 	rules.reset(rules.ally_id,rules.enemy_id)
@@ -963,7 +977,7 @@ func _draw_cast_notice(anchor:Vector2)->void:
 
 
 func _can_request()->bool:
-	return not paused and not approach_active and rules.living() and motion[0] in ["idle","walk","run","attack","hit"]
+	return not paused and not approach_active and rules.living() and not is_finite(han_forest_knockdown_at) and motion[0] in ["idle","walk","run","attack","hit"]
 
 func _try_player(key: String) -> void:
 	# SP-ready activation is always reachable. Only a click in the current ram
@@ -1051,7 +1065,7 @@ func _ally_color() -> Color:
 	return Color({"hangyeol":"#8bd7ff","uram":"#ef781e","saebom":"#ffe073"}[a.key])
 
 func _sound(key: String) -> void:
-	if key=="uram_ground_thump":sounds[key]=URAM_GROUND_THUMP
+	if key in ["uram_ground_thump","ground_land"]:sounds[key]=URAM_GROUND_THUMP
 	elif key=="uram_parry":sounds[key]=URAM_PARRY_SOUND
 	if not sounds.has(key):
 		var path := SoundPath+key+".wav"
@@ -1068,6 +1082,7 @@ func _sound(key: String) -> void:
 			player.bus = bus
 			break
 	player.stream = sounds[key]
+	player.volume_db = -12.0 if key=="ground_land" else -9.0
 	player.play()
 
 func _uram_parry(contact:Dictionary)->void:
@@ -1104,6 +1119,10 @@ const OrdinaryHitAccent = preload("res://scripts/hunt_ordinary_hit_accent.gd")
 var ordinary_resting_hit:=[false,false]
 const HanStrongHitVisual = preload("res://scripts/hunt_han_strong_hit_visual.gd")
 var han_strong_hit_started := -INF
+const HanForestKnockdown := preload("res://scripts/han_forest_knockdown_visual.gd")
+var han_forest_knockdown := HanForestKnockdown.new()
+var han_forest_knockdown_at := -INF
+var han_forest_ground_sound_played := false
 
 func _land(side: int, key: String,contact:Dictionary={}) -> void:
 	if approach_active or not rules.living():
@@ -1276,6 +1295,11 @@ func _land(side: int, key: String,contact:Dictionary={}) -> void:
 		saebom_switch_hit=shared_world.saebom_melee_pending
 	if defeated:
 		_die(defender)
+		return
+	if side==1 and key=="skill" and rules.hp[0]<hp_before and uses_han_duel_combo():
+		han_forest_knockdown.begin(han_ultra)
+		han_forest_knockdown_at = visual_clock
+		han_forest_ground_sound_played = false
 		return
 	if local_melee_polish and _uram_duel() and side==0 and key=="counter" and ordinary_counter_target!=null and ordinary_counter_spent:
 		# Charged shield strike, not parry: only actual strike contact interrupts.
@@ -1578,6 +1602,8 @@ func _render_actors(delta:=0.0)->void:
 			saebom_pose_mismatch=blade_expected!=a.preview.has_meta("saebom_melee_blade")
 		if delta==0 or saebom_pose_mismatch:shared_world.render_poses(self,0)
 		_present_han_ultra()
+		if delta > 0.0:
+			_update_basic_blade_afterglow()
 		a.preview.position=_position(0);b.preview.position=_position(1)
 		if local_saebom_latest and a.key=="saebom":_pose_bom_cast(a,float(age[0]) if motion[0]=="chain" and rules.hp[0]>0 else -1.0)
 		a.place_effect();b.place_effect()
@@ -1599,7 +1625,7 @@ func _render_actors(delta:=0.0)->void:
 		if local_parry_clock>=0.:
 			var dim:=SPOTLIGHT_DIM*smoothstep(0.,.22,local_parry_clock)*(1.-smoothstep(1.57,LOCAL_PARRY_SLOW,local_parry_clock))
 			ground.self_modulate=ground.self_modulate.lerp(Color.BLACK,dim)
-		han_chain_light.queue_redraw()
+		han_chain_light.queue_redraw(); rising_layer.queue_redraw()
 		field.scale=camera_base_scale*accent.zoom
 		field.position=camera_base_position+camera_base_scale*focus*(1-accent.zoom)
 		if delta>0 and accent.zoom>1:
@@ -1642,7 +1668,7 @@ func _render_actors(delta:=0.0)->void:
 			b.death_effect.modulate.a = smoothstep(.36, .47, age[1])
 	else:
 		presentation.sample(b,1,motion[1],_visual_age(1),INF if approach_active else float(next_attack[1])-rules.elapsed,delta)
-	if _han_boar_latest():han_chain_light.queue_redraw()
+	if _han_boar_latest():han_chain_light.queue_redraw(); rising_layer.queue_redraw()
 	if _prototype_duel() or _han_boar_latest():
 		# Ground depth controls the compositing of independent 3D viewports.
 		a.preview.z_index=2 if a.preview.position.y>=b.preview.position.y else 1
@@ -1770,7 +1796,7 @@ func _advance_shared(delta:float)->void:
 		if rules.living() and local_parry_clock<0.:
 			# Do not run a routine step-in/return underneath the deer charge warning.
 			var deer_ram_due:bool=_uram_deer_close() and motion[1]=="idle" and rules.elapsed>=next_attack[1] and (animal_attack_count+1)%3==0
-			if motion[0]=="idle" and rules.elapsed>=next_attack[0] and not (_local_ram_busy() or deer_ram_due):
+			if motion[0]=="idle" and rules.elapsed>=next_attack[0] and not (_local_ram_busy() or deer_ram_due or is_finite(han_forest_knockdown_at)):
 				if _uram_deer_close() and not shared_world.local_basic_in_range(0):
 					if shared_world.local_basic_too_far(0):_react(0,"run")
 				elif _saebom_duel() and shared_world.bom_close and shared_world.bodies[0].position.distance_to(shared_world.bodies[1].position)>SharedWorld.SAEBOM_MELEE_GAP:
@@ -1911,6 +1937,23 @@ func _han_tip_light_position()->Vector2:
 		return shared_world.project(han_ultra.approved_weapon.to_global(ApprovedHan.APPROVED_BLADE_TIP))
 	return presentation.spear_point(a)
 
+func _update_basic_blade_afterglow() -> void:
+	var is_skill := motion[0] == "skill" and uses_han_duel_combo()
+	var active := _has_bound_han_model() and not approach_active and rules.hp[0] > 0 and (motion[0] == "attack" or is_skill)
+	if not active:
+		if is_instance_valid(basic_blade_afterglow) and not basic_blade_afterglow.times.is_empty():
+			basic_blade_afterglow.clear_history()
+		return
+	if not is_instance_valid(basic_blade_afterglow) or basic_blade_afterglow.get_parent() != shared_world:
+		basic_blade_afterglow = BasicBladeAfterglow.new()
+		basic_blade_afterglow.projection = shared_world.project
+		shared_world.add_child(basic_blade_afterglow)
+		shared_world.move_child(basic_blade_afterglow, shared_world.display.get_index())
+	var age_in_clip := _visual_age(0)
+	var phase := age_in_clip / maxf(a.duration, .001)
+	var blade := PackedVector3Array() if is_skill and age_in_clip > ApprovedHan.DUEL_COMBO_LIGHT_END else han_duel_blade_edge()
+	basic_blade_afterglow.sample(visual_clock, shared_world.action_id[0], phase, blade, is_skill, age_in_clip-ApprovedHan.DUEL_COMBO_IMPACT)
+
 func _han_duel_bone(bone: String, fallback: String) -> Vector2:
 	if _has_bound_han_model() and is_instance_valid(shared_world):
 		var index: int = han_ultra.rig.find_bone(bone)
@@ -1947,7 +1990,13 @@ func _sample_deer_wake()->void:
 	if not deer_wake.is_empty():
 		var last:Vector2=deer_wake[-1].foot
 		if foot.distance_squared_to(last)<8.0 and (not local_world_ring or tip.distance_squared_to(deer_wake[-1].tip)<1.25):return
-	deer_wake.append({"foot":foot,"at":visual_clock,"tip":tip})
+	var sample := {"foot":foot,"at":visual_clock,"tip":tip}
+	if b.key == "forest":
+		# Carry the stroke origin through truncation of the 20-point wake.
+		# A cleared wake is a new light even if the same cast is still playing.
+		sample.stroke_start = visual_clock if deer_wake.is_empty() else deer_wake[-1].stroke_start
+		sample.distance = 0.0 if deer_wake.is_empty() else float(deer_wake[-1].distance)+tip.distance_to(deer_wake[-1].tip)
+	deer_wake.append(sample)
 	if deer_wake.size()>20:deer_wake.pop_front()
 
 func _draw_duel_lights()->void:
@@ -2111,6 +2160,11 @@ func _draw_silver_deer_skill_lights()->void:
 	_draw_silver_deer(_position(1),_deer_visual_tip(),progress,armed,deer_wake,visual_clock,deer_skill_light_layer)
 
 func _draw_silver_deer(hoof:Vector2,tip:Vector2,progress:float,armed:bool,wake:Array,clock:float,layer:Node2D)->void:
+	if b != null and b.key == "forest":
+		if forest_spirit == null:
+			forest_spirit = ForestSpirit.new()
+		forest_spirit.draw_cast(layer, hoof, tip, progress, armed, wake, clock, local_parry_clock, ring_band)
+		return
 	var jade:=Color("619cbf") if local_world_ring else Color("5ba98d")
 	var silver:=Color("e3f6ff") if local_world_ring else Color("e3f5ec")
 	for j in wake.size():
@@ -2158,6 +2212,9 @@ func _draw_deer_impact(effect:Dictionary,p:float,layer:Node2D=null)->void:
 	var peak:=1.0-smoothstep(.01,.38,p)
 	var jade:=Color("79b6d8") if local_world_ring else Color("69ba97")
 	var sil:=Color("eefaff") if local_world_ring else Color("eefff6")
+	if b != null and b.key == "forest" and not effect.get("basic",false):
+		jade = ForestSpirit.JADE
+		sil = ForestSpirit.PEARL
 	if effect.get("basic",false):
 		# A short concentrated hit confirms a regular antler strike.
 		_soft_light(at,Vector2(53,38),jade,fade*.72,layer)
@@ -2287,9 +2344,21 @@ func _draw_han_radial()->void:
 	if han_ground_anchor.is_finite():
 		han_ground.draw(location_layer, han_ground_anchor, visual_clock - han_ground_at)
 
+func _paint_rising_aura() -> void:
+	if aura_preview_mode != "after" or motion[0] != "chain": return
+	if not ((_prototype_duel() and is_instance_valid(shared_world)) or _han_boar_latest()): return
+	if (shared_world.consumed[0] if is_instance_valid(shared_world) else contact_at[0] < 0): return
+	if han_radial_frames.size() != 21 and han_ground.frames.is_empty(): return
+	var tip := _han_tip_light_position()
+	if tip.is_finite():
+		rising_aura.draw(rising_layer, _position(0), tip, _visual_age(0) / maxf(a.duration, .001))
+
 func _draw_han_charge_gather(foot:Vector2,tip:Vector2,phase:float)->void:
 	var peak:=smoothstep(.07,.19,phase)*(1.0-smoothstep(.43,.54,phase))
 	if peak<=.001:return
+	if aura_preview_mode != "before":
+		_soft_light(tip,Vector2(88,65),Color("2a9cff"),peak*smoothstep(.21,.39,phase)*.58,han_chain_light)
+		return
 	for i in 11:
 		var side:=Vector2.from_angle(float(i)*TAU/11.0+.21)
 		var offset:=side*Vector2(76.0+float(i%3)*11.0,31.0+float(i%3)*10.0)
@@ -3144,6 +3213,16 @@ func _present_han_ultra() -> void:
 	var key: String = motion[0]
 	var pose_age := _visual_age(0)
 	var alive: bool = rules.hp[0] > 0
+	if alive and is_finite(han_forest_knockdown_at):
+		var fall_age := visual_clock - han_forest_knockdown_at
+		if not han_forest_ground_sound_played and fall_age >= HanForestKnockdown.GROUND_SOUND_AT:
+			han_forest_ground_sound_played = true
+			_sound("ground_land")
+		if han_forest_knockdown.present_until_ready(han_ultra, fall_age, pose_age):
+			return
+		han_forest_knockdown_at = -INF
+	elif not alive:
+		han_forest_knockdown_at = -INF
 	var strong_age := visual_clock - han_strong_hit_started
 	var strong_duration := HanStrongHitVisual.HEAVY.length
 	if alive and key in ["idle", "hit"] and strong_age >= 0.0 and strong_age < strong_duration:
