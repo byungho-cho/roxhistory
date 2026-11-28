@@ -250,6 +250,8 @@ var contact_glow:GradientTexture2D
 var tip_trail:Array[Vector2]=[]
 const BasicBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
 var basic_blade_afterglow: BasicBladeAfterglow
+const HAN_FOREST_VISIBLE_SCALE := .689
+const FOREST_DEER_VISIBLE_SCALE := 1.095
 
 func _prototype_duel()->bool:
 	return rules.ally_id=="hangyeol" and rules.enemy_id in ["forest","stag"]
@@ -257,9 +259,16 @@ func _prototype_duel()->bool:
 func character_preview_scale() -> float:
 	return ModelTest.CHARACTER_PREVIEW_SCALE if is_instance_valid(app) else 1.0
 
-func _displayed_body_point(side: int, point: Vector3) -> Vector3:
+func _visible_body_scale(side: int) -> float:
+	if side == 0 and uses_han_duel_combo():
+		return HAN_FOREST_VISIBLE_SCALE
+	if side == 1 and is_instance_valid(app) and test_ally in ["hangyeol", "gahui"] and b.key == "forest":
+		return FOREST_DEER_VISIBLE_SCALE
+	return character_preview_scale()
+
+func _displayed_body_point(side: int, point: Vector3, source_scale := 1.0) -> Vector3:
 	var root: Vector3 = shared_world.bodies[side].position
-	return root + (point - root) * character_preview_scale()
+	return root + (point - root) * (_visible_body_scale(side) / source_scale)
 
 func _saebom_duel()->bool:
 	return rules.ally_id=="saebom" and (rules.enemy_id in ["forest","stag"] or (local_shared_ranged and rules.enemy_id=="adult"))
@@ -1151,7 +1160,8 @@ func _land(side: int, key: String,contact:Dictionary={}) -> void:
 	var impact_point := _position(defender)-Vector2(0,33)
 	var displayed_contact := Vector3.ZERO
 	if is_instance_valid(shared_world):
-		displayed_contact = contact.point if contact.get("han_blade_contact", false) else _displayed_body_point(defender, contact.point)
+		var contact_scale := character_preview_scale() if contact.get("han_blade_contact", false) else 1.0
+		displayed_contact = _displayed_body_point(defender, contact.point, contact_scale)
 		impact_point = shared_world.project(displayed_contact)
 	elif side==0 and a.key=="hangyeol" and (key in ["attack","skill"] or (_prototype_duel() and key=="chain")):
 		# The calibrated mesh tip and the body's actual contact location coincide.
@@ -1595,6 +1605,7 @@ func _render_actors(delta:=0.0)->void:
 	# Repaint on pose placement, including entrance frames which skip HUD refresh.
 	location_layer.queue_redraw()
 	if is_instance_valid(shared_world):
+		shared_world.restore_display_scales()
 		var saebom_pose_mismatch:=false
 		if shared_world.saebom_pair and local_melee_polish:
 			var key:String=motion[0]
@@ -1602,6 +1613,10 @@ func _render_actors(delta:=0.0)->void:
 			saebom_pose_mismatch=blade_expected!=a.preview.has_meta("saebom_melee_blade")
 		if delta==0 or saebom_pose_mismatch:shared_world.render_poses(self,0)
 		_present_han_ultra()
+		if uses_han_duel_combo():
+			shared_world.show_han_at_scale(_visible_body_scale(0))
+		if app != null and test_ally in ["hangyeol", "gahui"]:
+			shared_world.show_deer_at_scale(_visible_body_scale(1))
 		if delta > 0.0:
 			_update_basic_blade_afterglow()
 		a.preview.position=_position(0);b.preview.position=_position(1)
@@ -1644,8 +1659,6 @@ func _render_actors(delta:=0.0)->void:
 				ground.position=ground_pivot+(ground.position-ground_pivot)*zoom+shake*arena.scale
 				ground.scale*=zoom
 		_present_approved_han_duel_pose()
-		if app != null and test_ally in ["hangyeol", "gahui"]:
-			shared_world.show_deer_at_scale(character_preview_scale())
 		return
 	a.preview.position=_position(0);b.preview.position=_position(1)
 	if a.key=="hangyeol":

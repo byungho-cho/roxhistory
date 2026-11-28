@@ -54,6 +54,9 @@ const IMPACT_DRAW_SCALE := 1600.0 / 960.0
 
 var han := HybridCharacter.new()
 var model: HanModel
+const HAN_VISIBLE_SCALE := .707
+const HAN_SCALE_SHADER := preload("res://shaders/hunt_actor_visual_scale.gdshader")
+var han_scale_material := ShaderMaterial.new()
 var floor_label: Label
 var ground_dim: ColorRect
 var effect_button: Button
@@ -102,6 +105,8 @@ func start_preview() -> void:
 	han.display.scale *= CHARACTER_PREVIEW_SCALE
 	han.viewport.size = HanModel.MODEL_TEST_VIEW_SIZE
 	han.camera.size = HanModel.MODEL_TEST_CAMERA_SIZE
+	han_scale_material.shader = HAN_SCALE_SHADER
+	han.display.material = han_scale_material
 	model = HanModel.new()
 	model.duel_binding = true
 	han.add_child(model)
@@ -168,7 +173,9 @@ func configure_camera() -> void:
 	han.camera.look_at(Vector3(0, 1.45, 0))
 	var facing: Vector2 = Hunt.DEER_SLOT - Hunt.HUNTER_BATTLE_CENTER if battle else Vector2.DOWN
 	han.pivot.rotation.y = Hunt.battlefield_ground_heading(han.camera, facing)
-	han.display.position = -han.camera.unproject_position(Vector3.ZERO) * han.display.scale
+	var foot := han.camera.unproject_position(Vector3.ZERO)
+	han.display.position = -foot * han.display.scale
+	han_scale_material.set_shader_parameter("foot_origin", foot)
 
 func toggle_battle() -> void:
 	battle = not battle
@@ -180,6 +187,8 @@ func layout_actors() -> void:
 	if not is_instance_valid(floor_label):
 		return
 	han.scale = Vector2.ONE * (HanModel.MODEL_TEST_SCALE * field.size.x / 960.0)
+	var visible_scale := HAN_VISIBLE_SCALE * minf(1.0, field.size.y * (16.0 / 9.0) / field.size.x)
+	han_scale_material.set_shader_parameter("visual_scale", visible_scale)
 	motions.position.y = field.size.y - 145
 	render_frame()
 
@@ -337,7 +346,8 @@ func _sample_effect(clip: StringName, clip_time: float, complete: bool) -> void:
 	chain_flash_layer.queue_redraw()
 
 func _project_effect(point: Vector3) -> Vector2:
-	return han.position + (han.display.position + han.camera.unproject_position(point) * han.display.scale) * han.scale
+	var offset := han.camera.unproject_position(point) - han.camera.unproject_position(Vector3.ZERO)
+	return han.position + offset * han.display.scale * han.scale * float(han_scale_material.get_shader_parameter("visual_scale"))
 
 func _impact_duration(style: int) -> float:
 	match style:
