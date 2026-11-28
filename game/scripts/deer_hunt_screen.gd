@@ -194,6 +194,10 @@ const FORMATION_CENTER := Vector2(473,325)
 const DEER_SLOT := Vector2(598,245)
 # Logical battlefield feet distances, independent of viewport or HUD scale.
 const HanCombatIdleVisual = preload("res://scripts/hunt_han_strong_hit_visual.gd")
+const FirstHuntVisualScale := preload("res://shaders/hunt_actor_visual_scale.gdshader")
+# Match 100 output pixels in the 1280x720 reference view after the approach.
+const FIRST_HUNT_HAN_VISUAL_SCALE := 1.866
+const FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE := 1.329
 const FIRST_HUNT_HAN_STANDOFF := 51.0
 const FIRST_HUNT_BODY_CLEARANCE := 36.0
 const FIRST_HUNT_HAN_CONTACT_BEGIN := .17
@@ -1869,6 +1873,9 @@ func finish_battle_transition() -> void:
 		else:
 			battle_han_view.queue_free()
 			battle_han_view = null
+		if is_instance_valid(battle_han_view) and deer is NativeBoar and deer.native_species == "forest":
+			_install_first_hunt_visual_scale(han.display, FIRST_HUNT_HAN_VISUAL_SCALE)
+			_install_first_hunt_visual_scale(deer.display, FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE)
 		solo_deploy_clock = 0.0
 	transition_elapsed = -1.0
 	branch_video.stop()
@@ -1898,6 +1905,20 @@ func finish_battle_transition() -> void:
 		battlefield.queue_redraw()
 		update_actors(0.)
 		battle_vfx_under.queue_redraw()
+
+func _install_first_hunt_visual_scale(display: Sprite2D, scale_factor: float) -> void:
+	var effect := ShaderMaterial.new()
+	effect.shader = FirstHuntVisualScale
+	effect.set_shader_parameter("visual_scale", scale_factor)
+	display.material = effect
+	_sync_first_hunt_visual_origin(display)
+
+
+func _sync_first_hunt_visual_origin(display: Sprite2D) -> void:
+	var effect := display.material as ShaderMaterial
+	if effect != null and effect.shader == FirstHuntVisualScale:
+		# The Sprite2D is already offset so the projected world origin is at its actor's feet.
+		effect.set_shader_parameter("foot_origin", -display.position / display.scale)
 
 
 const ManualHunt := preload("res://scripts/hunt_production_frontline_actions.gd")
@@ -3423,6 +3444,8 @@ func update_actors(delta: float) -> void:
 		deer.camera.position.y = lerpf(7.0,6.65,approach)
 		deer.camera.look_at(Vector3(0,1,0))
 		deer.update_geometry()
+		_sync_first_hunt_visual_origin(hunters[0].display)
+		_sync_first_hunt_visual_origin(deer.display)
 	var movement_beat := sin(clampf(pose_clock/RULES.POSE_SECONDS,0,1)*PI)
 	var smooth_ordinary := running and ((rules.first_hunt and pose in ["auto_thrust","counter"]) or (_uses_independent_first_hunt() and pose=="auto_thrust"))
 	if smooth_ordinary:movement_beat*=movement_beat
