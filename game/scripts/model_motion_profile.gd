@@ -1,6 +1,7 @@
 extends RefCounted
 # D0066 owns preview mappings, never gameplay rules or sound events.
 const ANIMAL_NAMES={"forest":"forest-deer","stag":"mountain-stag","juvenile":"juvenile-boar","adult":"adult-boar"}
+const ANIMAL_TEST_MOTIONS := {"walk": "걷기", "backstep": "뒷걸음", "attack": "평타", "skill": "스킬공격"}
 const ANIMAL_MODELS={
 	"forest":"res://assets/animals/res050/forest-deer-latest.glb",
 	"stag":"res://assets/animals/res050/mountain-stag-latest.glb",
@@ -44,7 +45,7 @@ static func install(player:AnimationPlayer,character:String)->void:
 static func animal_clip(character:String,key:String)->String:
 	match key:
 		"idle":return "req046_idle"
-		"walk":return "walk"
+		"walk", "backstep":return "walk"
 		"run":return "req046_run" if character in ["juvenile","adult"] else "run"
 		"attack":return "req046_basic_attack"
 		"hit":return "req046_hit" if character in ["juvenile","adult"] else "hit_reaction"

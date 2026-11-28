@@ -225,7 +225,7 @@ func _job_tick(delta:float)->bool:
 		job_timer -= delta
 		if job_kind in ["wood", "stone"]:
 			var work_time := gather_seconds() - job_timer
-			var contact := RESIDENT_SPRITE.wood_contact_crossed(previous_work, work_time) if job_kind == "wood" and resident_sprite else floori((work_time + .45) / 1.2) > floori((previous_work + .45) / 1.2)
+			var contact := RESIDENT_SPRITE.work_contact_crossed(job_kind, previous_work, work_time) if resident_sprite else floori((work_time + .45) / 1.2) > floori((previous_work + .45) / 1.2)
 			if contact:
 				var world: DemoWorld = get_parent()
 				if world.art_nodes.has(job_target):

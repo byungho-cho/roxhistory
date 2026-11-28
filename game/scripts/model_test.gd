@@ -190,14 +190,14 @@ func choose_category(value:String)->void:
 func rebuild_motions()->void:
 	for item in motion_buttons.values():item.free()
 	motion_buttons.clear()
-	var keys:Array=ORDER if category=="allies" else Actor.ANIMAL_ORDER+["full"]
+	var keys:Array=ORDER if category=="allies" else Wildlife.MOTIONS.keys()+["full"]
 	for i in keys.size():
 		var id:String=keys[i]
 		var title:String=Catalog.MOTIONS.get(id,Wildlife.MOTIONS.get(id,id))
 		if category=="allies" and id=="skill":title="일반 스킬"
 		if category=="allies" and id=="chain":title="연계 스킬"
 		if category=="allies" and id=="guard":title="가드"
-		if category=="animals" and id=="attack":title="기본 공격"
+		if category=="animals" and Wildlife.MOTIONS.has(id):title=Wildlife.MOTIONS[id]
 		motion_buttons[id]=button(motions,title,Rect2((i%7)*144.6,(i/7)*80.8,132.6,72.8),play_motion.bind(id))
 
 func select_model(id:String)->void:
@@ -210,6 +210,7 @@ func select_model(id:String)->void:
 	var ids:Array=(["uram","hangyeol","saebom"] if category=="allies" else ANIMALS).duplicate() if id=="all" else [id]
 	for key in ids:
 		var actor:=Actor.new();actor.create(field,key,false if paired_comparison() or running_comparison else bool(comparison_versions.get(key,false)),"A" if running_comparison else "");field.move_child(actor.preview,1)
+		if key == "forest":actor.preview.retouch_forest_motions = true
 		field.move_child(actor.death_effect,2)
 		actor.configure(battle)
 		actors[key]=actor
@@ -221,6 +222,7 @@ func select_model(id:String)->void:
 		# camera, lighting, local clock and motion mapping.
 		var right_id:=id+"_B"
 		var right:=Actor.new();right.create(field,id,true);right.configure(battle)
+		if id == "forest":right.preview.retouch_forest_motions = true
 		field.move_child(right.preview,1);actors[right_id]=right
 		field.move_child(right.death_effect,2)
 		captions[id].text=NAMES[id]+" · 원본"
@@ -244,12 +246,14 @@ func select_model(id:String)->void:
 			polygon_labels[key]=text(field,label,Rect2(0,0,260,68),24)
 	for key in model_buttons:model_buttons[key].modulate=Color.WHITE if key==id else Color(.7,.7,.7)
 	skin(model_buttons.all,ROUND_GOLD if id=="all" else ROUND_SILVER)
-	var next:=selection if motion_buttons.has(selection) else "idle"
+	var default_motion := "walk" if category=="animals" else "idle"
+	var next:=selection if motion_buttons.has(selection) else default_motion
 	var supported:=false
 	for actor in actors.values():supported=supported or actor.supported(next)
-	layout_actors();play_motion(next if supported else "idle");refresh()
+	layout_actors();play_motion(next if supported else default_motion);refresh()
 
 func play_motion(id:String)->void:
+	if category=="animals" and not motion_buttons.has(id):return
 	if running_comparison and id not in ["idle","run"]:return
 	var supported:=false
 	for actor in actors.values():supported=supported or actor.supported(id)
@@ -344,7 +348,10 @@ func render_frame()->void:
 		if age<start:
 			actor.resident_sample("idle",0.0)
 		else:
-			actor.sample(local_age,false) if running_comparison else actor.sample(age-start,route)
+			var sample_age := age-start
+			if category=="animals" and selection in ["attack","skill"]:
+				sample_age = minf(sample_age, actor.duration - .00001)
+			actor.sample(local_age,false) if running_comparison else actor.sample(sample_age,route)
 		var travel:float=actor.preview.get_meta("route_fraction",0.0)
 		var direction:=Vector2(.82,-.36) if battle else Vector2(1,.28)
 		actor.preview.position=actor.preview.get_meta("ground")+direction*travel*field.size.x*.12

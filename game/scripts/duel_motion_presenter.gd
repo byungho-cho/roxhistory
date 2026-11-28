@@ -53,13 +53,14 @@ func attack_sample(age:float,duration:float)->float:
 	var contact:=duration*.55
 	return lerpf(duration*.22,contact,clampf(age/contact,0,1)) if age<contact else age
 
-func sample(actor,side:int,key:String,age:float,until_attack:float,delta:float,extract_planar:=true, directional_deer_hit:=false)->void:
+func sample(actor,side:int,key:String,age:float,until_attack:float,delta:float,extract_planar:=true, directional_deer_hit:=false, animal_backstep:=false)->void:
 	var next_phase:=key
 	var recovering:=key=="hit" and age>=minf(.14,actor.duration*.35)
+	var planted_headbutt: bool = key == "attack" and side == 1 and actor.preview.retouch_forest_motions
 	if directional_deer_hit:
 		# Keep the current facing; the imported hit clip rolls to the side.
 		actor.preview.start(actor.clip_for("idle"));actor.preview.sample(age,false)
-		actor.active_clip=""
+		actor.restart_animal_sample=true
 	elif (key=="idle" or recovering) and until_attack>0 and until_attack<PREPARE_SECONDS:
 		next_phase="prepare"
 		var windup:float=actor.span("attack")*.22*(1.0-smoothstep(0,PREPARE_SECONDS,until_attack))
@@ -69,10 +70,10 @@ func sample(actor,side:int,key:String,age:float,until_attack:float,delta:float,e
 			# Animal adapter owns its clip state; sample only its wind-up, never contact.
 			actor.preview.start(actor.clip_for("attack"))
 			actor.preview.sample(windup,false)
-			actor.active_clip="" # Restore the authoritative motion on the next sample.
+			actor.restart_animal_sample=true
 	else:
 		actor.death_effect.modulate.a=1.0
-		actor.sample(attack_sample(age,actor.duration) if key=="attack" else age,false)
+		actor.sample(attack_sample(age,actor.duration) if key=="attack" and not planted_headbutt else age,false,animal_backstep)
 	if side==0 and extract_planar:anchor_spear_root(actor)
 	var sk:Skeleton3D=actor.preview.skeleton
 	if phase[side]!=next_phase:
@@ -80,7 +81,9 @@ func sample(actor,side:int,key:String,age:float,until_attack:float,delta:float,e
 	# Crossfade local bone poses, including additional clips whose adapter resets
 	# rests. This does not touch the shared AnimationPlayer or timing profiles.
 	blend_age[side]+=delta
-	var weight:=smoothstep(0,.06 if next_phase=="hit" else .16,blend_age[side])
+	# The headbutt starts on its planted feet. Old approach poses can
+	# linger through the passive hold and pull the hooves out of place.
+	var weight:=1.0 if planted_headbutt else smoothstep(0,.06 if next_phase=="hit" else .16,blend_age[side])
 	var previous:Dictionary=blend_from[side]
 	var current:Dictionary={}
 	for i in sk.get_bone_count():

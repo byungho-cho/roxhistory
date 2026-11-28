@@ -2,7 +2,9 @@ extends HybridCharacter
 
 const REFERENCE := preload("res://scripts/res011_lab_preview.gd")
 const Profile:=preload("res://scripts/model_motion_profile.gd")
+const DeerPose := preload("res://scripts/hunt_deer_approved_pose.gd")
 var profile_key:=""
+var retouch_forest_motions := false
 var animation:AnimationPlayer
 var skeleton:Skeleton3D
 var root_index:=-1
@@ -45,8 +47,50 @@ func motion_rate(key:String)->float:
 func presentation_length(key:String)->float:
 	return length(key)+(Profile.DEATH_HOLD+Profile.DEATH_FADE if key=="req046_common_death" else 0.0)
 
+func action_length(action: String) -> float:
+	if action == "skill":
+		return length("req046_skill_anticipation") + length("req046_skill_execute")
+	return presentation_length(Profile.animal_clip(profile_key, action))
+
+func sample_action(action: String, at: float, route: bool, restart := false) -> void:
+	var next := Profile.animal_clip(profile_key, action)
+	if action == "skill":
+		var preparation := length("req046_skill_anticipation")
+		next = "req046_skill_anticipation" if at < preparation else "req046_skill_execute"
+		if next == "req046_skill_execute":
+			at -= preparation
+	if restart or clip != next:
+		start(next)
+	if retouch_forest_motions:
+		if action in ["walk", "backstep"]:
+			_sample_forest_walk(at, route, action == "backstep")
+			return
+		if action == "attack":
+			DeerPose.forest_headbutt(skeleton, clampf(at / length(clip), 0.0, 1.0))
+			pivot.position = Vector3.ZERO
+			viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+			return
+	sample(at, route, action == "backstep")
+
+func _sample_forest_walk(at: float, route: bool, backward: bool) -> void:
+	var period := length("walk")
+	var cycles := minf(2.0, at / period) if route else at / period
+	var phase := fposmod(cycles, 1.0)
+	var weight := smoothstep(0.0, .16, cycles)
+	if route:
+		weight *= 1.0 - smoothstep(1.77, 2.0, cycles)
+	DeerPose.forest_walk(skeleton, phase, backward, weight)
+	var path := Vector3(0.0, 0.0, DeerPose.forest_stride(backward) * cycles)
+	pivot.position = skeleton.global_basis * path if route else Vector3.ZERO
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
 func root_position()->Vector3:
 	return skeleton.get_bone_pose_position(root_index) if root_index>=0 else Vector3.ZERO
+
+func planar_stride() -> Vector3:
+	if retouch_forest_motions:
+		return skeleton.global_basis * Vector3(0.0, 0.0, DeerPose.FOREST_WALK_STRIDE)
+	return skeleton.global_basis * Vector3(cycle_stride.x, 0.0, cycle_stride.z)
 
 func start(key:String)->void:
 	clip=key if animation.has_animation(key) else "idle"
@@ -61,7 +105,7 @@ func start(key:String)->void:
 	animation.seek(0,true)
 	if viewport:viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
-func sample(local_time:float,route:bool)->void:
+func sample(local_time:float,route:bool,reverse := false)->void:
 	var span:=length(clip)
 	var looping:=clip in ["walk","run","idle","req046_run","req046_idle"]
 	var moving:=clip in ["walk","run","req046_run"]
@@ -73,12 +117,15 @@ func sample(local_time:float,route:bool)->void:
 		if route and moving and cycle>=2:
 			cycle=1
 			at=span
+	if reverse:
+		at = span - at
 	animation.seek(at*motion_rate(clip),true)
 	modulate.a=1.0-smoothstep(span+Profile.DEATH_HOLD,span+Profile.DEATH_HOLD+Profile.DEATH_FADE,local_time) if clip=="req046_common_death" else 1.0
 	pivot.position=Vector3.ZERO
 	if moving:
 		if route:
-			pivot.position=skeleton.global_basis*Vector3(cycle_stride.x,0,cycle_stride.z)*cycle
+			var completed := -cycle - 1 if reverse else cycle
+			pivot.position = planar_stride() * completed
 		else:
 			var delta:=root_position()-source_root
 			pivot.position=-(skeleton.global_basis*Vector3(delta.x,0,delta.z))

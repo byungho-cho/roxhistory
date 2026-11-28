@@ -1,12 +1,81 @@
 extends RefCounted
-## Visual retarget: no center/root translation, attacks, strike clocks or VFX events.
+## Visual retargeting leaves the combatant's root and strike clocks unchanged.
 const DATA := preload("res://assets/animals/deer-motion/poses.json")
 const FEET := ["front_foot.L","front_foot.R","hind_foot.L","hind_foot.R"]
 const UPPER := ["trunk","neck","head"]
 const HEAVY_BONES := ["trunk","neck","head","tail","front_upper.R","front_shin.R","front_foot.R","hind_upper.R","hind_shin.R","hind_foot.R","front_upper.L","front_shin.L","front_foot.L","hind_upper.L","hind_shin.L","hind_foot.L"]
 const WALK_STANCE := [[30.,14.],[8.,34.],[20.,9.],[0.,24.]]
 const RUN_STANCE := [[0.,7.],[30.,39.],[16.,23.],[21.,27.]]
+const FOREST_WALK_LIFTOFF := [.28, .78, .02, .52]
+const FOREST_BACKSTEP_LIFTOFF := [.05, .55, .26, .76]
+const FOREST_STANCE := .67
+const FOREST_WALK_STRIDE := .42
+const FOREST_BACKSTEP_STRIDE := .30
+const FOREST_HEADBUTT_IMPACT := .41
 static var poses: Dictionary = DATA.data
+
+static func forest_stride(backward: bool) -> float:
+ return -FOREST_BACKSTEP_STRIDE if backward else FOREST_WALK_STRIDE
+
+static func forest_walk(rig: Skeleton3D, phase: float, backward: bool, weight: float) -> void:
+ rig.reset_bone_poses()
+ var pitch := sin(TAU * phase * 2.0)
+ # Leave a little bend even at the ends of a stride, where a straight leg
+ # would otherwise switch abruptly between a locked and a bent joint.
+ _pitch(rig, "trunk", pitch * .010 * weight, Vector3.UP * (-.033 + pitch * .004) * weight)
+ _pitch(rig, "neck", -pitch * .034 * weight)
+ _forest_hooves(rig, phase, backward, weight, false)
+
+static func forest_retreat_steps(rig: Skeleton3D, phase: float, weight: float) -> void:
+ _forest_hooves(rig, phase, true, weight, true)
+
+static func _forest_hooves(rig: Skeleton3D, phase: float, backward: bool, weight: float, from_clip: bool) -> void:
+ var liftoffs := FOREST_BACKSTEP_LIFTOFF if backward else FOREST_WALK_LIFTOFF
+ var stride := forest_stride(backward)
+ var swing := 1.0 - FOREST_STANCE
+ for i in FEET.size():
+  var hoof := rig.find_bone(FEET[i])
+  var t := fposmod(phase - float(liftoffs[i]), 1.0)
+  var lift := 0.0
+  # During stance the hoof cancels the body's advance. Only the
+  # airborne hoof travels to its next contact, with zero lift at both ends.
+  var reach := stride * (FOREST_STANCE * .5 + swing - t)
+  if t < swing:
+   var step := t / swing
+   lift = pow(sin(PI * step), 2) * (.047 if backward else .065)
+   reach -= stride * (1.0 - smoothstep(0.0, 1.0, step))
+  var rest := rig.get_bone_global_rest(hoof)
+  var target := rest.origin + Vector3(0.0, lift, reach)
+  var origin := rig.get_bone_global_pose(hoof).origin if from_clip else rest.origin
+  var goal := origin.lerp(target, weight)
+  _set_hoof(rig, hoof, rest, goal)
+
+static func forest_headbutt(rig: Skeleton3D, phase: float) -> void:
+ rig.reset_bone_poses()
+ var gather := smoothstep(.02, .19, phase) * (1.0 - smoothstep(.21, .41, phase))
+ var strike := smoothstep(.20, FOREST_HEADBUTT_IMPACT, phase) * (1.0 - smoothstep(.47, .88, phase))
+ _pitch(rig, "trunk", .20 * strike - .045 * gather, Vector3(0.0, -.043 * strike - .026 * gather, .085 * strike))
+ _pitch(rig, "neck", 1.04 * strike - .16 * gather)
+ _pitch(rig, "head", .15 * strike + .10 * gather)
+ for key: String in FEET:
+  var hoof := rig.find_bone(key)
+  var rest := rig.get_bone_global_rest(hoof)
+  _set_hoof(rig, hoof, rest, rest.origin)
+
+static func _pitch(rig: Skeleton3D, key: String, angle: float, shift := Vector3.ZERO) -> void:
+ var index := rig.find_bone(key)
+ var bone := rig.get_bone_global_pose(index)
+ rig.set_bone_global_pose(index, Transform3D(Basis(Vector3.RIGHT, angle) * bone.basis, bone.origin + shift))
+
+static func _set_hoof(rig: Skeleton3D, index: int, rest: Transform3D, goal: Vector3) -> void:
+ var shin := rig.get_bone_parent(index)
+ var upper := rig.get_bone_parent(shin)
+ var hip := rig.get_bone_global_rest(upper).origin
+ var neutral_axis := hip.direction_to(rest.origin)
+ # Keep each leg on its rest-pose bend plane throughout the step.
+ var knee_offset := rig.get_bone_global_rest(shin).origin - hip
+ _solve_hoof(rig, index, goal, knee_offset.slide(neutral_axis).normalized())
+ rig.set_bone_global_pose(index, Transform3D(rest.basis, rig.get_bone_global_pose(index).origin))
 
 static func supports(species: String) -> bool:
  return species in ["forest","stag"]
@@ -127,7 +196,7 @@ static func ram_landing(rig: Skeleton3D, ram_age: float) -> void:
   goal.y=lerpf(goal.y,floor_y,land_weight)
   _solve_hoof(rig,id,goal)
 
-static func _solve_hoof(sk: Skeleton3D, hoof: int, goal: Vector3) -> void:
+static func _solve_hoof(sk: Skeleton3D, hoof: int, goal: Vector3, bend_hint := Vector3.ZERO) -> void:
  var shin:=sk.get_bone_parent(hoof)
  var upper:=sk.get_bone_parent(shin)
  if upper<0:return
@@ -143,7 +212,8 @@ static func _solve_hoof(sk: Skeleton3D, hoof: int, goal: Vector3) -> void:
  if dir.is_zero_approx():return
  var reach:=clampf(goal.distance_to(a.origin),absf(first-second)+.0001,first+second-.0001)
  var axial:=(first*first-second*second+reach*reach)/(2.*reach)
- var pole:=ab.slide(dir).normalized()
+ var bend:=ab if bend_hint.is_zero_approx() else bend_hint
+ var pole:=bend.slide(dir).normalized()
  if pole.is_zero_approx():pole=Vector3.FORWARD.slide(dir).normalized()
  var knee:=a.origin+dir*axial+pole*sqrt(maxf(first*first-axial*axial,0.))
  sk.set_bone_global_pose(upper,Transform3D(Basis(Quaternion(ab.normalized(),(knee-a.origin).normalized()))*a.basis,a.origin))

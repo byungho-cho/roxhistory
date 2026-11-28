@@ -4,7 +4,14 @@ const ApprovedDeerPose := preload("res://scripts/hunt_deer_approved_pose.gd")
 ## body capsules, floor and swept weapon/hurt-volume contacts. No screen tests.
 const FIXED_STEP:=1.0/120.0
 const ENGAGE_DISTANCE:=2.45
+const LOCATION_RING_RADIUS := .64
+const FOREST_STANDOFF_PX := 160.0
+const FOREST_REVIEW_SCALE := 1280.0 / 960.0
+const FOREST_RETURN_SPEED := 9.0
+const FOREST_SLOT_TOLERANCE := .72
 const RECOVER_SPEED:=2.7
+const FOREST_HEADBUTT_RANGE := 2.14
+const FOREST_APPROACH_SPEED := 1.04
 const START_DISTANCE:=7.5
 const BODY_RADII:=[.29,.46]
 const WEAPON_RADIUS:=.055
@@ -41,6 +48,9 @@ var body_contacts:=0
 var knockback:=[Vector3.ZERO,Vector3.ZERO]
 var max_body_penetration:=0.0
 var deer_spear_reaction:=false
+var forest_attack_travel := [0.0, 0.0]
+var forest_deer_stride_phase := 0.0
+var forest_deer_stride_weight := 0.0
 var deer_simulation_transform := Transform3D.IDENTITY
 var deer_display_scaled := false
 var fade_materials:Array=[[],[]]
@@ -168,7 +178,7 @@ func _calibrate_weapon_axis()->void:
 	aim_bias[0]=aim_by_motion.attack
 	actor.play("idle");actors[1].play("idle")
 
-func reset()->void:
+func reset(hold_forest_deer := false)->void:
 	_restore_deer_simulation_scale()
 	restore_uram_outgoing_display()
 	uram_out_started=-1.0;uram_out_snapshot.clear();uram_out_bridge.clear();uram_out_basic_return=false
@@ -191,9 +201,15 @@ func reset()->void:
 	_end_projectile();projectile_releases.clear();_restore_sling_stone()
 	contacts.clear();body_contacts=0;max_body_penetration=0;deer_spear_reaction=false
 	knockback=[Vector3.ZERO,Vector3.ZERO]
+	forest_attack_travel = [0.0, 0.0]
+	forest_deer_stride_phase = 0.0
+	forest_deer_stride_weight = 0.0
 	previous_hurt.clear();consumed=[false,false];action_name=["idle","idle"];action_id=[0,0]
 	for i in 2:
-		bodies[i].position=direction*START_DISTANCE*.5*(-1 if i==0 else 1)
+		var slot := START_DISTANCE * .5 * (-1 if i == 0 else 1)
+		if hold_forest_deer:
+			slot = ENGAGE_DISTANCE * .5 - (START_DISTANCE if i == 0 else 0.0)
+		bodies[i].position = direction * slot
 		facing[i]=atan2(direction.x,direction.z)+(0 if i==0 else PI)
 		action_origin[i]=bodies[i].position;previous_root[i]=Vector3.ZERO
 		previous_weapon[i]=weapon_point(i);previous_hurt.append(hurt_capsule(i))
@@ -340,6 +356,16 @@ func hurt_capsule(side:int)->Dictionary:
 	var half:=maxf(0,shape.height*.5-shape.radius)
 	return {"a":hurt[side].global_position-axis*half,"b":hurt[side].global_position+axis*half,"radius":shape.radius}
 
+func han_deer_blade_capsule(display_scale: float) -> Dictionary:
+	var origin: Vector3 = bodies[1].position
+	var scale := 1.0 if deer_display_scaled else display_scale
+	var head := bone_world(1, "head")
+	var neck := bone_world(1, "neck")
+	# Follow the displayed upper neck and skull rather than extending the torso hitbox.
+	return {"a": origin + (head.lerp(neck, .25) - origin) * scale,
+		"b": origin + (head + neck.direction_to(head) * .15 - origin) * scale,
+		"radius": .15 * display_scale}
+
 static func capsule_hit(from:Vector3,to:Vector3,a:Vector3,b:Vector3,radius:float)->float:
 	# Continuous segment vs capsule: finite cylinder plus its two end spheres.
 	# This also catches fast tips that enter AND leave between rendered frames.
@@ -459,6 +485,9 @@ func render_poses(lab,delta:float)->Array:
 	for side in 2:
 		var actor=actors[side];var key:String=lab.motion[side];var age:float=lab.age[side]
 		var p=actor.preview
+		var four_enemy_motions: bool = side == 1 and lab.uses_four_wildlife_motions()
+		var forest_retouch: bool = four_enemy_motions and p.retouch_forest_motions
+		var forest_backstep: bool = forest_retouch and key == "walk" and not (lab.approach_active or lab.forest_attack_approach)
 		if side==0 and lab.test_ally=="gahui" and key!="death":
 			# The hidden reference body supplies the existing contact volume only.
 			key="idle"
@@ -499,12 +528,15 @@ func render_poses(lab,delta:float)->Array:
 			sample_age=.14 if lab.uram_guard_active() else minf(sample_age,.14)
 		if side==0 and uram_forest_pair and key=="walk":
 			sample_age=fposmod(-age*1.40,actor.duration)
-		if side==1 and key=="walk":
+		if side==1 and key=="walk" and not forest_retouch and not (four_enemy_motions and lab.approach_active):
 			# Reverse the authored hoof cycle while keeping the deer facing Han.
 			sample_age=fposmod(-age*1.65,actor.duration)
 		if side==0 and key=="chain" and not uram_pair and not saebom_pair:sample_age=lab.Accent.chain_pose(age,actor.duration)
-		var directional_hit:=side==1 and key=="hit" and deer_spear_reaction and not uram_pair
-		lab.presentation.sample(actor,side,key,sample_age,INF if lab.approach_active else float(lab.next_attack[side])-lab.rules.elapsed,delta,false,directional_hit)
+		var directional_hit:=side==1 and key=="hit" and deer_spear_reaction and not uram_pair and not four_enemy_motions
+		if four_enemy_motions and key == "idle":
+			actor.sample(0.0, false)
+		elif not (four_enemy_motions and key == "hit"):
+			lab.presentation.sample(actor,side,key,sample_age,INF if lab.approach_active else float(lab.next_attack[side])-lab.rules.elapsed,delta,false,directional_hit,forest_backstep)
 		if side==0 and saebom_pair and key=="run" and p.has_method("present_saebom_approach_finish"):
 			var remaining:=maxf(0.0,lab.APPROACH_TRAVEL*float(lab.entrance_scale)-float(lab.visual_clock)) if lab.approach_active else maxf(0.0,toward.length()-SAEBOM_MELEE_GAP)/2.9
 			p.present_saebom_approach_finish(remaining<=.68,delta,remaining)
@@ -535,7 +567,7 @@ func render_poses(lab,delta:float)->Array:
 			p.pivot.rotation.x=-.21*lift
 			p.pivot.position-=toward.normalized()*.105*lift
 		sk.force_update_all_bone_transforms()
-		if side==1 and ApprovedDeerPose.supports(actor.key):
+		if side==1 and ApprovedDeerPose.supports(actor.key) and not (four_enemy_motions and key in ["idle", "hit"]) and not (forest_retouch and key == "walk"):
 			ApprovedDeerPose.apply(sk,"heavy_hit" if directional_hit else key,sample_age)
 		var feet:=["foot.R","foot.L"] if side==0 else ["front_foot.R","front_foot.L","hind_foot.R","hind_foot.L"]
 		var bottom:=INF
@@ -678,11 +710,119 @@ func deer_return_offset()->Vector3:
 	var remaining:float=(action_origin[1]-bodies[1].position).dot(direction)
 	return direction*maxf(0,remaining)
 
+func _deer_weapon_for_step(lab) -> Vector3:
+	var point := weapon_point(1)
+	if lab.motion[1] == "attack" and actors[1].preview.retouch_forest_motions:
+		# Match the visible forehead at the same scale as the incoming Han trace.
+		return bodies[1].position.lerp(point, lab.character_preview_scale())
+	return point
+
+func forest_standoff_distance() -> float:
+	var pixels_per_unit := project(Vector3.ZERO).distance_to(project(direction)) * FOREST_REVIEW_SCALE
+	return FOREST_STANDOFF_PX / maxf(.001, pixels_per_unit)
+
+func _forest_contact_advance(lab, side: int, rest_gap: float) -> float:
+	if consumed[side] or not lab.rules.living():
+		return 0.0
+	var key: String = lab.motion[side]
+	var age: float = lab.age[side]
+	var phase := age / maxf(.001, float(actors[side].duration))
+	var open := 0.0
+	var peak := 0.0
+	var end := 0.0
+	var reach := 0.0
+	match key:
+		"attack":
+			if side == 1:
+				return 0.0
+			open = .07
+			peak = .24
+			end = .58
+			reach = 3.25
+		"skill":
+			if side == 0:
+				return 0.0
+			phase = age - float(actors[1].preview.length("req046_skill_anticipation"))
+			# The head comes back up early in the authored charge. Finish
+			# the approach while the antlers are still in the strike path.
+			peak = .15
+			end = .61
+			reach = 1.03
+		"chain":
+			if side != 0:
+				return 0.0
+			open = .29
+			peak = .47
+			end = .68
+			reach = 1.90
+		_:
+			return 0.0
+	if phase >= end:
+		return 0.0
+	return maxf(0.0, rest_gap - reach) * smoothstep(open, peak, phase)
+
+func _forest_duel_positions(lab, delta: float) -> Array:
+	var rest_gap := forest_standoff_distance()
+	var gap := (bodies[1].position - bodies[0].position).dot(direction)
+	var open_gap := gap + float(forest_attack_travel[0]) + float(forest_attack_travel[1])
+	var requested := Vector2.ZERO
+	# A target moved well beyond the normal duel slots can still be out of reach.
+	if open_gap <= rest_gap + FOREST_SLOT_TOLERANCE:
+		for side in 2:
+			requested[side] = _forest_contact_advance(lab, side, open_gap)
+	var budget := maxf(requested.x, requested.y)
+	# Simultaneous attacks share the closure needed by the shorter reach.
+	if requested.x > 0.0 and requested.y > 0.0:
+		requested *= budget / (requested.x + requested.y)
+	var current := Vector2(forest_attack_travel[0], forest_attack_travel[1])
+	var retreating := current.move_toward(Vector2.ZERO, FOREST_RETURN_SPEED * delta)
+	var held := requested.min(current).max(retreating)
+	var advancing := (requested - held).max(Vector2.ZERO)
+	var remaining := maxf(0.0, budget - held.x - held.y)
+	var new_advance := advancing.x + advancing.y
+	# The other side's return may still be underway. Spend only the gap it has
+	# actually opened, rather than adding a new approach on top of that return.
+	if new_advance > remaining:
+		advancing *= remaining / new_advance
+	var travel := held + advancing
+	var next: Array = [bodies[0].position, bodies[1].position]
+	for side in 2:
+		if lab.motion[side] == "death":
+			forest_attack_travel[side] = 0.0
+		else:
+			var toward := direction * (1.0 if side == 0 else -1.0)
+			next[side] += toward * (travel[side] - current[side])
+			forest_attack_travel[side] = travel[side]
+	return next
+
+func _forest_retreat_steps(key: String, move: float, delta: float, display_scale: float) -> void:
+	if key == "death":
+		return
+	var stepping := move < -.00001
+	var target_weight := smoothstep(.4, 4.0, absf(move) / delta) if stepping else 0.0
+	forest_deer_stride_weight = move_toward(forest_deer_stride_weight, target_weight, delta * 19.0)
+	if forest_deer_stride_weight <= .001:
+		forest_deer_stride_phase = 0.0
+		return
+	var preview = actors[1].preview
+	if stepping:
+		var rig_scale: float = preview.skeleton.global_basis.z.length() * display_scale
+		var stride := ApprovedDeerPose.FOREST_BACKSTEP_STRIDE * rig_scale
+		forest_deer_stride_phase = fposmod(forest_deer_stride_phase + absf(move) / maxf(.001, stride), 1.0)
+	ApprovedDeerPose.forest_retreat_steps(preview.skeleton, forest_deer_stride_phase, forest_deer_stride_weight)
+
 func step(lab,delta:float,prior_han_age:float=-1.0)->Array[Dictionary]:
 	_restore_deer_simulation_scale()
 	restore_saebom_deer_stop()
+	var han_forest_pair: bool = lab.uses_approved_han_entry()
+	var han_slash: bool = han_forest_pair and lab.motion[0] in ["attack", "skill"]
+	var han_edge_before: PackedVector3Array = lab.han_duel_blade_edge() if han_slash and not consumed[0] else PackedVector3Array()
+	var han_blade := han_edge_before.size() == 2
+	var deer_scale: float = lab.character_preview_scale() if han_blade else 1.0
 	var old_hurt:=[hurt_capsule(0),hurt_capsule(1)]
-	var old_weapon:=[weapon_point(0),weapon_point(1)]
+	if han_blade:
+		old_hurt[1] = han_deer_blade_capsule(deer_scale)
+	var old_weapon:=[weapon_point(0),_deer_weapon_for_step(lab)]
 	var old_floor_tip:=uram_floor_original_tip
 	var old_floor_advance:=uram_floor_trace_advance
 	var planted:bool=local_melee_polish and uram_pair and lab.motion[0]=="skill"
@@ -694,14 +834,25 @@ func step(lab,delta:float,prior_han_age:float=-1.0)->Array[Dictionary]:
 	var old_centers:=[body_shapes[0].global_position,body_shapes[1].global_position]
 	var old_guards:=[body_guards[0].global_position,body_guards[1].global_position]
 	var roots:=render_poses(lab,delta)
-	var desired:=[bodies[0].position,bodies[1].position]
+	var preserve_forest_spacing: bool = han_forest_pair and not lab.approach_active
+	var previous_deer_advance: float = forest_attack_travel[1]
+	var desired: Array = _forest_duel_positions(lab, delta) if preserve_forest_spacing else [bodies[0].position,bodies[1].position]
 	for side in 2:
 		var key:String=lab.motion[side]
 		var toward:Vector3=bodies[1-side].position-bodies[side].position;toward.y=0
 		var distance:=toward.length();toward=toward.normalized()
 		if lab.approach_active:
-			var gap:=lerpf(START_DISTANCE,URAM_FOREST_GAP if uram_forest_pair else URAM_PAIR_GAP if uram_pair else SAEBOM_GAP if saebom_pair else ENGAGE_DISTANCE,lab.entrance_progress())
-			desired[side]=direction*gap*.5*(-1 if side==0 else 1)
+			var progress: float = lab.entrance_progress()
+			if han_forest_pair:
+				var slot := ENGAGE_DISTANCE * .5
+				if side == 0:
+					slot -= lerpf(START_DISTANCE, forest_standoff_distance(), progress)
+				desired[side] = direction * slot
+			else:
+				var gap:=lerpf(START_DISTANCE,URAM_FOREST_GAP if uram_forest_pair else URAM_PAIR_GAP if uram_pair else SAEBOM_GAP if saebom_pair else ENGAGE_DISTANCE,progress)
+				desired[side]=direction*gap*.5*(-1 if side==0 else 1)
+		elif preserve_forest_spacing:
+			pass
 		elif uram_forest_pair and key=="run" and lab.rules.living() and not lab._local_ram_busy():
 			if side==1 and distance<LOCAL_BASIC_READY_MIN:
 				desired[side]-=toward*minf(1.66*delta,LOCAL_BASIC_READY_MIN-distance)
@@ -718,9 +869,12 @@ func step(lab,delta:float,prior_han_age:float=-1.0)->Array[Dictionary]:
 			var speed:=lerpf(.72,2.45,smoothstep(0.,.26,offset.length()))
 			desired[side]+=offset.limit_length(speed*delta)
 		elif side==1 and key=="walk" and lab.rules.living():
-			var offset:=deer_return_offset()
-			var speed:=RECOVER_SPEED*lerpf(.30,1.0,smoothstep(0,.22,offset.length()))
-			desired[side]+=offset.limit_length(speed*delta)
+			if lab.forest_attack_approach:
+				desired[side] += toward * minf(FOREST_APPROACH_SPEED * delta, maxf(0.0, distance - FOREST_HEADBUTT_RANGE))
+			else:
+				var offset:=deer_return_offset()
+				var speed:=RECOVER_SPEED*lerpf(.30,1.0,smoothstep(0,.22,offset.length()))
+				desired[side]+=offset.limit_length(speed*delta)
 		elif uram_forest_pair and side==1 and key=="skill" and lab.age[1]<actors[1].preview.length("req046_skill_anticipation"):
 			var age:float=lab.age[1]
 			var pre:float=age-delta
@@ -729,7 +883,9 @@ func step(lab,delta:float,prior_han_age:float=-1.0)->Array[Dictionary]:
 		elif (key in ["attack","skill","chain"] or (uram_pair and key=="counter")) and not (side==0 and lab.test_ally=="gahui"):
 			var forward:=maxf(0,float(roots[side].z-previous_root[side].z))*1.24
 			var safe:=1.75 if side==0 and key=="skill" else 1.85 if key=="chain" else .85
-			if side==1 and key=="attack" and lab.age[side]<actors[side].duration*.55:
+			if side == 1 and key == "attack" and actors[1].preview.retouch_forest_motions:
+				forward = 0.0
+			elif side==1 and key=="attack" and lab.age[side]<actors[side].duration*.55:
 				forward=maxf(forward,minf(maxf(0,distance-1.15),delta*2.4))
 			if side==1 and key=="skill":
 				var charge_age:float=lab.age[1]-actors[1].preview.length("req046_skill_anticipation")
@@ -764,16 +920,35 @@ func step(lab,delta:float,prior_han_age:float=-1.0)->Array[Dictionary]:
 		knockback[side]=knockback[side].move_toward(Vector3.ZERO,delta*5)
 	if uram_forest_pair and not lab.approach_active and not lab._local_ram_busy() and (lab.motion[0]=="attack" or (lab.motion[1]=="attack" and lab.motion[0]!="skill")):
 		_limit_local_basic_closure(desired)
+	if preserve_forest_spacing and lab.rules.living() and maxf(forest_attack_travel[0], forest_attack_travel[1]) <= .001:
+		# Only Han yields if incidental motion ever encroaches on the rest gap.
+		var gap: float = (desired[1] - desired[0]).dot(direction)
+		desired[0] -= direction * maxf(0.0, forest_standoff_distance() - gap)
 	resolve_bodies(desired,old_centers,old_guards)
+	if preserve_forest_spacing:
+		_forest_retreat_steps(lab.motion[1], forest_attack_travel[1] - previous_deer_advance, delta, lab.character_preview_scale())
+	var han_edge_after := PackedVector3Array()
+	if han_blade:
+		lab._present_han_ultra()
+		han_edge_after = lab.han_duel_blade_edge()
 	if uram_forest_pair and uram_basic_anchor and lab.motion[0] in ["attack","walk"]:_limit_uram_visible_boots()
 	var events:Array[Dictionary]=[]
 	for side in 2:
-		var now:=weapon_point(side)
-		var target:=hurt_capsule(1-side)
+		var now := weapon_point(0) if side == 0 else _deer_weapon_for_step(lab)
+		var use_han_blade := side == 0 and han_blade and han_edge_after.size() == 2
+		var target := han_deer_blade_capsule(deer_scale) if use_han_blade else hurt_capsule(1-side)
 		var key:String=lab.motion[side]
 		var length:float=actors[side].duration
+		var standoff_headbutt := han_forest_pair and side == 1 and key == "attack"
+		var standoff_han_combo: bool = side == 0 and key == "skill" and lab.uses_han_duel_combo()
 		var opens:float=length*(.24 if key=="attack" else .31)
 		var closes:float=length*(.70 if key=="attack" else .74)
+		if standoff_headbutt:
+			opens = length * ApprovedDeerPose.FOREST_HEADBUTT_IMPACT
+			closes = opens
+		elif standoff_han_combo:
+			opens = lab.ApprovedHan.DUEL_COMBO_IMPACT
+			closes = opens
 		if uram_pair and side==0 and key=="counter":
 			opens=.34;closes=minf(length,.58)
 		if side==1 and key=="skill":
@@ -781,6 +956,9 @@ func step(lab,delta:float,prior_han_age:float=-1.0)->Array[Dictionary]:
 		var prior_age:float=prior_han_age if side==0 and prior_han_age>=0 else lab.age[side]-delta
 		var age_span:=maxf(.000001,lab.age[side]-prior_age)
 		var active:bool=lab.age[side]>=opens and prior_age<=closes
+		if standoff_headbutt or standoff_han_combo:
+			var gap := bodies[0].position.distance_to(bodies[1].position)
+			active = prior_age < opens and active and gap <= forest_standoff_distance() + FOREST_SLOT_TOLERANCE
 		var committed_basic:=uram_forest_pair and key=="attack"
 		var impact:=.261 if side==0 else length*.53
 		if committed_basic:active=prior_age<impact and lab.age[side]>=impact
@@ -796,6 +974,18 @@ func step(lab,delta:float,prior_han_age:float=-1.0)->Array[Dictionary]:
 			var from:Vector3=(old_weapon[side]+shift).lerp(now,start_fraction)
 			var to:Vector3=(old_weapon[side]+shift).lerp(now,end_fraction)
 			var t:=capsule_hit(from,to,target.a,target.b,float(target.radius)+WEAPON_RADIUS)
+			if use_han_blade:
+				t = INF
+				for fraction in [0.0, .5, 1.0]:
+					var old_point := han_edge_before[0].lerp(han_edge_before[1], fraction) + shift
+					var new_point := han_edge_after[0].lerp(han_edge_after[1], fraction)
+					var edge_from := old_point.lerp(new_point, start_fraction)
+					var edge_to := old_point.lerp(new_point, end_fraction)
+					var contact := capsule_hit(edge_from, edge_to, target.a, target.b, target.radius + WEAPON_RADIUS)
+					if contact < t:
+						t = contact
+						from = edge_from
+						to = edge_to
 			if planted and side==0:
 				var axis:Vector3=(bodies[1].position-bodies[0].position)*Vector3(1,0,1)
 				axis=axis.normalized()
@@ -861,25 +1051,37 @@ func step(lab,delta:float,prior_han_age:float=-1.0)->Array[Dictionary]:
 							late_pose=true
 				if shield_t!=INF and (shield_t<=t or final_guard):
 					t=minf(shield_t,t);shield_kind=true
-			var authored_only:=committed_basic and t==INF
+			var authored_only := (committed_basic or standoff_headbutt or standoff_han_combo) and t == INF
 			if authored_only:t=clampf((impact-prior_age)/age_span,0.,1.)
+			if standoff_han_combo and authored_only and use_han_blade:
+				from = han_edge_after[1]
+				to = from
 			if t!=INF:
 				consumed[side]=true
 				var fraction:=lerpf(start_fraction,end_fraction,t)
 				var probe:Vector3=from.lerp(to,t)
 				var axis:Vector3=target.b-target.a
 				var nearest:Vector3=target.a+axis*clampf((probe-target.a).dot(axis)/maxf(.0001,axis.length_squared()),0,1)
-				var point:Vector3=now if authored_only else nearest+nearest.direction_to(probe)*float(target.radius)
+				# A standoff hit still plays its effect on Han, rather than
+				# presenting the gap as contact at the deer's muzzle.
+				var point: Vector3 = now if committed_basic and authored_only else nearest + nearest.direction_to(probe) * float(target.radius)
 				if shield_kind:
 					probe=old_weapon[side].lerp(now,fraction)+Vector3.UP*(.02 if uram_forest_pair else .10)-late_profile
 					var face:=_shield_transform() if late_pose else old_shield.interpolate_with(_shield_transform(),fraction)
 					var local:=face.affine_inverse()*probe
 					local.z=0.0;point=face*local
 				var event:={"side":side,"motion":key,"point":point,"probe":probe,"hurt":target.duplicate(),"weapon_from":from,"weapon_to":to,"normal":(bodies[1-side].position-bodies[side].position).normalized(),"action":action_id[side],"time":lab.rules.elapsed-delta+fraction*delta,"attack_age":prior_age+fraction*age_span,"active_from":opens,"active_to":closes}
+				if use_han_blade:
+					event["han_blade_contact"] = true
 				if uram_pair:event["kind"]="shield" if shield_kind else "body"
 				if committed_basic:
 					event["committed_basic"]=true
 					event["visual_contact"]=not authored_only
+				if standoff_headbutt:
+					event["standoff_headbutt"] = true
+				if standoff_han_combo:
+					event["standoff_han_combo"] = true
+					event["visual_contact"] = not authored_only
 				if planted and side==0:uram_floor_hit=event
 				else:events.append(event);contacts.append(event)
 		previous_weapon[side]=now

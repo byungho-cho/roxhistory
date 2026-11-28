@@ -11,7 +11,6 @@ const Poly = preload("res://scripts/model_test_poly_catalog.gd")
 const RunPreview=preload("res://scripts/run_comparison_preview.gd")
 const Profile=preload("res://scripts/model_motion_profile.gd")
 const DeathEffect=preload("res://scripts/model_death_effect.gd")
-const ANIMAL_ORDER=["idle","walk","run","attack","hit","skill","death"]
 const ALLY_ORDER=["idle","walk","run","attack","hit","guard","counter","skill","chain","death"]
 # Approved Uram reference: two steps in .6 preview seconds, 1.02 local units.
 const WALK_PERIOD := .6
@@ -21,7 +20,7 @@ var preview:HybridCharacter
 var motion := "idle"
 var segments:Array = []
 var duration := 0.0
-var active_clip := ""
+var restart_animal_sample := false
 var stride:=Vector3.ZERO
 var root_start:=Vector3.ZERO
 var support_yaw:=0.0
@@ -119,8 +118,7 @@ func span(id:String)->float:
 		return preview.production_han_gait_period(id)
 	if id=="walk" and not preview is Animal:return WALK_PERIOD*(2.0/3.0 if key=="saebom" else 1.0)
 	if preview is Animal:
-		if id=="skill":return preview.length("req046_skill_anticipation")+preview.length("req046_skill_execute")
-		return preview.presentation_length(clip_for(id))
+		return preview.action_length(id)
 	if preview is Uram:return preview.clip_length(clip_for(id))
 	if preview is RunPreview and id=="run":return preview.motion_duration(id)
 	var clip:=clip_for(id)
@@ -129,17 +127,17 @@ func span(id:String)->float:
 func play(id:String)->void:
 	death_effect.clear();preview.modulate.a=1.0
 	motion=id if supported(id) else "idle"
-	active_clip=""
+	restart_animal_sample=true
 	segments.clear()
 	duration=0
 	if motion=="full":
 		var included:Array=[]
-		for item in (ANIMAL_ORDER if preview is Animal else ALLY_ORDER):
+		for item in (Profile.ANIMAL_TEST_MOTIONS.keys() if preview is Animal else ALLY_ORDER):
 			if supported(item):
-				var clip:=clip_for(item)
+				var clip: String = item if item=="backstep" else clip_for(item)
 				if clip in included:continue
 				included.append(clip)
-				var length:=span(item)*(2 if item in ["walk","run"] else 1)
+				var length:=span(item)*(2 if item in ["walk","backstep","run"] else 1)
 				if item=="walk" and not preview is Animal:length=WALK_PERIOD*2
 				segments.append({"key":item,"start":duration,"end":duration+length})
 				duration+=length
@@ -152,17 +150,17 @@ func play(id:String)->void:
 		stride=resident_root()-root_start;stride.y=0
 		resident_sample(motion,0)
 
-func sample(age:float, route:bool)->void:
-	var id:=motion
+func sample(age:float, route:bool, animal_backstep := false)->void:
+	var id := "backstep" if animal_backstep else motion
 	var at:=age
 	if not segments.is_empty():
 		var last:Dictionary=segments[-1]
 		id=last.key;at=maxf(0,age-float(last.start))
 		for segment in segments:
 			if age<float(segment.end):id=segment.key;at=age-float(segment.start);break
-	elif id!="death" and id not in Catalog.REPEATS and age>=duration:id="idle";at=maxf(0,age-duration)
+	elif id!="death" and id!="backstep" and id not in Catalog.REPEATS and age>=duration:id="idle";at=maxf(0,age-duration)
 	var period:=span(id)
-	var moving:=id in ["walk","run"]
+	var moving:=id in ["walk","backstep","run"]
 	var shared_walk:=id=="walk" and not preview is Animal
 	var travel_period:=period
 	if moving and preview is Residents and preview.production_han_gait_period(id)<=0.:travel_period*=Residents.Timing.rate(key,clip_for(id))
@@ -174,13 +172,10 @@ func sample(age:float, route:bool)->void:
 	sampled_motion=id;sampled_time=clock
 	# The animal adapter preserves native root travel and stops after two cycles.
 	if preview is Animal:
-		var clip:=clip_for(id)
-		if id=="skill":
-			var preparation:float=preview.length("req046_skill_anticipation")
-			clip="req046_skill_anticipation" if at<preparation else "req046_skill_execute"
-			at=at if at<preparation else at-preparation
-		if active_clip!=clip:preview.start(clip);active_clip=clip
-		preview.sample(at,route)
+		preview.sample_action(id, at, route, restart_animal_sample)
+		restart_animal_sample=false
+		if route and motion=="full" and id=="backstep":
+			preview.pivot.position += preview.planar_stride() * 2.0
 	else:
 		resident_sample(id,clock)
 		if route and moving and not shared_walk and stride.length()>.02:

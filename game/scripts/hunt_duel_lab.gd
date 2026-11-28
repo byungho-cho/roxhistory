@@ -205,6 +205,7 @@ var start_cast_at := -1.0
 var execute_at := -1.0
 var next_attack := [0.4,1.6]
 var animal_attack_count := 0
+var forest_attack_approach := false
 var visual_clock := 0.0
 const LOCAL_PARRY_SLOW:=2.4
 var local_parry_clock:=-1.0
@@ -760,6 +761,7 @@ func reset_round(after_fade:=false) -> void:
 		b.configure(true)
 		a.preview.scale = Vector2.ONE * (HANGYEOL_BATTLE_SCALE if a.key=="hangyeol" else 1.08 if a.key=="uram" else .90)
 		b.preview.scale = Vector2.ONE * (FOREST_BATTLE_SCALE if b.key in ["forest","stag"] else .92)
+	b.preview.retouch_forest_motions = b.key == "forest" and uses_four_wildlife_motions()
 	motion = ["idle","idle"]
 	age = [0.0,0.0]
 	contact_at = [-1.0,-1.0]
@@ -772,6 +774,7 @@ func reset_round(after_fade:=false) -> void:
 	approach_active = shared_match or _han_boar_latest() or _uram_deer_close()
 	next_attack = FIRST_BASIC.duplicate() if shared_match else [0.4,1.6]
 	animal_attack_count = 0
+	forest_attack_approach = false
 	han_ground_anchor = Vector2.INF
 	fx.clear()
 	tip_trail.clear()
@@ -790,7 +793,7 @@ func reset_round(after_fade:=false) -> void:
 			shared_world=SharedWorld.new();shared_world.name="SharedDuelWorld";field.add_child(shared_world)
 			shared_world.configure(a,b,(Left+Right)*.5,local_shared_ranged,_uram_deer_close())
 		shared_world.local_melee_polish=local_melee_polish
-		shared_world.reset()
+		shared_world.reset(uses_approved_han_entry())
 		if is_instance_valid(han_ultra):
 			han_ultra.reset_duel_gait()
 	elif a.key=="hangyeol":
@@ -799,8 +802,8 @@ func reset_round(after_fade:=false) -> void:
 		a.play("idle")
 		if _prototype_duel():presentation.prepare_ready(a,_settled_anchor(0),_settled_anchor(1))
 	if approach_active:
-		motion = ["run","run"]
-		a.play("run");b.play("run")
+		motion = ["run","idle" if uses_approved_han_entry() else "walk" if uses_four_wildlife_motions() else "run"]
+		a.play(motion[0]);b.play(motion[1])
 	_start_battle_camera()
 	skill_hud.reset(rules.ally_id)
 	_render_actors()
@@ -994,13 +997,17 @@ func _try_player(key: String) -> void:
 
 func _act(side: int, key: String) -> void:
 	if side==0:_sync_saebom_knife_latch()
+	if side == 1:forest_attack_approach = false
 	var actor := a if side == 0 else b
 	motion[side] = key
 	age[side] = 0.0
 	frame_contact[side]=-1.0
 	actor.play(key)
+	var planted_combo := side == 0 and key == "skill" and uses_han_duel_combo()
+	if planted_combo:
+		actor.duration = ApprovedHan.DUEL_COMBO_DURATION
 	var duration: float = actor.duration
-	contact_at[side] = duration * (.55 if key == "attack" else .63)
+	contact_at[side] = ApprovedHan.DUEL_COMBO_IMPACT if planted_combo else duration * (.55 if key == "attack" else .63)
 	if is_instance_valid(shared_world):shared_world.begin_action(side,key)
 	if local_melee_polish and side==0 and key=="chain" and actor.key=="saebom":
 		local_bom_rally_at=rules.elapsed+.96
@@ -1125,15 +1132,16 @@ func _land(side: int, key: String,contact:Dictionary={}) -> void:
 	var impact_point := _position(defender)-Vector2(0,33)
 	var displayed_contact := Vector3.ZERO
 	if is_instance_valid(shared_world):
-		displayed_contact = _displayed_body_point(defender, contact.point)
+		displayed_contact = contact.point if contact.get("han_blade_contact", false) else _displayed_body_point(defender, contact.point)
 		impact_point = shared_world.project(displayed_contact)
 	elif side==0 and a.key=="hangyeol" and (key in ["attack","skill"] or (_prototype_duel() and key=="chain")):
 		# The calibrated mesh tip and the body's actual contact location coincide.
 		impact_point=presentation.spear_point(a)
 	var skill := key != "attack"
 	if is_instance_valid(shared_world):
-		motion_contact[side]=age[side] # Existing D0070 charge/impact FX now use contact time.
-		shared_world.apply_hit(defender,contact.normal,skill)
+		motion_contact[side]=contact.attack_age if contact.get("standoff_han_combo", false) else age[side]
+		if not (contact.get("standoff_headbutt", false) or contact.get("standoff_han_combo", false)):
+			shared_world.apply_hit(defender,contact.normal,skill)
 		if _prototype_duel() and side==0 and key=="chain":
 			accent.chain_contact()
 			var floor_contact := displayed_contact
@@ -1280,7 +1288,7 @@ func _land(side: int, key: String,contact:Dictionary={}) -> void:
 		return
 	var existing_uram_intake:=_uram_deer_close() and is_instance_valid(shared_world) and defender==0
 	ordinary_resting_hit[defender]=(key=="attack" or saebom_switch_hit or saebom_charge_hit) and not existing_uram_intake and (motion[defender]=="idle" or (defender==1 and motion[defender]=="walk" and is_instance_valid(shared_world)))
-	if (key=="attack" or saebom_switch_hit or saebom_charge_hit) and not existing_uram_intake:
+	if (key=="attack" or saebom_switch_hit or saebom_charge_hit) and not existing_uram_intake and not (defender==1 and uses_four_wildlife_motions()):
 		var receiver=a if defender==0 else b
 		OrdinaryHitAccent.on_hit(receiver.preview.skeleton,visual_clock,ordinary_resting_hit[defender],saebom_charge_hit)
 	if _uram_deer_close() and is_instance_valid(shared_world):
@@ -1350,6 +1358,7 @@ func _advance_ordinary_counter()->void:
 	_land(0,"counter",{"kind":"body","point":target,"normal":normal,"local_outreach":true})
 
 func _react(side: int, key: String) -> void:
+	if side == 1:forest_attack_approach = false
 	if side==0 and _uram_deer_close() and is_instance_valid(shared_world):
 		shared_world.mark_uram_outgoing_recovery(motion[0],key,visual_clock)
 	if side==0 and key=="idle" and motion[0]=="hit" and _uram_deer_close() and is_instance_valid(shared_world):
@@ -1358,7 +1367,7 @@ func _react(side: int, key: String) -> void:
 	motion[side] = key
 	age[side] = 0.0
 	frame_contact[side]=-1.0
-	if key=="death" and is_instance_valid(shared_world):
+	if key=="death" and (side==1 or is_instance_valid(shared_world)):
 		var player:AnimationPlayer=actor.preview.animator if actor.key=="uram" else actor.preview.animation
 		if is_instance_valid(player):player.pause()
 		actor.death_effect.clear()
@@ -1555,6 +1564,7 @@ func _render_actors(delta:=0.0)->void:
 	_sync_saebom_knife_latch()
 	if is_instance_valid(a) and is_instance_valid(b):
 		for i in 2:
+			if i==1 and uses_four_wildlife_motions():continue
 			var actor=a if i==0 else b
 			if is_instance_valid(actor.preview):
 				OrdinaryHitAccent.display(actor.preview.skeleton,visual_clock,rules.hp[i]>0,ordinary_resting_hit[i] and motion[i]=="hit",visual_clock-float(age[i]))
@@ -1624,7 +1634,14 @@ func _render_actors(delta:=0.0)->void:
 			a.preview.pivot.rotation.y=_local_floor_heading(a.preview.camera,direction)
 		b.preview.pivot.rotation.y=_local_floor_heading(b.preview.camera,-direction)
 	presentation.sample(a,0,motion[0],_visual_age(0),INF if approach_active else float(next_attack[0])-rules.elapsed,delta)
-	presentation.sample(b,1,motion[1],_visual_age(1),INF if approach_active else float(next_attack[1])-rules.elapsed,delta)
+	if motion[1]=="death":
+		# Keep the contact pose in independent viewports as well as the shared arena.
+		b.preview.modulate.a = 1.0 - smoothstep(.09, .63, age[1])
+		if age[1] >= .36:
+			b.death_effect.sample(age[1] - .36 + .08)
+			b.death_effect.modulate.a = smoothstep(.36, .47, age[1])
+	else:
+		presentation.sample(b,1,motion[1],_visual_age(1),INF if approach_active else float(next_attack[1])-rules.elapsed,delta)
 	if _han_boar_latest():han_chain_light.queue_redraw()
 	if _prototype_duel() or _han_boar_latest():
 		# Ground depth controls the compositing of independent 3D viewports.
@@ -1648,12 +1665,14 @@ func _render_actors(delta:=0.0)->void:
 	_present_approved_han_duel_pose()
 
 func _advance_shared(delta:float)->void:
-	# Render rate-independent continuous body/weapon integration. No timer can
-	# call _land on this path: only a swept 3D hurt-volume contact can do so.
+	# Integrate at a fixed step. Most hits come from a swept 3D contact;
+	# the Han/forest standoff headbutt uses its authored impact frame.
 	shared_world.capture_uram_visible_return(motion[0])
 	shared_world.restore_uram_outgoing_display()
 	shared_world.restore_uram_intake_display()
 	shared_world.restore_uram_ram_display()
+	var preserve_forest_spacing := uses_approved_han_entry()
+	frame_contact[0] = -1.0
 	while delta>.0000001:
 		var wall:=minf(delta,SharedWorld.FIXED_STEP);delta-=wall
 		var rate:=1.0
@@ -1683,11 +1702,17 @@ func _advance_shared(delta:float)->void:
 		var prior_han_age:float=age[0]
 		var prior_deer_age:float=age[1]
 		for side in 2:
-			age[side]+=dt;frame_contact[side]=-1.0
+			age[side]+=dt
+		frame_contact[1] = -1.0
 		if _prototype_duel() and motion[0]=="skill" and not shared_world.consumed[0]:
-			var windup_end:=minf(HAN_SKILL_WINDUP_LIMIT,a.duration*.55)
-			var sped_time:=clampf((windup_end-prior_han_age)/HAN_SKILL_WINDUP_RATE,0,dt)
-			age[0]+=sped_time*(HAN_SKILL_WINDUP_RATE-1)
+			if uses_han_duel_combo():
+				var impact := ApprovedHan.DUEL_COMBO_IMPACT
+				if prior_han_age < impact and age[0] >= impact:
+					frame_contact[0] = impact
+			else:
+				var windup_end:=minf(HAN_SKILL_WINDUP_LIMIT,a.duration*.55)
+				var sped_time:=clampf((windup_end-prior_han_age)/HAN_SKILL_WINDUP_RATE,0,dt)
+				age[0]+=sped_time*(HAN_SKILL_WINDUP_RATE-1)
 		var release_count:=shared_world.projectile_releases.size()
 		if _uram_deer_close() and motion[1]=="skill" and prior_deer_age<SharedWorld.FOREST_PLANT_AT and age[1]>=SharedWorld.FOREST_PLANT_AT:
 			_sound("warning")
@@ -1723,7 +1748,11 @@ func _advance_shared(delta:float)->void:
 				if shared_world.uram_attack_return_offset().length()<.01 or age[0]>=.85:
 					_react(0,"idle")
 			elif side==1 and motion[1]=="walk":
-				if shared_world.deer_return_offset().length()<.005 or age[1]>=1.2:
+				if forest_attack_approach:
+					if shared_world.bodies[0].position.distance_to(shared_world.bodies[1].position) <= SharedWorld.FOREST_HEADBUTT_RANGE + .006:
+						animal_attack_count += 1
+						_act(1, "attack")
+				elif shared_world.deer_return_offset().length()<.005 or age[1]>=1.2:
 					_react(1,"idle")
 			elif motion[side] not in ["idle","death"] and age[side]>=(MeleeKnife.DURATION if side==0 and shared_world.knife_skill_active(motion[0]) else float(actor.duration))+_uram_floor_recovery(side):
 				if side==0 and motion[0]=="counter" and _ordinary_counter_live():continue
@@ -1732,7 +1761,7 @@ func _advance_shared(delta:float)->void:
 					_act(0,"counter")
 				elif _uram_deer_close() and side==0 and motion[0] in ["attack","skill"] and rules.living() and motion[1]!="skill" and shared_world.uram_attack_return_offset().length()>.10:
 					_react(0,"walk")
-				elif side==1 and rules.living() and motion[1] in ["attack","skill","hit"] and shared_world.action_name[1] in ["attack","skill"] and shared_world.deer_return_offset().length()>.045:
+				elif side==1 and not preserve_forest_spacing and rules.living() and motion[1] in ["attack","skill","hit"] and shared_world.action_name[1] in ["attack","skill"] and shared_world.deer_return_offset().length()>.045:
 					# The lunge and backwards hoof steps are one committed move.
 					# Only the lunge has a contact window.
 					_react(1,"walk")
@@ -1747,8 +1776,14 @@ func _advance_shared(delta:float)->void:
 				elif _saebom_duel() and shared_world.bom_close and shared_world.bodies[0].position.distance_to(shared_world.bodies[1].position)>SharedWorld.SAEBOM_MELEE_GAP:
 					_react(0,"run")
 				else:_act(0,"attack")
-			if motion[1]=="idle" and rules.elapsed>=next_attack[1] and not (deer_ram_due and motion[0]!="idle"):
-				if (_saebom_duel() and shared_world.bodies[0].position.distance_to(shared_world.bodies[1].position)>SharedWorld.SAEBOM_DEER_APPROACH_GAP+.006) or (_uram_deer_close() and not deer_ram_due and not shared_world.local_basic_in_range(1)):
+			var han_casting: bool = preserve_forest_spacing and motion[0] in ["skill", "chain"]
+			if not han_casting and motion[1]=="idle" and rules.elapsed>=next_attack[1] and not (deer_ram_due and motion[0]!="idle"):
+				var gap: float = shared_world.bodies[0].position.distance_to(shared_world.bodies[1].position)
+				var next_is_basic := (animal_attack_count + 1) % 3 != 0
+				if not preserve_forest_spacing and b.preview.retouch_forest_motions and next_is_basic and gap > SharedWorld.FOREST_HEADBUTT_RANGE + .006:
+					_react(1, "walk")
+					forest_attack_approach = true
+				elif (_saebom_duel() and gap > SharedWorld.SAEBOM_DEER_APPROACH_GAP+.006) or (_uram_deer_close() and not deer_ram_due and not shared_world.local_basic_in_range(1)):
 					_react(1,"run")
 				else:
 					animal_attack_count+=1;_act(1,"skill" if animal_attack_count%3==0 else "attack")
@@ -1799,7 +1834,7 @@ func _location_ring(side:int)->PackedVector2Array:
 		var angle:=TAU*float(j)/40.0
 		var unit:=Vector2.from_angle(angle)
 		if is_instance_valid(shared_world):
-			var radius:=.64
+			var radius := SharedWorld.LOCATION_RING_RADIUS
 			path.append(shared_world.project(origin+Vector3(unit.x*radius,.025,unit.y*radius)))
 		else:
 			var span:=Vector2(24,9)
@@ -3065,14 +3100,26 @@ func _local_floor_heading(cam:Camera3D,screen_dir:Vector2)->float:
 	return atan2(world.x,world.y)
 var han_ultra
 
+func uses_four_wildlife_motions() -> bool:
+	return app != null and show_final_test35 and test_ally in ["hangyeol", "gahui"]
+
 func uses_approved_han_entry() -> bool:
 	return app != null and get_script().resource_path == "res://scripts/hunt_duel_lab.gd" and show_final_test35 and a.key == "hangyeol" and b.key == "forest"
+
+func uses_han_duel_combo() -> bool:
+	return uses_approved_han_entry() and _has_bound_han_model()
 
 func entrance_progress() -> float:
 	return ApprovedHan.entry_progress(visual_clock) if uses_approved_han_entry() else smoothstep(0.0, APPROACH_TRAVEL * entrance_scale, visual_clock)
 
 func _has_bound_han_model() -> bool:
 	return is_instance_valid(han_ultra) and is_instance_valid(han_ultra.duel_model) and han_ultra.duel_model.get_parent() == a.preview.pivot
+
+func han_duel_blade_edge() -> PackedVector3Array:
+	if not _has_bound_han_model():
+		return PackedVector3Array()
+	var blade: Node3D = han_ultra.approved_weapon
+	return PackedVector3Array([blade.to_global(ApprovedHan.APPROVED_BLADE_EDGE), blade.to_global(ApprovedHan.APPROVED_BLADE_TIP)])
 
 func _present_han_ultra() -> void:
 	if not uses_approved_han_entry():return
@@ -3084,6 +3131,7 @@ func _present_han_ultra() -> void:
 		HanStrongHitVisual.restore(a.preview)
 		var binder := ApprovedHan.new()
 		binder.duel_binding = true
+		binder.tune_duel_attacks = true
 		add_child(binder)
 		var scale: float = binder.model_test_projection_ratio(shared_world.camera, shared_world.display.scale.y) * character_preview_scale()
 		if not binder.bind_duel(a.preview.pivot, b.preview.pivot, shared_world.camera, scale):
@@ -3104,4 +3152,7 @@ func _present_han_ultra() -> void:
 	han_strong_hit_started = -INF
 	if key == "chain":
 		pose_age = Accent.chain_pose(pose_age, a.duration)
+	if key == "attack":
+		var target := shared_world.han_deer_blade_capsule(character_preview_scale())
+		han_ultra.duel_blade_target = target.a.lerp(target.b, .6)
 	han_ultra.show_duel_motion(key, pose_age, a.duration, alive, shared_world.bodies[0].position)

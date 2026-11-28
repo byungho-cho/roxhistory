@@ -3,24 +3,27 @@ extends Sprite2D
 const APPROVED_FRAME := Vector2(80, 100)
 const APPROVED_FLOOR := Vector2(40, 89)
 const APPROVED_COLUMNS := 32
+const STONE_COLUMNS := 8
 const CARRY_RENDER_SCALE := 1.5
 const CARRY_COLUMNS := 16
-# Each entry is the first sample, sample count, and clip length at the source frame rate.
+# Each entry is the first sample, sample count, and clip length at 30 source frames per second.
 const APPROVED_ROWS := {
 	"idle": Vector3i(0, 24, 122), "stretch": Vector3i(24, 24, 129),
 	"listen": Vector3i(48, 24, 120), "speak": Vector3i(72, 31, 155),
 	"cheer": Vector3i(103, 24, 79), "walk": Vector3i(127, 32, 96),
 	"wood": Vector3i(159, 24, 73), "grain": Vector3i(183, 24, 76),
-	"stone": Vector3i(207, 8, 36), "carry_wood": Vector3i(215, 16, 96),
+	"stone": Vector3i(0, 24, 30), "carry_wood": Vector3i(215, 16, 96),
 	"carry_stone": Vector3i(231, 16, 96), "carry_grain": Vector3i(247, 16, 96),
 }
 const APPROVED_MAN := preload("res://assets/characters/residents/res053-man.png")
 const APPROVED_WOMAN := preload("res://assets/characters/residents/res053-woman.png")
+const STONE_MAN := preload("res://assets/characters/residents/res053-man-stone.png")
+const STONE_WOMAN := preload("res://assets/characters/residents/res053-woman-stone.png")
 const CARRY_MAN := preload("res://assets/characters/residents/res053-man-carry.png")
 const CARRY_WOMAN := preload("res://assets/characters/residents/res053-woman-carry.png")
 const DISPLAY_SIZE_MULTIPLIER := 1.5
 const GRAIN_HARVEST_SECONDS := 1.2
-const WOOD_CONTACTS := [35.0 / 30.0, 65.0 / 30.0]
+const CONTACTS := {"wood": [35.0 / 30.0, 65.0 / 30.0], "stone": [25.0 / 30.0]}
 var direction_index:=0
 var variant:="sturdy_male"
 var shown_state := "idle"
@@ -40,9 +43,9 @@ static func gesture_duration(gesture: String) -> float:
 	var track: Vector3i = APPROVED_ROWS[gesture]
 	return track.z / 30.0
 
-static func wood_contact_crossed(before: float, after: float) -> bool:
-	var span := gesture_duration("wood")
-	for contact: float in WOOD_CONTACTS:
+static func work_contact_crossed(action: String, before: float, after: float) -> bool:
+	var span := gesture_duration(action)
+	for contact: float in CONTACTS[action]:
 		if floori((after - contact) / span) > floori((before - contact) / span):
 			return true
 	return false
@@ -79,7 +82,10 @@ func _pose_approved(state: String, fraction: float) -> void:
 	var atlas := APPROVED_WOMAN if female else APPROVED_MAN
 	var columns := APPROVED_COLUMNS
 	var render_scale := 1.0
-	if state.begins_with("carry_"):
+	if state == "stone":
+		atlas = STONE_WOMAN if female else STONE_MAN
+		columns = STONE_COLUMNS
+	elif state.begins_with("carry_"):
 		atlas = CARRY_WOMAN if female else CARRY_MAN
 		columns = CARRY_COLUMNS
 		render_scale = CARRY_RENDER_SCALE

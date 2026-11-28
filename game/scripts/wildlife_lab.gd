@@ -3,23 +3,18 @@ extends Control
 const ViewportLayout = preload("res://scripts/viewport_layout.gd")
 signal exited
 const Preview:=preload("res://scripts/wildlife_lab_preview.gd")
+const Profile:=preload("res://scripts/model_motion_profile.gd")
 const Art:=preload("res://scripts/hunt_match_art.gd")
 const GOLD:=preload("res://assets/ui/d0026/common-gold-default.svg")
 const BLUE:=preload("res://assets/ui/d0026/common-sapphire-default.svg")
-const ANIMALS:={
-	"forest":{"title":"숲사슴","file":"forest-deer-req037.glb","attack":"front_hoof_kick","slam":"front_hoof_slam","ram":"antler_ram","contact":1.20},
-	"stag":{"title":"산수사슴","file":"mountain-stag-req037.glb","attack":"front_hoof_kick","slam":"front_hoof_slam","ram":"antler_ram","contact":1.30},
-	"juvenile":{"title":"어린 수퇘지","file":"juvenile-boar-req038.glb","attack":"basic_attack","charge":"charge_ram","contact":1.05},
-	"adult":{"title":"큰 멧돼지","file":"adult-boar-req038.glb","attack":"basic_attack","charge":"heavy_charge_ram","contact":1.75},
-}
-const MOTIONS:={"idle":"대기","walk":"걷기","run":"달리기","attack":"기본 앞발차기","slam":"앞발 내려치기","ram":"뿔 들이받기","hit":"피격","charge":"돌진"}
-const LOOP:=["idle","walk","run"]
+const ANIMALS:={"forest":"숲사슴","stag":"산수사슴","juvenile":"어린 수퇘지","adult":"큰 멧돼지"}
+const MOTIONS:=Profile.ANIMAL_TEST_MOTIONS
+const LOOP:=["walk","backstep"]
 var app:Node
 var canvas:Control
 var preview:Preview
 var selected:="forest"
-var selection:="idle"
-var idle_elapsed:=0.0
+var selection:="walk"
 var local_time:=0.0
 var wall_time:=0.0
 var rate:=1.5
@@ -51,10 +46,10 @@ func _ready()->void:
 	back_button=button("‹ 캐릭터 실험실",Rect2(24,20,170,42),func():exited.emit())
 	var index:=0
 	for key in ANIMALS:
-		animal_buttons[key]=button(ANIMALS[key].title,Rect2(166+160*index,76,150,42),select_animal.bind(key),true)
+		animal_buttons[key]=button(ANIMALS[key],Rect2(166+160*index,76,150,42),select_animal.bind(key),true)
 		index+=1
 	mode_label=text("",Rect2(170,126,620,28),16)
-	status=text("대기 · 모션을 선택해 주세요",Rect2(180,157,600,28),17)
+	status=text("",Rect2(180,157,600,28),17)
 	contact_label=text("접촉 표시는 자세 검수용이며 피해·효과음이 없습니다",Rect2(130,352,700,24),15)
 	for value in [1.0,1.5]:
 		speed_buttons[value]=button("%.1f배"%value,Rect2(630+110*speed_buttons.size(),480,100,38),set_rate.bind(value),true)
@@ -90,11 +85,6 @@ func button(value:String,rect:Rect2,action:Callable,toggle:=false)->Button:
 	item.pressed.connect(action);canvas.add_child(item)
 	return item
 
-func clip_for(key:String)->String:
-	if key in ["idle","walk","run"]:return key
-	if key=="hit":return "hit_reaction"
-	return ANIMALS[selected].get(key,"")
-
 func select_animal(key:String)->void:
 	if not ANIMALS.has(key):return
 	pointer=-1;pressed_button=null
@@ -103,32 +93,28 @@ func select_animal(key:String)->void:
 	motion_buttons.clear()
 	selected=key
 	preview=Preview.new()
-	preview.model_path=preload("res://scripts/model_motion_profile.gd").ANIMAL_MODELS[key]
+	preview.model_path=Profile.ANIMAL_MODELS[key]
+	preview.profile_key=key
+	preview.retouch_forest_motions = key == "forest"
 	preview.render_size_factor=.75
 	preview.scale=Vector2.ONE*.92
 	preview.position=Vector2(480,325)
 	canvas.add_child(preview);canvas.move_child(preview,0)
 	preview.set_enabled(true)
 	for id in animal_buttons:animal_buttons[id].set_pressed_no_signal(id==selected)
-	var keys:Array=[]
-	for id in MOTIONS:
-		var clip:=clip_for(id)
-		if not clip.is_empty() and preview.animation.has_animation(clip):keys.append(id)
 	var index:=0
-	var width:=minf(126,830.0/keys.size()-8)
-	var start:=(960.0-(width+8)*keys.size()+8)*.5
-	for id in keys:
-		var label:String="기본 들이받기" if id=="attack" and key in ["juvenile","adult"] else MOTIONS[id]
-		motion_buttons[id]=button(label,Rect2(start+(width+8)*index,412,width,42),play_motion.bind(id),true)
+	var width:=126.0
+	var start:=(960.0-(width+8)*MOTIONS.size()+8)*.5
+	for id in MOTIONS:
+		motion_buttons[id]=button(MOTIONS[id],Rect2(start+(width+8)*index,412,width,42),play_motion.bind(id),true)
 		index+=1
-	play_motion("idle")
+	play_motion("walk")
 	refresh()
 
 func play_motion(key:String)->void:
-	var clip:=clip_for(key)
-	if clip.is_empty() or not preview.animation.has_animation(clip):return
-	selection=key;local_time=0;wall_time=0;contact_count=0;contact_wall=-1;contact_pulse=0;idle_elapsed=0
-	preview.start(clip);preview.sample(0,route)
+	if not MOTIONS.has(key):return
+	selection=key;local_time=0;wall_time=0;contact_count=0;contact_wall=-1;contact_pulse=0
+	preview.sample_action(key, 0.0, route, true)
 	playing=true
 	for id in motion_buttons:motion_buttons[id].set_pressed_no_signal(id==key)
 	refresh()
@@ -142,32 +128,31 @@ func toggle_route()->void:
 
 func advance(delta:float)->void:
 	if not playing:
-		if selection not in LOOP:
-			idle_elapsed+=delta*rate
-			preview.sample(idle_elapsed,false)
+		if contact_pulse>0:
+			contact_pulse=maxf(0,contact_pulse-delta)
+			refresh()
 		return
 	var before:=local_time
 	wall_time+=delta;local_time+=delta*rate
 	contact_pulse=maxf(0,contact_pulse-delta)
-	var length:=preview.length(clip_for(selection))
-	var contact:=float(ANIMALS[selected].contact) if selection in ["slam","charge"] else -1.0
+	var length:=preview.action_length(selection)
+	var contact:=float(Profile.CONTACT[selected]) if selection=="skill" else -1.0
 	if contact>0 and contact_count==0 and before<contact and local_time+.000001>=contact:
 		contact_count+=1;contact_wall=wall_time;contact_pulse=.18
 	if selection in LOOP:
-		preview.sample(local_time,route)
-		if route and selection in ["walk","run"] and local_time>=length*2:playing=false
-	elif local_time<=length:
-		preview.sample(local_time,false)
+		preview.sample_action(selection, local_time, route)
+		if route and local_time>=length*2:playing=false
 	else:
-		preview.start("idle");preview.sample(0,false);playing=false
+		preview.sample_action(selection, minf(local_time,length), false)
+		if local_time>=length:playing=false
 	refresh()
 
 func refresh()->void:
 	for value in speed_buttons:speed_buttons[value].set_pressed_no_signal(value==rate)
 	route_button.set_pressed_no_signal(route)
 	route_button.text="고정 경로 ON" if route else "고정 경로 OFF"
-	mode_label.text="%.1f배 · "%rate+("걷기·달리기: 원본 이동 2주기 고정 경로" if route else "걷기·달리기: 제자리 검수 · 돌진은 원본 이동")
-	status.text=ANIMALS[selected].title+" · "+("기본 들이받기" if selection=="attack" and selected in ["juvenile","adult"] else MOTIONS.get(selection,selection))+( " · 경로 종료" if route and not playing and selection in ["walk","run"] else " · 완료 / 대기" if not playing and selection not in LOOP else "")
+	mode_label.text="%.1f배 · "%rate+("걷기·뒷걸음: 고정 경로 2주기" if route else "걷기·뒷걸음: 제자리 검수")
+	status.text=ANIMALS[selected]+" · "+MOTIONS[selection]+(" · 완료" if not playing else "")
 	contact_label.text="접촉 자세 (검수 표시 · 피해 판정 아님)" if contact_pulse>0 else "접촉 표시는 자세 검수용이며 피해·효과음이 없습니다"
 	contact_label.modulate=Color("ffd258") if contact_pulse>0 else Color.WHITE
 
