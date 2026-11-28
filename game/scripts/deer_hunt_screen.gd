@@ -1883,7 +1883,7 @@ func finish_battle_transition() -> void:
 			_install_first_hunt_visual_scale(deer.display, FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE * prey_ratio)
 			first_hunt_skill_frames = HanSkillImpact.load_skill()
 			first_hunt_blade = HanBladeAfterglow.new()
-			first_hunt_blade.projection = _project_first_hunt_blade
+			first_hunt_blade.projection = _project_first_hunt_han
 			battlefield.add_child(first_hunt_blade)
 			battlefield.move_child(first_hunt_blade, battle_vfx_under.get_index()+1)
 		solo_deploy_clock = 0.0
@@ -1959,13 +1959,19 @@ var manual_front_fx := FrontFx.new()
 var manual_art_ready := false
 const HanBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
 const HanSkillImpact := preload("res://scripts/han_skill_impact.gd")
+const HanGround := preload("res://scripts/hunt_han_3sp_ground.gd")
+const HanRisingAura := preload("res://scripts/han_rising_aura.gd")
 var first_hunt_blade: HanBladeAfterglow
 var first_hunt_skill_frames: Array[Texture2D] = []
+var first_hunt_chain_frames: Array[Texture2D] = []
+var first_hunt_chain_ground: HanGround
+var first_hunt_chain_aura: HanRisingAura
 var first_hunt_combo_at := -INF
 var first_hunt_combo_impact_at := -INF
 var first_hunt_combo_contact_hint := .38
 var first_hunt_blade_action := 0
 var first_hunt_han_hit_at := -INF
+var first_hunt_deer_contact_points: Dictionary = {}
 
 const PreyFx := preload("res://scripts/hunt_production_prey_effects.gd")
 const RallyFx := preload("res://scripts/hunt_production_saebom_rally_vfx.gd")
@@ -2176,9 +2182,15 @@ func _draw_normal_hunt_art(front:bool) -> void:
 		var tip := _weapon_metric(1)
 		if tip.is_finite():
 			manual_front_fx.draw_uram_skill_windup(dest,prey_art.soft,_stone_render_point(tip),pose_clock/.3,1.0)
-	if front and pose == ManualHunt.HAN_SPEAR_3 and pose_clock < _manual_duration(pose) and not spear_wake.is_empty():
+	if front and pose == ManualHunt.HAN_SPEAR_3 and pose_clock < _manual_duration(pose):
 		var foot := hunters[0].position
-		manual_front_fx.draw_han_chain_cast(dest,prey_art.soft,foot,foot+Vector2(0,-20),foot.lerp(spear_wake[0],.54),spear_wake[0],pose_clock/_manual_duration(pose),spear_wake,.82)
+		var phase := pose_clock / _manual_duration(pose)
+		if first_hunt_chain_aura != null:
+			if impact_pending:
+				var tip := battle_han_view.approved_weapon.to_global(HanModel.APPROVED_BLADE_TIP)
+				first_hunt_chain_aura.draw(dest, foot, _project_first_hunt_han(tip), phase)
+		elif not spear_wake.is_empty():
+			manual_front_fx.draw_han_chain_cast(dest,prey_art.soft,foot,foot+Vector2(0,-20),foot.lerp(spear_wake[0],.54),spear_wake[0],phase,spear_wake,.82)
 	for effect in manual_effects:
 		var position2:Vector2 = effect.pos
 		match effect.kind:
@@ -2199,7 +2211,12 @@ func _draw_normal_hunt_art(front:bool) -> void:
 						HanSkillImpact.draw_skill(dest,first_hunt_skill_frames,position2,effect.axis.angle()+.57,effect.age,.85)
 			ManualHunt.HAN_SPEAR_3:
 				if front:
-					manual_front_fx.draw_han_chain_hit(dest,prey_art.soft,position2,effect.floor,effect.age,.85)
+					if first_hunt_chain_frames.is_empty():
+						manual_front_fx.draw_han_chain_hit(dest,prey_art.soft,position2,effect.floor,effect.age,.85)
+					elif effect.age < HanSkillImpact.CHAIN_SECONDS:
+						HanSkillImpact.draw_chain(dest,first_hunt_chain_frames,position2,effect.age)
+				elif first_hunt_chain_ground != null:
+					first_hunt_chain_ground.draw(dest,effect.floor,effect.age)
 				else:
 					manual_front_fx.draw_han_chain_ground(dest,prey_art.soft,effect.floor,effect.age,.85)
 			ManualHunt.URAM_CLUB_2:
@@ -2441,6 +2458,10 @@ func _tick_first_hunt_deer(elapsed:float) -> void:
 		rules.resolve_independent_prey_basic(0)
 		if rules.party_hp[0] < hp and rules.party_hp[0] > 0:
 			first_hunt_han_hit_at = manual_combat_clock
+			if is_instance_valid(first_hunt_blade):
+				var spine := battle_han_view.rig.find_bone("Spine")
+				var contact := _project_first_hunt_han(battle_han_view.bone_world(spine).origin)
+				manual_effects.append({"kind": "lab_deer_basic", "age": 0.0, "pos": contact})
 		# A lethal hit cancels an unlanded action, not an already-recorded hit.
 		if not rules.outcome.is_empty():
 			impact_pending=false
@@ -2550,7 +2571,7 @@ func _first_hunt_combo_clock() -> float:
 		time = maxf(time, HanModel.DUEL_COMBO_IMPACT + manual_combat_clock - first_hunt_combo_impact_at)
 	return time
 
-func _project_first_hunt_blade(point: Vector3) -> Vector2:
+func _project_first_hunt_han(point: Vector3) -> Vector2:
 	var han := hunters[0]
 	var display: Sprite2D = han.display
 	var origin: Vector2 = display.material.get_shader_parameter("foot_origin")
@@ -2712,6 +2733,12 @@ func play_pose(id: String) -> void:
 		first_hunt_blade_action += 1
 		first_hunt_combo_at = manual_combat_clock if id == ManualHunt.HAN_SPEAR_2 else -INF
 		first_hunt_combo_impact_at = -INF
+		if id == ManualHunt.HAN_SPEAR_3 and first_hunt_chain_aura == null:
+			first_hunt_chain_frames = HanSkillImpact.load_chain(192)
+			first_hunt_chain_aura = HanRisingAura.new()
+			var dome := HanGround.new()
+			if dome.prepare():
+				first_hunt_chain_ground = dome
 	guard_prey_origin = Vector2.INF
 	if id == "rally":
 		rally_art.start(RULES.SAEBOM)
@@ -3317,7 +3344,7 @@ func _deer_stone_capsule() -> Dictionary:
 	var rig: Skeleton3D = deer.rig
 	var points:Dictionary = {}
 	if deer is NativeBoar:
-		points = deer.native_body_points()
+		points = first_hunt_deer_contact_points if not first_hunt_deer_contact_points.is_empty() else deer.native_body_points()
 	else:
 		var rear := rig.find_bone("body")
 		var front := rig.find_bone("neck")
@@ -3625,7 +3652,7 @@ func update_actors(delta: float) -> void:
 					battle_han_view.sample_entry(solo_deploy_clock)
 				elif is_finite(first_hunt_combo_at) and _first_hunt_combo_clock() < HanModel.DUEL_COMBO_RECOVERY.length:
 					var combo_clock := _first_hunt_combo_clock()
-					battle_han_view.show_duel_motion("skill", combo_clock, HanModel.DUEL_COMBO_DURATION, true)
+					battle_han_view.show_battle_combo(combo_clock)
 					_sample_first_hunt_blade(combo_clock, true)
 				elif motion.is_empty():
 					var ready_age := maxf(0.0, solo_deploy_clock - HanModel.ENTRY_SECONDS) if solo_deploy_clock >= 0.0 else manual_combat_clock
@@ -3750,6 +3777,9 @@ func update_actors(delta: float) -> void:
 		elif smooth_ordinary:_pose_first_hunt_deer(deer,charge,charge_clock)
 		else:_pose_adult_boar(deer,charge)
 	else: deer.animate_rig(delta)
+	first_hunt_deer_contact_points = {}
+	if independent_prey and running and deer is NativeBoar and deer.native_species == "forest":
+		_present_first_hunt_flower_deer(deer, charge, charge_clock, prey_start)
 	if charge and rules.attacker == 1 and guard_prey_origin.is_finite(): _align_uram_guard()
 	var prey_visual_anchor := deer.position+ordinary_prey_visual_offset
 	prey_hud.position = prey_visual_anchor + Vector2(0,-deer.world_height*deer.scale.y-15)
@@ -3867,6 +3897,36 @@ func _snapshot_local_bones(rig:Skeleton3D)->Array[Transform3D]:
 func _blend_local_bones(rig:Skeleton3D, resting:Array[Transform3D], weight:float)->void:
 	for i in resting.size():rig.set_bone_pose(i,resting[i].interpolate_with(rig.get_bone_pose(i),weight))
 	rig.force_update_all_bone_transforms()
+
+func _present_first_hunt_flower_deer(actor: NativeBoar, striking: bool, strike_age: float, start: Vector2) -> void:
+	if adult_markers.is_empty() or not is_instance_valid(actor.native):
+		return
+	var entering := solo_deploy_clock >= 0.0
+	if not entering and not striking:
+		return
+	# The existing sweep reads the native pose captured before the visual retouch.
+	first_hunt_deer_contact_points = actor.native_body_points()
+	var height := actor.pivot.position.y
+	actor.sample_native_phase("idle", fposmod(actor.clock, float(adult_markers.idle)))
+	ApprovedDeerPose.apply(actor.rig, "hunt_idle", actor.clock)
+	var guard := _snapshot_local_bones(actor.rig)
+	if entering:
+		var origin := actor.rig.global_position
+		var stride_end := actor.rig.to_global(Vector3(0, 0, ApprovedDeerPose.FOREST_WALK_STRIDE))
+		var stride_px := actor.camera.unproject_position(origin).distance_to(actor.camera.unproject_position(stride_end))
+		var stride := stride_px * actor.display.scale.x * actor.scale.x
+		var phase := fposmod(start.distance_to(actor.position) / maxf(1.0, stride), 1.0)
+		var weight := smoothstep(0.0, .12, solo_deploy_clock) * (1.0 - smoothstep(solo_deploy_seconds - .18, solo_deploy_seconds, solo_deploy_clock))
+		ApprovedDeerPose.forest_walk(actor.rig, phase, false, weight)
+		_blend_local_bones(actor.rig, guard, weight)
+	else:
+		var impact := ApprovedDeerPose.FOREST_HEADBUTT_IMPACT
+		var phase := lerpf(0.0, impact, strike_age / IMPACT_SECONDS) if strike_age < IMPACT_SECONDS else lerpf(impact, 1.0, inverse_lerp(IMPACT_SECONDS, RULES.POSE_SECONDS, strike_age))
+		ApprovedDeerPose.forest_headbutt(actor.rig, phase)
+		var weight := smoothstep(0.0, .10, strike_age) * (1.0 - smoothstep(.38, RULES.POSE_SECONDS, strike_age))
+		_blend_local_bones(actor.rig, guard, weight)
+	actor.pivot.position.y = height
+	_plant_first_hunt_basic_root(actor.rig, actor.native.root_index)
 
 func _pose_planted_first_hunt_deer_basic(actor:NativeBoar,age:float) -> void:
 	if adult_markers.is_empty() or not is_instance_valid(actor.native):return

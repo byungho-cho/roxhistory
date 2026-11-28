@@ -5,13 +5,13 @@ const HanSkillImpact = preload("res://scripts/han_skill_impact.gd")
 const CLIPS := [
 	"retouch_idle", "retouch_listen", "retouch_talk", "retouch_angry", "retouch_cheer",
 	"walk_native", "run_native", HanModel.ENTRY_CLIP, "retouch_ready",
-	"retouch_basic_preview", "retouch_sp2", "retouch_chain", "retouch_hit", "retouch_heavy",
+	"retouch_basic_preview", HanModel.DUEL_COMBO_KEY, "retouch_chain", "retouch_hit", "retouch_heavy",
 	"retouch_knockdown", "retouch_stand", "retouch_death", "retouch_flight",
 ]
 const MOTION_RATES := {
 	&"retouch_listen": 1.5, &"retouch_talk": 1.5, &"retouch_angry": 1.5, &"retouch_cheer": 1.5,
 	&"walk_native": 1.5, &"retouch_travel_walk": 1.5, HanModel.ENTRY_CLIP: 1.5,
-	&"retouch_basic_preview": 1.3, &"retouch_sp2": 1.75, &"retouch_chain": 1.75,
+	&"retouch_basic_preview": 1.3, &"retouch_chain": 1.75,
 	&"retouch_knockdown": 1.5, &"retouch_stand": 2.0, &"retouch_death": 2.0, &"retouch_flight": 1.75,
 }
 const DRAW_OPENING_LENGTH := 1.0
@@ -29,7 +29,7 @@ const CONTACT_CUES := {
 		{"frame": 11, "style": 1, "sound": &"han_basic"},
 		{"frame": 44, "style": 1, "sound": &"han_basic"},
 	],
-	&"retouch_sp2": [{"frame": 33, "style": 2, "sound": &"han_skill"}],
+	HanModel.DUEL_COMBO_KEY: [{"frame": 20, "style": 2, "sound": &"han_skill"}],
 	&"retouch_chain": [{"frame": 99, "style": 3, "sound": &"han_chain"}],
 	&"retouch_hit": [{"frame": 0, "style": 0, "sound": &"ally_hit"}],
 	&"retouch_heavy": [{"frame": 0, "style": 0, "sound": &"heavy_hit"}],
@@ -109,6 +109,7 @@ func start_preview() -> void:
 	han.display.material = han_scale_material
 	model = HanModel.new()
 	model.duel_binding = true
+	model.tune_duel_attacks = true
 	han.add_child(model)
 	if not model.bind_duel(han.pivot, null, han.camera):
 		push_error("The approved Han model could not be started")
@@ -213,7 +214,8 @@ func play_motion(id: String) -> void:
 		var clip := StringName(CLIPS[index])
 		if route and index in [WALK, RUN]:
 			clip = &"retouch_travel_walk" if index == WALK else &"retouch_travel_run"
-		_append_step(index, clip, model.ap.get_animation(clip).length)
+		var length := HanModel.DUEL_COMBO_RECOVERY.length if clip == HanModel.DUEL_COMBO_KEY else model.ap.get_animation(clip).length
+		_append_step(index, clip, length)
 	render_frame()
 	_play_due_sounds()
 	refresh()
@@ -280,10 +282,12 @@ func render_frame() -> void:
 		if step.index == DECELERATE:
 			model.ready_from_entry = true
 			model.show_battle_ready(age - reel_duration)
+		elif idle == &"retouch_guard":
+			model.show_battle_ready(age - reel_duration)
 		else:
 			model.sample_han_clip(idle, fposmod(age - reel_duration, model.ap.get_animation(idle).length))
 	else:
-		model.sample_han_clip(step.clip, clip_time)
+		_sample_motion_step(step.clip, clip_time)
 	shown_motion = int(step.index) + 1
 	var label := "대기" if return_idle else motion_title(step.index)
 	motion_status.text = "%s · %s배속" % [label, rate]
@@ -317,6 +321,12 @@ func _stop_combat_audio() -> void:
 		if player.playing:
 			player.stop()
 
+func _sample_motion_step(clip: StringName, clip_time: float) -> void:
+	if clip == HanModel.DUEL_COMBO_KEY:
+		model.show_battle_combo(clip_time)
+	else:
+		model.sample_han_clip(clip, clip_time)
+
 func _sample_effect(clip: StringName, clip_time: float, complete: bool) -> void:
 	effect_progress = 1.0
 	var active := effects_enabled and not complete
@@ -330,7 +340,7 @@ func _sample_effect(clip: StringName, clip_time: float, complete: bool) -> void:
 			var contact_time := float(cue.frame) / HanSkillImpact.FRAME_RATE
 			if clip_time < contact_time or clip_time >= contact_time + duration:
 				continue
-			model.sample_han_clip(clip, contact_time)
+			_sample_motion_step(clip, contact_time)
 			if style == 0:
 				var chest := model.rig.find_bone("Spine")
 				effect_contact = _project_effect(model.bone_world(chest).origin)

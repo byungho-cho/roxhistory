@@ -104,7 +104,7 @@ func _check_motion_enhancements(view) -> void:
 
 func _check_default_han_rates(view) -> void:
 	var expected := [1.0, 1.5, 1.5, 1.5, 1.5, 1.5, 1.0, 1.5, 1.0,
-		1.3, 1.75, 1.75, 1.0, 1.0, 1.5, 2.0, 2.0, 1.75]
+		1.3, 1.0, 1.75, 1.0, 1.0, 1.5, 2.0, 2.0, 1.75]
 	var durations: Array[float] = []
 	var pose_times_match: bool = view.rate == 1.0
 	for index in expected.size():
@@ -135,7 +135,7 @@ func _check_default_han_rates(view) -> void:
 	view.play_motion("11")
 	view.set_rate(2.0)
 	view.advance(.2)
-	_check(absf(view.model.ap.current_animation_position - .7) < .002, "The right speed rail multiplies the tuned base speed")
+	_check(absf(view.model.ap.current_animation_position - .4) < .002, "The right speed rail doubles the approved 2SP playback")
 	view.set_rate(1.0)
 
 func _check_visible_duel_motion(duel) -> void:
@@ -222,6 +222,8 @@ func _check_han_duel_skills(duel) -> void:
 		await _press(duel.skill_button if key == "skill" else duel.chain_button, true)
 		var cost := 2 if key == "skill" else 3
 		_check(duel.motion[0] == key and is_equal_approx(duel.rules.sp, 3.0 - cost), "Han's 1v1 %dSP button spends the original cost" % cost)
+		if key == "skill":
+			_check(duel.han_ultra.duel_active_key == duel.ApprovedHan.DUEL_COMBO_KEY, "The live 2SP button starts the approved RES-055 combo")
 		var impact := false
 		for frame in 120:
 			duel.advance(1.0 / 60.0)
@@ -231,6 +233,10 @@ func _check_han_duel_skills(duel) -> void:
 				break
 		var damage := 27 if key == "skill" else 38
 		_check(impact and duel.rules.hp[1] == 100 - damage, "Han's 1v1 %dSP impact uses the existing effect and damage" % cost)
+		if key == "skill":
+			for frame in 15:
+				duel.advance(1.0 / 60.0)
+			_check(duel.han_ultra.duel_active_key == duel.ApprovedHan.DUEL_RECOVERY_KEY, "The live 2SP button uses the approved short recovery")
 	duel.reset_round()
 
 func _check_duel() -> void:
@@ -357,6 +363,7 @@ func _check_motion_sounds(view) -> void:
 	await _press(view.effect_button, true)
 	_check(not player.playing, "Turning effects off also stops active combat sounds")
 	await _press(view.motion_buttons["11"], true)
+	_check(view.steps[0].clip == view.HanModel.DUEL_COMBO_KEY and is_equal_approx(view.reel_duration, view.HanModel.DUEL_COMBO_RECOVERY.length), "The motion lab uses the same RES-055 combo and recovery as the duel")
 	view.advance(float(view.sound_timeline[0].at) + .01)
 	var skill: AudioStreamPlayer = view.combat_players[&"han_skill"]
 	_check(view.next_sound == 1 and not skill.playing, "Moving past a cue with effects off stays silent")

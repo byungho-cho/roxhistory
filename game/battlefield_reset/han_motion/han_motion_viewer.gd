@@ -1533,6 +1533,9 @@ func restore_duel_donor() -> void:
 
 func show_duel_motion(move:String,clock:float,duration:float,alive:bool,ground_position := Vector3.INF) -> void:
 	if not is_instance_valid(duel_model):return
+	if alive and tune_duel_attacks and move == "skill":
+		show_battle_combo(clock)
+		return
 	var key: String = {
 		"idle": "retouch_guard", "walk": "walk_native", "run": "run_native",
 		"attack": "retouch_basic", "skill": "retouch_sp2", "chain": "retouch_chain",
@@ -1544,18 +1547,6 @@ func show_duel_motion(move:String,clock:float,duration:float,alive:bool,ground_p
 		duel_slash_feet.clear()
 		duel_gait_key = ""
 		show_battle_ready(clock)
-		return
-	if tune_duel_attacks and key == "retouch_sp2":
-		if clock >= DUEL_COMBO_RECOVERY.length:
-			show_battle_ready(clock - DUEL_COMBO_DURATION)
-			return
-		if clock > DUEL_COMBO_FOLLOW_THROUGH+0.00001:
-			sample_han_clip(DUEL_RECOVERY_KEY,clock)
-			approved_weapon.global_transform=bone_world(hand_index)*duel_skill_grip
-			return
-		if duel_active_key != DUEL_COMBO_KEY:
-			_capture_duel_combo_stance()
-		_pose_duel_combo(clock)
 		return
 	var span := ap.get_animation(key).length
 	var phase := clampf(clock / maxf(.001, duration), 0.0, 1.0)
@@ -1716,6 +1707,17 @@ func _plant_duel_boot(side: String, pose: Transform3D) -> void:
 	var shin := bone_world(rig.get_bone_parent(foot)).basis.orthonormalized()
 	rig.set_bone_pose_rotation(foot, (shin.inverse() * pose.basis.orthonormalized()).get_rotation_quaternion())
 	rig.force_update_all_bone_transforms()
+
+func show_battle_combo(clock: float) -> void:
+	if clock >= DUEL_COMBO_RECOVERY.length:
+		show_battle_ready(clock - DUEL_COMBO_DURATION)
+	elif clock > DUEL_COMBO_FOLLOW_THROUGH + .00001:
+		sample_han_clip(DUEL_RECOVERY_KEY, clock)
+		approved_weapon.global_transform = bone_world(hand_index) * duel_skill_grip
+	else:
+		if duel_active_key != DUEL_COMBO_KEY:
+			_capture_duel_combo_stance()
+		_pose_duel_combo(clock)
 
 func _capture_duel_combo_stance() -> void:
 	duel_skill_ready.assign(duel_combo_guard)
