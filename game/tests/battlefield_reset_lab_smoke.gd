@@ -144,9 +144,10 @@ func _check_visible_duel_motion(duel) -> void:
 		return
 	var shared = duel.shared_world
 	var base_scale: float = model.model_test_projection_ratio(shared.camera, shared.display.scale.y)
-	_check(is_equal_approx(model.model_display_scale / base_scale, 1.5), "Han's 1v1 rig is 1.5 times its former visible size")
+	var han_ratio: float = duel.a.preview.pivot.scale.y / shared.han_simulation_transform.basis.get_scale().y
+	_check(is_equal_approx(model.model_display_scale / base_scale, 1.5) and is_equal_approx(han_ratio, duel.HAN_FOREST_VISIBLE_SCALE), "Han's 100-pixel display scale leaves his contact rig at its established scale")
 	var deer_ratio: float = duel.b.preview.pivot.scale.y / shared.deer_simulation_transform.basis.get_scale().y
-	_check(is_equal_approx(deer_ratio, 1.5) and is_equal_approx(shared.hurt_capsule(1).radius, .36), "Deer display grows while the hurt volume stays at its existing size")
+	_check(is_equal_approx(deer_ratio, duel.FOREST_DEER_VISIBLE_SCALE) and is_equal_approx(shared.hurt_capsule(1).radius, .36), "Deer's 100-pixel display scale leaves its hurt volume unchanged")
 	var mesh: MeshInstance3D = model.grip_mesh
 	var arm: int = model.rig.find_bone("RightArm")
 	var first_run: Quaternion = model.rig.get_bone_pose_rotation(arm)
@@ -170,7 +171,7 @@ func _check_visible_duel_motion(duel) -> void:
 	_check(duel.rules.hp[1] < deer_hp, "Approved presentation leaves real 1v1 contact active")
 	duel.reset_round()
 	_check(mesh.is_visible_in_tree() and model.ap.current_animation == "meshy116_direct", "Reset restarts the native clip on the live rig")
-	_check(is_equal_approx(duel.b.preview.pivot.scale.y, 1.5), "Duel reset applies the enlargement once")
+	_check(is_equal_approx(duel.b.preview.pivot.scale.y, duel.FOREST_DEER_VISIBLE_SCALE), "Duel reset reapplies the forest deer's display scale once")
 
 func _check_roster(screen: Node, prefix: String) -> void:
 	var available := true
@@ -256,7 +257,7 @@ func _check_duel() -> void:
 	duel = app.parry_lab
 	if not _check(duel.rules.ally_id == "gahui" and is_instance_valid(duel.gahui) and duel.gahui.rig_ready, "The same duel opens with live Gahui"):
 		return
-	_check(_gahui_has_size(duel, 1.5), "Gahui and deer use the enlarged 1v1 view")
+	_check(_gahui_has_size(duel, 1.5), "Gahui keeps her existing size and the forest deer uses the shared display size")
 	duel.set_process(false)
 	await _check_roster(duel, "DuelSelect_")
 	for i in 174:
@@ -293,7 +294,7 @@ func _gahui_has_size(screen, multiplier: float) -> bool:
 	var body_mesh := model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var height: float = body_mesh.mesh.get_aabb().size.y * model.scale.y
 	var deer_scale: float = screen.b.preview.pivot.scale.y if screen.test_ally == "gahui" else screen.flower_driver._calibration.basis.get_scale().y
-	return is_equal_approx(height / screen.Gahui.DISPLAY_HEIGHT, multiplier) and is_equal_approx(deer_scale, 1.5 if screen.test_ally == "gahui" else 1.8)
+	return is_equal_approx(height / screen.Gahui.DISPLAY_HEIGHT, multiplier) and is_equal_approx(deer_scale, screen.FOREST_DEER_VISIBLE_SCALE if screen.test_ally == "gahui" else 1.8)
 
 func _check_effect_toggle(view) -> void:
 	var button: Button = _button(view, "MotionEffects")
