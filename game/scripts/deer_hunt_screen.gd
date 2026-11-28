@@ -3566,9 +3566,11 @@ func update_actors(delta: float) -> void:
 				elif motion.is_empty():
 					var ready_age := maxf(0.0, solo_deploy_clock - HanModel.ENTRY_SECONDS) if solo_deploy_clock >= 0.0 else manual_combat_clock
 					battle_han_view.show_battle_ready(ready_age)
+				elif HanModel.HUNT_ATTACK_CLIPS.has(motion):
+					var action_span := _manual_duration(pose) if native_manual else JumpMotion.JUMP_SECONDS if side_han_jump else RULES.POSE_SECONDS
+					battle_han_view.show_hunt_attack(motion, pose_clock, action_span, manual_combat_clock)
 				else:
-					var entry := "attack" if motion == "basic" else motion
-					battle_han_view.show_duel_motion(entry, motion_time, duration, true)
+					battle_han_view.show_duel_motion(motion, motion_time, duration, true)
 			elif i==0 and hunter is Frontline.Han:
 				if stage_han and running and not approaching and approach>=1.0 and motion=="basic" and pose=="auto_thrust" and rules.outcome.is_empty():
 					HanCombatIdleVisual.basic(hunter,pose_clock)

@@ -1255,6 +1255,11 @@ const ENTRY_SECONDS := 2.3
 const ENTRY_SOURCE_DISTANCE := 3.75637
 const ENTRY_CURVE := preload("res://battlefield_reset/han_motion/han-entry-travel.tres")
 const APPROVED_RETOUCH := preload("res://battlefield_reset/han_motion/han-approved-retouch.res")
+const HUNT_ATTACK_CLIPS := {
+	"basic": &"retouch_basic", "skill": &"retouch_sp2", "chain": &"retouch_chain",
+}
+const HUNT_ATTACK_ENTER_SECONDS := .10
+const HUNT_ATTACK_RECOVER_SECONDS := .08
 const DUEL_COMBO := preload("res://battlefield_reset/han_motion/han-duel-meshy-combo-92.res")
 const DUEL_COMBO_KEY := &"retouch_duel_combo"
 const DUEL_COMBO_IMPACT := 20.0 / 30.0
@@ -1281,6 +1286,9 @@ var duel_combo_guard: Array[Transform3D] = []
 var duel_combo_guard_weapon := Transform3D.IDENTITY
 var duel_combo_hips := -1
 var duel_skill_grip := Transform3D.IDENTITY
+var hunt_attack_clock := INF
+var hunt_interrupt_pose: Array[Transform3D] = []
+var hunt_interrupt_grip := Transform3D.IDENTITY
 
 # Clip phase and forward distance at the standard model scale, measured from
 # the backward travel of each planted toe. Airborne sections continue the run.
@@ -1405,6 +1413,47 @@ func show_battle_ready(time: float) -> void:
 		approved_weapon.transform = entry_weapon_pose.interpolate_with(approved_weapon.transform, blend)
 	if blend >= 1.0:
 		ready_from_entry = false
+
+func show_hunt_attack(move: String, clock: float, duration: float, ready_time: float) -> void:
+	var key: StringName = HUNT_ATTACK_CLIPS[move]
+	var hand := rig.find_bone("RightHand")
+	if duel_active_key != key or clock < hunt_attack_clock:
+		hunt_interrupt_pose.clear()
+		if HUNT_ATTACK_CLIPS.values().has(StringName(duel_active_key)) and clock < HUNT_ATTACK_ENTER_SECONDS:
+			for joint in rig.get_bone_count():
+				hunt_interrupt_pose.append(rig.get_bone_pose(joint))
+			hunt_interrupt_grip = bone_world(hand).affine_inverse() * approved_weapon.global_transform
+		reset_duel_gait()
+	hunt_attack_clock = clock
+	var attack_time := ap.get_animation(key).length * clampf(clock / duration, 0.0, 1.0)
+	var entrance := smoothstep(0.0, HUNT_ATTACK_ENTER_SECONDS, clock)
+	var recover := smoothstep(duration - HUNT_ATTACK_RECOVER_SECONDS, duration, clock)
+	if entrance >= 1.0 and recover <= 0.0:
+		sample_han_clip(key, attack_time)
+		return
+
+	# Blend the displayed pose at the edges of the action. The original
+	# attack sample and combat clock remain intact through the contact window.
+	var guard := &"retouch_guard"
+	sample_han_clip(guard, fposmod(ready_time, ap.get_animation(guard).length))
+	var ready_pose: Array[Transform3D] = []
+	for joint in rig.get_bone_count():
+		ready_pose.append(rig.get_bone_pose(joint))
+	var ready_grip := bone_world(hand).affine_inverse() * approved_weapon.global_transform
+	if not hunt_interrupt_pose.is_empty() and clock < HUNT_ATTACK_ENTER_SECONDS:
+		var interrupt_end := HUNT_ATTACK_ENTER_SECONDS * .5
+		var to_ready := smoothstep(0.0, interrupt_end, clock)
+		for joint in ready_pose.size():
+			ready_pose[joint] = hunt_interrupt_pose[joint].interpolate_with(ready_pose[joint], to_ready)
+		ready_grip = hunt_interrupt_grip.interpolate_with(ready_grip, to_ready)
+		entrance = smoothstep(interrupt_end, HUNT_ATTACK_ENTER_SECONDS, clock)
+	var weight := entrance * (1.0 - recover)
+	sample_han_clip(key, attack_time)
+	var attack_grip := bone_world(hand).affine_inverse() * approved_weapon.global_transform
+	for joint in ready_pose.size():
+		rig.set_bone_pose(joint, ready_pose[joint].interpolate_with(rig.get_bone_pose(joint), weight))
+	rig.force_update_all_bone_transforms()
+	approved_weapon.global_transform = bone_world(hand) * ready_grip.interpolate_with(attack_grip, weight)
 
 func restore_duel_donor() -> void:
 	for mesh: MeshInstance3D in donor_meshes:
