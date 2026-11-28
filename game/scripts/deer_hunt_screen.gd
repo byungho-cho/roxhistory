@@ -1875,11 +1875,12 @@ func finish_battle_transition() -> void:
 			battle_han_view.queue_free()
 			battle_han_view = null
 		if is_instance_valid(battle_han_view) and deer is NativeBoar and deer.native_species == "forest":
-			# The Windows frame already uses this zoom. Match its projected
-			# reference size on the live camera without changing camera or contact.
+			# Match the Windows frame's preparation zoom and deer scale in
+			# the live camera's presentation without moving either actor.
 			var frame_ratio := 1.0 if pc_hunt_frame_locked else PREP_PC_FRAME_ZOOM
+			var prey_ratio := 1.0 if pc_hunt_frame_locked else frame_ratio * PREP_DEER_MODEL_SCALE
 			_install_first_hunt_visual_scale(han.display, FIRST_HUNT_HAN_VISUAL_SCALE * frame_ratio)
-			_install_first_hunt_visual_scale(deer.display, FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE * frame_ratio)
+			_install_first_hunt_visual_scale(deer.display, FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE * prey_ratio)
 			first_hunt_skill_frames = HanSkillImpact.load_skill()
 			first_hunt_blade = HanBladeAfterglow.new()
 			first_hunt_blade.projection = _project_first_hunt_blade
