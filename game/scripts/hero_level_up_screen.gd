@@ -309,9 +309,9 @@ func fit_valley() -> void:
 	valley_view.size = area.size
 	var first := valley_group * HEROES_PER_PANORAMA
 	var last := mini(first + HEROES_PER_PANORAMA - 1, DATA.size() - 1)
-	# Leave enough overscan to keep showing this section until release.
-	var low := -0.9 if first > 0 else 0.0
-	var high := float(last - first) + (0.9 if last < DATA.size() - 1 else 0.0)
+	# Each section needs room beyond its first and last hero for drag and wrap.
+	var low := -1.0
+	var high := float(last - first) + 1.0
 	var span_slots := maxf(1.0, high - low)
 	var scene_art := VALLEY_PANORAMAS[mini(valley_group, VALLEY_PANORAMAS.size()-1)] as Texture2D
 	if valley_terrain.texture != scene_art: valley_terrain.texture = scene_art
@@ -323,7 +323,7 @@ func fit_valley() -> void:
 	valley_terrain.size = native * scale_fit
 	var step := minf(target_step, maxf(0.0, valley_terrain.size.x - area.size.x - 20.0) / span_slots)
 	var lead := (valley_terrain.size.x - area.size.x - step * span_slots) * 0.5
-	var x := clampf((valley_camera - float(first) - low) * step, -maxf(0.0, lead - 10.0) if first == 0 else 0.0, (high - low) * step + (maxf(0.0, lead - 10.0) if last == DATA.size() - 1 else 0.0))
+	var x := (clampf(valley_camera - float(first), low, high) - low) * step
 	valley_terrain.position = Vector2(-lead - x, (area.size.y - valley_terrain.size.y) * 0.5)
 	# Fog is common to every section. Do not reset its offset at a landscape change.
 	var mist_travel := area.size.x * 0.34
