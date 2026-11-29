@@ -120,7 +120,8 @@ const PREP_02E_NUMBERS := preload(PREP_02E_DIR+"Jua-Numbers.ttf")
 const PREP_02E_HAN := preload(PREP_02E_DIR+"han-portrait.png")
 const CLEARING := preload("res://assets/ui/hunting-formation/clearing-meadow-1.png")
 const COMMON_MEADOW := preload("res://assets/ui/hunting-formation/clearing-meadow-wide.png")
-const MEADOW_FRAME := Vector2(1920,1080)
+const MEADOW_VIEW_CENTER := Vector2(1086,363)
+const MEADOW_VIEW_HEIGHT := 570.0
 const PREP_HUD_SIDE_MARGIN := 48.0 * 960.0 / 1670.0
 const PC_HUNT_MAP_ZOOM := .8
 var hunt_map: ShaderMaterial
@@ -399,6 +400,7 @@ func _ready() -> void:
 	if use_common_meadow:
 		ground.name = "CommonMeadowBackdrop"
 		ground.stretch_mode = TextureRect.STRETCH_SCALE
+		_add_meadow_corner_haze()
 	else:
 		ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		ground.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -520,6 +522,26 @@ func build_scenery() -> void:
 	var rock := MATCH.picture(battlefield,preload("res://assets/environment/rock-v018.png"),Rect2(767,346,38,25))
 	rock.name = "ReactiveRock"
 	rock.pivot_offset = Vector2(rock.size.x*.5,rock.size.y*.85)
+
+
+func _add_meadow_corner_haze() -> void:
+	var haze := ColorRect.new()
+	haze.name = "MeadowCornerHaze"
+	haze.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shader := Shader.new()
+	shader.code = """
+shader_type canvas_item;
+void fragment() {
+	vec2 corner = min(UV, vec2(1.0) - UV);
+	float fade = 1.0 - smoothstep(0.0, 1.0, length(corner / vec2(0.15, 0.20)));
+	COLOR = vec4(0.61, 0.79, 0.85, fade * 0.26);
+}
+"""
+	var haze_material := ShaderMaterial.new()
+	haze_material.shader = shader
+	haze.material = haze_material
+	add_child(haze)
+	haze.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func fit_layout() -> void:
@@ -1631,8 +1653,12 @@ func handle_pan(event: InputEvent, at: Vector2) -> bool:
 	if pan_pointer!=pointer:return false
 	if not pan_moved and at.distance_to(pan_start)<7.0:return true
 	pan_moved = true
-	var margin := _meadow_margin(zoom)/canvas.scale if use_common_meadow else Vector2(45,25)+DESIGN*(zoom-1.0)*.15
-	pan = (pan+(at-pan_last)/canvas.scale).clamp(-margin,margin)
+	pan += (at-pan_last)/canvas.scale
+	if use_common_meadow:
+		pan = _clamp_meadow_pan(pan, _meadow_art_rect(zoom))
+	else:
+		var margin := Vector2(45,25)+DESIGN*(zoom-1.0)*.15
+		pan = pan.clamp(-margin,margin)
 	pan_last = at
 	return true
 
@@ -3737,10 +3763,17 @@ func _start_camera_accent(source:String,point:Vector2) -> bool:
 	return true
 
 
-func _meadow_margin(art_zoom: float) -> Vector2:
-	var crop_scale := maxf(size.x/MEADOW_FRAME.x,size.y/MEADOW_FRAME.y)
-	var painted_size := COMMON_MEADOW.get_size()*crop_scale*maxf(1.0,art_zoom)
-	return ((painted_size-size)*.5).max(Vector2.ZERO)
+func _meadow_art_rect(art_zoom: float) -> Rect2:
+	# Keep the same vertical view on wider displays until the full width of the painting is needed.
+	var crop_scale := maxf(size.y / MEADOW_VIEW_HEIGHT, size.x / COMMON_MEADOW.get_width())
+	var art_scale := crop_scale * maxf(1.0, art_zoom)
+	var painted_size := COMMON_MEADOW.get_size() * art_scale
+	var origin := (size * .5 - MEADOW_VIEW_CENTER * art_scale).clamp(size - painted_size, Vector2.ZERO)
+	return Rect2(origin, painted_size)
+
+
+func _clamp_meadow_pan(offset: Vector2, art: Rect2) -> Vector2:
+	return (offset * canvas.scale).clamp(size - art.end, -art.position) / canvas.scale
 
 
 func update_camera(delta: float) -> void:
@@ -3763,11 +3796,10 @@ func update_camera(delta: float) -> void:
 	battlefield.scale = battlefield.scale.lerp(Vector2.ONE*target,weight)
 	var anchor_weight := clampf((battlefield.scale.x-1.0)*2.0,0.0,1.0)
 	var anchor := camera_center.lerp(focus,anchor_weight)
-	var meadow_margin := Vector2.ZERO
+	var meadow_art := Rect2()
 	if use_common_meadow:
-		meadow_margin = _meadow_margin(battlefield.scale.x/resting_zoom)
-		var pan_limit := meadow_margin/canvas.scale
-		pan = pan.clamp(-pan_limit,pan_limit)
+		meadow_art = _meadow_art_rect(battlefield.scale.x / resting_zoom)
+		pan = _clamp_meadow_pan(pan, meadow_art)
 	battlefield.position = battlefield.position.lerp(anchor-focus*battlefield.scale+pan,weight)
 	if pc_hunt_frame_locked and is_instance_valid(chapter_story_battle):
 		chapter_story_battle.scale = battlefield.scale
@@ -3778,8 +3810,8 @@ func update_camera(delta: float) -> void:
 		# Move over the painted overscan. Its horizon stays level at every model angle.
 		var neutral_position := camera_center.lerp(neutral_focus,anchor_weight)-neutral_focus*battlefield.scale
 		var art_pan := (battlefield.position-neutral_position)*canvas.scale
-		ground.size = size+meadow_margin*2.0
-		ground.position = art_pan.clamp(-meadow_margin,meadow_margin)-meadow_margin
+		ground.size = meadow_art.size
+		ground.position = (meadow_art.position + art_pan).clamp(size - meadow_art.size, Vector2.ZERO)
 	elif hunt_map != null and ground.material == hunt_map:
 		ground.scale = Vector2.ONE
 		ground.position = Vector2.ZERO
