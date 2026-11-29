@@ -51,6 +51,7 @@ var han_motion: Control
 var poster: TextureRect
 var video: VideoStreamPlayer
 var bold := FontVariation.new()
+var roster_semibold := FontVariation.new()
 
 
 static func active_party(state: Dictionary, available: Array) -> Array[String]:
@@ -68,6 +69,8 @@ func _ready() -> void:
 	z_index = 100
 	bold.base_font = SANS
 	bold.variation_embolden = .55
+	roster_semibold.base_font = SANS
+	roster_semibold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 650.0}
 	picture(self, preload(ART + "01_meadow_original.png"), Rect2()).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var meadow := get_child(0) as TextureRect
 	meadow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -201,6 +204,13 @@ func build_portraits() -> void:
 	faces.append_array(LOCKED_HEADS)
 
 
+func roster_secondary(parent: Control, text: String, rect: Rect2, pixels: int) -> void:
+	var line := label(parent, text, rect, pixels, Color("fff0d5"), roster_semibold)
+	line.add_theme_color_override("font_shadow_color", Color(.12,.09,.05,.85))
+	line.add_theme_constant_override("shadow_offset_x", 1)
+	line.add_theme_constant_override("shadow_offset_y", 1)
+
+
 func build_roster() -> void:
 	var backing := ColorRect.new()
 	backing.name = "HuntPartyRosterBackdrop"
@@ -210,7 +220,7 @@ func build_roster() -> void:
 	backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(backing)
 	label(content, "동료 명단", Rect2(913,95,380,56), 39, PAPER, SERIF)
-	label(content, "동료를 눌러 미리 보고, 체크로 출전을 선택하세요.", Rect2(915,148,473,38), 16, Color("dedbd0"))
+	roster_secondary(content, "행은 미리보기 · 체크하면 출전", Rect2(915,148,275,38), 18)
 	var owned_label := label(content, "보유 %d / 전체 %d" % [owned.size(), LABELS.size()], Rect2(1202,162,184,29), 20, GOLD, bold)
 	owned_label.name = "HuntPartyOwnedCount"
 	owned_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -231,9 +241,7 @@ func build_roster() -> void:
 			face.material = gray
 			face.modulate.a = .79
 		label(row, display_name, Rect2(138,8,230,31), 21, PAPER, bold)
-		var role := label(row, ROLES[index], Rect2(139,37,233,27), 15, Color("f2e7ce"))
-		role.add_theme_color_override("font_outline_color", Color("252019"))
-		role.add_theme_constant_override("outline_size", 2)
+		roster_secondary(row, ROLES[index], Rect2(139,37,233,27), 20)
 		picture(row, preload(ART + "19_roster_row_divider.png"), Rect2(0,72,473,1))
 		var check: TextureRect
 		if is_owned:
