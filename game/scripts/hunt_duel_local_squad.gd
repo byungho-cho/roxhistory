@@ -12,6 +12,9 @@ signal story_deer_shove_impact
 
 const Actor = preload("res://scripts/model_test_actor.gd")
 const Hunt = preload("res://scripts/deer_hunt_screen.gd")
+const BoarChargeView := preload("res://scripts/res056/boar_charge_view.gd")
+const DeerCollar := preload("res://scripts/res056/deer_basic_collar.gd")
+const StoryHan := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const ChapterEnemyLevels = preload("res://scripts/hunt_chapter_one_catalog.gd")
 const FrontlineActions = preload("res://scripts/hunt_production_frontline_actions.gd")
 const Presenter = preload("res://scripts/duel_motion_presenter.gd")
@@ -118,7 +121,6 @@ var knife_events:Array[Dictionary]=[]
 const HAN_3SP_SPLASH_FRACTION:=.60
 const CampaignSaebom := preload("res://scripts/hunt_campaign_saebom.gd")
 const CampaignSaebomFx := preload("res://scripts/hunt_campaign_saebom_fx.gd")
-const EquipmentGleam := preload("res://scripts/hunt_equipment_gleam.gd")
 const CampaignCast := preload("res://scripts/hunt_duel_saebom_3p_effect.gd")
 const CAMPAIGN_URAM_TAUNT := preload("res://assets/ui/d0071-hud/uram-taunt.png")
 var campaign_saebom: CampaignSaebom
@@ -140,6 +142,7 @@ var authored_draw:Callable
 var ring_project:Callable
 var weapon_draw:Callable
 var story_han_weapon_draw:Callable
+var story_han_view: StoryHan
 const StoryFoot = preload("res://scripts/hunt_production_hunt_presentation.gd")
 var bom_hit_draw:Callable
 var bom_trail_draw:Callable
@@ -280,13 +283,17 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		var actor:=Actor.new();actor.create(self,id);actor.configure(true,battlefield_angles)
 		if id=="uram" and _story_uram_tank():
 			var tank_view:=actor.preview as HybridCharacter
-			if is_instance_valid(tank_view.shield) and tank_view.shield.mesh is QuadMesh:
-				var large:=tank_view.shield.mesh.duplicate() as QuadMesh
-				large.size*=1.50
-				tank_view.shield.mesh=large
 			tank_view.enable_campaign_right_shield()
 		if id=="hangyeol" and not story_encounter.is_empty() and actor.preview.has_method("install_han_production_motion"):
 			actor.preview.call("install_han_production_motion")
+			var presentation := StoryHan.new()
+			presentation.duel_binding = true
+			presentation.tune_duel_attacks = true
+			actor.preview.add_child(presentation)
+			if presentation.bind_duel(actor.preview.pivot, null, actor.preview.camera):
+				story_han_view = presentation
+			else:
+				presentation.queue_free()
 		var visual_multiplier:=Hunt.BATTLEFIELD_MODEL_MULTIPLIER if not story_encounter.is_empty() else 1.0
 		if not story_encounter.is_empty() and id=="juvenile": visual_multiplier *= Hunt.HUNT_JUVENILE_BOAR_MODEL_SCALE
 		actor.preview.scale=Vector2.ONE*[.76588,1.08,.90,.82588,.82588,.82588][i]*visual_multiplier
@@ -300,6 +307,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			campaign_far_wing.draw.connect(_paint_campaign_wing.bind(campaign_far_wing, false))
 		if not story_encounter.is_empty() and pc_prepared_body_heights.size() > i:
 			var combat_rig: Skeleton3D = campaign_saebom.rig if i==2 and campaign_saebom!=null else null
+			if i == 0 and story_han_view != null: combat_rig = story_han_view.rig
 			var actual := Hunt.projected_body_height(actor.preview,combat_rig)
 			if pc_prepared_body_heights[i] > .001 and actual > .001:
 				actor.preview.scale *= pc_prepared_body_heights[i] / actual
@@ -504,6 +512,15 @@ func grant_sp()->void:
 	_draw_pose(0.0)
 
 func _play(u:Dictionary,key:String)->void:
+	var charge := u.get("charge_fx") as BoarChargeView
+	if charge != null:
+		if key == "skill":
+			u.erase("charge_hit_at")
+			charge.begin_cast(u.actor.preview.length("req046_skill_anticipation"))
+		elif key == "idle" and u.move == "skill" and u.age >= u.actor.duration:
+			charge.end_cast()
+		elif u.move == "skill" or key == "death":
+			charge.clear()
 	u.actor.play(key);u.move=key;u.age=0.0;u.contact=-1.0
 	if local_melee_polish and u.id=="saebom" and key=="chain":rally_silver_cast_at=elapsed
 	if u.id=="saebom" and key not in ["attack","skill"]:
@@ -653,6 +670,7 @@ func _begin(i:int,key:String,target:int)->void:
 	if key=="attack" and target==1:story_uram_opening_targets.erase(i)
 	var dur:float=u.actor.duration
 	u.contact=dur*.54
+	if i == 0 and key == "skill": u.han_skill_contact = u.contact
 	if local_melee_polish and i==1:
 		if key=="chain":
 			u.guarded=false
@@ -779,6 +797,8 @@ func _present_story_ally_death(u: Dictionary) -> void:
 	actor.resident_sample("death",minf(u.age,duration-.00001))
 	var grave_age := maxf(0.0, float(u.age) - duration)
 	actor.preview.modulate.a = DeathArt.model_alpha(grave_age)
+	if u.id == "hangyeol" and story_han_view != null:
+		story_han_view.show_duel_motion("death", u.age, duration, false)
 	actor.death_effect.position = u.feet
 	actor.death_effect.z_index = 598
 	actor.death_effect.sample(grave_age)
@@ -815,9 +835,11 @@ func present_victory(delta: float) -> void:
 		u.actor.sample(victory_age,false)
 		if blend<1.0:CastHud.blend_pose(view.skeleton,state.pose,blend)
 		view.pivot.position=(state.pivot as Vector3).lerp(view.pivot.position,blend)
-		view.pivot.rotation.y=float(state.yaw) if i == 0 and int(story_encounter.number) == 1 else lerp_angle(float(state.yaw),0.0,blend)
+		view.pivot.rotation.y=float(state.yaw) if i == 0 else lerp_angle(float(state.yaw),0.0,blend)
+		if i == 0 and story_han_view != null: story_han_view.show_battle_ready(victory_age)
 		if i == 2 and campaign_saebom != null:
 			campaign_saebom.sync("idle", victory_age, u.actor.duration)
+			campaign_saebom.dagger.hide()
 		view.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 	for i in range(3,units.size()):
 		_present_story_prey_death(units[i])
@@ -912,6 +934,7 @@ func _start_story_deer_shove()->bool:
 	story_deer_shove_han=han.feet
 	story_deer_shove_han_end=Vector2(maxf(165.,story_deer_shove_han.x-STORY_SHOVE_AIR_TRAVEL-STORY_SHOVE_GROUND_EXTRA),story_deer_shove_han.y+6.)
 	story_deer_shove_deer=deer.feet
+	_show_story_han_donor(true)
 	han.actor.play("hit")
 	deer.actor.play("attack")
 	return true
@@ -1005,6 +1028,7 @@ func _tick_story_han_stand_up(real_delta: float) -> bool:
 		return false
 	if story_han_stand_up.sample(real_delta):
 		_play(units[0], "idle")
+		_show_story_han_donor(false)
 		story_han_stand_up = null
 	return true
 
@@ -1231,6 +1255,10 @@ func _step(dt:float)->void:
 			ended = true
 		elif right < 0:
 			story_outcome = "win"
+		if ended:
+			for u in units:
+				var charge := u.get("charge_fx") as BoarChargeView
+				if charge != null: charge.clear()
 
 func _resolve(i:int)->void:
 	var u:=units[i];var j:int=u.victim
@@ -1502,6 +1530,8 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		return
 	if _story_uram_tank() and j==1 and amount<=0:return
 	if j==1 and target.move=="chain" and target.age>URAM_GUARD_LATEST and target.age<minf(URAM_GUARD_EARLIEST,target.actor.duration) and (not local_melee_polish or (not bool(target.get("guarded",false)) and int(target.get("guard_source",-1))==i)):
+		if key == "skill" and units[i].has("charge_fx"):
+			units[i].charge_fx.clear()
 		if local_melee_polish:target.guarded=true
 		hits.append({"from":i,"target":j,"type":key,"result":"parried"})
 		if not story_encounter.is_empty() and i == 3 and int(story_encounter.number) in [5, 6]:
@@ -1544,6 +1574,8 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if _story_uram_tank() and j==1 and amount<=0:return
 	var hp_before:=int(target.hp)
 	_subtract_hp_and_show(j,amount)
+	if key == "skill" and units[i].has("charge_fx"):
+		units[i].charge_hit_at = elapsed
 	if j==0:
 		target.erase(HanStrongHitVisual.START)
 	var saebom_switch_hit:=false
@@ -1661,6 +1693,76 @@ func _calibrate_han()->void:
 
 const ApprovedDeerPose := preload("res://scripts/hunt_deer_approved_pose.gd")
 
+func setup_chapter_charge_fx(ring: Texture2D) -> void:
+	for u in units:
+		if u.id not in ["juvenile", "adult"]: continue
+		var ground := Node2D.new()
+		ground.name = "BoarChargeGround"
+		add_child(ground)
+		move_child(ground, 0)
+		var charge := BoarChargeView.new()
+		add_child(charge)
+		charge.setup(paint, ground, paint, u.id == "adult", ring)
+		u.charge_fx = charge
+
+func _pose_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
+	if u.move != "skill" or int(u.victim) < 0: return
+	var target: Vector2 = units[int(u.victim)].feet
+	var toward := target - (u.feet as Vector2)
+	var windup: float = view.length("req046_skill_anticipation")
+	var hold := .60 if u.id == "adult" else .30
+	var age: float = u.age
+	var steps := 4.0 * clampf(age / maxf(.01, windup - hold), 0.0, 1.0)
+	var retreat := (floorf(steps) + smoothstep(0.0, 1.0, fposmod(steps, 1.0))) / 4.0
+	retreat *= 1.0 - smoothstep(windup, windup + .14, age)
+	# Move the visible body and its effects. The existing resolver owns the lane and contact.
+	view.position -= toward.normalized() * minf(72.0, toward.length()) * retreat
+
+func _sample_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
+	var charge: BoarChargeView = u.charge_fx
+	if ended or u.move != "skill" or int(u.victim) < 0:
+		charge.advance_tail(elapsed)
+		return
+	var target: Vector2 = units[int(u.victim)].feet
+	var forward := (u.feet as Vector2).direction_to(target)
+	var heading := _ground_heading(view.camera, forward)
+	var world_forward := Vector3(sin(heading), 0.0, cos(heading))
+	var boss: bool = u.id == "adult"
+	var eye := _project_actor_point(view, BoarChargeView.head_anchor(view.skeleton, view.camera, boss, true))
+	var tusk := _project_actor_point(view, BoarChargeView.head_anchor(view.skeleton, view.camera, boss, false))
+	var since_hit := elapsed - float(u.charge_hit_at) if u.has("charge_hit_at") else -1.0
+	charge.sample_pose(elapsed, u.age, u.ring.position, eye, tusk, forward, BoarChargeView.camera_heading(view.camera, world_forward), since_hit)
+
+func _show_story_han_donor(show_donor: bool) -> void:
+	if story_han_view == null: return
+	story_han_view.duel_model.visible = not show_donor
+	for mesh in story_han_view.donor_meshes:
+		if is_instance_valid(mesh): mesh.visible = show_donor and story_han_view.donor_meshes[mesh]
+
+func _sample_story_han(u: Dictionary) -> void:
+	if story_han_view == null:
+		HanStrongHitVisual.display(u, elapsed, not story_encounter.is_empty() and not input_paused and not ended)
+		return
+	if int(u.hp) <= 0: return # The ally death outro owns this pose.
+	var age: float = u.age
+	var duration: float = u.actor.duration
+	var move: String = u.move
+	var hit_age := elapsed - float(u.get(HanStrongHitVisual.START, -INF))
+	var heavy_duration: float = StoryHan.APPROVED_HEAVY_RECOIL.length
+	if move in ["hit", "idle"] and hit_age < heavy_duration:
+		story_han_view.show_duel_motion("heavy_hit", hit_age, heavy_duration, true)
+	elif move == "skill":
+		# Retiming here only aligns the authored blade with the existing contact.
+		var contact := float(u.han_skill_contact)
+		var impact := StoryHan.DUEL_COMBO_IMPACT
+		var finish := StoryHan.DUEL_COMBO_RECOVERY.length
+		var visual := remap(age, 0.0, contact, 0.0, impact) if age < contact else remap(age, contact, duration, impact, finish)
+		story_han_view.show_battle_combo(visual)
+	elif move in ["attack", "chain"]:
+		story_han_view.show_hunt_attack("basic" if move == "attack" else move, age, duration, elapsed)
+	else:
+		story_han_view.show_duel_motion(move, elapsed if move == "idle" else age, duration, true)
+
 func _draw_pose(dt:float)->void:
 	_update_saebom_range()
 	var ambient:=Color.WHITE.lerp(Color.BLACK,spotlight_dim())
@@ -1702,9 +1804,13 @@ func _draw_pose(dt:float)->void:
 			actor.resident_sample("idle",.12)
 			actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 		elif not show_basic:actor.sample(_ranged_visible_age(u) if i==2 else float(u.age),false)
+		if u.has("charge_fx"): _pose_chapter_charge(u, actor.preview)
 		if i>=3 and u.hp>0 and not story_encounter.is_empty() and ApprovedDeerPose.supports(u.id):
 			if u.move=="skill":
 				ApprovedDeerPose.ram_landing(actor.preview.skeleton,float(u.age)-float(actor.preview.length("req046_skill_anticipation")))
+			elif int(story_encounter.number) > 1 and u.move in ["attack", "hit"]:
+				# RES-056 uses the native strikes and hit reactions after 1-1.
+				if u.move == "attack": DeerCollar.seat_neck(actor.preview.skeleton)
 			else:
 				var heavy:bool=u.move=="hit" and bool(u.get("deer_large_hit_pose",false))
 				var motion_age:=float(u.age)/maxf(.001,float(actor.duration))*.74 if heavy else float(u.age)
@@ -1783,9 +1889,10 @@ func _draw_pose(dt:float)->void:
 		OrdinaryHitAccent.display(actor.preview.skeleton,elapsed,u.hp>0,bool(u.get("ordinary_resting_hit",false)) and u.move=="hit",elapsed-float(u.age))
 		if i == 2 and campaign_saebom != null:
 			_sync_campaign_saebom(u)
-		if i==0:
-			HanStrongHitVisual.display(u,elapsed,not story_encounter.is_empty() and not input_paused and not ended and not story_entry_active() and story_deer_shove_clock<0.0 and story_uram_entrance_clock<0.0)
-		if silver_draw.is_valid() and i>=3:
+		if i==0: _sample_story_han(u)
+		if u.has("charge_fx"):
+			_sample_chapter_charge(u, actor.preview)
+		elif silver_draw.is_valid() and i>=3:
 			var wake:Array=deer_wakes[i-3]
 			while not wake.is_empty() and elapsed-float(wake[0].at)>.53:wake.pop_front()
 			if dt>0.0 and u.hp>0 and u.move=="skill" and float(u.age)>=float(actor.preview.length("req046_skill_anticipation")) and u.age<float(actor.preview.length("req046_skill_anticipation"))+.52:
@@ -1877,8 +1984,6 @@ func _paint_campaign_wing(layer: Node2D, near: bool) -> void:
 	layer.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _paint()->void:
-	if not pc_prepared_actor_scales.is_empty() and units.size()>1 and units[1].hp>0:
-		EquipmentGleam.shield(paint,null,units[1].actor.preview)
 	if not story_encounter.is_empty():
 		for hit in glints:
 			if hit.get("rope",false):continue # The existing rope-impact chips own this hit.
@@ -1893,7 +1998,13 @@ func _paint()->void:
 	if story_han_weapon_draw.is_valid() and not units.is_empty() and units[0].hp>0:
 		var han:=units[0]
 		var charge:=clampf(float(han.age)/float(han.contact),0.0,1.0) if han.move=="skill" and han.contact>0.0 else -1.0
-		story_han_weapon_draw.call(aim.spear_point(han.actor),aim.bone_point(han.actor,"hand.R"),han.feet,_effect_clock(),charge,paint)
+		var tip := aim.spear_point(han.actor)
+		var hand := aim.bone_point(han.actor,"hand.R")
+		if story_han_view != null and story_han_view.duel_model.visible:
+			var view: HybridCharacter = han.actor.preview
+			tip = _project_actor_point(view, story_han_view.approved_weapon.to_global(StoryHan.APPROVED_BLADE_TIP))
+			hand = _project_actor_point(view, story_han_view.bone_world(story_han_view.hand_index).origin)
+		story_han_weapon_draw.call(tip,hand,han.feet,_effect_clock(),charge,paint)
 	if local_melee_polish:
 		for i in mini(3,units.size()):
 			var u:=units[i]
@@ -1978,6 +2089,7 @@ func _paint()->void:
 	if silver_draw.is_valid():
 		for i in range(3,units.size()):
 			var u:=units[i]
+			if u.has("charge_fx"): continue
 			var wind:=maxf(.01,float(u.actor.preview.length("req046_skill_anticipation")))
 			var progress:=clampf(float(u.age)/wind,0.0,1.0) if victory_age < 0.0 and u.hp>0 and u.move=="skill" else -1.0
 			silver_draw.call(u.feet,_deer_tip(u),progress,float(u.contact)>=0.0,deer_wakes[i-3],_effect_clock(),paint)
@@ -2003,6 +2115,9 @@ func _deer_tip(u:Dictionary)->Vector2:
 	var idx:=sk.find_bone("head")
 	if idx<0:return u.feet-Vector2(0,25)
 	var point:=sk.to_global(sk.get_bone_global_pose(idx)*Vector3(0,.05,.23))
+	return _project_actor_point(view, point)
+
+func _project_actor_point(view: HybridCharacter, point: Vector3) -> Vector2:
 	return view.position+(view.display.position+view.camera.unproject_position(point)*view.display.scale)*view.scale
 
 
@@ -2080,7 +2195,9 @@ func _sync_campaign_saebom(u: Dictionary) -> void:
 	var spin_clock := -1.0
 	if move == "skill" and not close_skill:
 		spin_clock = _ranged_visible_age(u)
-	campaign_saebom.sync(move, action_age, float(actor.duration), close_basic, close_skill, spin_clock)
+	var released := move in ["attack", "skill"] and not (close_basic or close_skill) and float(u.contact) < 0.0
+	var show_dagger := int(u.hp) > 0 and move != "chain" and not released
+	campaign_saebom.sync(move, action_age, float(actor.duration), close_basic, close_skill, spin_clock, show_dagger)
 
 
 func _advance_campaign_throw(u: Dictionary, dt: float) -> void:
@@ -2109,20 +2226,6 @@ func _paint_campaign_saebom() -> void:
 	for shot in campaign_echoes:
 		var fade := 1.0 - smoothstep(0.0, .34, _effect_clock() - float(shot.at))
 		CampaignSaebomFx.flight(paint, shot.from, shot.to, 1.0, not shot.strong, shot.strong, fade)
-	var bom := units[2]
-	if bom.hp <= 0 or bom.move == "chain" or victory_age >= 0.0:
-		return
-	var close := bool(bom.get("bom_close", false))
-	if not close and bom.move in ["attack", "skill"] and float(bom.contact) < 0.0:
-		return
-	var palm := campaign_saebom.palm()
-	var forward := campaign_saebom.forward_screen()
-	if bom.move == "skill" and close:
-		for i in range(3):
-			if absf(float(bom.age) - Knife.contacts[i]) < .105:
-				forward = forward.rotated(-signf(forward.x) * deg_to_rad(40.0))
-				break
-	CampaignSaebomFx.held_blade(paint, palm, forward)
 
 
 func _draw_han_ground() -> void:

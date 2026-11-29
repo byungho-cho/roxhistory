@@ -2485,16 +2485,16 @@ func open_hunt() -> void:
 	show_screen("hunt_select")
 
 func hunt_preparation_paths(stage_id: int) -> PackedStringArray:
-	var cleared := int(model.state.get("hunt_cleared",0))
-	var lead := HUNT_PREY_PROFILE.encounter_species(stage_id,cleared,HUNT_STAGE5_ADULT_CANDIDATE)
 	# The preparation scene builds three shared rigs even when the story shows one.
 	var paths := PackedStringArray(HUNT_PREP_MODELS)
-	paths.append(HUNT_PREY_PROFILE.model_path(lead))
 	var story := chapter_one_story_number(stage_id)
-	if story >= 2:
+	if story > 0:
 		for species: String in HUNT_CHAPTER_ONE.encounter(story).prey:
 			var path := HUNT_PREY_PROFILE.model_path(species)
 			if not paths.has(path):paths.append(path)
+	else:
+		paths.append(HUNT_PREY_PROFILE.model_path(_hunt_lead_species(stage_id)))
+	var lead := _hunt_lead_species(stage_id)
 	paths.append_array(HUNT_READINESS_ART.preparation_paths(lead != "adult"))
 	return paths
 
@@ -2589,10 +2589,16 @@ func chapter_one_story_completions() -> Dictionary:
 
 
 func hunt_stage_is_unlocked(stage_id: int) -> bool:
-	return stage_id == HUNT_CHAPTER_ONE.route_id(1)
+	if not chapter_one_preview_enabled():
+		return stage_id == HUNT_CHAPTER_ONE.route_id(1)
+	return HUNT_CHAPTER_ONE.is_unlocked(HUNT_CHAPTER_ONE.story_number(stage_id), chapter_one_story_completions())
 
 func next_hunt_stage_id() -> int:
-	return -1
+	if screen != "hunt" or not is_instance_valid(hunt) or not hunt.result_shown or hunt.rules.outcome != "win":
+		return -1
+	var story := chapter_one_story_number(hunt_stage)
+	var next := HUNT_CHAPTER_ONE.route_id(story + 1) if story > 0 else -1
+	return next if next >= 0 and hunt_stage_is_unlocked(next) else -1
 
 func prepare_next_hunt() -> void:
 	var next := next_hunt_stage_id()
@@ -2611,6 +2617,11 @@ func leave_hunt_result_to_village() -> void:
 func _hunt_request_current(origin_view: Control, origin_screen: String, origin_stage: int, selected_stage: int) -> bool:
 	return not hunt_preparation_cancelled and is_instance_valid(origin_view) and stage == origin_view and screen == origin_screen and origin_stage == hunt_stage and not modal and not world_map_open and hunt_stage_is_unlocked(selected_stage)
 
+func _hunt_lead_species(stage_id: int) -> String:
+	var story := chapter_one_story_number(stage_id)
+	if story > 0:
+		return HUNT_CHAPTER_ONE.encounter(story).prey[0]
+	return HUNT_PREY_PROFILE.encounter_species(stage_id, int(model.state.get("hunt_cleared", 0)), HUNT_STAGE5_ADULT_CANDIDATE)
 
 func _prepare_hunt_stage(selected_stage: int) -> void:
 	var origin_view := stage
@@ -2618,8 +2629,6 @@ func _prepare_hunt_stage(selected_stage: int) -> void:
 	var origin_stage := hunt_stage
 	if hunt_preparing or modal or not hunt_stage_is_unlocked(selected_stage):
 		return
-	var cleared := int(model.state.get("hunt_cleared", 0))
-	var lead := HUNT_PREY_PROFILE.encounter_species(selected_stage,cleared,HUNT_STAGE5_ADULT_CANDIDATE)
 	hunt_preparing = true
 	hunt_preparation_cancelled = false
 	audio.cue("action_click")
@@ -2661,7 +2670,7 @@ func _prepare_hunt_stage(selected_stage: int) -> void:
 		toast("사냥터를 불러오지 못했어요. 다시 시도해 주세요.",4.0)
 		return
 	hunt_stage = selected_stage
-	hunt_prey_id = lead
+	hunt_prey_id = _hunt_lead_species(selected_stage)
 	toast_time = 0.0
 	show_screen("hunt")
 

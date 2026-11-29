@@ -1,6 +1,7 @@
 extends HybridCharacter
 
 const ASSETS := "res://assets/characters/d0048/"
+const CAMPAIGN_SHIELD := "res://assets/characters/campaign/uram-ember-shield.glb"
 const CLUB_SIZE := Vector2(1.43,.53)
 var variant := 0
 var use_retouch := false
@@ -150,31 +151,33 @@ func update_equipment() -> void:
 # Story squad only. Lab/shared-world shields deliberately retain their old mount.
 var campaign_right_shield := false
 var prep_shield_face_camera := false
+var campaign_shield_model: Node3D
+var original_shield_layers := 0
 const STORY_SHIELD_GRIP_DEPTH := .20
+const EMBER_SHIELD_GRIP := Vector3(-.023, .1628, -.0482)
 
 func enable_campaign_right_shield() -> void:
 	campaign_right_shield = true
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("#3a2111")
-	m.roughness = .94
-	var mid := Vector3(0.,0.,-STORY_SHIELD_GRIP_DEPTH)
-	_story_shield_handle_segment(mid-Vector3.UP*.085,mid+Vector3.UP*.085,m)
-	_story_shield_handle_segment(mid-Vector3.UP*.085,Vector3(0.,-.085,-.01),m)
-	_story_shield_handle_segment(mid+Vector3.UP*.085,Vector3(0.,.085,-.01),m)
+	var packed := load(CAMPAIGN_SHIELD) as PackedScene
+	campaign_shield_model = packed.instantiate() as Node3D
+	campaign_shield_model.name = "CampaignEmberShield"
+	shield.add_child(campaign_shield_model)
+	campaign_shield_model.scale = Vector3.ONE * .88
+	campaign_shield_model.position = -Vector3.BACK * STORY_SHIELD_GRIP_DEPTH - EMBER_SHIELD_GRIP * .88
+	var flame := campaign_shield_model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	flame.play("Gentle_Fire")
+	original_shield_layers = shield.layers
+	shield.layers = 0
 	update_equipment()
 
-func _story_shield_handle_segment(a:Vector3,b:Vector3,m:StandardMaterial3D) -> void:
-	var piece := MeshInstance3D.new()
-	var rod := CylinderMesh.new()
-	rod.height = a.distance_to(b)
-	rod.top_radius = .022
-	rod.bottom_radius = .022
-	rod.radial_segments = 10
-	piece.mesh = rod
-	piece.material_override = m
-	piece.position = (a+b)*.5
-	piece.quaternion = Quaternion(Vector3.UP,(b-a).normalized())
-	shield.add_child(piece)
+func disable_campaign_right_shield() -> void:
+	campaign_right_shield = false
+	prep_shield_face_camera = false
+	shield.layers = original_shield_layers
+	campaign_shield_model.hide()
+	campaign_shield_model.queue_free()
+	campaign_shield_model = null
+	update_equipment()
 
 func campaign_shield_grip() -> Vector3:
 	var wrist := skeleton.to_global(skeleton.get_bone_global_pose(hand_bone).origin)

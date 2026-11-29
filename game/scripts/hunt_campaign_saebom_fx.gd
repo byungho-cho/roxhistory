@@ -1,13 +1,6 @@
 extends RefCounted
 ## Drawing for the campaign short-hide rig. Contact and damage stay in the squad.
 
-const EquipmentGleam := preload("res://scripts/hunt_equipment_gleam.gd")
-
-static func held_blade(layer: CanvasItem, palm: Vector2, direction: Vector2) -> void:
-	EquipmentGleam.blade_glow(layer,palm,direction)
-	blade(layer,palm,direction,1.30*.70,false,false)
-	EquipmentGleam.blade_core(layer,palm,direction)
-
 static func blade(layer: CanvasItem, palm: Vector2, direction: Vector2, size := 1.3, draw_handle := true, luminous_edge := true) -> void:
 	if not palm.is_finite() or direction.is_zero_approx():
 		return

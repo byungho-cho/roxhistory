@@ -3,6 +3,9 @@ extends RefCounted
 
 const KNIFE := preload("res://scripts/duel_saebom_stone_knife.gd")
 const MODEL := "res://assets/characters/campaign/saebom-short-hide.glb"
+const GOLD_DAGGER := "res://assets/characters/campaign/saebom-gold-dagger.glb"
+const DAGGER_GRIP := Vector3(.66, 0, 0)
+const DAGGER_SCALE := .36
 const BONES := {
 	"hips": "Hips", "spine": "Spine02", "chest": "Spine", "head": "Head",
 	"upper.R": "RightArm", "lower.R": "RightForeArm", "hand.R": "RightHand",
@@ -15,6 +18,7 @@ var view: HybridCharacter
 var donor: Skeleton3D
 var rig: Skeleton3D
 var model: Node3D
+var dagger: Node3D
 var tracks: Array[Dictionary] = []
 var mount: Vector3
 var donor_floor: float
@@ -73,6 +77,12 @@ func _init(actor_view: HybridCharacter, visual_scale_multiplier := 1.0) -> void:
 		})
 	for mesh: MeshInstance3D in source_meshes:
 		mesh.layers = 0
+	var dagger_scene := load(GOLD_DAGGER) as PackedScene
+	dagger = dagger_scene.instantiate() as Node3D
+	dagger.name = "CampaignGoldDagger"
+	model.add_child(dagger)
+	var flame := dagger.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	flame.play("Gentle_Fire")
 
 static func _rotation(transform: Transform3D) -> Quaternion:
 	return transform.basis.orthonormalized().get_rotation_quaternion()
@@ -85,7 +95,7 @@ static func _foot_center(skeleton: Skeleton3D, left: int, right: int) -> Vector3
 	var b := _world_bone(skeleton, right)
 	return Vector3((a.x + b.x) * .5, minf(a.y, b.y), (a.z + b.z) * .5)
 
-func sync(move: String, age: float, duration: float, close_basic := false, close_skill := false, spin_clock := -1.0) -> void:
+func sync(move: String, age: float, duration: float, close_basic := false, close_skill := false, spin_clock := -1.0, show_dagger := true) -> void:
 	donor.force_update_all_bone_transforms()
 	rig.reset_bone_poses()
 	for track in tracks:
@@ -110,6 +120,18 @@ func sync(move: String, age: float, duration: float, close_basic := false, close
 		_pose_close_combo(age)
 	elif spin_clock >= 0.0:
 		_lift_spinning_head(spin_clock)
+	dagger.visible = show_dagger
+	if show_dagger:
+		var axis := view.pivot.global_basis.z.slide(Vector3.UP).normalized()
+		if close_skill:
+			for i in range(3):
+				if absf(age - float(KNIFE.contacts[i])) < .105:
+					axis = (axis + Vector3.UP * .64).normalized()
+					break
+		# The authored point is on the model's -X axis. Register the handle at the palm.
+		var up := Vector3.UP.slide(axis).normalized()
+		var basis := Basis(-axis, up, -axis.cross(up)).scaled(Vector3.ONE * DAGGER_SCALE)
+		dagger.global_transform = Transform3D(basis, _palm_world() - basis * DAGGER_GRIP)
 	view.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _steer(bone: int, from: Vector3, to: Vector3) -> void:
@@ -160,9 +182,12 @@ func _lift_spinning_head(clock: float) -> void:
 	var up := Vector3.UP.slide(direction).normalized()
 	_steer(head, direction, direction.rotated(direction.cross(up).normalized(), deg_to_rad(11.0) * weight))
 
-func palm() -> Vector2:
+func _palm_world() -> Vector3:
 	var hand := _world_bone(rig, wrist)
-	return KNIFE.project(view, hand + (_world_bone(rig, elbow).direction_to(hand)) * .038)
+	return hand + _world_bone(rig, elbow).direction_to(hand) * .038
+
+func palm() -> Vector2:
+	return KNIFE.project(view, _palm_world())
 
 func forward_screen() -> Vector2:
 	var origin := _world_bone(rig, wrist)

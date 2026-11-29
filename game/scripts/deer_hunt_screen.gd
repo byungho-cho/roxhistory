@@ -18,9 +18,6 @@ const HuntParty := preload("res://scripts/hunt_party_picker.gd")
 const PREP_ALLY_FORWARD := Vector2(900, -634)
 const PREP_PREY_IDLE_RATE := .5
 const CampaignSaebomPrep := preload("res://scripts/hunt_campaign_saebom.gd")
-const CampaignSaebomPrepFx := preload("res://scripts/hunt_campaign_saebom_fx.gd")
-var prep_shield_stock: Mesh
-var prep_shield_handles: Array[Node] = []
 var prep_club_visible := false
 const HanModel = preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const DuelWorld := preload("res://scripts/duel_shared_world.gd")
@@ -436,7 +433,7 @@ func _ready() -> void:
 		hunters.append(hunter)
 	_setup_native_hunt_art(actors)
 	_setup_prep_equipment()
-	if app.get("hunt_prey_id") in ["adult","forest"]:
+	if NativeBoar.Prey.accepts(str(app.get("hunt_prey_id"))):
 		var adult := NativeBoar.new()
 		adult.native_species = str(app.get("hunt_prey_id"))
 		adult.world_height = 90
@@ -647,16 +644,8 @@ func _setup_prep_equipment() -> void:
 	if 1 in prep_ally_indices:
 		var tank := hunters[1] as Frontline.Uram
 		prep_club_visible = tank.club.visible
-		prep_shield_stock = tank.shield.mesh
-		if prep_shield_stock is QuadMesh:
-			var large := prep_shield_stock.duplicate() as QuadMesh
-			large.size *= 1.5
-			tank.shield.mesh = large
-		var original_children := tank.shield.get_child_count()
 		tank.enable_campaign_right_shield()
 		tank.prep_shield_face_camera = true
-		for index in range(original_children, tank.shield.get_child_count()):
-			prep_shield_handles.append(tank.shield.get_child(index))
 	if RULES.SAEBOM in prep_ally_indices:
 		var view := hunters[RULES.SAEBOM]
 		for mesh: MeshInstance3D in view.pivot.find_children("*", "MeshInstance3D", true, false):
@@ -668,34 +657,22 @@ func _setup_prep_equipment() -> void:
 	prep_saebom_knife.draw.connect(_draw_prep_saebom_knife)
 
 func _draw_prep_saebom_knife() -> void:
-	if prep_saebom_view != null and prep_saebom_view.view.visible:
-		CampaignSaebomPrepFx.held_blade(prep_saebom_knife, prep_saebom_view.palm(), prep_saebom_view.forward_screen())
 	var han := hunters[0] as Frontline.Han
 	if prep_han_view == null and is_instance_valid(han) and han.visible and han.has_spear_anchor():
 		var tip := prep_saebom_knife.to_local(han.spear_tip_world())
 		var wrist3d := han.skeleton.to_global(han.skeleton.get_bone_global_pose(han.hand_index).origin)
 		var wrist := prep_saebom_knife.to_local(han.display.to_global(han.camera.unproject_position(wrist3d)))
 		EquipmentGleam.spear(prep_saebom_knife,prey_art.soft,tip,wrist)
-	if 1 in prep_ally_indices and hunters[1].visible:
-		EquipmentGleam.shield(prep_saebom_knife,prey_art.soft,hunters[1])
 
 func _end_prep_equipment() -> void:
 	if prep_han_view != null:
 		prep_han_view.restore_duel_donor()
 		prep_han_view.queue_free()
 		prep_han_view = null
-	if prep_shield_stock != null:
-		var tank := hunters[1] as Frontline.Uram
-		tank.prep_shield_face_camera = false
-		tank.campaign_right_shield = false
-		tank.shield.mesh = prep_shield_stock
-		for handle in prep_shield_handles:
-			tank.shield.remove_child(handle)
-			handle.queue_free()
-		prep_shield_handles.clear()
-		prep_shield_stock = null
+	var tank := hunters[1] as Frontline.Uram
+	if tank.campaign_right_shield:
+		tank.disable_campaign_right_shield()
 		tank.club.visible = prep_club_visible
-		tank.update_equipment()
 	if prep_saebom_view != null:
 		prep_saebom_view.model.hide()
 		prep_saebom_view.model.queue_free()
@@ -3082,6 +3059,7 @@ func _start_chapter_story_preview() -> void:
 		_draw_story_uram_windup, _draw_story_authored_hit, prey_art.draw_charge,
 		prey_art.draw_impact, Callable(), Callable(), 1.15, _draw_story_saebom_hit,
 		_draw_story_saebom_trail, Callable(), Callable(), Callable(), true)
+	battle.setup_chapter_charge_fx(prey_art.ring_band)
 	battle.story_han_weapon_draw = _draw_story_han_weapon
 	chapter_story_battle = battle
 	update_camera(0.0)

@@ -545,7 +545,7 @@ func open_rules() -> void:
 	var statements := [
 		"[color=#733d18][b]스테이지[/b][/color]를 선택한 뒤 [color=#733d18][b]사냥 준비[/b][/color]를 누르세요.",
 		"완료한 사냥터는 [color=#733d18][b]다시 도전[/b][/color]할 수 있습니다.",
-		"일반 스테이지 다섯 곳을 완료하면 [color=#a32918][b]보스 스테이지[/b][/color]가 열립니다." if app.hunt_stage_is_unlocked(HUNT_CHAPTER_ONE.route_id(2)) or chapter>0 else "현재는 [color=#a32918][b]1-1[/b][/color]에 도전할 수 있습니다.",
+		"한 스테이지를 완료하면 다음 스테이지가 열립니다. [color=#a32918][b]1-5[/b][/color]는 중간 보스, [color=#a32918][b]1-10[/b][/color]은 최종 보스입니다.",
 	]
 	for index in statements.size():
 		var y := 150.0+index*78.0
