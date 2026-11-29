@@ -122,6 +122,7 @@ const CLEARING := preload("res://assets/ui/hunting-formation/clearing-meadow-1.p
 const COMMON_MEADOW := preload("res://assets/ui/hunting-formation/clearing-meadow-wide.png")
 const MEADOW_VIEW_CENTER := Vector2(1086,363)
 const MEADOW_VIEW_HEIGHT := 570.0
+const FIRST_HUNT_PAN_LIMIT := Vector2(.20,.10)
 const PREP_HUD_SIDE_MARGIN := 48.0 * 960.0 / 1670.0
 const PC_HUNT_MAP_ZOOM := .8
 var hunt_map: ShaderMaterial
@@ -204,6 +205,7 @@ const VS_PLAYBACK_RATE := 2.0
 const VS_SECONDS := BranchVS.AUTHORED_DURATION / VS_PLAYBACK_RATE
 const VS_APPROACH_SECONDS := .65
 const VS_APPROACH_POSE_SECONDS := .80
+const VS_RECENTER_SECONDS := .55
 const TRANSITION_SECONDS := 9.25 # Retained for the standalone legacy duel lab.
 const HUNT_AUDIO := preload("res://scripts/hunt_audio.gd")
 const HUNTER_BATTLE_CENTER := Vector2(521,279)
@@ -266,6 +268,7 @@ var battlefield: Control
 var ground: TextureRect
 var zoom := 1.0
 var pan := Vector2.ZERO
+var battle_entry_pan := Vector2.ZERO
 var pan_pointer := -2
 var pan_last := Vector2.ZERO
 var pan_start := Vector2.ZERO
@@ -1951,10 +1954,11 @@ func start_combat() -> void:
 	pan_pointer = -2
 	touch_points.clear()
 	if stage_one_one:
-		# Capture the frame already visible when Start is pressed, including incomplete pan smoothing.
+		# Recenter from the visible frame even if a drag is still easing.
 		var frame_zoom := PREP_VIEW_ZOOM * (PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0)
 		zoom = clampf(battlefield.scale.x / frame_zoom, 1.0, 1.30)
-		pan = battlefield.position - _battlefield_camera_center() * (1.0 - battlefield.scale.x)
+		battle_entry_pan = battlefield.position - _battlefield_camera_center() * (1.0 - battlefield.scale.x)
+		pan = battle_entry_pan
 	else:
 		pan = Vector2.ZERO
 	if _uses_independent_first_hunt():
@@ -2002,6 +2006,8 @@ func start_combat() -> void:
 func advance_transition(delta: float) -> void:
 	var before := transition_elapsed
 	transition_elapsed += delta
+	if stage_one_one:
+		pan = battle_entry_pan.lerp(Vector2.ZERO, smoothstep(0.0, VS_RECENTER_SECONDS, transition_elapsed))
 	animate_battle_vs(before,transition_elapsed)
 	var approach_start := VS_SECONDS - VS_APPROACH_SECONDS
 	approach = 0.0 if _uses_independent_first_hunt() else smoothstep(approach_start, VS_SECONDS, transition_elapsed)
@@ -2012,6 +2018,9 @@ func advance_transition(delta: float) -> void:
 func finish_battle_transition() -> void:
 	if transition_elapsed < 0.0 or running:
 		return
+	if stage_one_one:
+		# A skipped VS reaches the same centered frame as a completed one.
+		pan = Vector2.ZERO
 	var solo := _uses_independent_first_hunt()
 	approach = 1.0
 	if solo:
@@ -3769,7 +3778,13 @@ func _meadow_art_rect(art_zoom: float) -> Rect2:
 
 
 func _clamp_meadow_pan(offset: Vector2, art: Rect2) -> Vector2:
-	return (offset * canvas.scale).clamp(size - art.end, -art.position) / canvas.scale
+	var low := size - art.end
+	var high := -art.position
+	if stage_one_one:
+		var limit := size * FIRST_HUNT_PAN_LIMIT
+		low = low.max(-limit)
+		high = high.min(limit)
+	return (offset * canvas.scale).clamp(low, high) / canvas.scale
 
 
 func _battlefield_camera_center() -> Vector2:
