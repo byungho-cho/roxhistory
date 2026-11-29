@@ -8,34 +8,35 @@ static func branch(parent:Control,rect:Rect2,_animated:=false)->TextureRect:
  picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
  parent.add_child(picture)
  return picture
-static func sky(parent:Control)->Control:
+static func sky(parent:Control, include_paint := true)->Control:
  var root:=Control.new();root.name="PowerSkyBackdrop"
  root.mouse_filter=Control.MOUSE_FILTER_IGNORE
  root.position=Vector2(-480,-10);root.size=Vector2(960,134.222)
  parent.add_child(root)
- var picture:=TextureRect.new()
- picture.texture=load(ART+"power/sky-original.png")
- picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
- picture.stretch_mode=TextureRect.STRETCH_SCALE
- picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
- root.add_child(picture);picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- var shader:=Shader.new()
- shader.code="""
+ if include_paint:
+  var picture:=TextureRect.new()
+  picture.texture=load(ART+"power/sky-original.png")
+  picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+  picture.stretch_mode=TextureRect.STRETCH_SCALE
+  picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  root.add_child(picture);picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+  var shader:=Shader.new()
+  shader.code="""
 shader_type canvas_item;
 varying vec4 tint;
 void vertex(){tint=COLOR;}
 void fragment(){
- float y=UV.y;
- float mask=1.;
- if(y>.85)mask=mix(.204,0.,clamp((y-.85)/.15,0.,1.));
- else if(y>.65)mask=mix(.714,.204,(y-.65)/.20);
- else if(y>.48)mask=mix(1.,.714,(y-.48)/.17);
- float opacity=y<.5?mix(.902,.702,y*2.):mix(.702,.502,(y-.5)*2.);
- COLOR=texture(TEXTURE,UV)*tint;
- COLOR.a*=opacity*mask;
+  float y=UV.y;
+  float mask=1.;
+  if(y>.85)mask=mix(.204,0.,clamp((y-.85)/.15,0.,1.));
+  else if(y>.65)mask=mix(.714,.204,(y-.65)/.20);
+  else if(y>.48)mask=mix(1.,.714,(y-.48)/.17);
+  float opacity=y<.5?mix(.902,.702,y*2.):mix(.702,.502,(y-.5)*2.);
+  COLOR=texture(TEXTURE,UV)*tint;
+  COLOR.a*=opacity*mask;
 }
 """
- var material:=ShaderMaterial.new();material.shader=shader;picture.material=material
+  var material:=ShaderMaterial.new();material.shader=shader;picture.material=material
  var clouds:=TextureRect.new()
  clouds.texture=load(ART+"power/Side-Clouds-alpha.png")
  clouds.expand_mode=TextureRect.EXPAND_IGNORE_SIZE

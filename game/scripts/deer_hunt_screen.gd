@@ -119,9 +119,14 @@ const PREP_02E_BOLD := preload(PREP_02E_DIR+"NotoSerifKR-Bold.ttf")
 const PREP_02E_NUMBERS := preload(PREP_02E_DIR+"Jua-Numbers.ttf")
 const PREP_02E_HAN := preload(PREP_02E_DIR+"han-portrait.png")
 const CLEARING := preload("res://assets/ui/hunting-formation/clearing-meadow-1.png")
+const COMMON_MEADOW := preload("res://assets/ui/hunting-formation/clearing-meadow-wide.png")
+const MEADOW_FRAME := Vector2(1920,1080)
+const MEADOW_COMBAT_ZOOM_SECONDS := .85
 const PREP_HUD_SIDE_MARGIN := 48.0 * 960.0 / 1670.0
 const PC_HUNT_MAP_ZOOM := .8
 var hunt_map: ShaderMaterial
+var use_common_meadow := false
+var meadow_combat_zoom_age := 0.0
 const ALLY_CELL := preload("res://assets/ui/hunting-formation/ally-cell.svg")
 const ENEMY_CELL := preload("res://assets/ui/hunting-formation/enemy-cell.svg")
 const NativeBoar := preload("res://scripts/hunt_production_boar_actor.gd")
@@ -346,6 +351,7 @@ const PrepCameraGuide := preload("res://scripts/hunt_prep_camera_guide.gd")
 
 func _ready() -> void:
 	chapter_story_number = int(app.chapter_one_story_number(int(app.hunt_stage)))
+	use_common_meadow = chapter_story_number > 0 or int(app.hunt_stage)/6 == 0
 	chapter_story_preview = chapter_story_number >= 2
 	chapter_one_solo = chapter_story_number <= 2 if chapter_story_preview else int(app.hunt_stage)/6==0
 	stage_one_one=int(app.hunt_stage)==0
@@ -391,10 +397,14 @@ func _ready() -> void:
 	_restore_hunt_formation()
 	add_child(hunt_audio)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	ground = app.picture(self,CLEARING,Rect2())
-	ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ground.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_install_hunt_map()
+	ground = app.picture(self,COMMON_MEADOW if use_common_meadow else CLEARING,Rect2())
+	if use_common_meadow:
+		ground.name = "CommonMeadowBackdrop"
+		ground.stretch_mode = TextureRect.STRETCH_SCALE
+	else:
+		ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		ground.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		_install_hunt_map()
 	canvas = Control.new()
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.size = DESIGN
@@ -511,6 +521,8 @@ func build_scenery() -> void:
 
 func fit_layout() -> void:
 	_fit_hunt_chrome(ViewportLayout.content_rect(size))
+	if use_common_meadow:
+		update_camera(0.0)
 
 func _fit_hunt_chrome(safe_area:Rect2)->void:
 	var safe_start:=safe_area.position
@@ -860,7 +872,7 @@ func build_preparation() -> void:
 	power_header.hide()
 
 func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
-	ReadinessArt.sky(parent)
+	ReadinessArt.sky(parent, not use_common_meadow)
 	var ally := prep_image(parent,PREP_02E_HAN if selected_hunter==0 else hunter_portrait(selected_hunter),Rect2(643,4,105,105),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 	ally.name = "HuntBattleAllyPortrait" if in_battle else "HuntAllyReadinessPortrait"
 	var enemy_art := preload(PREP_02E_DIR+"deer-portrait.png") if _presented_prey_species()==ChapterOneCatalog.FLOWER else _portrait_for_prey()
@@ -1616,14 +1628,13 @@ func handle_pan(event: InputEvent, at: Vector2) -> bool:
 	if pan_pointer!=pointer:return false
 	if not pan_moved and at.distance_to(pan_start)<7.0:return true
 	pan_moved = true
-	var margin := Vector2(45,25)+DESIGN*(zoom-1.0)*.15
+	var margin := _meadow_margin(zoom)/canvas.scale if use_common_meadow else Vector2(45,25)+DESIGN*(zoom-1.0)*.15
 	pan = (pan+(at-pan_last)/canvas.scale).clamp(-margin,margin)
 	pan_last = at
 	return true
 
 
 func _setup_prep_camera() -> void:
-	hunt_map.set_shader_parameter("prep_ground_angle", 1.0)
 	var views: Array[Node] = [deer]
 	views.append_array(hunters)
 	for foe in chapter_prep_foes:
@@ -1645,13 +1656,13 @@ func set_prep_center_orbit(pitch: float, yaw: float) -> Vector3:
 	battlefield_angles = Vector2(pitch, yaw)
 	pc_hunt_frame_locked = OS.has_feature("windows")
 	prep_global_projection = _prep_projection_for_angles(pitch, yaw)
-	# Apply orbit changes relative to the camera default while keeping the painting's native view.
-	var paint := _prep_projection_for_angles(PREP_PAINT_ANGLES.x, PREP_PAINT_ANGLES.y)
-	var base := _prep_projection_for_angles(BattlefieldCamera.DEFAULT_ANGLES.x, BattlefieldCamera.DEFAULT_ANGLES.y)
-	var inv := prep_global_projection.affine_inverse() * base * paint.affine_inverse()
-	hunt_map.set_shader_parameter("prep_inverse_x",inv.x)
-	hunt_map.set_shader_parameter("prep_inverse_y",inv.y)
-	hunt_map.set_shader_parameter("prep_ground_angle",1.0)
+	if hunt_map != null:
+		# Legacy maps retain their painted projection when previewing a different orbit.
+		var paint := _prep_projection_for_angles(PREP_PAINT_ANGLES.x, PREP_PAINT_ANGLES.y)
+		var base := _prep_projection_for_angles(BattlefieldCamera.DEFAULT_ANGLES.x, BattlefieldCamera.DEFAULT_ANGLES.y)
+		var inv := prep_global_projection.affine_inverse() * base * paint.affine_inverse()
+		hunt_map.set_shader_parameter("prep_inverse_x",inv.x)
+		hunt_map.set_shader_parameter("prep_inverse_y",inv.y)
 	var views: Array[Node] = [deer]
 	views.append_array(hunters)
 	for foe in chapter_prep_foes:
@@ -3713,31 +3724,56 @@ func _start_camera_accent(source:String,point:Vector2) -> bool:
 	return true
 
 
+func _meadow_margin(art_zoom: float) -> Vector2:
+	var crop_scale := maxf(size.x/MEADOW_FRAME.x,size.y/MEADOW_FRAME.y)
+	var painted_size := COMMON_MEADOW.get_size()*crop_scale*maxf(1.0,art_zoom)
+	return ((painted_size-size)*.5).max(Vector2.ZERO)
+
+
 func update_camera(delta: float) -> void:
-	var focus := Vector2(480,285).lerp(Vector2(495,305),approach)
-	var target := zoom
-	if pc_hunt_frame_locked:
-		focus = DESIGN*.5
-		target *= PREP_PC_FRAME_ZOOM
-	elif transition_elapsed>=0:
+	var camera_center := DESIGN*.5 if pc_hunt_frame_locked else Vector2(480,285)
+	var focus_progress := approach
+	var resting_zoom := PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0
+	var continuous_entry := use_common_meadow and stage_one_one
+	if continuous_entry:
+		# Keep the preparation framing through the VS and the first live frame.
+		if combat_layout:
+			meadow_combat_zoom_age = minf(meadow_combat_zoom_age+delta,MEADOW_COMBAT_ZOOM_SECONDS)
+		focus_progress = smoothstep(0.0,MEADOW_COMBAT_ZOOM_SECONDS,meadow_combat_zoom_age)
+		resting_zoom *= lerpf(PREP_VIEW_ZOOM,1.0,focus_progress)
+	elif not combat_layout and transition_elapsed < 0.0:
+		resting_zoom *= PREP_VIEW_ZOOM
+	var neutral_focus := camera_center if pc_hunt_frame_locked else camera_center.lerp(Vector2(495,305),focus_progress)
+	var focus := neutral_focus
+	var target := zoom*resting_zoom
+	if not continuous_entry and not pc_hunt_frame_locked and transition_elapsed>=0:
 		target += .12*sin(approach*PI*.5)
-	if not combat_layout and transition_elapsed < 0.0:
-		target *= PREP_VIEW_ZOOM
 	if camera_accent_age<CAMERA_ACCENT_S and not pc_hunt_frame_locked:
 		var accent := smoothstep(0.0,.12,camera_accent_age)*(1.0-smoothstep(.18,CAMERA_ACCENT_S,camera_accent_age))
 		focus=focus.lerp(camera_accent_point,.33*accent)
 		target+=.065*accent
 	var weight := 1.0 if delta==0.0 or not arrival_finished or transition_elapsed>=0 else 1.0-exp(-delta*11.0)
 	battlefield.scale = battlefield.scale.lerp(Vector2.ONE*target,weight)
-	var anchor := Vector2(480,285).lerp(focus,clampf((battlefield.scale.x-1.0)*2.0,0.0,1.0))
-	if pc_hunt_frame_locked: anchor = DESIGN*.5
+	var anchor_weight := clampf((battlefield.scale.x-1.0)*2.0,0.0,1.0)
+	var anchor := camera_center.lerp(focus,anchor_weight)
+	var meadow_margin := Vector2.ZERO
+	if use_common_meadow:
+		meadow_margin = _meadow_margin(battlefield.scale.x/resting_zoom)
+		var pan_limit := meadow_margin/canvas.scale
+		pan = pan.clamp(-pan_limit,pan_limit)
 	battlefield.position = battlefield.position.lerp(anchor-focus*battlefield.scale+pan,weight)
 	if pc_hunt_frame_locked and is_instance_valid(chapter_story_battle):
 		chapter_story_battle.scale = battlefield.scale
 		chapter_story_battle.position = battlefield.position
 	var background_scale := battlefield.scale*1.10
 	var background_pan := (battlefield.position + DESIGN*(battlefield.scale-Vector2.ONE)*.5)*canvas.scale
-	if hunt_map != null and ground.material == hunt_map:
+	if use_common_meadow:
+		# Move over the painted overscan. Its horizon stays level at every model angle.
+		var neutral_position := camera_center.lerp(neutral_focus,anchor_weight)-neutral_focus*battlefield.scale
+		var art_pan := (battlefield.position-neutral_position)*canvas.scale
+		ground.size = size+meadow_margin*2.0
+		ground.position = art_pan.clamp(-meadow_margin,meadow_margin)-meadow_margin
+	elif hunt_map != null and ground.material == hunt_map:
 		ground.scale = Vector2.ONE
 		ground.position = Vector2.ZERO
 		var map_zoom := background_scale.x * PC_HUNT_MAP_ZOOM if OS.has_feature("windows") else maxf(background_scale.x,1.0) * .704
@@ -4370,6 +4406,7 @@ func show_result() -> void:
 	running = false
 	pause_button.hide()
 	battle_countdown.hide()
+	# The result is composed over the same ground node and camera crop.
 	canvas.hide()
 	for hunter in hunters: hunter.set_enabled(false)
 	deer.hide()
