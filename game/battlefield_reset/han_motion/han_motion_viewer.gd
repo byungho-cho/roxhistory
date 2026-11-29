@@ -1255,6 +1255,7 @@ const ENTRY_SECONDS := 2.3
 const ENTRY_SOURCE_DISTANCE := 3.75637
 const ENTRY_CURVE := preload("res://battlefield_reset/han_motion/han-entry-travel.tres")
 const APPROVED_RETOUCH := preload("res://battlefield_reset/han_motion/han-approved-retouch.res")
+const APPROVED_HEAVY_RECOIL := preload("res://battlefield_reset/han_motion/han-braced-recoil.res")
 const HUNT_ATTACK_CLIPS := {
 	"basic": &"retouch_basic", "skill": &"retouch_sp2", "chain": &"retouch_chain",
 }
@@ -1380,6 +1381,8 @@ func bind_duel(pivot:Node3D,other:Node3D,cam:Camera3D,display_scale := 1.0) -> b
 	for key in APPROVED_RETOUCH.get_animation_list():
 		var clip:Animation=DUEL_GUARD_LOOP if tune_duel_attacks and key==&"retouch_guard" else APPROVED_RETOUCH.get_animation(key)
 		library.add_animation(key, clip)
+	library.remove_animation(&"retouch_heavy")
+	library.add_animation(&"retouch_heavy", APPROVED_HEAVY_RECOIL)
 	library.add_animation(DUEL_COMBO_KEY, DUEL_COMBO)
 	library.add_animation(DUEL_RECOVERY_KEY, DUEL_COMBO_RECOVERY)
 	ap.add_animation_library("",library)

@@ -85,7 +85,9 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	var stage_number := int(row.get("number", 0))
 	var party: Array = row.get("party", [])
 	var prey: Array = row.get("prey", [])
-	if stage_number < 1 or (stage_number == 1 and not bool(row.get("free_replay", false))) or stage_number > 10 or party not in [["han"], ["han","uram"], ["han","uram","saebom"]] or prey.is_empty() or prey.size() > 3:
+	var free_replay := bool(row.get("free_replay", false))
+	var valid_party := party in [["han"], ["han","uram"], ["han","uram","saebom"]] or (free_replay and party == ["han","saebom"])
+	if stage_number < 1 or (stage_number == 1 and not free_replay) or stage_number > 10 or not valid_party or prey.is_empty() or prey.size() > 3:
 		return false
 	for species: String in prey:
 		if species not in ["forest", "stag", "juvenile", "adult"]:
@@ -259,12 +261,13 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		cast_notice_paint.z_index=603
 		add_child(cast_notice_paint)
 		cast_notice_paint.draw.connect(_paint_cast_notices)
+	var opening_party: Array = story_encounter.get("opening_party", story_encounter.get("party", []))
 	for i in 6:
 		var ally:=i<3
 		if not story_encounter.is_empty() and not ally and i - 3 >= story_encounter.prey.size():
 			break
 		var id:String=HEROES[i] if ally else "forest" if story_encounter.is_empty() else story_encounter.prey[i - 3]
-		var dormant: bool = not story_encounter.is_empty() and ally and i >= story_encounter.get("opening_party",story_encounter.party).size()
+		var dormant := not story_encounter.is_empty() and ally and Hunt.FORMATION_HERO_IDS[i] not in opening_party
 		var home:Vector2
 		if ally:
 			home=Hunt.HUNTER_BATTLE_CENTER+(Hunt.ALLY_CELLS[HERO_SLOTS[i]]-Hunt.FORMATION_CENTER)*.62
@@ -338,11 +341,14 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		hud.requested.connect(_request.bind(i))
 		if not story_encounter.is_empty():
 			hud.visible = not bool(units[i].get("story_dormant", false))
-			var visible_count: int = story_encounter.get("opening_party",story_encounter.party).size()
+			var visible_count := opening_party.size()
 			if story_encounter.party.size()==1 and i==0:
 				hud.position.x=447.
 			if story_join_slot>=0:
 				hud.place_local_combat_hud(480.+128.*(float(i)-float(visible_count-1)*.5))
+			elif bool(story_encounter.get("free_replay", false)) and hud.visible and visible_count > 1:
+				var position_in_party := opening_party.find(Hunt.FORMATION_HERO_IDS[i])
+				hud.place_local_combat_hud(480.+128.*(float(position_in_party)-float(visible_count-1)*.5))
 		huds.append(hud)
 	_draw_pose(0.0)
 

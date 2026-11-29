@@ -11,6 +11,9 @@ var prep_tags:Array[Control]=[]
 var chapter_one_solo:=false
 var chapter_story_encounter: Dictionary = {}
 var prep_ally_count := 3
+var prep_ally_indices: Array[int] = []
+var party_picker: Control
+const HuntParty := preload("res://scripts/hunt_party_picker.gd")
 # From the allied formation's centroid to the opposing formation's centroid.
 const PREP_ALLY_FORWARD := Vector2(900, -634)
 const PREP_PREY_IDLE_RATE := .5
@@ -365,10 +368,24 @@ func _ready() -> void:
 		if bool(chapter_story_encounter.get("free_replay",false)):
 			chapter_one_solo=prep_ally_count==1
 			battle_toggles_unlocked=ChapterOneCatalog.is_unlocked(4,completed)
+	for i in prep_ally_count:
+		prep_ally_indices.append(i)
+	if bool(chapter_story_encounter.get("free_replay",false)):
+		var chosen := HuntParty.active_party(app.model.state, _eligible_hunt_party())
+		prep_ally_indices.clear()
+		for id in chosen:
+			prep_ally_indices.append(FORMATION_HERO_IDS.find(id))
+		prep_ally_count = chosen.size()
+		chapter_story_encounter.party = chosen
+		chapter_story_encounter.opening_party = chosen.duplicate()
+		if stage_one_one and prep_ally_count == 1:
+			chapter_one_solo = true
+			chapter_story_preview = false
 	for i in 3:
 		var level: int = HeroGrowth.read(app.model.state, HeroGrowth.HEROES[i]).level
 		rules.apply_growth(i, HeroGrowth.multiplier(level))
-	for i in range(prep_ally_count,3): rules.party_hp[i]=0
+		if i not in prep_ally_indices:
+			rules.party_hp[i] = 0
 	_restore_hunt_formation()
 	add_child(hunt_audio)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -584,7 +601,7 @@ func _setup_prep_equipment() -> void:
 		prep_han_view = han_view
 	else:
 		han_view.queue_free()
-	if prep_ally_count >= 2:
+	if 1 in prep_ally_indices:
 		var tank := hunters[1] as Frontline.Uram
 		prep_club_visible = tank.club.visible
 		prep_shield_stock = tank.shield.mesh
@@ -597,7 +614,7 @@ func _setup_prep_equipment() -> void:
 		tank.prep_shield_face_camera = true
 		for index in range(original_children, tank.shield.get_child_count()):
 			prep_shield_handles.append(tank.shield.get_child(index))
-	if prep_ally_count > RULES.SAEBOM:
+	if RULES.SAEBOM in prep_ally_indices:
 		var view := hunters[RULES.SAEBOM]
 		for mesh: MeshInstance3D in view.pivot.find_children("*", "MeshInstance3D", true, false):
 			prep_saebom_donor_layers[mesh] = mesh.layers
@@ -616,7 +633,7 @@ func _draw_prep_saebom_knife() -> void:
 		var wrist3d := han.skeleton.to_global(han.skeleton.get_bone_global_pose(han.hand_index).origin)
 		var wrist := prep_saebom_knife.to_local(han.display.to_global(han.camera.unproject_position(wrist3d)))
 		EquipmentGleam.spear(prep_saebom_knife,prey_art.soft,tip,wrist)
-	if prep_ally_count >= 2 and hunters[1].visible:
+	if 1 in prep_ally_indices and hunters[1].visible:
 		EquipmentGleam.shield(prep_saebom_knife,prey_art.soft,hunters[1])
 
 func _end_prep_equipment() -> void:
@@ -793,11 +810,16 @@ func build_preparation() -> void:
 	for index in slot_positions.size():
 		var x: float = slot_positions[index]
 		if index>=prep_ally_count:
-			prep_image(roster_edge,preload(PREP_02E_DIR+"empty-slot.svg"),Rect2(x,800,100,96))
+			var add := make_button(roster_edge,"",prep_rect(Rect2(x,800,100,96)),_open_party_picker)
+			add.name = "HuntPartyAdd%d" % index
+			add.accessibility_name = "사냥단 편성"
+			clear_button_art(add)
+			prep_image(add,preload(PREP_02E_DIR+"empty-slot.svg"),Rect2(0,0,100,96))
 			continue
-		var card := make_button(roster_edge,"",prep_rect(Rect2(x,800,96,96)),select_hunter.bind(index))
+		var hunter_index := prep_ally_indices[index]
+		var card := make_button(roster_edge,"",prep_rect(Rect2(x,800,96,96)),select_hunter.bind(hunter_index))
 		clear_button_art(card)
-		card.name = "Hunter%d"%index
+		card.name = "Hunter%d"%hunter_index
 		var mask := Panel.new()
 		mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mask.size = card.size
@@ -805,7 +827,7 @@ func build_preparation() -> void:
 		mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 		card.add_child(mask)
 		prep_image(mask,preload(PREP_02E_DIR+"slot-background.svg"),Rect2(0,0,96,96))
-		var portrait := PREP_02E_HAN if index==0 else hunter_portrait(index)
+		var portrait := PREP_02E_HAN if hunter_index==0 else hunter_portrait(hunter_index)
 		prep_image(mask,portrait,Rect2(0,0,96,96),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 		var frame := Panel.new()
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -813,7 +835,11 @@ func build_preparation() -> void:
 		card.add_child(frame)
 		style_portrait(frame,index==0)
 		portrait_frames.append(frame)
-		prep_image(card,preload(PREP_02E_DIR+"swap.svg"),Rect2(75,56,44,44))
+		var swap := make_button(card,"",prep_rect(Rect2(75,56,44,44)),_open_party_picker)
+		swap.name = "HuntPartySwap%d" % hunter_index
+		swap.accessibility_name = "사냥단 편성"
+		clear_button_art(swap)
+		prep_image(swap,preload(PREP_02E_DIR+"swap.svg"),Rect2(0,0,44,44))
 	prep_image(footer_left,preload(PREP_02E_DIR+"bag-shadow.svg"),Rect2(689,880,105,33))
 	prep_image(footer_left,preload(PREP_02E_DIR+"bag-contact.svg"),Rect2(698.5,888.5,69,18))
 	var bag := make_button(footer_left,"",prep_rect(Rect2(688,813,92,102)),app.inventory_summary)
@@ -847,6 +873,76 @@ func build_preparation_power() -> void:
 		var plate := prep_image(preparation_power,stones[index],Rect2(x,106,185,41))
 		plate.name = "HuntAllyPowerPlate" if index==0 else "HuntEnemyPowerPlate"
 		prep_label(plate,MATCH.format_power(ratings[index]),Rect2(0,4,185,38),30,colors[index],PREP_02E_NUMBERS)
+
+
+func _eligible_hunt_party() -> Array:
+	if rules.first_hunt or not bool(chapter_story_encounter.get("free_replay", false)):
+		return ChapterOneCatalog.SOLO
+	return ChapterOneCatalog.replay_opening_party(app.hunt_recruitment_clears())
+
+
+func _open_party_picker() -> void:
+	if not arrival_finished or running or transition_elapsed >= 0.0 or app.modal or not app.application_active:
+		return
+	clear_formation_drag()
+	touch_points.clear()
+	pan_pointer = -2
+	var picker := HuntParty.new()
+	picker.app = app
+	for id: String in HeroGrowth.HEROES:
+		if HeroGrowth.owns(app.model.state, id):
+			picker.owned.append(id)
+	for id: String in _eligible_hunt_party():
+		picker.eligible.append(id)
+	for i in prep_ally_indices:
+		picker.pending.append(FORMATION_HERO_IDS[i])
+	var chapter := 1 if chapter_story_preview else int(app.hunt_stage) / 6 + 1
+	picker.chapter_title = "사냥 준비 - %02d. %s" % [chapter, "초원" if chapter == 1 else "숲"]
+	picker.canceled.connect(_close_party_picker)
+	picker.confirmed.connect(_confirm_party)
+	party_picker = picker
+	app.modal = true
+	add_child(picker)
+	picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _close_party_picker() -> bool:
+	if not is_instance_valid(party_picker):
+		return false
+	party_picker.queue_free()
+	party_picker = null
+	app.modal = false
+	return true
+
+
+func _confirm_party(chosen: Array[String]) -> void:
+	var eligible := _eligible_hunt_party()
+	var validated := HuntParty.active_party({HuntParty.SAVE_KEY: chosen}, eligible)
+	if chosen != validated:
+		return
+	var last: Array[String] = []
+	for i in prep_ally_indices:
+		last.append(FORMATION_HERO_IDS[i])
+	if validated == last:
+		_close_party_picker()
+		return
+	var next: Dictionary = app.model.state.duplicate(true)
+	next[HuntParty.SAVE_KEY] = validated
+	if not app.model.commit(next):
+		app.toast("편성을 저장하지 못했어요.", 3.0)
+		return
+	var previous_cells := assigned_cells.duplicate()
+	var previous_drag := formation_changed
+	var previous_zoom := zoom
+	var previous_pan := pan
+	_close_party_picker()
+	app.show_screen("hunt")
+	app.hunt.assigned_cells = previous_cells
+	app.hunt.formation_changed = previous_drag
+	app.hunt.zoom = previous_zoom
+	app.hunt.pan = previous_pan
+	app.hunt.update_actors(0.0)
+	app.hunt.update_camera(0.0)
 
 func _prey_is_adult() -> bool:
 	return deer is NativeBoar and deer.native_species == "adult"
@@ -979,12 +1075,12 @@ func style_portrait(frame: Panel, selected: bool) -> void:
 
 
 func select_hunter(index: int) -> void:
-	if index<0 or index>=prep_ally_count:return
+	if index not in prep_ally_indices:return
 	if not arrival_finished or transition_elapsed>=0 or running:return
 	selected_hunter = index
 	hunt_audio.cue("S02")
 	for i in portrait_frames.size():
-		style_portrait(portrait_frames[i],i==index)
+		style_portrait(portrait_frames[i],prep_ally_indices[i]==index)
 	preparation_han_portrait.texture = PREP_02E_HAN if index==0 else hunter_portrait(index)
 	if prep_ally_portrait:
 		prep_ally_portrait.texture = _prep_hunter_portrait(index)
@@ -1215,6 +1311,8 @@ func _refresh_battle_countdown() -> void:
 
 
 func request_exit() -> void:
+	if _close_party_picker():
+		return
 	if not result_shown and rules.outcome == "win":return
 	pan_pointer = -2
 	clear_formation_drag()
@@ -1705,8 +1803,7 @@ func handle_formation_pointer(event: InputEvent, global_coordinates: bool) -> bo
 	var at := battlefield.get_global_transform().affine_inverse()*viewport_position
 	if drag_pointer==-2:
 		if not pressed:return false
-		for index in hunters.size():
-			if index>=prep_ally_count:continue
+		for index in prep_ally_indices:
 			var feet := prep_cell_center(assigned_cells[index], true)
 			if Rect2(feet-Vector2(22,53),Vector2(44,58)).has_point(at):
 				select_hunter(index)
@@ -1763,11 +1860,13 @@ func _restore_hunt_formation() -> void:
 	var reserved: Array[int] = []
 	# Existing visible hunters keep their committed positions before defaults
 	# or a reserve recruit can claim remaining cells.
-	for i in range(prep_ally_count):
+	for i in prep_ally_indices:
 		_restore_hunt_cell(i,saved,reserved)
-	for i in range(prep_ally_count):
+	for i in prep_ally_indices:
 		if assigned_cells[i]<0:_choose_hunt_cell(i,reserved)
-	for i in range(prep_ally_count,FORMATION_HERO_IDS.size()):
+	for i in FORMATION_HERO_IDS.size():
+		if i in prep_ally_indices:
+			continue
 		_restore_hunt_cell(i,saved,reserved)
 		if assigned_cells[i]<0:_choose_hunt_cell(i,reserved)
 
@@ -1802,7 +1901,7 @@ func _persist_hunt_formation() -> bool:
 	var next:Dictionary = app.model.state.duplicate(true)
 	var raw:Variant = next.get(FORMATION_SAVE_KEY,{})
 	var saved:Dictionary = raw if raw is Dictionary else {}
-	for i in range(prep_ally_count):
+	for i in prep_ally_indices:
 		saved[FORMATION_HERO_IDS[i]]=assigned_cells[i]
 	next[FORMATION_SAVE_KEY]=saved
 	if not app.model.commit(next):
@@ -2215,8 +2314,8 @@ func _update_native_hunt_art(elapsed:float,previous_pose_clock:float) -> void:
 func _draw_normal_hunt_art(front:bool) -> void:
 	if not combat_layout:
 		if not front:
-			for actor in hunters:
-				if hunters.find(actor)>=prep_ally_count:continue
+			for i in prep_ally_indices:
+				var actor := hunters[i]
 				prey_art.draw_ground_ring(battle_vfx_under,NativeHud.ground_rect(actor.camera,actor.position,lerpf(PREP_RING_RADIUS,23.,smoothstep(0.,.30,transition_elapsed)) if transition_elapsed>=0.0 else PREP_RING_RADIUS),true)
 			if chapter_prep_setup_ok:
 				for actor in chapter_prep_foes:
@@ -3650,7 +3749,7 @@ func update_combat_ui(delta := 0.0) -> void:
 	deer_health_text.text = str(rules.deer_hp)
 	for i in party_cards.size():
 		var hud: Control = party_cards[i].hud
-		hud.visible=i<prep_ally_count
+		hud.visible=i in prep_ally_indices
 		hud.sync(rules.orbs(i),rules.party_hp[i],rules.party_max_hp[i],rules.party_hp[i]>0,_can_take_hunt_input() and _can_hunt_2sp(i),delta,_can_submit_manual_chain(i))
 
 const CAMERA_ACCENT_S := .54
@@ -3733,7 +3832,7 @@ func update_actors(delta: float) -> void:
 	var han_head_ground := Vector2.INF
 	for i in hunters.size():
 		var hunter := hunters[i]
-		if i>=prep_ally_count:
+		if i not in prep_ally_indices:
 			hunter.hide()
 			hunter.viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 			continue
@@ -3900,7 +3999,7 @@ func update_actors(delta: float) -> void:
 		hunter.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		if i!=0 or not steady_first_hunt_heads:
 			hunter_markers[i].position = hunter.position+Vector2(0,-63*BATTLEFIELD_MODEL_MULTIPLIER)
-		hunter.visible=i<prep_ally_count
+		hunter.visible=i in prep_ally_indices
 		hunter_markers[i].visible = arrival_finished and hunter.visible
 		hunter_field_bars[i].get_parent().visible = approach>=1.0
 	if prep_han_view != null:
@@ -3999,7 +4098,7 @@ func update_actors(delta: float) -> void:
 		var tag:=prep_tags[i]
 		var actor=hunters[i] if i<3 else deer
 		tag.position=actor.position+Vector2(0,-63*BATTLEFIELD_MODEL_MULTIPLIER if i<3 else -deer.world_height*deer.scale.y-15)
-		tag.visible=arrival_finished and transition_elapsed<0.0 and not running and (i==3 or i<prep_ally_count)
+		tag.visible=arrival_finished and transition_elapsed<0.0 and not running and (i==3 or i in prep_ally_indices)
 	if chapter_one_solo:
 		for i in [1,2]:head_headers[i].panel.hide()
 	_sync_chapter_preparation_foes()
