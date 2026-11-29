@@ -6,14 +6,27 @@ class SphereGuide:
 	var cam_direction := Vector3(.1,.62,.78)
 	var center_mark := false
 	var drag_carry := Vector2.ZERO
+	var finger := -1
 	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			drag_carry += Vector2(-event.relative.y, event.relative.x) * .34
-			var whole := Vector2(float(int(drag_carry.x)),float(int(drag_carry.y)))
-			if not whole.is_zero_approx():
-				drag_carry -= whole
-				orbit_drag.emit(whole.x,whole.y)
+		if event is InputEventScreenTouch:
+			if event.pressed and finger == -1:
+				finger = event.index
+				drag_carry = Vector2.ZERO
+			elif not event.pressed and event.index == finger:
+				finger = -1
 			accept_event()
+		elif event is InputEventScreenDrag and event.index == finger:
+			rotate_by(event.relative)
+			accept_event()
+		elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			rotate_by(event.relative)
+			accept_event()
+	func rotate_by(relative: Vector2) -> void:
+		drag_carry += Vector2(-relative.y,relative.x) * .34
+		var whole := Vector2(int(drag_carry.x),int(drag_carry.y))
+		if not whole.is_zero_approx():
+			drag_carry -= whole
+			orbit_drag.emit(whole.x,whole.y)
 	func project(v: Vector3) -> Vector2:
 		return Vector2(v.x * .87 - v.z * .50, -v.y * .92 + v.x * .20 + v.z * .34)
 	func at(v: Vector3) -> Vector2:
@@ -56,23 +69,42 @@ class SphereGuide:
 		draw_line(at(Vector3.ZERO),end,color,1.35,true)
 		draw_string(ThemeDB.fallback_font,end+Vector2(2,-2),letter,HORIZONTAL_ALIGNMENT_LEFT,-1,13,color)
 
+class TouchSlider:
+	extends HSlider
+	var finger := -1
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventScreenTouch:
+			if event.pressed and finger == -1:
+				finger = event.index
+				select_at(event.position.x)
+			elif not event.pressed and event.index == finger:
+				finger = -1
+			accept_event()
+		elif event is InputEventScreenDrag and event.index == finger:
+			select_at(event.position.x)
+			accept_event()
+	func select_at(x: float) -> void:
+		var inset := get_theme_icon("grabber").get_width() * .5
+		ratio = clampf((x-inset)/maxf(1.0,size.x-2.0*inset),0.0,1.0)
+
 var field: Node
 var ui: Control
 var panel: PanelContainer
 var globe: SphereGuide
 var cross: SphereGuide
-var pitch: HSlider
-var yaw: HSlider
+var pitch: TouchSlider
+var yaw: TouchSlider
 var readout: Label
 var default_font: Font
-const SETTINGS_PATH := "user://hunt-prep-camera-pc.cfg"
-const DEFAULT_PITCH := 36.0
-const DEFAULT_YAW := 23.0
+var settings_path := "user://hunt-prep-camera-pc.cfg"
 var save_timer: Timer
 var initialized := false
 
 func setup(hunt: Node) -> void:
 	field = hunt
+	var desktop := OS.has_feature("windows")
+	var defaults := Vector2(field.PREP_DESIGN_PITCH,field.PREP_DESIGN_YAW)
+	if not desktop:settings_path = "user://hunt-prep-camera-mobile.cfg"
 	layer = 90
 	default_font = load("res://assets/fonts/NotoSansKR.ttf")
 	ui = Control.new()
@@ -104,7 +136,7 @@ func setup(hunt: Node) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 3)
 	panel.add_child(col)
-	label(col,"카메라 가이드  /  F7",13)
+	label(col,"카메라 가이드  /  F7" if desktop else "카메라 가이드",13)
 	globe = SphereGuide.new()
 	globe.custom_minimum_size.y = 99.0
 	globe.mouse_default_cursor_shape = Control.CURSOR_MOVE
@@ -113,17 +145,16 @@ func setup(hunt: Node) -> void:
 	label(col,"지구본을 드래그하거나 아래 값을 조절",10)
 	readout = label(col,"",12)
 	label(col,"상하  ·  0° 수평 / 90° 탑뷰",10)
-	pitch = slider(col, 15.0, 70.0, 38.0)
+	pitch = slider(col, 15.0, 70.0, defaults.x)
 	label(col,"좌우  ·  음수 왼쪽 / 양수 오른쪽",10)
-	yaw = slider(col, -45.0, 45.0, 8.0)
+	yaw = slider(col, -45.0, 45.0, defaults.y)
 	var buttons := HBoxContainer.new()
 	col.add_child(buttons)
-	button(buttons,"기본값",Vector2(DEFAULT_PITCH,DEFAULT_YAW))
+	button(buttons,"기본값",defaults)
 	close_button(buttons)
-	label(col,"전장 중앙 고정  ·  PC 줌 0.80×",10)
 	var config := ConfigFile.new()
-	config.load(SETTINGS_PATH)
-	set_pose(float(config.get_value("camera","pitch",DEFAULT_PITCH)),float(config.get_value("camera","yaw",DEFAULT_YAW)))
+	config.load(settings_path)
+	set_pose(float(config.get_value("camera","pitch",defaults.x)),float(config.get_value("camera","yaw",defaults.y)))
 	save_timer = Timer.new()
 	save_timer.one_shot = true
 	save_timer.wait_time = .28
@@ -140,20 +171,21 @@ func label(parent: Node, txt: String, size_px: int) -> Label:
 	parent.add_child(l)
 	return l
 
-func slider(parent: Node, lower: float, upper: float, value: float) -> HSlider:
-	var s := HSlider.new()
+func slider(parent: Node, lower: float, upper: float, value: float) -> TouchSlider:
+	var s := TouchSlider.new()
 	s.min_value = lower
 	s.max_value = upper
 	s.step = 1.0
 	s.value = value
-	s.custom_minimum_size.y = 16.0
+	s.custom_minimum_size.y = 16.0 if OS.has_feature("windows") else 28.0
 	s.value_changed.connect(_value_changed)
 	parent.add_child(s)
 	return s
 
 func button(parent: Node, txt: String, pair: Vector2) -> void:
-	var b := Button.new()
+	var b := DemoButton.new()
 	b.text = txt
+	b.set_process(false)
 	if default_font != null: b.add_theme_font_override("font",default_font)
 	b.add_theme_font_size_override("font_size",11)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -161,8 +193,9 @@ func button(parent: Node, txt: String, pair: Vector2) -> void:
 	parent.add_child(b)
 
 func close_button(parent: Node) -> void:
-	var b := Button.new()
+	var b := DemoButton.new()
 	b.text = "닫기"
+	b.set_process(false)
 	if default_font != null: b.add_theme_font_override("font",default_font)
 	b.add_theme_font_size_override("font_size",11)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -171,7 +204,11 @@ func close_button(parent: Node) -> void:
 
 func toggle_guide() -> void:
 	ui.visible = not ui.visible
-	if not ui.visible: flush_save()
+	if not ui.visible:
+		globe.finger = -1
+		pitch.finger = -1
+		yaw.finger = -1
+		flush_save()
 
 func pointer_over(at: Vector2) -> bool:
 	return ui.visible and panel.get_global_rect().has_point(at)
@@ -185,8 +222,8 @@ func save_camera() -> void:
 	var config := ConfigFile.new()
 	config.set_value("camera","pitch",pitch.value)
 	config.set_value("camera","yaw",yaw.value)
-	var result := config.save(SETTINGS_PATH)
-	if result != OK: push_warning("Could not save PC camera preferences: %s" % result)
+	var result := config.save(settings_path)
+	if result != OK: push_warning("Could not save hunt camera preferences: %s" % result)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: flush_save()

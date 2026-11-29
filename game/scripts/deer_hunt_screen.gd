@@ -121,7 +121,7 @@ const PREP_02E_HAN := preload(PREP_02E_DIR+"han-portrait.png")
 const CLEARING := preload("res://assets/ui/hunting-formation/clearing-meadow-1.png")
 const PREP_HUD_SIDE_MARGIN := 48.0 * 960.0 / 1670.0
 const PC_HUNT_MAP_ZOOM := .8
-var pc_hunt_map: ShaderMaterial
+var hunt_map: ShaderMaterial
 const ALLY_CELL := preload("res://assets/ui/hunting-formation/ally-cell.svg")
 const ENEMY_CELL := preload("res://assets/ui/hunting-formation/enemy-cell.svg")
 const NativeBoar := preload("res://scripts/hunt_production_boar_actor.gd")
@@ -168,6 +168,8 @@ const PREP_DEER_MODEL_SCALE := .80
 const HUNT_JUVENILE_BOAR_MODEL_SCALE := .70
 const PREP_ELEVATION := 38.0
 const PREP_CAMERA_YAW := 8.0
+const PREP_DESIGN_PITCH := 36.0
+const PREP_DESIGN_YAW := 23.0
 const PREP_ALLY_PIVOT := Vector2(363,271)
 const PREP_ENEMY_PIVOT := Vector2(500,184)
 const PREP_ALLY_STAGGER := Vector2(40,-86)
@@ -393,41 +395,7 @@ func _ready() -> void:
 	ground = app.picture(self,CLEARING,Rect2())
 	ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ground.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	if OS.has_feature("windows"):
-		# Keep the map full-bleed when its original painted crop runs out.
-		# Only the narrow overrun samples the reflected apron, never gameplay.
-		var map_shader := Shader.new()
-		map_shader.code = """
-shader_type canvas_item;
-uniform float scene_zoom = .704;
-uniform vec2 scene_pan = vec2(0.0);
-uniform float prep_ground_angle = 0.0;
-uniform vec2 prep_inverse_x = vec2(1.0,0.0);
-uniform vec2 prep_inverse_y = vec2(0.0,1.0);
-uniform vec2 prep_source_metric = vec2(1.7777778,1.0);
-uniform vec2 painted_x = vec2(1.,0.);
-uniform vec2 painted_y = vec2(0.,1.);
-varying vec4 tint;
-void vertex() { tint = COLOR; }
-void fragment() {
-	vec2 p = UV - vec2(0.5) - scene_pan;
-	vec2 metric = p * prep_source_metric;
-	vec2 planar = metric.x * prep_inverse_x + metric.y * prep_inverse_y;
-	vec2 painted_p = planar.x * painted_x + planar.y * painted_y;
-	vec2 uv = painted_p / prep_source_metric * (.704 / max(scene_zoom,.001)) + vec2(.5);
-	uv = vec2(1.0) - abs(vec2(1.0) - mod(uv, vec2(2.0)));
-	COLOR = tint * texture(TEXTURE, uv);
-}
-"""
-		pc_hunt_map = ShaderMaterial.new()
-		pc_hunt_map.shader = map_shader
-		# The new artwork is painted for 36/23; only apply camera adjustments relative to that base.
-		var paint_angle := deg_to_rad(23.0-PREP_CAMERA_YAW)
-		var paint_pitch := sin(deg_to_rad(36.0))
-		var ref_pitch := sin(deg_to_rad(PREP_ELEVATION))
-		pc_hunt_map.set_shader_parameter("painted_x",Vector2(cos(paint_angle),paint_pitch*sin(paint_angle)))
-		pc_hunt_map.set_shader_parameter("painted_y",Vector2(-sin(paint_angle)/ref_pitch,paint_pitch*cos(paint_angle)/ref_pitch))
-		ground.material = pc_hunt_map
+	_install_hunt_map()
 	canvas = Control.new()
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.size = DESIGN
@@ -491,15 +459,48 @@ void fragment() {
 	if chapter_story_preview:
 		_build_chapter_preparation_foes(actors)
 	_setup_prep_camera()
-	if OS.has_feature("windows"):
-		prep_camera_guide = PrepCameraGuide.new()
-		add_child(prep_camera_guide)
-		prep_camera_guide.setup(self)
+	prep_camera_guide = PrepCameraGuide.new()
+	add_child(prep_camera_guide)
+	prep_camera_guide.setup(self)
 	update_combat_ui()
 	resized.connect(fit_layout)
 	fit_layout()
 	update_actors(0.1)
 	build_arrival()
+
+func _install_hunt_map() -> void:
+	# Extend the map just beyond its painted edges so the complete view can pan
+	# at the default zoom while the HUD stays anchored to the screen.
+	var map_shader := Shader.new()
+	map_shader.code = """
+shader_type canvas_item;
+uniform float scene_zoom = .704;
+uniform vec2 scene_pan = vec2(0.0);
+uniform float prep_ground_angle = 0.0;
+uniform vec2 prep_inverse_x = vec2(1.0,0.0);
+uniform vec2 prep_inverse_y = vec2(0.0,1.0);
+uniform vec2 prep_source_metric = vec2(1.7777778,1.0);
+uniform vec2 painted_x = vec2(1.,0.);
+uniform vec2 painted_y = vec2(0.,1.);
+varying vec4 tint;
+void vertex() { tint = COLOR; }
+void fragment() {
+	vec2 p = UV - vec2(0.5) - scene_pan;
+	vec2 metric = p * prep_source_metric;
+	vec2 planar = metric.x * prep_inverse_x + metric.y * prep_inverse_y;
+	vec2 painted_p = planar.x * painted_x + planar.y * painted_y;
+	vec2 uv = painted_p / prep_source_metric * (.704 / max(scene_zoom,.001)) + vec2(.5);
+	uv = vec2(1.0) - abs(vec2(1.0) - mod(uv, vec2(2.0)));
+	COLOR = tint * texture(TEXTURE, uv);
+}
+"""
+	hunt_map = ShaderMaterial.new()
+	hunt_map.shader = map_shader
+	# At the approved preparation angle, show the painting without orbit distortion.
+	var painted := _prep_projection_for_angles(PREP_DESIGN_PITCH, PREP_DESIGN_YAW)
+	hunt_map.set_shader_parameter("painted_x",painted.x)
+	hunt_map.set_shader_parameter("painted_y",painted.y)
+	ground.material = hunt_map
 
 func build_scenery() -> void:
 	# The supplied dirt painting already includes edge clouds and foliage.
@@ -1059,14 +1060,13 @@ func build_duel_header() -> void:
 	clear_button_art(prep_sound_button)
 	prep_image(prep_sound_button,preload(PREP_02E_DIR+"settings.png"),Rect2(0,0,77,77))
 	prep_sound_button.hide()
-	if OS.has_feature("windows"):
-		prep_camera_button = make_button(header_right,"",prep_rect(Rect2(1442,19,77,77)),_toggle_prep_camera_guide)
-		prep_camera_button.name = "HuntPreparationCamera"
-		prep_camera_button.tooltip_text = "카메라 조정 (F7)"
-		prep_camera_button.accessibility_name = prep_camera_button.tooltip_text
-		clear_button_art(prep_camera_button)
-		prep_image(prep_camera_button,preload(PREP_02E_DIR+"camera.png"),Rect2(0,0,77,77))
-		prep_camera_button.hide()
+	prep_camera_button = make_button(header_right,"",prep_rect(Rect2(1442,19,77,77)),_toggle_prep_camera_guide)
+	prep_camera_button.name = "HuntPreparationCamera"
+	prep_camera_button.tooltip_text = "카메라 조정 (F7)" if OS.has_feature("windows") else "카메라 조정"
+	prep_camera_button.accessibility_name = prep_camera_button.tooltip_text
+	clear_button_art(prep_camera_button)
+	prep_image(prep_camera_button,preload(PREP_02E_DIR+"camera.png"),Rect2(0,0,77,77))
+	prep_camera_button.hide()
 	location_brush = prep_image(header_left,preload(PREP_02E_DIR+"title-stone.png"),Rect2(89,29,253,62))
 	var story_chapter := 1 if chapter_story_preview else int(app.hunt_stage)/6+1
 	location_caption = prep_label(location_brush,"%d장 · %s"%[story_chapter,"초원" if story_chapter==1 else "숲"],Rect2(58,4,181,47),37,Color("f6e5c7"))
@@ -1102,6 +1102,9 @@ func build_duel_header() -> void:
 
 func _toggle_prep_camera_guide() -> void:
 	if is_instance_valid(prep_camera_guide) and arrival_finished and not running and not app.modal:
+		pan_pointer = -2
+		touch_points.clear()
+		clear_formation_drag()
 		prep_camera_guide.toggle_guide()
 
 func toggle_control(parent: Control, rect: Rect2, label: String, asset: String, action: Callable) -> DemoButton:
@@ -1285,6 +1288,9 @@ func request_exit() -> void:
 		app.close_modal()
 		return
 	if not running:
+		if is_instance_valid(prep_camera_guide) and prep_camera_guide.ui.visible:
+			prep_camera_guide.toggle_guide()
+			return
 		app.close_hunt()
 		return
 	pause_battle()
@@ -1499,7 +1505,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch and event.canceled:
-		for control in [prep_sound_button,pause_button,pause_continue,pause_end,pause_back]:
+		for control in [prep_camera_button,prep_sound_button,pause_button,pause_continue,pause_end,pause_back]:
 			if is_instance_valid(control) and control.finger == event.index:
 				control.clear()
 				get_viewport().set_input_as_handled()
@@ -1526,6 +1532,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			if not running and pointer_over_preparation_ui(event.position):return
 			touch_points[event.index] = event.position
 			if touch_points.size()>1:pan_pointer = -2
 		else:
@@ -1617,8 +1624,7 @@ func handle_pan(event: InputEvent, at: Vector2) -> bool:
 
 
 func _setup_prep_camera() -> void:
-	if pc_hunt_map != null:
-		pc_hunt_map.set_shader_parameter("prep_ground_angle", 1.0)
+	hunt_map.set_shader_parameter("prep_ground_angle", 1.0)
 	var views: Array[Node] = [deer]
 	views.append_array(hunters)
 	for foe in chapter_prep_foes:
@@ -1637,21 +1643,23 @@ func _setup_prep_camera() -> void:
 		else:
 			view.update_geometry()
 
-func set_prep_center_orbit(pitch: float, yaw: float) -> Vector3:
-	prep_center_orbit = true
-	pc_hunt_frame_locked = OS.has_feature("windows")
+func _prep_projection_for_angles(pitch: float, yaw: float) -> Transform2D:
 	var ground_pitch := sin(deg_to_rad(clampf(pitch,15.0,70.0)))
 	var ref_pitch := sin(deg_to_rad(PREP_ELEVATION))
 	var ground_yaw := deg_to_rad(yaw-PREP_CAMERA_YAW)
 	var cl := cos(ground_yaw)
 	var sl := sin(ground_yaw)
-	prep_global_projection = Transform2D(Vector2(cl,ground_pitch*sl),
+	return Transform2D(Vector2(cl,ground_pitch*sl),
 		Vector2(-sl/ref_pitch,ground_pitch*cl/ref_pitch),Vector2.ZERO)
+
+func set_prep_center_orbit(pitch: float, yaw: float) -> Vector3:
+	prep_center_orbit = true
+	pc_hunt_frame_locked = OS.has_feature("windows")
+	prep_global_projection = _prep_projection_for_angles(pitch, yaw)
 	var inv := prep_global_projection.affine_inverse()
-	if pc_hunt_map != null:
-		pc_hunt_map.set_shader_parameter("prep_inverse_x",inv.x)
-		pc_hunt_map.set_shader_parameter("prep_inverse_y",inv.y)
-		pc_hunt_map.set_shader_parameter("prep_ground_angle",1.0)
+	hunt_map.set_shader_parameter("prep_inverse_x",inv.x)
+	hunt_map.set_shader_parameter("prep_inverse_y",inv.y)
+	hunt_map.set_shader_parameter("prep_ground_angle",1.0)
 	var views: Array[Node] = [deer]
 	views.append_array(hunters)
 	for foe in chapter_prep_foes:
@@ -1694,14 +1702,10 @@ func _restore_prep_camera() -> void:
 	if prep_center_orbit:
 		prep_center_orbit = false
 		prep_global_projection = Transform2D.IDENTITY
-		if pc_hunt_map != null and not pc_hunt_frame_locked:
-			pc_hunt_map.set_shader_parameter("prep_inverse_x",Vector2.RIGHT)
-			pc_hunt_map.set_shader_parameter("prep_inverse_y",Vector2.DOWN)
 		for foe: Node in [deer]+chapter_prep_foes:
 			if foe.has_meta("prep_fixed_pixel_density"): foe.remove_meta("prep_fixed_pixel_density")
-	if pc_hunt_map != null and not pc_hunt_frame_locked:
-		var fade := create_tween()
-		fade.tween_method(func(v: float) -> void: pc_hunt_map.set_shader_parameter("prep_ground_angle", v), 1.0, 0.0, .32)
+	if not OS.has_feature("windows"):
+		ground.material = null
 	for camera: Camera3D in prep_camera_transforms:
 		camera.transform = prep_camera_transforms[camera]
 	prep_camera_transforms.clear()
@@ -3752,14 +3756,15 @@ func update_camera(delta: float) -> void:
 		chapter_story_battle.position = battlefield.position
 	var background_scale := battlefield.scale*1.10
 	var background_pan := (battlefield.position + DESIGN*(battlefield.scale-Vector2.ONE)*.5)*canvas.scale
-	if pc_hunt_map != null:
+	if ground.material == hunt_map:
 		ground.scale = Vector2.ONE
 		ground.position = Vector2.ZERO
-		pc_hunt_map.set_shader_parameter("scene_zoom",background_scale.x*PC_HUNT_MAP_ZOOM)
+		var map_zoom := background_scale.x * PC_HUNT_MAP_ZOOM if OS.has_feature("windows") else maxf(background_scale.x,1.0) * .704
+		hunt_map.set_shader_parameter("scene_zoom",map_zoom)
 		var cover := maxf(size.x/float(CLEARING.get_width()),size.y/float(CLEARING.get_height()))
 		var source_canvas := CLEARING.get_size()*maxf(cover,.001)
-		pc_hunt_map.set_shader_parameter("scene_pan",background_pan/source_canvas)
-		pc_hunt_map.set_shader_parameter("prep_source_metric",source_canvas/source_canvas.y)
+		hunt_map.set_shader_parameter("scene_pan",background_pan/source_canvas)
+		hunt_map.set_shader_parameter("prep_source_metric",source_canvas/source_canvas.y)
 	else:
 		ground.scale = background_scale.max(Vector2.ONE)
 		ground.position = ((size-size*ground.scale)*.5+background_pan).clamp(size-size*ground.scale,Vector2.ZERO)
