@@ -121,12 +121,10 @@ const PREP_02E_HAN := preload(PREP_02E_DIR+"han-portrait.png")
 const CLEARING := preload("res://assets/ui/hunting-formation/clearing-meadow-1.png")
 const COMMON_MEADOW := preload("res://assets/ui/hunting-formation/clearing-meadow-wide.png")
 const MEADOW_FRAME := Vector2(1920,1080)
-const MEADOW_COMBAT_ZOOM_SECONDS := .85
 const PREP_HUD_SIDE_MARGIN := 48.0 * 960.0 / 1670.0
 const PC_HUNT_MAP_ZOOM := .8
 var hunt_map: ShaderMaterial
 var use_common_meadow := false
-var meadow_combat_zoom_age := 0.0
 const ALLY_CELL := preload("res://assets/ui/hunting-formation/ally-cell.svg")
 const ENEMY_CELL := preload("res://assets/ui/hunting-formation/enemy-cell.svg")
 const NativeBoar := preload("res://scripts/hunt_production_boar_actor.gd")
@@ -1697,7 +1695,8 @@ func _finish_prep_camera() -> void:
 	if is_instance_valid(prep_camera_guide):
 		prep_camera_guide.flush_save()
 		prep_camera_guide.ui.hide()
-	prep_global_projection = Transform2D.IDENTITY
+	if not stage_one_one:
+		prep_global_projection = Transform2D.IDENTITY
 	for foe: Node in [deer]+chapter_prep_foes:
 		if foe.has_meta("prep_fixed_pixel_density"): foe.remove_meta("prep_fixed_pixel_density")
 	prep_camera_transforms.clear()
@@ -3732,21 +3731,15 @@ func _meadow_margin(art_zoom: float) -> Vector2:
 
 func update_camera(delta: float) -> void:
 	var camera_center := DESIGN*.5 if pc_hunt_frame_locked else Vector2(480,285)
-	var focus_progress := approach
+	var keep_preparation_frame := use_common_meadow and stage_one_one
 	var resting_zoom := PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0
-	var continuous_entry := use_common_meadow and stage_one_one
-	if continuous_entry:
-		# Keep the preparation framing through the VS and the first live frame.
-		if combat_layout:
-			meadow_combat_zoom_age = minf(meadow_combat_zoom_age+delta,MEADOW_COMBAT_ZOOM_SECONDS)
-		focus_progress = smoothstep(0.0,MEADOW_COMBAT_ZOOM_SECONDS,meadow_combat_zoom_age)
-		resting_zoom *= lerpf(PREP_VIEW_ZOOM,1.0,focus_progress)
-	elif not combat_layout and transition_elapsed < 0.0:
+	# In 1-1 the approach moves the actors through the same prepared view.
+	if keep_preparation_frame or (not combat_layout and transition_elapsed < 0.0):
 		resting_zoom *= PREP_VIEW_ZOOM
-	var neutral_focus := camera_center if pc_hunt_frame_locked else camera_center.lerp(Vector2(495,305),focus_progress)
+	var neutral_focus := camera_center if keep_preparation_frame or pc_hunt_frame_locked else camera_center.lerp(Vector2(495,305),approach)
 	var focus := neutral_focus
 	var target := zoom*resting_zoom
-	if not continuous_entry and not pc_hunt_frame_locked and transition_elapsed>=0:
+	if not keep_preparation_frame and not pc_hunt_frame_locked and transition_elapsed>=0:
 		target += .12*sin(approach*PI*.5)
 	if camera_accent_age<CAMERA_ACCENT_S and not pc_hunt_frame_locked:
 		var accent := smoothstep(0.0,.12,camera_accent_age)*(1.0-smoothstep(.18,CAMERA_ACCENT_S,camera_accent_age))
