@@ -125,8 +125,10 @@ func _ready() -> void:
 	fit_paper()
 
 static func full_apk_version() -> String:
-	# A PCK-only version need not have a matching APK release.
-	return str(ProjectSettings.get_setting("roxhistory/distribution/full_apk_version",ProjectSettings.get_setting("application/config/version")))
+	# Older installations retain their embedded distribution setting after mounting a patch.
+	var latest_full_release := "0.339.364"
+	var embedded := str(ProjectSettings.get_setting("roxhistory/distribution/full_apk_version", latest_full_release))
+	return embedded if embedded.naturalnocasecmp_to(latest_full_release) > 0 else latest_full_release
 
 static func full_apk_url(version: String) -> String:
 	return "https://github.com/byungho-cho/roxhistory/releases/download/v%s/Roxhistory_%s.apk" % [version,version]
