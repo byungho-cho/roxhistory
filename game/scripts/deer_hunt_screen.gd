@@ -338,6 +338,7 @@ var deer_bar: TextureProgressBar
 var running := false
 var result_shown := false
 var han_fall_age := 0.0
+var han_grave: Node2D
 
 var pose_clock := 1.0
 var hunt_stride_phases: Array[float] = [0.,0.,0.]
@@ -3313,7 +3314,7 @@ func _tick_hunt_frame(delta: float) -> void:
 			for i in 3:
 				rules.party_hp[i] = chapter_story_battle.units[i].hp
 			rules.outcome = outcome
-			var death_outro_done: bool = chapter_story_battle.tick_han_death_outro(delta)
+			var death_outro_done: bool = chapter_story_battle.tick_ally_death_outro(delta)
 			if outcome == "win":
 				if chapter_story_battle.victory_age < 0.0:
 					pause_button.clear()
@@ -3938,10 +3939,20 @@ func update_actors(delta: float) -> void:
 		if i==0 and running and rules.party_hp[0]<=0 and hunter is Frontline.Han:
 			HanCombatIdleVisual.restore(hunter)
 			var fall_span:float=hunter.clip_duration("death")
-			han_fall_age=minf(fall_span+.20,han_fall_age+maxf(0.,delta))
+			han_fall_age+=maxf(0.0,delta)
 			hunter.resident_sample("death",minf(han_fall_age,fall_span-.00001))
 			if battle_han_view != null:
 				battle_han_view.show_duel_motion("death",han_fall_age,fall_span,false)
+			if han_fall_age >= fall_span:
+				if han_grave == null:
+					han_grave = FirstHuntDrop.new()
+					han_grave.name = "HanTombstone"
+					han_grave.position = hunter.position
+					han_grave.z_index = 2
+					battlefield.add_child(han_grave)
+				var grave_age := han_fall_age - fall_span
+				hunter.modulate.a = FirstHuntDrop.model_alpha(grave_age)
+				han_grave.sample(grave_age)
 			hunter.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 			continue
 		if i != RULES.SAEBOM:
@@ -4377,7 +4388,7 @@ func _tick_first_hunt_drop(delta: float) -> void:
 
 func _finish_visual_ready() -> bool:
 	if rules.party_hp[0]<=0 and not hunters.is_empty() and hunters[0] is Frontline.Han:
-		if han_fall_age<float(hunters[0].clip_duration("death"))+.20:return false
+		if han_fall_age < float(hunters[0].clip_duration("death")) + FirstHuntDrop.ALLY_RESULT_HOLD:return false
 	if not impact_pending and pose == "thrust" and pose_clock < JumpMotion.JUMP_SECONDS:
 		return false
 	if rules.outcome != "win":

@@ -773,19 +773,26 @@ func tick(delta:float,paused:bool,real_delta:float=-1.0)->void:
 	_draw_pose(delta)
 
 # Keep Han's one-shot visible; only the presentation advances after combat ends.
-func _present_han_death(u:Dictionary)->void:
+func _present_story_ally_death(u: Dictionary) -> void:
 	var actor=u.actor
-	actor.resident_sample("death",minf(u.age,actor.duration-.00001))
-	actor.preview.modulate.a=1.0
+	var duration: float = actor.duration
+	actor.resident_sample("death",minf(u.age,duration-.00001))
+	var grave_age := maxf(0.0, float(u.age) - duration)
+	actor.preview.modulate.a = DeathArt.model_alpha(grave_age)
+	actor.death_effect.position = u.feet
+	actor.death_effect.z_index = 598
+	actor.death_effect.sample(grave_age)
 	actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
-func tick_han_death_outro(delta:float)->bool:
-	if story_encounter.is_empty() or units.is_empty():return true
-	var han:=units[0]
-	if han.hp>0 or han.move!="death":return true
-	han.age=minf(han.actor.duration+.20,float(han.age)+maxf(0.,delta))
-	_present_han_death(han)
-	return han.age>=han.actor.duration+.20
+func tick_ally_death_outro(delta: float) -> bool:
+	var complete := true
+	for i in mini(3, units.size()):
+		var u := units[i]
+		if u.move != "death": continue
+		u.age += maxf(0.0, delta)
+		_present_story_ally_death(u)
+		complete = complete and float(u.age) >= float(u.actor.duration) + DeathArt.ALLY_RESULT_HOLD
+	return complete
 
 func present_victory(delta: float) -> void:
 	if story_outcome != "win":return
@@ -1690,7 +1697,7 @@ func _draw_pose(dt:float)->void:
 				else:
 					actor.preview.pivot.rotation.y=facing
 		var show_basic:=i==2 and _uses_close_basic_pose(u,int(u.victim))
-		if i==0 and u.move=="death" and not story_encounter.is_empty():_present_han_death(u)
+		if i < 3 and u.move == "death" and not story_encounter.is_empty():_present_story_ally_death(u)
 		elif i==1 and _story_uram_tank() and u.move=="skill":
 			actor.resident_sample("idle",.12)
 			actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE

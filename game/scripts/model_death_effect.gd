@@ -1,12 +1,12 @@
 extends Node2D
-# Model-test presentation only: sampled from the lab clock, with no timers,
-# input nodes, colliders, reward calls or connections to live hunting.
+# The caller supplies the presentation clock and the actor's ground position.
 const ANGEL=preload("res://assets/ui/death-preview/ally-angel-common.png")
 const TOMBSTONE=preload("res://assets/ui/death-preview/ally-tombstone.png")
 const MEAT=preload("res://assets/figma-latest/meat.png")
 const DUST=preload("res://assets/ui/d0019/ground-dust-soft.png")
 const HIDE_BEGIN:=.10
 const HIDE_END:=.18
+const ALLY_RESULT_HOLD := 1.05
 var ally:=true
 var age:=-1.0
 

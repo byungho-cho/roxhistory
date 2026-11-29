@@ -15,7 +15,6 @@ const CTA_WIDTH := 170.0
 const FAILURE_ROW_WIDTH := CTA_SECOND_X + CTA_WIDTH
 const ACTOR_FRAME := Rect2(-350, 0, 960, 540)
 const VICTORY_LEFT_SHIFT := 28.0
-const VICTORY_SWING_MARGIN_SHIFT := 50.0
 var app: Node
 var won: bool
 var stars := 0
@@ -303,13 +302,8 @@ func _process(delta: float) -> void:
 		if paper_motion: paper_layer.queue_redraw()
 	if is_instance_valid(result_video):
 		result_video.paused=not app.application_active
-		if result_video.is_playing():
-			var t := result_video.stream_position
-			if t>.03:result_first.hide()
-			if won:
-				# Give the spear room at the widest four frames, then settle back left.
-				var swing_margin := smoothstep(.87,1.02,t) * (1.0 - smoothstep(1.26,1.43,t))
-				result_video.position.x = ACTOR_FRAME.position.x - VICTORY_LEFT_SHIFT + VICTORY_SWING_MARGIN_SHIFT * swing_margin
+		if result_video.is_playing() and result_video.stream_position > .03:
+			result_first.hide()
 		return
 	if not app.application_active or not is_instance_valid(frame_art): return
 	elapsed = fposmod(elapsed+delta,2.0)
