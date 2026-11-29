@@ -13,6 +13,12 @@ const CTA_FIRST_X := 82.0
 const CTA_SECOND_X := CTA_FIRST_X + 184.0
 const CTA_WIDTH := 170.0
 const FAILURE_ROW_WIDTH := CTA_SECOND_X + CTA_WIDTH
+const VICTORY_SELECT_RECT := Rect2(0, 0, 148, 55)
+const VICTORY_NEXT_RECT := Rect2(156, 0, 170, 55)
+const VICTORY_ACTIONS_MARGIN := Vector2(44, 21)
+const VICTORY_SELECT_ART := preload("res://assets/ui/hunt-prep-02e/quick-stone.png")
+const VICTORY_NEXT_ART := preload("res://assets/ui/hunt-prep-02e/start-stone.png")
+const VICTORY_ACTION_FONT := preload("res://assets/ui/hunt-prep-02e/NotoSerifKR-Black.ttf")
 const ACTOR_FRAME := Rect2(-350, 0, 960, 540)
 const VICTORY_LEFT_SHIFT := 28.0
 var app: Node
@@ -138,9 +144,9 @@ func _ready() -> void:
 	village_back_icon = app.picture(village_back,preload("res://assets/ui/d0024/08-ui-back-button.png"),Rect2(4,4,44,44))
 	fit(layout)
 	if won:
-		result_button(result_actions,"사냥터 선택",CTA_FIRST_X,false,app.close_hunt).name = "ResultStageSelect"
+		victory_button("사냥터 선택", VICTORY_SELECT_RECT, VICTORY_SELECT_ART, Color("f9ead0"), app.close_hunt).name = "ResultStageSelect"
 		if app.next_hunt_stage_id() >= 0:
-			result_button(result_actions,"다음 스테이지",CTA_SECOND_X,true,app.prepare_next_hunt).name = "ResultNextStage"
+			victory_button("이어서 하기", VICTORY_NEXT_RECT, VICTORY_NEXT_ART, Color("572d14"), app.prepare_next_hunt).name = "ResultNextStage"
 	else:
 		result_button(result_actions,"마을로",CTA_FIRST_X,false,app.leave_hunt_result_to_village).name = "ResultLeave"
 		result_button(result_actions,"다시 준비",CTA_SECOND_X,true,app.retry_hunt).name = "ResultRetry"
@@ -169,9 +175,13 @@ func fit(layout: Control) -> void:
 	var factor := minf((size.x-inset.x*2)/960.0,(size.y-inset.y*2)/540.0)
 	layout.scale = Vector2.ONE * maxf(.01,factor)
 	layout.position = (size-layout.size*layout.scale)*.5
-	# Use some of the extra vertical space without scaling or moving the actor.
-	var extra_height := maxf(0.0, (size.y - inset.y*2.0) / layout.scale.y - layout.size.y)
-	result_actions.position = Vector2(RESULT_COLUMN_X, 34.0 + minf(extra_height*.30, 60.0))
+	if won:
+		var safe_end := (size - inset - layout.position) / layout.scale
+		result_actions.position = safe_end - VICTORY_NEXT_RECT.end - VICTORY_ACTIONS_MARGIN
+	else:
+		# Use some of the extra vertical space without scaling or moving the actor.
+		var extra_height := maxf(0.0, (size.y - inset.y*2.0) / layout.scale.y - layout.size.y)
+		result_actions.position = Vector2(RESULT_COLUMN_X, 34.0 + minf(extra_height*.30, 60.0))
 	var safe_origin := ViewportLayout.content_rect(size).position
 	var top_left := Vector2(maxf(inset.x, safe_origin.x), maxf(inset.y, safe_origin.y))
 	var glyph_top := safe_origin.y + RESULT_TITLE_SAFE_Y
@@ -239,6 +249,26 @@ func result_button(parent: Control, value: String, x: float, primary: bool, call
 	skin.show_behind_parent = true
 	return button
 
+func victory_button(value: String, rect: Rect2, texture: Texture2D, ink: Color, callback: Callable) -> DemoButton:
+	var button: DemoButton = app.button(result_actions, "", func(): _leave(callback))
+	button.accessibility_name = value
+	button.position = rect.position
+	button.custom_minimum_size = Vector2.ZERO
+	button.size = rect.size
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var skin: TextureRect = app.picture(button, texture, Rect2(Vector2.ZERO, rect.size))
+	skin.stretch_mode = TextureRect.STRETCH_SCALE
+	var title: Label = app.label(button, value, 17, ink)
+	title.add_theme_font_override("font", VICTORY_ACTION_FONT)
+	title.position.x = rect.size.x * .25
+	title.size = Vector2(rect.size.x * .60, rect.size.y)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if texture == VICTORY_SELECT_ART:
+		apply_text_shadow(title)
+	return button
+
 func followup(parent: Control, value: String, y: float, icon: String) -> void:
 	var row := Panel.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -282,7 +312,7 @@ func _draw_paper() -> void:
 			at.x += 24.0*maxf(0.0,age-.22)*sin(age*2.7+phase)
 			at.y += (28.0+phase*4.0)*age*age
 			if not Rect2(0,0,960,540).has_point(at): continue
-			if Rect2(488,67,240,171).has_point(at) or Rect2(25,18,289,61).has_point(at) or Rect2(568,437,344,103).has_point(at): continue
+			if Rect2(488,67,240,171).has_point(at) or Rect2(25,18,289,61).has_point(at) or Rect2(result_actions.position, VICTORY_NEXT_RECT.end).grow(8).has_point(at): continue
 			var width := radius*(.19+.81*absf(cos(phase+age*7.3)))
 			var height := radius*.63
 			var twist := phase+age*3.1
