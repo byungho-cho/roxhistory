@@ -737,14 +737,6 @@ func refresh() -> void:
 	hero_name.text = hero[0]
 	role_name.text = hero[2]
 	role_art.texture = Readiness.role_texture(hero[3])
-	if preview_only:
-		level_text.text = "미획득"
-		xp_text.text = "—"
-		remaining_text.text = ""
-		xp_fill.hide()
-		for i in 3:
-			before_text[i].text = "—"
-			after_text[i].text = "—"
 	if PREVIEW_SKILLS.has(selected):
 		var preview: Array = PREVIEW_SKILLS[selected]
 		for i in preview.size():
