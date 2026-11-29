@@ -202,6 +202,13 @@ func build_portraits() -> void:
 
 
 func build_roster() -> void:
+	var backing := ColorRect.new()
+	backing.name = "HuntPartyRosterBackdrop"
+	backing.color = Color(0.0,0.0,0.0,.40)
+	backing.position = Vector2(895,79)
+	backing.size = Vector2(509,539)
+	backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(backing)
 	label(content, "동료 명단", Rect2(913,95,380,56), 39, PAPER, SERIF)
 	label(content, "동료를 눌러 미리 보고, 체크로 출전을 선택하세요.", Rect2(915,148,473,38), 16, Color("dedbd0"))
 	var owned_label := label(content, "보유 %d / 전체 %d" % [owned.size(), LABELS.size()], Rect2(1202,162,184,29), 20, GOLD, bold)
