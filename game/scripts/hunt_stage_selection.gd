@@ -484,6 +484,11 @@ func draw_page() -> void:
 	back.name="HuntSelectionBack"
 	back.accessibility_name="뒤로"
 	art(back,"back.png",Rect2(Vector2.ZERO,back.size))
+	var reset := action(top_group,Rect2(1306,61,166,55),confirm_progress_reset)
+	reset.name="HuntSelectionReset"
+	reset.accessibility_name="사냥 초기화"
+	art(reset,"rules-wood.png",Rect2(Vector2.ZERO,reset.size))
+	title(reset,"사냥 초기화",Rect2(Vector2.ZERO,reset.size),24,Color("fff1d1"))
 	var rules := action(top_group,Rect2(1487,61,147,55),open_rules)
 	rules.name="HuntSelectionRules"
 	rules.accessibility_name="사냥 규칙"
@@ -611,6 +616,14 @@ func change_chapter(direction: int) -> void:
 
 func exit_selection() -> void:
 	app.show_screen("play")
+
+func confirm_progress_reset() -> void:
+	app.confirm_hunt_progress_reset(refresh_after_reset)
+
+func refresh_after_reset() -> void:
+	chapter = 0
+	app.warm_hunt_resources(app.hunt_stage)
+	draw_page()
 
 func open_rules() -> void:
 	if app.modal:return
