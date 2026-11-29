@@ -61,11 +61,11 @@ const STONE_RECTS := [
 	Rect2(1008.5,619,107,74), Rect2(1148,626,104,72), Rect2(1283.5,615,109,75),
 	Rect2(1403,558,145.95,126),
 ]
-const NUMBER_CENTERS := [
-	Vector2(234,640), Vector2(371.15,659.2), Vector2(511.26,651.11),
-	Vector2(647.18,664.66), Vector2(786,642.4), Vector2(922.67,662.3),
-	Vector2(1062.75,654.8), Vector2(1198.73,663.7), Vector2(1338.78,651.3), Vector2(1476,621),
-]
+const NUMBER_SIZE := 42
+const NUMBER_BOX := Vector2(110, 88)
+const DIGIT_CAP_HEIGHT := .733
+const SELECTION_SECONDS := .23
+const ORBIT_DELAY := .12
 const STONE_ART := [
 	"stage-01-selected.png", "stage-02-cleared.png", "stage-03-next.png", "stage-04-base.png",
 	"stage-05-base.png", "stage-06-base.png", "stage-07-base.png", "stage-08-base.png",
@@ -73,18 +73,91 @@ const STONE_ART := [
 ]
 const ORBIT_GLOW := """
 shader_type canvas_item;
+varying vec4 tint;
+uniform float pulse = 0.0;
+
+void vertex() { tint = COLOR; }
+
 void fragment() {
 	vec4 stone_glow = texture(TEXTURE, UV);
-	float travel = fract(TIME * 0.66);
-	float intensity = exp(-pow((UV.x - mix(0.06, 0.94, travel)) * 16.0, 2.0));
-	intensity *= sin(travel * PI);
-	COLOR = vec4(min(stone_glow.rgb + vec3(0.28, 0.19, 0.08) * intensity, vec3(1.0)), stone_glow.a);
+	vec2 spot = (UV - vec2(.835, .835)) * vec2(9.0, 11.0);
+	float flash = exp(-dot(spot, spot)) * pulse;
+	COLOR = vec4(mix(stone_glow.rgb, vec3(1.0, .90, .62), flash),
+		max(stone_glow.a, .42 * flash)) * tint;
 }
 """
+const STONE_BLEND := """
+shader_type canvas_item;
+varying vec4 tint;
+uniform sampler2D selected_texture : source_color, filter_linear;
+uniform float selection = 0.0;
+
+void vertex() { tint = COLOR; }
+
+void fragment() {
+	vec4 idle = texture(TEXTURE, UV);
+	vec4 selected = texture(selected_texture, UV);
+	float alpha = mix(idle.a, selected.a, selection);
+	vec3 rgb = mix(idle.rgb * idle.a, selected.rgb * selected.a, selection);
+	COLOR = vec4(rgb / max(alpha, .0001), alpha) * tint;
+}
+"""
+
+class StageAppearance:
+	var tile: DemoButton
+	var rock: TextureRect
+	var number: Label
+	var orbit: TextureRect
+	var marker: TextureRect
+	var dim := Color.WHITE
+	var number_color: Color
+	var shadow_color: Color
+	var selection := 0.0
+	var pulse := 0.0
+	var transition: Tween
+
+	func paint(weight: float) -> void:
+		selection = weight
+		rock.modulate = dim.lerp(Color.WHITE, weight)
+		if rock.material != null:
+			rock.material.set_shader_parameter("selection", weight)
+		number.scale = Vector2.ONE * lerpf(32.0 / 42.0, 1.0, weight)
+		number.add_theme_color_override("font_color", number_color.lerp(Color.WHITE, weight))
+		number.add_theme_color_override("font_shadow_color", shadow_color.lerp(Color(.16, .10, .06, .72), weight))
+
+	func paint_pulse(value: float) -> void:
+		pulse = value
+		orbit.material.set_shader_parameter("pulse", value)
+
+	func show_selection(selected: bool, animate: bool) -> void:
+		var target := 1.0 if selected else 0.0
+		if transition != null: transition.kill()
+		if not animate:
+			paint(target)
+			if orbit != null: orbit.modulate.a = target
+			if marker != null: marker.modulate.a = 1.0 - target
+			return
+		transition = tile.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		transition.tween_method(paint, selection, target, SELECTION_SECONDS)
+		if marker != null:
+			transition.tween_property(marker, "modulate:a", 1.0 - target, .18)
+		if orbit == null: return
+		if selected:
+			transition.tween_property(orbit, "modulate:a", 1.0, .11).set_delay(ORBIT_DELAY)
+			transition.tween_method(paint_pulse, pulse, 1.0, .11).set_delay(ORBIT_DELAY)
+			transition.chain().tween_method(paint_pulse, 1.0, 0.0, .21)
+		else:
+			transition.tween_property(orbit, "modulate:a", 0.0, .15)
+			transition.tween_method(paint_pulse, pulse, 0.0, .15)
+
 var app: Node
 var page: Control
 var top_group: Control
 var footer: Control
+var stage_appearances: Dictionary[int, StageAppearance] = {}
+var prepare_button: DemoButton
+var orbit_shader := Shader.new()
+var stone_blend_shader := Shader.new()
 var backdrop: TextureRect
 var camp_idle: VideoStreamPlayer
 var static_motion := false
@@ -114,6 +187,8 @@ var regular_font := FontVariation.new()
 var bold_font := FontVariation.new()
 
 func _ready() -> void:
+	orbit_shader.code = ORBIT_GLOW
+	stone_blend_shader.code = STONE_BLEND
 	var weight := TextServerManager.get_primary_interface().name_to_tag("wght")
 	regular_font.base_font=FigmaArt.NOTO
 	regular_font.variation_opentype={weight:400.0}
@@ -378,6 +453,7 @@ func draw_page() -> void:
 	if is_instance_valid(page):
 		remove_child(page)
 		page.queue_free()
+	stage_appearances.clear()
 	page=layer(self)
 	var unit := minf(size.x/DESIGN.x,size.y/DESIGN.y)
 	skip_hint.visible=not entry_finished
@@ -416,15 +492,20 @@ func draw_page() -> void:
 	title(rules,"규칙",Rect2(47,2,87,50),28,Color("fff1d1"))
 	for slot in 10:
 		add_stage(slot)
-	var prepare := action(footer,Rect2(693,769,286,94),app.prepare_selected_hunt)
-	prepare.name="PrepareHunt"
-	prepare.accessibility_name="사냥 준비"
-	art(prepare,"prepare-shadow.png",Rect2(6,75,263,17))
-	art(prepare,"prepare-stone.png",Rect2(0,0,286,90))
-	title(prepare,"사냥 준비",Rect2(91,19,164,50),30,Color("572d14"),SERIF)
-	prepare.disabled=(0 if int(app.chapter_one_story_number(int(app.hunt_stage))) > 0 else int(app.hunt_stage)/STAGES_PER_CHAPTER)!=chapter or not app.hunt_stage_is_unlocked(int(app.hunt_stage))
-	prepare.modulate.a=.62 if prepare.disabled else 1.0
+	prepare_button = action(footer,Rect2(693,769,286,94),app.prepare_selected_hunt)
+	prepare_button.name="PrepareHunt"
+	prepare_button.accessibility_name="사냥 준비"
+	art(prepare_button,"prepare-shadow.png",Rect2(6,75,263,17))
+	art(prepare_button,"prepare-stone.png",Rect2(0,0,286,90))
+	title(prepare_button,"사냥 준비",Rect2(91,19,164,50),30,Color("572d14"),SERIF)
+	update_prepare_button()
 	update_groups()
+
+func update_prepare_button() -> void:
+	var stage: int = app.hunt_stage
+	var selected_chapter := 0 if int(app.chapter_one_story_number(stage)) > 0 else stage / STAGES_PER_CHAPTER
+	prepare_button.disabled = selected_chapter != chapter or not app.hunt_stage_is_unlocked(stage)
+	prepare_button.modulate.a = .62 if prepare_button.disabled else 1.0
 
 func chapter_arrow(direction: int, rect: Rect2, asset: String) -> void:
 	var button := action(top_group,rect.grow(10),change_chapter.bind(direction))
@@ -462,34 +543,47 @@ func add_stage(slot: int) -> void:
 	if boss or midboss:
 		var halo := Rect2(1376,538,199.95,163) if boss else Rect2(690.7,576.8,190.7,128.2)
 		art(tile,"stage-10-halo.png" if boss else "stage-05-halo.png",Rect2(halo.position-tile.position,halo.size))
-	var skin: String = STONE_ART[slot]
-	if slot==0 and done and not selected:skin="stage-01-cleared.png"
-	if slot==2 and selected:skin="stage-03-selected.png"
-	if slot==1 and not done and not selected and not current:skin="stage-09-base.png"
-	var rock := art(tile,skin,Rect2(stone.position-tile.position,stone.size))
-	rock.name="StageStone"
-	if done and not selected and slot>=2:
-		rock.modulate=Color(.70,.68,.65)
-	if selected:
+	var appearance := StageAppearance.new()
+	appearance.tile = tile
+	var selected_skin: String = "stage-03-selected.png" if slot == 2 else STONE_ART[slot]
+	var idle_skin: String = STONE_ART[slot]
+	if slot == 0 and done: idle_skin = "stage-01-cleared.png"
+	if slot == 1 and not done and not current: idle_skin = "stage-09-base.png"
+	appearance.rock = art(tile,idle_skin,Rect2(stone.position-tile.position,stone.size))
+	appearance.rock.name = "StageStone"
+	if done and slot >= 2: appearance.dim = Color(.70, .68, .65)
+	if unlocked and idle_skin != selected_skin:
+		var blend := ShaderMaterial.new()
+		blend.shader = stone_blend_shader
+		blend.set_shader_parameter("selected_texture", load(FINAL_ART + selected_skin))
+		appearance.rock.material = blend
+	if unlocked:
 		var orbit_size := Vector2(146,122)*stone.size.x/110.0
 		var orbit_position := Vector2(stone.get_center().x-orbit_size.x*.5,stone.end.y-orbit_size.y*.90)
-		var orbit := art(tile,"selected-orbit.png" if static_motion else "selected-orbit.svg",Rect2(orbit_position-tile.position,orbit_size))
-		orbit.name="StageSelectedOrbit"
+		appearance.orbit = art(tile,"selected-orbit.png" if static_motion else "selected-orbit.svg",Rect2(orbit_position-tile.position,orbit_size))
+		appearance.orbit.name = "StageSelectedOrbit"
 		if not static_motion:
-			var shader := Shader.new()
-			shader.code=ORBIT_GLOW
 			var material := ShaderMaterial.new()
-			material.shader=shader
-			orbit.material=material
-	elif current:
+			material.shader = orbit_shader
+			material.set_shader_parameter("pulse", 0.0)
+			appearance.orbit.material = material
+	if current:
 		var marker_at := Vector2(stone.get_center().x-16,stone.end.y+1)
-		art(tile,"next-challenge-marker.png" if static_motion else "next-challenge-marker.svg",Rect2(marker_at-tile.position,Vector2(32,30))).name="StageNextChallenge"
-	var number_at: Vector2 = NUMBER_CENTERS[slot]-tile.position
-	var number_color := Color.WHITE if selected else Color("a19f9a") if done else Color("131211")
-	var number := title(tile,str(slot+1),Rect2(number_at-Vector2(43.5,21),Vector2(87,42)),42 if selected else 32,number_color)
-	number.name="StageNumber"
-	number.add_theme_color_override("font_shadow_color",Color(.16,.10,.06,.72) if selected or done else Color(.58,.53,.47,.55))
-	number.add_theme_constant_override("shadow_offset_y",1)
+		appearance.marker = art(tile,"next-challenge-marker.png" if static_motion else "next-challenge-marker.svg",Rect2(marker_at-tile.position,Vector2(32,30)))
+		appearance.marker.name = "StageNextChallenge"
+	# Scale around the center of the digits' ink. The full line box includes
+	# extra space below the baseline and must not move when the font grows.
+	var ink_offset := (bold_font.get_ascent(NUMBER_SIZE) - bold_font.get_descent(NUMBER_SIZE) - NUMBER_SIZE * DIGIT_CAP_HEIGHT) * .5
+	var number_pivot := NUMBER_BOX * .5 + Vector2(0, ink_offset)
+	var number_at := stone.get_center() - tile.position
+	appearance.number_color = Color("a19f9a") if done else Color("131211")
+	appearance.shadow_color = Color(.16,.10,.06,.72) if done else Color(.58,.53,.47,.55)
+	appearance.number = title(tile, str(slot+1), Rect2(number_at - number_pivot, NUMBER_BOX), NUMBER_SIZE)
+	appearance.number.name = "StageNumber"
+	appearance.number.pivot_offset = number_pivot
+	appearance.number.add_theme_constant_override("shadow_offset_y",1)
+	appearance.show_selection(selected, false)
+	if unlocked: stage_appearances[stage_id] = appearance
 	if boss or midboss:
 		var caption_y := 654.0 if boss else 658.0
 		title(tile,"최종 보스" if boss else "중간 보스",Rect2(stone.get_center().x-58.5-tile.position.x,caption_y-tile.position.y,117,25),15,Color("faf0d7"))
@@ -501,10 +595,14 @@ func add_stage(slot: int) -> void:
 
 
 func choose(stage_id: int) -> void:
-	if not app.hunt_stage_is_unlocked(stage_id):return
+	var upcoming: StageAppearance = stage_appearances.get(stage_id)
+	if upcoming == null or not app.hunt_stage_is_unlocked(stage_id) or stage_id == int(app.hunt_stage): return
+	var previous: StageAppearance = stage_appearances.get(int(app.hunt_stage))
 	app.hunt_stage=stage_id
 	app.warm_hunt_resources(stage_id)
-	draw_page()
+	if previous != null: previous.show_selection(false, not static_motion)
+	upcoming.show_selection(true, not static_motion)
+	update_prepare_button()
 
 func change_chapter(direction: int) -> void:
 	chapter=clampi(chapter+direction,0,CHAPTERS.size()-1)
