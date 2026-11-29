@@ -1,20 +1,21 @@
 extends Control
 
-const ART := "res://assets/ui/hero-level-up/han-res057/"
-const SOURCE_SIZE := Vector2(608, 644)
+const ART := "res://assets/ui/hero-level-up/han-res058/"
+const SOURCE_SIZE := Vector2(1280, 1008)
 # Both authored rest frames share the same heel line and canvas.
-const FEET := Vector2(337, 567)
-const STATURE := 410.0
+const FEET := Vector2(670, 973)
+const STATURE := 888.0
+const DISPLAY_HEIGHT := 407.0
 const FPS := 24.0
-const CELL := Vector2i(73, 112)
+const CELL := Vector2i(128, 232)
 const COLUMNS := 10
-const TAP_AREA := Rect2(190, 130, 260, 455)
-const OPENING_RECT := Rect2(210, 145, 224, 432)
+const TAP_AREA := Rect2(385, 64, 500, 925)
+const OPENING_RECT := Rect2(432, 84, 414, 894)
 const OPENING_COUNT := 6
 const OPENING_ATLAS := preload(ART + "touch-opening.png")
 const POSES := [
-	[preload(ART + "idle.png"), preload(ART + "idle-body.png"), preload(ART + "idle-blade-atlas.png"), Vector2(207, 166), 60],
-	[preload(ART + "return.png"), preload(ART + "return-body.png"), preload(ART + "return-blade-atlas.png"), Vector2(199, 162), 59],
+	[preload(ART + "idle.png"), preload(ART + "idle-body.png"), preload(ART + "idle-blade-atlas.png"), Vector2(404, 104), 60],
+	[preload(ART + "return.png"), preload(ART + "return-body.png"), preload(ART + "return-blade-atlas.png"), Vector2(404, 104), 60],
 ]
 const TOUCH := preload(ART + "touch.ogv")
 const PACKED_ALPHA := preload("res://shaders/packed_alpha_cutin.gdshader")
@@ -70,7 +71,7 @@ func make_picture(extent: Vector2) -> TextureRect:
 	return picture
 
 func place_at(footline: Vector2, pixels_per_reference_pixel: float) -> void:
-	var factor := pixels_per_reference_pixel * 400.0 / STATURE
+	var factor := pixels_per_reference_pixel * DISPLAY_HEIGHT / STATURE
 	position = footline - FEET * factor
 	scale = Vector2.ONE * factor
 
@@ -120,7 +121,7 @@ func _process(delta: float) -> void:
 		opening_age += delta
 		# Show authored frames immediately while the video decoder catches up.
 		show_opening_frame(mini(floori(opening_age * FPS), OPENING_COUNT - 1))
-		if opening_age >= OPENING_COUNT / FPS and player.stream_position >= (OPENING_COUNT + 1) / FPS:
+		if opening_age >= OPENING_COUNT / FPS and player.stream_position >= OPENING_COUNT / FPS:
 			var texture := player.get_video_texture()
 			if texture != null and texture.get_width() > 0:
 				player.show()
