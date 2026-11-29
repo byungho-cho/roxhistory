@@ -109,8 +109,13 @@ const DESIGN := Vector2(960,540)
 const FORMATION_DEFAULT_CELLS: Array[int] = [3,5,0]
 const FORMATION_HERO_IDS: Array[String] = ["han","uram","saebom"]
 const FORMATION_SAVE_KEY := "hunt_formation_cells"
-const PREP_ACTION_Y := 472.0
-const PREP_ACTION_H := 65.0
+# S40500 02-E (4558:822), 1673×940. The live arena keeps its own projection.
+const PREP_02E_DIR := "res://assets/ui/hunt-prep-02e/"
+const PREP_02E_SCALE := 960.0 / 1673.0
+const PREP_02E_BLACK := preload(PREP_02E_DIR+"NotoSerifKR-Black.ttf")
+const PREP_02E_BOLD := preload(PREP_02E_DIR+"NotoSerifKR-Bold.ttf")
+const PREP_02E_NUMBERS := preload(PREP_02E_DIR+"Jua-Numbers.ttf")
+const PREP_02E_HAN := preload(PREP_02E_DIR+"han-portrait.png")
 const CLEARING := preload("res://assets/ui/hunting-formation/clearing-meadow-1.png")
 const PREP_HUD_SIDE_MARGIN := 48.0 * 960.0 / 1670.0
 const PC_HUNT_MAP_ZOOM := .8
@@ -245,6 +250,7 @@ var footer_right: Control
 var header_left: Control
 var header_right: Control
 var power_header: Control
+var preparation_power: Control
 var battlefield: Control
 var ground: TextureRect
 var zoom := 1.0
@@ -300,6 +306,9 @@ var enemy_hud: Control
 var duel_ally_portrait: TextureRect
 var prep_ally_name:Label
 var prep_ally_portrait: TextureRect
+var preparation_han_portrait: TextureRect
+var prep_back_art: TextureRect
+var combat_back_art: TextureRect
 var battle_header: Control
 var location_brush: TextureRect
 var location_caption: Label
@@ -495,21 +504,23 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 	var start := (safe_start-canvas.position)/fit
 	var end := (safe_end-canvas.position)/fit
 	var margin := Vector2(10.0 if combat_layout else PREP_HUD_SIDE_MARGIN, 10.0)
-	header_left.position = start+margin-Vector2(3,0)
-	header_right.position = Vector2(end.x-DESIGN.x-margin.x+3,start.y+margin.y-3)
+	header_left.position = start + (margin-Vector2(3,0) if combat_layout else Vector2.ZERO)
+	header_right.position = Vector2(end.x-DESIGN.x,start.y)
 	power_header.position = Vector2(480,start.y+margin.y)
+	preparation_power.position = Vector2(480-1673.0*.5*PREP_02E_SCALE,start.y)
 	# The safe area belongs to interactive chrome, not scenery.
 	var full_start := -canvas.position/fit
 	var full_size := size/fit
-	var sky:=power_header.get_node_or_null("PowerSkyBackdrop") as Control
-	if sky:
-		sky.position=full_start-power_header.position
-		sky.size=Vector2(full_size.x,134.222*.7+start.y-full_start.y)
+	for group in [power_header, preparation_power]:
+		var sky := group.get_node_or_null("PowerSkyBackdrop") as Control
+		if sky:
+			sky.position=full_start-group.position
+			sky.size=Vector2(full_size.x,134.222*.7+start.y-full_start.y)
 	if is_instance_valid(branch_video):branch_video.fit_background(Rect2(full_start,full_size))
 	battle_header.position = Vector2(-45,start.y+margin.y-4)
-	roster_home = Vector2(start.x+margin.x-(0.0 if combat_layout else 6.0),(start.y+end.y-330)*.5)
-	footer_left_home = Vector2(start.x+margin.x-3,end.y-DESIGN.y-margin.y+2)
-	footer_right_home = end-DESIGN-margin+Vector2(3,3)
+	roster_home = Vector2(start.x,end.y-940.0*PREP_02E_SCALE)
+	footer_left_home = roster_home
+	footer_right_home = Vector2(end.x-DESIGN.x,roster_home.y)
 	roster_edge.position = roster_home
 	footer_left.position = footer_left_home
 	footer_right.position = footer_right_home
@@ -703,7 +714,7 @@ func build_arrival() -> void:
 func advance_arrival(delta: float) -> void:
 	if arrival_finished: return
 	arrival_elapsed = minf(arrival_duration,arrival_elapsed+delta)
-	for part: Control in [header,power_header,placement_grid]:
+	for part: Control in [header,preparation_power,placement_grid]:
 		part.modulate.a = smoothstep(0.0,.20,arrival_elapsed)
 	var roster_progress := clampf((arrival_elapsed-.13)/.60,0,1)
 	var footer_progress := clampf((arrival_elapsed-.29)/.68,0,1)
@@ -771,53 +782,71 @@ func build_preparation() -> void:
 	roster_edge = layer(preparation)
 	footer_left = layer(preparation)
 	footer_right = layer(preparation)
+	preparation_power = layer(preparation)
 	power_header = MATCH.layer(canvas,Vector2.ZERO)
-	var roster := plaque(roster_edge,Rect2(6,0,152,330),Color(0.20,0.17,0.13,.92),Color("a07d50"))
-	var ink := Color("49321e")
-	caption(roster,"출전 편성",Rect2(11,16,130,25),17,Color("eed9b4"))
-	caption(roster,"%d / %d"%[prep_ally_count,prep_ally_count],Rect2(31,42,90,21),15,Color("eed9b4"))
-	for index in hunters.size():
-		if index>=prep_ally_count:continue
-		var card := make_button(roster,"",Rect2(28,65+82*index,95,77),select_hunter.bind(index))
+	prep_image(roster_edge,preload(PREP_02E_DIR+"roster-stone.png"),Rect2(35,684,607,238))
+	prep_label(roster_edge,"출전 편성",Rect2(104,703,122,37),21,Color("f5e8ce"))
+	prep_label(roster_edge,"%d / %d"%[prep_ally_count,prep_ally_count],Rect2(124,734,89,40),25,Color("f5e8ce"),PREP_02E_BOLD)
+	prep_image(roster_edge,preload(PREP_02E_DIR+"previous.svg"),Rect2(49,821,36,58))
+	prep_image(roster_edge,preload(PREP_02E_DIR+"next.svg"),Rect2(566,821,36,58))
+	var slot_positions := [138.0,283.0,424.0]
+	for index in slot_positions.size():
+		var x: float = slot_positions[index]
+		if index>=prep_ally_count:
+			prep_image(roster_edge,preload(PREP_02E_DIR+"empty-slot.svg"),Rect2(x,800,100,96))
+			continue
+		var card := make_button(roster_edge,"",prep_rect(Rect2(x,800,96,96)),select_hunter.bind(index))
 		clear_button_art(card)
 		card.name = "Hunter%d"%index
+		var mask := Panel.new()
+		mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mask.size = card.size
+		mask.add_theme_stylebox_override("panel",box(Color.WHITE,Color.WHITE,11))
+		mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+		card.add_child(mask)
+		prep_image(mask,preload(PREP_02E_DIR+"slot-background.svg"),Rect2(0,0,96,96))
+		var portrait := PREP_02E_HAN if index==0 else hunter_portrait(index)
+		prep_image(mask,portrait,Rect2(0,0,96,96),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 		var frame := Panel.new()
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		frame.size = Vector2(95,77)
+		frame.size = card.size
 		card.add_child(frame)
 		style_portrait(frame,index==0)
 		portrait_frames.append(frame)
-		var portrait: TextureRect = app.picture(card,hunter_portrait(index),Rect2(5,2,85,72))
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		app.picture(card,preload("res://assets/ui/hunting-formation/swap.svg"),Rect2(71,53,24,24))
-	var start := prep_action("사냥 시작",Rect2(797,PREP_ACTION_Y,160,PREP_ACTION_H),preload(PREP_ART+"common-gold-default.svg"),start_combat,ink)
+		prep_image(card,preload(PREP_02E_DIR+"swap.svg"),Rect2(75,56,44,44))
+	prep_image(footer_left,preload(PREP_02E_DIR+"bag-shadow.svg"),Rect2(689,880,105,33))
+	prep_image(footer_left,preload(PREP_02E_DIR+"bag-contact.svg"),Rect2(698.5,888.5,69,18))
+	var bag := make_button(footer_left,"",prep_rect(Rect2(688,813,92,102)),app.inventory_summary)
+	bag.name = "HuntPreparationBag"
+	bag.accessibility_name = "가방"
+	clear_button_art(bag)
+	prep_image(bag,preload(PREP_02E_DIR+"bag.png"),Rect2(0,0,92,102),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
+	prep_image(footer_right,preload(PREP_02E_DIR+"quick-shadow.svg"),Rect2(1073.5,893.5,251,28))
+	prep_image(footer_right,preload(PREP_02E_DIR+"start-shadow.svg"),Rect2(1335.2,893.2,274.6,28.6))
+	var start := prep_action("사냥 시작",Rect2(1335,824,286,90),Rect2(91,19,164,50),30,preload(PREP_02E_DIR+"start-stone.png"),start_combat,Color("572d14"),false)
 	start.name = "StartBattle"
-	var quick := prep_action("빠른 출전",Rect2(625,PREP_ACTION_Y,160,PREP_ACTION_H),preload(PREP_ART+"common-sapphire-default.svg"),func():pass,Color("fff5df"))
+	var quick := prep_action("빠른 출전",Rect2(1073,824,247,90),Rect2(63,19,149,50),26,preload(PREP_02E_DIR+"quick-stone.png"),func():pass,Color("f9ead0"))
 	quick.name="QuickDeploy"
 	quick.disabled = true
-	build_preparation_plaque()
+	build_preparation_power()
 	build_power_comparison()
+	power_header.hide()
 
-func build_preparation_plaque() -> void:
-	const ATLAS := preload("res://assets/ui/hunting-formation/preparation-plaque-atlas.png")
-	const LEFT := Rect2(.53775,.0791,.0703125,.1660)
-	const CENTER := Rect2(.60837,.0791,.3060,.1660)
-	const RIGHT := Rect2(.9140625,.0791,.0703125,.1660)
-	var regions := [LEFT,CENTER,RIGHT]
-	var positions := [Rect2(3,490.5,23.506,37),Rect2(26.506,490.5,101.99,37),Rect2(128.496,490.5,23.41,37)]
-	for index in regions.size():
-		var region: Rect2 = regions[index]
-		var art: TextureRect = app.picture(footer_left,crop(ATLAS,Rect2(region.position*ATLAS.get_size(),region.size*ATLAS.get_size())),positions[index])
-		art.stretch_mode = TextureRect.STRETCH_SCALE
-	caption(footer_left,"사냥 준비",Rect2(3,490.5,150,37),16)
-	var bag := make_button(footer_left,"",Rect2(112,476,56,62),app.inventory_summary)
-	clear_button_art(bag)
-	app.picture(bag,preload("res://assets/ui/hunting-formation/bag.png"),Rect2(5.2,6,45.6,48))
-	var brush_art := preload("res://assets/ui/construction-side-v006/brush.png")
-	var brush: TextureRect = app.picture(bag,crop(brush_art,Rect2(0,160,2172,410)),Rect2(0,43,56,17))
-	brush.stretch_mode = TextureRect.STRETCH_SCALE
-	brush.modulate.a = .8
-	caption(bag,"가방",Rect2(4,43,48,17),12)
+func build_preparation_power() -> void:
+	ReadinessArt.sky(preparation_power)
+	preparation_han_portrait = prep_image(preparation_power,PREP_02E_HAN if selected_hunter==0 else hunter_portrait(selected_hunter),Rect2(643,4,105,105),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
+	var enemy_art := preload(PREP_02E_DIR+"deer-portrait.png") if _presented_prey_species()==ChapterOneCatalog.FLOWER else _portrait_for_prey()
+	var enemy := prep_image(preparation_power,enemy_art,Rect2(963,4,120,104),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
+	enemy.name = "HuntEnemyReadinessPortrait"
+	prep_image(preparation_power,preload(PREP_02E_DIR+"vs-stone.png"),Rect2(784,15,136,145)).name = "HuntPreparationStoneVS"
+	var ratings := _preparation_power_ratings()
+	var stones := [preload(PREP_02E_DIR+"power-ally.png"),preload(PREP_02E_DIR+"power-enemy.png")]
+	var colors := [Color("72c8ff"),Color("ff7568")]
+	for index in stones.size():
+		var x := 604.0 if index==0 else 930.0
+		var plate := prep_image(preparation_power,stones[index],Rect2(x,106,185,41))
+		plate.name = "HuntAllyPowerPlate" if index==0 else "HuntEnemyPowerPlate"
+		prep_label(plate,MATCH.format_power(ratings[index]),Rect2(0,4,185,38),30,colors[index],PREP_02E_NUMBERS)
 
 func _prey_is_adult() -> bool:
 	return deer is NativeBoar and deer.native_species == "adult"
@@ -855,7 +884,7 @@ func build_power_comparison() -> void:
 	prep_ally_portrait.material=ReadinessArt.portrait_fade()
 	# Reflect the actual runtime actor, including a safe asset fallback.
 	var prep_prey_portrait:=app.picture(power_header,load(ReadinessArt.ART+"power/Deer-HUD-alpha.png") if not _presented_prey_is_boar() else _portrait_for_prey(),Rect2(58,0,72,48)) as TextureRect
-	prep_prey_portrait.name="HuntEnemyReadinessPortrait"
+	prep_prey_portrait.name="HuntBattleEnemyPortrait"
 	if _presented_prey_is_boar():prep_prey_portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	prep_ally_portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	prep_ally_name=caption(power_header,["한결","우람","새봄"][selected_hunter],Rect2(-109.44,1,120,20),roundi(17*.8),Color.WHITE)
@@ -878,18 +907,12 @@ func build_power_comparison() -> void:
 	for name_label in [prep_ally_name,prey_name]:
 		name_label.add_theme_constant_override("outline_size",2)
 		name_label.add_theme_color_override("font_outline_color",Color("263b4c"))
-	# Keep the existing display-only rating formula; no stored rating or damage changes.
-	var prey_power:=rules.deer_max_hp*RULES.COUNTER_DAMAGE
-	if chapter_story_number > 0:
-		prey_power=0
-		for species:String in ChapterOneCatalog.encounter(chapter_story_number).prey:
-			prey_power+=int(ChapterOneCatalog.prey_stats(chapter_story_number,species).power)
-	var ratings := [rules.hunter_hp*int(RULES.SKILLS.thrust.damage),prey_power]
+	var ratings := _preparation_power_ratings()
 	for i in ratings.size():
 		var ink := Color("9fdaff") if i==0 else Color("ffac98")
 		var x := -133.0 if i==0 else 55.0
 		var plate := Panel.new()
-		plate.name = "HuntAllyPowerPlate" if i==0 else "HuntEnemyPowerPlate"
+		plate.name = "HuntBattleAllyPowerPlate" if i==0 else "HuntBattleEnemyPowerPlate"
 		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		plate.position = Vector2(x,48)
 		plate.size = Vector2(78,25)
@@ -905,11 +928,42 @@ func build_power_comparison() -> void:
 		number.add_theme_color_override("font_outline_color",Color("35200e"))
 		number.add_theme_constant_override("outline_size",3)
 
-func prep_action(label: String, rect: Rect2, texture: Texture2D, action: Callable, ink: Color) -> DemoButton:
-	var button := make_button(footer_right,"",rect,action)
+func _preparation_power_ratings() -> Array[int]:
+	var prey_power := rules.deer_max_hp*RULES.COUNTER_DAMAGE
+	if chapter_story_number > 0:
+		prey_power = 0
+		for species: String in ChapterOneCatalog.encounter(chapter_story_number).prey:
+			prey_power += int(ChapterOneCatalog.prey_stats(chapter_story_number,species).power)
+	return [rules.hunter_hp*int(RULES.SKILLS.thrust.damage),prey_power]
+
+
+func prep_rect(rect: Rect2) -> Rect2:
+	return Rect2(rect.position * PREP_02E_SCALE, rect.size * PREP_02E_SCALE)
+
+
+func prep_image(parent: Control, texture: Texture2D, rect: Rect2, stretch := TextureRect.STRETCH_SCALE) -> TextureRect:
+	var picture := app.picture(parent,texture,prep_rect(rect)) as TextureRect
+	picture.stretch_mode = stretch
+	return picture
+
+
+func prep_label(parent: Control, value: String, rect: Rect2, font_size: int, ink: Color, font: Font = PREP_02E_BLACK) -> Label:
+	var label := caption(parent,value,prep_rect(rect),roundi(font_size*PREP_02E_SCALE),ink)
+	label.add_theme_font_override("font",font)
+	label.add_theme_color_override("font_shadow_color",Color(0.11,0.07,0.03,.9))
+	label.add_theme_constant_override("shadow_offset_x",0)
+	label.add_theme_constant_override("shadow_offset_y",1)
+	return label
+
+
+func prep_action(label: String, rect: Rect2, text_rect: Rect2, font_size: int, texture: Texture2D, action: Callable, ink: Color, shadow := true) -> DemoButton:
+	var button := make_button(footer_right,"",prep_rect(rect),action)
+	button.accessibility_name = label
 	clear_button_art(button)
-	MATCH.picture(button,texture,Rect2(0,rect.size.y*.18,rect.size.x,rect.size.y*.64)).stretch_mode=TextureRect.STRETCH_SCALE
-	caption(button,label,Rect2(Vector2.ZERO,rect.size),18,ink)
+	prep_image(button,texture,Rect2(Vector2.ZERO,rect.size),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	var text := prep_label(button,label,text_rect,font_size,ink)
+	if not shadow:
+		text.remove_theme_color_override("font_shadow_color")
 	return button
 
 
@@ -918,7 +972,10 @@ func clear_button_art(control: DemoButton) -> void:
 		control.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 
 func style_portrait(frame: Panel, selected: bool) -> void:
-	frame.add_theme_stylebox_override("panel",box(Color("146bc1") if selected else Color("202c38"),Color("55bdff") if selected else Color("53616b"),8))
+	var outline := box(Color.TRANSPARENT,Color("1fadff") if selected else Color("53616b"),11)
+	outline.draw_center = false
+	outline.set_border_width_all(1)
+	frame.add_theme_stylebox_override("panel",outline)
 
 
 func select_hunter(index: int) -> void:
@@ -928,6 +985,7 @@ func select_hunter(index: int) -> void:
 	hunt_audio.cue("S02")
 	for i in portrait_frames.size():
 		style_portrait(portrait_frames[i],i==index)
+	preparation_han_portrait.texture = PREP_02E_HAN if index==0 else hunter_portrait(index)
 	if prep_ally_portrait:
 		prep_ally_portrait.texture = _prep_hunter_portrait(index)
 		prep_ally_name.text=["한결","우람","새봄"][index]
@@ -938,31 +996,31 @@ func build_duel_header() -> void:
 	header = layer()
 	header_left = layer(header)
 	header_right = layer(header)
-	prep_sound_button = make_button(header_right,"",Rect2(912,0,48,48),open_preparation_sound)
+	prep_sound_button = make_button(header_right,"",prep_rect(Rect2(1535,19,77,77)),open_preparation_sound)
 	prep_sound_button.name = "HuntPreparationSound"
 	prep_sound_button.tooltip_text = "소리 설정"
 	prep_sound_button.accessibility_name = prep_sound_button.tooltip_text
 	prep_sound_button.set_meta("semantic_text",prep_sound_button.tooltip_text)
 	clear_button_art(prep_sound_button)
-	app.picture(prep_sound_button,preload("res://assets/ui/review-v037/settings-figma.png"),Rect2(3,3,42,42))
+	prep_image(prep_sound_button,preload(PREP_02E_DIR+"settings.png"),Rect2(0,0,77,77))
 	prep_sound_button.hide()
 	if OS.has_feature("windows"):
-		prep_camera_button = make_button(header_right,"",Rect2(858,0,48,48),_toggle_prep_camera_guide)
+		prep_camera_button = make_button(header_right,"",prep_rect(Rect2(1442,19,77,77)),_toggle_prep_camera_guide)
 		prep_camera_button.name = "HuntPreparationCamera"
 		prep_camera_button.tooltip_text = "카메라 조정 (F7)"
 		prep_camera_button.accessibility_name = prep_camera_button.tooltip_text
 		clear_button_art(prep_camera_button)
-		var symbol := Node2D.new()
-		prep_camera_button.add_child(symbol)
-		symbol.draw.connect(func() -> void: _draw_prep_camera_icon(symbol))
+		prep_image(prep_camera_button,preload(PREP_02E_DIR+"camera.png"),Rect2(0,0,77,77))
 		prep_camera_button.hide()
-	location_brush = app.picture(header_left,NAME_BRUSH,Rect2(3,0,220,56))
+	location_brush = prep_image(header_left,preload(PREP_02E_DIR+"title-stone.png"),Rect2(89,29,253,62))
 	var story_chapter := 1 if chapter_story_preview else int(app.hunt_stage)/6+1
-	location_caption = caption(location_brush,"%d장 · %s"%[story_chapter,"초원" if story_chapter==1 else "숲"],Rect2(44,0,163,56),21)
-	exit_button = make_button(header_left,"",Rect2(3,4,48,48),request_exit)
+	location_caption = prep_label(location_brush,"%d장 · %s"%[story_chapter,"초원" if story_chapter==1 else "숲"],Rect2(58,4,181,47),37,Color("f6e5c7"))
+	exit_button = make_button(header_left,"",prep_rect(Rect2(45,20,77,77)),request_exit)
 	exit_button.name = "ExitHunt"
 	clear_button_art(exit_button)
-	app.picture(exit_button,preload(PREP_ART+"back-arrow-alpha.svg"),Rect2(0,0,48,48))
+	prep_back_art = prep_image(exit_button,preload(PREP_02E_DIR+"back.svg"),Rect2(0,0,77,77))
+	combat_back_art = app.picture(exit_button,preload(PREP_ART+"back-arrow-alpha.svg"),Rect2(0,0,48,48))
+	combat_back_art.hide()
 	battle_header = layer(header)
 	battle_header.hide()
 	ally_hud = layer(battle_header)
@@ -990,15 +1048,6 @@ func build_duel_header() -> void:
 func _toggle_prep_camera_guide() -> void:
 	if is_instance_valid(prep_camera_guide) and arrival_finished and not running and not app.modal:
 		prep_camera_guide.toggle_guide()
-
-func _draw_prep_camera_icon(symbol: Node2D) -> void:
-	var center := Vector2(24,24)
-	var gold := Color("#e2ba70")
-	symbol.draw_circle(center,20.5,Color("#292723"))
-	symbol.draw_arc(center,20.0,0.0,TAU,64,Color("#94683b"),2.3,true)
-	symbol.draw_rect(Rect2(13,17,22,15),gold,false,1.4)
-	symbol.draw_polyline(PackedVector2Array([Vector2(17,17),Vector2(20,13),Vector2(27,13),Vector2(30,17)]),gold,1.6,true)
-	symbol.draw_arc(Vector2(24,24.5),4.6,0.0,TAU,24,gold,1.6,true)
 
 func toggle_control(parent: Control, rect: Rect2, label: String, asset: String, action: Callable) -> DemoButton:
 	var button := make_button(parent,"",rect,action)
@@ -1918,6 +1967,11 @@ func finish_battle_transition() -> void:
 	battle_countdown.show()
 	_refresh_battle_countdown()
 	location_brush.hide()
+	prep_back_art.hide()
+	combat_back_art.show()
+	exit_button.position = Vector2(3,4)
+	exit_button.size = Vector2(48,48)
+	power_header.show()
 	auto_button.position = Vector2(890,420)
 	auto_button.size = Vector2(50,50)
 	var auto_icon := auto_button.get_meta("toggle_icon") as TextureRect
