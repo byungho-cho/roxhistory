@@ -224,7 +224,9 @@ func build_roster() -> void:
 			face.material = gray
 			face.modulate.a = .79
 		label(row, display_name, Rect2(138,8,230,31), 21, PAPER, bold)
-		label(row, ROLES[index], Rect2(139,37,233,27), 15, Color("dedbd0"))
+		var role := label(row, ROLES[index], Rect2(139,37,233,27), 15, Color("f2e7ce"))
+		role.add_theme_color_override("font_outline_color", Color("252019"))
+		role.add_theme_constant_override("outline_size", 2)
 		picture(row, preload(ART + "19_roster_row_divider.png"), Rect2(0,72,473,1))
 		var check: TextureRect
 		if is_owned:
