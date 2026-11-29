@@ -708,7 +708,7 @@ func show_version_notes(version: String, after_update := false) -> void:
 	panel.queue_free()
 	overlay.set_meta("update_history_version",version)
 	overlay.set_meta("update_history_after_update",after_update)
-	overlay.add_child(preload("res://patch_test/patch_history.gd").new(version,close_modal,.8 if after_update else 1.0))
+	overlay.add_child(preload("res://patch_test/patch_history.gd").new(version,close_modal,.8))
 
 func show_mounted_patch_notes() -> void:
 	if mounted_notes_checked or modal or not application_active:

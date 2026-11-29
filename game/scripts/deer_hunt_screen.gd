@@ -29,7 +29,6 @@ var battle_han_view: HanModel
 var prep_saebom_view: CampaignSaebomPrep
 var prep_saebom_donor_layers: Dictionary = {}
 var prep_saebom_knife: Node2D
-var prep_header_vs: Control
 const EquipmentGleam := preload("res://scripts/hunt_equipment_gleam.gd")
 var story_cutin: CharacterGuide
 var story_cutin_pointer:=-2
@@ -160,8 +159,10 @@ const ENEMY_CELLS := [Vector2(686.5,172.5),Vector2(607.75,191.25),Vector2(660.25
 const ENEMY_FRONT_FILL := [4,3,5,2,1,0]
 const CELL_SIZE := Vector2(87.74,62.52)
 # Preparation placement uses screen-space diamonds; the 3D camera is independent.
-const PREP_CELL_SIZE := CELL_SIZE * 1.5 * 1.30
+const PREP_CELL_SIZE := CELL_SIZE * 1.5 * 1.30 * .88
 const PREP_CELL_PITCH_SCALE := 1.30
+const PREP_VIEW_ZOOM := .90
+const PREP_CELL_OFFSET := Vector2(-37.5,-37.5) # 50 px left and up at the reference 1280 px game canvas.
 const PREP_RING_RADIUS := CELL_SIZE.x*.40*.62*1.20
 const PREP_DEER_MODEL_SCALE := .80
 const HUNT_JUVENILE_BOAR_MODEL_SCALE := .70
@@ -208,6 +209,7 @@ const FirstHuntVisualScale := preload("res://shaders/hunt_actor_visual_scale.gds
 const FIRST_HUNT_HAN_VISUAL_SCALE := 1.58
 const FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE := 1.35
 const FIRST_HUNT_HAN_STANDOFF := 51.0
+const FIRST_HUNT_PATH_ENTRY := Vector2(215,460)
 const FOREST_DUEL_LANE := Vector2(1.0,-.60)
 const FOREST_DUEL_BASIC_CONTACT_START := .13
 const FOREST_DUEL_CHAIN_IMPACT := .57
@@ -307,7 +309,6 @@ var approach := 0.0
 var ally_hud: Control
 var enemy_hud: Control
 var duel_ally_portrait: TextureRect
-var prep_ally_name:Label
 var prep_ally_portrait: TextureRect
 var preparation_han_portrait: TextureRect
 var prep_back_art: TextureRect
@@ -523,8 +524,8 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 	var margin := Vector2(10.0 if combat_layout else PREP_HUD_SIDE_MARGIN, 10.0)
 	header_left.position = start + (margin-Vector2(3,0) if combat_layout else Vector2.ZERO)
 	header_right.position = Vector2(end.x-DESIGN.x,start.y)
-	power_header.position = Vector2(480,start.y+margin.y)
 	preparation_power.position = Vector2(480-1673.0*.5*PREP_02E_SCALE,start.y)
+	power_header.position = preparation_power.position
 	# The safe area belongs to interactive chrome, not scenery.
 	var full_start := -canvas.position/fit
 	var full_size := size/fit
@@ -854,25 +855,34 @@ func build_preparation() -> void:
 	var quick := prep_action("빠른 출전",Rect2(1073,824,247,90),Rect2(63,19,149,50),26,preload(PREP_02E_DIR+"quick-stone.png"),func():pass,Color("f9ead0"))
 	quick.name="QuickDeploy"
 	quick.disabled = true
-	build_preparation_power()
-	build_power_comparison()
+	preparation_han_portrait = build_match_header(preparation_power, false)
+	prep_ally_portrait = build_match_header(power_header, true)
 	power_header.hide()
 
-func build_preparation_power() -> void:
-	ReadinessArt.sky(preparation_power)
-	preparation_han_portrait = prep_image(preparation_power,PREP_02E_HAN if selected_hunter==0 else hunter_portrait(selected_hunter),Rect2(643,4,105,105),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
+func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
+	ReadinessArt.sky(parent)
+	var ally := prep_image(parent,PREP_02E_HAN if selected_hunter==0 else hunter_portrait(selected_hunter),Rect2(643,4,105,105),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
+	ally.name = "HuntBattleAllyPortrait" if in_battle else "HuntAllyReadinessPortrait"
 	var enemy_art := preload(PREP_02E_DIR+"deer-portrait.png") if _presented_prey_species()==ChapterOneCatalog.FLOWER else _portrait_for_prey()
-	var enemy := prep_image(preparation_power,enemy_art,Rect2(963,4,120,104),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
-	enemy.name = "HuntEnemyReadinessPortrait"
-	prep_image(preparation_power,preload(PREP_02E_DIR+"vs-stone.png"),Rect2(784,15,136,145)).name = "HuntPreparationStoneVS"
+	var enemy := prep_image(parent,enemy_art,Rect2(963,4,120,104),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
+	enemy.name = "HuntBattleEnemyPortrait" if in_battle else "HuntEnemyReadinessPortrait"
+	var vs := prep_image(parent,preload(PREP_02E_DIR+"vs-stone.png"),Rect2(784,15,136,145))
+	vs.name = "HuntBattleStoneVS" if in_battle else "HuntPreparationStoneVS"
 	var ratings := _preparation_power_ratings()
 	var stones := [preload(PREP_02E_DIR+"power-ally.png"),preload(PREP_02E_DIR+"power-enemy.png")]
 	var colors := [Color("72c8ff"),Color("ff7568")]
+	var plate_names := ["HuntBattleAllyPowerPlate","HuntBattleEnemyPowerPlate"] if in_battle else ["HuntAllyPowerPlate","HuntEnemyPowerPlate"]
 	for index in stones.size():
 		var x := 604.0 if index==0 else 930.0
-		var plate := prep_image(preparation_power,stones[index],Rect2(x,106,185,41))
-		plate.name = "HuntAllyPowerPlate" if index==0 else "HuntEnemyPowerPlate"
+		var plate := prep_image(parent,stones[index],Rect2(x,106,185,41))
+		plate.name = plate_names[index]
 		prep_label(plate,MATCH.format_power(ratings[index]),Rect2(0,4,185,38),30,colors[index],PREP_02E_NUMBERS)
+	if in_battle and chapter_story_preview:
+		var planned: Array = ChapterOneCatalog.encounter(chapter_story_number).prey
+		var roster := caption(parent,"적 %d마리" % planned.size() if planned.size() > 1 else _presented_prey_name(),Rect2(),12)
+		roster.name = "ChapterPrepEnemyRosterCaption"
+		roster.hide()
+	return ally
 
 
 func _eligible_hunt_party() -> Array:
@@ -974,56 +984,6 @@ func _portrait_for_prey() -> Texture2D:
 	# Use the head only; the empty stage-shield below the approved art is not a portrait.
 	return crop(APPROVED_BOAR,Rect2(274,55,690,437)) if _presented_prey_is_boar() else APPROVED_DEER
 
-func build_power_comparison() -> void:
-	ReadinessArt.sky(power_header)
-	prep_ally_portrait = app.picture(power_header,_prep_hunter_portrait(selected_hunter),Rect2(-130,0,72,48))
-	prep_ally_portrait.material=ReadinessArt.portrait_fade()
-	# Reflect the actual runtime actor, including a safe asset fallback.
-	var prep_prey_portrait:=app.picture(power_header,load(ReadinessArt.ART+"power/Deer-HUD-alpha.png") if not _presented_prey_is_boar() else _portrait_for_prey(),Rect2(58,0,72,48)) as TextureRect
-	prep_prey_portrait.name="HuntBattleEnemyPortrait"
-	if _presented_prey_is_boar():prep_prey_portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	prep_ally_portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	prep_ally_name=caption(power_header,["한결","우람","새봄"][selected_hunter],Rect2(-109.44,1,120,20),roundi(17*.8),Color.WHITE)
-	var prep_prey_title := _presented_prey_name()
-	if chapter_story_preview:
-		var planned: Array = ChapterOneCatalog.encounter(chapter_story_number).prey
-		if planned.size() > 1:
-			prep_prey_title = "적 %d마리" % planned.size()
-		elif planned[0] == ChapterOneCatalog.JUVENILE:
-			prep_prey_title = "어린 수퇘지"
-	var prey_name:=caption(power_header,prep_prey_title,Rect2(5,1,106.33,20),roundi(17*.8),Color.WHITE)
-	if chapter_story_preview:
-		prey_name.name = "ChapterPrepEnemyRosterCaption"
-	prep_header_vs = ReadinessArt.branch(power_header,Rect2(-30.22,18,60.44,30.22),false)
-	prep_header_vs.name = "HuntPreparationVS"
-	prep_ally_name.hide()
-	prey_name.hide()
-	prep_ally_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	prey_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	for name_label in [prep_ally_name,prey_name]:
-		name_label.add_theme_constant_override("outline_size",2)
-		name_label.add_theme_color_override("font_outline_color",Color("263b4c"))
-	var ratings := _preparation_power_ratings()
-	for i in ratings.size():
-		var ink := Color("9fdaff") if i==0 else Color("ffac98")
-		var x := -133.0 if i==0 else 55.0
-		var plate := Panel.new()
-		plate.name = "HuntBattleAllyPowerPlate" if i==0 else "HuntBattleEnemyPowerPlate"
-		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		plate.position = Vector2(x,48)
-		plate.size = Vector2(78,25)
-		var backing := StyleBoxFlat.new()
-		backing.bg_color = Color(.07,.14,.19,.38) if i==0 else Color(.22,.10,.07,.38)
-		backing.set_corner_radius_all(7)
-		backing.border_width_bottom = 1
-		backing.border_color = Color(ink,.56)
-		plate.add_theme_stylebox_override("panel",backing)
-		power_header.add_child(plate)
-		var number := caption(plate,MATCH.format_power(ratings[i]),Rect2(1,-2,76,27),roundi(28*.8),ink)
-		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		number.add_theme_color_override("font_outline_color",Color("35200e"))
-		number.add_theme_constant_override("outline_size",3)
-
 func _preparation_power_ratings() -> Array[int]:
 	var prey_power := rules.deer_max_hp*RULES.COUNTER_DAMAGE
 	if chapter_story_number > 0:
@@ -1083,8 +1043,7 @@ func select_hunter(index: int) -> void:
 		style_portrait(portrait_frames[i],prep_ally_indices[i]==index)
 	preparation_han_portrait.texture = PREP_02E_HAN if index==0 else hunter_portrait(index)
 	if prep_ally_portrait:
-		prep_ally_portrait.texture = _prep_hunter_portrait(index)
-		prep_ally_name.text=["한결","우람","새봄"][index]
+		prep_ally_portrait.texture = preparation_han_portrait.texture
 	if duel_ally_portrait:
 		duel_ally_portrait.texture = hunter_portrait(index)
 
@@ -1180,6 +1139,7 @@ func build_combat() -> void:
 		var hud:=SkillHUD.new()
 		hud.position=Vector2(447. if prep_ally_count==1 and index==0 else 354.6+92.4*index,437)
 		hud.chain_allowed=not rules.first_hunt
+		hud.hunt_han_portraits = true
 		combat_controls.add_child(hud)
 		hud.reset(["hangyeol","uram","saebom"][index])
 		hud.enable_duel_ready_feedback()
@@ -1748,7 +1708,8 @@ func _restore_prep_camera() -> void:
 	camera_progress = -1.0
 
 func prep_cell_center(index: int, allied: bool) -> Vector2:
-	return _prep_project(_prep_reference_cell(index,allied))
+	var default_zoom := PREP_VIEW_ZOOM * (PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0)
+	return _prep_project(_prep_reference_cell(index,allied)) + PREP_CELL_OFFSET / default_zoom
 
 static func _prep_reference_cell(index: int, allied: bool) -> Vector2:
 	var seat: Vector2 = PREP_ALLY_LATTICE[index] if allied else PREP_ENEMY_LATTICE[index]
@@ -1988,7 +1949,6 @@ func start_combat() -> void:
 	vs_ally.material=ReadinessArt.vs_portrait_material(vs_ally.texture,true)
 	branch_video.play()
 	animate_battle_vs(-1.0, 0.0)
-	if is_instance_valid(prep_header_vs): prep_header_vs.hide()
 	preparation.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	# The VS plate is a one-way cover; never return to formation during its exit.
 	preparation.hide()
@@ -3776,6 +3736,8 @@ func update_camera(delta: float) -> void:
 		target *= PREP_PC_FRAME_ZOOM
 	elif transition_elapsed>=0:
 		target += .12*sin(approach*PI*.5)
+	if not combat_layout and transition_elapsed < 0.0:
+		target *= PREP_VIEW_ZOOM
 	if camera_accent_age<CAMERA_ACCENT_S and not pc_hunt_frame_locked:
 		var accent := smoothstep(0.0,.12,camera_accent_age)*(1.0-smoothstep(.18,CAMERA_ACCENT_S,camera_accent_age))
 		focus=focus.lerp(camera_accent_point,.33*accent)
@@ -3799,7 +3761,7 @@ func update_camera(delta: float) -> void:
 		pc_hunt_map.set_shader_parameter("scene_pan",background_pan/source_canvas)
 		pc_hunt_map.set_shader_parameter("prep_source_metric",source_canvas/source_canvas.y)
 	else:
-		ground.scale = background_scale
+		ground.scale = background_scale.max(Vector2.ONE)
 		ground.position = ((size-size*ground.scale)*.5+background_pan).clamp(size-size*ground.scale,Vector2.ZERO)
 
 func _hunter_contact_canvas(actor:HybridCharacter) -> Vector2:
@@ -3846,6 +3808,7 @@ func update_actors(delta: float) -> void:
 		var placed: Vector2 = prep_cell_center(assigned_cells[i], true) if transition_elapsed < 0.0 and not running else ALLY_CELLS[assigned_cells[i]]
 		var battle_target := HUNTER_BATTLE_CENTER+(placed-FORMATION_CENTER)*.62
 		var stage_han := i==0 and _uses_independent_first_hunt()
+		var entering_from_path := stage_han and forest_duel and solo_deploy_clock >= 0.0
 		if stage_han:
 			if forest_duel:
 				battle_target = solo_deploy_han_end
@@ -3854,8 +3817,10 @@ func update_actors(delta: float) -> void:
 				lane=Vector2(-1.,clampf(lane.y,-.11,.11)).normalized()
 				battle_target=solo_deploy_prey_end+lane*FIRST_HUNT_HAN_STANDOFF
 		var base := placed.lerp(battle_target,approach)
-		if stage_han and solo_deploy_clock >= 0.0 and battle_han_view != null:
-			base = placed.lerp(battle_target, HanModel.entry_progress(solo_deploy_clock))
+		if stage_han and solo_deploy_clock >= 0.0:
+			var entry_start := FIRST_HUNT_PATH_ENTRY if entering_from_path else placed
+			var entry_progress := HanModel.entry_progress(solo_deploy_clock) if battle_han_view != null else approach
+			base = entry_start.lerp(battle_target, entry_progress)
 		if i==0 and steady_first_hunt_heads: han_head_ground=base
 		var preview_scale := PREP_HAN_SCALE if i == 0 and (chapter_story_number > 0 or chapter_one_solo) else .60
 		var actor_scale := PREP_HAN_SCALE if chapter_one_solo and i == 0 else lerpf(preview_scale,.56,approach)
@@ -3895,6 +3860,10 @@ func update_actors(delta: float) -> void:
 			hunt_stride_phases[i] = fposmod(hunt_stride_phases[i]+travel/maxf(1.0,42.0*base_visual_scale)*TAU,TAU)
 		var approach_phase := hunt_stride_phases[i] if approaching else pose_clock*12.0
 		var facing := first_hunt_facing if tutorial_lunge else han_chain_facing if native_manual and side_han_jump else hunter.position.direction_to(deer.position) if approach >= 1.0 else hunter.position.direction_to(deer.position) if approach<=0.0 else arrival_heading
+		if entering_from_path:
+			var path_heading := FIRST_HUNT_PATH_ENTRY.direction_to(battle_target)
+			var ready_heading := FOREST_DUEL_LANE.normalized().rotated(-.36)
+			facing = path_heading.slerp(ready_heading,smoothstep(.68,1.0,approach))
 		if stage_han and forest_duel and running and solo_deploy_clock < 0.0:
 			facing = FOREST_DUEL_LANE.normalized()
 		if not running and transition_elapsed<0.0:

@@ -7,6 +7,9 @@ const PORTRAIT_SIZE:=66.0
 const SKILL_BOX_LIGHT_ALPHA:=.50
 const FACTOR:=.66
 const PORTRAITS={"hangyeol":preload(ROOT+"han.png"),"uram":preload(ROOT+"uram.png"),"saebom":preload(ROOT+"saebom.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-portrait-original.png")}
+const HUNT_HAN_IDLE := preload("res://assets/ui/hunt-combat-portraits/han-idle.png")
+const HUNT_HAN_HIT := preload("res://assets/ui/hunt-combat-portraits/han-hit.png")
+const HUNT_HAN_DEFEATED := preload("res://assets/ui/hunt-combat-portraits/han-defeated.png")
 const ORDINARY={"hangyeol":preload(ROOT+"han-2sp.png"),"uram":preload(ROOT+"uram-2sp.png"),"saebom":preload(ROOT+"saebom-2sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-2sp.svg")}
 const LINKED={"hangyeol":preload(ROOT+"han-3sp-A.png"),"uram":preload(ROOT+"uram-3sp.png"),"saebom":preload(ROOT+"saebom-3sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-3sp.svg")}
 const ORB_FULL=preload(ROOT+"orb-active.svg")
@@ -126,6 +129,7 @@ func _rounded_glow(parent:Node,rect:Rect2,colors:Array,radius:float)->TextureRec
 func _glow(colors:Array)->GradientTexture2D:
 	var texture:=GradientTexture2D.new();texture.width=96;texture.height=96;texture.fill=GradientTexture2D.FILL_RADIAL;texture.fill_from=Vector2(.5,.5);texture.fill_to=Vector2(1,.5);texture.gradient=Gradient.new();texture.gradient.offsets=PackedFloat32Array([0,.58,1]);texture.gradient.colors=PackedColorArray(colors);return texture
 var portrait_feedback_enabled:=false
+var hunt_han_portraits := false
 var portrait_feedback_last_hp:=-1
 var portrait_feedback_age:=0.0
 var portrait_feedback_dead:=false
@@ -142,16 +146,20 @@ func enable_portrait_damage_feedback()->void:
 	uniform bool defeated = false;
 	uniform bool has_hurt_art = false;
 	uniform sampler2D hurt_art : source_color, filter_linear;
+	uniform bool has_defeated_art = false;
+	uniform sampler2D defeated_art : source_color, filter_linear;
 	void fragment(){
 		vec4 original=COLOR;
-		if(!defeated && has_hurt_art && wound>0.0){
+		if(defeated && has_defeated_art){
+			original=texture(defeated_art,UV);
+		}else if(!defeated && has_hurt_art && wound>0.0){
 			vec4 hurt=texture(hurt_art,UV);
 			float blended_alpha=mix(original.a,hurt.a,wound);
 			original=vec4(mix(original.rgb*original.a,hurt.rgb*hurt.a,wound)/max(.001,blended_alpha),blended_alpha);
 		}
 		vec3 rgb=original.rgb;
 		float luma=dot(rgb, vec3(.2126,.7152,.0722));
-		if(defeated){ rgb=mix(rgb, vec3(luma),.94)*.57; }
+		if(defeated && !has_defeated_art){ rgb=mix(rgb, vec3(luma),.94)*.57; }
 		COLOR=vec4(rgb,original.a);
 	}"""
 	portrait_feedback_material=ShaderMaterial.new()
@@ -181,6 +189,13 @@ func _sync_portrait_damage_feedback(health:int,living:bool,delta:float)->void:
 
 func _load_portrait_hurt_art(id:String)->void:
 	if not portrait_feedback_enabled:return
+	var authored_han := hunt_han_portraits and id == "hangyeol"
+	portrait_feedback_material.set_shader_parameter("has_defeated_art",authored_han)
+	if authored_han:
+		portrait_feedback_material.set_shader_parameter("defeated_art",HUNT_HAN_DEFEATED)
+		portrait_feedback_material.set_shader_parameter("has_hurt_art",true)
+		portrait_feedback_material.set_shader_parameter("hurt_art",HUNT_HAN_HIT)
+		return
 	if not portrait_hurt_textures.has(id):
 		var path:="res://assets/ui/test55-portraits/"+id+"-hurt.png"
 		if ResourceLoader.exists(path,"Texture2D"):
@@ -197,7 +212,8 @@ func reset(id:String)->void:
 	near_mode=false
 	orb_light_progress.assign([1.0,0.0,0.0])
 	_load_portrait_hurt_art(id)
-	portrait.texture=PORTRAITS[id];badge_art.texture=ORDINARY[id];chain_art.texture=LINKED[id];names.text={"hangyeol":"한결","uram":"우람","saebom":"새봄","gahui":"가희"}[id]
+	portrait.texture = HUNT_HAN_IDLE if hunt_han_portraits and id == "hangyeol" else PORTRAITS[id]
+	badge_art.texture=ORDINARY[id];chain_art.texture=LINKED[id];names.text={"hangyeol":"한결","uram":"우람","saebom":"새봄","gahui":"가희"}[id]
 	# Figma's88% figure width enlarged20%, with its real aspect and lower edge pinned.
 	portrait.size=Vector2(69.696,69.696*portrait.texture.get_height()/portrait.texture.get_width())
 	portrait.position=Vector2((62.04-portrait.size.x)*.5,62.04-portrait.size.y)

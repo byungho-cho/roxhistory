@@ -330,7 +330,9 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		units[0].actor.preview.pivot.rotation.y=float(units[0].team_heading)
 	hud_parent=Control.new();hud_parent.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(hud_parent)
 	for i in 3:
-		var hud:=HUD.new();hud.position=Vector2(359+88*i,437);hud_parent.add_child(hud)
+		var hud:=HUD.new()
+		hud.hunt_han_portraits = not story_encounter.is_empty()
+		hud.position=Vector2(359+88*i,437);hud_parent.add_child(hud)
 		hud.enable_duel_ready_feedback();hud.reset(HEROES[i])
 		if i == 1 and _story_uram_tank():
 			hud.badge_art.texture = CAMPAIGN_URAM_TAUNT
