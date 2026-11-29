@@ -15,9 +15,10 @@ const CTA_WIDTH := 170.0
 const FAILURE_ROW_WIDTH := CTA_SECOND_X + CTA_WIDTH
 const VICTORY_SELECT_RECT := Rect2(0, 0, 148, 55)
 const VICTORY_NEXT_RECT := Rect2(156, 0, 170, 55)
-const VICTORY_ACTIONS_MARGIN := Vector2(44, 21)
+const VICTORY_EDGE_INSET := Vector2(145, 69)
 const VICTORY_SELECT_ART := preload("res://assets/ui/hunt-prep-02e/quick-stone.png")
 const VICTORY_NEXT_ART := preload("res://assets/ui/hunt-prep-02e/start-stone.png")
+const VICTORY_STONE_SHADOW := preload("res://assets/ui/hunt-prep-02e/quick-shadow.svg")
 const VICTORY_ACTION_FONT := preload("res://assets/ui/hunt-prep-02e/NotoSerifKR-Black.ttf")
 const ACTOR_FRAME := Rect2(-350, 0, 960, 540)
 const VICTORY_LEFT_SHIFT := 28.0
@@ -176,8 +177,8 @@ func fit(layout: Control) -> void:
 	layout.scale = Vector2.ONE * maxf(.01,factor)
 	layout.position = (size-layout.size*layout.scale)*.5
 	if won:
-		var safe_end := (size - inset - layout.position) / layout.scale
-		result_actions.position = safe_end - VICTORY_NEXT_RECT.end - VICTORY_ACTIONS_MARGIN
+		# Anchor inside the result canvas, along the dirt at the edge of the meadow.
+		result_actions.position = layout.size - VICTORY_NEXT_RECT.end - VICTORY_EDGE_INSET
 	else:
 		# Use some of the extra vertical space without scaling or moving the actor.
 		var extra_height := maxf(0.0, (size.y - inset.y*2.0) / layout.scale.y - layout.size.y)
@@ -257,6 +258,11 @@ func victory_button(value: String, rect: Rect2, texture: Texture2D, ink: Color, 
 	button.size = rect.size
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var shadow_rect := Rect2(3.0, rect.size.y - 9.0, rect.size.x - 6.0, 16.0)
+	var shadow: TextureRect = app.picture(button, VICTORY_STONE_SHADOW, shadow_rect)
+	shadow.name = "StoneGroundShadow"
+	shadow.stretch_mode = TextureRect.STRETCH_SCALE
+	shadow.modulate.a = .72
 	var skin: TextureRect = app.picture(button, texture, Rect2(Vector2.ZERO, rect.size))
 	skin.stretch_mode = TextureRect.STRETCH_SCALE
 	var title: Label = app.label(button, value, 17, ink)
