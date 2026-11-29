@@ -469,6 +469,11 @@ func _ready() -> void:
 	prep_camera_guide = PrepCameraGuide.new()
 	add_child(prep_camera_guide)
 	prep_camera_guide.setup(self)
+	if _uses_forest_duel_spacing() and prep_han_view != null:
+		var frame_ratio := _first_hunt_art_frame_ratio()
+		# The preparation deer already includes PREP_DEER_MODEL_SCALE in its actor scale.
+		_install_first_hunt_visual_scale(hunters[0].display, FIRST_HUNT_HAN_VISUAL_SCALE * frame_ratio)
+		_install_first_hunt_visual_scale(deer.display, FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE * frame_ratio)
 	update_combat_ui()
 	resized.connect(fit_layout)
 	fit_layout()
@@ -1681,6 +1686,8 @@ func set_prep_center_orbit(pitch: float, yaw: float) -> Vector3:
 			view.display.position = -cam.unproject_position(Vector3.ZERO)*view.display.scale
 		else:
 			view.update_geometry()
+		if transition_elapsed < 0.0 and not running:
+			_sync_first_hunt_visual_origin(view.display)
 	update_camera(0.0)
 	placement_grid.queue_redraw()
 	battlefield.queue_redraw()
@@ -1935,6 +1942,9 @@ func start_combat() -> void:
 				pc_prepared_actor_scales.append(foe.scale.x)
 				pc_prepared_body_heights.append(projected_body_height(foe))
 	battle_team_forward = prep_global_projection.basis_xform(PREP_ALLY_FORWARD)
+	if _uses_forest_duel_spacing() and prep_han_view != null:
+		hunters[0].display.material = null
+		deer.display.material = null
 	_end_prep_equipment()
 	_finish_prep_camera()
 	transition_elapsed = 0.0
@@ -1992,7 +2002,7 @@ func finish_battle_transition() -> void:
 		if is_instance_valid(battle_han_view) and deer is NativeBoar and deer.native_species == "forest":
 			# Match the Windows frame's preparation zoom and deer scale in
 			# the live camera's presentation without moving either actor.
-			var frame_ratio := 1.0 if pc_hunt_frame_locked else PREP_PC_FRAME_ZOOM
+			var frame_ratio := _first_hunt_art_frame_ratio()
 			var prey_ratio := 1.0 if pc_hunt_frame_locked else frame_ratio * PREP_DEER_MODEL_SCALE
 			_install_first_hunt_visual_scale(han.display, FIRST_HUNT_HAN_VISUAL_SCALE * frame_ratio)
 			_install_first_hunt_visual_scale(deer.display, FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE * prey_ratio)
@@ -2035,6 +2045,10 @@ func finish_battle_transition() -> void:
 		battlefield.queue_redraw()
 		update_actors(0.)
 		battle_vfx_under.queue_redraw()
+
+func _first_hunt_art_frame_ratio() -> float:
+	return 1.0 if pc_hunt_frame_locked else PREP_PC_FRAME_ZOOM
+
 
 func _install_first_hunt_visual_scale(display: Sprite2D, scale_factor: float) -> void:
 	var effect := ShaderMaterial.new()
