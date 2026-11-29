@@ -662,6 +662,7 @@ func make_roster() -> void:
 		var card := action(content, Rect2(at, Vector2(116, 116)), "HeroCard" + str(i), choose.bind(i))
 		card.set_meta("semantic_text", DATA[i][0])
 		roster.append(card)
+		navigable.append(i)
 		var portrait := picture(card, str(DATA[i][1]) + "-portrait-original.png", Rect2(4.5, 4.5, 107, 107), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 		portrait.name = "Portrait"
 		var band := panel_at(card, Rect2(4.5, 84.5, 107, 27), Color(0, 0, 0, 0.8), Color.TRANSPARENT, 0, 5)
@@ -683,13 +684,10 @@ func make_roster() -> void:
 
 func refresh() -> void:
 	var state: Dictionary = app.model.state
-	navigable.clear()
 	for i in roster.size():
 		var unlocked := HeroGrowth.owns(state, HeroGrowth.HEROES[i])
-		if unlocked or i >= 3: navigable.append(i)
 		var active := i == selected
 		var card := roster[i]
-		card.disabled = not unlocked and i < 3
 		card.get_node("Portrait").modulate.a = 1.0 if unlocked else 0.48 if i >= 3 else 0.75
 		locks[i].visible = not unlocked
 		var edge := style(Color("33271b") if unlocked else Color("333638"), Color("ffbe50") if active else Color("94704b") if unlocked else Color("888b8c"), 4 if active else 3, 13)
@@ -703,7 +701,8 @@ func refresh() -> void:
 	set_nav_opacity(nav_opacity)
 
 	var id: String = HeroGrowth.HEROES[selected]
-	var progress := HeroGrowth.read(state, id)
+	var preview_only := not HeroGrowth.owns(state, id)
+	var progress := {"level": 1, "xp": 0} if preview_only else HeroGrowth.read(state, id)
 	var limit := HeroGrowth.MAX_LEVEL
 	var has_next: bool = int(progress.level) < limit
 	var need := HeroGrowth.needed_at(progress.level) if has_next else 0
@@ -730,7 +729,6 @@ func refresh() -> void:
 	hero_name.text = hero[0]
 	role_name.text = hero[2]
 	role_art.texture = Readiness.role_texture(hero[3])
-	var preview_only := selected >= 3 and not HeroGrowth.owns(state, id)
 	if preview_only:
 		level_text.text = "미획득"
 		xp_text.text = "—"
