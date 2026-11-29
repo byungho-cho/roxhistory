@@ -560,7 +560,7 @@ func make_celebration_caption() -> void:
 
 func hero_footline(viewport: Rect2) -> Vector2:
 	var unit := viewport.size.y / MOTION_SIZE.y
-	var height := (590.0 if selected == 0 else 550.0) if swipe_follow_hero else 500.0
+	var height := 550.0 if swipe_follow_hero else 500.0
 	return viewport.position + Vector2(viewport.size.x * 0.5, unit * height)
 
 func fit_celebration() -> void:
@@ -682,7 +682,7 @@ func make_roster() -> void:
 	for i in DATA.size():
 		var offset := i if i < 3 else i - 3
 		var at := Vector2((offset % 2) * 124, floori(float(offset) / 2.0) * 124 + (250 if i >= 3 else 0))
-		var card := action(content, Rect2(at, Vector2(116, 116)), "HeroCard" + str(i), choose.bind(i))
+		var card := action(content, Rect2(at, Vector2(116, 116)), "HeroCard" + str(i), choose_from_roster.bind(i))
 		card.set_meta("semantic_text", DATA[i][0])
 		roster.append(card)
 		navigable.append(i)
@@ -800,6 +800,16 @@ func cycle(direction: int, fixed_forest := false) -> void:
 	show_nav_hints()
 	var current := navigable.find(selected)
 	choose(navigable[posmod(current + direction, navigable.size())], direction, fixed_forest)
+
+func choose_from_roster(index: int) -> void:
+	if index != 0 or not swipe_follow_hero:
+		choose(index)
+		return
+	if selected == 0:
+		if not valley_waiting_for_hero: play_hero_motion(true)
+	elif not valley_anim or not valley_anim.is_running():
+		choose(index)
+		transition_tap_pending = true
 
 func choose(index: int, direction := 0, fixed_forest := false) -> void:
 	if index == selected or index not in navigable: return
@@ -983,19 +993,18 @@ func handle_roster_drag(event: InputEventScreenDrag) -> bool:
 
 func capture_transition_hero_tap(index: int, point: Vector2, pressed: bool) -> bool:
 	if not swipe_follow_hero: return false
-	var local := board.get_global_transform().affine_inverse() * point
 	if not pressed and transition_tap_pointer == index:
 		var distance := (point - transition_tap_origin).length() / board.scale.x
 		var clean := not transition_tap_dragged and distance < HERO_TAP_RELEASE_SLOP
 		transition_tap_pointer = NONE
 		transition_tap_dragged = false
-		if clean and HERO_INTERACTION.has_point(local) and is_swipe_origin(point):
+		if clean and is_hero_action_point(point) and is_swipe_origin(point):
 			transition_tap_pending = true
 			flush_transition_tap()
 		return true
 	if not pressed or swipe != NONE or transition_tap_pointer != NONE: return false
 	if not valley_anim or not valley_anim.is_running(): return false
-	if not HERO_INTERACTION.has_point(local) or not is_swipe_origin(point): return false
+	if not is_hero_action_point(point) or not is_swipe_origin(point): return false
 	transition_tap_pointer = index
 	transition_tap_origin = point
 	transition_tap_dragged = false
@@ -1034,7 +1043,7 @@ func pointer(index: int, point: Vector2, pressed: bool) -> void:
 		if swipe_follow_hero and valley_anim and valley_anim.is_running(): return
 		swipe = index
 		swipe_start = point
-		swipe_can_activate = HERO_INTERACTION.has_point(board.get_global_transform().affine_inverse() * point)
+		swipe_can_activate = is_hero_action_point(point)
 		swipe_moved = false
 		get_viewport().set_input_as_handled()
 	elif not pressed and swipe == index:
@@ -1062,6 +1071,11 @@ func pointer(index: int, point: Vector2, pressed: bool) -> void:
 		elif swipe_can_activate and not was_drag and movement.length() < SWIPE_SLOP and is_instance_valid(hero_video):
 			play_hero_motion(true)
 		get_viewport().set_input_as_handled()
+
+func is_hero_action_point(point: Vector2) -> bool:
+	if HERO_INTERACTION.has_point(board.get_global_transform().affine_inverse() * point):
+		return true
+	return is_instance_valid(han_motion) and HanLevelUpMotion.TAP_AREA.has_point(han_motion.get_global_transform().affine_inverse() * point)
 
 func is_swipe_origin(point: Vector2) -> bool:
 	var local := board.get_global_transform().affine_inverse() * point

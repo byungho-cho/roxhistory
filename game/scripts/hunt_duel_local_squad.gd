@@ -815,7 +815,7 @@ func present_victory(delta: float) -> void:
 		u.actor.sample(victory_age,false)
 		if blend<1.0:CastHud.blend_pose(view.skeleton,state.pose,blend)
 		view.pivot.position=(state.pivot as Vector3).lerp(view.pivot.position,blend)
-		view.pivot.rotation.y=lerp_angle(float(state.yaw),0.0,blend)
+		view.pivot.rotation.y=float(state.yaw) if i == 0 and int(story_encounter.number) == 1 else lerp_angle(float(state.yaw),0.0,blend)
 		if i == 2 and campaign_saebom != null:
 			campaign_saebom.sync("idle", victory_age, u.actor.duration)
 		view.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE

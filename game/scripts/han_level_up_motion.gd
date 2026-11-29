@@ -8,6 +8,10 @@ const STATURE := 410.0
 const FPS := 24.0
 const CELL := Vector2i(73, 112)
 const COLUMNS := 10
+const TAP_AREA := Rect2(190, 130, 260, 455)
+const OPENING_RECT := Rect2(210, 145, 224, 432)
+const OPENING_COUNT := 6
+const OPENING_ATLAS := preload(ART + "touch-opening.png")
 const POSES := [
 	[preload(ART + "idle.png"), preload(ART + "idle-body.png"), preload(ART + "idle-blade-atlas.png"), Vector2(207, 166), 60],
 	[preload(ART + "return.png"), preload(ART + "return-body.png"), preload(ART + "return-blade-atlas.png"), Vector2(199, 162), 59],
@@ -20,6 +24,9 @@ var still: TextureRect
 var blade: TextureRect
 var player: VideoStreamPlayer
 var blade_cell := AtlasTexture.new()
+var opening: TextureRect
+var opening_cell := AtlasTexture.new()
+var opening_age := 0.0
 var pose := 0
 var swing_active := false
 var pulse_age := -1.0
@@ -35,6 +42,12 @@ func _ready() -> void:
 	blade = make_picture(Vector2(CELL))
 	blade.texture = blade_cell
 	blade.hide()
+	opening_cell.atlas = OPENING_ATLAS
+	opening_cell.filter_clip = true
+	opening = make_picture(OPENING_RECT.size)
+	opening.position = OPENING_RECT.position
+	opening.texture = opening_cell
+	opening.hide()
 	player = VideoStreamPlayer.new()
 	player.expand = true
 	player.stream = TOUCH
@@ -62,20 +75,27 @@ func place_at(footline: Vector2, pixels_per_reference_pixel: float) -> void:
 	scale = Vector2.ONE * factor
 
 func play_swing() -> void:
-	if swing_active: return
 	swing_active = true
 	pulse_age = -1.0
 	blade.hide()
-	still.texture = POSES[0][0]
-	still.show()
+	still.hide()
+	player.hide()
+	player.stop()
+	opening_age = 0.0
+	show_opening_frame(0)
+	opening.show()
 	player.play()
 
 func finish_swing() -> void:
 	swing_active = false
 	pose = 1
 	player.hide()
+	opening.hide()
 	still.show()
 	start_pulse()
+
+func show_opening_frame(index: int) -> void:
+	opening_cell.region = Rect2(Vector2(OPENING_RECT.size.x * index, 0), OPENING_RECT.size)
 
 func start_pulse() -> void:
 	var current: Array = POSES[pose]
@@ -96,9 +116,15 @@ func _process(delta: float) -> void:
 	player.paused = not playing
 	if not playing: return
 	if swing_active:
-		if not player.visible and player.stream_position >= 1.0 / FPS and player.get_video_texture().get_width() > 0:
-			player.show()
-			still.hide()
+		if player.visible: return
+		opening_age += delta
+		# Show authored frames immediately while the video decoder catches up.
+		show_opening_frame(mini(floori(opening_age * FPS), OPENING_COUNT - 1))
+		if opening_age >= OPENING_COUNT / FPS and player.stream_position >= (OPENING_COUNT + 1) / FPS:
+			var texture := player.get_video_texture()
+			if texture != null and texture.get_width() > 0:
+				player.show()
+				opening.hide()
 		return
 	pulse_in -= delta
 	if pulse_age >= 0.0:

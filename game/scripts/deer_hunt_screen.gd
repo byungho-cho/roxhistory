@@ -4375,9 +4375,10 @@ func _tick_first_hunt_drop(delta: float) -> void:
 	han.resident_sample("idle",han.clock+first_hunt_end_age)
 	if progress<1.0:NativeHud.blend_pose(han.skeleton,first_hunt_victory_pose,progress)
 	han.pivot.position=first_hunt_victory_pivot.lerp(han.pivot.position,progress)
-	han.pivot.rotation.y=lerp_angle(first_hunt_victory_yaw,0.0,progress)
 	if battle_han_view != null:
 		battle_han_view.show_battle_ready(first_hunt_end_age)
+	# Keep facing the last opponent while the battle pose settles.
+	han.pivot.rotation.y=first_hunt_victory_yaw
 	han.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 	hit_age+=delta
 	_update_native_hunt_art(delta,pose_clock)
