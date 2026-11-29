@@ -25,6 +25,7 @@ const VICTORY_LEFT_SHIFT := 28.0
 const PRIOR_HAN_FEET := Vector2(602, 456)
 const APPROVED_HAN_FEET := Vector2(478, 417)
 const APPROVED_HAN_SCALE := 1.2
+const APPROVED_VICTORY_SCALE := 1.12
 var app: Node
 var won: bool
 var stars := 0
@@ -357,8 +358,10 @@ func build_field_video(layout:Control)->bool:
 	if final_art == null:return false
 	var frame := ACTOR_FRAME
 	# Both clips and their stills use the same canvas and standing foot marker.
-	frame.position += PRIOR_HAN_FEET - APPROVED_HAN_FEET * APPROVED_HAN_SCALE
-	frame.size *= APPROVED_HAN_SCALE
+	# The raised blade needs headroom at the peak of the victory jump.
+	var scale_factor := APPROVED_VICTORY_SCALE if won else APPROVED_HAN_SCALE
+	frame.position += PRIOR_HAN_FEET - APPROVED_HAN_FEET * scale_factor
+	frame.size *= scale_factor
 	if won:frame.position.x -= VICTORY_LEFT_SHIFT
 	result_last=app.picture(layout,final_art,frame)
 	result_last.name="ConfirmedResultStill"
