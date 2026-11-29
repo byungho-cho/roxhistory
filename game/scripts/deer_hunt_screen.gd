@@ -3991,6 +3991,9 @@ func update_actors(delta: float) -> void:
 		hunter_field_bars[i].get_parent().visible = approach>=1.0
 	if prep_han_view != null:
 		prep_han_view.show_duel_motion("idle", pose_clock, 1.0, true)
+		if forest_duel:
+			_sync_first_hunt_visual_origin(hunters[0].display)
+			_sync_first_hunt_visual_origin(deer.display)
 	if prep_saebom_view != null:
 		prep_saebom_view.sync("idle", pose_clock, 1.0)
 	if is_instance_valid(prep_saebom_knife): prep_saebom_knife.queue_redraw()
