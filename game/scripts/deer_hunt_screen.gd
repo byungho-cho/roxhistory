@@ -203,6 +203,7 @@ const VS_CONTACT := .63
 const VS_PLAYBACK_RATE := 2.0
 const VS_SECONDS := BranchVS.AUTHORED_DURATION / VS_PLAYBACK_RATE
 const VS_APPROACH_SECONDS := .65
+const VS_APPROACH_POSE_SECONDS := .80
 const TRANSITION_SECONDS := 9.25 # Retained for the standalone legacy duel lab.
 const HUNT_AUDIO := preload("res://scripts/hunt_audio.gd")
 const HUNTER_BATTLE_CENTER := Vector2(521,279)
@@ -215,7 +216,7 @@ const FirstHuntVisualScale := preload("res://shaders/hunt_actor_visual_scale.gds
 const FIRST_HUNT_HAN_VISUAL_SCALE := 1.58
 const FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE := 1.35
 const FIRST_HUNT_HAN_STANDOFF := 51.0
-const FIRST_HUNT_PATH_ENTRY := Vector2(215,460)
+const FIRST_HUNT_WALK_SPEED := 132.0
 const FOREST_DUEL_LANE := Vector2(1.0,-.60)
 const FOREST_DUEL_BASIC_CONTACT_START := .13
 const FOREST_DUEL_CHAIN_IMPACT := .57
@@ -226,10 +227,9 @@ const FIRST_HUNT_BODY_CLEARANCE := 36.0
 const FIRST_HUNT_HAN_CONTACT_BEGIN := .17
 const FIRST_HUNT_HAN_CONTACT_END := .43
 var first_hunt_han_ready := .65
-var solo_deploy_clock := -1.0
-var solo_deploy_seconds := .80
-var solo_deploy_han_end := Vector2.ZERO
-var solo_deploy_prey_end := DEER_SLOT
+var first_hunt_han_ground := Vector2.ZERO
+var first_hunt_attack_ground := Vector2.ZERO
+var first_hunt_prey_ground := DEER_SLOT
 const FIRST_DEER_VISIBLE_DELAY := .50
 var first_hunt_deer_ready := INF
 var first_hunt_deer_age := INF
@@ -1950,7 +1950,19 @@ func start_combat() -> void:
 	clear_formation_drag()
 	pan_pointer = -2
 	touch_points.clear()
-	if not _uses_independent_first_hunt():pan = Vector2.ZERO
+	if stage_one_one:
+		# Capture the frame already visible when Start is pressed, including incomplete pan smoothing.
+		var frame_zoom := PREP_VIEW_ZOOM * (PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0)
+		zoom = clampf(battlefield.scale.x / frame_zoom, 1.0, 1.30)
+		pan = battlefield.position - _battlefield_camera_center() * (1.0 - battlefield.scale.x)
+	else:
+		pan = Vector2.ZERO
+	if _uses_independent_first_hunt():
+		first_hunt_han_ground = hunters[0].position
+		first_hunt_prey_ground = deer.position
+		first_hunt_attack_ground = first_hunt_prey_ground.move_toward(first_hunt_han_ground, FIRST_HUNT_HAN_STANDOFF)
+		if _uses_forest_duel_spacing():
+			first_hunt_attack_ground = first_hunt_prey_ground - FOREST_DUEL_LANE.normalized() * _forest_duel_gap()
 	battle_music_started = true
 	app.sync_audio()
 	if pc_hunt_frame_locked:
@@ -2001,28 +2013,14 @@ func finish_battle_transition() -> void:
 	if transition_elapsed < 0.0 or running:
 		return
 	var solo := _uses_independent_first_hunt()
-	approach = 0.0 if solo else 1.0
+	approach = 1.0
 	if solo:
-		var han_start:Vector2 = ALLY_CELLS[assigned_cells[0]]
-		var prey_start:Vector2 = ENEMY_CELLS[4]
-		if _uses_forest_duel_spacing():
-			solo_deploy_prey_end = prey_start
-			solo_deploy_han_end = prey_start - FOREST_DUEL_LANE.normalized() * _forest_duel_gap()
-			solo_deploy_seconds = HanModel.ENTRY_SECONDS
-		else:
-			var closing := maxf(0.0,han_start.distance_to(prey_start)-FIRST_HUNT_HAN_STANDOFF)
-			var prey_travel := minf(52.0,closing*.30)
-			solo_deploy_prey_end = prey_start.move_toward(han_start,prey_travel)
-			# Smoothstep peaks at 1.5x the average; keep this ordinary approach at a walking pace.
-			solo_deploy_seconds = maxf(.72,1.5*maxf(closing-prey_travel,prey_travel)/59.0)
 		var han: HybridCharacter = hunters[0]
 		battle_han_view = HanModel.new()
 		battle_han_view.duel_binding = true
 		battle_han_view.tune_duel_attacks = deer is NativeBoar and deer.native_species == "forest"
 		han.add_child(battle_han_view)
-		if battle_han_view.bind_duel(han.pivot, null, han.camera):
-			solo_deploy_seconds = maxf(solo_deploy_seconds, HanModel.ENTRY_SECONDS)
-		else:
+		if not battle_han_view.bind_duel(han.pivot, null, han.camera):
 			battle_han_view.queue_free()
 			battle_han_view = null
 		if is_instance_valid(battle_han_view) and deer is NativeBoar and deer.native_species == "forest":
@@ -2037,7 +2035,6 @@ func finish_battle_transition() -> void:
 			first_hunt_blade.projection = _project_first_hunt_han
 			battlefield.add_child(first_hunt_blade)
 			battlefield.move_child(first_hunt_blade, battle_vfx_under.get_index()+1)
-		solo_deploy_clock = 0.0
 	transition_elapsed = -1.0
 	branch_video.stop()
 	combat.show()
@@ -2396,7 +2393,7 @@ func _draw_normal_hunt_art(front:bool) -> void:
 
 
 func _can_take_hunt_input() -> bool:
-	return running and solo_deploy_clock < 0.0 and not result_shown and exit_popup == null and not app.modal and app.application_active
+	return running and not result_shown and exit_popup == null and not app.modal and app.application_active and (not _uses_independent_first_hunt() or _first_hunt_has_melee_range())
 
 
 func _uses_ordered_chain() -> bool:
@@ -2612,6 +2609,10 @@ func _uses_forest_duel_spacing() -> bool:
 	return _uses_independent_first_hunt() and deer is NativeBoar and deer.native_species == "forest"
 
 
+func _first_hunt_has_melee_range() -> bool:
+	return first_hunt_han_ground.is_equal_approx(first_hunt_attack_ground)
+
+
 func _forest_duel_gap() -> float:
 	var frame_zoom := PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0
 	return DuelWorld.FOREST_STANDOFF_PX / (DuelWorld.FOREST_REVIEW_SCALE * frame_zoom)
@@ -2666,7 +2667,7 @@ func _tick_first_hunt_deer(elapsed:float) -> void:
 func _queue_first_hunt_han() -> void:
 	if not rules.outcome.is_empty() or rules.deer_hp<=0 or rules.party_hp[0]<=0 or impact_pending or rules.action_lock>0.:
 		return
-	if manual_combat_clock<first_hunt_han_ready or not manual_pending.is_empty():
+	if manual_combat_clock<first_hunt_han_ready or not _first_hunt_has_melee_range() or not manual_pending.is_empty():
 		return
 	first_hunt_han_ready=manual_combat_clock+ManualHunt.recurring_attack_period(hunters[0].clip_duration("basic"))
 	rules.action_lock=RULES.POSE_SECONDS
@@ -3269,7 +3270,7 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 
 func _process(delta: float) -> void:
 	# Preserve deterministic contact steps on both 30 and 60 fps displays.
-	if running and solo_deploy_clock<0.0 and _uses_independent_first_hunt() and delta>.018:
+	if running and _uses_independent_first_hunt() and delta>.018:
 		var steps:=ceili(delta*60.)
 		for i in steps:
 			_tick_hunt_frame(delta/float(steps))
@@ -3288,15 +3289,6 @@ func _tick_hunt_frame(delta: float) -> void:
 	if result_shown: return
 	if first_hunt_end_age>=0.0:
 		_tick_first_hunt_drop(delta)
-		return
-	if solo_deploy_clock >= 0.0:
-		solo_deploy_clock += delta
-		approach = smoothstep(0.0,solo_deploy_seconds,solo_deploy_clock)
-		update_actors(delta)
-		update_camera(delta)
-		# Ground rings follow the newly sampled feet even while combat is paused for entry.
-		battle_vfx_under.queue_redraw()
-		if approach>=1.0:solo_deploy_clock=-1.0
 		return
 	if running and is_instance_valid(chapter_story_battle):
 		if chapter_story_battle.story_outcome.is_empty():
@@ -3339,6 +3331,10 @@ func _tick_hunt_frame(delta: float) -> void:
 		if pose == ManualHunt.HAN_SPEAR_3 and previous_pose_clock < .40 and pose_clock >= .40:
 			_start_camera_accent("han_chain",hunters[0].position.lerp(deer.position,.52))
 		manual_combat_clock += elapsed
+		if _uses_independent_first_hunt() and not _first_hunt_has_melee_range():
+			# Start ordinary melee travel when the first attack is ready.
+			var walking_time := clampf(manual_combat_clock - first_hunt_han_ready, 0.0, elapsed)
+			first_hunt_han_ground = first_hunt_han_ground.move_toward(first_hunt_attack_ground, FIRST_HUNT_WALK_SPEED * walking_time)
 		chain_window.advance(manual_input_clock)
 		var han_basic_pending := impact_pending and _is_first_hunt_han_basic()
 		if han_basic_pending or (impact_pending and (pose == "counter" or _is_native_manual(pose))):
@@ -3776,8 +3772,12 @@ func _clamp_meadow_pan(offset: Vector2, art: Rect2) -> Vector2:
 	return (offset * canvas.scale).clamp(size - art.end, -art.position) / canvas.scale
 
 
+func _battlefield_camera_center() -> Vector2:
+	return DESIGN * .5 if pc_hunt_frame_locked else Vector2(480,285)
+
+
 func update_camera(delta: float) -> void:
-	var camera_center := DESIGN*.5 if pc_hunt_frame_locked else Vector2(480,285)
+	var camera_center := _battlefield_camera_center()
 	var keep_preparation_frame := use_common_meadow and stage_one_one
 	var resting_zoom := PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0
 	# In 1-1 the approach moves the actors through the same prepared view.
@@ -3839,7 +3839,10 @@ func update_actors(delta: float) -> void:
 	if smooth_ordinary:movement_beat*=movement_beat
 	var basic_attack := pose in ["thrust","auto_thrust"]
 	# Heads track the sustained approach path; transient combat animation offsets never feed HUD positions.
-	var steady_first_hunt_heads := _uses_independent_first_hunt() and (running or transition_elapsed>=0.0)
+	var independent_first_hunt := _uses_independent_first_hunt()
+	var steady_first_hunt_heads := independent_first_hunt and (running or transition_elapsed>=0.0)
+	var waiting_for_melee := independent_first_hunt and running and not _first_hunt_has_melee_range()
+	var han_walking := waiting_for_melee and manual_combat_clock > first_hunt_han_ready
 	var forest_duel := _uses_forest_duel_spacing()
 	var han_head_ground := Vector2.INF
 	for i in hunters.size():
@@ -3855,22 +3858,13 @@ func update_actors(delta: float) -> void:
 		var use_field_pose := running and i == 1 and pose == URAM_FIELD_CAST and pose_clock < URAM_FIELD_POSE
 		var attack := running and pose_clock<RULES.POSE_SECONDS and pose in ["thrust","auto_thrust","strike","team"] and i == rules.attacker
 		var dodge := running and pose=="counter" and pose_clock<RULES.POSE_SECONDS and i == rules.attacker
-		var placed: Vector2 = prep_cell_center(assigned_cells[i], true) if transition_elapsed < 0.0 and not running else ALLY_CELLS[assigned_cells[i]]
+		var stage_han := i == 0 and independent_first_hunt
+		var keep_formation_pose := not running and (transition_elapsed < 0.0 or stage_han)
+		var placed: Vector2 = prep_cell_center(assigned_cells[i], true) if keep_formation_pose else ALLY_CELLS[assigned_cells[i]]
 		var battle_target := HUNTER_BATTLE_CENTER+(placed-FORMATION_CENTER)*.62
-		var stage_han := i==0 and _uses_independent_first_hunt()
-		var entering_from_path := stage_han and forest_duel and solo_deploy_clock >= 0.0
-		if stage_han:
-			if forest_duel:
-				battle_target = solo_deploy_han_end
-			else:
-				var lane := DEER_SLOT.direction_to(battle_target)
-				lane=Vector2(-1.,clampf(lane.y,-.11,.11)).normalized()
-				battle_target=solo_deploy_prey_end+lane*FIRST_HUNT_HAN_STANDOFF
 		var base := placed.lerp(battle_target,approach)
-		if stage_han and solo_deploy_clock >= 0.0:
-			var entry_start := FIRST_HUNT_PATH_ENTRY if entering_from_path else placed
-			var entry_progress := HanModel.entry_progress(solo_deploy_clock) if battle_han_view != null else approach
-			base = entry_start.lerp(battle_target, entry_progress)
+		if stage_han and running:
+			base = first_hunt_han_ground
 		if i==0 and steady_first_hunt_heads: han_head_ground=base
 		var preview_scale := PREP_HAN_SCALE if i == 0 and (chapter_story_number > 0 or chapter_one_solo) else .60
 		var actor_scale := PREP_HAN_SCALE if chapter_one_solo and i == 0 else lerpf(preview_scale,.56,approach)
@@ -3892,7 +3886,7 @@ func update_actors(delta: float) -> void:
 		if transition_elapsed<0.0 and not running:
 			if dragging and i==selected_hunter:hunter.position=drag_feet
 			elif settle_from.size()==hunters.size() and settle_age<.18:hunter.position=settle_from[i].lerp(placed,smoothstep(0.,.18,settle_age))
-		if forest_duel and stage_han and running and solo_deploy_clock < 0.0:
+		if forest_duel and stage_han and running:
 			hunter.position = base + FOREST_DUEL_LANE.normalized() * _forest_duel_attack_travel()
 		elif tutorial_lunge:
 			hunter.position+=first_hunt_travel*smoothstep(.025,.27,pose_clock)*(1.-smoothstep(.51,.68,pose_clock))
@@ -3902,26 +3896,24 @@ func update_actors(delta: float) -> void:
 			var travel_beat:=smoothstep(.05,.52,pose_clock)*(1.0-smoothstep(.64,.96,pose_clock))
 			hunter.position+=han_chain_travel*travel_beat
 		var arrival_heading := Vector2(1,.55).lerp(Vector2(1,.28),approach)
-		if solo_deploy_clock>=0.0:arrival_heading=placed.direction_to(battle_target)
-		var approaching := (transition_elapsed >= 0.0 or solo_deploy_clock >= 0.0) and approach > 0.0 and approach < 1.0
+		var approaching := transition_elapsed >= 0.0 and approach > 0.0 and approach < 1.0
 		var close_phase := clampf(pose_clock / RULES.POSE_SECONDS, 0.0, 1.0)
 		if approaching:
 			var travel := previous_position.distance_to(hunter.position)
 			hunt_stride_phases[i] = fposmod(hunt_stride_phases[i]+travel/maxf(1.0,42.0*base_visual_scale)*TAU,TAU)
 		var approach_phase := hunt_stride_phases[i] if approaching else pose_clock*12.0
 		var facing := first_hunt_facing if tutorial_lunge else han_chain_facing if native_manual and side_han_jump else hunter.position.direction_to(deer.position) if approach >= 1.0 else hunter.position.direction_to(deer.position) if approach<=0.0 else arrival_heading
-		if entering_from_path:
-			var path_heading := FIRST_HUNT_PATH_ENTRY.direction_to(battle_target)
-			var ready_heading := FOREST_DUEL_LANE.normalized().rotated(-.36)
-			facing = path_heading.slerp(ready_heading,smoothstep(.68,1.0,approach))
-		if stage_han and forest_duel and running and solo_deploy_clock < 0.0:
+		if stage_han and forest_duel and running:
 			facing = FOREST_DUEL_LANE.normalized()
-		if not running and transition_elapsed<0.0:
+		if keep_formation_pose or (stage_han and waiting_for_melee and not han_walking):
 			var heading:=battlefield_ground_heading(hunter.camera,prep_global_projection.basis_xform(PREP_ALLY_FORWARD))
 			facing=Vector2(sin(heading),cos(heading))
 			hunter.heading=heading
 			hunter.target_heading=heading
-		if stage_han and running and solo_deploy_clock<0.0 and not native_manual and not side_han_jump:
+		elif stage_han and han_walking:
+			var heading := battlefield_ground_heading(hunter.camera, base.direction_to(first_hunt_attack_ground))
+			facing = Vector2(sin(heading),cos(heading))
+		elif stage_han and running and not native_manual and not side_han_jump:
 			# Compensate the authored spear angle in the split actor camera, not the body location.
 			facing=facing.rotated(-.36)
 		if i==0 and running and rules.party_hp[0]<=0 and hunter is Frontline.Han:
@@ -3946,8 +3938,8 @@ func update_actors(delta: float) -> void:
 			if native_manual: motion_time = duration*clampf(pose_clock/_manual_duration(pose),0.0,1.0)
 			if use_guard_pose: motion_time = duration*clampf((manual_combat_clock-guard_started)/ManualHunt.GUARD_CLOSE,0.0,1.0)
 			elif use_field_pose: motion_time = duration*clampf(pose_clock/URAM_FIELD_POSE,0.0,1.0)
-			if stage_han and approaching:
-				hunter.animate(delta,facing,approach_phase,false,"walk",solo_deploy_clock,false)
+			if stage_han and han_walking:
+				hunter.animate(delta,facing,approach_phase,false,"walk",manual_combat_clock-first_hunt_han_ready,false)
 			elif smooth_ordinary and i==0 and motion in ["basic","guard","hit"]:
 				var weight:=smoothstep(0.,.10,pose_clock)*(1.-smoothstep(.37,RULES.POSE_SECONDS,pose_clock))
 				var rig:Skeleton3D=hunter.skeleton
@@ -3959,23 +3951,23 @@ func update_actors(delta: float) -> void:
 				else:hunter.animate(delta,facing,approach_phase,approaching,motion,motion_time,false)
 			else:hunter.animate(delta,facing,approach_phase,approaching,motion,motion_time,false)
 			if i==0 and approaching and not stage_han and hunter is Frontline.Han:
-				hunter.present_han_approach_finish((approach-.73)/.27,maxf(0.,approach-.96)*solo_deploy_seconds)
+				hunter.present_han_approach_finish((approach-.73)/.27,maxf(0.,approach-.96)*VS_APPROACH_POSE_SECONDS)
 			if stage_han and running and motion in ["basic",""] and hunter is Frontline.Han:
 				_plant_first_hunt_basic_root(hunter.skeleton,hunter.root_bone)
 			if stage_han and battle_han_view != null:
-				if solo_deploy_clock >= 0.0 and solo_deploy_clock < HanModel.ENTRY_SECONDS:
-					battle_han_view.sample_entry(solo_deploy_clock)
+				if han_walking:
+					var walk_ground := Vector3(base.x,0.0,base.y) / STONE_METRIC
+					battle_han_view.show_duel_motion("walk",manual_combat_clock-first_hunt_han_ready,1.0,true,walk_ground)
 				elif is_finite(first_hunt_combo_at) and _first_hunt_combo_clock() < HanModel.DUEL_COMBO_RECOVERY.length:
 					var combo_clock := _first_hunt_combo_clock()
 					battle_han_view.show_battle_combo(combo_clock)
 					_sample_first_hunt_blade(combo_clock, true)
 				elif motion.is_empty():
-					var ready_age := maxf(0.0, solo_deploy_clock - HanModel.ENTRY_SECONDS) if solo_deploy_clock >= 0.0 else manual_combat_clock
 					var hit_age_now := manual_combat_clock - first_hunt_han_hit_at
 					if hit_age_now < .24:
 						battle_han_view.show_duel_motion("hit", hit_age_now, .24, true)
 					else:
-						battle_han_view.show_battle_ready(ready_age)
+						battle_han_view.show_battle_ready(manual_combat_clock)
 					if is_instance_valid(first_hunt_blade):
 						first_hunt_blade.clear_history()
 				elif HanModel.HUNT_ATTACK_CLIPS.has(motion):
@@ -4001,7 +3993,7 @@ func update_actors(delta: float) -> void:
 			hunter.saebom_use_native_locomotion=dodge and not approaching
 			hunter.animate(delta, facing, approach_phase, dodge or approaching, motion, motion_time, false)
 			if approaching:
-				var remaining:=maxf(0.0,1.0-approach)*solo_deploy_seconds
+				var remaining:=maxf(0.0,1.0-approach)*VS_APPROACH_POSE_SECONDS
 				hunter.present_saebom_approach_finish(approach>.48,delta,remaining)
 			if pose == "team" and rules.attacker == RULES.SAEBOM and bom_hop_strength > 0.0:
 				var crouch := smoothstep(0.0,.09,close_phase)*(1.0-smoothstep(.09,.18,close_phase))
@@ -4029,14 +4021,14 @@ func update_actors(delta: float) -> void:
 	if prep_saebom_view != null:
 		prep_saebom_view.sync("idle", pose_clock, 1.0)
 	if is_instance_valid(prep_saebom_knife): prep_saebom_knife.queue_redraw()
-	var independent_prey := _uses_independent_first_hunt()
+	var independent_prey := independent_first_hunt
 	var charge_clock := first_hunt_deer_age if independent_prey else pose_clock
 	var charge := running and (charge_clock<RULES.POSE_SECONDS if independent_prey else pose=="counter")
 	var deer_motion := Vector2(-29,-8) if charge else Vector2.ZERO if independent_prey or basic_attack or (_uses_independent_first_hunt() and pose==ManualHunt.HAN_SPEAR_2) or rules.prey_stun_remaining>0.0 else Vector2(23,-8)
 	if independent_prey:
 		deer_motion=Vector2.ZERO
-	var prey_start := prep_cell_center(4, false) if transition_elapsed < 0.0 and not running else ENEMY_CELLS[4]
-	deer.position = prey_start.lerp(solo_deploy_prey_end if independent_prey else DEER_SLOT,approach)+(deer_motion*movement_beat if running else Vector2.ZERO)
+	var prey_start := prep_cell_center(4, false) if not running and (transition_elapsed < 0.0 or independent_prey) else ENEMY_CELLS[4]
+	deer.position = first_hunt_prey_ground if independent_prey and running else prey_start.lerp(DEER_SLOT,approach)+(deer_motion*movement_beat if running else Vector2.ZERO)
 	var deer_close_travel := false
 	if running and bom_prey_pocket.is_finite():
 		var close_progress := smoothstep(.06,.70,pose_clock/RULES.POSE_SECONDS) if charge and rules.attacker == RULES.SAEBOM else 1.0
@@ -4063,19 +4055,14 @@ func update_actors(delta: float) -> void:
 		deer.scale = Vector2.ONE * pc_prepared_actor_scales[hunters.size()]
 	# Sprite vertices only: keep transform, rig sample and physical sweep unchanged.
 	deer.display.offset=ordinary_prey_visual_offset/(deer.scale*deer.display.scale)
-	deer.walking = 1.0 if (transition_elapsed>=0 or solo_deploy_clock>=0.0) and approach>0.0 and approach<1.0 else (movement_beat if running and (charge or basic_recoil>0.0) else 0.0)
+	deer.walking = 1.0 if transition_elapsed>=0 and approach>0.0 and approach<1.0 else (movement_beat if running and (charge or basic_recoil>0.0) else 0.0)
 	if deer_close_travel: deer.walking = maxf(deer.walking,.74)
 	deer.heading = battlefield_ground_heading(deer.camera,deer.position.direction_to(hunters[0].position))
-	if transition_elapsed<0.0 and not running:
+	if (not running and (transition_elapsed < 0.0 or independent_prey)) or waiting_for_melee:
 		deer.heading=battlefield_ground_heading(deer.camera,-prep_global_projection.basis_xform(PREP_ALLY_FORWARD))
 	elif forest_duel and running:
 		deer.heading = battlefield_ground_heading(deer.camera, -FOREST_DUEL_LANE)
-	elif solo_deploy_clock>=0.0 and approach<1.0:
-		var toward:Vector2=ENEMY_CELLS[4].direction_to(solo_deploy_prey_end)
-		var wanted := battlefield_ground_heading(deer.camera,toward)
-		if absf(angle_difference(deer.heading,wanted))>deg_to_rad(30.0):
-			deer.heading=rotate_toward(deer.heading,wanted,deg_to_rad(140.0)*maxf(delta,0.0))
-	deer.gait_phase = solo_deploy_clock*14.0 if solo_deploy_clock>=0.0 else pose_clock*14.0
+	deer.gait_phase = pose_clock*14.0
 	deer.clock += delta
 	# During the short counter, keep the visible body separation even from a wide prep cell.
 	if running and independent_prey and not forest_duel and deer.position.distance_to(hunters[0].position)<FIRST_HUNT_BODY_CLEARANCE:
@@ -4093,8 +4080,7 @@ func update_actors(delta: float) -> void:
 		elif forest_duel:
 			_present_first_hunt_flower_deer(deer, charge, charge_clock)
 		elif independent_prey:
-			if solo_deploy_clock>=0.0:_pose_solo_deploy_deer(deer)
-			elif charge:_pose_planted_first_hunt_deer_basic(deer,charge_clock)
+			if charge:_pose_planted_first_hunt_deer_basic(deer,charge_clock)
 			else:
 				_pose_first_hunt_deer(deer,false,charge_clock)
 				if is_instance_valid(deer.native):_plant_first_hunt_basic_root(deer.rig,deer.native.root_index)
@@ -4111,7 +4097,7 @@ func update_actors(delta: float) -> void:
 		var anchor := han_head_ground if i==0 and han_head_ground.is_finite() else hunters[i].position
 		var rise := _forest_duel_gap() * .67 if i==0 and forest_duel and running else 63.0*BATTLEFIELD_MODEL_MULTIPLIER
 		points.append(transform*(anchor+Vector2(0,-rise)))
-	var head_prey := ENEMY_CELLS[4].lerp(solo_deploy_prey_end,approach) if steady_first_hunt_heads else prey_visual_anchor
+	var head_prey := prey_start if independent_prey and not running else first_hunt_prey_ground if independent_prey else prey_visual_anchor
 	points.append(transform*(head_prey+Vector2(0,-deer.world_height*deer.scale.y-15)))
 	NativeHud.sync_heads(head_headers,points,transform*Rect2(8,70,944,350),NativeHud.HP_FADE_SECONDS if arrival_finished and (transition_elapsed>=0.0 or running) else -INF)
 	if first_hunt_end_age >= 0.0:
@@ -4253,20 +4239,6 @@ func _pose_planted_first_hunt_deer_basic(actor:NativeBoar,age:float) -> void:
 
 
 const ApprovedDeerPose := preload("res://scripts/hunt_deer_approved_pose.gd")
-
-func _pose_solo_deploy_deer(actor:NativeBoar)->void:
-	if adult_markers.is_empty():return
-	actor.sample_native_phase("idle",fposmod(actor.clock,float(adult_markers.idle)))
-	var walk_weight:=smoothstep(0.,.08,solo_deploy_clock)*(1.-smoothstep(solo_deploy_seconds-.12,solo_deploy_seconds,solo_deploy_clock))
-	if walk_weight>0.:
-		var rested:=_snapshot_local_bones(actor.rig)
-		var idle_height:=actor.pivot.position.y
-		actor.sample_native_phase("approach",fposmod(solo_deploy_clock,float(adult_markers.approach)))
-		actor.pivot.position.y=lerpf(idle_height,actor.pivot.position.y,walk_weight)
-		if ApprovedDeerPose.supports(actor.native_species):ApprovedDeerPose.apply(actor.rig,"walk",solo_deploy_clock)
-		_blend_local_bones(actor.rig,rested,walk_weight)
-	if is_instance_valid(actor.native):_plant_first_hunt_basic_root(actor.rig,actor.native.root_index)
-
 
 func _pose_first_hunt_deer(actor:NativeBoar, charging:bool, charge_clock:float)->void:
 	if adult_markers.is_empty():return
