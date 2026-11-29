@@ -76,6 +76,13 @@ const DATA := [
 	["새봄", "saebom", "원거리", "ally-ranged", "saebom-3sp-transparent.png"],
 	["가희", "gahui", "치유", "ally-healer", ""], ["바우", "bau", "주술", "ally-shaman", ""]
 ]
+const ROSTER_PORTRAITS := [
+	preload("res://assets/ui/test-roster/han.png"),
+	preload("res://assets/ui/test-roster/uram.png"),
+	preload("res://assets/ui/test-roster/saebom.png"),
+	preload("res://assets/ui/hero-level-up/gahui-portrait-original.png"),
+	preload("res://assets/ui/hero-level-up/bau-portrait-original.png"),
+]
 const PREVIEW_SKILLS := {
 	3: [
 		[preload("res://assets/ui/hero-level-up/gahui-preview-2sp.svg"), "물화살 연타"],
@@ -663,8 +670,9 @@ func make_roster() -> void:
 		card.set_meta("semantic_text", DATA[i][0])
 		roster.append(card)
 		navigable.append(i)
-		var portrait := picture(card, str(DATA[i][1]) + "-portrait-original.png", Rect2(4.5, 4.5, 107, 107), TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+		var portrait := app.picture(card, ROSTER_PORTRAITS[i], Rect2(4.5, 4.5, 107, 107)) as TextureRect
 		portrait.name = "Portrait"
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		var band := panel_at(card, Rect2(4.5, 84.5, 107, 27), Color(0, 0, 0, 0.8), Color.TRANSPARENT, 0, 5)
 		band.name = "NameBand"
 		text_at(band, DATA[i][0], Rect2(0, 0, 107, 27), 20, Color("f9e6c3"), HORIZONTAL_ALIGNMENT_CENTER, true)
