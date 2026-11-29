@@ -231,6 +231,7 @@ const FIRST_HUNT_HAN_CONTACT_END := .43
 var first_hunt_han_ready := .65
 var first_hunt_han_ground := Vector2.ZERO
 var first_hunt_attack_ground := Vector2.ZERO
+var first_hunt_duel_direction := FOREST_DUEL_LANE.normalized()
 var first_hunt_prey_ground := DEER_SLOT
 const FIRST_DEER_VISIBLE_DELAY := .50
 var first_hunt_deer_ready := INF
@@ -738,7 +739,7 @@ func build_arrival() -> void:
 	branch_video=BranchVS.new()
 	vs_layer.add_child(branch_video)
 	branch_video.hide()
-	vs_ally=app.picture(vs_layer,_prep_hunter_portrait(selected_hunter),Rect2(100.5,117.5,285,275))
+	vs_ally=app.picture(vs_layer,_vs_hunter_portrait(selected_hunter),Rect2(100.5,117.5,285,275))
 	vs_ally.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var enemy_vs_rect := Rect2(536,53.5,380,329)
 	if _presented_prey_species()==ChapterOneCatalog.JUVENILE:
@@ -804,7 +805,6 @@ func animate_battle_vs(before: float, elapsed: float) -> void:
 	var q:=BranchVS.authored_ease((time-.19)/.49)
 	var ending:=BranchVS.exit_amount(time)
 	vs_ally.visible=active;vs_enemy.visible=active
-	vs_ally.texture=_prep_hunter_portrait(selected_hunter)
 	vs_ally.position.x=243.-177.*(1.-q)-36.*(1.-ending)-vs_ally.size.x*.5
 	vs_enemy.position.x=726.+175.*(1.-q)+36.*(1.-ending)-vs_enemy.size.x*.5
 	vs_ally.modulate.a=q*ending;vs_enemy.modulate.a=q*ending
@@ -1180,7 +1180,7 @@ func build_combat() -> void:
 	for index in hunters.size():
 		var hud:=SkillHUD.new()
 		hud.position=Vector2(447. if prep_ally_count==1 and index==0 else 354.6+92.4*index,437)
-		hud.chain_allowed=not rules.first_hunt
+		hud.chain_allowed=not stage_one_one
 		hud.hunt_han_portraits = true
 		combat_controls.add_child(hud)
 		hud.reset(["hangyeol","uram","saebom"][index])
@@ -1966,7 +1966,9 @@ func start_combat() -> void:
 		first_hunt_prey_ground = deer.position
 		first_hunt_attack_ground = first_hunt_prey_ground.move_toward(first_hunt_han_ground, FIRST_HUNT_HAN_STANDOFF)
 		if _uses_forest_duel_spacing():
-			first_hunt_attack_ground = first_hunt_prey_ground - FOREST_DUEL_LANE.normalized() * _forest_duel_gap()
+			var deployment_to_prey := first_hunt_prey_ground - first_hunt_han_ground
+			first_hunt_duel_direction = deployment_to_prey.normalized() if not deployment_to_prey.is_zero_approx() else FOREST_DUEL_LANE.normalized()
+			first_hunt_attack_ground = first_hunt_prey_ground.move_toward(first_hunt_han_ground, _forest_duel_gap())
 	battle_music_started = true
 	app.sync_audio()
 	if pc_hunt_frame_locked:
@@ -1991,7 +1993,7 @@ func start_combat() -> void:
 	_finish_prep_camera()
 	transition_elapsed = 0.0
 	_sync_chapter_preparation_foes()
-	vs_ally.texture=_prep_hunter_portrait(selected_hunter)
+	vs_ally.texture=_vs_hunter_portrait(selected_hunter)
 	vs_ally.material=ReadinessArt.vs_portrait_material(vs_ally.texture,true)
 	branch_video.play()
 	animate_battle_vs(-1.0, 0.0)
@@ -2414,7 +2416,7 @@ func _guard_can_arm() -> bool:
 
 
 func _can_submit_manual_chain(index: int) -> bool:
-	if rules.first_hunt or not _can_take_hunt_input() or not rules.can_reserve_manual(index,3):
+	if stage_one_one or not _can_take_hunt_input() or not rules.can_reserve_manual(index,3):
 		return false
 	if index == 1:
 		if uram_field_reserved or (pose == URAM_FIELD_CAST and impact_pending):
@@ -2868,7 +2870,7 @@ func _forest_duel_contact(previous_clock: float, elapsed: float) -> void:
 		hunt_audio.cue("S16",3)
 		hunt_audio.cue("S22",1)
 	else:
-		manual_effects.append({"kind":pose,"age":0.0,"pos":hit_point,"floor":deer.position,"axis":FOREST_DUEL_LANE.normalized()})
+		manual_effects.append({"kind":pose,"age":0.0,"pos":hit_point,"floor":deer.position,"axis":first_hunt_duel_direction})
 		hunt_audio.cue("S15",2)
 
 
@@ -3064,8 +3066,10 @@ func _start_chapter_story_preview() -> void:
 		push_error("Chapter One story roster was rejected")
 		return
 	var story_foot_placement := PackedVector2Array()
-	for cell in assigned_cells:
-		story_foot_placement.append(HUNTER_BATTLE_CENTER+(ALLY_CELLS[cell]-FORMATION_CENTER)*.62)
+	for i in assigned_cells.size():
+		var cell := assigned_cells[i]
+		var placement: Vector2 = prep_cell_center(cell, true) if stage_one_one and i == 0 else HUNTER_BATTLE_CENTER+(ALLY_CELLS[cell]-FORMATION_CENTER)*.62
+		story_foot_placement.append(placement)
 	battle.story_allied_placement = story_foot_placement
 	battle.story_team_forward = battle_team_forward
 	battle.battlefield_angles = battlefield_angles
@@ -3902,7 +3906,7 @@ func update_actors(delta: float) -> void:
 			if dragging and i==selected_hunter:hunter.position=drag_feet
 			elif settle_from.size()==hunters.size() and settle_age<.18:hunter.position=settle_from[i].lerp(placed,smoothstep(0.,.18,settle_age))
 		if forest_duel and stage_han and running:
-			hunter.position = base + FOREST_DUEL_LANE.normalized() * _forest_duel_attack_travel()
+			hunter.position = base + first_hunt_duel_direction * _forest_duel_attack_travel()
 		elif tutorial_lunge:
 			hunter.position+=first_hunt_travel*smoothstep(.025,.27,pose_clock)*(1.-smoothstep(.51,.68,pose_clock))
 		if native_manual and not side_han_jump and not tutorial_lunge and not _prey_is_adult():
@@ -3919,7 +3923,7 @@ func update_actors(delta: float) -> void:
 		var approach_phase := hunt_stride_phases[i] if approaching else pose_clock*12.0
 		var facing := first_hunt_facing if tutorial_lunge else han_chain_facing if native_manual and side_han_jump else hunter.position.direction_to(deer.position) if approach >= 1.0 else hunter.position.direction_to(deer.position) if approach<=0.0 else arrival_heading
 		if stage_han and forest_duel and running:
-			facing = FOREST_DUEL_LANE.normalized()
+			facing = first_hunt_duel_direction
 		if keep_formation_pose or (stage_han and waiting_for_melee and not han_walking):
 			var heading:=battlefield_ground_heading(hunter.camera,prep_global_projection.basis_xform(PREP_ALLY_FORWARD))
 			facing=Vector2(sin(heading),cos(heading))
@@ -4076,7 +4080,7 @@ func update_actors(delta: float) -> void:
 	if (not running and (transition_elapsed < 0.0 or independent_prey)) or waiting_for_melee:
 		deer.heading=battlefield_ground_heading(deer.camera,-prep_global_projection.basis_xform(PREP_ALLY_FORWARD))
 	elif forest_duel and running:
-		deer.heading = battlefield_ground_heading(deer.camera, -FOREST_DUEL_LANE)
+		deer.heading = battlefield_ground_heading(deer.camera, -first_hunt_duel_direction)
 	deer.gait_phase = pose_clock*14.0
 	deer.clock += delta
 	# During the short counter, keep the visible body separation even from a wide prep cell.
@@ -4456,8 +4460,8 @@ func _exit_tree()->void:
 		branch_video.stop()
 
 
-func _prep_hunter_portrait(index:int)->Texture2D:
-	return load(ReadinessArt.ART+"power/han-static.png") if index==0 else hunter_portrait(index)
+func _vs_hunter_portrait(index:int)->Texture2D:
+	return SkillHUD.HUNT_HAN_IDLE if index==0 else hunter_portrait(index)
 func _vs_prey_portrait()->Texture2D:
 	if _presented_prey_is_boar():return _portrait_for_prey()
 	var source:=load(ReadinessArt.ART+"vs/Deer-Bust-Extended.png") as Texture2D

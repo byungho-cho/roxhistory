@@ -102,7 +102,7 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	return true
 
 func story_allows(i: int, move: String) -> bool:
-	return move in ["skill", "chain"] and i in range(3) and i < units.size() and units[i].hp > 0
+	return (move == "skill" or (move == "chain" and int(story_encounter.get("number", 0)) != 1)) and i in range(3) and i < units.size() and units[i].hp > 0
 
 func _story_enemy_can_use_skill(unit: Dictionary) -> bool:
 	if story_encounter.is_empty():
@@ -1794,9 +1794,10 @@ func _draw_pose(dt:float)->void:
 		if story_encounter.is_empty():
 			huds[i].sync(u.sp,u.hp,MAX_HP,u.hp>0,_free_to_cast(i),dt)
 		else:
-			huds[i].chain_allowed = true
+			var chain_allowed := story_allows(i, "chain")
+			huds[i].chain_allowed = chain_allowed
 			var skill_allowed := story_allows(i, "skill")
-			huds[i].sync(u.sp, u.hp, u.max_hp, u.hp > 0, _free_to_cast(i) and skill_allowed, dt, _free_to_cast(i) and story_allows(i, "chain"))
+			huds[i].sync(u.sp, u.hp, u.max_hp, u.hp > 0, _free_to_cast(i) and skill_allowed, dt, _free_to_cast(i) and chain_allowed)
 			if not skill_allowed:
 				huds[i].badge.hide()
 				huds[i].warm_glow.hide()
