@@ -80,8 +80,7 @@ func _ready() -> void:
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.size = 9.5
 	world.add_child(camera)
-	camera.position = Vector3(1.9, 5.6, 7.9)
-	camera.look_at(Vector3(0, 0.45, 0))
+	preload("res://scripts/battlefield_camera.gd").orbit(camera, Vector3(0,0.45,0), Vector3(1.9,5.15,7.9).length())
 	camera.current = true
 	han = _spawn_actor(world,HAN_SCENE,0.79)
 	deer = _spawn_actor(world,DEER_SCENE,0.79)

@@ -2,6 +2,7 @@ extends Control
 
 const UramRig := preload("res://scripts/uram_lab_rig.gd")
 const Res011Preview := preload("res://scripts/res011_lab_preview.gd")
+const BattlefieldCamera := preload("res://scripts/battlefield_camera.gd")
 const NAMES := {"uram":"우람","hangyeol":"한결","saebom":"새봄"}
 const Catalog := preload("res://scripts/lab_motion_catalog.gd")
 const MOTIONS := Catalog.MOTIONS
@@ -35,10 +36,7 @@ func _ready() -> void:
 		add_child(preview)
 		previews[character] = preview
 		if preview is UramRig:
-			preview.camera.position = Res011Preview.GAME_CAMERA
-			preview.camera.look_at(Res011Preview.GAME_AIM)
 			preview.pivot.rotation.y = Res011Preview.MOTION_HEADING
-			preview.display.position = -preview.camera.unproject_position(Vector3.ZERO)*preview.display.scale
 			preview.scale *= 1.3
 		else:
 			preview.scale *= 1.05
@@ -46,6 +44,7 @@ func _ready() -> void:
 		# and travel inside its own render target without moving the 2D actor.
 		preview.viewport.size = Vector2i(768,720)
 		preview.camera.size = 7.0
+		BattlefieldCamera.orbit(preview.camera, Res011Preview.GAME_AIM, Res011Preview.GAME_CAMERA.distance_to(Res011Preview.GAME_AIM))
 		preview.display.position = -preview.camera.unproject_position(Vector3.ZERO)*preview.display.scale
 		preview.set_enabled(true)
 		var status := FigmaArt.text(self,NAMES[character],Rect2(preview.position.x-90,preview.position.y+12,180,24),16,FigmaArt.BODY,Color("fff1d8"))

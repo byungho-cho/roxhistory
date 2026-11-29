@@ -168,8 +168,8 @@ const PREP_DEER_MODEL_SCALE := .80
 const HUNT_JUVENILE_BOAR_MODEL_SCALE := .70
 const PREP_ELEVATION := 38.0
 const PREP_CAMERA_YAW := 8.0
-const PREP_DESIGN_PITCH := 36.0
-const PREP_DESIGN_YAW := 23.0
+const PREP_PAINT_ANGLES := Vector2(36.0, 23.0)
+const BattlefieldCamera := preload("res://scripts/battlefield_camera.gd")
 const PREP_ALLY_PIVOT := Vector2(363,271)
 const PREP_ENEMY_PIVOT := Vector2(500,184)
 const PREP_ALLY_STAGGER := Vector2(40,-86)
@@ -178,7 +178,7 @@ const PREP_ENEMY_STAGGER := PREP_ALLY_STAGGER + PREP_ROW_STEP
 const PREP_ALLY_LATTICE := [Vector2(-2,0),Vector2(-1,0),Vector2(-1,1),Vector2(0,0),Vector2(0,1),Vector2(0,2)]
 const PREP_ENEMY_LATTICE := [Vector2(2,0),Vector2(1,0),Vector2(1,1),Vector2(0,0),Vector2(0,1),Vector2(0,2)]
 var prep_camera_transforms: Dictionary = {}
-var prep_center_orbit := false
+var battlefield_angles := BattlefieldCamera.DEFAULT_ANGLES
 var pc_hunt_frame_locked := false
 var pc_prepared_actor_scales := PackedFloat32Array()
 var pc_prepared_body_heights := PackedFloat32Array()
@@ -280,7 +280,6 @@ var pause_continue: DemoButton
 var pause_end: DemoButton
 var pause_back: DemoButton
 var exit_shade: ColorRect
-var camera_progress := -1.0
 var prey_hud: Control
 var prey_hp: TextureProgressBar
 var controls_gray: Shader
@@ -497,7 +496,7 @@ void fragment() {
 	hunt_map = ShaderMaterial.new()
 	hunt_map.shader = map_shader
 	# At the approved preparation angle, show the painting without orbit distortion.
-	var painted := _prep_projection_for_angles(PREP_DESIGN_PITCH, PREP_DESIGN_YAW)
+	var painted := _prep_projection_for_angles(PREP_PAINT_ANGLES.x, PREP_PAINT_ANGLES.y)
 	hunt_map.set_shader_parameter("painted_x",painted.x)
 	hunt_map.set_shader_parameter("painted_y",painted.y)
 	ground.material = hunt_map
@@ -1631,17 +1630,7 @@ func _setup_prep_camera() -> void:
 		if foe != deer: views.append(foe)
 	for view in views:
 		var cam: Camera3D = view.camera
-		var aim := Vector3(0, 1.30 if view is HybridCharacter else .92, 0)
 		prep_camera_transforms[cam] = cam.transform
-		var offset := cam.position - aim
-		var horizontal := Vector3(offset.x, 0, offset.z).normalized().rotated(Vector3.UP, deg_to_rad(PREP_CAMERA_YAW))
-		var pitch := deg_to_rad(PREP_ELEVATION)
-		cam.position = aim + (horizontal * cos(pitch) + Vector3.UP * sin(pitch)) * offset.length()
-		cam.look_at(aim)
-		if view is HybridCharacter:
-			view.display.position = -cam.unproject_position(Vector3.ZERO) * view.display.scale
-		else:
-			view.update_geometry()
 
 func _prep_projection_for_angles(pitch: float, yaw: float) -> Transform2D:
 	var ground_pitch := sin(deg_to_rad(clampf(pitch,15.0,70.0)))
@@ -1653,10 +1642,13 @@ func _prep_projection_for_angles(pitch: float, yaw: float) -> Transform2D:
 		Vector2(-sl/ref_pitch,ground_pitch*cl/ref_pitch),Vector2.ZERO)
 
 func set_prep_center_orbit(pitch: float, yaw: float) -> Vector3:
-	prep_center_orbit = true
+	battlefield_angles = Vector2(pitch, yaw)
 	pc_hunt_frame_locked = OS.has_feature("windows")
 	prep_global_projection = _prep_projection_for_angles(pitch, yaw)
-	var inv := prep_global_projection.affine_inverse()
+	# Apply orbit changes relative to the camera default while keeping the painting's native view.
+	var paint := _prep_projection_for_angles(PREP_PAINT_ANGLES.x, PREP_PAINT_ANGLES.y)
+	var base := _prep_projection_for_angles(BattlefieldCamera.DEFAULT_ANGLES.x, BattlefieldCamera.DEFAULT_ANGLES.y)
+	var inv := prep_global_projection.affine_inverse() * base * paint.affine_inverse()
 	hunt_map.set_shader_parameter("prep_inverse_x",inv.x)
 	hunt_map.set_shader_parameter("prep_inverse_y",inv.y)
 	hunt_map.set_shader_parameter("prep_ground_angle",1.0)
@@ -1665,22 +1657,17 @@ func set_prep_center_orbit(pitch: float, yaw: float) -> Vector3:
 	for foe in chapter_prep_foes:
 		if foe != deer: views.append(foe)
 	var guide_ray := Vector3.ZERO
-	var eye_pitch := deg_to_rad(pitch)
 	for view in views:
 		var cam: Camera3D = view.camera
 		if not prep_camera_transforms.has(cam): continue
 		var old: Transform3D = prep_camera_transforms[cam]
 		var aim := Vector3(0,1.30 if view is HybridCharacter else .92,0)
-		var offset := old.origin-aim
-		var heading := Vector3(offset.x,0,offset.z).normalized().rotated(Vector3.UP,deg_to_rad(yaw))
-		var ray := heading*cos(eye_pitch)+Vector3.UP*sin(eye_pitch)
-		if view == hunters[0]: guide_ray = ray
 		if not view is HybridCharacter and not view.has_meta("prep_fixed_pixel_density"):
 			var image_axis := cam.global_basis.x.normalized()
 			var span := cam.unproject_position(image_axis).distance_to(cam.unproject_position(-image_axis))
 			view.set_meta("prep_fixed_pixel_density",view.display.scale.x*span)
-		cam.position = aim+ray*offset.length()
-		cam.look_at(aim)
+		var ray := BattlefieldCamera.orbit(cam, aim, old.origin.distance_to(aim), battlefield_angles)
+		if view == hunters[0]: guide_ray = ray
 		if view is HybridCharacter:
 			view.display.position = -cam.unproject_position(Vector3.ZERO)*view.display.scale
 		else:
@@ -1694,22 +1681,15 @@ func _prep_project(point: Vector2) -> Vector2:
 	var center := DESIGN*.5
 	return center+prep_global_projection.basis_xform(point-center)
 
-func _restore_prep_camera() -> void:
+func _finish_prep_camera() -> void:
 	if is_instance_valid(prep_camera_button): prep_camera_button.hide()
 	if is_instance_valid(prep_camera_guide):
 		prep_camera_guide.flush_save()
 		prep_camera_guide.ui.hide()
-	if prep_center_orbit:
-		prep_center_orbit = false
-		prep_global_projection = Transform2D.IDENTITY
-		for foe: Node in [deer]+chapter_prep_foes:
-			if foe.has_meta("prep_fixed_pixel_density"): foe.remove_meta("prep_fixed_pixel_density")
-	if not OS.has_feature("windows"):
-		ground.material = null
-	for camera: Camera3D in prep_camera_transforms:
-		camera.transform = prep_camera_transforms[camera]
+	prep_global_projection = Transform2D.IDENTITY
+	for foe: Node in [deer]+chapter_prep_foes:
+		if foe.has_meta("prep_fixed_pixel_density"): foe.remove_meta("prep_fixed_pixel_density")
 	prep_camera_transforms.clear()
-	camera_progress = -1.0
 
 func prep_cell_center(index: int, allied: bool) -> Vector2:
 	var default_zoom := PREP_VIEW_ZOOM * (PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0)
@@ -1946,7 +1926,7 @@ func start_combat() -> void:
 				pc_prepared_body_heights.append(projected_body_height(foe))
 	battle_team_forward = prep_global_projection.basis_xform(PREP_ALLY_FORWARD)
 	_end_prep_equipment()
-	_restore_prep_camera()
+	_finish_prep_camera()
 	transition_elapsed = 0.0
 	_sync_chapter_preparation_foes()
 	vs_ally.texture=_prep_hunter_portrait(selected_hunter)
@@ -3028,6 +3008,7 @@ func _start_chapter_story_preview() -> void:
 		story_foot_placement.append(HUNTER_BATTLE_CENTER+(ALLY_CELLS[cell]-FORMATION_CENTER)*.62)
 	battle.story_allied_placement = story_foot_placement
 	battle.story_team_forward = battle_team_forward
+	battle.battlefield_angles = battlefield_angles
 	battle.story_allied_growth = rules.party_growth
 	battle.pc_prepared_actor_scales = pc_prepared_actor_scales
 	battle.pc_prepared_body_heights = pc_prepared_body_heights
@@ -3756,7 +3737,7 @@ func update_camera(delta: float) -> void:
 		chapter_story_battle.position = battlefield.position
 	var background_scale := battlefield.scale*1.10
 	var background_pan := (battlefield.position + DESIGN*(battlefield.scale-Vector2.ONE)*.5)*canvas.scale
-	if ground.material == hunt_map:
+	if hunt_map != null and ground.material == hunt_map:
 		ground.scale = Vector2.ONE
 		ground.position = Vector2.ZERO
 		var map_zoom := background_scale.x * PC_HUNT_MAP_ZOOM if OS.has_feature("windows") else maxf(background_scale.x,1.0) * .704
@@ -3778,17 +3759,6 @@ func _hunter_contact_canvas(actor:HybridCharacter) -> Vector2:
 	return battlefield.get_global_transform().affine_inverse()*world
 
 func update_actors(delta: float) -> void:
-	if (running or transition_elapsed >= 0.0) and absf(camera_progress-approach)>.001:
-		camera_progress = approach
-		for hunter in hunters:
-			hunter.camera.position.y = lerpf(7.45,7.05,approach)
-			hunter.camera.look_at(Vector3(0,1.45,0))
-			hunter.display.position = -hunter.camera.unproject_position(Vector3.ZERO)*hunter.display.scale
-		deer.camera.position.y = lerpf(7.0,6.65,approach)
-		deer.camera.look_at(Vector3(0,1,0))
-		deer.update_geometry()
-		_sync_first_hunt_visual_origin(hunters[0].display)
-		_sync_first_hunt_visual_origin(deer.display)
 	var movement_beat := sin(clampf(pose_clock/RULES.POSE_SECONDS,0,1)*PI)
 	var smooth_ordinary := running and ((rules.first_hunt and pose in ["auto_thrust","counter"]) or (_uses_independent_first_hunt() and pose=="auto_thrust"))
 	if smooth_ordinary:movement_beat*=movement_beat

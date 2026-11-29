@@ -138,8 +138,7 @@ func _ready() -> void:
 		if i == 2: hunter.model_path = HybridCharacter.MESHY_HUNT_MODEL
 		hunter.render_size_factor = .5
 		field.add_child(hunter)
-		hunter.camera.position.y = 7.05
-		hunter.camera.look_at(Vector3(0,1.45,0))
+		Hunt.BattlefieldCamera.orbit(hunter.camera, Vector3(0,1.45,0), Vector3(0,5.6,6).length())
 		hunter.display.position = -hunter.camera.unproject_position(Vector3.ZERO)*hunter.display.scale
 		hunter.scale = Vector2.ONE*.56
 		hunter.position = HOMES[i]

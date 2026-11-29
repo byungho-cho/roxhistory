@@ -91,13 +91,17 @@ func face_support(target:Vector2)->void:
 		var world=Vector2(delta.cross(z),x.cross(delta))/x.cross(z)
 		preview.pivot.rotation.y=atan2(world.x,world.y)-support_yaw
 
-func configure(battle:bool)->void:
+func configure(battle:bool, angles := Hunt.BattlefieldCamera.DEFAULT_ANGLES)->void:
 	if preview is SaebomResident:preview.saebom_combat_view=battle
 	var animal := Wildlife.ANIMALS.has(key)
-	preview.camera.position=Vector3(0,6.65,6) if battle and animal else Vector3(0,7.05,6) if battle else Residents.GAME_CAMERA
-	preview.camera.look_at(Vector3(0,1,0) if battle and animal else Vector3(0,1.45,0) if battle else Residents.GAME_AIM)
+	if battle:
+		var aim := Vector3(0,1.0 if animal else 1.45,0)
+		Hunt.BattlefieldCamera.orbit(preview.camera, aim, Vector3(0,5.65 if animal else 5.6,6).length(), angles)
+	else:
+		preview.camera.position=Residents.GAME_CAMERA
+		preview.camera.look_at(Residents.GAME_AIM)
 	var direction:Vector2=Hunt.DEER_SLOT-Hunt.HUNTER_BATTLE_CENTER
-	preview.pivot.rotation.y=-PI*.35 if battle and animal else atan2(direction.x,direction.y) if battle else Residents.MOTION_HEADING
+	preview.pivot.rotation.y=Hunt.battlefield_ground_heading(preview.camera, -direction if animal else direction) if battle else Residents.MOTION_HEADING
 	preview.display.position=-preview.camera.unproject_position(Vector3.ZERO)*preview.display.scale
 
 func clip_for(id:String)->String:

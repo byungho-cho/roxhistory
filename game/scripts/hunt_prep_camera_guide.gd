@@ -96,6 +96,9 @@ var pitch: TouchSlider
 var yaw: TouchSlider
 var readout: Label
 var default_font: Font
+const BattlefieldCamera := preload("res://scripts/battlefield_camera.gd")
+const ANGLE_REVISION := 1
+const PREVIOUS_DEFAULT := Vector2(36, 23)
 var settings_path := "user://hunt-prep-camera-pc.cfg"
 var save_timer: Timer
 var initialized := false
@@ -103,7 +106,7 @@ var initialized := false
 func setup(hunt: Node) -> void:
 	field = hunt
 	var desktop := OS.has_feature("windows")
-	var defaults := Vector2(field.PREP_DESIGN_PITCH,field.PREP_DESIGN_YAW)
+	var defaults := BattlefieldCamera.DEFAULT_ANGLES
 	if not desktop:settings_path = "user://hunt-prep-camera-mobile.cfg"
 	layer = 90
 	default_font = load("res://assets/fonts/NotoSansKR.ttf")
@@ -153,8 +156,14 @@ func setup(hunt: Node) -> void:
 	button(buttons,"기본값",defaults)
 	close_button(buttons)
 	var config := ConfigFile.new()
-	config.load(settings_path)
-	set_pose(float(config.get_value("camera","pitch",defaults.x)),float(config.get_value("camera","yaw",defaults.y)))
+	var loaded := config.load(settings_path) == OK
+	var angles := Vector2(config.get_value("camera","pitch",defaults.x), config.get_value("camera","yaw",defaults.y))
+	var migrate := loaded and int(config.get_value("camera","angle_revision",0)) < ANGLE_REVISION
+	if migrate and angles == PREVIOUS_DEFAULT:
+		angles = defaults
+	set_pose(angles.x,angles.y)
+	if migrate:
+		write_angles(config)
 	save_timer = Timer.new()
 	save_timer.one_shot = true
 	save_timer.wait_time = .28
@@ -219,9 +228,12 @@ func flush_save() -> void:
 		save_camera()
 
 func save_camera() -> void:
-	var config := ConfigFile.new()
+	write_angles(ConfigFile.new())
+
+func write_angles(config: ConfigFile) -> void:
 	config.set_value("camera","pitch",pitch.value)
 	config.set_value("camera","yaw",yaw.value)
+	config.set_value("camera","angle_revision",ANGLE_REVISION)
 	var result := config.save(settings_path)
 	if result != OK: push_warning("Could not save hunt camera preferences: %s" % result)
 

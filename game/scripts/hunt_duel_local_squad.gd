@@ -38,6 +38,7 @@ var story_join_slot := -1
 # Already-mapped native ground positions, in Han / Uram / Saebom order.
 var story_allied_placement := PackedVector2Array()
 var story_team_forward := Vector2.ZERO
+var battlefield_angles := Hunt.BattlefieldCamera.DEFAULT_ANGLES
 var pc_prepared_actor_scales := PackedFloat32Array()
 var pc_prepared_body_heights := PackedFloat32Array()
 var story_entry_clock := 0.0
@@ -276,7 +277,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		else:
 			var enemy_seat: int = Hunt.ENEMY_FRONT_FILL[i-3] if not story_encounter.is_empty() else DEER_SLOTS[i-3]
 			home=Hunt.DEER_SLOT+Vector2(111,-9)+(Hunt.ENEMY_CELLS[enemy_seat]-Hunt.ENEMY_CELLS[4])*.86
-		var actor:=Actor.new();actor.create(self,id);actor.configure(true)
+		var actor:=Actor.new();actor.create(self,id);actor.configure(true,battlefield_angles)
 		if id=="uram" and _story_uram_tank():
 			var tank_view:=actor.preview as HybridCharacter
 			if is_instance_valid(tank_view.shield) and tank_view.shield.mesh is QuadMesh:

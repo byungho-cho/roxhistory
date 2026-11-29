@@ -1,5 +1,6 @@
 extends Node2D
 const ApprovedDeerPose := preload("res://scripts/hunt_deer_approved_pose.gd")
+const BattlefieldCamera := preload("res://scripts/battlefield_camera.gd")
 ## Han/forest laboratory only. One renderer and metric space own both rigs,
 ## body capsules, floor and swept weapon/hurt-volume contacts. No screen tests.
 const FIXED_STEP:=1.0/120.0
@@ -86,7 +87,8 @@ func configure(left,right,center:Vector2,local_ranged_boar:=false,local_uram_for
 	for spec in [[Vector3(-38,-35,0),Color("fff1d1"),1.05],[Vector3(-25,145,0),Color("e7edda"),.22]]:
 		var light:=DirectionalLight3D.new();light.rotation_degrees=spec[0];light.light_color=spec[1];light.light_energy=spec[2];scene.add_child(light)
 	camera=Camera3D.new();camera.projection=Camera3D.PROJECTION_ORTHOGONAL;camera.size=15.2
-	scene.add_child(camera);camera.position=Vector3(0,8.4,9);camera.look_at(Vector3.ZERO)
+	scene.add_child(camera)
+	BattlefieldCamera.orbit(camera, Vector3.ZERO, Vector3(0,8.4,9).length())
 	var floor:=StaticBody3D.new();floor.name="SharedGround";floor.collision_layer=4
 	var floor_shape:=CollisionShape3D.new();var plane:=BoxShape3D.new();plane.size=Vector3(40,.1,40)
 	floor_shape.shape=plane;floor.position.y=-.05;floor.add_child(floor_shape);scene.add_child(floor)

@@ -170,8 +170,12 @@ func start_preview() -> void:
 	play_motion("01")
 
 func configure_camera() -> void:
-	han.camera.position = Vector3(0, 7.45 if battle else 3.6, 6)
-	han.camera.look_at(Vector3(0, 1.45, 0))
+	var aim := Vector3(0, 1.45, 0)
+	if battle:
+		Hunt.BattlefieldCamera.orbit(han.camera, aim, Vector3(0,6,6).length())
+	else:
+		han.camera.position = Vector3(0,3.6,6)
+		han.camera.look_at(aim)
 	var facing: Vector2 = Hunt.DEER_SLOT - Hunt.HUNTER_BATTLE_CENTER if battle else Vector2.DOWN
 	han.pivot.rotation.y = Hunt.battlefield_ground_heading(han.camera, facing)
 	var foot := han.camera.unproject_position(Vector3.ZERO)
