@@ -480,8 +480,7 @@ func _resume_hero_idle(player: VideoStreamPlayer, generation: int) -> void:
 func stop_hero_motion() -> void:
 	motion_generation += 1
 	if is_instance_valid(han_motion):
-		han_motion.player.stop()
-		han_motion.set_process(false)
+		han_motion.stop()
 		han_motion = null
 	if is_instance_valid(hero_video):
 		hero_video.stop()
