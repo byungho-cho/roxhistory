@@ -2123,6 +2123,8 @@ const HanBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
 const HanSkillImpact := preload("res://scripts/han_skill_impact.gd")
 const HanGround := preload("res://scripts/hunt_han_3sp_ground.gd")
 const HanRisingAura := preload("res://scripts/han_rising_aura.gd")
+const ApprovedHanCinema := preload("res://scripts/han_3sp_approved/cinematic.gd")
+var solo_han_cinema: ApprovedHanCinema
 var first_hunt_blade: HanBladeAfterglow
 var first_hunt_skill_frames: Array[Texture2D] = []
 var first_hunt_chain_frames: Array[Texture2D] = []
@@ -2856,6 +2858,8 @@ func _forest_duel_contact(previous_clock: float, elapsed: float) -> void:
 		contact = rear
 	var before := rules.deer_hp
 	rules.resolve_attack(manual_ordered_han_finisher and pose == ManualHunt.HAN_SPEAR_3, elapsed * fraction)
+	if pose == ManualHunt.HAN_SPEAR_3 and solo_han_cinema != null and solo_han_cinema.active() and rules.deer_hp < before:
+		solo_han_cinema.hit(deer.position)
 	manual_ordered_han_finisher = false
 	impact_pending = false
 	hit_damage = before - rules.deer_hp
@@ -3033,6 +3037,11 @@ func play_pose(id: String) -> void:
 			var dome := HanGround.new()
 			if dome.prepare():
 				first_hunt_chain_ground = dome
+	if id == ManualHunt.HAN_SPEAR_3 and _uses_forest_duel_spacing() and is_instance_valid(battle_han_view):
+		if solo_han_cinema == null:
+			solo_han_cinema = ApprovedHanCinema.new()
+			solo_han_cinema.install(battlefield, battle_vfx_under, 6)
+		solo_han_cinema.begin()
 	guard_prey_origin = Vector2.INF
 	if id == "rally":
 		rally_art.start(RULES.SAEBOM)
@@ -3307,13 +3316,30 @@ func _tick_hunt_frame(delta: float) -> void:
 	if first_hunt_end_age>=0.0:
 		_tick_first_hunt_drop(delta)
 		return
+	if solo_han_cinema != null and solo_han_cinema.active():
+		solo_han_cinema.clear_offset()
+		_advance_hunt_frame(solo_han_cinema.step(delta))
+		solo_han_cinema.offset_body(hunters[0].display, battlefield)
+		var tip := _project_first_hunt_han(battle_han_view.approved_weapon.to_global(HanModel.APPROVED_BLADE_TIP))
+		solo_han_cinema.present(tip)
+		ground.self_modulate = solo_han_cinema.foreground_tint() if solo_han_cinema.active() else Color.WHITE
+		return
+	_advance_hunt_frame(delta)
+
+
+func _advance_hunt_frame(delta: float) -> void:
 	if running and is_instance_valid(chapter_story_battle):
-		if chapter_story_battle.story_outcome.is_empty():
+		var had_cinema: bool = chapter_story_battle.han_cinema_active()
+		if chapter_story_battle.story_outcome.is_empty() or had_cinema:
 			chapter_story_battle.tick(delta, false, delta)
+		if had_cinema:
+			var cinema: ApprovedHanCinema = chapter_story_battle.han_cinema
+			ground.self_modulate = cinema.foreground_tint() if cinema.active() else Color.WHITE
+			update_camera(chapter_story_battle.han_cinema_pose_delta)
 		_refresh_battle_countdown()
 		_update_story_cutin()
 		var outcome: String = chapter_story_battle.story_outcome
-		if not outcome.is_empty():
+		if not outcome.is_empty() and not chapter_story_battle.han_cinema_active():
 			for i in 3:
 				rules.party_hp[i] = chapter_story_battle.units[i].hp
 			rules.outcome = outcome
@@ -3818,7 +3844,12 @@ func update_camera(delta: float) -> void:
 	if keep_preparation_frame:
 		center_weight = 1.0 if running or combat_layout else smoothstep(0.0, VS_RECENTER_SECONDS, transition_elapsed)
 	var focus := neutral_focus.lerp(_first_stage_formation_center(), center_weight) if center_weight > 0.0 else neutral_focus
-	var target := zoom*resting_zoom
+	var cinema_zoom := 1.0
+	if solo_han_cinema != null and solo_han_cinema.active():
+		cinema_zoom = solo_han_cinema.zoom_factor()
+	elif is_instance_valid(chapter_story_battle) and chapter_story_battle.han_cinema_active():
+		cinema_zoom = chapter_story_battle.han_cinema.zoom_factor()
+	var target := zoom * resting_zoom * cinema_zoom
 	if not keep_preparation_frame and not pc_hunt_frame_locked and transition_elapsed>=0:
 		target += .12*sin(approach*PI*.5)
 	if camera_accent_age<CAMERA_ACCENT_S and not pc_hunt_frame_locked:
@@ -3835,9 +3866,15 @@ func update_camera(delta: float) -> void:
 		meadow_art = _meadow_art_rect(battlefield.scale.x / resting_zoom)
 		pan = _clamp_meadow_pan(pan, meadow_art)
 	battlefield.position = battlefield.position.lerp(anchor-focus*battlefield.scale+pan,weight)
-	if (pc_hunt_frame_locked or stage_one_one) and is_instance_valid(chapter_story_battle):
-		chapter_story_battle.scale = battlefield.scale
-		chapter_story_battle.position = battlefield.position
+	if is_instance_valid(chapter_story_battle):
+		if pc_hunt_frame_locked or stage_one_one:
+			chapter_story_battle.scale = battlefield.scale
+			chapter_story_battle.position = battlefield.position
+		else:
+			# The mobile squad has a separate neutral canvas. Zoom that canvas about
+			# the same screen centre while leaving its original layout at 1×.
+			chapter_story_battle.scale = Vector2.ONE * cinema_zoom
+			chapter_story_battle.position = screen_center * (1.0 - cinema_zoom)
 	var background_scale := battlefield.scale*1.10
 	var background_pan := (battlefield.position + DESIGN*(battlefield.scale-Vector2.ONE)*.5)*canvas.scale
 	if use_common_meadow:

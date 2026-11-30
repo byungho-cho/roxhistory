@@ -15,6 +15,13 @@ const Hunt = preload("res://scripts/deer_hunt_screen.gd")
 const BoarChargeView := preload("res://scripts/res056/boar_charge_view.gd")
 const DeerCollar := preload("res://scripts/res056/deer_basic_collar.gd")
 const StoryHan := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
+const HanCinema := preload("res://scripts/han_3sp_approved/cinematic.gd")
+const HanSkillImpact := preload("res://scripts/han_skill_impact.gd")
+var han_cinema: HanCinema
+var han_cinema_pose_delta := 0.0
+var han_cinema_outro_age := 0.0
+var han_cinema_forward := Vector2.RIGHT
+var han_chain_frames: Array[Texture2D] = []
 const ChapterEnemyLevels = preload("res://scripts/hunt_chapter_one_catalog.gd")
 const FrontlineActions = preload("res://scripts/hunt_production_frontline_actions.gd")
 const Presenter = preload("res://scripts/duel_motion_presenter.gd")
@@ -717,6 +724,16 @@ func _begin(i:int,key:String,target:int)->void:
 	if key=="attack" and target==1:story_uram_opening_targets.erase(i)
 	var dur:float=u.actor.duration
 	u.contact=dur*.54
+	if i == 0 and key == "chain" and story_han_view != null:
+		if han_cinema == null:
+			han_cinema = HanCinema.new()
+			han_cinema.install(self, han_ground_layer, 606, neutral_actor_frame)
+			han_chain_frames = HanSkillImpact.load_chain(192)
+		han_cinema_forward = (u.feet as Vector2).direction_to(units[target].feet)
+		han_cinema.begin()
+		u.actor.duration = HanCinema.ATTACK_DURATION
+		dur = HanCinema.ATTACK_DURATION
+		u.contact = HanCinema.IMPACT_POSE_TIME
 	if i == 1 and key in ["attack", "skill"] and approved_shield_mesh != null:
 		u.contact = UramArt.BASH_IMPACT if key == "attack" else UramArt.TAUNT_IMPACT
 	if i == 0 and key == "skill": u.han_skill_contact = u.contact
@@ -883,11 +900,24 @@ func _campaign_entry_clear(spot: Vector2, ally: bool) -> Vector2:
 			x = minf(x, opponent.x - dx) if ally else maxf(x, opponent.x + dx)
 	return Vector2(x, spot.y) if blocked else spot
 
+func han_cinema_active() -> bool:
+	return han_cinema != null and han_cinema.active()
+
 func tick(delta:float,paused:bool,real_delta:float=-1.0)->void:
 	if paused:return
 	var wall_delta:=delta if real_delta<0.0 else real_delta
 	if _tick_story_deer_shove(wall_delta) or _tick_story_han_stand_up(wall_delta) or _tick_story_entry(wall_delta) or _tick_story_uram_entrance(wall_delta):return
 	delta=_story_uram_resume_delta(delta,wall_delta)
+	han_cinema_pose_delta = delta
+	if han_cinema_active():
+		han_cinema_pose_delta = han_cinema.step(delta)
+		delta = han_cinema_pose_delta
+		if not story_outcome.is_empty():
+			han_cinema_outro_age += delta
+			if units[0].move == "chain":
+				units[0].age += delta
+				if float(units[0].age) >= HanCinema.ATTACK_DURATION:
+					_play(units[0], "idle")
 	acc+=minf(delta,.10)
 	if spotlight_clock>=0.:
 		spotlight_clock+=maxf(0.,delta)
@@ -896,6 +926,16 @@ func tick(delta:float,paused:bool,real_delta:float=-1.0)->void:
 	while acc>=STEP:
 		acc-=STEP;_step(STEP)
 	_draw_pose(delta)
+	if han_cinema_active():
+		var han := units[0]
+		var view: HybridCharacter = han.actor.preview
+		var tip := _project_actor_point(view, story_han_view.approved_weapon.to_global(StoryHan.APPROVED_BLADE_TIP))
+		if han.hp <= 0 and han_cinema.landed < 0.0:
+			han_cinema.finish()
+		else:
+			if han.move == "chain" and han_cinema.landed < 0.0:
+				han_cinema.sample_aura(view.position, tip, float(han.age) / HanCinema.ATTACK_DURATION)
+			han_cinema.present(tip)
 
 # Keep Han's one-shot visible; only the presentation advances after combat ends.
 func _present_story_ally_death(u: Dictionary) -> void:
@@ -970,7 +1010,7 @@ func _present_story_prey_death(u: Dictionary) -> void:
 
 
 func _effect_clock() -> float:
-	return elapsed + maxf(0.0,victory_age)
+	return elapsed + han_cinema_outro_age + maxf(0.0,victory_age)
 
 
 func story_entry_active()->bool:
@@ -1294,6 +1334,11 @@ func _step(dt:float)->void:
 			continue
 		if u.move=="hit":
 			if u.age>=u.actor.duration:_play(u,"idle")
+			continue
+		# An already committed attack may land. Hold Han and his opponents in
+		# combat ready after recovery until the approved effect has finished.
+		if han_cinema_active() and (i == 0 or i >= 3):
+			if u.move != "idle": _play(u, "idle")
 			continue
 		# The slow reveal holds the separation from the guide. Existing
 		# animations and timers advance slowly, but neither side closes
@@ -1709,7 +1754,11 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		if target.hp>0:
 			story_contact_audio.emit("ally_hit" if j<3 else "boar_hit" if target.id in ["juvenile","adult"] else "deer_hit",1)
 	if i == 0 and key == "chain":
-		han_ground_events.append({"at":elapsed,"floor":target.feet})
+		if han_cinema_active():
+			han_cinema.hit(target.feet)
+			impact_point = _deer_tip(target)
+		var factor := han_cinema.size_factor if han_cinema_active() else 1.0
+		han_ground_events.append({"at":elapsed,"floor":target.feet,"scale":factor})
 	# Campaign basic attacks keep contact, sound and motion, but no extra hit flash.
 	var skip_saebom_flash := (j == 2 and campaign_saebom != null) or (not story_encounter.is_empty() and key=="attack")
 	if skip_saebom_flash:
@@ -1924,6 +1973,7 @@ func _sample_approved_uram(u: Dictionary) -> void:
 	view.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _draw_pose(dt:float)->void:
+	if han_cinema_active(): han_cinema.clear_offset()
 	_update_saebom_range()
 	var ambient:=Color.WHITE.lerp(Color.BLACK,spotlight_dim())
 	for i in units.size():
@@ -2055,7 +2105,15 @@ func _draw_pose(dt:float)->void:
 		OrdinaryHitAccent.display(actor.preview.skeleton,elapsed,u.hp>0,bool(u.get("ordinary_resting_hit",false)) and u.move=="hit",elapsed-float(u.age))
 		if i == 2 and campaign_saebom != null:
 			_sync_campaign_saebom(u)
-		if i==0: _sample_story_han(u)
+		if i == 0:
+			_sample_story_han(u)
+			if han_cinema_active() and u.hp > 0 and u.move == "chain":
+				var view: HybridCharacter = actor.preview
+				var phase := float(u.age) / HanCinema.ATTACK_DURATION
+				var travel := _campaign_standoff() * Hunt.FOREST_DUEL_CHAIN_ADVANCE * smoothstep(.29, .47, phase) * (1.0 - smoothstep(.625, .84, phase))
+				view.position += han_cinema_forward * travel
+				u.ring.position = view.position
+				han_cinema.offset_body(view.display, self)
 		if u.has("charge_fx"):
 			_sample_chapter_charge(u, actor.preview)
 		elif silver_draw.is_valid() and i>=3:
@@ -2242,7 +2300,11 @@ func _paint()->void:
 			heavy_windup.call(mark,clampf(float(units[1].age)/float(units[1].contact),0,1),paint)
 	if authored_draw.is_valid():
 		for event in authored_events:
-			authored_draw.call(event.tag,event.point,event.forward,_effect_clock()-float(event.at),paint)
+			var age := _effect_clock() - float(event.at)
+			if event.tag == "han_chain" and han_cinema != null and age < HanSkillImpact.CHAIN_SECONDS:
+				HanSkillImpact.draw_chain(paint, han_chain_frames, event.point, age, han_cinema.size_factor)
+			else:
+				authored_draw.call(event.tag, event.point, event.forward, age, paint)
 	if not local_melee_polish:
 		if authored_draw.is_valid() and units.size()>2 and units[2].move=="chain" and units[2].hp>0:
 			var bom:=units[2]
@@ -2417,7 +2479,7 @@ func _paint_campaign_saebom() -> void:
 
 func _draw_han_ground() -> void:
 	for event in han_ground_events:
-		han_ground.draw(han_ground_layer, event.floor, _effect_clock() - float(event.at))
+		han_ground.draw(han_ground_layer, event.floor, _effect_clock() - float(event.at), float(event.get("scale", 1.0)))
 
 func _draw_uram_shout(fan:Dictionary) -> void:
 	var clock := _effect_clock() - float(fan.at)
