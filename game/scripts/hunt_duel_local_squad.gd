@@ -67,7 +67,9 @@ var story_entry_clock := 0.0
 var story_entry_done := false
 # Chapter 1-3's reinforcing tank owns only each living deer's next basic.
 var story_uram_opening_targets: Dictionary = {}
+const STORY_URAM_APPROACH_RATE := 1.65
 const STORY_URAM_LANDING := .22
+const STORY_URAM_WAVE_CONTACT := STORY_URAM_LANDING + .18
 const STORY_URAM_ENTRANCE := 1.06 # Last .24s holds the posed frame before combat eases in again.
 const STORY_URAM_RESUME_SECONDS := 2.5
 const STORY_URAM_RESUME_START := .34
@@ -81,6 +83,9 @@ var story_deer_shove_han_end := Vector2.ZERO
 var story_deer_shove_deer := Vector2.ZERO
 const StoryFrontFx = preload("res://scripts/hunt_production_frontline_vfx.gd")
 var story_uram_entrance_clock := -1.0
+var story_uram_approach_seconds := 0.0
+var story_uram_approach_start := Vector2.ZERO
+var story_uram_approach_end := Vector2.ZERO
 var story_han_stand_up: RefCounted
 var story_uram_old_headings: Dictionary = {}
 var story_uram_dust_layer: Node2D
@@ -1036,6 +1041,10 @@ func _effect_clock() -> float:
 func story_entry_active()->bool:
 	return story_join_slot>=0 and not story_entry_done and not ended and story_deer_shove_clock<0.0 and story_han_stand_up == null and story_entry_clock>=STORY_JOIN_SECONDS
 
+func story_uram_entrance_controls_locked() -> bool:
+	return story_join_slot == 1 and (story_deer_shove_clock >= 0.0 or story_han_stand_up != null
+		or story_entry_active() or story_uram_entrance_clock >= 0.0)
+
 func story_entry_fraction()->float:
 	return clampf((story_entry_clock-STORY_JOIN_SECONDS)/STORY_CUTIN_SECONDS,0.0,1.0)
 
@@ -1230,8 +1239,23 @@ func _story_reform_uram_frontline()->void:
 func _start_story_uram_entrance()->void:
 	story_uram_entrance_clock=0.0
 	story_uram_old_headings.clear()
+	var uram := units[1]
+	story_uram_approach_start = uram.feet
+	story_uram_approach_end = story_uram_approach_start
+	var nearest := INF
+	var standoff := _campaign_standoff()
 	for i in story_uram_opening_targets:
-		story_uram_old_headings[i]=units[i].actor.preview.pivot.rotation.y
+		var deer := units[i]
+		story_uram_old_headings[i] = deer.actor.preview.pivot.rotation.y
+		var feet: Vector2 = deer.feet
+		var distance := story_uram_approach_start.distance_to(feet)
+		if distance < nearest:
+			nearest = distance
+			story_uram_approach_end = story_uram_approach_start.move_toward(feet, maxf(0.0, distance - standoff))
+	var travel := story_uram_approach_start.distance_to(story_uram_approach_end)
+	story_uram_approach_seconds = travel / (campaign_walk_speed * STORY_URAM_APPROACH_RATE)
+	if story_uram_approach_seconds > 0.0:
+		_play(uram, "run")
 	if not is_instance_valid(story_uram_dust_layer):
 		story_uram_dust_layer=Node2D.new()
 		story_uram_dust_layer.z_index=int(units[1].feet.y)+1
@@ -1239,13 +1263,11 @@ func _start_story_uram_entrance()->void:
 		story_uram_dust_layer.draw.connect(_paint_story_uram_entrance)
 
 func _paint_story_uram_entrance()->void:
-	if story_uram_entrance_clock<STORY_URAM_LANDING:return
-	var age:=(story_uram_entrance_clock-STORY_URAM_LANDING)*5.7
+	var fly := story_uram_entrance_clock - story_uram_approach_seconds - STORY_URAM_LANDING
+	if fly < 0.0 or story_uram_opening_targets.is_empty(): return
+	var age := fly * 5.7
 	story_uram_entrance_front.draw_uram_gong_dust(story_uram_dust_layer,story_uram_entrance_art.soft,units[1].feet+Vector2(9,3),age)
-	# Reuse the existing counter wake between the settled shield and the
-	# unchanged live deer ground line; it is presentation-only here.
-	var fly:=story_uram_entrance_clock-STORY_URAM_LANDING
-	if fly<.20 and not story_uram_opening_targets.is_empty():
+	if fly<.20:
 		var center:=Vector2.ZERO
 		for i in story_uram_opening_targets:center+=units[i].feet
 		center/=float(story_uram_opening_targets.size())
@@ -1253,32 +1275,38 @@ func _paint_story_uram_entrance()->void:
 		UramCounterWave.draw(story_uram_dust_layer,floor+Vector2(16.,-3.),center,fly/.20)
 
 func _pose_story_uram_entrance()->void:
-	var age:=story_uram_entrance_clock
+	var age := story_uram_entrance_clock - story_uram_approach_seconds
 	var actor=units[1].actor
 	var floor:Vector2=units[1].feet
-	# Use the real shield-guard rig in a presentation pose, not a skill.
-	var reveal:=smoothstep(0.0,.12,age)
-	var blend_out:=smoothstep(.44,STORY_URAM_ENTRANCE,age)
-	if blend_out<1.0:
+	var reveal := smoothstep(0.0,.12,story_uram_entrance_clock)
+	if age >= 0.0 and age < STORY_URAM_ENTRANCE:
 		var clip_length:float=actor.span("guard")
 		actor.resident_sample("guard",lerpf(.04,.63,smoothstep(.04,STORY_URAM_LANDING,age))*clip_length)
-	actor.preview.position=floor+Vector2(0.,-8.*(1.-smoothstep(.05,STORY_URAM_LANDING,age)))
+		if is_zero_approx(story_uram_approach_seconds):
+			actor.preview.position=floor+Vector2(0.,-8.*(1.-smoothstep(.05,STORY_URAM_LANDING,age)))
 	actor.preview.modulate.a=reveal
 	units[1].ring.modulate.a=reveal
 	for i in story_uram_old_headings:
 		var pivot:Node3D=units[i].actor.preview.pivot
-		var face:=lerp_angle(story_uram_old_headings[i],pivot.rotation.y,smoothstep(.10,.33,age))
-		var spin:=smoothstep(STORY_URAM_LANDING+.18,.87,age)*TAU*(1.0 if i==3 else -1.0)
-		pivot.rotation.y=face+spin
+		pivot.rotation.y = lerp_angle(story_uram_old_headings[i], pivot.rotation.y, smoothstep(.10,.33,story_uram_entrance_clock))
 
 func _tick_story_uram_entrance(wall_delta:float)->bool:
 	if story_uram_entrance_clock<0.0:return false
-	var previous:=story_uram_entrance_clock
-	story_uram_entrance_clock=minf(STORY_URAM_ENTRANCE,previous+maxf(0.0,wall_delta))
-	if previous<STORY_URAM_LANDING and story_uram_entrance_clock>=STORY_URAM_LANDING:
+	var previous := story_uram_entrance_clock - story_uram_approach_seconds
+	var finish := story_uram_approach_seconds + STORY_URAM_ENTRANCE
+	story_uram_entrance_clock = minf(finish, story_uram_entrance_clock + maxf(0.0,wall_delta))
+	var age := story_uram_entrance_clock - story_uram_approach_seconds
+	if story_uram_approach_seconds > 0.0:
+		var uram := units[1]
+		var approach := clampf(story_uram_entrance_clock / story_uram_approach_seconds, 0.0, 1.0)
+		uram.feet = story_uram_approach_start.lerp(story_uram_approach_end, approach)
+		if age < 0.0:
+			uram.age = story_uram_entrance_clock
+		elif uram.move == "run":
+			_play(uram, "idle")
+	if previous < STORY_URAM_LANDING and age >= STORY_URAM_LANDING and not story_uram_opening_targets.is_empty():
 		story_uram_entrance_impact.emit()
-	var wave_contact:=STORY_URAM_LANDING+.18
-	if previous<wave_contact and story_uram_entrance_clock>=wave_contact:
+	if previous < STORY_URAM_WAVE_CONTACT and age >= STORY_URAM_WAVE_CONTACT:
 		for i in story_uram_opening_targets:
 			var deer:=units[i]
 			if deer.hp<=0:continue
@@ -1287,7 +1315,7 @@ func _tick_story_uram_entrance(wall_delta:float)->bool:
 			deer.next=maxf(float(deer.next),elapsed+URAM_STUN_SECONDS)
 			squad_stuns[i]=elapsed
 	_draw_pose(0.0)
-	if story_uram_entrance_clock<STORY_URAM_ENTRANCE:_pose_story_uram_entrance()
+	if story_uram_entrance_clock < finish: _pose_story_uram_entrance()
 	else:
 		story_uram_entrance_clock=-1.0
 		story_uram_resume_wall=0.0

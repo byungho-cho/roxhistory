@@ -1137,7 +1137,7 @@ func toggle_control(parent: Control, rect: Rect2, label: String, asset: String, 
 	return button
 
 func toggle_auto() -> void:
-	if not battle_toggles_unlocked or exit_popup or app.modal or result_shown:return
+	if not battle_toggles_unlocked or exit_popup or app.modal or result_shown or _story_uram_controls_locked():return
 	hunt_audio.cue("S06")
 	rules.set_auto(not rules.auto_enabled and transition_elapsed>=0 or running and not rules.auto_enabled)
 	update_toggles()
@@ -1145,7 +1145,7 @@ func toggle_auto() -> void:
 func update_toggles() -> void:
 	if not battle_toggles_unlocked:
 		rules.set_auto(false)
-	auto_button.visible=battle_toggles_unlocked and combat_layout and running
+	auto_button.visible=battle_toggles_unlocked and combat_layout and running and not _story_uram_controls_locked()
 	auto_button.disabled=not auto_button.visible
 	var active:bool=rules.auto_enabled
 	var icon:TextureRect=auto_button.get_meta("toggle_icon")
@@ -1543,7 +1543,7 @@ func _input(event: InputEvent) -> void:
 	if drag_pointer!=-2 and handle_formation_pointer(event,true):
 		get_viewport().set_input_as_handled()
 		return
-	if _han_ultimate_owns_camera():
+	if _cinematic_owns_camera():
 		return
 	if pan_pointer!=-2 and event is InputEventMouse and handle_pan(event,event.position):
 		get_viewport().set_input_as_handled()
@@ -1578,7 +1578,7 @@ func _input(event: InputEvent) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if not arrival_finished or exit_popup or not app.application_active or app.modal:return
-	if transition_elapsed>=0 or result_shown or _han_ultimate_owns_camera():return
+	if transition_elapsed>=0 or result_shown or _cinematic_owns_camera():return
 	if not running and handle_formation_pointer(event,false):
 		accept_event()
 		return
@@ -1606,7 +1606,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func handle_pan(event: InputEvent, at: Vector2) -> bool:
-	if _han_ultimate_owns_camera(): return false
+	if _cinematic_owns_camera(): return false
 	var pointer := -2
 	var press := false
 	var release := false
@@ -3260,6 +3260,13 @@ func _make_story_cutin(slot: int) -> void:
 
 func _update_story_cutin() -> void:
 	if not is_instance_valid(story_cutin):return
+	var show_controls := not _story_uram_controls_locked()
+	if chapter_story_battle.hud_parent.visible != show_controls:
+		chapter_story_battle.hud_parent.visible = show_controls
+		if not show_controls:
+			for hud in chapter_story_battle.huds: hud.cancel_touch()
+			auto_button.clear()
+		update_toggles()
 	var active:bool=chapter_story_battle.story_entry_active()
 	story_cutin.visible=active
 	if active:story_cutin.present_timed(chapter_story_battle.story_entry_fraction(),chapter_story_battle.STORY_CUTIN_SECONDS)
@@ -3314,9 +3321,14 @@ func _process(delta: float) -> void:
 	else:_tick_hunt_frame(delta)
 
 
-func _han_ultimate_owns_camera() -> bool:
+func _story_uram_controls_locked() -> bool:
+	return is_instance_valid(chapter_story_battle) and chapter_story_battle.story_uram_entrance_controls_locked()
+
+
+func _cinematic_owns_camera() -> bool:
 	return (solo_han_cinema != null and solo_han_cinema.active()) or (
-		is_instance_valid(chapter_story_battle) and chapter_story_battle.han_cinema_active())
+		is_instance_valid(chapter_story_battle) and (
+			chapter_story_battle.han_cinema_active() or chapter_story_battle.story_uram_entrance_controls_locked()))
 
 
 func _tick_hunt_frame(delta: float) -> void:
@@ -3324,7 +3336,7 @@ func _tick_hunt_frame(delta: float) -> void:
 	if is_instance_valid(story_cutin):
 		story_cutin.pause_timed_motion(not app.application_active or exit_popup != null or app.modal)
 	hunt_audio.update(app.application_active and app.settings.get_value("app","sound",true),exit_popup!=null or app.modal)
-	if _han_ultimate_owns_camera():
+	if _cinematic_owns_camera():
 		# A finger held through the cinematic must start a new gesture afterward.
 		pan_pointer = -2
 		touch_points.clear()

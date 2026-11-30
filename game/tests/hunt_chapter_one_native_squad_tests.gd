@@ -69,13 +69,18 @@ func run()->void:
  ordered.queue_free()
  await process_frame
  var reform=make(3)
+ reform.units[0].feet=Vector2(300,255)
+ reform.units[3].feet=Vector2(755,255)
  reform._begin(0,"skill",3)
  reform.units[0].sp=0.0
  reform._begin(3,"attack",0)
  reform.units[3].hp=79
  reform.units[4].hp=0
  var impacts:Array[float]=[]
- reform.story_uram_entrance_impact.connect(func():impacts.append(reform.elapsed))
+ var impact_gaps:Array[float]=[]
+ reform.story_uram_entrance_impact.connect(func():
+  impacts.append(reform.elapsed)
+  impact_gaps.append((reform.units[1].feet as Vector2).distance_to(reform.units[3].feet)))
  var dead_feet:Vector2=reform.units[4].feet
  var before:float=reform.elapsed
  var before_hp:int=reform.units[0].hp
@@ -86,9 +91,13 @@ func run()->void:
  ck(reform.units[3].victim==-1 and reform.units[3].contact<0.0 and reform.units[3].hp==79 and reform._target(3)==1,"clears only pending old basic, preserves deer HP and redirects living prey")
  ck(reform.units[4].hp==0 and reform.units[4].feet==dead_feet and not reform.story_uram_opening_targets.has(4),"dead prey neither moves nor returns")
  for frame in 34:reform.tick(1./60.,false)
- ck(impacts.size()==1 and impacts[0]==before and reform.elapsed==before and not reform._free_to_cast(0),"one shield cue; introduction keeps existing combat clock and skill input held for the whole beat")
- for frame in 38:reform.tick(1./60.,false)
- ck(reform.story_uram_entrance_clock<0.0 and reform.elapsed>before,"combat resumes its same clock after the short introduction")
+ ck(impacts.is_empty() and not reform.units[3].has("uram_splash_stun_until") and reform.elapsed==before and reform.story_uram_entrance_controls_locked() and not reform._free_to_cast(0),"approach freezes combat and input without stunning or playing the cue early")
+ for frame in 320:
+  if reform.story_uram_entrance_clock<0.0:break
+  reform.tick(1./60.,false)
+ ck(impacts.size()==1 and impacts[0]==before and is_equal_approx(impact_gaps[0],reform._campaign_standoff()),"one shield cue at the shared standoff distance")
+ for frame in 8:reform.tick(1./60.,false)
+ ck(reform.story_uram_entrance_clock<0.0 and reform.elapsed>before and not reform.story_uram_entrance_controls_locked(),"combat and controls resume after the introduction")
  reform.units[1].hp=0
  ck(reform._target(3)==0,"if Uram is no longer alive, normal living-target rules apply")
  ck(reform.units[3].uram_splash_stun_until==before+reform.URAM_STUN_SECONDS and not reform.units[4].has("uram_splash_stun_until"),"one existing timed stun on live roster, no stun on dead prey")

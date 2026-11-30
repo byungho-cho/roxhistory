@@ -117,6 +117,12 @@ func _button(parent:Node,rect:Rect2,action:String)->Button:
 	b.position=rect.position;b.size=rect.size;b.focus_mode=Control.FOCUS_NONE;b.mouse_filter=MOUSE_FILTER_STOP;b.action_mode=BaseButton.ACTION_MODE_BUTTON_RELEASE
 	for state in ["normal","hover","pressed","disabled","focus"]:b.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	b.pressed.connect(func():requested.emit(action));parent.add_child(b);return b
+
+func cancel_touch() -> void:
+	for button: SkillInputButton in [portrait_button, chain_button]:
+		button.finger = -1
+		button.set_pressed_no_signal(false)
+
 func _panel(parent:Node,rect:Rect2,bg:Color,border:Color,radius:float,width:int)->Panel:
 	var p:=Panel.new();p.position=rect.position;p.size=rect.size;p.mouse_filter=MOUSE_FILTER_IGNORE
 	var style:=StyleBoxFlat.new();style.bg_color=bg;style.border_color=border;style.set_border_width_all(width);style.set_corner_radius_all(roundi(radius));p.add_theme_stylebox_override("panel",style);parent.add_child(p);return p
