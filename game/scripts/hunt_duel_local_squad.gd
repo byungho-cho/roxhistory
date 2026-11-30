@@ -150,6 +150,8 @@ var weapon_draw:Callable
 var story_han_weapon_draw:Callable
 var story_han_view: StoryHan
 const StoryFoot = preload("res://scripts/hunt_production_hunt_presentation.gd")
+const GroundArt := preload("res://scripts/hunt_production_prey_effects.gd")
+var story_ground_art: GroundArt
 var bom_hit_draw:Callable
 var bom_trail_draw:Callable
 const RallyCloud := preload("res://scripts/saebom_rally_cloud.gd")
@@ -317,8 +319,20 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			var actual := Hunt.projected_body_height(actor.preview,combat_rig)
 			if pc_prepared_body_heights[i] > .001 and actual > .001:
 				actor.preview.scale *= pc_prepared_body_heights[i] / actual
-		var ring:=Line2D.new();ring.width=1.65;ring.antialiased=true;ring.default_color=Head.duel_team_color(ally)
-		for j in 41:ring.add_point(Vector2.from_angle(TAU*float(j)/40)*Vector2(22,8))
+		var ring: Node2D
+		if story_encounter.is_empty():
+			var outline := Line2D.new()
+			outline.width = 1.65
+			outline.antialiased = true
+			outline.default_color = Head.duel_team_color(ally)
+			for j in 41: outline.add_point(Vector2.from_angle(TAU*float(j)/40)*Vector2(22,8))
+			ring = outline
+		else:
+			ring = Node2D.new()
+			if story_ground_art == null: story_ground_art = GroundArt.new()
+			var radius := 23.0 * (1.0 if int(story_encounter.number) == 1 else Hunt.PREP_VIEW_ZOOM)
+			var ring_bounds := StoryFoot.ground_rect(actor.preview.camera, Vector2.ZERO, radius)
+			ring.draw.connect(story_ground_art.draw_ground_ring.bind(ring, ring_bounds, ally))
 		add_child(ring)
 		var u:Dictionary={"actor":actor,"id":id,"home":home,"feet":home,"hp":MAX_HP,"sp":1.0,"move":"idle","age":0.0,"next":.52+float(i%3)*.17,"contact":-1.0,"victim":-1,"ring":ring,"rally":0.0}
 		if not story_encounter.is_empty():
@@ -1791,7 +1805,7 @@ func _draw_pose(dt:float)->void:
 		Hunt.ActorSize.apply(actor.preview, u.id, neutral_actor_frame, silhouette)
 		actor.preview.z_index=int(u.feet.y)
 		u.ring.position=u.feet;u.ring.visible=u.hp>0
-		if ring_project.is_valid() and u.hp>0 and i!=1:
+		if ring_project.is_valid() and u.ring is Line2D and u.hp>0 and i!=1:
 			u.ring.position=Vector2.ZERO
 			u.ring.points=ring_project.call(actor.preview,u.feet)
 		if u.move!="death":
@@ -1867,7 +1881,7 @@ func _draw_pose(dt:float)->void:
 				var duration: float = actor.duration
 				tank_view.combat_art.sample(clip, float(u.age), duration, duration * .54)
 		elif i==1 and u.move=="skill" and uram_ground_draw.is_valid():_pose_uram_ground(u,actor)
-		if i==1 and ring_project.is_valid() and u.hp>0:
+		if i==1 and ring_project.is_valid() and u.ring is Line2D and u.hp>0:
 			# Sample the visual boots after this frame's final stance/skill pose.
 			var view:HybridCharacter=actor.preview
 			var sk:Skeleton3D=view.skeleton

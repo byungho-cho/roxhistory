@@ -8,6 +8,8 @@ const TOTAL_STAGES := STAGES_PER_CHAPTER*2
 const ART := "res://assets/ui/d0024/"
 const FINAL_ART := "res://assets/ui/hunt-selection-01-final/"
 const DESIGN := Vector2(1672,941)
+const PREPARE_ORIGINAL_Y := 769.0
+const PREPARE_VISIBLE_HEIGHT := 92.0
 const MEADOW := Vector2(1280,720)
 const FINAL_FIELD := preload(FINAL_ART + "background.png")
 const STILL_BOAR := preload(FINAL_ART + "boar-idle-still.png")
@@ -428,11 +430,12 @@ func load_boar_idle() -> bool:
 func update_groups() -> void:
 	var header_top := (screen_margin() - page.position.y) / page.scale.y - 50.0
 	move_group(top_group,TOP_ENTRY,-18.0,header_top)
-	move_group(footer,FOOTER_ENTRY,20.0)
+	var footer_shift := (size.y - screen_margin() - page.position.y) / page.scale.y - PREPARE_VISIBLE_HEIGHT - PREPARE_ORIGINAL_Y
+	move_group(footer,FOOTER_ENTRY,20.0,footer_shift)
 
 func move_group(group: Control, start: float, shift: float, settled_y := 0.0) -> void:
 	group.visible=elapsed>=start
-	var phase := clampf((elapsed-start)/.30,0,1)
+	var phase := 1.0 if entry_finished else clampf((elapsed-start)/.30,0,1)
 	group.modulate.a=smoothstep(0,.32,phase)
 	group.position.y=settled_y+shift*(1.0-Tween.interpolate_value(0.0,1.0,phase,1.0,Tween.TRANS_BACK,Tween.EASE_OUT))
 	group.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_ENABLED if phase>=.32 else Control.MOUSE_BEHAVIOR_DISABLED
@@ -503,8 +506,7 @@ func draw_page() -> void:
 	title(rules,"규칙",Rect2(47,2,87,50),28,Color("fff1d1"))
 	for slot in 10:
 		add_stage(slot)
-	var prepare_top := (size.y - screen_margin() - page.position.y) / unit - 92.0
-	prepare_button = action(footer,Rect2(693,prepare_top,286,94),app.prepare_selected_hunt)
+	prepare_button = action(footer,Rect2(693,PREPARE_ORIGINAL_Y,286,94),app.prepare_selected_hunt)
 	prepare_button.name="PrepareHunt"
 	prepare_button.accessibility_name="사냥 준비"
 	art(prepare_button,"prepare-shadow.png",Rect2(6,75,263,17))

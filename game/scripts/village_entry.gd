@@ -45,7 +45,7 @@ func _ready()->void:
 func update_camera(progress:float)->void:
 	var center:=get_viewport_rect().size*.5
 	var approach:=Vector2(-160,-200)*(1.0-progress)
-	player.zoom_at(center,lerpf(DemoPlayer.MIN_ZOOM,normal_zoom,progress),player.global_position+approach)
+	player.zoom_at(center,lerpf(DemoPlayer.MIN_ZOOM,normal_zoom,progress),VillageBounds.WORLD_RECT.get_center()+approach)
 
 func _process(delta:float)->void:
 	elapsed+=delta
@@ -60,8 +60,7 @@ func finish()->void:
 	if is_instance_valid(perimeter):perimeter.visible=perimeter_was_visible
 	player.zoom_factor=normal_zoom
 	player.fit_camera()
-	player.resume_camera()
-	player.camera.force_update_scroll()
+	player.return_to_village(false)
 	player.presentation_paused=false
 	hide()
 	set_process(false)

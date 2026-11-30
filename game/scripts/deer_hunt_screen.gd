@@ -159,6 +159,7 @@ const ENEMY_CELLS := [Vector2(686.5,172.5),Vector2(607.75,191.25),Vector2(660.25
 	Vector2(529,210),Vector2(581.5,247),Vector2(634,284)]
 # Closest row first: middle, upper lane, lower lane; then middle and back rows.
 const ENEMY_FRONT_FILL := [4,3,5,2,1,0]
+const FRONT_MIDDLE_CELL := 4
 const CELL_SIZE := Vector2(87.74,62.52)
 # Preparation placement uses screen-space diamonds; the 3D camera is independent.
 const PREP_CELL_SIZE := CELL_SIZE * 1.5 * 1.30 * .88
@@ -3068,7 +3069,7 @@ func _start_chapter_story_preview() -> void:
 	battle.story_allied_growth = rules.party_growth
 	battle.pc_prepared_actor_scales = pc_prepared_actor_scales
 	battle.pc_prepared_body_heights = pc_prepared_body_heights
-	battle.neutral_actor_frame = _resting_battlefield_zoom() if pc_hunt_frame_locked else 1.0
+	battle.neutral_actor_frame = _resting_battlefield_zoom() if pc_hunt_frame_locked or stage_one_one else 1.0
 	canvas.add_child(battle)
 	battle.setup(prey_art.draw_dust, _draw_story_gong, _draw_story_uram_hit,
 		_draw_story_uram_windup, _draw_story_authored_hit, prey_art.draw_charge,
@@ -3788,6 +3789,9 @@ func _clamp_meadow_pan(offset: Vector2, art: Rect2) -> Vector2:
 func _battlefield_camera_center() -> Vector2:
 	return DESIGN * .5 if pc_hunt_frame_locked else Vector2(480,285)
 
+func _first_stage_formation_center() -> Vector2:
+	return prep_cell_center(FRONT_MIDDLE_CELL, true).lerp(prep_cell_center(FRONT_MIDDLE_CELL, false), .5)
+
 func _resting_battlefield_zoom() -> float:
 	var frame := PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0
 	if (use_common_meadow and stage_one_one) or (not combat_layout and transition_elapsed < 0.0):
@@ -3801,7 +3805,10 @@ func update_camera(delta: float) -> void:
 	# In 1-1 the approach moves the actors through the same prepared view.
 	var resting_zoom := _resting_battlefield_zoom()
 	var neutral_focus := camera_center if keep_preparation_frame or pc_hunt_frame_locked else camera_center.lerp(Vector2(495,305),approach)
-	var focus := neutral_focus
+	var center_weight := 0.0
+	if keep_preparation_frame:
+		center_weight = 1.0 if running or combat_layout else smoothstep(0.0, VS_RECENTER_SECONDS, transition_elapsed)
+	var focus := neutral_focus.lerp(_first_stage_formation_center(), center_weight) if center_weight > 0.0 else neutral_focus
 	var target := zoom*resting_zoom
 	if not keep_preparation_frame and not pc_hunt_frame_locked and transition_elapsed>=0:
 		target += .12*sin(approach*PI*.5)
@@ -3812,13 +3819,14 @@ func update_camera(delta: float) -> void:
 	var weight := 1.0 if delta==0.0 or not arrival_finished or transition_elapsed>=0 else 1.0-exp(-delta*11.0)
 	battlefield.scale = battlefield.scale.lerp(Vector2.ONE*target,weight)
 	var anchor_weight := clampf((battlefield.scale.x-1.0)*2.0,0.0,1.0)
-	var anchor := camera_center.lerp(focus,anchor_weight)
+	var screen_center := (size * .5 - canvas.position) / canvas.scale
+	var anchor := camera_center.lerp(focus,anchor_weight).lerp(screen_center,center_weight)
 	var meadow_art := Rect2()
 	if use_common_meadow:
 		meadow_art = _meadow_art_rect(battlefield.scale.x / resting_zoom)
 		pan = _clamp_meadow_pan(pan, meadow_art)
 	battlefield.position = battlefield.position.lerp(anchor-focus*battlefield.scale+pan,weight)
-	if pc_hunt_frame_locked and is_instance_valid(chapter_story_battle):
+	if (pc_hunt_frame_locked or stage_one_one) and is_instance_valid(chapter_story_battle):
 		chapter_story_battle.scale = battlefield.scale
 		chapter_story_battle.position = battlefield.position
 	var background_scale := battlefield.scale*1.10

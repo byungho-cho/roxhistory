@@ -77,13 +77,10 @@ func village_camera_distance() -> float:
 	return camera.get_screen_center_position().distance_to(VillageBounds.WORLD_RECT.get_center())
 
 
-func return_to_village() -> void:
-	hold_tutorial_camera(VillageBounds.WORLD_RECT.get_center())
-	tutorial_camera_tween.finished.connect(func():
-		camera.position = camera_center-global_position
-		camera.reset_smoothing()
-		camera.force_update_scroll()
-	,CONNECT_ONE_SHOT)
+func return_to_village(animated := true) -> void:
+	hold_tutorial_camera(VillageBounds.WORLD_RECT.get_center(), animated)
+	if animated:
+		tutorial_camera_tween.finished.connect(set_camera_focus.bind(VillageBounds.WORLD_RECT.get_center()), CONNECT_ONE_SHOT)
 
 
 func settle_pan(animated := true) -> void:
@@ -139,7 +136,7 @@ func resume_camera()->void:
 	if tutorial_camera_tween:tutorial_camera_tween.kill()
 	manual_camera=false;camera.position=Vector2.ZERO;camera.reset_smoothing()
 
-func hold_tutorial_camera(point:Vector2)->void:
+func hold_tutorial_camera(point:Vector2, animated := true)->void:
 	settle_pan(false)
 	cancel_camera_guide()
 	if tutorial_camera_tween:tutorial_camera_tween.kill()
@@ -148,8 +145,17 @@ func hold_tutorial_camera(point:Vector2)->void:
 	var half:=get_viewport_rect().size*.5/camera.zoom
 	var bounds:=camera_bounds()
 	var target:=point.clamp(bounds.position+half,bounds.end-half)
+	if not animated:
+		set_camera_focus(target)
+		return
 	tutorial_camera_tween=create_tween()
 	tutorial_camera_tween.tween_property(self,"camera_center",target,.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func set_camera_focus(point: Vector2) -> void:
+	camera_center = point
+	camera.position = camera_center - global_position
+	camera.reset_smoothing()
+	camera.force_update_scroll()
 
 func release_tutorial_camera()->void:
 	if not manual_camera:return

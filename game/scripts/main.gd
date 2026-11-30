@@ -65,6 +65,9 @@ var intro_playback_failed := false
 var intro_sound: DemoButton
 var title_sound: DemoButton
 var return_village_button: DemoButton
+var return_village_icon: TextureRect
+var focus_han_icon: TextureRect
+const VILLAGE_CENTER_TOLERANCE := 2.0
 const RETURN_VILLAGE_SHOW := 460.0
 const RETURN_VILLAGE_HIDE := 300.0
 var title_prompt: DemoButton
@@ -1226,7 +1229,7 @@ func enter_game(first_entry:=false,spread_hud:=false) -> void:
 		navigation=AutoTravel.new(self);add_child(navigation)
 	var hero_started := Time.get_ticks_usec()
 	world.player.set_character_3d(true)
-	world.player.camera.reset_smoothing()
+	world.player.return_to_village(false)
 	intro_probe_step("hero_3d",hero_started)
 	await show_screen("play",spread_hud)
 	if first_entry:
@@ -1258,15 +1261,23 @@ func update_return_village_button() -> void:
 	if not is_instance_valid(return_village_button):return
 	var player := world.player
 	var distance := player.village_camera_distance()
-	var threshold := RETURN_VILLAGE_HIDE if return_village_button.visible else RETURN_VILLAGE_SHOW
+	var at_center := distance <= VILLAGE_CENTER_TOLERANCE
+	var threshold := RETURN_VILLAGE_HIDE if return_village_button.visible and return_village_icon.visible else RETURN_VILLAGE_SHOW
 	var guided := is_instance_valid(tutorial) and tutorial.active()
-	return_village_button.visible = player.manual_camera and distance>threshold and not modal and not guided
+	return_village_button.visible = (at_center or distance > threshold) and not modal and not guided
+	focus_han_icon.visible = at_center
+	return_village_icon.visible = not at_center
+	return_village_button.set_meta("semantic_text", "한결에게" if at_center else "마을로")
 
 
 func return_to_village() -> void:
 	if screen!="play" or modal or not application_active or not is_instance_valid(world):return
 	gestures.clear()
-	world.player.return_to_village()
+	if world.player.village_camera_distance() <= VILLAGE_CENTER_TOLERANCE:
+		world.player.hold_tutorial_camera(world.player.global_position)
+		world.player.tutorial_camera_tween.finished.connect(world.player.resume_camera, CONNECT_ONE_SHOT)
+	else:
+		world.player.return_to_village()
 
 
 func play_hud(spread:=false) -> void:
@@ -1299,7 +1310,23 @@ func play_hud(spread:=false) -> void:
 	return_icon.atlas = preload("res://assets/ui/title-hanbando/return-village-v1.png")
 	return_icon.region = Rect2(149,164,930,950)
 	return_icon.filter_clip = true
-	picture(return_village_button,return_icon,Rect2(0,0,48,48))
+	return_village_icon = picture(return_village_button,return_icon,Rect2(0,0,48,48))
+	focus_han_icon = picture(return_village_button,preload("res://assets/ui/test-roster/han.png"),Rect2(0,0,48,48))
+	var portrait_shader := Shader.new()
+	portrait_shader.code = """
+shader_type canvas_item;
+void fragment() {
+	vec4 portrait = texture(TEXTURE, UV);
+	float radius = distance(UV, vec2(.5));
+	vec3 face = mix(vec3(.24,.16,.085), portrait.rgb, portrait.a);
+	vec3 ink = mix(face, vec3(.86,.65,.36), smoothstep(.441,.466,radius));
+	COLOR = vec4(ink,1.0-smoothstep(.479,.5,radius));
+}
+"""
+	var portrait_material := ShaderMaterial.new()
+	portrait_material.shader = portrait_shader
+	focus_han_icon.material = portrait_material
+	focus_han_icon.hide()
 	return_village_button.z_index=36
 	return_village_button.hide()
 	debug_shortcut=button(stage,"",toggle_performance_debug,false,"","debug_click")
@@ -1449,6 +1476,7 @@ func switch_map_scene()->void:
 	map_toggle.hint_text=""
 	if world_map_open:
 		world.player.direction=Vector2.ZERO
+		return_village_button.hide()
 		cancel_build_preview()
 		context_panel.hide();task_bar.hide()
 	chrome.queue_redraw()
