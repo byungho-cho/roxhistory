@@ -50,22 +50,14 @@ const VALLEY_PANORAMAS := [VALLEY_TERRAIN, preload("res://assets/ui/hero-level-u
 const VALLEY_LAYOUT := [[552, 792, 728], [553, 748, 535], [550, 645, 507], [525, 735, 615], [553, 783, 679]]
 const VALLEY_CROWNS := [Vector2(539, 91), Vector2(562, 214), Vector2(554, 139), Vector2(529, 117), Vector2(500, 103)]
 const MOTIONS := [
-	{
-		"idle": preload("res://assets/ui/hero-level-up/han-idle.ogv"),
-		"action": preload("res://assets/ui/hero-level-up/han-action.ogv"),
-		"poster": preload("res://assets/ui/hero-level-up/han-action-start.webp"),
-	},
+	{}, # Dedicated approved motion layer.
 	{
 		"idle": preload("res://assets/ui/hero-level-up/uram-idle.ogv"),
 		"action": preload("res://assets/ui/hero-level-up/uram-tap.ogv"),
 		"fold_full_action": preload("res://assets/ui/hero-level-up/uram-full-fold-action.ogv"),
 		"poster": preload("res://assets/ui/hero-level-up/uram-action-start.webp"),
 	},
-	{
-		"idle": preload("res://assets/ui/hero-level-up/saebom-idle.ogv"),
-		"action": preload("res://assets/ui/hero-level-up/saebom-action.ogv"),
-		"poster": preload("res://assets/ui/hero-level-up/saebom-action-start.webp"),
-	},
+	{}, # Dedicated approved motion layer.
 	{
 		"idle": preload("res://assets/ui/hero-level-up/gahui-idle.ogv"),
 		"action": preload("res://assets/ui/hero-level-up/gahui-action.ogv"),
@@ -391,12 +383,12 @@ func make_scene() -> void:
 		make_hero_motion()
 
 func make_hero_motion() -> void:
-	if selected == 0 and swipe_follow_hero:
+	if selected == 0:
 		han_motion = HanLevelUpMotion.new()
 		han_motion.can_animate = func(): return app.application_active and not app.modal and is_visible_in_tree()
 		active_foreground.add_child(han_motion)
 		return
-	if selected == 2 and swipe_follow_hero:
+	if selected == 2:
 		saebom_motion = SaebomLevelUpMotion.new()
 		saebom_motion.can_animate = func(): return app.application_active and not app.modal and is_visible_in_tree()
 		active_foreground.add_child(saebom_motion)
