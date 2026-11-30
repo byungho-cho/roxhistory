@@ -25,6 +25,7 @@ const CastHud=preload("res://scripts/hunt_production_hunt_presentation.gd")
 const CastArt=preload("res://scripts/hunt_production_prey_effects.gd")
 const HEROES := ["hangyeol","uram","saebom"]
 var neutral_actor_frame := 1.0
+var campaign_walk_speed := Hunt.FIRST_HUNT_WALK_SPEED
 const RES060Parry := preload("res://scripts/res060/uram_parry.gd")
 const UramArt := preload("res://scripts/uram_combat_presentation.gd")
 const RES060Shield := preload("res://scripts/res060/uram_shield_effects.gd")
@@ -364,6 +365,9 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		_play(u,"idle")
 	_calibrate_han()
 	if not story_encounter.is_empty():
+		for i in range(3, units.size()):
+			var unit := units[i]
+			unit.feet = _campaign_entry_clear(unit.feet, false)
 		units[0].actor.preview.pivot.rotation.y=float(units[0].team_heading)
 	hud_parent=Control.new();hud_parent.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(hud_parent)
 	for i in 3:
@@ -517,7 +521,8 @@ const SAEBOM_MELEE_ENTER := 65.0
 
 func _remember_saebom_proximity(u:Dictionary,target:int)->void:
 	if not bool(u.get("saebom_melee_pending",false)) and target>=3 and target<units.size():
-		u.saebom_melee_pending=(u.feet as Vector2).distance_to(units[target].feet)<=SAEBOM_MELEE_ENTER
+		var enter := SAEBOM_MELEE_ENTER if story_encounter.is_empty() else _campaign_standoff() + (SAEBOM_MELEE_ENTER - 59.0)
+		u.saebom_melee_pending=(u.feet as Vector2).distance_to(units[target].feet)<=enter
 
 func _sample_saebom_mode(u:Dictionary,target:int)->void:
 	if bool(u.get("bom_close",false)) or u.move=="death":return
@@ -611,7 +616,7 @@ func _taunt_target_for_uram()->int:
 		var aim:Vector2=units[aiming].feet
 		if not ground.is_equal_approx(aim):forward=ground.direction_to(aim)
 	var selected:=-1
-	var distance:=URAM_TAUNT_RANGE+0.0001
+	var distance := _enemy_reach(URAM_TAUNT_RANGE) + .0001
 	for j in range(3,units.size()):
 		var enemy:=units[j]
 		if int(enemy.hp)<=0:continue
@@ -648,7 +653,7 @@ func _resolve_uram_taunt()->void:
 	var enemy:=units[target]
 	enemy.uram_taunted_until=elapsed+URAM_TAUNT_SECONDS
 	uram.uram_taunt_guard_until=elapsed+URAM_TAUNT_SECONDS
-	_play(enemy,"walk")
+	_play(enemy, "walk" if (enemy.feet as Vector2).distance_to(ground) > _gap(target) + 2.0 else "idle")
 	enemy.victim=1
 	enemy.next=maxf(float(enemy.next),elapsed+.18)
 	hits.append({"from":1,"target":target,"type":"taunt","result":"redirected","hp":enemy.hp})
@@ -668,13 +673,18 @@ func _target(i:int)->int:
 		return 3
 	# Allied targeting keeps its original opening lane and nearest fallback.
 	var initial:=[3,4,5]
-	if initial[i] < units.size() and units[initial[i]].hp > 0: return initial[i]
+	var assigned: int = initial[i]
+	var assigned_alive: bool = assigned < units.size() and units[assigned].hp > 0
+	if assigned_alive and (story_encounter.is_empty() or (units[i].feet as Vector2).distance_to(units[assigned].feet) <= _gap(i) + 8.0):
+		return assigned
 	var best:=-1
 	var nearest:=INF
 	for j in range(3,units.size()):
 		if units[j].hp<=0:continue
 		var d:float=units[i].feet.distance_squared_to(units[j].feet)
 		if d<nearest:nearest=d;best=j
+	if assigned_alive and nearest > pow(_gap(i) + 8.0, 2.0):
+		return assigned
 	return best
 
 func _begin(i:int,key:String,target:int)->void:
@@ -741,8 +751,19 @@ func _begin(i:int,key:String,target:int)->void:
 		if key in ["skill","chain"]:u.basic_rope_empty=false
 	u.next=elapsed+FrontlineActions.recurring_attack_period(dur)
 
-func _gap(i:int)->float:
-	return (59.0 if bool(units[2].get("bom_close",false)) else 124.0) if i==2 else 59.0 if i==0 else 49.0
+func _campaign_standoff() -> float:
+	return Hunt.campaign_standoff(neutral_actor_frame)
+
+func _enemy_reach(previous_range: float) -> float:
+	return previous_range if story_encounter.is_empty() else _campaign_standoff() + previous_range - 49.0
+
+func _saebom_ranged_gap() -> float:
+	return 124.0 if story_encounter.is_empty() else _campaign_standoff() + (124.0 - 59.0)
+
+func _gap(i: int) -> float:
+	if i == 2 and not bool(units[2].get("bom_close", false)):
+		return _saebom_ranged_gap()
+	return _campaign_standoff() if not story_encounter.is_empty() else 59.0 if i in [0, 2] else 49.0
 
 const AGGRO_ROLE_RADIUS := 98.0 # Twice the existing 49 px enemy basic standoff.
 const AGGRO_MIN_DISTANCE := .01
@@ -750,7 +771,7 @@ const AGGRO_ROLE_WEIGHTS := {"uram":1.2,"hangyeol":1.1,"saebom":1.0}
 const AGGRO_SLOT_GAP := 48.0
 
 func _within_uram_aggro(i:int)->bool:
-	return units[1].hp>0 and (units[i].feet as Vector2).distance_to(units[1].feet)<=AGGRO_ROLE_RADIUS
+	return units[1].hp>0 and (units[i].feet as Vector2).distance_to(units[1].feet)<=_enemy_reach(AGGRO_ROLE_RADIUS)
 
 func _local_enemy_target(i:int)->int:
 	var feet:Vector2=units[i].feet
@@ -760,7 +781,7 @@ func _local_enemy_target(i:int)->int:
 		var candidate:=units[ally]
 		if candidate.hp<=0:continue
 		var distance:=feet.distance_to(candidate.feet)
-		var weight:=float(AGGRO_ROLE_WEIGHTS.get(candidate.id,1.)) if distance<=AGGRO_ROLE_RADIUS else 1.
+		var weight:=float(AGGRO_ROLE_WEIGHTS.get(candidate.id,1.)) if distance<=_enemy_reach(AGGRO_ROLE_RADIUS) else 1.
 		var score:=weight/maxf(AGGRO_MIN_DISTANCE,distance)
 		if score>highest:
 			best=ally
@@ -773,7 +794,8 @@ func _enemy_slot(i:int,target:int)->Vector2:
 	# Hold three fixed lanes on the enemy-facing side. The upper and lower
 	# spawn lanes approach each flank without crossing the middle route.
 	var angle:float=[.96,0.,-.96][i-3]
-	return (units[target].feet as Vector2)+Vector2.RIGHT.rotated(angle)*AGGRO_SLOT_GAP
+	var gap := AGGRO_SLOT_GAP if story_encounter.is_empty() else _campaign_standoff()
+	return (units[target].feet as Vector2)+Vector2.RIGHT.rotated(angle)*gap
 
 func _enemy_slot_ready(i:int,target:int)->bool:
 	var feet:Vector2=units[i].feet
@@ -783,8 +805,11 @@ func _approach_enemy_slot(i:int,target:int,dt:float)->void:
 	var u:=units[i]
 	var feet:Vector2=u.feet
 	var delta:=_enemy_slot(i,target)-feet
-	var step:=minf(104.*dt,delta.length())
 	var forward:=delta.normalized()
+	if not story_encounter.is_empty():
+		_campaign_step(i, forward, minf(campaign_walk_speed * dt, delta.length()))
+		return
+	var step := minf(104.0 * dt, delta.length())
 	# Take the direct step if it fits; if blocked, skirt the blocker. Prefer
 	# the flank's outside so two deer do not both choose the middle gap.
 	var outside:=1. if i==3 else -1.
@@ -806,7 +831,12 @@ func _approach_enemy_slot(i:int,target:int,dt:float)->void:
 func _approach(i:int,target:Vector2,dt:float)->void:
 	var u:=units[i]
 	var delta:Vector2=target-u.feet
-	var intended:Vector2=u.feet+delta.normalized()*minf((98.0 if i<3 else 104.0)*dt,maxf(0.0,delta.length()-_gap(i)))
+	var speed := campaign_walk_speed if not story_encounter.is_empty() else 98.0 if i < 3 else 104.0
+	var step := minf(speed * dt, maxf(0.0, delta.length() - _gap(i)))
+	if not story_encounter.is_empty():
+		_campaign_step(i, delta.normalized(), step)
+		return
+	var intended: Vector2 = u.feet + delta.normalized() * step
 	# Do not let six ground anchors walk through one another.
 	for j in units.size():
 		if j==i or units[j].hp<=0:continue
@@ -814,6 +844,44 @@ func _approach(i:int,target:Vector2,dt:float)->void:
 		if diff.length_squared()<34.0*34.0 and diff.length_squared()>.0001:
 			intended=units[j].feet+diff.normalized()*34.0
 	u.feet=intended
+
+func _campaign_step(index: int, heading: Vector2, step: float) -> void:
+	if step <= 0.0:
+		return
+	var feet: Vector2 = units[index].feet
+	# An assigned lane may be behind a different opponent's exclusion circle.
+	# Try an angled step around either side, without moving either anchor inside it.
+	var side := 1.0 if index % 2 == 0 else -1.0
+	var opposed_gap := _campaign_standoff()
+	for angle in [0.0, .50 * side, -.50 * side, .95 * side, -.95 * side, 1.42 * side, -1.42 * side]:
+		var candidate := feet + heading.rotated(angle) * step
+		var clear := true
+		for other in units.size():
+			if other == index or units[other].hp <= 0:
+				continue
+			var anchor: Vector2 = units[other].feet
+			var gap := AGGRO_CLEARANCE if (index < 3) == (other < 3) else opposed_gap
+			if candidate.distance_to(anchor) < minf(gap, feet.distance_to(anchor)) - .00001:
+				clear = false
+				break
+		if clear:
+			units[index].feet = candidate
+			return
+
+func _campaign_entry_clear(spot: Vector2, ally: bool) -> Vector2:
+	var gap := _campaign_standoff()
+	var x := spot.x
+	var blocked := false
+	for i in units.size():
+		if (i < 3) == ally or units[i].hp <= 0:
+			continue
+		var opponent: Vector2 = units[i].feet
+		blocked = blocked or spot.distance_squared_to(opponent) < gap * gap
+		var dy := absf(spot.y - opponent.y)
+		if dy < gap:
+			var dx := sqrt(gap * gap - dy * dy)
+			x = minf(x, opponent.x - dx) if ally else maxf(x, opponent.x + dx)
+	return Vector2(x, spot.y) if blocked else spot
 
 func tick(delta:float,paused:bool,real_delta:float=-1.0)->void:
 	if paused:return
@@ -1086,7 +1154,7 @@ func _story_reform_uram_frontline()->void:
 		var old_landing_x:=maxf(165.,story_deer_shove_han.x-STORY_SHOVE_AIR_TRAVEL)
 		center.x=clampf(old_landing_x,160.,755.)
 	var tank:=center+Vector2(33.5+STORY_URAM_ENTRY_ADVANCE,-8.)
-	units[1].feet=tank
+	units[1].feet = _campaign_entry_clear(tank, true)
 	story_uram_opening_targets.clear()
 	for i in range(3,units.size()):
 		var deer:=units[i]
@@ -1169,7 +1237,8 @@ func _tick_story_uram_entrance(wall_delta:float)->bool:
 func dismiss_story_entry()->bool:
 	if not story_entry_active() or not story_outcome.is_empty():return false
 	var u:=units[story_join_slot]
-	u.feet=_story_assigned_join_spot(u.home) if story_allied_placement.size()==3 else _story_entry_spot()
+	var chosen: Vector2 = _story_assigned_join_spot(u.home) if story_allied_placement.size() == 3 else _story_entry_spot()
+	u.feet = _campaign_entry_clear(chosen, true)
 	story_entry_done=true
 	u.story_dormant=false
 	u.hp=u.max_hp
@@ -1204,7 +1273,7 @@ func _step(dt:float)->void:
 		var ours:Vector2=u.feet
 		var theirs:Vector2=units[target].feet
 		if u.move in ["attack","skill","chain","counter"]:
-			if i==2 and u.move=="skill" and float(u.get("bom_hop",0.))>0.:
+			if story_encounter.is_empty() and i==2 and u.move=="skill" and float(u.get("bom_hop",0.))>0.:
 				var hop:=float(u.bom_hop)*SaebomMelee.saebom_hop_envelope(float(u.age)/maxf(.01,float(u.actor.duration)))
 				var candidate:Vector2=u.bom_origin+u.bom_dir*hop
 				var open:=true
@@ -1244,12 +1313,10 @@ func _step(dt:float)->void:
 				arrival_pending=false
 		if arrival_pending:
 			# Ordinary campaign travel uses the same gait and pace as the existing walk lane.
-			var walking:=taunt_walk or not story_encounter.is_empty()
-			var gait:="walk" if walking else "run"
-			var travel_dt:=dt*.65 if walking else dt
+			var gait := "run" if story_encounter.is_empty() else "walk"
 			if u.move!=gait:_play(u,gait)
-			if formation_aggro:_approach_enemy_slot(i,target,travel_dt)
-			else:_approach(i,theirs,travel_dt)
+			if formation_aggro:_approach_enemy_slot(i,target,dt)
+			else:_approach(i,theirs,dt)
 		elif elapsed>=u.next:
 			var teaching := _story_teaching_first_charge()
 			var first_charge := teaching and i == 3
@@ -1370,7 +1437,7 @@ func _resolve(i:int)->void:
 			_begin(i,"counter",j)
 		return
 	if local_melee_polish and i==1 and u.move=="counter":
-		if u.feet.distance_to(units[j].feet)<=76.0:
+		if u.feet.distance_to(units[j].feet)<=_enemy_reach(76.0):
 			_start_uram_short_fan(j,_uram_shield_origin())
 			_finish_uram_ordinary_counter(j)
 		else:
@@ -1398,7 +1465,7 @@ func _resolve(i:int)->void:
 	var start:Vector2=u.feet-Vector2(0,30)
 	var finish:Vector2=units[j].feet-Vector2(0,25)
 	if i==2 and not (u.move=="attack" and bool(u.get("bom_shove",false))):
-		if start.distance_to(finish)>149.0:_miss(i,j,"projectile");return
+		if start.distance_to(finish) > _saebom_ranged_gap() + (149.0 - 124.0):_miss(i,j,"projectile");return
 		var campaign_throw := campaign_saebom != null
 		var basic_rope:bool=u.move=="attack" and not campaign_throw
 		var paired_presentation:=saebom_distance_drill=="far" or basic_rope or campaign_throw
@@ -1417,7 +1484,9 @@ func _resolve(i:int)->void:
 		# Original simulation uses start/destination; only the visible launch point changes.
 		missiles.append({"from":i,"target":j,"point":start,"destination":finish,"damage":damage,"kind":u.move,"trace":PackedVector2Array([release]),"origin":start,"paired_presentation":paired_presentation,"release":release,"rendered":release,"basic_rope":basic_rope,"launched_at":elapsed,"campaign_throw":campaign_throw})
 		return
-	var range_px:=80.0 if i==2 and u.move=="attack" and bool(u.get("bom_shove",false)) else _gap(i)+8.0+(14.0 if u.move!="attack" else 0.0)
+	var range_px := _gap(i) + 8.0 + (14.0 if u.move != "attack" else 0.0)
+	if i == 2 and u.move == "attack" and bool(u.get("bom_shove", false)):
+		range_px = 80.0 if story_encounter.is_empty() else _campaign_standoff() + (80.0 - 59.0)
 	var story_range_free: bool = not story_encounter.is_empty() and i in [0,1] and u.move == "skill"
 	if not story_range_free and u.feet.distance_to(units[j].feet)>range_px:_miss(i,j,u.move);return
 	if i==2 and _uses_close_basic_pose(u,j):
@@ -1520,7 +1589,7 @@ func _resolve_saebom_near(i:int,j:int,amount:int,beat:int)->void:
 	var u:=units[i]
 	var v:=units[j]
 	var final:=beat==Knife.contacts.size()-1
-	if v.hp<=0 or u.feet.distance_to(v.feet)>72.:
+	if v.hp <= 0 or u.feet.distance_to(v.feet) > (72.0 if story_encounter.is_empty() else _campaign_standoff() + (72.0 - 59.0)):
 		if final:_miss(i,j,"saebom_melee_2sp_4")
 		return
 	var edge:=Knife.shoulder(v,u.feet)+Vector2(0.,[-2.,3.,-1.,0.][beat])
@@ -1764,8 +1833,12 @@ func _pose_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
 	var steps := 4.0 * clampf(age / maxf(.01, windup - hold), 0.0, 1.0)
 	var retreat := (floorf(steps) + smoothstep(0.0, 1.0, fposmod(steps, 1.0))) / 4.0
 	retreat *= 1.0 - smoothstep(windup, windup + .14, age)
-	# Move the visible body and its effects. The existing resolver owns the lane and contact.
-	view.position -= toward.normalized() * minf(72.0, toward.length()) * retreat
+	# Only the authored boar impact advances the visible floor anchor. The
+	# resolver retains the baseline position through the charge and recovery.
+	var contact := windup + .14
+	var lunge := smoothstep(contact - .09, contact, age) * (1.0 - smoothstep(contact, contact + .16, age))
+	var reach := maxf(0.0, toward.length() - _campaign_standoff() * (85.0 / 160.0))
+	view.position += toward.normalized() * (reach * lunge - minf(72.0, toward.length()) * retreat)
 
 func _sample_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
 	var charge: BoarChargeView = u.charge_fx
@@ -1978,8 +2051,7 @@ func _draw_pose(dt:float)->void:
 		if i==0:aim.anchor_spear_root(actor)
 		if not story_encounter.is_empty() and u.hp>0:
 			var view: HybridCharacter = actor.preview
-			var visual := StoryFoot.visual_foot_center(view,i>=3)
-			u.ring.position = to_local(visual) if visual.is_finite() else view.position
+			u.ring.position = view.position
 		OrdinaryHitAccent.display(actor.preview.skeleton,elapsed,u.hp>0,bool(u.get("ordinary_resting_hit",false)) and u.move=="hit",elapsed-float(u.age))
 		if i == 2 and campaign_saebom != null:
 			_sync_campaign_saebom(u)

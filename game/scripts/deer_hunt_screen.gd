@@ -1948,7 +1948,10 @@ func start_combat() -> void:
 		if _uses_forest_duel_spacing():
 			var deployment_to_prey := first_hunt_prey_ground - first_hunt_han_ground
 			first_hunt_duel_direction = deployment_to_prey.normalized() if not deployment_to_prey.is_zero_approx() else FOREST_DUEL_LANE.normalized()
-			first_hunt_attack_ground = first_hunt_prey_ground.move_toward(first_hunt_han_ground, _forest_duel_gap())
+			var gap := _forest_duel_gap()
+			first_hunt_attack_ground = first_hunt_prey_ground.move_toward(first_hunt_han_ground, gap) if rules.first_hunt else first_hunt_prey_ground - first_hunt_duel_direction * gap
+			if not rules.first_hunt and deployment_to_prey.length() < gap:
+				first_hunt_han_ground = first_hunt_attack_ground
 	battle_music_started = true
 	app.sync_audio()
 	if pc_hunt_frame_locked:
@@ -2615,9 +2618,13 @@ func _first_hunt_has_melee_range() -> bool:
 	return first_hunt_han_ground.is_equal_approx(first_hunt_attack_ground)
 
 
+static func campaign_standoff(frame_zoom: float) -> float:
+	return DuelWorld.FOREST_STANDOFF_PX / (DuelWorld.FOREST_REVIEW_SCALE * frame_zoom)
+
+
 func _forest_duel_gap() -> float:
 	var frame_zoom := PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0
-	return DuelWorld.FOREST_STANDOFF_PX / (DuelWorld.FOREST_REVIEW_SCALE * frame_zoom)
+	return campaign_standoff(frame_zoom if rules.first_hunt else frame_zoom * PREP_VIEW_ZOOM)
 
 
 func _forest_duel_attack_travel() -> float:
@@ -3070,6 +3077,8 @@ func _start_chapter_story_preview() -> void:
 	battle.pc_prepared_actor_scales = pc_prepared_actor_scales
 	battle.pc_prepared_body_heights = pc_prepared_body_heights
 	battle.neutral_actor_frame = _resting_battlefield_zoom() if pc_hunt_frame_locked or stage_one_one else 1.0
+	var first_hunt_zoom := PREP_VIEW_ZOOM * (PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0)
+	battle.campaign_walk_speed = FIRST_HUNT_WALK_SPEED * first_hunt_zoom / battle.neutral_actor_frame
 	canvas.add_child(battle)
 	battle.setup(prey_art.draw_dust, _draw_story_gong, _draw_story_uram_hit,
 		_draw_story_uram_windup, _draw_story_authored_hit, prey_art.draw_charge,
