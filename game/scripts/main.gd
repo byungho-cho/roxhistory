@@ -1410,9 +1410,9 @@ void fragment() {
 		if caption == "도감":
 			visual.pedestal.texture = preload(RELIC_CODEX.ART+"village-button-base.png")
 			var badge := Panel.new()
+			badge.name = "CodexNewBadge"
 			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			badge.position = Vector2(action_width - 27,0)
-			badge.size = Vector2(31,15)
+			badge.visible = RELIC_CODEX.has_unread_entries(model.state)
 			var tag := StyleBoxFlat.new()
 			tag.bg_color = Color("942e20")
 			tag.border_color = Color("d97554")
@@ -1420,6 +1420,9 @@ void fragment() {
 			tag.set_corner_radius_all(5)
 			badge.add_theme_stylebox_override("panel",tag)
 			visual.add_child(badge)
+			badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			badge.offset_left = -31
+			badge.offset_bottom = 15
 			var text := label(badge,"NEW",9,Color("fff0cf"))
 			text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

@@ -155,6 +155,10 @@ func _relics() -> void:
 		_text(card,row[2],Rect2(26,382,280,42),22)
 	_text(canvas,"유물을 선택하면 쓰임새와 관련 자료를 볼 수 있어요.",Rect2(454,826,1145,45),22)
 
+static func has_unread_entries(state: Dictionary) -> bool:
+	var seen: Dictionary = state.get(HuntChapterOneCatalog.CODEX_READ_KEY, {})
+	return not seen.get(FEATURED_RELIC_ID, false) or not seen.get(CHAPTER_ONE_RECORD_ID, false)
+
 func _is_new(id: String) -> bool:
 	var seen: Dictionary = app.model.state.get(HuntChapterOneCatalog.CODEX_READ_KEY, {})
 	return not seen.get(id, false)

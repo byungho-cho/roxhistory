@@ -36,6 +36,9 @@ const ROSTER_X := 1342.0
 const GOLD_LOCK := preload("res://assets/ui/d0024/08-ui-padlock-gold.png")
 const FOLD_SHADER := preload("res://shaders/hero_landscape_feather.gdshader")
 const VALLEY_ART := ART + "valley/"
+const URAM_IDLE := preload("res://assets/ui/hero-level-up/valley/uram-levelup-idle.ogv")
+const URAM_ACTION := preload("res://assets/ui/hero-level-up/valley/uram-action.ogv")
+const URAM_POST_TOUCH_IDLE := preload("res://assets/ui/hero-level-up/valley/uram-levelup-post-touch-idle.ogv")
 const VALLEY_TERRAIN := preload("res://assets/ui/hero-level-up/valley/valley.jpg")
 const VALLEY_MIST := preload("res://assets/ui/hero-level-up/valley/mist.png")
 const HanLevelUpMotion := preload("res://scripts/han_level_up_motion.gd")
@@ -51,12 +54,7 @@ const VALLEY_LAYOUT := [[552, 792, 728], [553, 748, 535], [550, 645, 507], [525,
 const VALLEY_CROWNS := [Vector2(539, 91), Vector2(562, 214), Vector2(554, 139), Vector2(529, 117), Vector2(500, 103)]
 const MOTIONS := [
 	{}, # Dedicated approved motion layer.
-	{
-		"idle": preload("res://assets/ui/hero-level-up/uram-idle.ogv"),
-		"action": preload("res://assets/ui/hero-level-up/uram-tap.ogv"),
-		"fold_full_action": preload("res://assets/ui/hero-level-up/uram-full-fold-action.ogv"),
-		"poster": preload("res://assets/ui/hero-level-up/uram-action-start.webp"),
-	},
+	{}, # RES-062 uses the same packed-alpha placement as the valley action.
 	{}, # Dedicated approved motion layer.
 	{
 		"idle": preload("res://assets/ui/hero-level-up/gahui-idle.ogv"),
@@ -258,7 +256,7 @@ func fit() -> void:
 		background.size = viewport.size
 
 func fit_hero_motion(viewport: Rect2) -> void:
-	if swipe_follow_hero:
+	if swipe_follow_hero or selected == 1:
 		var a: Array = VALLEY_LAYOUT[selected]
 		var unit := viewport.size.y / MOTION_SIZE.y
 		var scale_to_stature := unit * 400.0 / float(a[2])
@@ -394,7 +392,7 @@ func make_hero_motion() -> void:
 		active_foreground.add_child(saebom_motion)
 		return
 	fold_material = ShaderMaterial.new()
-	fold_material.shader = VALLEY_PACKED_SHADER if swipe_follow_hero else FOLD_SHADER
+	fold_material.shader = VALLEY_PACKED_SHADER if swipe_follow_hero or selected == 1 else FOLD_SHADER
 	fold_motion = size.y > 0 and size.aspect() <= 1.5
 	hero_video = VideoStreamPlayer.new()
 	hero_video.name = "HeroLevelUpMotion"
@@ -408,7 +406,9 @@ func make_hero_motion() -> void:
 	hero_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hero_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	active_foreground.add_child(hero_frame)
-	if swipe_follow_hero:
+	if selected == 1:
+		play_uram_motion(false)
+	elif swipe_follow_hero:
 		show_valley_start()
 	else:
 		play_hero_motion(true)
@@ -435,6 +435,9 @@ func play_hero_motion(action: bool, mode_changed := false) -> void:
 		return
 	if not is_instance_valid(hero_video): return
 	var player := hero_video
+	if selected == 1:
+		play_uram_motion(action)
+		return
 	if swipe_follow_hero:
 		play_valley_action(action)
 		return
@@ -450,6 +453,25 @@ func play_hero_motion(action: bool, mode_changed := false) -> void:
 	var stream: VideoStream = clips.get("fold_full_action", clips.action) if action and fold_motion else (clips.action if action else clips.idle)
 	if player.stream != stream:
 		player.stream = stream
+	player.loop = not action
+	player.hide()
+	player.play()
+	show_hero_when_ready(player, motion_generation)
+
+func play_uram_motion(action: bool) -> void:
+	var player := hero_video
+	var stream := URAM_IDLE
+	if action:
+		stream = URAM_ACTION
+	elif player.stream == URAM_ACTION:
+		stream = URAM_POST_TOUCH_IDLE
+	motion_generation += 1
+	if action or player.stream == null:
+		show_valley_start()
+	else:
+		freeze_hero_frame()
+	player.stop()
+	player.stream = stream
 	player.loop = not action
 	player.hide()
 	player.play()
@@ -476,7 +498,8 @@ func play_valley_action(action: bool) -> void:
 
 func show_hero_when_ready(player: VideoStreamPlayer, generation: int) -> void:
 	while is_instance_valid(player) and player == hero_video and generation == motion_generation:
-		if player.stream_position >= 1.0 / 24.0 and player.get_video_texture().get_width() > 0:
+		var texture := player.get_video_texture()
+		if player.stream_position >= 1.0 / 24.0 and texture != null and texture.get_width() > 0:
 			player.show()
 			hero_frame.hide()
 			hero_frame.texture = null
