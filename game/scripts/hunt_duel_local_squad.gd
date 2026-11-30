@@ -60,6 +60,7 @@ const STORY_CUTIN_SECONDS := 1.42
 var story_join_slot := -1
 # Already-mapped native ground positions, in Han / Uram / Saebom order.
 var story_allied_placement := PackedVector2Array()
+var story_enemy_placement := PackedVector2Array()
 var story_team_forward := Vector2.ZERO
 var battlefield_angles := Hunt.BattlefieldCamera.DEFAULT_ANGLES
 var pc_prepared_actor_scales := PackedFloat32Array()
@@ -309,6 +310,8 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			home=Hunt.HUNTER_BATTLE_CENTER+(Hunt.ALLY_CELLS[HERO_SLOTS[i]]-Hunt.FORMATION_CENTER)*.62
 			if not story_encounter.is_empty() and story_allied_placement.size()==3:
 				home=story_allied_placement[i]
+		elif i - 3 < story_enemy_placement.size():
+			home = story_enemy_placement[i - 3]
 		else:
 			var enemy_seat: int = Hunt.ENEMY_FRONT_FILL[i-3] if not story_encounter.is_empty() else DEER_SLOTS[i-3]
 			home=Hunt.DEER_SLOT+Vector2(111,-9)+(Hunt.ENEMY_CELLS[enemy_seat]-Hunt.ENEMY_CELLS[4])*.86
@@ -392,7 +395,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		_play(u,"idle")
 	_calibrate_han()
 	if not story_encounter.is_empty():
-		for i in range(3, units.size()):
+		for i in range(3 + story_enemy_placement.size(), units.size()):
 			var unit := units[i]
 			unit.feet = _campaign_entry_clear(unit.feet, false)
 		units[0].actor.preview.pivot.rotation.y=float(units[0].team_heading)

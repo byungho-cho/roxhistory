@@ -7,6 +7,8 @@ signal preparation_ready
 const BranchVS:=preload("res://scripts/hunt_branch_vs.gd")
 const ReadinessArt:=preload("res://scripts/hunt_readiness_art.gd")
 var branch_video:BranchVS
+var formation_vs: Control
+var formation_vs_ally: TextureRect
 var prep_tags:Array[Control]=[]
 var chapter_one_solo:=false
 var chapter_story_encounter: Dictionary = {}
@@ -204,6 +206,7 @@ const VS_SECONDS := BranchVS.AUTHORED_DURATION / VS_PLAYBACK_RATE
 const VS_APPROACH_SECONDS := .65
 const VS_APPROACH_POSE_SECONDS := .80
 const VS_RECENTER_SECONDS := .55
+const FORMATION_READY_SECONDS := 1.0
 const TRANSITION_SECONDS := 9.25 # Retained for the standalone legacy duel lab.
 const HUNT_AUDIO := preload("res://scripts/hunt_audio.gd")
 const HUNTER_BATTLE_CENTER := Vector2(521,279)
@@ -269,6 +272,7 @@ var ground: TextureRect
 var zoom := 1.0
 var pan := Vector2.ZERO
 var battle_entry_pan := Vector2.ZERO
+var battle_recenter_age := INF
 var pan_pointer := -2
 var pan_last := Vector2.ZERO
 var pan_start := Vector2.ZERO
@@ -550,7 +554,7 @@ void fragment() {
 
 func fit_layout() -> void:
 	_fit_hunt_chrome(ViewportLayout.content_rect(size))
-	if use_common_meadow:
+	if use_common_meadow and not (formation_vs != null and transition_elapsed >= 0.0):
 		update_camera(0.0)
 
 func _fit_hunt_chrome(safe_area:Rect2)->void:
@@ -716,6 +720,25 @@ func build_arrival() -> void:
 	arrival_duration = .97
 	var vs_layer := layer()
 	vs_layer.z_index = 4
+	if chapter_story_number > 0:
+		formation_vs = vs_layer
+		formation_vs.name = "HuntFormationVersus"
+		formation_vs.modulate.a = .8
+		formation_vs_ally = MATCH.picture(formation_vs, preparation_han_portrait.texture, Rect2(224,3,130,130))
+		formation_vs_ally.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var enemy_art := preparation_power.get_node("HuntEnemyReadinessPortrait") as TextureRect
+		var enemy := MATCH.picture(formation_vs, enemy_art.texture, Rect2(606,3,130,130))
+		enemy.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		MATCH.picture(formation_vs, preload(PREP_02E_DIR+"vs-stone.png"), Rect2(431,18,98,104))
+		formation_vs.hide()
+	else:
+		_build_legacy_battle_vs(vs_layer)
+	preparation.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	header.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	advance_arrival(0.0)
+
+
+func _build_legacy_battle_vs(vs_layer: Control) -> void:
 	match_vs = MATCH.versus(vs_layer,VS_CENTER,156)
 	match_vs.root.hide()
 	branch_video=BranchVS.new()
@@ -748,9 +771,6 @@ func build_arrival() -> void:
 	impact_atlas.filter_clip = true
 	match_impact = MATCH.picture(vs_layer,impact_atlas,Rect2(VS_CENTER-Vector2(93,93),Vector2(186,186)))
 	match_impact.hide()
-	preparation.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
-	header.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
-	advance_arrival(0.0)
 
 func advance_arrival(delta: float) -> void:
 	if arrival_finished: return
@@ -1512,7 +1532,7 @@ func handle_vs_skip(event: InputEvent) -> bool:
 	if vs_skip_presses.has(pointer):
 		var origin: Vector2 = vs_skip_presses[pointer]
 		vs_skip_presses.erase(pointer)
-		if active and not event.is_canceled() and origin.distance_to(event.position) <= 24.0:
+		if active and formation_vs == null and not event.is_canceled() and origin.distance_to(event.position) <= 24.0:
 			# Hide the cinematic without replaying cues for the skipped interval.
 			animate_battle_vs(VS_SECONDS, VS_SECONDS)
 			finish_battle_transition()
@@ -1955,8 +1975,6 @@ func start_combat() -> void:
 			first_hunt_duel_direction = deployment_to_prey.normalized() if not deployment_to_prey.is_zero_approx() else FOREST_DUEL_LANE.normalized()
 			var gap := _forest_duel_gap()
 			first_hunt_attack_ground = first_hunt_prey_ground.move_toward(first_hunt_han_ground, gap) if rules.first_hunt else first_hunt_prey_ground - first_hunt_duel_direction * gap
-			if not rules.first_hunt and deployment_to_prey.length() < gap:
-				first_hunt_han_ground = first_hunt_attack_ground
 	battle_music_started = true
 	app.sync_audio()
 	if pc_hunt_frame_locked:
@@ -1977,18 +1995,24 @@ func start_combat() -> void:
 	if _uses_forest_duel_spacing() and prep_han_view != null:
 		hunters[0].display.material = null
 		deer.display.material = null
+	transition_elapsed = 0.0
+	preparation.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	preparation.hide()
+	prep_sound_button.hide()
+	if formation_vs != null:
+		header_left.hide()
+		header_right.hide()
+		formation_vs_ally.texture = preparation_han_portrait.texture
+		formation_vs.show()
+		if app.settings.get_value("app","sound",true): hunt_audio.cue("S11",2)
+		return
 	_end_prep_equipment()
 	_finish_prep_camera()
-	transition_elapsed = 0.0
 	_sync_chapter_preparation_foes()
 	vs_ally.texture=_vs_hunter_portrait(selected_hunter)
 	vs_ally.material=ReadinessArt.vs_portrait_material(vs_ally.texture,true)
 	branch_video.play()
 	animate_battle_vs(-1.0, 0.0)
-	preparation.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
-	# The VS plate is a one-way cover; never return to formation during its exit.
-	preparation.hide()
-	prep_sound_button.hide()
 	placement_grid.hide()
 	combat.hide()
 	update_toggles()
@@ -1996,6 +2020,10 @@ func start_combat() -> void:
 func advance_transition(delta: float) -> void:
 	var before := transition_elapsed
 	transition_elapsed += delta
+	if formation_vs != null:
+		if transition_elapsed >= FORMATION_READY_SECONDS:
+			finish_battle_transition()
+		return
 	if stage_one_one:
 		pan = battle_entry_pan.lerp(Vector2.ZERO, smoothstep(0.0, VS_RECENTER_SECONDS, transition_elapsed))
 	animate_battle_vs(before,transition_elapsed)
@@ -2009,8 +2037,18 @@ func finish_battle_transition() -> void:
 	if transition_elapsed < 0.0 or running:
 		return
 	if stage_one_one:
-		# A skipped VS reaches the same centered frame as a completed one.
 		pan = Vector2.ZERO
+		if formation_vs != null: battle_recenter_age = 0.0
+	if formation_vs != null:
+		formation_vs.hide()
+		placement_grid.hide()
+		_end_prep_equipment()
+		_finish_prep_camera()
+		_sync_chapter_preparation_foes()
+		header_left.show()
+		header_right.show()
+	else:
+		branch_video.stop()
 	var solo := _uses_independent_first_hunt()
 	approach = 1.0
 	if solo:
@@ -2039,13 +2077,12 @@ func finish_battle_transition() -> void:
 				battlefield.add_child(first_hunt_crescents)
 				first_hunt_crescents.configure(_project_first_hunt_han, _resting_battlefield_zoom(), 8, first_hunt_blade.z_index)
 	transition_elapsed = -1.0
-	branch_video.stop()
 	combat.show()
 	combat.modulate.a = 1.0
 	combat_layout = true
 	running = true
 	if _uses_independent_first_hunt():
-		first_hunt_han_ready = manual_combat_clock+.65
+		first_hunt_han_ready = manual_combat_clock if formation_vs != null else manual_combat_clock+.65
 		first_hunt_deer_ready = INF
 		first_hunt_deer_age = INF
 		first_hunt_deer_hit_pending = false
@@ -3116,12 +3153,8 @@ func _start_chapter_story_preview() -> void:
 		battle.free()
 		push_error("Chapter One story roster was rejected")
 		return
-	var story_foot_placement := PackedVector2Array()
-	for i in assigned_cells.size():
-		var cell := assigned_cells[i]
-		var placement: Vector2 = prep_cell_center(cell, true) if stage_one_one and i == 0 else HUNTER_BATTLE_CENTER+(ALLY_CELLS[cell]-FORMATION_CENTER)*.62
-		story_foot_placement.append(placement)
-	battle.story_allied_placement = story_foot_placement
+	# Keep the visible foot anchors when switching to the combat canvas.
+	var preparation_to_canvas := canvas.get_global_transform().affine_inverse() * battlefield.get_global_transform()
 	battle.story_team_forward = battle_team_forward
 	battle.battlefield_angles = battlefield_angles
 	battle.story_allied_growth = rules.party_growth
@@ -3131,14 +3164,22 @@ func _start_chapter_story_preview() -> void:
 	var first_hunt_zoom := PREP_VIEW_ZOOM * (PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0)
 	battle.campaign_walk_speed = FIRST_HUNT_WALK_SPEED * first_hunt_zoom / battle.neutral_actor_frame
 	canvas.add_child(battle)
+	chapter_story_battle = battle
+	update_camera(0.0)
+	var preparation_to_battle: Transform2D = battle.get_transform().affine_inverse() * preparation_to_canvas
+	for i in assigned_cells.size():
+		var feet := hunters[i].position if i in prep_ally_indices else prep_cell_center(assigned_cells[i], true)
+		battle.story_allied_placement.append(preparation_to_battle * feet)
+	for foe in chapter_prep_foes:
+		battle.story_enemy_placement.append(preparation_to_battle * foe.position)
+	if battle.story_enemy_placement.is_empty():
+		battle.story_enemy_placement.append(preparation_to_battle * deer.position)
 	battle.setup(prey_art.draw_dust, _draw_story_gong, _draw_story_uram_hit,
 		_draw_story_uram_windup, _draw_story_authored_hit, prey_art.draw_charge,
 		prey_art.draw_impact, Callable(), Callable(), 1.15, _draw_story_saebom_hit,
 		_draw_story_saebom_trail, Callable(), Callable(), Callable(), true)
 	battle.setup_chapter_charge_fx(prey_art.ring_band)
 	battle.story_han_weapon_draw = _draw_story_han_weapon
-	chapter_story_battle = battle
-	update_camera(0.0)
 	battle.story_uram_entrance_impact.connect(func(): hunt_audio.cue("uram_parry",3))
 	battle.story_deer_shove_impact.connect(func(): hunt_audio.cue("S11",3))
 	battle.story_contact_audio.connect(hunt_audio.cue)
@@ -3389,6 +3430,9 @@ func _tick_hunt_frame(delta: float) -> void:
 		clear_formation_drag()
 		return
 	if result_shown: return
+	if battle_recenter_age < VS_RECENTER_SECONDS:
+		battle_recenter_age = minf(battle_recenter_age + delta, VS_RECENTER_SECONDS)
+		if is_instance_valid(chapter_story_battle): update_camera(delta)
 	if first_hunt_end_age>=0.0:
 		_tick_first_hunt_drop(delta)
 		return
@@ -3410,6 +3454,9 @@ func _tick_hunt_frame(delta: float) -> void:
 
 
 func _advance_hunt_frame(delta: float) -> void:
+	if formation_vs != null and transition_elapsed >= 0.0:
+		advance_transition(delta)
+		return
 	if running and is_instance_valid(chapter_story_battle):
 		var had_cinema: bool = chapter_story_battle.han_cinema_active()
 		if chapter_story_battle.story_outcome.is_empty() or had_cinema:
@@ -3924,7 +3971,8 @@ func update_camera(delta: float) -> void:
 	var neutral_focus := camera_center if keep_preparation_frame or pc_hunt_frame_locked else camera_center.lerp(Vector2(495,305),approach)
 	var center_weight := 0.0
 	if keep_preparation_frame:
-		center_weight = 1.0 if running or combat_layout else smoothstep(0.0, VS_RECENTER_SECONDS, transition_elapsed)
+		var recenter_time := battle_recenter_age if running or combat_layout else transition_elapsed
+		center_weight = smoothstep(0.0, VS_RECENTER_SECONDS, recenter_time)
 	var focus := neutral_focus.lerp(_first_stage_formation_center(), center_weight) if center_weight > 0.0 else neutral_focus
 	var cinema_zoom := 1.0
 	if solo_han_cinema != null and solo_han_cinema.active():
@@ -3947,7 +3995,8 @@ func update_camera(delta: float) -> void:
 	if use_common_meadow:
 		meadow_art = _meadow_art_rect(battlefield.scale.x / resting_zoom)
 		pan = _clamp_meadow_pan(pan, meadow_art)
-	battlefield.position = battlefield.position.lerp(anchor-focus*battlefield.scale+pan,weight)
+	var entry_offset := battle_entry_pan * (1.0 - center_weight) if keep_preparation_frame and running else Vector2.ZERO
+	battlefield.position = battlefield.position.lerp(anchor-focus*battlefield.scale+pan+entry_offset,weight)
 	if is_instance_valid(chapter_story_battle):
 		if pc_hunt_frame_locked or stage_one_one:
 			chapter_story_battle.scale = battlefield.scale
@@ -4464,7 +4513,7 @@ func _pose_adult_boar(adult:NativeBoar, charge:bool) -> void:
 		adult.sample_native_phase("idle",fposmod(deer.clock,float(adult_markers.idle)))
 
 func draw_stage() -> void:
-	if arrival_finished and transition_elapsed<0 and not combat_layout:
+	if arrival_finished and not combat_layout and (transition_elapsed < 0.0 or formation_vs != null):
 		var cell := drag_cell if dragging and drag_cell>=0 else assigned_cells[selected_hunter]
 		var center := prep_cell_center(cell, true)
 		var corners := _prep_cell_polygon(center)
