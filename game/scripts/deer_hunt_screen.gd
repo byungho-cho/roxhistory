@@ -208,7 +208,7 @@ const VS_APPROACH_SECONDS := .65
 const VS_APPROACH_POSE_SECONDS := .80
 const VS_RECENTER_SECONDS := .55
 const FORMATION_VS_SECONDS := 2.65
-const FORMATION_START_PAUSE := .35
+const FORMATION_START_PAUSE := 1.0
 const FORMATION_VS_OPACITY := .8
 const FORMATION_VS_SCALE := 1.32
 const FORMATION_VS_PORTRAIT_OFFSET := 245.0
@@ -2076,7 +2076,7 @@ func advance_transition(delta: float) -> void:
 
 func _end_formation_vs() -> void:
 	# A tap skips the title but still gives the formation its brief hold.
-	transition_elapsed = maxf(transition_elapsed, FORMATION_VS_SECONDS)
+	transition_elapsed = FORMATION_VS_SECONDS
 	formation_vs.hide()
 	branch_video.stop()
 
