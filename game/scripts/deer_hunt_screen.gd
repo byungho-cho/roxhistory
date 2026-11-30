@@ -211,6 +211,8 @@ const FORMATION_READY_SECONDS := 1.0
 const FORMATION_VS_OPACITY := .8
 const FORMATION_VS_FIRE_END := 2.65
 const FORMATION_VS_SCALE := 1.32
+const FORMATION_VS_PORTRAIT_OFFSET := 245.0
+const FORMATION_VS_PORTRAIT_RECT := Rect2(0,0,130,130)
 const TRANSITION_SECONDS := 9.25 # Retained for the standalone legacy duel lab.
 const HUNT_AUDIO := preload("res://scripts/hunt_audio.gd")
 const HUNTER_BATTLE_CENTER := Vector2(521,279)
@@ -738,10 +740,10 @@ func build_arrival() -> void:
 		branch_video.pivot_offset = Vector2(480,268)
 		branch_video.scale = Vector2.ONE * FORMATION_VS_SCALE
 		branch_video.warm_title_until(FORMATION_VS_FIRE_END)
-		formation_vs_ally = MATCH.picture(formation_vs, preparation_han_portrait.texture, Rect2(224,3,130,130))
+		formation_vs_ally = MATCH.picture(formation_vs, preparation_han_portrait.texture, FORMATION_VS_PORTRAIT_RECT)
 		formation_vs_ally.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		var enemy_art := preparation_power.get_node("HuntEnemyReadinessPortrait") as TextureRect
-		formation_vs_enemy = MATCH.picture(formation_vs, enemy_art.texture, Rect2(606,3,130,130))
+		formation_vs_enemy = MATCH.picture(formation_vs, enemy_art.texture, FORMATION_VS_PORTRAIT_RECT)
 		formation_vs_enemy.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		formation_vs.hide()
 	else:
@@ -817,8 +819,10 @@ func _animate_formation_vs(before: float, elapsed: float) -> void:
 	var previous_time := before * FORMATION_VS_FIRE_END / FORMATION_READY_SECONDS
 	var entry := BranchVS.authored_ease((time - .19) / .49)
 	formation_vs.modulate.a = FORMATION_VS_OPACITY * (1.0 - smoothstep(.90, FORMATION_READY_SECONDS, elapsed))
-	formation_vs_ally.position.x = 224.0 - (1.0 - entry) * 101.0
-	formation_vs_enemy.position.x = 606.0 + (1.0 - entry) * 101.0
+	var center := branch_video.position + branch_video.pivot_offset
+	var separation := FORMATION_VS_PORTRAIT_OFFSET + (1.0 - entry) * 101.0
+	formation_vs_ally.position = center - Vector2(separation, 0) - formation_vs_ally.size * .5
+	formation_vs_enemy.position = center + Vector2(separation, 0) - formation_vs_enemy.size * .5
 	formation_vs_ally.modulate.a = entry
 	formation_vs_enemy.modulate.a = entry
 	var shrink := smoothstep(.57, FORMATION_READY_SECONDS, elapsed)
