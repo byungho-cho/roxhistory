@@ -62,8 +62,12 @@ var intro_music: Array[AudioStreamPlayer] = []
 var intro_audio: IntroStems
 var intro_music_choice: DemoButton
 var intro_playback_failed := false
+var hunt_intro_pending := false
 var intro_sound: DemoButton
 var title_sound: DemoButton
+const RELIC_CODEX := preload("res://scripts/relic_codex.gd")
+const VILLAGE_ACTIONS := [["도감",""],["사냥","spear"],["채집","berries"],["영웅","hero"],["가방","bag"],["건설","hut"]]
+var relic_codex: RELIC_CODEX
 var return_village_button: DemoButton
 var return_village_icon: TextureRect
 var focus_han_icon: TextureRect
@@ -266,7 +270,7 @@ func relayout() -> void:
 	if screen in ["hunt","intro"]:
 		rebuilding = false
 		return
-	if screen in ["hunt_select","hero_level_up"]:
+	if screen in ["hunt_select","hero_level_up","relic_codex"]:
 		update_window_layout()
 		refresh_viewport_metrics()
 		if screen == "hero_level_up" and is_instance_valid(hero_level_up): hero_level_up.fit()
@@ -315,7 +319,7 @@ func refresh_viewport_metrics() -> void:
 		maxf(18.0, maxf(bounds.position.y, h - bounds.end.y)))
 
 func show_screen(next: String,spread_hud:=false) -> void:
-	if screen in ["hunt","hunt_select"] and next not in ["hunt","hunt_select"]:
+	if screen in ["hunt","hunt_select"] and next not in ["hunt","hunt_select"] and not (next == "intro" and hunt_intro_pending):
 		hunt_preloader.set_paths(PackedStringArray())
 	if is_instance_valid(world) and is_instance_valid(world.player):
 		world.player.settle_pan(false)
@@ -352,7 +356,7 @@ func show_screen(next: String,spread_hud:=false) -> void:
 		if next != "play": world.feedback.clear_transients()
 		world.visible = screen == "play"
 		world.set_process_mode(Node.PROCESS_MODE_INHERIT if screen == "play" else Node.PROCESS_MODE_DISABLED)
-	if screen not in ["play","region","title","hunt","hunt_select","intro","hero_level_up"]:
+	if screen not in ["play","region","title","hunt","hunt_select","intro","hero_level_up","relic_codex"]:
 		menu_background()
 	match screen:
 		"onboarding": onboarding()
@@ -366,10 +370,16 @@ func show_screen(next: String,spread_hud:=false) -> void:
 			hero_level_up.app = self
 			stage.add_child(hero_level_up)
 			hero_level_up.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		"relic_codex":
+			relic_codex = RELIC_CODEX.new()
+			relic_codex.app = self
+			stage.add_child(relic_codex)
+			relic_codex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		"hunt_select":
 			var selection := HUNT_SELECTION.new()
 			selection.name="HuntStageSelection"
 			selection.app = self
+			selection.skip_entrance = previous == "hunt"
 			stage.add_child(selection)
 			selection.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		"hunt":
@@ -845,8 +855,8 @@ func start_or_continue(with_click := false)->void:
 			control.create_tween().tween_property(control,"self_modulate:a",0.0,.24)
 
 func prepare_intro() -> void:
-	if ResourceLoader.exists(INTRO_VIDEO_PATH, "VideoStream"):
-		intro_stream = load(INTRO_VIDEO_PATH) as VideoStream
+	var path := HUNT_CHAPTER_ONE.INTRO_VIDEO_PATH if hunt_intro_pending else INTRO_VIDEO_PATH
+	intro_stream = load(path) as VideoStream if ResourceLoader.exists(path, "VideoStream") else null
 	intro_preparing = true
 	show_screen("intro")
 
@@ -929,24 +939,27 @@ func intro_screen() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# A real GUI hit target behind the existing controls handles touch/mouse
-	# once on release. The transition cover then captures subsequent input.
-	var background_skip:=DemoButton.new()
-	background_skip.name="IntroBackgroundSkip"
-	background_skip.focus_mode=Control.FOCUS_NONE
-	background_skip.set_process(false)
-	for state in ["normal","hover","pressed","focus"]:
-		background_skip.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	stage.add_child(background_skip)
-	background_skip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	background_skip.pressed.connect(func():
-		if not application_active or screen!="intro" or intro_leaving:return
-		background_skip.disabled=true
-		finish_intro())
+	if not hunt_intro_pending:
+		# A real GUI hit target behind the existing controls handles touch/mouse
+		# once on release. The transition cover then captures subsequent input.
+		var background_skip:=DemoButton.new()
+		background_skip.name="IntroBackgroundSkip"
+		background_skip.focus_mode=Control.FOCUS_NONE
+		background_skip.set_process(false)
+		for state in ["normal","hover","pressed","focus"]:
+			background_skip.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		stage.add_child(background_skip)
+		background_skip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		background_skip.pressed.connect(func():
+			if not application_active or screen!="intro" or intro_leaving:return
+			background_skip.disabled=true
+			finish_intro())
 	intro_player = VideoStreamPlayer.new()
 	intro_player.stream = intro_stream
 	intro_player.expand = true
-	intro_player.loop = true
+	intro_player.loop = not hunt_intro_pending
+	if hunt_intro_pending:
+		intro_player.finished.connect(finish_intro, CONNECT_ONE_SHOT)
 	intro_playback_failed = false
 	intro_player.bus = &"SFX"
 	intro_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -964,19 +977,20 @@ func intro_screen() -> void:
 	for state in ["normal","hover","pressed","focus"]:
 		intro_sound.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	update_title_sound()
-	intro_audio=IntroStems.new();intro_audio.name="IntroStemTimeline";stage.add_child(intro_audio)
-	intro_audio.configure(load(INTRO_BGM_PATHS[intro_track_index()]),load(INTRO_SFX_PATH))
-	# The approved intro already includes its mix envelope. Cancel only the
-	# global scene-music reduction; user BGM level/mute still applies on its bus.
-	intro_audio.players[0].volume_db=linear_to_db(1.0/(SoundSettings.BGM_REFERENCE_GAIN*SoundSettings.BGM_MIX))
-	intro_music.assign(intro_audio.players)
-	intro_music_choice=button(stage,"음원 %d"%(intro_track_index()+1),cycle_intro_music)
-	style_start_prompt(intro_music_choice)
-	intro_music_choice.name="IntroMusicChoice"
-	intro_music_choice.anchor_left=1.0;intro_music_choice.anchor_right=1.0
-	intro_music_choice.offset_left=-130;intro_music_choice.offset_right=-22
-	intro_music_choice.alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	var skip := button(stage,"화면을 터치하여 시작",finish_intro)
+	if not hunt_intro_pending:
+		intro_audio=IntroStems.new();intro_audio.name="IntroStemTimeline";stage.add_child(intro_audio)
+		intro_audio.configure(load(INTRO_BGM_PATHS[intro_track_index()]),load(INTRO_SFX_PATH))
+		# The approved intro already includes its mix envelope. Cancel only the
+		# global scene-music reduction; user BGM level/mute still applies on its bus.
+		intro_audio.players[0].volume_db=linear_to_db(1.0/(SoundSettings.BGM_REFERENCE_GAIN*SoundSettings.BGM_MIX))
+		intro_music.assign(intro_audio.players)
+		intro_music_choice=button(stage,"음원 %d"%(intro_track_index()+1),cycle_intro_music)
+		style_start_prompt(intro_music_choice)
+		intro_music_choice.name="IntroMusicChoice"
+		intro_music_choice.anchor_left=1.0;intro_music_choice.anchor_right=1.0
+		intro_music_choice.offset_left=-130;intro_music_choice.offset_right=-22
+		intro_music_choice.alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var skip := button(stage,"스킵" if hunt_intro_pending else "화면을 터치하여 시작",finish_intro)
 	style_start_prompt(skip)
 	skip.name = "SkipIntro"
 	skip.offset_left = -116
@@ -992,7 +1006,8 @@ func intro_screen() -> void:
 	else:
 		intro_playback_failed = true
 		intro_preparing = false
-		reveal_intro_destination()
+		if hunt_intro_pending: finish_intro()
+		else: reveal_intro_destination()
 
 func intro_first_frame_ready() -> void:
 	if screen!="intro" or not intro_preparing:return
@@ -1024,6 +1039,15 @@ func leave_intro_under_cover(return_to_title := false) -> void:
 	intro_player = null
 	intro_music.clear()
 	intro_stream = null
+	if hunt_intro_pending:
+		hunt_intro_pending = false
+		if not intro_playback_failed:
+			var next := model.state.duplicate(true)
+			next[HUNT_CHAPTER_ONE.INTRO_SEEN_KEY] = true
+			model.commit(next)
+		show_screen("hunt")
+		reveal_intro_destination()
+		return
 	if return_to_title:
 		show_screen("title")
 		reveal_intro_destination()
@@ -1292,7 +1316,7 @@ func play_hud(spread:=false) -> void:
 	objective=quest_hud.title
 	joystick=DemoJoystick.new();stage.add_child(joystick);joystick.position=Vector2(safe.x,h-safe.y-140);joystick.hide();joystick.set_process_input(false)
 	var action_width:=64.0 if w/h>2.2 else 60.0
-	var menu_width:=action_width*5+8*4+48
+	var menu_width: float = (action_width + 8) * VILLAGE_ACTIONS.size() + 56.0
 	menu_backdrop=Panel.new();menu_backdrop.name="MenuBackdrop";menu_backdrop.z_index=30;menu_backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE;stage.add_child(menu_backdrop)
 	var capsule:=StyleBoxFlat.new();capsule.bg_color=Color(.33,.25,.12,.83);capsule.border_color=Color(.83,.68,.38,.9);capsule.set_border_width_all(2);capsule.set_corner_radius_all(30);capsule.shadow_color=Color(0,0,0,.2);capsule.shadow_size=3;menu_backdrop.add_theme_stylebox_override("panel",capsule)
 	action_row=Control.new();action_row.name="Actions";action_row.z_index=31;action_row.mouse_filter=Control.MOUSE_FILTER_IGNORE;stage.add_child(action_row)
@@ -1338,9 +1362,9 @@ void fragment() {
 	add_parry_lab_entry(debug_shortcut.position-Vector2(0,57))
 	debug_shortcut_icon=picture(debug_shortcut,preload("res://assets/ui/v0158/debug-bug.svg"),Rect2(9,9,30,30))
 	update_debug_shortcut()
-	for data in [["사냥","spear"],["채집","berries"],["영웅","hero"],["가방","bag"],["건설","hut"]]:
+	for data in VILLAGE_ACTIONS:
 		var caption:String=data[0]
-		var callback:Callable=open_hunt if caption=="사냥" else gather_from_menu if caption=="채집" else construction_menu if caption=="건설" else inventory_summary if caption=="가방" else open_hero_level_up
+		var callback:Callable=open_relic_codex if caption=="도감" else open_hunt if caption=="사냥" else gather_from_menu if caption=="채집" else construction_menu if caption=="건설" else inventory_summary if caption=="가방" else open_hero_level_up
 		var b:=button(action_row,caption,callback,false,data[1],"");b.custom_minimum_size=Vector2(action_width,72)
 		b.set_meta("permanent_action",true)
 		b.set_meta("auxiliary_action",caption!="건설")
@@ -1350,7 +1374,28 @@ void fragment() {
 		if caption=="가방":b.name="InventoryButton"
 		var action_style:=StyleBoxFlat.new();action_style.bg_color=Color.TRANSPARENT;action_style.set_content_margin_all(2)
 		for state in ["normal","hover","pressed","disabled"]:b.add_theme_stylebox_override(state,action_style)
+		if caption == "도감":
+			b.name = "RelicCodexEntry"
+			b.icon = preload(RELIC_CODEX.ART+"book.png")
 		var visual:=ActionVisual.new(b,b.icon);visual.name="ActionVisual";b.icon=null;b.add_child(visual)
+		if caption == "도감":
+			visual.pedestal.texture = preload(RELIC_CODEX.ART+"village-button-base.png")
+			var badge := Panel.new()
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge.position = Vector2(action_width - 27,0)
+			badge.size = Vector2(31,15)
+			var tag := StyleBoxFlat.new()
+			tag.bg_color = Color("942e20")
+			tag.border_color = Color("d97554")
+			tag.set_border_width_all(1)
+			tag.set_corner_radius_all(5)
+			badge.add_theme_stylebox_override("panel",tag)
+			visual.add_child(badge)
+			var text := label(badge,"NEW",9,Color("fff0cf"))
+			text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		for color_name in ["font_color","font_hover_color","font_pressed_color","font_disabled_color","font_focus_color"]:b.add_theme_color_override(color_name,Color.TRANSPARENT)
 		if caption=="채집":
 			gather_button=b
@@ -1411,6 +1456,15 @@ void fragment() {
 	world_map_open=false
 	update_hud()
 	intro_probe_step("hud_total",hud_started)
+
+func open_relic_codex() -> void:
+	if screen != "play" or modal or world_map_open or map_transition_active or not application_active or village_entry_active(): return
+	if is_instance_valid(tutorial) and tutorial.active(): return
+	gestures.clear()
+	cancel_task()
+	world.player.direction = Vector2.ZERO
+	show_screen("relic_codex")
+
 
 func open_hero_level_up() -> void:
 	if screen != "play" or modal or world_map_open or map_transition_active or not application_active or village_entry_active(): return
@@ -1503,19 +1557,20 @@ func apply_menu_state(animated:bool=false)->void:
 	if menu_tween:menu_tween.kill()
 	var button_width:=64.0 if w/h>2.2 else 60.0
 	var stride:=button_width+8
-	var width:=stride*5+56
+	var action_count := VILLAGE_ACTIONS.size()
+	var width := stride * action_count + 56
 	action_row.size=Vector2(width,77);action_row.position.x=w-safe.x-width
 	menu_animating=animated
 	if animated:
 		menu_tween=create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		menu_tween.finished.connect(func():menu_animating=false)
-	for i in 5:
+	for i in action_count:
 		var child:Control=action_row.get_child(i)
 		var visual: Control = child.get_node("ActionVisual")
 		var auxiliary:bool=child.get_meta("auxiliary_action",false)
 		var construction_open:=is_instance_valid(build_side) and build_side.visible
 		var shown:=menu_expanded and (not auxiliary or not construction_open)
-		var target:=Vector2(stride*i if menu_expanded else stride*4,0)
+		var target := Vector2(stride * (i if menu_expanded else action_count - 1),0)
 		child.size=Vector2(button_width,77)
 		child.position=target
 		visual.pivot_offset=child.size*.5
@@ -1525,7 +1580,7 @@ func apply_menu_state(animated:bool=false)->void:
 			child.modulate.a=0.0
 			child.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			visual.scale=Vector2.ONE*.56
-			var delay := (4-i)*.041
+			var delay := (action_count - 1 - i) * .041
 			menu_tween.tween_property(child,"modulate:a",1.0,.11).set_delay(delay)
 			menu_tween.tween_property(child,"mouse_filter",Control.MOUSE_FILTER_STOP,0.0).set_delay(delay+.055)
 			menu_tween.tween_property(visual,"scale",Vector2.ONE*1.06,.10).set_delay(delay)
@@ -1542,7 +1597,7 @@ func apply_menu_state(animated:bool=false)->void:
 	menu_toggle.get_node("ToggleVisual").expanded=menu_expanded
 	menu_toggle.get_node("ToggleVisual").queue_redraw()
 	menu_toggle.hint_text="접기" if menu_expanded else "메뉴 펼치기"
-	menu_toggle.size=Vector2(56,56);menu_toggle.position=Vector2(stride*5,10)
+	menu_toggle.size=Vector2(56,56);menu_toggle.position=Vector2(stride * action_count,10)
 	menu_toggle.pivot_offset=menu_toggle.size*.5
 	menu_toggle.rotation=0.0
 	menu_toggle.visible=not (is_instance_valid(build_side) and build_side.visible)
@@ -1622,7 +1677,8 @@ func _process(delta: float) -> void:
 				intro_player.paused = true
 				intro_preparing = false
 				sync_intro_music()
-				reveal_intro_destination()
+				if hunt_intro_pending: finish_intro()
+				else: reveal_intro_destination()
 			elif intro_preparing:intro_loading.visible = intro_stall>=1.0
 		sync_intro_music()
 		return
@@ -2583,6 +2639,7 @@ func _reset_hunt_progress(on_reset: Callable) -> void:
 		next["hunt_ch1_recruited"] = recruited
 	next["hunt_cleared"] = 0
 	next[HUNT_CHAPTER_ONE.CLEARS_KEY] = {}
+	next[HUNT_CHAPTER_ONE.INTRO_SEEN_KEY] = false
 	if not model.commit(next):
 		show_error("사냥 진행을 초기화하지 못했습니다.")
 		return
@@ -2700,7 +2757,11 @@ func _prepare_hunt_stage(selected_stage: int) -> void:
 	hunt_stage = selected_stage
 	hunt_prey_id = _hunt_lead_species(selected_stage)
 	toast_time = 0.0
-	show_screen("hunt")
+	if origin_screen == "hunt_select" and chapter_one_story_number(selected_stage) == 1 and not model.state.get(HUNT_CHAPTER_ONE.INTRO_SEEN_KEY, true):
+		hunt_intro_pending = true
+		cover_intro(prepare_intro, true)
+	else:
+		show_screen("hunt")
 
 
 
@@ -2780,6 +2841,8 @@ func go_back() -> void:
 			back.call()
 		else:
 			close_modal()
+	elif screen == "relic_codex":
+		relic_codex.back_from_page()
 	elif screen in ["hunt_select","hero_level_up"]:
 		show_screen("play")
 	elif screen == "play" and is_instance_valid(build_side) and build_side.visible:

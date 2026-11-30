@@ -180,6 +180,7 @@ var voice := AudioStreamPlayer.new()
 var skip_hint: Label
 var skip_mouse := false
 var skip_touch := -1
+var skip_entrance := false
 var entry_finished := false
 var idle_elapsed := 0.0
 var idle_frames: Array[AtlasTexture] = []
@@ -231,9 +232,10 @@ func _ready() -> void:
 	skip_hint.add_theme_color_override("font_outline_color",Color("432e1c"))
 	skip_hint.add_theme_constant_override("outline_size",4)
 	static_motion=reduce_motion()
+	if static_motion or skip_entrance:
+		entry_finished = true
+		elapsed = ENTRY_END
 	if static_motion:
-		entry_finished=true
-		elapsed=ENTRY_END
 		set_process(false)
 	resized.connect(draw_page)
 	draw_page()
