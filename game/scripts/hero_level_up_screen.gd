@@ -39,6 +39,7 @@ const VALLEY_ART := ART + "valley/"
 const VALLEY_TERRAIN := preload("res://assets/ui/hero-level-up/valley/valley.jpg")
 const VALLEY_MIST := preload("res://assets/ui/hero-level-up/valley/mist.png")
 const HanLevelUpMotion := preload("res://scripts/han_level_up_motion.gd")
+const SaebomLevelUpMotion := preload("res://scripts/saebom_level_up_motion.gd")
 const VALLEY_PACKED_SHADER := preload("res://shaders/packed_alpha_cutin.gdshader")
 const VALLEY_SOURCE_SIZE := Vector2(1112, 834)
 const VALLEY_SPAN_RATIO := 366.0 / 960.0
@@ -118,6 +119,7 @@ var fold_material: ShaderMaterial
 var fold_motion := false
 var hero_video: VideoStreamPlayer
 var han_motion: HanLevelUpMotion
+var saebom_motion: SaebomLevelUpMotion
 var hero_frame: TextureRect
 var motion_generation := 0
 var outgoing_scene: Control
@@ -253,6 +255,8 @@ func fit() -> void:
 	fit_bag_button(viewport, safe / factor)
 	if is_instance_valid(han_motion):
 		han_motion.place_at(hero_footline(viewport), viewport.size.y / MOTION_SIZE.y)
+	elif is_instance_valid(saebom_motion):
+		saebom_motion.place_at(hero_footline(viewport), viewport.size.y / MOTION_SIZE.y)
 	elif is_instance_valid(hero_video):
 		fit_hero_motion(viewport)
 	fit_celebration()
@@ -392,6 +396,11 @@ func make_hero_motion() -> void:
 		han_motion.can_animate = func(): return app.application_active and not app.modal and is_visible_in_tree()
 		active_foreground.add_child(han_motion)
 		return
+	if selected == 2 and swipe_follow_hero:
+		saebom_motion = SaebomLevelUpMotion.new()
+		saebom_motion.can_animate = func(): return app.application_active and not app.modal and is_visible_in_tree()
+		active_foreground.add_child(saebom_motion)
+		return
 	fold_material = ShaderMaterial.new()
 	fold_material.shader = VALLEY_PACKED_SHADER if swipe_follow_hero else FOLD_SHADER
 	fold_motion = size.y > 0 and size.aspect() <= 1.5
@@ -419,7 +428,7 @@ func show_valley_start() -> void:
 	hero_video.hide()
 
 func activate_hero_motion() -> void:
-	if not is_instance_valid(han_motion) and not is_instance_valid(hero_video): return
+	if not is_instance_valid(han_motion) and not is_instance_valid(saebom_motion) and not is_instance_valid(hero_video): return
 	touch_voice.stop()
 	touch_voice.stream = TOUCH_VOICES[selected]
 	touch_voice.play()
@@ -428,6 +437,9 @@ func activate_hero_motion() -> void:
 func play_hero_motion(action: bool, mode_changed := false) -> void:
 	if is_instance_valid(han_motion):
 		if action: han_motion.play_swing()
+		return
+	if is_instance_valid(saebom_motion):
+		if action: saebom_motion.play_swing()
 		return
 	if not is_instance_valid(hero_video): return
 	var player := hero_video
@@ -502,6 +514,9 @@ func stop_hero_motion() -> void:
 	if is_instance_valid(han_motion):
 		han_motion.stop()
 		han_motion = null
+	if is_instance_valid(saebom_motion):
+		saebom_motion.stop()
+		saebom_motion = null
 	if is_instance_valid(hero_video):
 		hero_video.stop()
 		hero_video.stream = null
