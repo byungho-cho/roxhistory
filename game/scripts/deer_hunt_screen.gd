@@ -207,7 +207,7 @@ const VS_SECONDS := BranchVS.AUTHORED_DURATION / VS_PLAYBACK_RATE
 const VS_APPROACH_SECONDS := .65
 const VS_APPROACH_POSE_SECONDS := .80
 const VS_RECENTER_SECONDS := .55
-const FORMATION_READY_SECONDS := 1.0
+const FORMATION_VS_SECONDS := 1.65
 const FORMATION_START_PAUSE := .35
 const FORMATION_VS_OPACITY := .8
 const FORMATION_VS_FIRE_END := 2.65
@@ -816,17 +816,18 @@ func entry_ease(progress: float) -> float:
 func _animate_formation_vs(before: float, elapsed: float) -> void:
 	# Use the original ignition and burn. The long ash hold is omitted so the
 	# introduction leaves room for a clear look at the formation.
-	var time := elapsed * FORMATION_VS_FIRE_END / FORMATION_READY_SECONDS
-	var previous_time := before * FORMATION_VS_FIRE_END / FORMATION_READY_SECONDS
+	var progress := elapsed / FORMATION_VS_SECONDS
+	var time := progress * FORMATION_VS_FIRE_END
+	var previous_time := before / FORMATION_VS_SECONDS * FORMATION_VS_FIRE_END
 	var entry := BranchVS.authored_ease((time - .19) / .49)
-	formation_vs.modulate.a = FORMATION_VS_OPACITY * (1.0 - smoothstep(.90, FORMATION_READY_SECONDS, elapsed))
+	formation_vs.modulate.a = FORMATION_VS_OPACITY * (1.0 - smoothstep(.90, 1.0, progress))
 	var center := branch_video.position + branch_video.pivot_offset
 	var separation := FORMATION_VS_PORTRAIT_OFFSET + (1.0 - entry) * 101.0
 	formation_vs_ally.position = center - Vector2(separation, 0) - formation_vs_ally.size * .5
 	formation_vs_enemy.position = center + Vector2(separation, 0) - formation_vs_enemy.size * .5
 	formation_vs_ally.modulate.a = entry
 	formation_vs_enemy.modulate.a = entry
-	var shrink := smoothstep(.57, FORMATION_READY_SECONDS, elapsed)
+	var shrink := smoothstep(.57, 1.0, progress)
 	branch_video.scale = Vector2.ONE * lerpf(FORMATION_VS_SCALE, .06, shrink)
 	branch_video.present(time)
 	if previous_time < VS_CONTACT and time >= VS_CONTACT:
@@ -1568,10 +1569,12 @@ func handle_vs_skip(event: InputEvent) -> bool:
 	if vs_skip_presses.has(pointer):
 		var origin: Vector2 = vs_skip_presses[pointer]
 		vs_skip_presses.erase(pointer)
-		if active and formation_vs == null and not event.is_canceled() and origin.distance_to(event.position) <= 24.0:
-			# Hide the cinematic without replaying cues for the skipped interval.
-			animate_battle_vs(VS_SECONDS, VS_SECONDS)
-			finish_battle_transition()
+		if active and not event.is_canceled() and origin.distance_to(event.position) <= 24.0:
+			if formation_vs == null:
+				animate_battle_vs(VS_SECONDS, VS_SECONDS)
+				finish_battle_transition()
+			elif formation_vs.visible:
+				_end_formation_vs()
 		return true
 	# Consume a release crossing the prep/VS boundary, but never treat it as a new tap.
 	return active
@@ -2058,12 +2061,11 @@ func advance_transition(delta: float) -> void:
 	var before := transition_elapsed
 	transition_elapsed += delta
 	if formation_vs != null:
-		if transition_elapsed < FORMATION_READY_SECONDS:
+		if transition_elapsed < FORMATION_VS_SECONDS:
 			_animate_formation_vs(before, transition_elapsed)
-		elif before < FORMATION_READY_SECONDS:
-			formation_vs.hide()
-			branch_video.stop()
-		if transition_elapsed >= FORMATION_READY_SECONDS + FORMATION_START_PAUSE:
+		elif before < FORMATION_VS_SECONDS:
+			_end_formation_vs()
+		if transition_elapsed >= FORMATION_VS_SECONDS + FORMATION_START_PAUSE:
 			finish_battle_transition()
 		return
 	if stage_one_one:
@@ -2073,6 +2075,13 @@ func advance_transition(delta: float) -> void:
 	approach = 0.0 if _uses_independent_first_hunt() else smoothstep(approach_start, VS_SECONDS, transition_elapsed)
 	if transition_elapsed >= VS_SECONDS:
 		finish_battle_transition()
+
+
+func _end_formation_vs() -> void:
+	# A tap skips the title but still gives the formation its brief hold.
+	transition_elapsed = maxf(transition_elapsed, FORMATION_VS_SECONDS)
+	formation_vs.hide()
+	branch_video.stop()
 
 
 func finish_battle_transition() -> void:
