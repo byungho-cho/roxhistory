@@ -207,10 +207,9 @@ const VS_SECONDS := BranchVS.AUTHORED_DURATION / VS_PLAYBACK_RATE
 const VS_APPROACH_SECONDS := .65
 const VS_APPROACH_POSE_SECONDS := .80
 const VS_RECENTER_SECONDS := .55
-const FORMATION_VS_SECONDS := 1.65
+const FORMATION_VS_SECONDS := 2.65
 const FORMATION_START_PAUSE := .35
 const FORMATION_VS_OPACITY := .8
-const FORMATION_VS_FIRE_END := 2.65
 const FORMATION_VS_SCALE := 1.32
 const FORMATION_VS_PORTRAIT_OFFSET := 245.0
 const FORMATION_VS_PORTRAIT_RECT := Rect2(0,0,130,130)
@@ -740,7 +739,7 @@ func build_arrival() -> void:
 		formation_vs.add_child(branch_video)
 		branch_video.pivot_offset = Vector2(480,268)
 		branch_video.scale = Vector2.ONE * FORMATION_VS_SCALE
-		branch_video.warm_title_until(FORMATION_VS_FIRE_END)
+		branch_video.warm_title_until(FORMATION_VS_SECONDS)
 		formation_vs_ally = MATCH.picture(formation_vs, preparation_han_portrait.texture, FORMATION_VS_PORTRAIT_RECT)
 		formation_vs_ally.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		var enemy_art := preparation_power.get_node("HuntEnemyReadinessPortrait") as TextureRect
@@ -817,9 +816,7 @@ func _animate_formation_vs(before: float, elapsed: float) -> void:
 	# Use the original ignition and burn. The long ash hold is omitted so the
 	# introduction leaves room for a clear look at the formation.
 	var progress := elapsed / FORMATION_VS_SECONDS
-	var time := progress * FORMATION_VS_FIRE_END
-	var previous_time := before / FORMATION_VS_SECONDS * FORMATION_VS_FIRE_END
-	var entry := BranchVS.authored_ease((time - .19) / .49)
+	var entry := BranchVS.authored_ease((elapsed - .19) / .49)
 	formation_vs.modulate.a = FORMATION_VS_OPACITY * (1.0 - smoothstep(.90, 1.0, progress))
 	var center := branch_video.position + branch_video.pivot_offset
 	var separation := FORMATION_VS_PORTRAIT_OFFSET + (1.0 - entry) * 101.0
@@ -829,8 +826,8 @@ func _animate_formation_vs(before: float, elapsed: float) -> void:
 	formation_vs_enemy.modulate.a = entry
 	var shrink := smoothstep(.57, 1.0, progress)
 	branch_video.scale = Vector2.ONE * lerpf(FORMATION_VS_SCALE, .06, shrink)
-	branch_video.present(time)
-	if previous_time < VS_CONTACT and time >= VS_CONTACT:
+	branch_video.present(elapsed)
+	if before < VS_CONTACT and elapsed >= VS_CONTACT:
 		hunt_audio.cue("S11",2)
 
 
