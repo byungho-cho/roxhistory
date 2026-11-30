@@ -229,11 +229,14 @@ func _play_record() -> void:
 	user_paused = false
 	player.play()
 
-func _process(_delta: float) -> void:
-	if not is_instance_valid(player): return
+func _update_playback_pause() -> void:
 	player.paused = user_paused or not app.application_active
 	playback_icon.visible = player.paused
 	pause_mark.visible = not player.paused
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(player): return
+	_update_playback_pause()
 	var position := player.stream_position
 	var duration := player.get_stream_length()
 	if duration > 0.0:
@@ -245,6 +248,7 @@ func _timestamp(seconds: int) -> String:
 
 func _toggle_playback() -> void:
 	user_paused = not user_paused
+	_update_playback_pause()
 
 func _close_record() -> void:
 	if is_instance_valid(player): player.stop()

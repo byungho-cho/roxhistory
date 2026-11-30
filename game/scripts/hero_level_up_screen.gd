@@ -1,6 +1,13 @@
 extends Control
 
 const ART := "res://assets/ui/hero-level-up/"
+const TOUCH_VOICES := [
+	preload("res://assets/audio/hero-level-up-voices/han.ogg"),
+	preload("res://assets/audio/hero-level-up-voices/uram.ogg"),
+	preload("res://assets/audio/hero-level-up-voices/saebom.ogg"),
+	preload("res://assets/audio/hero-level-up-voices/gahui.ogg"),
+	preload("res://assets/audio/hero-level-up-voices/bau.ogg"),
+]
 const DESIGN := Vector2(1670, 941)
 const CREAM := Color("f8e2ad")
 const GOLD := Color("ffd283")
@@ -166,6 +173,8 @@ var transition_tap_pointer := NONE
 var transition_tap_origin := Vector2.ZERO
 var transition_tap_dragged := false
 var transition_tap_pending := false
+var transition_voice_pending := false
+var touch_voice := AudioStreamPlayer.new()
 var valley_waiting_for_hero := false
 var roster_frame: NinePatchRect
 var roster_scroll: ScrollContainer
@@ -191,6 +200,9 @@ var bold := FontVariation.new()
 
 func _ready() -> void:
 	name = "HeroLevelUp"
+	touch_voice.name = "HeroTouchVoice"
+	touch_voice.bus = &"SFX"
+	add_child(touch_voice)
 	bold.base_font = FigmaArt.NOTO
 	bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -406,6 +418,13 @@ func show_valley_start() -> void:
 	hero_frame.show()
 	hero_video.hide()
 
+func activate_hero_motion() -> void:
+	if not is_instance_valid(han_motion) and not is_instance_valid(hero_video): return
+	touch_voice.stop()
+	touch_voice.stream = TOUCH_VOICES[selected]
+	touch_voice.play()
+	play_hero_motion(true)
+
 func play_hero_motion(action: bool, mode_changed := false) -> void:
 	if is_instance_valid(han_motion):
 		if action: han_motion.play_swing()
@@ -478,6 +497,7 @@ func _resume_hero_idle(player: VideoStreamPlayer, generation: int) -> void:
 		play_hero_motion(false)
 
 func stop_hero_motion() -> void:
+	touch_voice.stop()
 	motion_generation += 1
 	if is_instance_valid(han_motion):
 		han_motion.stop()
@@ -858,6 +878,7 @@ func set_valley_mist_phase(value: float) -> void:
 
 func choose_valley(index: int, direction: int) -> void:
 	if valley_anim and valley_anim.is_running(): return
+	touch_voice.stop()
 	clear_transition_tap()
 	valley_waiting_for_hero = true
 	stop_hold()
@@ -984,6 +1005,7 @@ func handle_roster_drag(event: InputEventScreenDrag) -> bool:
 	var delta := (event.position - roster_touch_start) / board.scale.x
 	if not roster_dragging and absf(delta.y) >= 14.0 and absf(delta.y) >= absf(delta.x):
 		roster_dragging = true
+		touch_voice.stop()
 		for card in roster: card.clear()
 	if not roster_dragging: return false
 	roster_scroll.scroll_vertical = roster_scroll_start - roundi(delta.y)
@@ -999,6 +1021,7 @@ func capture_transition_hero_tap(index: int, point: Vector2, pressed: bool) -> b
 		transition_tap_dragged = false
 		if clean and is_hero_action_point(point) and is_swipe_origin(point):
 			transition_tap_pending = true
+			transition_voice_pending = true
 			flush_transition_tap()
 		return true
 	if not pressed or swipe != NONE or transition_tap_pointer != NONE: return false
@@ -1013,6 +1036,7 @@ func clear_transition_tap() -> void:
 	transition_tap_pointer = NONE
 	transition_tap_dragged = false
 	transition_tap_pending = false
+	transition_voice_pending = false
 
 func flush_transition_tap() -> void:
 	if not transition_tap_pending: return
@@ -1020,8 +1044,13 @@ func flush_transition_tap() -> void:
 		clear_transition_tap()
 		return
 	if valley_waiting_for_hero or not is_instance_valid(active_foreground) or not active_foreground.visible: return
+	var play_voice := transition_voice_pending
 	transition_tap_pending = false
-	play_hero_motion(true)
+	transition_voice_pending = false
+	if play_voice:
+		activate_hero_motion()
+	else:
+		play_hero_motion(true)
 
 func pointer(index: int, point: Vector2, pressed: bool) -> void:
 	if capture_transition_hero_tap(index, point, pressed):
@@ -1059,7 +1088,7 @@ func pointer(index: int, point: Vector2, pressed: bool) -> void:
 			elif swipe_can_activate and not was_drag and movement.length() < HERO_TAP_RELEASE_SLOP:
 				set_valley_camera(float(selected))
 				present_swipe_actor(0.0, 1.0)
-				play_hero_motion(true)
+				activate_hero_motion()
 			else:
 				cancel_valley_drag()
 			get_viewport().set_input_as_handled()
@@ -1068,7 +1097,7 @@ func pointer(index: int, point: Vector2, pressed: bool) -> void:
 		if absf(movement.x) > SWIPE_COMMIT and is_horizontal_swipe(movement):
 			cycle(1 if movement.x < 0 else -1, swipe_follow_hero)
 		elif swipe_can_activate and not was_drag and movement.length() < SWIPE_SLOP and is_instance_valid(hero_video):
-			play_hero_motion(true)
+			activate_hero_motion()
 		get_viewport().set_input_as_handled()
 
 func is_hero_action_point(point: Vector2) -> bool:
@@ -1104,6 +1133,7 @@ func pointer_drag(index: int, point: Vector2) -> void:
 		var preview_slop := HERO_SWIPE_PREVIEW_SLOP if swipe_can_activate else SWIPE_PREVIEW_SLOP
 		if absf(movement.x) >= preview_slop:
 			if is_horizontal_swipe(movement):
+				touch_voice.stop()
 				if arrow_fade: arrow_fade.kill()
 				set_nav_opacity(1.0)
 			valley_drag(movement)
@@ -1185,6 +1215,7 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_EXIT_TREE]:
+		if is_instance_valid(touch_voice): touch_voice.stop()
 		reset_swipe()
 		roster_touch = NONE
 		roster_dragging = false
