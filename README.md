@@ -2,13 +2,14 @@
 
 선사시대에서 시작해 조선·현대사까지 아우르는 한국사 게임입니다. 현재 Godot 기반 Android·Windows 정착지 데모를 개발하고 있습니다.
 
-**최신 배포: 0.1.67 (2026-11-09 KST).** 건설 메뉴 가독성·곡선 흙길·중복 바닥·주민 배정 위치·개발 자원 충전을 보완했습니다.
+**최신 풀 설치본 · 0.339.379**
 
 - [현재 개발 현황과 반영 대기](docs/current-status.md)
-- [0.1.67 Android·Windows 다운로드](https://github.com/byungho-cho/roxhistory/releases/tag/v0.1.67)
+- [Android APK 다운로드](https://github.com/byungho-cho/roxhistory/releases/latest/download/Roxhistory_0.339.379.apk)
+- [Windows EXE 다운로드](https://github.com/byungho-cho/roxhistory/releases/latest/download/Roxhistory_0.339.379.exe)
 - [문서 목록](docs/README.md) · [디자인 에셋](design/README.md) · [개발 지시 기준](docs/developer-instructions-current.md)
 
-배포 소스는 `208e02c9`(`codex/world-readability-20261109`)이며, 해당 0.1.66·0.1.67 수정 코드를 main에 병합했습니다. 배포 태그·실행파일은 기존 검증본을 유지합니다. Android 실기기 확인과 새 자원바 디자인의 게임 적용은 별도 후속입니다.
+설치에 필요한 게임 리소스를 모두 포함합니다. 버전별 변경과 검수 기록은 [0.339.379 릴리스](https://github.com/byungho-cho/roxhistory/releases/tag/v0.339.379)에서 확인할 수 있습니다.
 
 ## 저장소 자료
 
