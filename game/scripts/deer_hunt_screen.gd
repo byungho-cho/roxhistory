@@ -217,6 +217,7 @@ const FIRST_HUNT_HAN_VISUAL_SCALE := 1.58
 const FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE := 1.35
 const FIRST_HUNT_HAN_STANDOFF := 51.0
 const FIRST_HUNT_WALK_SPEED := 132.0
+const FIRST_HUNT_HAN_WALK_STRIDE_SCALE := 1.5
 const FOREST_DUEL_LANE := Vector2(1.0,-.60)
 const FOREST_DUEL_BASIC_CONTACT_START := .13
 const FOREST_DUEL_CHAIN_IMPACT := .57
@@ -4069,7 +4070,9 @@ func update_actors(delta: float) -> void:
 				_plant_first_hunt_basic_root(hunter.skeleton,hunter.root_bone)
 			if stage_han and battle_han_view != null:
 				if han_walking:
-					var walk_ground := Vector3(base.x,0.0,base.y) / STONE_METRIC
+					# The solo route uses screen ground units rather than the squad's
+					# model projection. Match the visible stride at the same travel speed.
+					var walk_ground := Vector3(base.x, 0.0, base.y) / (STONE_METRIC * FIRST_HUNT_HAN_WALK_STRIDE_SCALE)
 					battle_han_view.show_duel_motion("walk",manual_combat_clock-first_hunt_han_ready,1.0,true,walk_ground)
 				elif is_finite(first_hunt_combo_at) and _first_hunt_combo_clock() < HanModel.DUEL_COMBO_RECOVERY.length:
 					var combo_clock := _first_hunt_combo_clock()
