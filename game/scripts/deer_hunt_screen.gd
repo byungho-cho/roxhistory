@@ -637,6 +637,7 @@ func _setup_prep_equipment() -> void:
 	var han := hunters[0]
 	var han_view := HanModel.new()
 	han_view.duel_binding = true
+	han_view.tune_duel_attacks = true
 	han.add_child(han_view)
 	if han_view.bind_duel(han.pivot, null, han.camera):
 		prep_han_view = han_view
@@ -1542,6 +1543,8 @@ func _input(event: InputEvent) -> void:
 	if drag_pointer!=-2 and handle_formation_pointer(event,true):
 		get_viewport().set_input_as_handled()
 		return
+	if _han_ultimate_owns_camera():
+		return
 	if pan_pointer!=-2 and event is InputEventMouse and handle_pan(event,event.position):
 		get_viewport().set_input_as_handled()
 		return
@@ -1575,7 +1578,7 @@ func _input(event: InputEvent) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if not arrival_finished or exit_popup or not app.application_active or app.modal:return
-	if transition_elapsed>=0 or result_shown:return
+	if transition_elapsed>=0 or result_shown or _han_ultimate_owns_camera():return
 	if not running and handle_formation_pointer(event,false):
 		accept_event()
 		return
@@ -1603,6 +1606,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func handle_pan(event: InputEvent, at: Vector2) -> bool:
+	if _han_ultimate_owns_camera(): return false
 	var pointer := -2
 	var press := false
 	var release := false
@@ -2387,13 +2391,7 @@ func _draw_normal_hunt_art(front:bool) -> void:
 			"lab_deer_basic":
 				if front:native_hud.draw_lab_deer_basic(dest,position2,effect.age)
 			"forest_han_basic":
-				if front and effect.age < .16:
-					var phase: float = effect.age / .16
-					var extent := Vector2(37,25)
-					var glow := 1.0 - smoothstep(.05,1.0,phase)
-					var flare := 1.0 - smoothstep(.02,.67,phase)
-					dest.draw_texture_rect(prey_art.soft,Rect2(position2-extent*.915,extent*1.83),false,Color("46baff",glow*.91))
-					dest.draw_texture_rect(BASIC_HIT,Rect2(position2-extent*.5,extent),false,Color("d7f5ff",flare))
+				if front: _draw_han_basic_impact(dest,position2,effect.age)
 			"prey_hit":
 				if front:
 					prey_art.draw_impact({"center":position2,"floor_point":effect.floor},clampf(effect.age/.56,0.0,1.0),dest)
@@ -3132,7 +3130,20 @@ func _draw_story_uram_windup(point: Vector2, progress: float, layer: Node2D) -> 
 
 var story_lab_han_frames := {}
 
+func _draw_han_basic_impact(layer: Node2D, point: Vector2, age: float) -> void:
+	if age < 0.0 or age >= .16: return
+	var phase := age / .16
+	var extent := Vector2(37,25)
+	var glow := 1.0 - smoothstep(.05,1.0,phase)
+	var flare := 1.0 - smoothstep(.02,.67,phase)
+	layer.draw_texture_rect(prey_art.soft,Rect2(point-extent*.915,extent*1.83),false,Color("46baff",glow*.91))
+	layer.draw_texture_rect(BASIC_HIT,Rect2(point-extent*.5,extent),false,Color("d7f5ff",flare))
+
+
 func _draw_story_authored_hit(tag: String, point: Vector2, direction: Vector2, age: float, layer: Node2D) -> void:
+	if tag == "han_basic":
+		_draw_han_basic_impact(layer, point, age)
+		return
 	# Exact approved duel lab frame sequences, registration point and 30 fps cadence.
 	var count := 11 if tag=="han_skill" else 21
 	if tag not in ["han_skill","han_chain"] or age<0.0 or age>=count/30.0:return
@@ -3303,11 +3314,20 @@ func _process(delta: float) -> void:
 	else:_tick_hunt_frame(delta)
 
 
+func _han_ultimate_owns_camera() -> bool:
+	return (solo_han_cinema != null and solo_han_cinema.active()) or (
+		is_instance_valid(chapter_story_battle) and chapter_story_battle.han_cinema_active())
+
+
 func _tick_hunt_frame(delta: float) -> void:
 	if is_instance_valid(branch_video):branch_video.paused=not app.application_active or exit_popup!=null or app.modal
 	if is_instance_valid(story_cutin):
 		story_cutin.pause_timed_motion(not app.application_active or exit_popup != null or app.modal)
 	hunt_audio.update(app.application_active and app.settings.get_value("app","sound",true),exit_popup!=null or app.modal)
+	if _han_ultimate_owns_camera():
+		# A finger held through the cinematic must start a new gesture afterward.
+		pan_pointer = -2
+		touch_points.clear()
 	if not app.application_active or exit_popup or app.modal:
 		story_cutin_pointer=-2
 		clear_formation_drag()
