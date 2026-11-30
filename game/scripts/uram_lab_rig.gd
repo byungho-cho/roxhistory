@@ -115,7 +115,7 @@ func show_pose(clip: String, seconds: float) -> void:
 			shield_push = smoothstep(.10,.28,phase)*(1.0-smoothstep(.49,.70,phase))
 	update_equipment()
 	if combat_art != null:
-		combat_art.sample(clip, seconds, clip_length(clip))
+		combat_art.sample(clip, seconds)
 
 func update_equipment() -> void:
 	if campaign_right_shield:

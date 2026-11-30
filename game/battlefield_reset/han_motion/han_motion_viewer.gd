@@ -1584,11 +1584,6 @@ func show_duel_motion(move:String,clock:float,duration:float,alive:bool,ground_p
 			to_anchor * bone_world(rig.find_bone("RightFoot")),
 		])
 	sample_han_clip(key, time)
-	if tune_duel_attacks and GAIT_TRAVEL.has(key):
-		for joint in duel_guard_upper:
-			rig.set_bone_pose(joint, duel_combo_guard[joint])
-		rig.force_update_all_bone_transforms()
-		approved_weapon.global_transform = bone_world(hand_index) * duel_skill_grip
 	if tune_duel_attacks and key == "retouch_basic":
 		_pose_duel_slash(phase)
 
