@@ -16,6 +16,7 @@ const BoarChargeView := preload("res://scripts/res056/boar_charge_view.gd")
 const DeerCollar := preload("res://scripts/res056/deer_basic_collar.gd")
 const StoryHan := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const HanBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
+const HanCrescents := preload("res://scripts/han_res061/crescents.gd")
 const HanCinema := preload("res://scripts/han_3sp_approved/cinematic.gd")
 const HanSkillImpact := preload("res://scripts/han_skill_impact.gd")
 var han_cinema: HanCinema
@@ -168,6 +169,7 @@ var weapon_draw:Callable
 var story_han_weapon_draw:Callable
 var story_han_view: StoryHan
 var story_han_blade: HanBladeAfterglow
+var story_han_crescents: HanCrescents
 var story_han_stroke := 0
 var story_han_basic_contact := 0.0
 var story_han_ready_at := 0.0
@@ -330,6 +332,10 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 				story_han_blade.z_index = paint.z_index
 				story_han_blade.projection = func(point: Vector3) -> Vector2: return _project_actor_point(actor.preview, point)
 				add_child(story_han_blade)
+				if int(story_encounter.number) == 2:
+					story_han_crescents = HanCrescents.new()
+					add_child(story_han_crescents)
+					story_han_crescents.configure(story_han_blade.projection, neutral_actor_frame, paint.z_index, paint.z_index, true)
 			else:
 				presentation.queue_free()
 		var visual_multiplier:=Hunt.BATTLEFIELD_MODEL_MULTIPLIER if not story_encounter.is_empty() else 1.0
@@ -566,7 +572,7 @@ func grant_sp()->void:
 	_draw_pose(0.0)
 
 func _play(u:Dictionary,key:String)->void:
-	if story_han_view != null and u.id == "hangyeol" and key == "idle" and u.move == "skill":
+	if story_han_view != null and story_han_crescents == null and u.id == "hangyeol" and key == "idle" and u.move == "skill":
 		story_han_ready_at = elapsed
 	var charge := u.get("charge_fx") as BoarChargeView
 	if charge != null:
@@ -744,12 +750,17 @@ func _begin(i:int,key:String,target:int)->void:
 		if key == "attack":
 			story_han_stroke += 1
 			story_han_basic_contact = u.contact
+			if story_han_crescents != null:
+				story_han_crescents.begin_basic(story_han_view, elapsed - story_han_ready_at, u.contact)
 		elif key == "skill":
 			story_han_stroke += 1
 			# Use the authored beat for damage and visuals. Preserve the existing
 			# next auto-attack time via the original duration stored in dur.
 			u.contact = StoryHan.DUEL_COMBO_IMPACT
 			u.actor.duration = StoryHan.DUEL_COMBO_RECOVERY.length
+			if story_han_crescents != null:
+				story_han_blade.clear_history()
+				story_han_crescents.begin_skill()
 	if i == 0 and key == "chain" and story_han_view != null:
 		if han_cinema == null:
 			han_cinema = HanCinema.new()
@@ -999,6 +1010,9 @@ func present_victory(delta: float) -> void:
 			u.actor.play("idle")
 	else:
 		victory_age += delta
+	if story_han_crescents != null:
+		story_han_crescents.finish_pose()
+		story_han_crescents.advance(_effect_clock())
 	for i:int in victory_allies:
 		var u:=units[i]
 		var view:Node2D=u.actor.preview
@@ -1809,7 +1823,9 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		han_ground_events.append({"at":elapsed,"floor":target.feet,"scale":factor})
 	# Other campaign basics keep their original contact, sound and motion.
 	var skip_saebom_flash := (j == 2 and campaign_saebom != null) or (not story_encounter.is_empty() and key=="attack")
-	if i == 0 and j >= 3 and key == "attack" and story_han_view != null and authored_draw.is_valid():
+	if story_han_crescents != null and i == 0 and j >= 3 and key in ["attack","skill"]:
+		story_han_crescents.hit(elapsed, _deer_tip(target) if key == "attack" else impact_point)
+	elif i == 0 and j >= 3 and key == "attack" and story_han_view != null and authored_draw.is_valid():
 		authored_events.append({"tag":"han_basic","at":elapsed,"point":_deer_tip(target),"forward":Vector2.ZERO})
 	elif skip_saebom_flash:
 		pass
@@ -1960,6 +1976,7 @@ func _sample_story_han(u: Dictionary) -> void:
 		return
 	if int(u.hp) <= 0:
 		story_han_blade.clear_history()
+		if story_han_crescents != null: story_han_crescents.finish_pose()
 		return # The ally death outro owns this pose.
 	var age: float = u.age
 	var duration: float = u.actor.duration
@@ -1969,6 +1986,12 @@ func _sample_story_han(u: Dictionary) -> void:
 	if move in ["hit", "idle"] and hit_age < heavy_duration:
 		story_han_view.show_duel_motion("heavy_hit", hit_age, heavy_duration, true)
 	elif move == "skill":
+		if story_han_crescents != null:
+			var view: HybridCharacter = u.actor.preview
+			var prey := units[int(u.victim)]
+			var target := _ranged_impact_anchor(prey, prey.feet - Vector2(0, 23))
+			story_han_crescents.sample_skill(story_han_view, view.camera, elapsed - story_han_ready_at, elapsed, age, target)
+			return
 		story_han_view.show_battle_combo(age)
 	elif move in ["attack", "chain"]:
 		story_han_view.show_hunt_attack("basic" if move == "attack" else move, age, duration, elapsed)
@@ -1982,6 +2005,11 @@ func _sample_story_han(u: Dictionary) -> void:
 		story_han_view.show_duel_motion(move, age, duration, true, ground)
 	else:
 		story_han_view.show_duel_motion(move, elapsed - story_han_ready_at if move == "idle" else age, duration, true)
+	if story_han_crescents != null:
+		if move == "attack":
+			story_han_crescents.sample_basic(story_han_view, age, _deer_tip(units[int(u.victim)]))
+		else:
+			story_han_crescents.finish_pose()
 	_sample_story_han_blade(move, age)
 
 
@@ -2037,6 +2065,7 @@ func _sample_approved_uram(u: Dictionary) -> void:
 
 func _draw_pose(dt:float)->void:
 	if han_cinema_active(): han_cinema.clear_offset()
+	if story_han_crescents != null: story_han_crescents.advance(_effect_clock())
 	_update_saebom_range()
 	var ambient:=Color.WHITE.lerp(Color.BLACK,spotlight_dim())
 	for i in units.size():

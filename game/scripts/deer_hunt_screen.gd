@@ -2034,6 +2034,10 @@ func finish_battle_transition() -> void:
 			first_hunt_blade.projection = _project_first_hunt_han
 			battlefield.add_child(first_hunt_blade)
 			battlefield.move_child(first_hunt_blade, battle_vfx_under.get_index()+1)
+			if stage_one_one:
+				first_hunt_crescents = HanCrescents.new()
+				battlefield.add_child(first_hunt_crescents)
+				first_hunt_crescents.configure(_project_first_hunt_han, _resting_battlefield_zoom(), 8, first_hunt_blade.z_index, false)
 	transition_elapsed = -1.0
 	branch_video.stop()
 	combat.show()
@@ -2125,12 +2129,14 @@ var manual_effects: Array[Dictionary] = []
 var manual_front_fx := FrontFx.new()
 var manual_art_ready := false
 const HanBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
+const HanCrescents := preload("res://scripts/han_res061/crescents.gd")
 const HanSkillImpact := preload("res://scripts/han_skill_impact.gd")
 const HanGround := preload("res://scripts/hunt_han_3sp_ground.gd")
 const HanRisingAura := preload("res://scripts/han_rising_aura.gd")
 const ApprovedHanCinema := preload("res://scripts/han_3sp_approved/cinematic.gd")
 var solo_han_cinema: ApprovedHanCinema
 var first_hunt_blade: HanBladeAfterglow
+var first_hunt_crescents: HanCrescents
 var first_hunt_skill_frames: Array[Texture2D] = []
 var first_hunt_chain_frames: Array[Texture2D] = []
 var first_hunt_chain_ground: HanGround
@@ -2873,7 +2879,10 @@ func _forest_duel_contact(previous_clock: float, elapsed: float) -> void:
 		hunt_audio.cue("S16",3)
 		hunt_audio.cue("S22",1)
 	else:
-		manual_effects.append({"kind":pose,"age":0.0,"pos":hit_point,"floor":deer.position,"axis":first_hunt_duel_direction})
+		if skill and first_hunt_crescents != null and hit_damage > 0:
+			first_hunt_crescents.hit(manual_combat_clock, hit_point)
+		else:
+			manual_effects.append({"kind":pose,"age":0.0,"pos":hit_point,"floor":deer.position,"axis":first_hunt_duel_direction})
 		hunt_audio.cue("S15",2)
 
 
@@ -3025,6 +3034,12 @@ func play_pose(id: String) -> void:
 		first_hunt_deer_ready = manual_combat_clock+FIRST_DEER_VISIBLE_DELAY
 	_reset_manual_contact()
 	pose = id
+	if first_hunt_crescents != null:
+		if id == ManualHunt.HAN_SPEAR_2:
+			first_hunt_blade.clear_history()
+			first_hunt_crescents.begin_skill()
+		else:
+			first_hunt_crescents.finish_pose()
 	if is_instance_valid(first_hunt_blade):
 		first_hunt_blade_action += 1
 		first_hunt_combo_at = manual_combat_clock if id == ManualHunt.HAN_SPEAR_2 else -INF
@@ -3358,6 +3373,10 @@ func _tick_hunt_frame(delta: float) -> void:
 		ground.self_modulate = solo_han_cinema.foreground_tint() if solo_han_cinema.active() else Color.WHITE
 		return
 	_advance_hunt_frame(delta)
+	if first_hunt_crescents != null:
+		if _first_hunt_combo_clock() >= HanModel.DUEL_COMBO_RECOVERY.length:
+			first_hunt_crescents.finish_pose()
+		first_hunt_crescents.advance(manual_combat_clock)
 
 
 func _advance_hunt_frame(delta: float) -> void:
@@ -4076,8 +4095,13 @@ func update_actors(delta: float) -> void:
 					battle_han_view.show_duel_motion("walk",manual_combat_clock-first_hunt_han_ready,1.0,true,walk_ground)
 				elif is_finite(first_hunt_combo_at) and _first_hunt_combo_clock() < HanModel.DUEL_COMBO_RECOVERY.length:
 					var combo_clock := _first_hunt_combo_clock()
-					battle_han_view.show_battle_combo(combo_clock)
-					_sample_first_hunt_blade(combo_clock, true)
+					if first_hunt_crescents != null:
+						var capsule := _forest_deer_head_capsule()
+						var target := Vector2.INF if capsule.is_empty() else _stone_render_point(capsule.a)
+						first_hunt_crescents.sample_skill(battle_han_view, hunter.camera, manual_combat_clock, manual_combat_clock, combo_clock, target)
+					else:
+						battle_han_view.show_battle_combo(combo_clock)
+						_sample_first_hunt_blade(combo_clock, true)
 				elif motion.is_empty():
 					var hit_age_now := manual_combat_clock - first_hunt_han_hit_at
 					if hit_age_now < .24:
@@ -4459,6 +4483,9 @@ func _tick_first_hunt_drop(delta: float) -> void:
 		hunt_audio.cue("enemy_death", 4)
 	else:
 		first_hunt_end_age += delta
+	if first_hunt_crescents != null:
+		first_hunt_crescents.finish_pose()
+		first_hunt_crescents.advance(manual_combat_clock + first_hunt_end_age)
 	first_hunt_drop.sample(first_hunt_end_age)
 	deer.modulate.a = FirstHuntDrop.model_alpha(first_hunt_end_age)
 	var progress:=smoothstep(0.0,NativeHud.VICTORY_IDLE_BLEND,first_hunt_end_age)
