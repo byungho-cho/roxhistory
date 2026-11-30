@@ -7,6 +7,7 @@ const SkillTrail := preload("skill_trail.gd")
 const SingleCut := preload("single_cut.gd")
 const BASIC_RELEASE := .135
 const BASIC_FLIGHT_SECONDS := .30
+const BASIC_IMPACT := BASIC_RELEASE + BASIC_FLIGHT_SECONDS
 const SKILL_RELEASE := 14.0 / 30.0
 const APPROVED_FRAME_ZOOM := .72
 
@@ -17,7 +18,6 @@ var trail: SkillTrail
 var cut: SingleCut
 var action := ""
 var launched := false
-var basic_contact := 0.0
 var basic_burst_at := -1.0
 var skill_burst_at := -1.0
 var scale_factor := 1.0
@@ -25,14 +25,13 @@ var recent_tips := PackedVector2Array()
 var planted_pose: Dictionary[int, Transform3D] = {}
 var planted_hips := Transform3D.IDENTITY
 
-func configure(project: Callable, frame_zoom: float, wave_z: int, trail_z: int, enable_basic: bool) -> void:
+func configure(project: Callable, frame_zoom: float, wave_z: int, trail_z: int) -> void:
 	projection = project
 	scale_factor = APPROVED_FRAME_ZOOM / frame_zoom
-	if enable_basic:
-		basic = BasicWave.new()
-		basic.scale = Vector2.ONE * scale_factor
-		basic.z_index = wave_z
-		add_child(basic)
+	basic = BasicWave.new()
+	basic.scale = Vector2.ONE * scale_factor
+	basic.z_index = wave_z
+	add_child(basic)
 	skill = SkillWave.new()
 	skill.scale = Vector2.ONE * scale_factor
 	skill.z_index = wave_z
@@ -43,10 +42,9 @@ func configure(project: Callable, frame_zoom: float, wave_z: int, trail_z: int, 
 	add_child(trail)
 	cut = SingleCut.new()
 
-func begin_basic(model: Han, ready_time: float, contact: float) -> void:
+func begin_basic(model: Han, ready_time: float) -> void:
 	finish_pose()
 	action = "basic"
-	basic_contact = contact
 	recent_tips.clear()
 	model.show_battle_ready(ready_time)
 	var rig := model.rig
@@ -65,7 +63,7 @@ func sample_basic(model: Han, age: float, target: Vector2) -> void:
 	rig.set_bone_global_pose(rig.find_bone("Hips"), rig.global_transform.affine_inverse() * planted_hips)
 	rig.force_update_all_bone_transforms()
 	model.approved_weapon.global_transform = model.bone_world(model.hand_index) * grip
-	if not target.is_finite() or age >= basic_contact: return
+	if not target.is_finite() or age >= BASIC_IMPACT: return
 	var tip: Vector2 = projection.call(model.approved_weapon.to_global(Han.APPROVED_BLADE_TIP))
 	tip /= scale_factor
 	target /= scale_factor
@@ -73,8 +71,8 @@ func sample_basic(model: Han, age: float, target: Vector2) -> void:
 	if not launched:
 		recent_tips.append(tip)
 		if recent_tips.size() > 3: recent_tips.remove_at(0)
-	var release := maxf(BASIC_RELEASE, basic_contact - BASIC_FLIGHT_SECONDS)
-	if age < release: return
+	if age < BASIC_RELEASE: return
+	var phase := clampf((age - BASIC_RELEASE) / BASIC_FLIGHT_SECONDS, 0.0, 1.0) if launched else 0.0
 	if not launched:
 		launched = true
 		basic.born = tip
@@ -84,7 +82,6 @@ func sample_basic(model: Han, age: float, target: Vector2) -> void:
 		basic.tilt = clampf(offset, -deg_to_rad(11.0), deg_to_rad(11.0)) if sweep.length() > 1.0 else 0.0
 		basic.impact = -1.0
 		basic_burst_at = -1.0
-	var phase := clampf(inverse_lerp(release, basic_contact, age), 0.0, 1.0)
 	basic.travel = phase
 	basic.pos = basic.born.lerp(target, phase) + Vector2.UP * (4.0 * sin(PI * phase))
 	basic.queue_redraw()

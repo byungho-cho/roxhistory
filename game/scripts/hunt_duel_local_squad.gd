@@ -335,7 +335,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 				if int(story_encounter.number) == 2:
 					story_han_crescents = HanCrescents.new()
 					add_child(story_han_crescents)
-					story_han_crescents.configure(story_han_blade.projection, neutral_actor_frame, paint.z_index, paint.z_index, true)
+					story_han_crescents.configure(story_han_blade.projection, neutral_actor_frame, paint.z_index, paint.z_index)
 			else:
 				presentation.queue_free()
 		var visual_multiplier:=Hunt.BATTLEFIELD_MODEL_MULTIPLIER if not story_encounter.is_empty() else 1.0
@@ -749,9 +749,11 @@ func _begin(i:int,key:String,target:int)->void:
 	if i == 0 and story_han_view != null:
 		if key == "attack":
 			story_han_stroke += 1
-			story_han_basic_contact = u.contact
 			if story_han_crescents != null:
-				story_han_crescents.begin_basic(story_han_view, elapsed - story_han_ready_at, u.contact)
+				u.contact = HanCrescents.BASIC_IMPACT
+				u.actor.duration = Hunt.RULES.POSE_SECONDS
+				story_han_crescents.begin_basic(story_han_view, elapsed - story_han_ready_at)
+			story_han_basic_contact = u.contact
 		elif key == "skill":
 			story_han_stroke += 1
 			# Use the authored beat for damage and visuals. Preserve the existing
@@ -2023,8 +2025,11 @@ func _sample_story_han_blade(move: String, age: float) -> void:
 		var weapon := story_han_view.approved_weapon
 		blade.append(weapon.to_global(StoryHan.APPROVED_BLADE_EDGE))
 		blade.append(weapon.to_global(StoryHan.APPROVED_BLADE_TIP))
-	# End the ordinary sweep at the existing hit beat.
-	var phase := 0.0 if skill else age * HanBladeAfterglow.STROKE_CLOSE / maxf(story_han_basic_contact, .001)
+	# The approved sweep follows the short pose at the blade; the detached
+	# crescent continues with its own flight clock.
+	var phase := 0.0
+	if not skill:
+		phase = age / Hunt.RULES.POSE_SECONDS if story_han_crescents != null else age * HanBladeAfterglow.STROKE_CLOSE / maxf(story_han_basic_contact, .001)
 	story_han_blade.sample(elapsed, story_han_stroke, phase, blade, skill, age - StoryHan.DUEL_COMBO_IMPACT)
 
 func _sample_approved_uram(u: Dictionary) -> void:
