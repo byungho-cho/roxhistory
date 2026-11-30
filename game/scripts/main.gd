@@ -959,7 +959,7 @@ func intro_screen() -> void:
 	intro_player.expand = true
 	intro_player.loop = not hunt_intro_pending
 	if hunt_intro_pending:
-		intro_player.finished.connect(finish_intro, CONNECT_ONE_SHOT)
+		intro_player.finished.connect(finish_intro.bind(false, true), CONNECT_ONE_SHOT)
 	intro_playback_failed = false
 	intro_player.bus = &"SFX"
 	intro_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -990,11 +990,22 @@ func intro_screen() -> void:
 		intro_music_choice.anchor_left=1.0;intro_music_choice.anchor_right=1.0
 		intro_music_choice.offset_left=-130;intro_music_choice.offset_right=-22
 		intro_music_choice.alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	var skip := button(stage,"스킵" if hunt_intro_pending else "화면을 터치하여 시작",finish_intro)
-	style_start_prompt(skip)
+	var skip: DemoButton
+	if hunt_intro_pending:
+		skip = button(stage, "스킵", request_hunt_intro_skip)
+		skip.custom_minimum_size = Vector2.ZERO
+		skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		skip.offset_left = -safe.x - 128
+		skip.offset_right = -safe.x
+		skip.offset_top = -safe.y - 52
+		skip.offset_bottom = -safe.y
+		skip.add_theme_font_size_override("font_size", 22)
+	else:
+		skip = button(stage, "화면을 터치하여 시작", finish_intro)
+		style_start_prompt(skip)
+		skip.offset_left = -116
+		skip.offset_right = 116
 	skip.name = "SkipIntro"
-	skip.offset_left = -116
-	skip.offset_right = 116
 	intro_position = -1.0
 	intro_stall = 0.0
 	var texture := intro_player.get_video_texture()
@@ -1025,15 +1036,29 @@ func fit_intro_video() -> void:
 	intro_player.size = source_size * minf(stage.size.x/source_size.x,stage.size.y/source_size.y)
 	intro_player.position = (stage.size-intro_player.size)*0.5
 
-func finish_intro(return_to_title := false) -> void:
+func request_hunt_intro_skip() -> void:
+	if screen != "intro" or not hunt_intro_pending or intro_leaving or modal or not application_active:
+		return
+	intro_player.paused = true
+	show_modal("인트로를 건너뛸까요?", "인트로를 건너뛰면 시청 보상인 주먹도끼를 받을 수 없습니다.", [
+		{"text":"취소", "action":close_modal},
+		{"text":"확인", "action":confirm_hunt_intro_skip, "primary":true},
+	], false, true, false, Vector2(510,270))
+	overlay.name = "HuntIntroSkipConfirmation"
+
+func confirm_hunt_intro_skip() -> void:
+	finish_intro()
+	close_modal()
+
+func finish_intro(return_to_title := false, hunt_intro_completed := false) -> void:
 	if screen!="intro" or intro_leaving:return
 	intro_leaving = true
 	sync_intro_music()
 	intro_preparing = false
 	if is_instance_valid(intro_player):intro_player.paused = true
-	cover_intro(leave_intro_under_cover.bind(return_to_title),not return_to_title)
+	cover_intro(leave_intro_under_cover.bind(return_to_title, hunt_intro_completed),not return_to_title)
 
-func leave_intro_under_cover(return_to_title := false) -> void:
+func leave_intro_under_cover(return_to_title := false, hunt_intro_completed := false) -> void:
 	var covered_at := Time.get_ticks_usec()
 	if is_instance_valid(intro_player):intro_player.stop()
 	intro_player = null
@@ -1041,12 +1066,16 @@ func leave_intro_under_cover(return_to_title := false) -> void:
 	intro_stream = null
 	if hunt_intro_pending:
 		hunt_intro_pending = false
+		var awarded := false
 		if not intro_playback_failed:
 			var next := model.state.duplicate(true)
 			next[HUNT_CHAPTER_ONE.INTRO_SEEN_KEY] = true
-			model.commit(next)
+			var earns_hand_axe: bool = hunt_intro_completed and not next.get(HUNT_CHAPTER_ONE.INTRO_HAND_AXE_KEY, false)
+			if earns_hand_axe: next[HUNT_CHAPTER_ONE.INTRO_HAND_AXE_KEY] = true
+			awarded = model.commit(next) and earns_hand_axe
 		show_screen("hunt")
 		reveal_intro_destination()
+		if awarded: toast("유물 획득 · 주먹도끼")
 		return
 	if return_to_title:
 		show_screen("title")
@@ -1665,7 +1694,7 @@ func _process(delta: float) -> void:
 	performance_diagnostics.tick(self,delta)
 	hunt_preloader.pump()
 	if screen=="intro":
-		if application_active and not intro_leaving and not intro_playback_failed and is_instance_valid(intro_player):
+		if application_active and not modal and not intro_leaving and not intro_playback_failed and is_instance_valid(intro_player):
 			var position := intro_player.stream_position
 			if position+.5<intro_position:
 				for player in intro_music:player.stop()
@@ -2513,6 +2542,8 @@ func close_modal(play_guide_sound := true) -> void:
 	modal = false
 	if is_instance_valid(joystick): joystick.clear()
 	if is_instance_valid(world): world.player.presentation_paused = not application_active
+	if screen == "intro" and hunt_intro_pending and is_instance_valid(intro_player) and not intro_leaving and not intro_playback_failed:
+		intro_player.paused = not application_active
 	sync_audio()
 
 func retire_modal(closing: Control) -> void:
@@ -2824,7 +2855,10 @@ func go_back() -> void:
 		return
 	if title_input_blocked():return
 	if screen=="intro":
-		finish_intro(true)
+		if hunt_intro_pending:
+			if modal: close_modal()
+			else: request_hunt_intro_skip()
+		else: finish_intro(true)
 	elif is_instance_valid(intro_cloud):
 		return
 	elif screen=="hunt":
@@ -3006,7 +3040,7 @@ func _notification(what: int) -> void:
 		if title_reveal:title_reveal.play()
 		if screen=="title":call_deferred("check_title_update")
 		if intro_cloud_tween and intro_cloud_tween.is_valid():intro_cloud_tween.play()
-		if is_instance_valid(intro_player) and not intro_leaving and not intro_playback_failed:intro_player.paused = false
+		if is_instance_valid(intro_player) and not intro_leaving and not intro_playback_failed:intro_player.paused = modal
 		sync_audio()
 		if is_instance_valid(world): world.player.presentation_paused = modal
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:

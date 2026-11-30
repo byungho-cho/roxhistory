@@ -6,6 +6,8 @@ extends RefCounted
 
 const CLEARS_KEY := "hunt_ch1_completed"
 const INTRO_SEEN_KEY := "hunt_ch1_intro_seen"
+const INTRO_HAND_AXE_KEY := "hunt_ch1_intro_hand_axe"
+const CODEX_READ_KEY := "relic_codex_read"
 const INTRO_VIDEO_PATH := "res://assets/video/chapter-one/intro.ogv"
 const RECRUITS_KEY := "hunt_ch1_recruited"
 const ALLY_HAN := "han"

@@ -12,6 +12,8 @@ const INK := Color("261b11")
 const MUSEUM := "https://www.museum.go.kr/MUSEUM/contents/M0502000000.do?relicId=31578173&schM=view&searchId=search"
 const CHAPTER := "1장 · 첫 터전과 사냥"
 const RECORD_TITLE := "해 지기 전에"
+const CHAPTER_ONE_RECORD_ID := "record_ch1_before_sunset"
+const FEATURED_RELIC_ID := "hand_axe"
 const RELICS := [
 	["hand-axe.png", "주먹도끼", "자르고 찍는 데 쓰던 도구", "뗀석기의 대표 도구", "돌 양쪽을 떼어 내어 날을 만들었어요.\n손에 쥐고 자르거나 찍을 때 쓸 수 있었어요."],
 	["chopper.png", "찍개", "날을 만들어 찍는 데 쓰던 도구", "찍는 데 쓰던 돌도구", "돌 가장자리를 떼어서 날을 만들었어요.\n단단한 재료를 찍거나 자르는 데 쓰였어요."],
@@ -116,7 +118,8 @@ func _chapter_menu() -> void:
 		_line(canvas,Rect2(77,511+row,304,1))
 	_tab("RelicListTab","유물",Rect2(454,178,157,61),false)
 	_tab("RelicRecordsTab","장 기록",Rect2(625,178,183,61),true)
-	if not records: _badge(canvas,"NEW",Rect2(771,172,68,36),true)
+	if not records and _is_new(CHAPTER_ONE_RECORD_ID):
+		_badge(canvas,"NEW",Rect2(771,172,68,36),true)
 	_text(canvas,CHAPTER,Rect2(454,251,900,63),43,IVORY,true)
 	_text(canvas,"선사 시대 · 구석기" if records else "선사 시대 · 구석기   /   연천 전곡리",Rect2(458,308,820,42),23)
 
@@ -132,8 +135,8 @@ func _show_records(value: bool) -> void:
 	_render()
 
 func _relics() -> void:
-	var mandatory := 1
-	_text(canvas,"필수 유물  %d / %d" % [mandatory,mandatory],Rect2(1320,260,278,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_RIGHT)
+	var earned := int(bool(app.model.state.get(HuntChapterOneCatalog.INTRO_HAND_AXE_KEY, false)))
+	_text(canvas,"필수 유물  %d / 1" % earned,Rect2(1320,260,278,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_RIGHT)
 	_surface(canvas,Rect2(1399,315,197,5),"a17d46","a17d46",Color.TRANSPARENT,2)
 	for i in RELICS.size():
 		var row: Array = RELICS[i]
@@ -145,14 +148,27 @@ func _relics() -> void:
 		_image(card,"card-arrow.svg",Rect2(305,370,25,25))
 		if i == 0:
 			_badge(card,"필수",Rect2(23,16,104,36))
-			_badge(card,"NEW",Rect2(261,17,79,36),true)
+			if _is_new(FEATURED_RELIC_ID): _badge(card,"NEW",Rect2(261,17,79,36),true)
 		else:
 			_text(card,"생활 도구",Rect2(24,11,250,39),20)
 		_text(card,row[1],Rect2(24,326,275,58),34,IVORY,true)
 		_text(card,row[2],Rect2(26,382,280,42),22)
 	_text(canvas,"유물을 선택하면 쓰임새와 관련 자료를 볼 수 있어요.",Rect2(454,826,1145,45),22)
 
+func _is_new(id: String) -> bool:
+	var seen: Dictionary = app.model.state.get(HuntChapterOneCatalog.CODEX_READ_KEY, {})
+	return not seen.get(id, false)
+
+func _mark_read(id: String) -> void:
+	if not _is_new(id): return
+	var next: Dictionary = app.model.state.duplicate(true)
+	var seen: Dictionary = next.get(HuntChapterOneCatalog.CODEX_READ_KEY, {})
+	seen[id] = true
+	next[HuntChapterOneCatalog.CODEX_READ_KEY] = seen
+	app.model.commit(next)
+
 func _select_relic(index: int) -> void:
+	if index == 0: _mark_read(FEATURED_RELIC_ID)
 	selected = index
 	_render()
 
@@ -184,7 +200,7 @@ func _open_museum() -> void:
 func _records() -> void:
 	_surface(canvas,Rect2(454,356,1169,454),"463326","282019",ACCENT,18,1.5)
 	_image(canvas,"intro-cover.png",Rect2(477,379,564,407),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
-	_badge(canvas,"NEW",Rect2(498,397,87,36),true)
+	if _is_new(CHAPTER_ONE_RECORD_ID): _badge(canvas,"NEW",Rect2(498,397,87,36),true)
 	_text(canvas,"장 인트로  /  1분 45초",Rect2(1082,395,496,49),22,GOLD,true)
 	_text(canvas,RECORD_TITLE,Rect2(1080,443,495,83),52,IVORY,true)
 	_text(canvas,"한결 일행은 해가 지기 전\n하룻밤을 보낼 터전을 찾아 나섭니다.",Rect2(1084,531,495,92),28)
@@ -217,7 +233,9 @@ func _play_record() -> void:
 	frame.add_child(player)
 	player.finished.connect(_close_record,CONNECT_ONE_SHOT)
 	var poster := _image(canvas,"intro-cover.png",Rect2(47,174,1578,638),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
-	player.get_video_texture().changed.connect(poster.hide,CONNECT_ONE_SHOT)
+	player.get_video_texture().changed.connect(func():
+		poster.hide()
+		_mark_read(CHAPTER_ONE_RECORD_ID), CONNECT_ONE_SHOT)
 	_surface(canvas,Rect2(78,198,372,49),"221d16b8","221d16b8",Color.TRANSPARENT,10)
 	_text(canvas,"이야기  /  한결의 여정",Rect2(98,199,340,42),23,GOLD,true)
 	_surface(canvas,Rect2(48,844,1578,5),"705637","705637",Color.TRANSPARENT,2)

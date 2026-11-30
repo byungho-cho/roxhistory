@@ -2028,7 +2028,7 @@ func start_combat() -> void:
 				pc_prepared_actor_scales.append(foe.scale.x)
 				pc_prepared_body_heights.append(projected_body_height(foe))
 	battle_team_forward = prep_global_projection.basis_xform(PREP_ALLY_FORWARD)
-	if _uses_forest_duel_spacing() and prep_han_view != null:
+	if formation_vs == null and _uses_forest_duel_spacing() and prep_han_view != null:
 		hunters[0].display.material = null
 		deer.display.material = null
 	transition_elapsed = 0.0
