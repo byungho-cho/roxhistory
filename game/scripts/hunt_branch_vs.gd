@@ -2,6 +2,7 @@ extends Control
 ## Runtime port of the approved make27.py timing/geometry. No fixed roster or video preset.
 const AUTHORED_DURATION := 6.90
 const ART:="res://assets/ui/hunt-readiness/vs/"
+var include_backdrop := true
 var paused:=false
 var playing:=false
 var clock:=0.0
@@ -44,6 +45,12 @@ void fragment(){
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	size=Vector2(960,540)
+	if include_backdrop: _build_background()
+	_build_title()
+	fit_background(bounds)
+	present(0.)
+
+func _build_background() -> void:
 	background=TextureRect.new()
 	background.texture=load(ART+"VS-Valley-Plate.png")
 	background.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -66,6 +73,8 @@ void fragment(){
 	var material:=ShaderMaterial.new();material.shader=shader
 	material.set_shader_parameter("amber",load(ART+"VS-Teal-Amber-Plate.png"));background.material=material
 	sky_flow=_flow(false);mist_flow=_flow(true)
+
+func _build_title() -> void:
 	var gradient:=Gradient.new()
 	gradient.colors=PackedColorArray([Color(1,1,1,.8),Color(1,1,1,.3),Color(1,1,1,0)])
 	gradient.offsets=PackedFloat32Array([0.,.45,1.])
@@ -101,8 +110,13 @@ void fragment(){
 		title_sprite.hide()
 		add_child(title_sprite)
 		_request_title_page(0)
-	fit_background(bounds)
-	present(0.)
+
+func warm_title_until(time: float) -> void:
+	var end := mini(title_frames.size(), ceili(time * title_fps))
+	for i in end:
+		var frame: Variant = title_frames[i]
+		if frame != null: _request_title_page(int(frame.atlas))
+
 func _flow(bottom:bool)->ColorRect:
 	var layer:=ColorRect.new();layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(layer)
@@ -146,13 +160,14 @@ static func exit_amount(time:float)->float:
 	var scene_time:=time if time<.61 else maxf(.61,time-1.5)
 	return 1.-authored_ease((scene_time-4.58)/.52)
 func present(time:float, cover_to_exit:bool=false)->void:
-	if paused or not is_instance_valid(background):return
+	if paused or not is_instance_valid(flame_layer):return
 	clock=time
-	var scene_time:=time if time<.61 else maxf(.61,time-1.5)
-	var phase:=authored_ease((time-.12)/.42)*(1.-authored_ease((scene_time-4.68)/.53))
-	for layer in [background,sky_flow,mist_flow]:layer.modulate.a=phase
-	if cover_to_exit:background.modulate.a=1.0
-	for layer in [sky_flow,mist_flow]:layer.material.set_shader_parameter("clock",time)
+	if include_backdrop:
+		var scene_time:=time if time<.61 else maxf(.61,time-1.5)
+		var phase:=authored_ease((time-.12)/.42)*(1.-authored_ease((scene_time-4.68)/.53))
+		for layer in [background,sky_flow,mist_flow]:layer.modulate.a=phase
+		if cover_to_exit:background.modulate.a=1.0
+		for layer in [sky_flow,mist_flow]:layer.material.set_shader_parameter("clock",time)
 	var title:=authored_ease((time-.47)/.31)*exit_amount(time)
 	for letter in letters:
 		letter.modulate.a=title

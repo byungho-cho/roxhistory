@@ -9,6 +9,7 @@ const ReadinessArt:=preload("res://scripts/hunt_readiness_art.gd")
 var branch_video:BranchVS
 var formation_vs: Control
 var formation_vs_ally: TextureRect
+var formation_vs_enemy: TextureRect
 var prep_tags:Array[Control]=[]
 var chapter_one_solo:=false
 var chapter_story_encounter: Dictionary = {}
@@ -207,6 +208,8 @@ const VS_APPROACH_SECONDS := .65
 const VS_APPROACH_POSE_SECONDS := .80
 const VS_RECENTER_SECONDS := .55
 const FORMATION_READY_SECONDS := 1.0
+const FORMATION_VS_OPACITY := .8
+const FORMATION_VS_FIRE_END := 2.65
 const TRANSITION_SECONDS := 9.25 # Retained for the standalone legacy duel lab.
 const HUNT_AUDIO := preload("res://scripts/hunt_audio.gd")
 const HUNTER_BATTLE_CENTER := Vector2(521,279)
@@ -723,13 +726,19 @@ func build_arrival() -> void:
 	if chapter_story_number > 0:
 		formation_vs = vs_layer
 		formation_vs.name = "HuntFormationVersus"
-		formation_vs.modulate.a = .8
+		formation_vs.modulate.a = FORMATION_VS_OPACITY
+		branch_video = BranchVS.new()
+		branch_video.include_backdrop = false
+		branch_video.name = "HuntFormationBurningTitle"
+		branch_video.scale = Vector2.ONE * .58
+		branch_video.position = Vector2(480,100) - Vector2(480,268) * branch_video.scale
+		formation_vs.add_child(branch_video)
+		branch_video.warm_title_until(FORMATION_VS_FIRE_END)
 		formation_vs_ally = MATCH.picture(formation_vs, preparation_han_portrait.texture, Rect2(224,3,130,130))
 		formation_vs_ally.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		var enemy_art := preparation_power.get_node("HuntEnemyReadinessPortrait") as TextureRect
-		var enemy := MATCH.picture(formation_vs, enemy_art.texture, Rect2(606,3,130,130))
-		enemy.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		MATCH.picture(formation_vs, preload(PREP_02E_DIR+"vs-stone.png"), Rect2(431,18,98,104))
+		formation_vs_enemy = MATCH.picture(formation_vs, enemy_art.texture, Rect2(606,3,130,130))
+		formation_vs_enemy.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		formation_vs.hide()
 	else:
 		_build_legacy_battle_vs(vs_layer)
@@ -796,6 +805,22 @@ func advance_arrival(delta: float) -> void:
 
 func entry_ease(progress: float) -> float:
 	return Tween.interpolate_value(0.0,1.0,progress,1.0,Tween.TRANS_BACK,Tween.EASE_OUT)
+
+func _animate_formation_vs(before: float, elapsed: float) -> void:
+	# Use the original ignition and burn. The long ash hold is omitted so the
+	# battle can start after the one-second view of the formation.
+	var time := elapsed * FORMATION_VS_FIRE_END / FORMATION_READY_SECONDS
+	var previous_time := before * FORMATION_VS_FIRE_END / FORMATION_READY_SECONDS
+	var entry := BranchVS.authored_ease((time - .19) / .49)
+	formation_vs.modulate.a = FORMATION_VS_OPACITY * (1.0 - smoothstep(.90, FORMATION_READY_SECONDS, elapsed))
+	formation_vs_ally.position.x = 224.0 - (1.0 - entry) * 101.0
+	formation_vs_enemy.position.x = 606.0 + (1.0 - entry) * 101.0
+	formation_vs_ally.modulate.a = entry
+	formation_vs_enemy.modulate.a = entry
+	branch_video.present(time)
+	if previous_time < VS_CONTACT and time >= VS_CONTACT:
+		hunt_audio.cue("S11",2)
+
 
 func animate_battle_vs(before: float, elapsed: float) -> void:
 	match_vs.root.hide();match_impact.hide()
@@ -2004,7 +2029,8 @@ func start_combat() -> void:
 		header_right.hide()
 		formation_vs_ally.texture = preparation_han_portrait.texture
 		formation_vs.show()
-		if app.settings.get_value("app","sound",true): hunt_audio.cue("S11",2)
+		branch_video.play()
+		_animate_formation_vs(-1.0, 0.0)
 		return
 	_end_prep_equipment()
 	_finish_prep_camera()
@@ -2021,6 +2047,7 @@ func advance_transition(delta: float) -> void:
 	var before := transition_elapsed
 	transition_elapsed += delta
 	if formation_vs != null:
+		_animate_formation_vs(before, transition_elapsed)
 		if transition_elapsed >= FORMATION_READY_SECONDS:
 			finish_battle_transition()
 		return
@@ -2039,6 +2066,7 @@ func finish_battle_transition() -> void:
 	if stage_one_one:
 		pan = Vector2.ZERO
 		if formation_vs != null: battle_recenter_age = 0.0
+	branch_video.stop()
 	if formation_vs != null:
 		formation_vs.hide()
 		placement_grid.hide()
@@ -2047,8 +2075,6 @@ func finish_battle_transition() -> void:
 		_sync_chapter_preparation_foes()
 		header_left.show()
 		header_right.show()
-	else:
-		branch_video.stop()
 	var solo := _uses_independent_first_hunt()
 	approach = 1.0
 	if solo:
