@@ -20,7 +20,7 @@ const HuntParty := preload("res://scripts/hunt_party_picker.gd")
 # From the allied formation's centroid to the opposing formation's centroid.
 const PREP_ALLY_FORWARD := Vector2(900, -634)
 const PREP_PREY_IDLE_RATE := .5
-const CampaignSaebomPrep := preload("res://scripts/hunt_campaign_saebom.gd")
+const CampaignSaebomPrep := preload("res://scripts/saebom_approved/field_rig.gd")
 var prep_club_visible := false
 const HanModel = preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const DuelWorld := preload("res://scripts/duel_shared_world.gd")
@@ -691,7 +691,7 @@ func _end_prep_equipment() -> void:
 		tank.club.visible = prep_club_visible
 	if prep_saebom_view != null:
 		prep_saebom_view.model.hide()
-		prep_saebom_view.model.queue_free()
+		prep_saebom_view.mount.queue_free()
 		prep_saebom_view = null
 		for mesh: MeshInstance3D in prep_saebom_donor_layers:
 			mesh.layers = int(prep_saebom_donor_layers[mesh])
@@ -4285,7 +4285,7 @@ func update_actors(delta: float) -> void:
 			_sync_first_hunt_visual_origin(hunters[0].display)
 			_sync_first_hunt_visual_origin(deer.display)
 	if prep_saebom_view != null:
-		prep_saebom_view.sync("idle", pose_clock, 1.0)
+		prep_saebom_view.sync("rest", pose_clock)
 	for i in prep_ally_indices:
 		ActorSize.apply(hunters[i], FORMATION_HERO_IDS[i], _resting_battlefield_zoom())
 	if is_instance_valid(prep_saebom_knife): prep_saebom_knife.queue_redraw()

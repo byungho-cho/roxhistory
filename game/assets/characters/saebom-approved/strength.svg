@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+<defs>
+ <linearGradient id="palm" x2=".4" y2="1"><stop stop-color="#fff49c"/><stop offset=".45" stop-color="#ffc742"/><stop offset="1" stop-color="#dc841d"/></linearGradient>
+ <linearGradient id="finger" x2=".38" y2="1"><stop stop-color="#fff9b6"/><stop offset=".48" stop-color="#ffd459"/><stop offset="1" stop-color="#eba328"/></linearGradient>
+ <path id="shape" d="M16 54 L16 47 Q15 44 12 41 L6 32 Q4 28 7 25 L11 22 L10 17 Q10 13 14 12 L18 12 Q20 8 24 8 L28 8 Q30 4 35 5 L39 6 Q42 6 43 10 L46 10 Q51 10 52 15 L54 27 Q56 34 51 40 L46 46 L45 55 Q31 59 16 54 Z"/>
+</defs>
+<g transform="rotate(-12 32 32)" stroke-linejoin="round" stroke-linecap="round">
+ <use href="#shape" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#shape" fill="#fff2a0" stroke="#fff4a9" stroke-width="6"/>
+ <use href="#shape" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#shape" fill="url(#palm)" stroke="#643617" stroke-width="3.7"/>
+ <g fill="url(#finger)" stroke="#774019" stroke-width="2.1">
+  <path d="M11 18 Q10 15 14 14 L17 14 Q20 14 20 17 L22 26 Q22 29 19 30 L16 30 Q13 30 13 27Z"/>
+  <path d="M19 14 Q18 11 22 10 L26 10 Q29 10 30 14 L31 24 Q31 28 27 29 L24 29 Q21 29 21 25Z"/>
+  <path d="M29 11 Q28 7 32 7 L37 7 Q41 8 41 12 L42 23 Q42 27 38 28 L35 28 Q32 28 32 24Z"/>
+  <path d="M41 15 Q40 12 44 12 L47 12 Q50 13 50 16 L52 24 Q53 28 49 29 L46 29 Q43 29 43 26Z"/>
+ </g>
+ <path d="M8 27 Q11 22 15 23 L29 29 Q33 31 31 34 Q29 38 24 36 L18 34 Q22 39 21 42" fill="url(#finger)" stroke="#75401a" stroke-width="2.6"/>
+ <path d="M42 32 Q37 33 34 37 M17 48 Q29 51 44 47" fill="none" stroke="#ae681d" stroke-width="2"/>
+ <path d="M19 51 Q29 54 42 50" fill="none" stroke="#ffe48a" stroke-width="2.4"/>
+</g></svg>
