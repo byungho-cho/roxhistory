@@ -261,9 +261,9 @@ func character_preview_scale() -> float:
 
 func _visible_body_scale(side: int) -> float:
 	if side == 0 and uses_han_duel_combo():
-		return HAN_FOREST_VISIBLE_SCALE
+		return HAN_FOREST_VISIBLE_SCALE * (Hunt.ALLY_STANDARD_WIDTH_PX / 42.5) if is_instance_valid(app) and test_ally == "hangyeol" else HAN_FOREST_VISIBLE_SCALE
 	if side == 1 and is_instance_valid(app) and test_ally in ["hangyeol", "gahui"] and b.key == "forest":
-		return FOREST_DEER_VISIBLE_SCALE
+		return FOREST_DEER_VISIBLE_SCALE * (70.0 / (77.0 if test_ally == "gahui" else 79.0))
 	return character_preview_scale()
 
 func _displayed_body_point(side: int, point: Vector3, source_scale := 1.0) -> Vector3:

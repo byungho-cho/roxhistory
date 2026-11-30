@@ -54,7 +54,7 @@ const IMPACT_DRAW_SCALE := 1600.0 / 960.0
 
 var han := HybridCharacter.new()
 var model: HanModel
-const HAN_VISIBLE_SCALE := .707
+const HAN_VISIBLE_SCALE := .707 * (60.0 / 59.0)
 const HAN_SCALE_SHADER := preload("res://shaders/hunt_actor_visual_scale.gdshader")
 var han_scale_material := ShaderMaterial.new()
 var floor_label: Label

@@ -1777,6 +1777,10 @@ func _draw_pose(dt:float)->void:
 		actor.preview.modulate=tint
 		u.ring.modulate=tint
 		actor.preview.position=u.feet
+		if i < 3 and not story_encounter.is_empty():
+			Hunt.set_ally_display_width(actor.preview.display, _ally_reference_width(i))
+		elif i >= 3 and not story_encounter.is_empty():
+			Hunt.set_enemy_display_width(actor.preview.display, u.id, int(story_encounter.number), i - 3, true)
 		actor.preview.z_index=int(u.feet.y)
 		u.ring.position=u.feet;u.ring.visible=u.hp>0
 		if ring_project.is_valid() and u.hp>0 and i!=1:
@@ -1955,11 +1959,20 @@ func _paint_cast_notices()->void:
 		point.y=minf(point.y,float(u.feet.y)-76.0)
 		cast_notice_style.draw_cast_notice(cast_notice_paint,point,null,notice.icon,notice.linked,_effect_clock()-float(notice.at))
 
+func _ally_reference_width(index: int) -> float:
+	var stage := int(story_encounter.get("number", 0))
+	if stage == 1: return [35.0,43.0,43.0][index]
+	if index == 1 and stage == 6: return 45.0
+	if index == 1 and stage == 8: return 46.0
+	return [38.0,46.0,47.0][index]
+
 func _paint_bars()->void:
 	for i in units.size():
 		var u := units[i]
 		if u.hp<=0:continue
 		var lift:=76.0 if story_encounter.is_empty() else 76.0*Hunt.BATTLEFIELD_MODEL_MULTIPLIER
+		if not story_encounter.is_empty():
+			lift *= Hunt.ally_display_correction(u.actor.preview.display)
 		var at:Vector2=u.feet-Vector2(23,lift)
 		var back:=Rect2(at,Vector2(46,5))
 		bars_paint.draw_rect(back,Color("211f23"))
@@ -2118,7 +2131,7 @@ func _deer_tip(u:Dictionary)->Vector2:
 	return _project_actor_point(view, point)
 
 func _project_actor_point(view: HybridCharacter, point: Vector3) -> Vector2:
-	return view.position+(view.display.position+view.camera.unproject_position(point)*view.display.scale)*view.scale
+	return view.position+(view.display.position+view.camera.unproject_position(point)*view.display.scale)*view.scale*Hunt.ally_display_correction(view.display)
 
 
 

@@ -63,7 +63,7 @@ func _install_duel_gahui() -> void:
  shared_world.scene.add_child(gahui)
  gahui.position=shared_world.bodies[0].position
  gahui.initialize(shared_world.bodies[1])
- _scale_gahui_model(character_preview_scale())
+ _scale_gahui_model(character_preview_scale() * (60.0 / 74.0))
  gahui.shot_arrived.connect(_duel_shot_arrived)
  vfx = GahuiVfx.new()
  shared_world.scene.add_child(vfx)
@@ -144,7 +144,7 @@ func _install_gahui():
  b.play("idle")
  shared_world.bodies[1].position = DEER_ORIGIN
  b.preview.pivot.rotation.y = -1.4
- b.preview.pivot.scale *= FLOWER_DEER_LAB_SCALE * character_preview_scale()
+ b.preview.pivot.scale *= FLOWER_DEER_LAB_SCALE * character_preview_scale() * (70.0 / 78.0)
 
  gahui = Gahui.new()
  shared_world.scene.add_child(gahui)
@@ -156,7 +156,7 @@ func _install_gahui():
   _fail_trial(3)
   return
  # Resize the model about the original footline, without resizing the world effects.
- _scale_gahui_model(GAHUI_LAB_SCALE * character_preview_scale())
+ _scale_gahui_model(GAHUI_LAB_SCALE * character_preview_scale() * (60.0 / 142.0))
  vfx = GahuiVfx.new()
  shared_world.scene.add_child(vfx)
  gahui.shot_started.connect(func(_point:Vector3):shot_total+=1)
@@ -234,7 +234,7 @@ func _ensure_stag() -> void:
  stag_actor.preview.pivot.reparent(shared_world.bodies[1],false)
  stag_actor.preview.pivot.position=Vector3.ZERO
  stag_actor.preview.pivot.rotation.y=-1.4
- stag_actor.preview.pivot.scale=Vector3.ONE*DEER_LAB_SCALE*character_preview_scale()
+ stag_actor.preview.pivot.scale=Vector3.ONE*DEER_LAB_SCALE*character_preview_scale()*(80.0/192.0)
  stag_driver=flower_driver.get_script().new()
  stag_driver.setup(stag_actor,shared_world.bodies[1],gahui,true)
  stag_driver.set_visible(false)

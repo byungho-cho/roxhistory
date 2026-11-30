@@ -705,7 +705,8 @@ func _sync_chapter_preparation_foes() -> void:
 		actor.heading = battlefield_ground_heading(actor.camera, -prep_global_projection.basis_xform(PREP_ALLY_FORWARD))
 		actor.sample_native_phase("idle", fposmod(pose_clock * PREP_PREY_IDLE_RATE + .29 * i, maxf(.01, actor.native.length(NativeBoar.Prey.clips(actor.native_species).idle))))
 		actor.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-		tag.position = actor.position + Vector2(0, -actor.world_height * actor.scale.y - 15)
+		set_enemy_display_width(actor.display, actor.native_species, chapter_story_number, i, false)
+		tag.position = actor.position + Vector2(0, -actor.world_height * actor.scale.y * ally_display_correction(actor.display) - 15)
 
 
 func build_arrival() -> void:
@@ -2070,6 +2071,43 @@ func _install_first_hunt_visual_scale(display: Sprite2D, scale_factor: float) ->
 	_sync_first_hunt_visual_origin(display)
 
 
+
+# Reference widths are visible idle silhouettes in the 1280x720 battlefield capture.
+# Apply a uniform display-only correction; do not resize the rig or its hurt boxes.
+const ALLY_STANDARD_WIDTH_PX := 60.0
+
+const ENEMY_WIDTHS := {"forest":70.0,"stag":80.0,"juvenile":90.0,"adult":120.0}
+const PREP_ENEMY_REFERENCE := [[53.0],[63.0],[63.0,52.0],[63.0,52.0,52.0],[45.0],[45.0,52.0],[45.0,52.0,52.0],[45.0,62.0,52.0],[45.0,62.0,64.0],[92.0]]
+const LIVE_ENEMY_REFERENCE := [[62.0],[82.0],[82.0,69.0],[82.0,69.0,69.0],[49.0],[50.0,69.0],[50.0,69.0,69.0],[50.0,78.0,69.0],[48.0,81.0,81.0],[101.0]]
+
+static func set_enemy_display_width(display: Sprite2D, species: String, stage: int, slot: int, combat: bool) -> void:
+	if not ENEMY_WIDTHS.has(species) or stage < 1 or stage > PREP_ENEMY_REFERENCE.size(): return
+	var widths: Array = (LIVE_ENEMY_REFERENCE if combat else PREP_ENEMY_REFERENCE)[stage - 1]
+	if slot < 0 or slot >= widths.size(): return
+	_set_display_width(display, ENEMY_WIDTHS[species], widths[slot])
+
+static func set_ally_display_width(display: Sprite2D, width_at_reference: float) -> void:
+	_set_display_width(display, ALLY_STANDARD_WIDTH_PX, width_at_reference)
+
+static func _set_display_width(display: Sprite2D, target: float, width_at_reference: float) -> void:
+	var effect := display.material as ShaderMaterial
+	if effect == null or effect.shader != FirstHuntVisualScale:
+		effect = ShaderMaterial.new()
+		effect.shader = FirstHuntVisualScale
+		display.material = effect
+	effect.set_shader_parameter("foot_origin", -display.position / display.scale)
+	effect.set_shader_parameter("ally_presentation_scale", target / width_at_reference)
+
+static func ally_display_correction(display: Sprite2D) -> float:
+	var effect := display.material as ShaderMaterial
+	if effect == null or effect.shader != FirstHuntVisualScale: return 1.0
+	var correction: Variant = effect.get_shader_parameter("ally_presentation_scale")
+	return float(correction) if correction != null else 1.0
+
+func _prep_ally_reference_width(index: int, solo: bool) -> float:
+	if solo and index == 0: return 50.0 if running else 49.0
+	return [31.0,40.5,34.0][index]
+
 func _sync_first_hunt_visual_origin(display: Sprite2D) -> void:
 	var effect := display.material as ShaderMaterial
 	if effect != null and effect.shader == FirstHuntVisualScale:
@@ -2750,7 +2788,9 @@ func _first_hunt_combo_clock() -> float:
 	return manual_combat_clock - first_hunt_combo_at
 
 func _project_first_hunt_han(point: Vector3) -> Vector2:
-	return _project_first_hunt_actor(hunters[0], point)
+	var at := _project_first_hunt_actor(hunters[0], point)
+	var feet: Vector2 = hunters[0].position
+	return feet + (at - feet) * ally_display_correction(hunters[0].display)
 
 
 func _project_first_hunt_actor(actor: Node2D, point: Vector3) -> Vector2:
@@ -4028,6 +4068,9 @@ func update_actors(delta: float) -> void:
 			_sync_first_hunt_visual_origin(deer.display)
 	if prep_saebom_view != null:
 		prep_saebom_view.sync("idle", pose_clock, 1.0)
+	if chapter_story_number > 0 or stage_one_one:
+		for i in hunters.size():
+			set_ally_display_width(hunters[i].display, _prep_ally_reference_width(i, independent_first_hunt))
 	if is_instance_valid(prep_saebom_knife): prep_saebom_knife.queue_redraw()
 	var independent_prey := independent_first_hunt
 	var charge_clock := first_hunt_deer_age if independent_prey else pose_clock
@@ -4063,6 +4106,8 @@ func update_actors(delta: float) -> void:
 		deer.scale = Vector2.ONE * pc_prepared_actor_scales[hunters.size()]
 	# Sprite vertices only: keep transform, rig sample and physical sweep unchanged.
 	deer.display.offset=ordinary_prey_visual_offset/(deer.scale*deer.display.scale)
+	if independent_prey and deer is NativeBoar and deer.native_species == ChapterOneCatalog.FLOWER:
+		_set_display_width(deer.display, ENEMY_WIDTHS[ChapterOneCatalog.FLOWER], 71.0 if running else 72.0)
 	deer.walking = 1.0 if transition_elapsed>=0 and approach>0.0 and approach<1.0 else (movement_beat if running and (charge or basic_recoil>0.0) else 0.0)
 	if deer_close_travel: deer.walking = maxf(deer.walking,.74)
 	deer.heading = battlefield_ground_heading(deer.camera,deer.position.direction_to(hunters[0].position))
@@ -4104,16 +4149,16 @@ func update_actors(delta: float) -> void:
 	for i in hunters.size():
 		var anchor := han_head_ground if i==0 and han_head_ground.is_finite() else hunters[i].position
 		var rise := _forest_duel_gap() * .67 if i==0 and forest_duel and running else 63.0*BATTLEFIELD_MODEL_MULTIPLIER
-		points.append(transform*(anchor+Vector2(0,-rise)))
+		points.append(transform*(anchor+Vector2(0,-rise*ally_display_correction(hunters[i].display))))
 	var head_prey := prey_start if independent_prey and not running else first_hunt_prey_ground if independent_prey else prey_visual_anchor
-	points.append(transform*(head_prey+Vector2(0,-deer.world_height*deer.scale.y-15)))
+	points.append(transform*(head_prey+Vector2(0,-deer.world_height*deer.scale.y*ally_display_correction(deer.display)-15)))
 	NativeHud.sync_heads(head_headers,points,transform*Rect2(8,70,944,350),NativeHud.HP_FADE_SECONDS if arrival_finished and (transition_elapsed>=0.0 or running) else -INF)
 	if first_hunt_end_age >= 0.0:
 		prey_hud.hide()
 	for i in prep_tags.size():
 		var tag:=prep_tags[i]
 		var actor=hunters[i] if i<3 else deer
-		tag.position=actor.position+Vector2(0,-63*BATTLEFIELD_MODEL_MULTIPLIER if i<3 else -deer.world_height*deer.scale.y-15)
+		tag.position=actor.position+Vector2(0,-63*BATTLEFIELD_MODEL_MULTIPLIER*ally_display_correction(actor.display) if i<3 else -deer.world_height*deer.scale.y-15)
 		tag.visible=arrival_finished and transition_elapsed<0.0 and not running and (i==3 or i in prep_ally_indices)
 	if chapter_one_solo:
 		for i in [1,2]:head_headers[i].panel.hide()
