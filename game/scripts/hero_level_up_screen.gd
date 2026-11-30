@@ -39,6 +39,19 @@ const VALLEY_ART := ART + "valley/"
 const URAM_IDLE := preload("res://assets/ui/hero-level-up/valley/uram-levelup-idle.ogv")
 const URAM_ACTION := preload("res://assets/ui/hero-level-up/valley/uram-action.ogv")
 const URAM_POST_TOUCH_IDLE := preload("res://assets/ui/hero-level-up/valley/uram-levelup-post-touch-idle.ogv")
+const VALLEY_MOTIONS := {
+	1: [URAM_IDLE, URAM_ACTION, URAM_POST_TOUCH_IDLE],
+	3: [
+		preload("res://assets/ui/hero-level-up/valley/gahui-levelup-idle.ogv"),
+		preload("res://assets/ui/hero-level-up/valley/gahui-action.ogv"),
+		preload("res://assets/ui/hero-level-up/valley/gahui-levelup-post-touch-idle.ogv"),
+	],
+	4: [
+		preload("res://assets/ui/hero-level-up/valley/bau-levelup-idle.ogv"),
+		preload("res://assets/ui/hero-level-up/valley/bau-action.ogv"),
+		preload("res://assets/ui/hero-level-up/valley/bau-levelup-post-touch-idle.ogv"),
+	],
+}
 const VALLEY_TERRAIN := preload("res://assets/ui/hero-level-up/valley/valley.jpg")
 const VALLEY_MIST := preload("res://assets/ui/hero-level-up/valley/mist.png")
 const HanLevelUpMotion := preload("res://scripts/han_level_up_motion.gd")
@@ -406,10 +419,8 @@ func make_hero_motion() -> void:
 	hero_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hero_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	active_foreground.add_child(hero_frame)
-	if selected == 1:
-		play_uram_motion(false)
-	elif swipe_follow_hero:
-		show_valley_start()
+	if swipe_follow_hero or selected == 1:
+		play_valley_motion(false)
 	else:
 		play_hero_motion(true)
 
@@ -435,11 +446,8 @@ func play_hero_motion(action: bool, mode_changed := false) -> void:
 		return
 	if not is_instance_valid(hero_video): return
 	var player := hero_video
-	if selected == 1:
-		play_uram_motion(action)
-		return
-	if swipe_follow_hero:
-		play_valley_action(action)
+	if swipe_follow_hero or selected == 1:
+		play_valley_motion(action)
 		return
 	var clips: Dictionary = MOTIONS[selected]
 	motion_generation += 1
@@ -458,13 +466,14 @@ func play_hero_motion(action: bool, mode_changed := false) -> void:
 	player.play()
 	show_hero_when_ready(player, motion_generation)
 
-func play_uram_motion(action: bool) -> void:
+func play_valley_motion(action: bool) -> void:
 	var player := hero_video
-	var stream := URAM_IDLE
+	var clips: Array = VALLEY_MOTIONS[selected]
+	var stream: VideoStream = clips[0]
 	if action:
-		stream = URAM_ACTION
-	elif player.stream == URAM_ACTION:
-		stream = URAM_POST_TOUCH_IDLE
+		stream = clips[1]
+	elif player.stream == clips[1]:
+		stream = clips[2]
 	motion_generation += 1
 	if action or player.stream == null:
 		show_valley_start()
@@ -474,25 +483,6 @@ func play_uram_motion(action: bool) -> void:
 	player.stream = stream
 	player.loop = not action
 	player.hide()
-	player.play()
-	show_hero_when_ready(player, motion_generation)
-
-func play_valley_action(action: bool) -> void:
-	var player := hero_video
-	motion_generation += 1
-	if not action:
-		# Preserve the approved end pose, including Uram's lowered shield.
-		freeze_hero_frame()
-		player.stop()
-		player.hide()
-		if not is_instance_valid(hero_frame.texture):
-			show_valley_start()
-		return
-	show_valley_start()
-	player.stop()
-	if not is_instance_valid(player.stream):
-		player.stream = load(VALLEY_ART + str(DATA[selected][1]) + "-action.ogv") as VideoStream
-	player.loop = false
 	player.play()
 	show_hero_when_ready(player, motion_generation)
 
