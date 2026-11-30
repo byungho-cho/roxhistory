@@ -27,9 +27,11 @@ const LOCKED_HEADS := [
 	preload(ART + "12_roster_gahui_locked.png"),
 	preload(ART + "13_roster_bau_locked.png"),
 ]
-const ROLES := ["근거리 공격", "방어 · 패링", "원거리 지원", "치유 · 원거리", "주술 · 범위 공격"]
-const CHECK := preload(ART + "14_check_selected.png")
-const UNCHECK := preload(ART + "15_check_empty.png")
+const CHECK := preload(ART + "retouch_check.svg")
+const UNCHECK := preload(ART + "retouch_unchecked.svg")
+const RECRUIT := preload(ART + "retouch_recruit.svg")
+const DISPLAY_STATS := ["전투력", "HP", "공격력"]
+const STAT_COLORS := [Color("ff8a80"), Color("91d5ff"), Color("ffdc77")]
 
 var app
 var owned: Array[String] = []
@@ -45,13 +47,13 @@ var footer_slots: Array[Dictionary] = []
 var faces: Array[Texture2D] = []
 var preview_layer: Control
 var preview_index := -1
-var preview_name: Label
-var preview_role: TextureRect
+var preview_name: TextureRect
 var han_motion: Control
 var poster: TextureRect
 var video: VideoStreamPlayer
 var bold := FontVariation.new()
 var roster_semibold := FontVariation.new()
+var roster_bold := FontVariation.new()
 
 
 static func active_party(state: Dictionary, available: Array) -> Array[String]:
@@ -69,6 +71,8 @@ func _ready() -> void:
 	z_index = 100
 	bold.base_font = SANS
 	bold.variation_embolden = .55
+	roster_bold.base_font = SANS
+	roster_bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700.0}
 	roster_semibold.base_font = SANS
 	roster_semibold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 650.0}
 	picture(self, preload(ART + "01_meadow_original.png"), Rect2()).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -105,8 +109,9 @@ func fit() -> void:
 
 func build_hero() -> void:
 	button(content, "HuntPartyBack", "뒤로가기", Rect2(54,29,62,62), canceled.emit, preload(ART + "05_back_gold.png"))
-	label(content, chapter_title, Rect2(130,34,610,37), 23, MOSS, bold)
-	label(content, "함께 출전할 동료를 고르세요.", Rect2(131,71,610,30), 16, MOSS)
+	var title := label(content, chapter_title, Rect2(130,34,610,43), 31, PAPER, roster_bold)
+	title.add_theme_color_override("font_shadow_color", Color("211a12"))
+	title.add_theme_constant_override("shadow_offset_y", 1)
 	picture(content, preload(ART + "21_panel_divider.png"), Rect2(866,88,1,613))
 	picture(content, preload(ART + "04_han_ground_shadow.png"), Rect2(383,652,285,72))
 	preview_layer = Control.new()
@@ -114,9 +119,9 @@ func build_hero() -> void:
 	content.add_child(preview_layer)
 	button(content, "HuntPartyHanMotion", "캐릭터 모션", Rect2(346,136,336,562), play_motion)
 	picture(content, preload(ART + "06_transition_shade.png"), Rect2(0,669,1440,47))
-	picture(content, preload(ART + "07_nameplate_rock.png"), Rect2(42.6,624,247.3,95))
-	preview_role = picture(content, null, Rect2(87,604,66,66))
-	preview_name = label(content, "", Rect2(163,609.5,170,58), 41, PAPER, SERIF)
+	picture(content, preload(ART + "retouch_rock_dark_gray.png"), Rect2(57,636,208,70))
+	preview_name = picture(content, null, Rect2(81,602,154,82))
+	preview_name.name = "HuntPartyCarvedName"
 	show_preview(0, false)
 
 
@@ -132,8 +137,7 @@ func show_preview(index: int, animate := true) -> void:
 		poster = null
 		preview_index = index
 		var hero: Array = LABELS[index]
-		preview_name.text = hero[0]
-		preview_role.texture = preload(ART + "08_role_melee.png") if index == 0 else ROLE_ART.role_texture(hero[3])
+		preview_name.texture = load(ART + "retouch_name_" + str(hero[1]) + ".png")
 		if index == 0:
 			han_motion = HAN_MOTION.new()
 			han_motion.can_animate = func(): return app.application_active and is_visible_in_tree()
@@ -224,7 +228,13 @@ func build_roster() -> void:
 	var owned_label := label(content, "보유 %d / 전체 %d" % [owned.size(), LABELS.size()], Rect2(1202,162,184,29), 20, GOLD, bold)
 	owned_label.name = "HuntPartyOwnedCount"
 	owned_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	picture(content, preload(ART + "20_roster_header_divider.png"), Rect2(913,194,473,1))
+	picture(content, preload(ART + "20_roster_header_divider.png"), Rect2(913,205,473,1))
+	var guide := label(content, "함께 출전할 동료를 고르세요.", Rect2(913,624,473,34), 21, PAPER, roster_bold)
+	guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for col in DISPLAY_STATS.size():
+		var header := label(content, DISPLAY_STATS[col], Rect2(1159+col*43,181,43,24), 14, STAT_COLORS[col], roster_bold)
+		header.name = "HuntPartyStatHeader%d" % col
+		header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var gray := ShaderMaterial.new()
 	gray.shader = Shader.new()
 	gray.shader.code = "shader_type canvas_item; void fragment(){ COLOR.rgb = vec3(dot(COLOR.rgb, vec3(.299,.587,.114))); }"
@@ -240,8 +250,17 @@ func build_roster() -> void:
 		if not is_owned:
 			face.material = gray
 			face.modulate.a = .79
-		label(row, display_name, Rect2(138,8,230,31), 21, PAPER, bold)
-		roster_secondary(row, ROLES[index], Rect2(139,37,233,27), 20)
+		var role_texture: Texture2D = preload(ART + "08_role_melee.png") if id == HAN else ROLE_ART.role_texture(LABELS[index][3])
+		picture(row, role_texture, Rect2(139,24,25,25))
+		label(row, display_name, Rect2(170,17,68,39), 25, Color.WHITE, roster_bold)
+		var level := int(HeroGrowth.read(app.model.state, id).level) if is_owned else 1
+		var stats := HeroGrowth.stats_at(id, level)
+		# Match the current preparation screen's combat power calculation.
+		var values := [int(stats.hp) * int(HeroGrowth.Duel.SKILLS.thrust.damage), int(stats.hp), int(stats.attack)]
+		for col in values.size():
+			var value := label(row, str(values[col]), Rect2(246+col*43,22,43,29), 15, STAT_COLORS[col], roster_bold)
+			value.name = "HuntPartyStat%d" % col
+			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		picture(row, preload(ART + "19_roster_row_divider.png"), Rect2(0,72,473,1))
 		var check: TextureRect
 		if is_owned:
@@ -256,9 +275,8 @@ func build_roster() -> void:
 			recruit_area.size = Vector2(82,32)
 			recruit_area.mouse_filter = Control.MOUSE_FILTER_STOP
 			row.add_child(recruit_area)
-			picture(recruit_area, preload(ART + "17_recruit_gold.png"), Rect2(Vector2.ZERO,recruit_area.size))
-			var recruit := label(recruit_area, "모집", Rect2(0,1,82,30), 15, Color("38240f"), bold)
-			recruit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			var recruit := picture(recruit_area, RECRUIT, Rect2(25,0,34,34))
+			recruit.name = "HuntPartyRecruitBadge"
 		card_ui.append({"id":id, "chosen":chosen, "check":check})
 
 

@@ -88,7 +88,9 @@ func begin_idle(pulse_delay: float) -> void:
 	idle_player.show()
 
 func play_swing() -> void:
-	if swing_active: return
+	# Show frame zero immediately, even while the previous swing is playing.
+	player.stop()
+	player.hide()
 	swing_active = true
 	idle_player.stop()
 	idle_player.hide()
