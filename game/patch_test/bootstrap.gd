@@ -1,13 +1,13 @@
 extends Control
 
-const BASE_VERSION := "0.339.339"
-const BASE_COMMIT := "5a139c938502202b6a69303513e6c689657cb737"
-const RUNTIME := "godot-4.5.1-android-reset-339"
-const RELEASE_ROOT := "https://github.com/byungho-cho/roxhistory/releases/download/android-patches-0.339.339/"
-const WINDOWS_BASE_VERSION := "0.339.341"
-const WINDOWS_BASE_COMMIT := "94cf90bd98255df9e38b472e8514e6dc5d202e04"
-const WINDOWS_RUNTIME := "godot-4.5.1-windows-341"
-const WINDOWS_RELEASE_ROOT := "https://github.com/byungho-cho/roxhistory/releases/download/windows-patches-0.339.341/"
+const BASE_VERSION := "0.379.379"
+const BASE_COMMIT := "931eaace10e2067824d7b8a707780c2c5fc7dc63"
+const RUNTIME := "godot-4.5.1-android-379"
+const RELEASE_ROOT := "https://github.com/byungho-cho/roxhistory/releases/download/android-patches-0.379.379/"
+const WINDOWS_BASE_VERSION := "0.379.379"
+const WINDOWS_BASE_COMMIT := "931eaace10e2067824d7b8a707780c2c5fc7dc63"
+const WINDOWS_RUNTIME := "godot-4.5.1-windows-379"
+const WINDOWS_RELEASE_ROOT := "https://github.com/byungho-cho/roxhistory/releases/download/windows-patches-0.379.379/"
 
 var windows_channel := OS.has_feature("rox_windows_patch")
 var channel_base := WINDOWS_BASE_VERSION if windows_channel else BASE_VERSION
@@ -25,13 +25,13 @@ var title_active := false
 var restart_pending := false
 const TRUST := preload("res://patch_test/patch_key.gd")
 
-var cache := "user://rox-windows-patches-" + channel_base + "/" if windows_channel else "user://rox-patches-0.339.339/"
+var cache := ("user://rox-windows-patches-" if windows_channel else "user://rox-patches-") + channel_base + "/"
 var index := cache + "current.json"
 var shade:ColorRect
 var popup:CenterContainer
 enum Phase { IDLE, CHECKING, AVAILABLE, CURRENT, DOWNLOADING, VERIFYING, READY, CHECK_FAILED, DOWNLOAD_FAILED,
 	APK_READY, APK_PERMISSION, APK_INSTALLING, APK_INSTALL_FAILED }
-const APK_CHANNEL := "https://github.com/byungho-cho/roxhistory/releases/download/android-apk-channel-0.339.339/apk-latest.json"
+const APK_CHANNEL := "https://github.com/byungho-cho/roxhistory/releases/download/android-apk-channel-0.379.379/apk-latest.json"
 var apk_bridge: Object
 var android_activity: Object
 var installed_apk := {}

@@ -42,6 +42,13 @@ if ($Windows) {
         throw 'Provide the exact embedded Windows reference and its baseline pin.'
     }
     $expectedHash = $pin.reference_sha256
+} elseif ($base -eq '0.379.379') {
+    if (!$pin -or !$pin.apk_reference_every_payload_exact -or $pin.base -cne $base -or
+        $pin.base_commit -cne $baseCommit -or $pin.runtime -cne $runtime -or
+        $pin.reference_size -ne $referenceBytes -or $pin.build_commit -notmatch '^[a-f0-9]{40}$') {
+        throw 'Provide the exact signed Android reference and its baseline pin.'
+    }
+    $expectedHash = $pin.reference_sha256
 }
 if (!$baseCommit -or !$runtime -or $referenceHash -ne $expectedHash) { throw 'Wrong reference PCK for this runtime.' }
 $gameChanges = @(& git -C $GameRepo status --porcelain -- game)
