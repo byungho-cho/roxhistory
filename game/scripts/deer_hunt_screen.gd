@@ -210,6 +210,7 @@ const VS_RECENTER_SECONDS := .55
 const FORMATION_READY_SECONDS := 1.0
 const FORMATION_VS_OPACITY := .8
 const FORMATION_VS_FIRE_END := 2.65
+const FORMATION_VS_SCALE := 1.32
 const TRANSITION_SECONDS := 9.25 # Retained for the standalone legacy duel lab.
 const HUNT_AUDIO := preload("res://scripts/hunt_audio.gd")
 const HUNTER_BATTLE_CENTER := Vector2(521,279)
@@ -582,7 +583,10 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 		if sky:
 			sky.position=full_start-group.position
 			sky.size=Vector2(full_size.x,134.222*.7+start.y-full_start.y)
-	if is_instance_valid(branch_video):branch_video.fit_background(Rect2(full_start,full_size))
+	if formation_vs != null:
+		branch_video.position = full_start + full_size * .5 - branch_video.pivot_offset
+	elif is_instance_valid(branch_video):
+		branch_video.fit_background(Rect2(full_start,full_size))
 	battle_header.position = Vector2(-45,start.y+margin.y-4)
 	roster_home = Vector2(start.x,end.y-940.0*PREP_02E_SCALE)
 	footer_left_home = roster_home
@@ -730,9 +734,9 @@ func build_arrival() -> void:
 		branch_video = BranchVS.new()
 		branch_video.include_backdrop = false
 		branch_video.name = "HuntFormationBurningTitle"
-		branch_video.scale = Vector2.ONE * .58
-		branch_video.position = Vector2(480,100) - Vector2(480,268) * branch_video.scale
 		formation_vs.add_child(branch_video)
+		branch_video.pivot_offset = Vector2(480,268)
+		branch_video.scale = Vector2.ONE * FORMATION_VS_SCALE
 		branch_video.warm_title_until(FORMATION_VS_FIRE_END)
 		formation_vs_ally = MATCH.picture(formation_vs, preparation_han_portrait.texture, Rect2(224,3,130,130))
 		formation_vs_ally.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -817,6 +821,8 @@ func _animate_formation_vs(before: float, elapsed: float) -> void:
 	formation_vs_enemy.position.x = 606.0 + (1.0 - entry) * 101.0
 	formation_vs_ally.modulate.a = entry
 	formation_vs_enemy.modulate.a = entry
+	var shrink := smoothstep(.57, FORMATION_READY_SECONDS, elapsed)
+	branch_video.scale = Vector2.ONE * lerpf(FORMATION_VS_SCALE, .06, shrink)
 	branch_video.present(time)
 	if previous_time < VS_CONTACT and time >= VS_CONTACT:
 		hunt_audio.cue("S11",2)
