@@ -2,6 +2,7 @@ extends HybridCharacter
 
 const ASSETS := "res://assets/characters/d0048/"
 const CAMPAIGN_SHIELD := "res://assets/characters/campaign/uram-ember-shield.glb"
+const CombatArt := preload("res://scripts/uram_combat_presentation.gd")
 const CLUB_SIZE := Vector2(1.43,.53)
 var variant := 0
 var use_retouch := false
@@ -22,6 +23,7 @@ var tip_in_hand: Vector3
 var shield_anchor: Vector3
 var club: MeshInstance3D
 var shield: MeshInstance3D
+var combat_art: CombatArt
 
 func build_villager() -> void:
 	var path := comparison_model_path
@@ -52,6 +54,12 @@ func build_villager() -> void:
 	shield_anchor = skeleton.get_bone_global_rest(shield_bone).affine_inverse() * Vector3(.47,.99,.085)
 	club = make_equipment("stone-club.png",CLUB_SIZE,.35)
 	shield = make_equipment("hide-shield.png",Vector2(.61,.76),.36)
+	if use_retouch and comparison_model_path.is_empty():
+		for mesh: MeshInstance3D in pivot.find_children("*", "MeshInstance3D", true, false):
+			mesh.layers = 0
+		combat_art = CombatArt.new()
+		combat_art.name = "RES060UramCombat"
+		pivot.add_child(combat_art)
 	show_pose("idle",0.0)
 
 func make_equipment(file: String, dimensions: Vector2, threshold: float) -> MeshInstance3D:
@@ -106,6 +114,8 @@ func show_pose(clip: String, seconds: float) -> void:
 			club_tilt = .49*smoothstep(.63,.75,phase)*(1.0-smoothstep(.82,.95,phase))
 			shield_push = smoothstep(.10,.28,phase)*(1.0-smoothstep(.49,.70,phase))
 	update_equipment()
+	if combat_art != null:
+		combat_art.sample(clip, seconds, clip_length(clip))
 
 func update_equipment() -> void:
 	if campaign_right_shield:
@@ -168,6 +178,9 @@ func enable_campaign_right_shield() -> void:
 	flame.play("Gentle_Fire")
 	original_shield_layers = shield.layers
 	shield.layers = 0
+	if combat_art != null:
+		for mesh: MeshInstance3D in campaign_shield_model.find_children("*", "MeshInstance3D", true, false):
+			mesh.layers = 0
 	update_equipment()
 
 func disable_campaign_right_shield() -> void:

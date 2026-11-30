@@ -2,6 +2,8 @@ extends RefCounted
 ## Chapter 1-3 presentation after contact and the authored slide. The ground anchor stays fixed.
 
 const STAND_UP: Animation = preload("res://assets/characters/res050/han-stand-up7.res")
+const StoryHan := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
+var approved_view: StoryHan
 var actor
 var view: HybridCharacter
 var skeleton: Skeleton3D
@@ -14,12 +16,15 @@ var ground: Vector2
 var down: Vector2
 var age := 0.0
 
-func _init(fighter, anchor: Vector2) -> void:
+func _init(fighter, anchor: Vector2, presentation: StoryHan = null) -> void:
 	actor = fighter
 	view = actor.preview
-	skeleton = view.skeleton
 	ground = anchor
 	down = view.position
+	approved_view = presentation
+	if approved_view != null:
+		return
+	skeleton = view.skeleton
 	hips = skeleton.find_bone("hips")
 	feet = [skeleton.find_bone("foot.L"), skeleton.find_bone("foot.R")]
 	for track in STAND_UP.get_track_count():
@@ -38,6 +43,13 @@ func _support_height() -> float:
 
 func sample(delta: float) -> bool:
 	age = minf(STAND_UP.length, age + maxf(delta, 0.0))
+	if approved_view != null:
+		var finish := approved_view.ap.get_animation(StoryHan.FLIGHT_CLIP).length
+		var time := lerpf(StoryHan.FLIGHT_LANDING, finish, age / STAND_UP.length)
+		approved_view.sample_han_clip(StoryHan.FLIGHT_CLIP, time)
+		view.position = down.lerp(ground, smoothstep(0.0, .30, age))
+		view.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return age >= STAND_UP.length
 	actor.resident_sample("idle", .3)
 	var enter := smoothstep(0.0, .30, age)
 	var exit := smoothstep(STAND_UP.length - .36, STAND_UP.length, age)

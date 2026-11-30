@@ -6,7 +6,7 @@ const CLIPS := [
 	"retouch_idle", "retouch_listen", "retouch_talk", "retouch_angry", "retouch_cheer",
 	"walk_native", "run_native", HanModel.ENTRY_CLIP, "retouch_ready",
 	"retouch_basic_preview", HanModel.DUEL_COMBO_KEY, "retouch_chain", "retouch_hit", "retouch_heavy",
-	"retouch_knockdown", "retouch_stand", "retouch_death", "retouch_flight",
+	"retouch_knockdown", "retouch_stand", "retouch_death", HanModel.FLIGHT_CLIP,
 ]
 const MOTION_RATES := {
 	&"retouch_listen": 1.5, &"retouch_talk": 1.5, &"retouch_angry": 1.5, &"retouch_cheer": 1.5,
@@ -54,7 +54,6 @@ const IMPACT_DRAW_SCALE := 1600.0 / 960.0
 
 var han := HybridCharacter.new()
 var model: HanModel
-const HAN_VISIBLE_SCALE := .707 * (60.0 / 59.0)
 const HAN_SCALE_SHADER := preload("res://shaders/hunt_actor_visual_scale.gdshader")
 var han_scale_material := ShaderMaterial.new()
 var floor_label: Label
@@ -192,8 +191,9 @@ func layout_actors() -> void:
 	if not is_instance_valid(floor_label):
 		return
 	han.scale = Vector2.ONE * (HanModel.MODEL_TEST_SCALE * field.size.x / 960.0)
-	var visible_scale := HAN_VISIBLE_SCALE * minf(1.0, field.size.y * (16.0 / 9.0) / field.size.x)
-	han_scale_material.set_shader_parameter("visual_scale", visible_scale)
+	var density := han.display.scale.x * han.scale.x * canvas.scale.x
+	var framing := minf(1.0, field.size.y * (16.0 / 9.0) / field.size.x)
+	han_scale_material.set_shader_parameter("visual_scale", Hunt.ActorSize.factor("han", han.camera, density) * framing)
 	motions.position.y = field.size.y - 145
 	render_frame()
 

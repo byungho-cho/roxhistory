@@ -24,6 +24,12 @@ const Head = preload("res://scripts/battle_head_hud.gd")
 const CastHud=preload("res://scripts/hunt_production_hunt_presentation.gd")
 const CastArt=preload("res://scripts/hunt_production_prey_effects.gd")
 const HEROES := ["hangyeol","uram","saebom"]
+var neutral_actor_frame := 1.0
+const RES060Parry := preload("res://scripts/res060/uram_parry.gd")
+const RES060Shield := preload("res://scripts/res060/uram_shield_effects.gd")
+var approved_parry: RES060Parry
+var approved_parry_event := {}
+var approved_taunt_event := {}
 # Empty is the existing lab mode. A production caller may supply the named
 # Chapter One encounter before setup without routing to the lab screen.
 var story_encounter: Dictionary = {}
@@ -607,10 +613,13 @@ func _resolve_uram_taunt()->void:
 		if forward.is_zero_approx():forward=Vector2.RIGHT
 	if is_instance_valid(paint):
 		var view:HybridCharacter=uram.actor.preview
-		var sk:Skeleton3D=view.skeleton
-		var head:=sk.to_global(sk.get_bone_global_pose(sk.find_bone("head")).origin)
-		var mouth := Knife.project(view, head + view.pivot.global_basis.z.normalized() * .13 + Vector3.UP * .045)
-		uram_short_fans.append({"from":mouth,"axis":forward,"at":elapsed,"span":.96 / .70 + .40,"shout":true})
+		if view.combat_art != null:
+			approved_taunt_event = {"feet": ground, "forward": forward, "at": elapsed}
+		else:
+			var sk:Skeleton3D=view.skeleton
+			var head:=sk.to_global(sk.get_bone_global_pose(sk.find_bone("head")).origin)
+			var mouth := Knife.project(view, head + view.pivot.global_basis.z.normalized() * .13 + Vector3.UP * .045)
+			uram_short_fans.append({"from":mouth,"axis":forward,"at":elapsed,"span":.96 / .70 + .40,"shout":true})
 		paint.queue_redraw()
 	if target<0:return
 	var enemy:=units[target]
@@ -934,7 +943,6 @@ func _start_story_deer_shove()->bool:
 	story_deer_shove_han=han.feet
 	story_deer_shove_han_end=Vector2(maxf(165.,story_deer_shove_han.x-STORY_SHOVE_AIR_TRAVEL-STORY_SHOVE_GROUND_EXTRA),story_deer_shove_han.y+6.)
 	story_deer_shove_deer=deer.feet
-	_show_story_han_donor(true)
 	han.actor.play("hit")
 	deer.actor.play("attack")
 	return true
@@ -1005,8 +1013,11 @@ func _tick_story_deer_shove(real_delta:float)->bool:
 	_draw_pose(0.0)
 	deer.actor.sample(lerpf(.03,.78,smoothstep(.01,.64,t))*deer.actor.duration,false)
 	if t>=.29:
-		han.actor.sample(minf(han.actor.duration-.015,minf(t-.29,.58)*.72),false)
-		_sample_story_han_shove_fly_up(han.actor,t-.29)
+		if story_han_view != null:
+			story_han_view.sample_han_clip(StoryHan.FLIGHT_CLIP, StoryHan.FLIGHT_LANDING * inverse_lerp(.29, STORY_SHOVE_HANDOFF, t))
+		else:
+			han.actor.sample(minf(han.actor.duration-.015,minf(t-.29,.58)*.72),false)
+			_sample_story_han_shove_fly_up(han.actor,t-.29)
 		# End the flight at the original point; the last stretch of the authored
 		# displacement is now a short grounded slide, not an upright recovery.
 		var air := clampf((t-.29)/.58,0.,1.)
@@ -1018,7 +1029,7 @@ func _tick_story_deer_shove(real_delta:float)->bool:
 		han.feet=story_deer_shove_han_end
 		story_deer_shove_clock=-1.0
 		# Complete the planted get-up before opening the original Uram cut-in.
-		story_han_stand_up = preload("res://scripts/hunt_han_story_stand_up.gd").new(han.actor, han.feet)
+		story_han_stand_up = preload("res://scripts/hunt_han_story_stand_up.gd").new(han.actor, han.feet, story_han_view)
 		story_han_stand_up.sample(0.0)
 	return true
 
@@ -1028,7 +1039,6 @@ func _tick_story_han_stand_up(real_delta: float) -> bool:
 		return false
 	if story_han_stand_up.sample(real_delta):
 		_play(units[0], "idle")
-		_show_story_han_donor(false)
 		story_han_stand_up = null
 	return true
 
@@ -1545,6 +1555,12 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 			if is_instance_valid(shield):
 				var view:HybridCharacter=target.actor.preview
 				point=view.position+(view.display.position+view.camera.unproject_position(shield.global_position)*view.display.scale)*view.scale
+				if view.combat_art != null:
+					point = _project_actor_point(view, view.combat_art.shield.global_position)
+					if approved_parry == null:
+						approved_parry = RES060Parry.new()
+						approved_parry.install(paint)
+					approved_parry_event = {"point": point, "enemy": i, "forward": (target.feet as Vector2).direction_to(units[i].feet), "at": elapsed}
 			if local_melee_polish and i>=3:_start_uram_short_fan(i,point,true)
 			if parry_dust.is_valid():_spotlight_parry(i,j,point)
 			elif gong_draw.is_valid():
@@ -1733,12 +1749,6 @@ func _sample_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
 	var since_hit := elapsed - float(u.charge_hit_at) if u.has("charge_hit_at") else -1.0
 	charge.sample_pose(elapsed, u.age, u.ring.position, eye, tusk, forward, BoarChargeView.camera_heading(view.camera, world_forward), since_hit)
 
-func _show_story_han_donor(show_donor: bool) -> void:
-	if story_han_view == null: return
-	story_han_view.duel_model.visible = not show_donor
-	for mesh in story_han_view.donor_meshes:
-		if is_instance_valid(mesh): mesh.visible = show_donor and story_han_view.donor_meshes[mesh]
-
 func _sample_story_han(u: Dictionary) -> void:
 	if story_han_view == null:
 		HanStrongHitVisual.display(u, elapsed, not story_encounter.is_empty() and not input_paused and not ended)
@@ -1777,10 +1787,8 @@ func _draw_pose(dt:float)->void:
 		actor.preview.modulate=tint
 		u.ring.modulate=tint
 		actor.preview.position=u.feet
-		if i < 3 and not story_encounter.is_empty():
-			Hunt.set_ally_display_width(actor.preview.display, _ally_reference_width(i))
-		elif i >= 3 and not story_encounter.is_empty():
-			Hunt.set_enemy_display_width(actor.preview.display, u.id, int(story_encounter.number), i - 3, true)
+		var silhouette := float(Hunt.ActorSize.SQUAD_PREY_IDLE.get(u.id, 0.0))
+		Hunt.ActorSize.apply(actor.preview, u.id, neutral_actor_frame, silhouette)
 		actor.preview.z_index=int(u.feet.y)
 		u.ring.position=u.feet;u.ring.visible=u.hp>0
 		if ring_project.is_valid() and u.hp>0 and i!=1:
@@ -1854,6 +1862,10 @@ func _draw_pose(dt:float)->void:
 			var phase:=clampf(float(u.age)/maxf(.001,float(actor.duration)),0.,1.)
 			if u.move=="attack":tank_view.present_campaign_shield_bash(phase)
 			else:tank_view.present_campaign_taunt_roar(float(u.age),float(actor.duration))
+			if tank_view.combat_art != null:
+				var clip := "club_attack" if u.move == "attack" else "req047_club_slam"
+				var duration: float = actor.duration
+				tank_view.combat_art.sample(clip, float(u.age), duration, duration * .54)
 		elif i==1 and u.move=="skill" and uram_ground_draw.is_valid():_pose_uram_ground(u,actor)
 		if i==1 and ring_project.is_valid() and u.hp>0:
 			# Sample the visual boots after this frame's final stance/skill pose.
@@ -1958,13 +1970,6 @@ func _paint_cast_notices()->void:
 		# Squad health bars are painted; keep the notice above both the projected head and the bar.
 		point.y=minf(point.y,float(u.feet.y)-76.0)
 		cast_notice_style.draw_cast_notice(cast_notice_paint,point,null,notice.icon,notice.linked,_effect_clock()-float(notice.at))
-
-func _ally_reference_width(index: int) -> float:
-	var stage := int(story_encounter.get("number", 0))
-	if stage == 1: return [35.0,43.0,43.0][index]
-	if index == 1 and stage == 6: return 45.0
-	if index == 1 and stage == 8: return 46.0
-	return [38.0,46.0,47.0][index]
 
 func _paint_bars()->void:
 	for i in units.size():
@@ -2110,7 +2115,29 @@ func _paint()->void:
 	for event in heavy_events:
 		heavy_draw.call(event.point,event.ground,event.forward,_effect_clock()-float(event.at),paint)
 	for gong in gong_events:
-		gong_draw.call(gong.point,gong.forward,_effect_clock()-float(gong.at),paint)
+		if approved_parry_event.is_empty() or not is_equal_approx(float(gong.at), float(approved_parry_event.at)):
+			gong_draw.call(gong.point,gong.forward,_effect_clock()-float(gong.at),paint)
+	if not approved_taunt_event.is_empty():
+		var taunt := approved_taunt_event
+		RES060Shield.draw_taunt(paint, basic_rope_glow, taunt.feet, taunt.forward, URAM_TAUNT_RANGE, _effect_clock() - float(taunt.at))
+	if _story_uram_tank() and units[1].move == "attack":
+		var tank := units[1]
+		var target_index := int(tank.victim)
+		var view: HybridCharacter = tank.actor.preview
+		if target_index >= 3 and view.combat_art != null:
+			var shield_mark := _project_actor_point(view, view.combat_art.shield.global_position)
+			var victim := units[target_index]
+			var hit_age := float(tank.age) - float(tank.actor.duration) * .54
+			RES060Shield.draw_bash(paint, basic_rope_glow, shield_mark, _deer_tip(victim), hit_age)
+	if not approved_parry_event.is_empty():
+		var event := approved_parry_event
+		var age := _effect_clock() - float(event.at)
+		var enemy := units[int(event.enemy)]
+		var head := aim.bone_point(enemy.actor, "head")
+		approved_parry.set_impact(event.point, event.forward, age)
+		approved_parry.draw_flash(paint, basic_rope_glow, event.point, event.forward, age)
+		if int(enemy.hp) > 0 and squad_stuns.has(int(event.enemy)):
+			approved_parry.draw_stars(paint, basic_rope_glow, head, age)
 
 
 func _uses_close_basic_pose(u:Dictionary,j:int)->bool:

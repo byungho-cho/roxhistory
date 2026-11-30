@@ -154,6 +154,7 @@ var app: Node
 var page: Control
 var top_group: Control
 var footer: Control
+var chapter_title: Label
 var stage_appearances: Dictionary[int, StageAppearance] = {}
 var prepare_button: DemoButton
 var orbit_shader := Shader.new()
@@ -425,14 +426,15 @@ func load_boar_idle() -> bool:
 	return not idle_frames.is_empty()
 
 func update_groups() -> void:
-	move_group(top_group,TOP_ENTRY,-18.0)
+	var header_top := (screen_margin() - page.position.y) / page.scale.y - 50.0
+	move_group(top_group,TOP_ENTRY,-18.0,header_top)
 	move_group(footer,FOOTER_ENTRY,20.0)
 
-func move_group(group: Control, start: float, shift: float) -> void:
+func move_group(group: Control, start: float, shift: float, settled_y := 0.0) -> void:
 	group.visible=elapsed>=start
 	var phase := clampf((elapsed-start)/.30,0,1)
 	group.modulate.a=smoothstep(0,.32,phase)
-	group.position.y=shift*(1.0-Tween.interpolate_value(0.0,1.0,phase,1.0,Tween.TRANS_BACK,Tween.EASE_OUT))
+	group.position.y=settled_y+shift*(1.0-Tween.interpolate_value(0.0,1.0,phase,1.0,Tween.TRANS_BACK,Tween.EASE_OUT))
 	group.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_ENABLED if phase>=.32 else Control.MOUSE_BEHAVIOR_DISABLED
 
 func progress() -> int:
@@ -443,6 +445,9 @@ func layer(parent: Control) -> Control:
 	group.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	parent.add_child(group)
 	return group
+
+func screen_margin() -> float:
+	return 48.0 / get_viewport().get_stretch_transform().get_scale().y
 
 func draw_page() -> void:
 	if size.x <= 0 or size.y <= 0: return
@@ -475,7 +480,8 @@ func draw_page() -> void:
 	top_group=layer(page)
 	footer=layer(page)
 	art(top_group,"chapter-cloud.png",Rect2(575,5,522,141)).name="SelectorTitlePlate"
-	var chapter_title := title(top_group,"제%d장 %s"%[chapter+1,CHAPTERS[chapter]],Rect2(715.5,65,241,54),35,Color("f5e8ce"),SERIF)
+	chapter_title = title(top_group,"",Rect2(715.5,65,241,54),35,Color("f5e8ce"),SERIF)
+	chapter_title.name = "HuntStageTitle"
 	chapter_title.add_theme_color_override("font_shadow_color",Color(.07,.13,.22,.72))
 	chapter_title.add_theme_constant_override("shadow_offset_y",2)
 	chapter_arrow(-1, Rect2(700,79,26,26), "chapter-prev.png")
@@ -497,7 +503,8 @@ func draw_page() -> void:
 	title(rules,"규칙",Rect2(47,2,87,50),28,Color("fff1d1"))
 	for slot in 10:
 		add_stage(slot)
-	prepare_button = action(footer,Rect2(693,769,286,94),app.prepare_selected_hunt)
+	var prepare_top := (size.y - screen_margin() - page.position.y) / unit - 92.0
+	prepare_button = action(footer,Rect2(693,prepare_top,286,94),app.prepare_selected_hunt)
 	prepare_button.name="PrepareHunt"
 	prepare_button.accessibility_name="사냥 준비"
 	art(prepare_button,"prepare-shadow.png",Rect2(6,75,263,17))
@@ -508,9 +515,20 @@ func draw_page() -> void:
 
 func update_prepare_button() -> void:
 	var stage: int = app.hunt_stage
-	var selected_chapter := 0 if int(app.chapter_one_story_number(stage)) > 0 else stage / STAGES_PER_CHAPTER
+	var story_number := int(app.chapter_one_story_number(stage))
+	var selected_chapter := 0 if story_number > 0 else stage / STAGES_PER_CHAPTER
+	if selected_chapter == chapter:
+		chapter_title.text = stage_title(stage, story_number)
+	else:
+		chapter_title.text = "제%d장 %s" % [chapter + 1, CHAPTERS[chapter]]
 	prepare_button.disabled = selected_chapter != chapter or not app.hunt_stage_is_unlocked(stage)
 	prepare_button.modulate.a = .62 if prepare_button.disabled else 1.0
+
+static func stage_title(stage: int, story_number: int) -> String:
+	var chapter_index := 0 if story_number > 0 else stage / STAGES_PER_CHAPTER
+	var slot := stage % STAGES_PER_CHAPTER
+	var number := story_number if story_number > 0 else (10 if slot == STAGES_PER_CHAPTER - 1 else slot + 1)
+	return "%d-%d. %s" % [chapter_index + 1, number, CHAPTERS[chapter_index]]
 
 func chapter_arrow(direction: int, rect: Rect2, asset: String) -> void:
 	var button := action(top_group,rect.grow(10),change_chapter.bind(direction))

@@ -330,6 +330,8 @@ func layout_actors()->void:
 		if paired_comparison() or running_comparison:
 			actor.preview.scale*=minf(1,(field.size.y-300)/350.0)
 			polygon_labels[key].position=Vector2(ground.x-130,124)
+		elif battle:
+			Hunt.ActorSize.apply(actor.preview, key, canvas.scale.x)
 		captions[key].position=ground+Vector2(-75,18)
 		actor.place_effect()
 		index+=1

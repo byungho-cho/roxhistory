@@ -247,6 +247,8 @@ var camera_base_scale:=Vector2.ONE
 var camera_base_position:=Vector2.ZERO
 var chain_impact_frames:Array[Texture2D]=[]
 var contact_glow:GradientTexture2D
+const RES060Parry := preload("res://scripts/res060/uram_parry.gd")
+var approved_uram_parry: RES060Parry
 var tip_trail:Array[Vector2]=[]
 const BasicBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
 var basic_blade_afterglow: BasicBladeAfterglow
@@ -260,10 +262,12 @@ func character_preview_scale() -> float:
 	return ModelTest.CHARACTER_PREVIEW_SCALE if is_instance_valid(app) else 1.0
 
 func _visible_body_scale(side: int) -> float:
+	if is_instance_valid(app) and is_instance_valid(shared_world):
+		var id: String = a.key if side == 0 else b.key
+		var native_scale := float(han_ultra.model_display_scale) if side == 0 and _has_bound_han_model() else 1.0
+		return Hunt.ActorSize.factor(id, shared_world.camera, shared_world.display.scale.x) / native_scale
 	if side == 0 and uses_han_duel_combo():
-		return HAN_FOREST_VISIBLE_SCALE * (Hunt.ALLY_STANDARD_WIDTH_PX / 42.5) if is_instance_valid(app) and test_ally == "hangyeol" else HAN_FOREST_VISIBLE_SCALE
-	if side == 1 and is_instance_valid(app) and test_ally in ["hangyeol", "gahui"] and b.key == "forest":
-		return FOREST_DEER_VISIBLE_SCALE * (70.0 / (77.0 if test_ally == "gahui" else 79.0))
+		return HAN_FOREST_VISIBLE_SCALE
 	return character_preview_scale()
 
 func _displayed_body_point(side: int, point: Vector3, source_scale := 1.0) -> Vector3:
@@ -1100,6 +1104,11 @@ func _uram_parry(contact:Dictionary)->void:
 	# ordinary guaranteed-contact lane, and remains the only combo opener.
 	_clear_ordinary_counter()
 	var point:=shared_world.project(contact.point)
+	if is_instance_valid(app) and a.preview.combat_art != null:
+		if approved_uram_parry == null:
+			approved_uram_parry = RES060Parry.new()
+			approved_uram_parry.install(effects_layer)
+		point = shared_world.project(_displayed_body_point(0, a.preview.combat_art.shield.global_position))
 	if local_melee_polish:_start_uram_short_counter_fan(point, true)
 	if _uram_deer_close():
 		local_parry_clock=0.
@@ -1108,7 +1117,7 @@ func _uram_parry(contact:Dictionary)->void:
 	else:accent.parry_contact()
 	_sound("uram_parry")
 	var authored:=authored_asset_hero=="uram" and not authored_frames.is_empty()
-	_flash(point,"uram_shield_contact",Color("62e4cb"),1.6 if uram_gong_test else (AUTHORED_FRAME_SECONDS if authored else .46))
+	_flash(point,"uram_shield_contact",Color("62e4cb"),1.6 if uram_gong_test or approved_uram_parry != null else (AUTHORED_FRAME_SECONDS if authored else .46))
 	var floor_contact:Vector3=contact.point
 	floor_contact.y=0.0
 	fx[-1]["floor_point"]=shared_world.project(floor_contact) if _uram_deer_close() else _position(0).lerp(_position(1),.35)
@@ -1613,9 +1622,9 @@ func _render_actors(delta:=0.0)->void:
 			saebom_pose_mismatch=blade_expected!=a.preview.has_meta("saebom_melee_blade")
 		if delta==0 or saebom_pose_mismatch:shared_world.render_poses(self,0)
 		_present_han_ultra()
-		if uses_han_duel_combo():
+		if uses_han_duel_combo() or (is_instance_valid(app) and test_ally != "gahui"):
 			shared_world.show_han_at_scale(_visible_body_scale(0))
-		if app != null and test_ally in ["hangyeol", "gahui"]:
+		if is_instance_valid(app):
 			shared_world.show_deer_at_scale(_visible_body_scale(1))
 		if delta > 0.0:
 			_update_basic_blade_afterglow()
@@ -1681,6 +1690,9 @@ func _render_actors(delta:=0.0)->void:
 			b.death_effect.modulate.a = smoothstep(.36, .47, age[1])
 	else:
 		presentation.sample(b,1,motion[1],_visual_age(1),INF if approach_active else float(next_attack[1])-rules.elapsed,delta)
+	if is_instance_valid(app):
+		Hunt.ActorSize.apply(a.preview, a.key)
+		Hunt.ActorSize.apply(b.preview, b.key)
 	if _han_boar_latest():han_chain_light.queue_redraw(); rising_layer.queue_redraw()
 	if _prototype_duel() or _han_boar_latest():
 		# Ground depth controls the compositing of independent 3D viewports.
@@ -2443,6 +2455,8 @@ func _draw_han_chain_light()->void:
 			_soft_light(effect.center,Vector2(53,44),Color("d8fbff"),bloom*.75,han_chain_light)
 
 func _draw_contact_effects()->void:
+	if approved_uram_parry != null:
+		approved_uram_parry.face.hide()
 	if _prototype_duel() and motion[0]=="skill" and is_instance_valid(shared_world):
 		var tip := _han_tip_light_position()
 		var p:=clampf(_visual_age(0)/maxf(.01,motion_contact[0]),0,1)
@@ -2457,7 +2471,18 @@ func _draw_contact_effects()->void:
 			HanSkillImpact.draw_chain(effects_layer, chain_impact_frames, effect.center, visual_clock - float(effect.at))
 			continue
 		if effect.name=="uram_deer_stun":
-			_draw_uram_deer_stun(p)
+			if approved_uram_parry != null and rules.hp[1] > 0:
+				if contact_glow == null: contact_glow = HanSkillImpact.make_contact_glow()
+				approved_uram_parry.draw_stars(effects_layer, contact_glow, shared_world.bone_screen(1, "head"), visual_clock - float(effect.at))
+			else:
+				_draw_uram_deer_stun(p)
+			continue
+		if effect.name=="uram_shield_contact" and approved_uram_parry != null:
+			if contact_glow == null: contact_glow = HanSkillImpact.make_contact_glow()
+			var parry_age := visual_clock - float(effect.at)
+			var forward := Vector2.from_angle(effect.forward_angle)
+			approved_uram_parry.set_impact(effect.center, forward, parry_age)
+			approved_uram_parry.draw_flash(effects_layer, contact_glow, effect.center, forward, parry_age)
 			continue
 		if effect.name=="uram_shield_contact" and uram_gong_test:
 			var elapsed:=visual_clock-float(effect.at)

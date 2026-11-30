@@ -951,6 +951,14 @@ func story_preview() -> void:
 	var origin:Vector3=field.han.position
 	var floor_y:=_story_support()
 	var toward:Vector3=(origin-field.deer.position).normalized()
+	# The legacy reel runs the same review rig, but its normal prop is
+	# procedural. Mount the approved long blade for this entire sequence.
+	var original_parts := blade.get_children()
+	for part: Node3D in original_parts:
+		part.hide()
+	var flight_blade := (load(APPROVED_BLADE) as PackedScene).instantiate() as Node3D
+	blade.add_child(flight_blade)
+	flight_blade.rotation.z = -PI * .5
 	field.status_line.text="특수 연출 · 날아감 → 착지 → 일어서기"
 	ap.play("story_fly")
 	ap.advance(0.0)
@@ -996,8 +1004,13 @@ func story_preview() -> void:
 		printerr("FAIL story chain")
 		push_error("Han motion viewer operation failed")
 	await wait_for(.65)
+	flight_blade.queue_free()
+	for part: Node3D in original_parts:
+		part.show()
 
 const STORY_FLY_SECONDS := 1.99
+const FLIGHT_CLIP := &"retouch_flight"
+const FLIGHT_LANDING := 40.0 / 30.0
 
 static func story_flight_clock(time: float) -> float:
 	var ramp := minf(time, 1.5)
