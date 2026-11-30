@@ -208,6 +208,7 @@ const VS_APPROACH_SECONDS := .65
 const VS_APPROACH_POSE_SECONDS := .80
 const VS_RECENTER_SECONDS := .55
 const FORMATION_READY_SECONDS := 1.0
+const FORMATION_START_PAUSE := .35
 const FORMATION_VS_OPACITY := .8
 const FORMATION_VS_FIRE_END := 2.65
 const FORMATION_VS_SCALE := 1.32
@@ -814,7 +815,7 @@ func entry_ease(progress: float) -> float:
 
 func _animate_formation_vs(before: float, elapsed: float) -> void:
 	# Use the original ignition and burn. The long ash hold is omitted so the
-	# battle can start after the one-second view of the formation.
+	# introduction leaves room for a clear look at the formation.
 	var time := elapsed * FORMATION_VS_FIRE_END / FORMATION_READY_SECONDS
 	var previous_time := before * FORMATION_VS_FIRE_END / FORMATION_READY_SECONDS
 	var entry := BranchVS.authored_ease((time - .19) / .49)
@@ -2057,8 +2058,12 @@ func advance_transition(delta: float) -> void:
 	var before := transition_elapsed
 	transition_elapsed += delta
 	if formation_vs != null:
-		_animate_formation_vs(before, transition_elapsed)
-		if transition_elapsed >= FORMATION_READY_SECONDS:
+		if transition_elapsed < FORMATION_READY_SECONDS:
+			_animate_formation_vs(before, transition_elapsed)
+		elif before < FORMATION_READY_SECONDS:
+			formation_vs.hide()
+			branch_video.stop()
+		if transition_elapsed >= FORMATION_READY_SECONDS + FORMATION_START_PAUSE:
 			finish_battle_transition()
 		return
 	if stage_one_one:
@@ -2076,15 +2081,15 @@ func finish_battle_transition() -> void:
 	if stage_one_one:
 		pan = Vector2.ZERO
 		if formation_vs != null: battle_recenter_age = 0.0
-	branch_video.stop()
 	if formation_vs != null:
-		formation_vs.hide()
 		placement_grid.hide()
 		_end_prep_equipment()
 		_finish_prep_camera()
 		_sync_chapter_preparation_foes()
 		header_left.show()
 		header_right.show()
+	else:
+		branch_video.stop()
 	var solo := _uses_independent_first_hunt()
 	approach = 1.0
 	if solo:
