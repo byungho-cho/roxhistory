@@ -39,11 +39,12 @@ func run() -> void:
 		check(row.prey_level == level, "configured enemy level %s" % row.key)
 		for kind: String in row.prey:
 			var stats := CATALOG.prey_stats(i+1,kind)
-			var attack := int({"forest":3,"stag":4,"juvenile":7 if i == 4 else 5,"adult":10}[kind])
-			check(stats == {"level": level, "hp": [100,110,120,130,140][level-1], "attack": roundi(attack * (9.0+level)/10.0), "skill": [23,25,28,30,32][level-1], "power": 10 * attack * (9+level)}, "linear independent stats %s %s" % [row.key,kind])
-	check(CATALOG.prey_stats(10, "adult", 170, 11, 23, 1870) == {"level":5,"hp":238,"attack":15,"skill":32,"power":2618}, "final boss uses its custom baseline at Lv.5")
+			var baseline: Array = {"forest":[278,3,25], "stag":[371,4,33], "juvenile":[533,7,48] if i == 4 else [463,5,42], "adult":[1200,10,108]}[kind]
+			var growth := 1.0 + .05 * (level - 1)
+			check(stats == {"level": level, "hp": roundi(baseline[0]*growth), "attack": roundi(baseline[1]*growth), "skill": roundi(baseline[2]*growth), "power": roundi(baseline[0]*baseline[1]*growth)}, "linear independent stats %s %s" % [row.key,kind])
+	check(CATALOG.prey_stats(10, "adult", 170, 11, 23, 1870) == {"level":5,"hp":204,"attack":13,"skill":28,"power":2244}, "final boss uses its custom baseline at Lv.5")
 	check(CATALOG.encounter(0).is_empty() and CATALOG.encounter(11).is_empty(), "invalid numbers aren't stages")
-	check(CATALOG.prey_stats_at_level(20)=={"level":20,"hp":290,"attack":9,"skill":67,"power":870} and CATALOG.prey_stats_at_level(0).level==1 and CATALOG.prey_stats_at_level(99).level==20,"provisional linear range reaches Lv.20 and does not leak beyond it")
+	check(CATALOG.prey_stats_at_level(20)=={"level":20,"hp":195,"attack":6,"skill":45,"power":585} and CATALOG.prey_stats_at_level(0).level==1 and CATALOG.prey_stats_at_level(99).level==20,"linear range reaches Lv.20 and does not leak beyond it")
 	check(CATALOG.victory_stars(20.0,60.0)==3 and CATALOG.victory_stars(20.001,60.0)==2, "three-star threshold is inclusive")
 	check(CATALOG.victory_stars(25.0,50.0)==2 and CATALOG.victory_stars(25.001,50.0)==1, "two-star threshold is inclusive")
 	check(CATALOG.victory_stars(89.999,90.0)==1 and CATALOG.victory_stars(90.0,90.0)==0, "timeout has no victory stars")

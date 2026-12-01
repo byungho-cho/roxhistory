@@ -8,10 +8,12 @@ const VILLAGE_GESTURES := preload("res://assets/characters/village_han/village_h
 const GESTURE_BLEND := .20
 const QUIET_LOOP_BLEND := .12
 const GATHER_CLIP := &"Village_Gather_3x"
-const GATHER_SOURCE_START := 1.0
-const GATHER_SECONDS := 4.0
+# The donor clip holds its start pose for one second before the axe moves.
+const GATHER_SOURCE_START := 2.0
+const GATHER_SOURCE_END := 5.0
+const GATHER_SECONDS := GATHER_SOURCE_END - GATHER_SOURCE_START
 const GATHER_FINISH_HOLD := .5
-const GATHER_CONTACTS := [1.60, 2.60, 3.60]
+const GATHER_CONTACTS := [2.60 - GATHER_SOURCE_START, 3.60 - GATHER_SOURCE_START, 4.60 - GATHER_SOURCE_START]
 const EDGE := Vector3(0,.5565,.236)
 const FIRST_AMBIENT_IDLE := 5.25
 const AMBIENT_IDLE_INTERVAL := 7.5

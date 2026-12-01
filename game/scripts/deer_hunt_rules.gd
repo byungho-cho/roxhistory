@@ -31,6 +31,8 @@ var skills_enabled:=true
 var first_hunt := false
 var manual_only := false
 var han_ordinary_damage := RallyCloud.ORDINARY_BASE
+var han_story_stats: Dictionary = {}
+var han_opening_damage_multiplier := 1
 
 var charges: Array[float] = [0.0, 0.0, 0.0]
 var party_hp: Array[int] = [34, 33, 33]
@@ -88,7 +90,9 @@ func resolve_attack(ordered_han_finisher := false, contact_into_frame := 0.0) ->
 	var damage := pending_damage
 	pending_damage = 0
 	if damage > 0:
-		if party_growth[attacker] > 1.0:
+		if attacker == 0 and not han_story_stats.is_empty():
+			damage = _rally_damage(damage * han_opening_damage_multiplier, attacker)
+		elif party_growth[attacker] > 1.0:
 			var final_damage := damage * party_growth[attacker]
 			var ordered_han := ordered_han_finisher and attacker == 0
 			var remaining := maxf(0.0, contact_into_frame) if ordered_han else 0.0

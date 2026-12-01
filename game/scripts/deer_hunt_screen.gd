@@ -43,6 +43,7 @@ var chapter_prep_foes: Array[NativeBoar] = []
 var chapter_prep_foe_tags: Array[Control] = []
 var chapter_prep_setup_ok := false
 var stage_one_one:=false
+var story_party_stats: Array[Dictionary] = []
 var battle_toggles_unlocked:=false
 var branch_header:Control
 var vs_ally:TextureRect
@@ -378,9 +379,14 @@ func _ready() -> void:
 	if stage_one_one:
 		var completed:Dictionary = app.chapter_one_story_completions()
 		rules.first_hunt = not bool(completed.get(ChapterOneCatalog.STAGE_KEYS[0],false))
-		rules.prey_basic_damage = int(ChapterOneCatalog.prey_stats(1,ChapterOneCatalog.FLOWER).attack)
+		var prey_stats := ChapterOneCatalog.prey_stats(1, ChapterOneCatalog.FLOWER)
+		rules.prey_basic_damage = int(prey_stats.attack)
+		if chapter_story_number == 1:
+			rules.deer_max_hp = int(prey_stats.hp)
+			rules.deer_hp = rules.deer_max_hp
+		else:
+			rules.han_ordinary_damage = RallyCloud.SQUAD_BASE
 		rules.manual_only = rules.first_hunt
-		rules.han_ordinary_damage=RallyCloud.SQUAD_BASE
 		if not rules.first_hunt:
 			prep_ally_count = ChapterOneCatalog.replay_opening_party(app.hunt_recruitment_clears()).size()
 			chapter_one_solo = prep_ally_count == 1
@@ -410,6 +416,14 @@ func _ready() -> void:
 	for i in 3:
 		var level: int = HeroGrowth.read(app.model.state, HeroGrowth.HEROES[i]).level
 		rules.apply_growth(i, HeroGrowth.multiplier(level))
+		if chapter_story_number > 0:
+			var stats := HeroGrowth.stats_at(HeroGrowth.HEROES[i], level)
+			story_party_stats.append(stats)
+			rules.party_max_hp[i] = int(stats.hp)
+			rules.party_hp[i] = int(stats.hp)
+			if stage_one_one and i == 0:
+				rules.han_story_stats = stats
+				rules.han_ordinary_damage = int(stats.attack)
 		if i not in prep_ally_indices:
 			rules.party_hp[i] = 0
 	_restore_hunt_formation()
@@ -1227,7 +1241,7 @@ func build_combat() -> void:
 	for index in hunters.size():
 		var hud:=SkillHUD.new()
 		hud.position=Vector2(447. if prep_ally_count==1 and index==0 else 354.6+92.4*index,437)
-		hud.chain_allowed=not stage_one_one
+		hud.chain_allowed=not (stage_one_one and (rules.first_hunt or chapter_story_number == 0))
 		hud.hunt_han_portraits = true
 		combat_controls.add_child(hud)
 		hud.reset(["hangyeol","uram","saebom"][index])
@@ -2101,6 +2115,8 @@ func finish_battle_transition() -> void:
 	if transition_elapsed < 0.0 or running:
 		return
 	app.audio.release_hunt_vs()
+	if stage_one_one and chapter_story_number == 1 and app.consume_first_hunt_damage_bonus():
+		rules.han_opening_damage_multiplier = 2
 	if stage_one_one:
 		pan = Vector2.ZERO
 		if formation_vs != null: battle_recenter_age = 0.0
@@ -2535,7 +2551,7 @@ func _guard_can_arm() -> bool:
 
 
 func _can_submit_manual_chain(index: int) -> bool:
-	if stage_one_one or not _can_take_hunt_input() or not rules.can_reserve_manual(index,3):
+	if (stage_one_one and (rules.first_hunt or chapter_story_number == 0)) or not _can_take_hunt_input() or not rules.can_reserve_manual(index,3):
 		return false
 	if index == 1:
 		if uram_field_reserved or (pose == URAM_FIELD_CAST and impact_pending):
@@ -2645,7 +2661,11 @@ func _manual_duration(id: String) -> float:
 
 func _start_frontline_paid(index: int, id: String) -> bool:
 	var legacy_damage:=int(RULES.SKILLS[RULES.PARTY_SKILLS[index]].damage)
-	if stage_one_one and id==ManualHunt.HAN_SPEAR_2:legacy_damage=ManualHunt.HAN_STORY_2SP_DAMAGE
+	if not rules.han_story_stats.is_empty():
+		if id == ManualHunt.HAN_SPEAR_2: legacy_damage = int(rules.han_story_stats.skill)
+		if id == ManualHunt.HAN_SPEAR_3: legacy_damage = int(rules.han_story_stats.chain)
+	elif stage_one_one and id == ManualHunt.HAN_SPEAR_2:
+		legacy_damage = ManualHunt.HAN_STORY_2SP_DAMAGE
 	var data := ManualHunt.describe(id,legacy_damage)
 	if data.is_empty() or not rules.start_frontline_paid(index,int(data.damage),_manual_duration(id)):
 		return false
@@ -3248,6 +3268,7 @@ func _start_chapter_story_preview() -> void:
 	battle.story_team_forward = battle_team_forward
 	battle.battlefield_angles = battlefield_angles
 	battle.story_allied_growth = rules.party_growth
+	battle.story_party_stats = story_party_stats
 	battle.pc_prepared_actor_scales = pc_prepared_actor_scales
 	battle.pc_prepared_body_heights = pc_prepared_body_heights
 	battle.neutral_actor_frame = _resting_battlefield_zoom() if pc_hunt_frame_locked or stage_one_one else 1.0

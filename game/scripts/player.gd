@@ -106,7 +106,9 @@ func apply_pan_stretch(offset: Vector2) -> void:
 func pan_camera(screen_delta:Vector2, elastic := false)->void:
 	if pan_return and pan_return.is_valid(): pan_return.kill()
 	cancel_camera_guide()
-	if tutorial_camera_tween:tutorial_camera_tween.kill()
+	if tutorial_camera_tween:
+		tutorial_camera_tween.kill()
+		tutorial_camera_tween = null
 	if not manual_camera:camera_center=camera.get_screen_center_position()
 	manual_camera=true
 	var half := get_viewport_rect().size*.5/camera.zoom
@@ -133,7 +135,9 @@ func pan_camera(screen_delta:Vector2, elastic := false)->void:
 func resume_camera()->void:
 	settle_pan(false)
 	cancel_camera_guide()
-	if tutorial_camera_tween:tutorial_camera_tween.kill()
+	if tutorial_camera_tween:
+		tutorial_camera_tween.kill()
+		tutorial_camera_tween = null
 	manual_camera=false;camera.position=Vector2.ZERO;camera.reset_smoothing()
 
 func hold_tutorial_camera(point:Vector2, animated := true)->void:

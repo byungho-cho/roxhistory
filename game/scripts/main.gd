@@ -141,6 +141,7 @@ var village_entry:VillageEntry
 var task_target := ""
 var task_site := -1
 var gather_approach:=false
+var danger_move_bubble: PanelContainer
 var approach_elapsed:=0.0
 var application_active := true
 var hero_level_up
@@ -2126,6 +2127,43 @@ func claim_home(index:int) -> void:
 		world.feedback.rewarded()
 		chrome.gained("tokens",world.reward_marker_rect(index).get_center())
 
+func show_danger_move_hint() -> void:
+	if is_instance_valid(danger_move_bubble) or not is_instance_valid(world):
+		return
+	var player := world.player
+	var was_manual := player.manual_camera
+	var previous_center := player.camera.get_screen_center_position()
+	player.hold_tutorial_camera(player.global_position)
+	var focus_tween := player.tutorial_camera_tween
+	var bubble := PanelContainer.new()
+	bubble.name = "DangerMoveSpeech"
+	bubble.position = Vector2(-132, -155)
+	bubble.custom_minimum_size = Vector2(264, 44)
+	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bubble.z_index = 24
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color("fff0d8")
+	skin.border_color = Color("a0784e")
+	skin.set_border_width_all(2)
+	skin.set_corner_radius_all(12)
+	bubble.add_theme_stylebox_override("panel", skin)
+	var speech := label(bubble, "저쪽은 위험해. 다른 길로 가자.", 17, Color("49321e"))
+	speech.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	speech.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	speech.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	player.add_child(bubble)
+	danger_move_bubble = bubble
+	await get_tree().create_timer(1.8).timeout
+	if not is_instance_valid(bubble): return
+	bubble.queue_free()
+	if not is_instance_valid(player) or player.tutorial_camera_tween != focus_tween:
+		return
+	if was_manual:
+		player.hold_tutorial_camera(previous_center)
+	else:
+		player.release_tutorial_camera()
+
+
 func world_tap(screen_point:Vector2) -> void:
 	if menu_animating and action_row.get_global_rect().has_point(screen_point):return
 	if camera_modal():close_modal();return
@@ -2658,6 +2696,7 @@ func _reset_hunt_progress(on_reset: Callable) -> void:
 		next["hunt_ch1_recruited"] = recruited
 	next["hunt_cleared"] = 0
 	next[HUNT_CHAPTER_ONE.CLEARS_KEY] = {}
+	next.erase(HUNT_CHAPTER_ONE.FIRST_BATTLE_STARTED_KEY)
 	next[HUNT_CHAPTER_ONE.INTRO_SEEN_KEY] = false
 	if not model.commit(next):
 		show_error("사냥 진행을 초기화하지 못했습니다.")
@@ -2690,6 +2729,19 @@ func hunt_recruitment_clears() -> Dictionary:
 func chapter_one_story_completions() -> Dictionary:
 	var raw: Variant = model.state.get(HUNT_CHAPTER_ONE.CLEARS_KEY, {})
 	return HUNT_CHAPTER_ONE.completion_view(int(model.state.get("hunt_cleared", 0)), raw if raw is Dictionary else {})
+
+
+func consume_first_hunt_damage_bonus() -> bool:
+	if chapter_one_story_number(hunt_stage) != 1 or chapter_one_story_completions().get(HUNT_CHAPTER_ONE.STAGE_KEYS[0], false):
+		return false
+	if model.state.get(HUNT_CHAPTER_ONE.FIRST_BATTLE_STARTED_KEY, false):
+		return false
+	var next := model.state.duplicate(true)
+	next[HUNT_CHAPTER_ONE.FIRST_BATTLE_STARTED_KEY] = true
+	if not model.commit(next):
+		toast("첫 사냥 기록을 저장하지 못했습니다.")
+		return false
+	return true
 
 
 func hunt_stage_is_unlocked(stage_id: int) -> bool:

@@ -3,20 +3,24 @@ extends RefCounted
 
 const Story := preload("res://scripts/hunt_chapter_one_catalog.gd")
 const Duel := preload("res://scripts/deer_hunt_rules.gd")
-const Frontline := preload("res://scripts/hunt_production_frontline_actions.gd")
-const Rally := preload("res://scripts/saebom_rally_cloud.gd")
 
 const SAVE_KEY := "hero_growth"
 const HEROES := [Story.ALLY_HAN, Story.ALLY_URAM, Story.ALLY_SAEBOM, "gahui", "bau"]
 const HAN_CHAIN_DAMAGE := 38
 const STATS := ["hp", "attack", "skill"]
+const BASE_STATS := {
+	"han": {"hp": 85, "attack": 5, "skill": 93},
+	"uram": {"hp": 94, "attack": 3, "skill": 70},
+	"saebom": {"hp": 77, "attack": 4, "skill": 79},
+	"gahui": {"hp": 89, "attack": 5, "skill": 84},
+	"bau": {"hp": 81, "attack": 6, "skill": 102},
+}
 
 # S40700 provisional rules for the 0.313.314 review.
 const XP_PER_MEAT := 1
 const MAX_LEVEL := 5
 const FAST_FEED_FRACTION := 0.10
 const XP_TO_NEXT := [10, 20, 35, 55]
-const GROWTH_PER_LEVEL := 0.05
 
 static func owns(state: Dictionary, id: String) -> bool:
 	var raw: Variant = state.get(Story.CLEARS_KEY, {})
@@ -38,17 +42,18 @@ static func valid_save(value: Variant) -> bool:
 	return true
 
 static func multiplier(level: int) -> float:
-	return 1.0 + (clampi(level, 1, MAX_LEVEL) - 1) * GROWTH_PER_LEVEL
+	return Story.stat_multiplier(level)
 
 static func stats_at(id: String, level: int) -> Dictionary:
-	var factor := multiplier(level)
+	var base: Dictionary = BASE_STATS.get(id, {})
+	if base.is_empty(): return {}
 	var stats := {
-		"hp": roundi(Duel.PARTY_HP[clampi(HEROES.find(id), 0, 2)] * factor),
-		"attack": roundi(Rally.SQUAD_BASE * factor),
-		"skill": roundi(Frontline.HAN_STORY_2SP_DAMAGE * factor)
+		"hp": Story.scaled_stat(base.hp, level),
+		"attack": Story.scaled_stat(base.attack, level),
+		"skill": Story.scaled_stat(base.skill, level),
 	}
-	if id == Story.ALLY_HAN: stats.chain = roundi(HAN_CHAIN_DAMAGE * factor)
-	if id == Story.ALLY_URAM: stats.chain = roundi(Duel.URAM_SHIELD_COUNTER_DAMAGE * factor)
+	if id == Story.ALLY_HAN: stats.chain = Story.scaled_stat(HAN_CHAIN_DAMAGE, level)
+	if id == Story.ALLY_URAM: stats.chain = stats.skill
 	return stats
 
 static func needed_at(level: int) -> int:

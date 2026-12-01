@@ -5,6 +5,7 @@ extends RefCounted
 ## Stable keys decouple slot order from the old six-encounter save counter.
 
 const CLEARS_KEY := "hunt_ch1_completed"
+const FIRST_BATTLE_STARTED_KEY := "hunt_ch1_01_started"
 const INTRO_SEEN_KEY := "hunt_ch1_intro_seen"
 const INTRO_HAND_AXE_KEY := "hunt_ch1_intro_hand_axe"
 const CODEX_READ_KEY := "relic_codex_read"
@@ -27,6 +28,13 @@ const LEGACY_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-10"
 # Chapter 1 prey progression in display order, independent of runtime route IDs.
 const PREY_LEVELS := [1, 1, 1, 2, 2, 3, 3, 4, 4, 5]
 const SQUAD_PREY_BASIC := 11
+const PREY_BASE_STATS := {
+	FLOWER: {"hp": 278, "attack": 3, "skill": 25},
+	STAG: {"hp": 371, "attack": 4, "skill": 33},
+	JUVENILE: {"hp": 463, "attack": 5, "skill": 42},
+	"juvenile_midboss": {"hp": 533, "attack": 7, "skill": 48},
+	ADULT: {"hp": 1200, "attack": 10, "skill": 108},
+}
 const ROWS := [
 	{"party": SOLO, "prey": [FLOWER], "enemy_skill": "none", "lesson": "han_manual_2sp", "rank": "normal", "seconds": 50, "base_meat": 10, "first_clear_stars": 3},
 	{"party": SOLO, "prey": [STAG], "enemy_skill": "none", "lesson": "han_ground_thrust", "rank": "normal", "seconds": 50, "base_meat": 20},
@@ -51,25 +59,24 @@ static func encounter(number: int) -> Dictionary:
 	return row
 
 
-## Trial: all enemy combat stats rise by 10% of their Lv.1 value per level.
-## Power is not the product of already-scaled stats (which would square the level).
 static func prey_level(number: int) -> int:
 	if number < 1 or number > PREY_LEVELS.size(): return 1
 	return PREY_LEVELS[number - 1]
 
 
-static func prey_base_attack(number: int, species: String) -> int:
-	match species:
-		FLOWER: return 3
-		STAG: return 4
-		JUVENILE: return 7 if encounter(number).get("rank") == "midboss" else 5
-		ADULT: return 10
-	return 3
+static func _prey_base_stats(number: int, species: String) -> Dictionary:
+	var key := "juvenile_midboss" if species == JUVENILE and encounter(number).get("rank") == "midboss" else species
+	return PREY_BASE_STATS.get(key, {})
 
 
-static func prey_stats(number: int, species: String, base_hp: int = 100, base_attack: int = -1, base_skill: int = 23, base_power: int = -1) -> Dictionary:
-	var attack := prey_base_attack(number,species) if base_attack < 0 else base_attack
-	return prey_stats_at_level(prey_level(number),base_hp,attack,base_skill,base_hp*attack if base_power < 0 else base_power)
+static func prey_stats(number: int, species: String, base_hp: int = -1, base_attack: int = -1, base_skill: int = -1, base_power: int = -1) -> Dictionary:
+	var base := _prey_base_stats(number, species)
+	if base.is_empty(): return {}
+	var hp := int(base.hp) if base_hp < 0 else base_hp
+	var attack := int(base.attack) if base_attack < 0 else base_attack
+	var skill := int(base.skill) if base_skill < 0 else base_skill
+	# Power scales once, alongside the three combat stats.
+	return prey_stats_at_level(prey_level(number), hp, attack, skill, hp * attack if base_power < 0 else base_power)
 
 
 static func shared_damage(total: int, count: int, rank: int) -> int:
@@ -80,8 +87,16 @@ static func shared_damage(total: int, count: int, rank: int) -> int:
 
 static func prey_stats_at_level(requested_level:int,base_hp:int=100,base_attack:int=3,base_skill:int=23,base_power:int=300)->Dictionary:
 	var level := clampi(requested_level,1,20)
-	var multiplier := (9.0 + level) / 10.0
-	return {"level": level, "hp": roundi(base_hp * multiplier), "attack": roundi(base_attack * multiplier), "skill": roundi(base_skill * multiplier), "power": roundi(base_power * multiplier)}
+	return {"level": level, "hp": scaled_stat(base_hp, level), "attack": scaled_stat(base_attack, level), "skill": scaled_stat(base_skill, level), "power": scaled_stat(base_power, level)}
+
+
+static func stat_multiplier(level: int) -> float:
+	return (19 + clampi(level, 1, 20)) / 20.0
+
+
+static func scaled_stat(base: int, level: int) -> int:
+	# Use the exact linear ratio so a half-point always rounds up.
+	return floori((base * (19 + clampi(level, 1, 20)) + 10) / 20.0)
 
 
 ## S40420 / 3600:313: score by the fraction of the battle limit remaining.
@@ -138,7 +153,7 @@ static func playable_encounter(number: int, completed: Dictionary, verified_clea
 	var row:=encounter(number)
 	if row.is_empty():return row
 	row.first_visit=completed.get(row.key,false)!=true
-	if number in [1,2,3,4] and not row.first_visit:
+	if not row.first_visit:
 		# Replay deployment follows this run's recorded wins, even when a reset retains hero ownership.
 		var unlocked := replay_opening_party(verified_clears)
 		row.party = unlocked

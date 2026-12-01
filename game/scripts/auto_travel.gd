@@ -29,8 +29,11 @@ func start(kind:String,id:String,destination:Vector2,retry:int=0,blocked:Array=[
 	var player:DemoPlayer=app.world.player
 	if kind=="move":
 		var pose:=player.transform;pose.origin=destination
-		if not app.world.playable_rect().grow(-24).has_point(destination) or not VillageLayout.ground_ok(destination) or player.test_move(pose,Vector2.ZERO,null,.08,true):
-			if not quiet:app.toast("이곳으로 이동할 수 없어요")
+		if not app.world.playable_rect().grow(-24).has_point(destination) or not VillageLayout.ground_ok(destination):
+			if not quiet: app.show_danger_move_hint()
+			return false
+		if player.test_move(pose,Vector2.ZERO,null,.08,true):
+			if not quiet: app.toast("이곳으로 이동할 수 없어요")
 			return false
 	var planned:=plan_route(destination,blocked)
 	if planned.is_empty():

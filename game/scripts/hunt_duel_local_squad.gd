@@ -60,6 +60,7 @@ var approved_taunt_event := {}
 # Chapter One encounter before setup without routing to the lab screen.
 var story_encounter: Dictionary = {}
 var story_allied_growth: Array[float] = [1.0, 1.0, 1.0]
+var story_party_stats: Array[Dictionary] = []
 var story_outcome := ""
 var victory_age := -1.0
 var victory_allies:Dictionary={}
@@ -114,6 +115,7 @@ func _story_teaching_first_charge() -> bool:
 	return int(story_encounter.number) in [5, 6] and bool(story_encounter.get("first_visit", true)) and units[1].hp > 0 and units[3].hp > 0
 
 func _story_opening_charge(i: int) -> float:
+	if not story_encounter.get("first_visit", true): return 0.0
 	match int(story_encounter.number):
 		2: return 2.0 if i == 0 else 0.0
 		3: return 2.0 if i == 1 else 0.0
@@ -143,7 +145,7 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	return true
 
 func story_allows(i: int, move: String) -> bool:
-	return (move == "skill" or (move == "chain" and int(story_encounter.get("number", 0)) != 1)) and i in range(3) and i < units.size() and units[i].hp > 0
+	return move in ["skill", "chain"] and i in range(3) and i < units.size() and units[i].hp > 0
 
 func _story_enemy_can_use_skill(unit: Dictionary) -> bool:
 	if story_encounter.is_empty():
@@ -399,7 +401,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			actor.preview.pivot.rotation.y=float(u.team_heading)
 			u.story_dormant = dormant
 			if ally:
-				u.max_hp=roundi(Hunt.RULES.PARTY_HP[i] * story_allied_growth[i])
+				u.max_hp=int(_campaign_ally_stats(i).hp)
 			else:
 				var n:=int(story_encounter.number)
 				var stats:=ChapterEnemyLevels.prey_stats(n,id)
@@ -1670,13 +1672,22 @@ func _resolve(i:int)->void:
 		if beat>=Knife.contacts.size():return
 		u.bom_strike=beat+1
 		if beat+1<Knife.contacts.size():u.contact=Knife.contacts[beat+1]
-		var amount:=Knife.damage_at(beat,u.rally>elapsed,story_allied_growth[i])
+		var amount := Knife.damage_at(beat, u.rally > elapsed, story_allied_growth[i])
+		if not story_encounter.is_empty():
+			amount = Knife.damage_at(beat, u.rally > elapsed, 1.0, int(_campaign_ally_stats(i).skill))
 		_resolve_saebom_near(i,j,amount,beat)
 		return
 	var damage:=RallyCloud.SQUAD_BASE if u.move=="attack" else FrontlineActions.HAN_STORY_2SP_DAMAGE if u.move=="skill" and i==0 else 27 if u.move=="skill" else 38
-	if i>=3:
-		damage=int(u.get("basic_damage",11)) if u.move=="attack" else int(u.get("skill_damage",23))
-	var power := float(damage) * (story_allied_growth[i] if i < 3 else 1.0)
+	var growth := story_allied_growth[i] if i < 3 else 1.0
+	if i >= 3 and not story_encounter.is_empty():
+		damage = int(u.basic_damage) if u.move == "attack" else int(u.skill_damage)
+	elif i >= 3:
+		damage = 11 if u.move == "attack" else 23
+	elif not story_encounter.is_empty():
+		var stats := _campaign_ally_stats(i)
+		damage = int(stats.attack) if u.move == "attack" else int(stats.skill)
+		growth = 1.0
+	var power := float(damage) * growth
 	if u.rally > elapsed: power *= 1.20 if local_melee_polish else 1.25
 	damage = roundi(power)
 	var start:Vector2=u.feet-Vector2(0,30)
@@ -1716,6 +1727,11 @@ func _resolve(i:int)->void:
 		target["close_basic_head_pose"]=receiver.get_bone_pose_rotation(receiver.find_bone("head"))
 	_damage(i,j,damage,u.move)
 
+func _campaign_ally_stats(index: int) -> Dictionary:
+	if index < story_party_stats.size(): return story_party_stats[index]
+	return HeroGrowth.stats_at(HeroGrowth.HEROES[index], 1)
+
+
 func _story_skill_targets(primary: int) -> Array[int]:
 	var targets: Array[int] = []
 	if primary >= 3 and primary < units.size() and units[primary].hp > 0:
@@ -1728,7 +1744,7 @@ func _story_skill_targets(primary: int) -> Array[int]:
 
 func _apply_uram_story_counter(primary: int) -> void:
 	var targets := _story_skill_targets(primary)
-	var total := roundi(Hunt.RULES.URAM_SHIELD_COUNTER_DAMAGE * story_allied_growth[1])
+	var total := int(_campaign_ally_stats(1).skill)
 	for i in targets.size():
 		var j := targets[i]
 		var amount := ChapterEnemyLevels.shared_damage(total,targets.size(),i)
