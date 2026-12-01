@@ -52,9 +52,11 @@ const BOAR := preload(ART+"03-boar-entrance-atlas.png")
 const HOLD := preload(ART+"05-boar-settled-pose.png")
 const ENTRY_AUDIO := preload("res://assets/ui/d0027/boar-entry-sync.wav")
 const REVEAL_AUDIO := preload("res://assets/ui/d0024/07-sfx-parchment-swipe.wav")
-const BOAR_FIRST_HOOF_END := .77
-const BOAR_REPEAT_DB := -26.0
-const BOAR_LEGACY_UI_START := 2.29
+const BOAR_HOOF_GAIN := .50 * preload("res://scripts/hunt_audio.gd").HUNT_GAIN
+const BOAR_HOOF_START_GAIN := .32
+const BOAR_HOOF_RAMP_START := .41
+const BOAR_HOOF_RAMP_END := 1.48
+const BOAR_HOOF_TAIL_END := 1.93
 const TOP_ENTRY := 1.99
 const FOOTER_ENTRY := 2.29
 const ENTRY_END := 2.56
@@ -244,11 +246,11 @@ func _ready() -> void:
 		hold_at=Vector2(origin[0],origin[1])
 	voice.bus=&"SFX"
 	voice.stream=ENTRY_AUDIO
-	voice.volume_db=linear_to_db(.50*preload("res://scripts/hunt_audio.gd").HUNT_GAIN)
+	voice.volume_db = linear_to_db(BOAR_HOOF_GAIN * BOAR_HOOF_START_GAIN)
 	add_child(voice)
 	reveal_audio.bus = &"SFX"
 	reveal_audio.stream = REVEAL_AUDIO
-	reveal_audio.volume_db = -20.0
+	reveal_audio.volume_db = -20.0 + linear_to_db(.5)
 	add_child(reveal_audio)
 	skip_hint=title(self,"스킵",Rect2(),23)
 	skip_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -312,10 +314,11 @@ func _process(delta: float) -> void:
 		var audible_position := mixed_position
 		if mixed_position>0.0:
 			audible_position += AudioServer.get_time_since_last_mix()-AudioServer.get_output_latency()
-		# Keep the authored clock even after the old double UI swipes are muted.
-		var hoof_gain := linear_to_db(.50 * preload("res://scripts/hunt_audio.gd").HUNT_GAIN)
-		voice.volume_db = lerpf(hoof_gain, BOAR_REPEAT_DB, smoothstep(BOAR_FIRST_HOOF_END, BOAR_FIRST_HOOF_END + .09, audible_position))
-		voice.volume_db = lerpf(voice.volume_db, -80.0, smoothstep(BOAR_LEGACY_UI_START - .05, BOAR_LEGACY_UI_START, audible_position))
+		# Shape the three hoof beats and mute both baked swipes before the separate UI cue.
+		var ramp := smoothstep(BOAR_HOOF_RAMP_START, BOAR_HOOF_RAMP_END, mixed_position)
+		var tail := 1.0 - smoothstep(BOAR_HOOF_TAIL_END - .08, BOAR_HOOF_TAIL_END, mixed_position)
+		var gain := BOAR_HOOF_GAIN * lerpf(BOAR_HOOF_START_GAIN, 1.0, ramp) * tail
+		voice.volume_db = linear_to_db(maxf(.0001, gain))
 		elapsed=maxf(elapsed,audible_position-ENTRY_AUDIO_LEAD)
 	else:
 		if audio_clock_active:

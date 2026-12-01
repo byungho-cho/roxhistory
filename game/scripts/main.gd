@@ -2552,7 +2552,7 @@ func sync_audio() -> void:
 	var hunt_music := ""
 	var hunt_popup := false
 	if screen == "hunt" and is_instance_valid(hunt):
-		if hunt.battle_outcome_confirmed:
+		if hunt.result_shown:
 			hunt_music = DemoSoundscape.HUNT_RESULT_SCENE
 		elif hunt.battle_music_started:
 			hunt_music = "hunt_battle"

@@ -16,11 +16,12 @@ const SCENE_MUSIC_DB := {"village": -12.0, "world_map": -12.0, "title": -10.0, "
 var scene_music_players: Dictionary[String, AudioStreamPlayer] = {}
 var scene_music := ""
 const HUNT_VS_FADE_SECONDS := .5
-const HUNT_VS_BGM_DB := -55.0
+const HUNT_VS_BGM_DB := -80.0
 const HUNT_RESULT_SCENE := "hunt_result"
-const HUNT_RESULT_FADE_SECONDS := .5
+const HUNT_RESULT_FADE_SECONDS := .8
 var hunt_result_fade_left := 0.0
 var hunt_result_start_gain := 0.0
+var hunt_vs_visual_active := false
 var hunt_vs_tail := 0.0
 var hunt_vs_fade := HUNT_VS_FADE_SECONDS
 var ducked := false
@@ -159,6 +160,7 @@ func configure(sound: bool, foreground: bool, playing: bool, popup: bool, region
 				hunt_result_start_gain = db_to_linear(battle_player.volume_db)
 				hunt_result_fade_left = HUNT_RESULT_FADE_SECONDS
 	if hunt_music != "hunt_battle":
+		hunt_vs_visual_active = false
 		hunt_vs_tail = 0.0
 		hunt_vs_fade = HUNT_VS_FADE_SECONDS
 	sync_scene_music()
@@ -279,15 +281,19 @@ func sync_scene_music() -> void:
 			player.stop()
 
 func begin_hunt_vs() -> void:
-	hunt_vs_tail = INF
+	hunt_vs_visual_active = true
+	hunt_vs_tail = 0.0
 	hunt_vs_fade = 0.0
 	for key in ["hunt_preparation", "hunt_battle"]:
 		scene_music_players[key].volume_db = HUNT_VS_BGM_DB
 
 
-func release_hunt_vs(cue_tail := 0.0) -> void:
-	if is_inf(hunt_vs_tail):
-		hunt_vs_tail = cue_tail
+func hold_hunt_vs_cue(cue_tail: float) -> void:
+	hunt_vs_tail = maxf(hunt_vs_tail, cue_tail)
+
+
+func release_hunt_vs() -> void:
+	hunt_vs_visual_active = false
 
 
 func stop_hunt_result_bgm() -> void:
@@ -299,7 +305,7 @@ func stop_hunt_result_bgm() -> void:
 func fade_scene_music(delta: float) -> void:
 	if hunt_vs_tail > 0.0:
 		hunt_vs_tail = maxf(0.0, hunt_vs_tail - delta)
-	elif hunt_vs_fade < HUNT_VS_FADE_SECONDS:
+	elif not hunt_vs_visual_active and hunt_vs_fade < HUNT_VS_FADE_SECONDS:
 		hunt_vs_fade = minf(hunt_vs_fade + delta, HUNT_VS_FADE_SECONDS)
 	for key: String in scene_music_players:
 		var player := scene_music_players[key]
