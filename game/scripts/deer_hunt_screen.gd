@@ -2070,6 +2070,8 @@ func start_combat() -> void:
 func advance_transition(delta: float) -> void:
 	var before := transition_elapsed
 	transition_elapsed += delta
+	var effect_seconds := FORMATION_VS_SECONDS if formation_vs != null else VS_SECONDS
+	app.audio.present_hunt_vs_music(effect_seconds - transition_elapsed)
 	if formation_vs != null:
 		if transition_elapsed < FORMATION_VS_SECONDS:
 			_animate_formation_vs(before, transition_elapsed)

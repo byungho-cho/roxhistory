@@ -15,7 +15,8 @@ const SCENE_MUSIC := {
 const SCENE_MUSIC_DB := {"village": -12.0, "world_map": -12.0, "title": -10.0, "hunt_preparation": -8.0, "hunt_battle": -10.0}
 var scene_music_players: Dictionary[String, AudioStreamPlayer] = {}
 var scene_music := ""
-const HUNT_VS_FADE_SECONDS := .5
+const HUNT_VS_RAMP_LEAD_SECONDS := 2.0
+const HUNT_VS_SKIP_FADE_SECONDS := .5
 const HUNT_VS_BGM_DB := -80.0
 const HUNT_RESULT_SCENE := "hunt_result"
 const HUNT_RESULT_FADE_SECONDS := .8
@@ -23,7 +24,7 @@ var hunt_result_fade_left := 0.0
 var hunt_result_start_gain := 0.0
 var hunt_vs_visual_active := false
 var hunt_vs_tail := 0.0
-var hunt_vs_fade := HUNT_VS_FADE_SECONDS
+var hunt_vs_gain_progress := 1.0
 var ducked := false
 var voices: Array[AudioStreamPlayer] = []
 var resource_receipt_voices: Dictionary[String, AudioStreamPlayer] = {}
@@ -162,7 +163,7 @@ func configure(sound: bool, foreground: bool, playing: bool, popup: bool, region
 	if hunt_music != "hunt_battle":
 		hunt_vs_visual_active = false
 		hunt_vs_tail = 0.0
-		hunt_vs_fade = HUNT_VS_FADE_SECONDS
+		hunt_vs_gain_progress = 1.0
 	sync_scene_music()
 	if popup or not playing:stop_work()
 	if not was_nature and (in_region or in_world): bird_wait = nature_random.randf_range(9,14)
@@ -283,9 +284,14 @@ func sync_scene_music() -> void:
 func begin_hunt_vs() -> void:
 	hunt_vs_visual_active = true
 	hunt_vs_tail = 0.0
-	hunt_vs_fade = 0.0
+	hunt_vs_gain_progress = 0.0
 	for key in ["hunt_preparation", "hunt_battle"]:
 		scene_music_players[key].volume_db = HUNT_VS_BGM_DB
+
+
+func present_hunt_vs_music(remaining_seconds: float) -> void:
+	if hunt_vs_visual_active:
+		hunt_vs_gain_progress = 1.0 - clampf(remaining_seconds / HUNT_VS_RAMP_LEAD_SECONDS, 0.0, 1.0)
 
 
 func hold_hunt_vs_cue(cue_tail: float) -> void:
@@ -305,8 +311,8 @@ func stop_hunt_result_bgm() -> void:
 func fade_scene_music(delta: float) -> void:
 	if hunt_vs_tail > 0.0:
 		hunt_vs_tail = maxf(0.0, hunt_vs_tail - delta)
-	elif not hunt_vs_visual_active and hunt_vs_fade < HUNT_VS_FADE_SECONDS:
-		hunt_vs_fade = minf(hunt_vs_fade + delta, HUNT_VS_FADE_SECONDS)
+	elif not hunt_vs_visual_active and hunt_vs_gain_progress < 1.0:
+		hunt_vs_gain_progress = minf(hunt_vs_gain_progress + delta / HUNT_VS_SKIP_FADE_SECONDS, 1.0)
 	for key: String in scene_music_players:
 		var player := scene_music_players[key]
 		if not player.playing or player.stream_paused:continue
@@ -319,9 +325,9 @@ func fade_scene_music(delta: float) -> void:
 			continue
 		var selected := key == scene_music
 		var target := float(SCENE_MUSIC_DB[key]) - (6.0 if ducked else 0.0) if selected else -60.0
-		if selected and key == "hunt_battle" and hunt_vs_fade < HUNT_VS_FADE_SECONDS:
-			var fraction := hunt_vs_fade / HUNT_VS_FADE_SECONDS
-			player.volume_db = linear_to_db(lerpf(db_to_linear(HUNT_VS_BGM_DB), db_to_linear(target), fraction))
+		if selected and key == "hunt_battle" and (hunt_vs_visual_active or hunt_vs_gain_progress < 1.0):
+			var progress := smoothstep(0.0, 1.0, hunt_vs_gain_progress)
+			player.volume_db = linear_to_db(lerpf(db_to_linear(HUNT_VS_BGM_DB), db_to_linear(target), progress))
 		else:
 			player.volume_db = move_toward(player.volume_db, target, delta * 100.0)
 		if not selected and player.volume_db <= -60.0:player.stop()
