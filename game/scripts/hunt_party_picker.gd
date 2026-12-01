@@ -51,6 +51,8 @@ var preview_name: TextureRect
 var han_motion: Control
 var poster: TextureRect
 var video: VideoStreamPlayer
+var preview_voice := AudioStreamPlayer.new()
+var saebom_action_playing := false
 var bold := FontVariation.new()
 var roster_semibold := FontVariation.new()
 var roster_bold := FontVariation.new()
@@ -90,6 +92,9 @@ func _ready() -> void:
 	content.size = DESIGN
 	add_child(content)
 	resized.connect(fit)
+	preview_voice.name = "HuntPartyPreviewVoice"
+	preview_voice.bus = &"SFX"
+	add_child(preview_voice)
 	build_portraits()
 	build_hero()
 	build_roster()
@@ -125,8 +130,16 @@ func build_hero() -> void:
 	show_preview(0, false)
 
 
+func preview_roster_row(index: int) -> void:
+	show_preview(index)
+	preview_voice.stop()
+	preview_voice.stream = LEVEL_UP.TOUCH_VOICES[index]
+	preview_voice.play()
+
+
 func show_preview(index: int, animate := true) -> void:
 	if index != preview_index:
+		preview_voice.stop()
 		if is_instance_valid(han_motion): han_motion.stop()
 		if is_instance_valid(video): video.stop()
 		for child in preview_layer.get_children():
@@ -135,6 +148,7 @@ func show_preview(index: int, animate := true) -> void:
 		han_motion = null
 		video = null
 		poster = null
+		saebom_action_playing = false
 		preview_index = index
 		var hero: Array = LABELS[index]
 		preview_name.texture = load(ART + "retouch_name_" + str(hero[1]) + ".png")
@@ -152,13 +166,19 @@ func build_valley_actor(index: int, id: String) -> void:
 	var layout: Array = LEVEL_UP.VALLEY_LAYOUT[index]
 	var unit := PREVIEW_HEIGHT / float(layout[2])
 	var bounds := Rect2(PREVIEW_FEET - Vector2(layout[0], layout[1]) * unit, LEVEL_UP.VALLEY_SOURCE_SIZE * unit)
+	var saebom := id == "saebom"
+	if saebom:
+		var framing: Array = LEVEL_UP.CLIP_LAYOUT_OVERRIDES[index]
+		unit = PREVIEW_HEIGHT / 598.0
+		bounds = Rect2(PREVIEW_FEET - framing[1] * unit, framing[0] * unit)
 	var material := ShaderMaterial.new()
 	material.shader = ALPHA
-	poster = picture(preview_layer, load(LEVEL_UP.VALLEY_ART + id + "-start.png"), bounds)
+	var still: Texture2D = null if saebom else load(LEVEL_UP.VALLEY_ART + id + "-start.png")
+	poster = picture(preview_layer, still, bounds)
 	poster.material = material
 	video = VideoStreamPlayer.new()
 	video.expand = true
-	video.stream = load(LEVEL_UP.VALLEY_ART + id + "-action.ogv")
+	video.stream = LEVEL_UP.LEVEL_UP_CLIPS[index][0] if saebom else load(LEVEL_UP.VALLEY_ART + id + "-action.ogv")
 	video.position = bounds.position
 	video.size = bounds.size
 	video.material = material
@@ -166,12 +186,18 @@ func build_valley_actor(index: int, id: String) -> void:
 	video.hide()
 	preview_layer.add_child(video)
 	video.finished.connect(finish_motion)
+	if saebom:
+		video.loop = true
+		video.play()
 
 
 func play_motion() -> void:
 	if is_instance_valid(han_motion):
 		han_motion.play_swing()
 	elif is_instance_valid(video):
+		if str(LABELS[preview_index][1]) == "saebom":
+			play_saebom(true)
+			return
 		video.stop()
 		video.hide()
 		poster.texture = load(LEVEL_UP.VALLEY_ART + str(LABELS[preview_index][1]) + "-start.png")
@@ -179,7 +205,19 @@ func play_motion() -> void:
 		video.play()
 
 
+func play_saebom(action: bool) -> void:
+	cache_video_frame()
+	poster.show()
+	video.hide()
+	video.stop()
+	video.stream = LEVEL_UP.LEVEL_UP_CLIPS[preview_index][1 if action else 0]
+	video.loop = not action
+	saebom_action_playing = action
+	video.play()
+
+
 func _process(_delta: float) -> void:
+	preview_voice.stream_paused = not app.application_active
 	if not is_instance_valid(video): return
 	video.paused = not app.application_active
 	if video.is_playing() and video.stream_position >= 1.0 / 24.0:
@@ -188,13 +226,20 @@ func _process(_delta: float) -> void:
 
 
 func finish_motion() -> void:
+	if saebom_action_playing:
+		play_saebom(false)
+		return
+	cache_video_frame()
+	video.hide()
+	poster.show()
+
+
+func cache_video_frame() -> void:
 	var texture := video.get_video_texture()
 	if texture != null:
 		var frame := texture.get_image()
 		if frame != null and not frame.is_empty():
 			poster.texture = ImageTexture.create_from_image(frame)
-	video.hide()
-	poster.show()
 
 
 func build_portraits() -> void:
@@ -242,7 +287,7 @@ func build_roster() -> void:
 		var id := str(LABELS[index][1])
 		var display_name := str(LABELS[index][0])
 		var is_owned := id in owned
-		var row := button(content, "HuntPartyRow_" + id, display_name + " 미리보기", Rect2(913,209+80*index,473,73), show_preview.bind(index))
+		var row := button(content, "HuntPartyRow_" + id, display_name + " 미리보기", Rect2(913,209+80*index,473,73), preview_roster_row.bind(index))
 		var chosen := picture(row, preload(ART + "18_roster_selected_row_bg.png"), Rect2(0,0,473,72))
 		label(row, "%02d" % (index+1), Rect2(14,23,38,28), 14, GOLD if is_owned else MOSS)
 		var bounds := Rect2(63.16,3,49.68,68) if id == "gahui" else Rect2(54,3,68,68)
@@ -313,7 +358,16 @@ func build_footer() -> void:
 		footer_slots.append({"button":slot, "empty":empty, "frame":frame, "face":face, "label":name_label})
 	var back := button(content, "HuntPartyCancel", "취소", Rect2(966,774,154,61), canceled.emit, preload(ART + "23_cancel_silver.png"))
 	label(back,"취소",Rect2(0,10,154,40),20,Color("212117"),bold).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	complete = button(content, "HuntPartyConfirm", "편성 완료", Rect2(1136,774,247,61), confirm, preload(ART + "24_confirm_gold.png"))
+	complete = button(content, "HuntPartyConfirm", "편성 완료", Rect2(1136,774,247,61), confirm)
+	var skin := NinePatchRect.new()
+	skin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skin.texture = preload(ART + "24_confirm_gold.png")
+	skin.patch_margin_left = 12
+	skin.patch_margin_right = 12
+	skin.patch_margin_top = 12
+	skin.patch_margin_bottom = 12
+	complete.add_child(skin)
+	skin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	label(complete,"편성 완료",Rect2(0,6,247,48),20,Color("3d210b"),bold).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 

@@ -833,7 +833,7 @@ func _animate_formation_vs(before: float, elapsed: float) -> void:
 	branch_video.scale = Vector2.ONE * lerpf(FORMATION_VS_SCALE, .06, shrink)
 	branch_video.present(elapsed)
 	if before < VS_CONTACT and elapsed >= VS_CONTACT:
-		hunt_audio.cue("S11",2)
+		_play_vs_collision()
 
 
 func animate_battle_vs(before: float, elapsed: float) -> void:
@@ -856,7 +856,13 @@ func animate_battle_vs(before: float, elapsed: float) -> void:
 		name_label.modulate.a=BranchVS.authored_ease((time-.77)/.2)*ending
 	for rule in vs_name_rules:
 		rule.visible=active;rule.modulate.a=BranchVS.authored_ease((time-.77)/.2)*ending
-	if before*VS_PLAYBACK_RATE<VS_CONTACT and time>=VS_CONTACT:hunt_audio.cue("S11",2)
+	if before*VS_PLAYBACK_RATE<VS_CONTACT and time>=VS_CONTACT:
+		_play_vs_collision()
+
+
+func _play_vs_collision() -> void:
+	hunt_audio.cue("S11",2)
+	app.audio.release_hunt_vs(hunt_audio.VS_COLLISION.get_length() + AudioServer.get_output_latency())
 
 
 func show_match_impact(elapsed: float) -> void:
@@ -1150,7 +1156,7 @@ func build_duel_header() -> void:
 	location_brush = prep_image(header_left,preload(PREP_02E_DIR+"title-stone.png"),Rect2(89,29,253,62))
 	var stage_title := preload("res://scripts/hunt_stage_selection.gd").stage_title(int(app.hunt_stage), chapter_story_number)
 	location_caption = prep_label(location_brush,stage_title,Rect2(58,4,181,47),33,Color("f6e5c7"))
-	exit_button = make_button(header_left,"",prep_rect(Rect2(45,20,77,77)),request_exit)
+	exit_button = make_button(header_left,"",prep_rect(Rect2(45,21.5,77,77)),request_exit)
 	exit_button.name = "ExitHunt"
 	clear_button_art(exit_button)
 	prep_back_art = prep_image(exit_button,preload(PREP_02E_DIR+"back.svg"),Rect2(0,0,77,77))
@@ -2018,6 +2024,7 @@ func start_combat() -> void:
 			var gap := _forest_duel_gap()
 			first_hunt_attack_ground = first_hunt_prey_ground.move_toward(first_hunt_han_ground, gap) if rules.first_hunt else first_hunt_prey_ground - first_hunt_duel_direction * gap
 	battle_music_started = true
+	app.audio.begin_hunt_vs()
 	app.sync_audio()
 	if pc_hunt_frame_locked:
 		pc_prepared_actor_scales.clear()
@@ -2085,11 +2092,13 @@ func _end_formation_vs() -> void:
 	transition_elapsed = FORMATION_VS_SECONDS
 	formation_vs.hide()
 	branch_video.stop()
+	app.audio.release_hunt_vs()
 
 
 func finish_battle_transition() -> void:
 	if transition_elapsed < 0.0 or running:
 		return
+	app.audio.release_hunt_vs()
 	if stage_one_one:
 		pan = Vector2.ZERO
 		if formation_vs != null: battle_recenter_age = 0.0
@@ -4741,10 +4750,9 @@ func show_result() -> void:
 	for hunter in hunters: hunter.set_enabled(false)
 	deer.hide()
 	deer.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	var result: Control = preload("res://scripts/hunt_result_res065.gd").new() if chapter_one_solo or rules.outcome != "win" else preload("res://scripts/hunt_result.gd").new()
+	var result := preload("res://scripts/hunt_result.gd").new()
 	result.app = app
 	result.won = rules.outcome == "win"
-	result.use_han_field=chapter_one_solo or not result.won
 	if result.won:
 		result.stars=earned_stars
 		result.reward=reward

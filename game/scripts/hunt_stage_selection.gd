@@ -51,6 +51,10 @@ const CAMP_SCALE := .52
 const BOAR := preload(ART+"03-boar-entrance-atlas.png")
 const HOLD := preload(ART+"05-boar-settled-pose.png")
 const ENTRY_AUDIO := preload("res://assets/ui/d0027/boar-entry-sync.wav")
+const REVEAL_AUDIO := preload("res://assets/ui/d0024/07-sfx-parchment-swipe.wav")
+const BOAR_FIRST_HOOF_END := .77
+const BOAR_REPEAT_DB := -26.0
+const BOAR_LEGACY_UI_START := 2.29
 const TOP_ENTRY := 1.99
 const FOOTER_ENTRY := 2.29
 const ENTRY_END := 2.56
@@ -110,6 +114,7 @@ class StageAppearance:
 	var rock: TextureRect
 	var number: Label
 	var orbit: TextureRect
+	var halo: TextureRect
 	var marker: TextureRect
 	var dim := Color.WHITE
 	var number_color: Color
@@ -120,6 +125,7 @@ class StageAppearance:
 
 	func paint(weight: float) -> void:
 		selection = weight
+		if halo != null: halo.modulate.a = weight
 		rock.modulate = dim.lerp(Color.WHITE, weight)
 		if rock.material != null:
 			rock.material.set_shader_parameter("selection", weight)
@@ -160,6 +166,7 @@ var chapter_title: Label
 var stage_appearances: Dictionary[int, StageAppearance] = {}
 var prepare_button: DemoButton
 var orbit_shader := Shader.new()
+var selection_halo: GradientTexture2D
 var stone_blend_shader := Shader.new()
 var backdrop: TextureRect
 var camp_idle: VideoStreamPlayer
@@ -177,6 +184,8 @@ var entry_presented := false
 var audio_clock_started := false
 var audio_clock_active := false
 var voice := AudioStreamPlayer.new()
+var reveal_audio := AudioStreamPlayer.new()
+var reveal_played := false
 var skip_hint: Label
 var skip_mouse := false
 var skip_touch := -1
@@ -193,6 +202,16 @@ var bold_font := FontVariation.new()
 func _ready() -> void:
 	orbit_shader.code = ORBIT_GLOW
 	stone_blend_shader.code = STONE_BLEND
+	var halo_stops := Gradient.new()
+	halo_stops.offsets = PackedFloat32Array([0.0, .42, 1.0])
+	halo_stops.colors = PackedColorArray([Color(1.0, .79, .29, .60), Color(1.0, .75, .24, .23), Color(1.0, .73, .22, 0.0)])
+	selection_halo = GradientTexture2D.new()
+	selection_halo.gradient = halo_stops
+	selection_halo.width = 256
+	selection_halo.height = 256
+	selection_halo.fill = GradientTexture2D.FILL_RADIAL
+	selection_halo.fill_from = Vector2(.5, .5)
+	selection_halo.fill_to = Vector2(1.0, .5)
 	var weight := TextServerManager.get_primary_interface().name_to_tag("wght")
 	regular_font.base_font=FigmaArt.NOTO
 	regular_font.variation_opentype={weight:400.0}
@@ -227,6 +246,10 @@ func _ready() -> void:
 	voice.stream=ENTRY_AUDIO
 	voice.volume_db=linear_to_db(.50*preload("res://scripts/hunt_audio.gd").HUNT_GAIN)
 	add_child(voice)
+	reveal_audio.bus = &"SFX"
+	reveal_audio.stream = REVEAL_AUDIO
+	reveal_audio.volume_db = -20.0
+	add_child(reveal_audio)
 	skip_hint=title(self,"스킵",Rect2(),23)
 	skip_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	skip_hint.add_theme_color_override("font_outline_color",Color("432e1c"))
@@ -263,6 +286,7 @@ func reduce_motion() -> bool:
 
 func _process(delta: float) -> void:
 	if is_instance_valid(camp_idle):camp_idle.paused=not app.application_active
+	reveal_audio.stream_paused = not app.application_active
 	if entry_finished:
 		if chapter == 0 and not static_motion and app.application_active and is_visible_in_tree():
 			if idle_frames.is_empty() and not load_boar_idle():
@@ -273,8 +297,10 @@ func _process(delta: float) -> void:
 	if not entry_presented:return
 	if not app.application_active:
 		voice.stream_paused=true
+		reveal_audio.stream_paused=true
 		return
 	voice.stream_paused=false
+	reveal_audio.stream_paused=false
 	if not audio_clock_started:
 		audio_clock_started=true
 		audio_clock_active = not AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX"))
@@ -286,6 +312,10 @@ func _process(delta: float) -> void:
 		var audible_position := mixed_position
 		if mixed_position>0.0:
 			audible_position += AudioServer.get_time_since_last_mix()-AudioServer.get_output_latency()
+		# Keep the authored clock even after the old double UI swipes are muted.
+		var hoof_gain := linear_to_db(.50 * preload("res://scripts/hunt_audio.gd").HUNT_GAIN)
+		voice.volume_db = lerpf(hoof_gain, BOAR_REPEAT_DB, smoothstep(BOAR_FIRST_HOOF_END, BOAR_FIRST_HOOF_END + .09, audible_position))
+		voice.volume_db = lerpf(voice.volume_db, -80.0, smoothstep(BOAR_LEGACY_UI_START - .05, BOAR_LEGACY_UI_START, audible_position))
 		elapsed=maxf(elapsed,audible_position-ENTRY_AUDIO_LEAD)
 	else:
 		if audio_clock_active:
@@ -295,6 +325,8 @@ func _process(delta: float) -> void:
 		elapsed+=delta
 	layout_boar()
 	update_groups()
+	if elapsed >= FOOTER_ENTRY + .10:
+		play_reveal()
 	if elapsed>=ENTRY_END:finish_entry()
 
 func finish_entry(skipped := false) -> void:
@@ -306,6 +338,15 @@ func finish_entry(skipped := false) -> void:
 	layout_boar()
 	update_groups()
 	sync_camp_idle()
+	play_reveal()
+
+
+func play_reveal() -> void:
+	if reveal_played:
+		return
+	reveal_played = true
+	reveal_audio.play()
+
 
 func sync_camp_idle() -> void:
 	var allow_idle := chapter==0 and not static_motion and DisplayServer.get_name()!="headless"
@@ -572,6 +613,11 @@ func add_stage(slot: int) -> void:
 		art(tile,"stage-10-halo.png" if boss else "stage-05-halo.png",Rect2(halo.position-tile.position,halo.size))
 	var appearance := StageAppearance.new()
 	appearance.tile = tile
+	if unlocked:
+		var spread := Vector2(22, 13) * (stone.size.x / 110.0)
+		var halo_rect := Rect2(stone.position - tile.position - spread, stone.size + 2.0 * spread)
+		appearance.halo = app.picture(tile, selection_halo, halo_rect)
+		appearance.halo.name = "StageSelectedHalo"
 	var selected_skin: String = "stage-03-selected.png" if slot == 2 else STONE_ART[slot]
 	var idle_skin: String = STONE_ART[slot]
 	if slot == 0 and done: idle_skin = "stage-01-cleared.png"

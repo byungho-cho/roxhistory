@@ -1,57 +1,28 @@
 extends Control
 
-const ViewportLayout = preload("res://scripts/viewport_layout.gd")
-
 const ART := "res://assets/ui/hunt-result/"
-const CELL := Vector2i(388,516)
-const ATLAS_SIZE := Vector2i(2328,3096)
-const RESULT_COLUMN_X := 498.0
-const RESULT_TITLE_SAFE_Y := 80.0
-const RESULT_TITLE_GLYPH_Y := 97.0
-const STAGE_CONTEXT_FONT := 29
-const CTA_FIRST_X := 82.0
-const CTA_SECOND_X := CTA_FIRST_X + 184.0
+const FAILURE_ROW_WIDTH := 436.0
 const CTA_WIDTH := 170.0
-const FAILURE_ROW_WIDTH := CTA_SECOND_X + CTA_WIDTH
-const VICTORY_SELECT_RECT := Rect2(0, 0, 148, 55)
-const VICTORY_NEXT_RECT := Rect2(156, 0, 170, 55)
-const VICTORY_EDGE_INSET := Vector2(145, 69)
-const VICTORY_SELECT_ART := preload("res://assets/ui/hunt-prep-02e/quick-stone.png")
-const VICTORY_NEXT_ART := preload("res://assets/ui/hunt-prep-02e/start-stone.png")
-const VICTORY_STONE_SHADOW := preload("res://assets/ui/hunt-prep-02e/quick-shadow.svg")
-const VICTORY_ACTION_FONT := preload("res://assets/ui/hunt-prep-02e/NotoSerifKR-Black.ttf")
-const ACTOR_FRAME := Rect2(-350, 0, 960, 540)
-const VICTORY_LEFT_SHIFT := 28.0
-const PRIOR_HAN_FEET := Vector2(602, 456)
-const APPROVED_HAN_FEET := Vector2(478, 417)
-const APPROVED_HAN_SCALE := 1.2
-const APPROVED_VICTORY_SCALE := 1.12
+const VICTORY_INITIAL_SECONDS := 5.0
+const DEFEAT_INITIAL_SECONDS := 3.0
+
 var app: Node
 var won: bool
 var stars := 0
 var reward: Dictionary = {}
-const STAR_REVEAL_START := .28
-const STAR_REVEAL_STEP := .28
+var progression_advanced := false
 var star_labels: Array[Label] = []
-var star_elapsed := 0.0
-var paper_layer: Node2D
-var paper_motion := false
 var reduced_motion := false
-var frame_art: AtlasTexture
 var elapsed := 0.0
 var leaving := false
-var progression_advanced:=false
-var use_han_field := false
-var result_video:VideoStreamPlayer
-var result_last:TextureRect
-var result_first:TextureRect
-var video_finished:=false
-var result_details: Control
+var result_video: VideoStreamPlayer
+var result_last: TextureRect
+var result_first: TextureRect
 var result_actions: Control
-var stage_context: Label
 var village_back: DemoButton
-var village_back_icon: TextureRect
-const FIELD_ART := "res://assets/ui/hunt-readiness/"
+var presentation_skipped := false
+var skip_pointers: Dictionary[int, bool] = {}
+
 const ACTOR_MASK := """
 shader_type canvas_item;
 void fragment() {
@@ -62,143 +33,347 @@ void fragment() {
 }
 """
 
+const RES := "res://assets/ui/hunt-result/res065/"
+const STAR_TIMES := [0.70, 1.20, 1.77]
+const BLOOMS := [
+	[Vector2(472,158),.867,161,Color("ffe094")],
+	[Vector2(125,217),1.033,115,Color("ffc8a5")],
+	[Vector2(829,201),1.033,115,Color("a7ddf2")],
+	[Vector2(357,113),1.77,49,Color("aad8eb")],
+	[Vector2(731,296),2.08,57,Color("ffc8a5")],
+	[Vector2(895,132),2.42,38,Color("ffe094")],
+	[Vector2(89,284),3.59,52,Color("ffe094")],
+	[Vector2(785,261),3.87,42,Color("ffc8a5")],
+]
+const LIGHT := """
+shader_type canvas_item;
+uniform bool victory = true;
+uniform float level = 1.0;
+uniform vec2 presentation_size = vec2(1.0);
+uniform vec2 presentation_offset = vec2(0.0);
+void fragment() {
+	vec2 p = (UV-presentation_offset)/presentation_size;
+	float radial = (1.0-smoothstep(0.0,1.0,length((p-vec2(.25,.46))/vec2(.41,.73))));
+	if (victory) {
+		float warm = radial * .29 + .045;
+		COLOR = vec4(vec3(.98,.73,.30), warm);
+	} else {
+		float spot = (1.0-smoothstep(0.0,1.0,length((p-vec2(.26,.40))/vec2(.22,.66))));
+		COLOR = vec4(mix(vec3(.09,.17,.22),vec3(.85,.68,.43),spot*.86), mix(.42,.24,spot*level));
+	}
+}
+"""
+var plate: Control
+var grade: ShaderMaterial
+var grade_layer: ColorRect
+var header: Control
+var title_group: Control
+var reward_group: Control
+var coin_count: Label
+var progress_note: Label
+var bonus: Node2D
+var result_audio: AudioStreamPlayer
+var sound_started := false
+var motion_in_hold := false
+
+func section(parent: Node, named: String) -> Control:
+	var layer := Control.new()
+	layer.name = named
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(layer)
+	return layer
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var shade := ColorRect.new()
-	shade.name = "ResultViewportBackdrop"
-	shade.color = Color(0.06,.045,.03,.30)
-	add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var layout := Control.new()
-	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(layout)
-	layout.size = Vector2(960,540)
-	var details := Control.new()
-	details.name = "ResultDetails"
-	details.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layout.add_child(details)
-	result_details = details
-	result_actions = Control.new()
-	result_actions.name = "ResultActions"
-	result_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layout.add_child(result_actions)
-	resized.connect(fit.bind(layout))
-	fit(layout)
+	reduced_motion = app.reduced_ui_motion()
+	plate = section(self,"Res065Presentation")
+	plate.size = Vector2(960,540)
+	grade_layer = ColorRect.new()
+	grade_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grade_layer.size = plate.size
+	var light_shader := Shader.new()
+	light_shader.code = LIGHT
+	grade = ShaderMaterial.new()
+	grade.shader = light_shader
+	grade.set_shader_parameter("victory",won)
+	grade_layer.material = grade
+	plate.add_child(grade_layer)
+	make_actor()
+	bonus = Node2D.new()
+	bonus.name = "Res065Bursts"
+	plate.add_child(bonus)
+	bonus.draw.connect(draw_bursts)
+	title_group = section(plate,"ResultTitleGroup")
+	make_title()
+	build_header()
+	build_actions()
+	if won:
+		build_rewards()
+	else:
+		write(title_group,"전력을 정비하고 다시 도전하세요.",Rect2(497,151,406,25),18,Color("f4e7cc"))
+		var hints := section(title_group,"ResultFailureHints")
+		hints.position.x = 497.0
+		followup(hints,"전투력 향상",180,"icon-spear.png")
+		followup(hints,"모집",241,"icon-horn.png")
+		for item in hints.get_children():
+			item.scale = Vector2(406.0/FAILURE_ROW_WIDTH,.92)
+	result_audio = AudioStreamPlayer.new()
+	result_audio.name = "Res065OneShot"
+	var sound_file := "defeat-final.ogg"
+	if won:
+		sound_file = "victory-%d-stars.ogg" % stars if stars in [1,2] else "victory-final.ogg"
+	result_audio.stream = load(RES+sound_file)
+	add_child(result_audio)
+	resized.connect(fit.bind(plate))
+	fit(plate)
+	update_reveal()
+	if won:
+		play_result_audio()
+	set_process(true)
+
+func fit(layout: Control) -> void:
+	var inset: Vector2 = app.safe
+	var factor := maxf(.01,minf((size.x-inset.x*2)/960.0,(size.y-inset.y*2)/540.0))
+	layout.scale = Vector2.ONE * factor
+	layout.position = (size-layout.size*factor)*.5
+	if not won:
+		grade_layer.position = -layout.position / factor
+		grade_layer.size = size / factor
+		var bounds := size.max(Vector2.ONE)
+		grade.set_shader_parameter("presentation_size", layout.size * factor / bounds)
+		grade.set_shader_parameter("presentation_offset", layout.position / bounds)
+
+func build_header() -> void:
+	header = section(plate,"Res065StageHeader")
 	var chapter: int = app.hunt_stage / 6
-	var stage: int = app.hunt_stage % 6
+	var step: int = app.hunt_stage % 6
 	var story := int(app.chapter_one_story_number(int(app.hunt_stage)))
 	if story > 0:
 		chapter = 0
-		stage = story - 1
+		step = story - 1
 	var region := "초원" if chapter == 0 else "숲"
-	var boss := story == 10 if story > 0 else stage == 5
-	stage_context = app.label(self,"%d장 · %s / %s" % [chapter+1,region,"보스" if boss else "%d단계" % (stage+1)],STAGE_CONTEXT_FONT,Color("fff0d0"))
-	stage_context.name = "ResultStageContext"
-	stage_context.size = Vector2(410,24)
-	stage_context.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	stage_context.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	apply_text_shadow(stage_context)
-	var accent := Color("ffcf75") if won else Color("9dd5ff")
-	write(details,"사냥 성공" if won else "사냥 실패",Rect2(-2,77,430,70),62,accent)
-	add_title_rule(details,accent)
-	if won and use_han_field:
-		var replay:=int(app.model.state.get("hunt_cleared",0))>int(app.hunt_stage) and not progression_advanced
-		var message := "이미 완료한 사냥입니다." if replay else "진행 저장 상태를 확인해 주세요."
-		if progression_advanced:
-			message = "진행 보상"
-			if app.next_hunt_stage_id() >= 0:
-				message = "다음 단계 해금" if story > 1 else "진행 보상 · 다음 단계 해금"
-		write(details,message,Rect2(0,173,420,28),19,Color("fff0d0"))
-	reduced_motion = app.reduced_ui_motion()
-	if won and stars>0:
-		for i in stars:
-			var star: Label = app.label(details,"★",36,accent)
-			star.position = Vector2(i*37,214)
-			star.size = Vector2(38,48)
-			star.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			apply_text_shadow(star)
-			star.visible = reduced_motion
-			star_labels.append(star)
-	if won and int(reward.get("meat",0)) > 0:
-		app.picture(details,DemoArt.icon("meat"),Rect2(0,267,35,35)).name = "HuntRewardMeatIcon"
-		var receipt: Label = app.label(details,"고기 +%d" % int(reward.meat),22,Color("fff0d0"))
-		receipt.name = "HuntRewardMeat"
-		receipt.position = Vector2(45,265)
-		receipt.size = Vector2(345,38)
-		receipt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		receipt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		apply_text_shadow(receipt)
-	paper_motion = won and not reduced_motion
-	if paper_motion:
-		paper_layer = Node2D.new()
-		layout.add_child(paper_layer)
-		layout.move_child(paper_layer,0)
-		paper_layer.draw.connect(_draw_paper)
-	if not won:
-		write(details,"전력을 정비하고 다시 도전하세요.",Rect2(0,173,390,21),17,Color("fff0d0"))
-		followup(details,"전투력 향상",204,"icon-spear.png")
-		followup(details,"모집",269,"icon-horn.png")
-	village_back = app.button(self,"",func(): _leave(app.leave_hunt_result_to_village))
-	village_back.name = "ResultBackToVillage"
-	village_back.custom_minimum_size = Vector2.ZERO
-	village_back.size = Vector2(52,52)
+	var boss := story == 10 if story > 0 else step == 5
+	var detail := "두목" if boss else "%d단계" % (step+1)
+	write(header,"%d장 · %s / %s" % [chapter+1,region,detail],Rect2(101,36,360,38),28,Color("fff0d0"))
+	header.get_child(0).name = "ResultStageContext"
+	village_back=app.button(header,"",func(): _leave(app.leave_hunt_result_to_village))
+	village_back.name="ResultBackToVillage"
+	village_back.position=Vector2(36,27)
+	village_back.size=Vector2(51,52)
 	for state in ["normal","hover","pressed","focus"]:
 		village_back.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	village_back_icon = app.picture(village_back,preload("res://assets/ui/d0024/08-ui-back-button.png"),Rect2(4,4,44,44))
-	fit(layout)
-	if won:
-		victory_button("사냥터 선택", VICTORY_SELECT_RECT, VICTORY_SELECT_ART, Color("f9ead0"), app.close_hunt).name = "ResultStageSelect"
-		if app.next_hunt_stage_id() >= 0:
-			victory_button("이어서 하기", VICTORY_NEXT_RECT, VICTORY_NEXT_ART, Color("572d14"), app.prepare_next_hunt).name = "ResultNextStage"
-	else:
-		result_button(result_actions,"마을로",CTA_FIRST_X,false,app.leave_hunt_result_to_village).name = "ResultLeave"
-		result_button(result_actions,"다시 준비",CTA_SECOND_X,true,app.retry_hunt).name = "ResultRetry"
-	if (won or use_han_field) and build_field_video(layout):
-		set_process(true)
-		return
-	if won:
-		set_process(paper_motion or (not reduced_motion and not star_labels.is_empty()))
-		return
-	var prefix := ART + "hunt-result-failure"
-	var art: TextureRect = app.picture(layout,load(prefix+"-fallback.png"),Rect2(82,74,319,425))
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	set_process(paper_motion or (not reduced_motion and not star_labels.is_empty()))
-	if not reduced_motion:
-		var texture := load(prefix+"-loop-atlas.png") as Texture2D
-		if texture and Vector2i(texture.get_size()) == ATLAS_SIZE:
-			frame_art = AtlasTexture.new()
-			frame_art.atlas = texture
-			frame_art.region = Rect2(Vector2.ZERO,Vector2(CELL))
-			frame_art.filter_clip = true
-			art.texture = frame_art
-			set_process(true)
+	app.picture(village_back,preload("res://assets/ui/d0024/08-ui-back-button.png"),Rect2(5,5,41,41))
 
-func fit(layout: Control) -> void:
-	var inset:Vector2=app.safe
-	var factor := minf((size.x-inset.x*2)/960.0,(size.y-inset.y*2)/540.0)
-	layout.scale = Vector2.ONE * maxf(.01,factor)
-	layout.position = (size-layout.size*layout.scale)*.5
-	if won:
-		# Anchor inside the result canvas, along the dirt at the edge of the meadow.
-		result_actions.position = layout.size - VICTORY_NEXT_RECT.end - VICTORY_EDGE_INSET
+func build_actions() -> void:
+	result_actions = section(plate,"ResultActions")
+	result_actions.position = Vector2(575,449)
+	var a := result_button(result_actions,"사냥터 선택" if won else "마을로",0,false,app.close_hunt if won else app.leave_hunt_result_to_village)
+	var b := result_button(result_actions,"이어서 하기" if won else "다시 준비",172,true,app.prepare_next_hunt if won else app.retry_hunt)
+	a.name = "ResultStageSelect" if won else "ResultLeave"
+	b.name = "ResultNextStage" if won else "ResultRetry"
+	for item in [a,b]:
+		item.position.y = 0.0
+		item.size = Vector2(154,45)
+		var skin := item.get_child(0) as TextureRect
+		skin.size = item.size
+	if won and app.next_hunt_stage_id() < 0:
+		b.hide()
+
+func make_title() -> void:
+	var tone := Color("ffdf9a") if won else Color("e1cba1")
+	var badge := Node2D.new()
+	badge.position = Vector2(530,109)
+	title_group.add_child(badge)
+	badge.draw.connect(func():
+		badge.draw_arc(Vector2.ZERO,34.0,.08,TAU-.12,48,tone,1.5,true)
+		var shapes := [PackedVector2Array([Vector2(-14,4),Vector2(2,-28),Vector2(8,-15),Vector2(5,-5),Vector2(-5,14)])]
+		if won:
+			shapes[0] = PackedVector2Array([Vector2(-14,5),Vector2(2,-28),Vector2(10,-17),Vector2(7,1),Vector2(-7,24)])
+		else:
+			shapes[0] = PackedVector2Array([Vector2(-7,-2),Vector2(2,-28),Vector2(9,-17),Vector2(7,-5),Vector2(1,-8)])
+			shapes.append(PackedVector2Array([Vector2(-14,4),Vector2(-5,-2),Vector2(4,0),Vector2(-7,23)]))
+		for shape in shapes:
+			badge.draw_colored_polygon(shape,Color(tone,.87))
+	)
+	var tex := AtlasTexture.new()
+	tex.atlas = load(RES+("victory-title-glyph.png" if won else "defeat-title-glyph.png"))
+	tex.region = Rect2(0,0,690,156)
+	var title_rect := Rect2(580,77,269,60)
+	var outline: TextureRect = app.picture(title_group,tex,Rect2(title_rect.position+Vector2(2,3),title_rect.size))
+	outline.modulate = Color(.15,.095,.055,.94)
+	app.picture(title_group,tex,title_rect).modulate=tone
+
+func build_rewards() -> void:
+	var unlocked: bool = progression_advanced and app.next_hunt_stage_id() >= 0
+	var message := "진행 보상 · 다음 단계 해금" if unlocked else ("진행 보상" if progression_advanced else "이미 완료한 사냥입니다.")
+	progress_note = app.label(title_group,message,18,Color("f1daaf"))
+	progress_note.name="ResultProgressNotice"
+	progress_note.position=Vector2(497,151)
+	progress_note.size=Vector2(401,25)
+	apply_text_shadow(progress_note)
+	for i in clampi(stars,0,3):
+		var star: Label = app.label(plate,"★",32,Color("ffce64"))
+		star.position = Vector2(498+34*i,196)
+		star.size = Vector2(37,41)
+		apply_text_shadow(star)
+		star_labels.append(star)
+	reward_group=section(plate,"ResultRewardReveal")
+	reward_group.position=Vector2(497,239)
+	if int(reward.get("meat",0)) > 0:
+		app.picture(reward_group,DemoArt.icon("meat"),Rect2(0,0,31,31)).name="HuntRewardMeatIcon"
+		coin_count=app.label(reward_group,"고기 +%d" % int(reward.meat),22,Color("fff0d0"))
+		coin_count.name="HuntRewardMeat"
+		coin_count.position=Vector2(41,0)
+		coin_count.size=Vector2(330,34)
+		apply_text_shadow(coin_count)
+
+func make_actor() -> void:
+	var prefix := RES+"han-result-"+("success" if won else "failure")
+	var stream := load(prefix+".ogv") as VideoStream if not reduced_motion else null
+	var actor_rect := Rect2(-263,70,1008,567) if won else Rect2(-255,23,1040,585)
+	result_last=app.picture(plate,load(prefix+"-end.png"),actor_rect)
+	result_last.name="ConfirmedResultStill"
+	if stream == null:
+		return
+	result_last.hide()
+	result_first=app.picture(plate,load(prefix+"-start.png"),actor_rect)
+	result_video=VideoStreamPlayer.new()
+	result_video.name="ConfirmedResultMotion"
+	result_video.stream=stream
+	result_video.expand=true
+	result_video.position=actor_rect.position
+	result_video.size=actor_rect.size
+	result_video.volume_db=-80.0
+	result_video.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var shader := Shader.new()
+	shader.code=ACTOR_MASK
+	var mask:=ShaderMaterial.new()
+	mask.shader=shader
+	result_video.material=mask
+	plate.add_child(result_video)
+	result_video.finished.connect(func():
+		finish_actor_motion()
+	)
+	result_video.play()
+
+func play_result_audio() -> void:
+	if sound_started or not is_instance_valid(result_audio): return
+	sound_started=true
+	result_audio.play()
+
+func update_reveal() -> void:
+	var h := clampf((elapsed-1.0)/.40,0,1)
+	header.modulate.a=h
+	village_back.disabled=h<=.01
+	title_group.modulate.a=1.0 if won else smoothstep(2.27,2.66,elapsed)
+	result_actions.visible=elapsed >= (3.2 if won else 2.74)
+	if is_instance_valid(progress_note):
+		progress_note.modulate.a=smoothstep(3.20,3.80,elapsed)
+	for i in star_labels.size():
+		var beat: float = STAR_TIMES[i]
+		var reveal := smoothstep(beat,beat+.14,elapsed)
+		star_labels[i].modulate.a=reveal
+		if not reduced_motion:
+			star_labels[i].scale=Vector2.ONE*(1.0+.19*sin(reveal*PI))
+	if is_instance_valid(reward_group):
+		reward_group.modulate.a=smoothstep(2.15,2.29,elapsed)
+		if is_instance_valid(coin_count):
+			coin_count.modulate.a=smoothstep(2.30,2.52,elapsed)
+	if not won:
+		grade.set_shader_parameter("level",1.0-.42*smoothstep(1.22,2.32,elapsed))
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not app.application_active:
+		return
+	var pointer: int
+	if event is InputEventScreenTouch:
+		pointer = event.index
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		pointer = -1
 	else:
-		# Use some of the extra vertical space without scaling or moving the actor.
-		var extra_height := maxf(0.0, (size.y - inset.y*2.0) / layout.scale.y - layout.size.y)
-		result_actions.position = Vector2(RESULT_COLUMN_X, 34.0 + minf(extra_height*.30, 60.0))
-	var safe_origin := ViewportLayout.content_rect(size).position
-	var top_left := Vector2(maxf(inset.x, safe_origin.x), maxf(inset.y, safe_origin.y))
-	var glyph_top := safe_origin.y + RESULT_TITLE_SAFE_Y
-	result_details.position = Vector2(RESULT_COLUMN_X,(glyph_top-layout.position.y)/layout.scale.y-RESULT_TITLE_GLYPH_Y)
-	if is_instance_valid(village_back):
-		var control_scale := maxf(.65,factor)
-		village_back.position = top_left + Vector2(14,12)*control_scale
-		village_back.size = Vector2.ONE * 52.0 * control_scale
-		village_back_icon.position = Vector2.ONE * 4.0 * control_scale
-		village_back_icon.size = Vector2.ONE * 44.0 * control_scale
-		stage_context.scale = Vector2.ONE * control_scale
-		stage_context.position = village_back.position + Vector2(69,(52.0-stage_context.size.y)*.5) * control_scale
+		return
+	if event.is_pressed() and not event.is_canceled():
+		var initial_seconds := VICTORY_INITIAL_SECONDS if won else DEFEAT_INITIAL_SECONDS
+		if presentation_skipped or elapsed >= initial_seconds:
+			return
+		skip_pointers[pointer] = true
+	elif skip_pointers.has(pointer):
+		skip_pointers.erase(pointer)
+		if not event.is_canceled() and not presentation_skipped:
+			skip_presentation()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func skip_presentation() -> void:
+	presentation_skipped = true
+	elapsed = VICTORY_INITIAL_SECONDS if won else DEFEAT_INITIAL_SECONDS
+	if is_instance_valid(result_video):
+		result_video.stop()
+		finish_actor_motion()
+	result_audio.stop()
+	update_reveal()
+	bonus.queue_redraw()
+	set_process(false)
+
+
+func finish_actor_motion() -> void:
+	result_last.show()
+	result_video.hide()
+	result_first.hide()
+
+
+func _process(delta: float) -> void:
+	if is_instance_valid(result_video):
+		result_video.paused=not app.application_active
+	if is_instance_valid(result_audio):
+		result_audio.stream_paused=not app.application_active
+	if not app.application_active: return
+	var prior := elapsed
+	elapsed+=delta
+	update_reveal()
+	if not won and elapsed>=2.30:
+		play_result_audio()
+	if won and not reduced_motion:
+		bonus.queue_redraw()
+	if won and not reduced_motion and is_instance_valid(result_video) and floori(prior/6.0)!=floori(elapsed/6.0):
+		if not motion_in_hold:
+			motion_in_hold=true
+			result_video.stream=load(RES+"han-result-success-glint.ogv")
+		result_video.show()
+		result_last.hide()
+		result_video.play()
+	if is_instance_valid(result_video) and result_video.is_playing() and result_video.stream_position>.03:
+		result_first.hide()
+
+func draw_bursts() -> void:
+	if not won or reduced_motion or presentation_skipped: return
+	var time := fposmod(elapsed,6.0)
+	for i in BLOOMS.size():
+		var info: Array = BLOOMS[i]
+		var age: float = time-float(info[1])
+		if age<=0 or age>=1.48: continue
+		var phase := smoothstep(0.0,1.15,age)
+		var origin: Vector2 = info[0]
+		var tint: Color = info[3]
+		var rays := 90 if i==0 else (60 if i<=2 else 34)
+		for ray in rays:
+			var angle := TAU*ray/rays + .016*sin(45.0*ray)
+			var axis := Vector2.from_angle(angle)
+			var reach := float(info[2]) * phase * (.78+.20*absf(sin(17.35*ray)))
+			var at := origin + axis*reach + Vector2(0,30*age*age)
+			if Rect2(38,26,302,55).has_point(at) or Rect2(496,77,363,190).has_point(at): continue
+			var alpha := (1.0-smoothstep(.45,1.48,age)) * (.70+.30*absf(sin(ray*2.7+age*9)))
+			bonus.draw_line(at-axis*(3.0+12*phase),at,Color(tint,.28*alpha),4.3,true)
+			bonus.draw_line(at-axis*(2.0+8*phase),at,Color(tint,alpha),1.4,true)
+	if time>=2.15 and time<=2.55 and elapsed<3.0 and int(reward.get("meat",0))>0:
+		var p := (time-2.15)/.40
+		for i in 22:
+			var axis := Vector2.from_angle(i*TAU/22)
+			var at := Vector2(512,253)+axis*(5.0+41.0*p)
+			bonus.draw_circle(at,2.8*(1-p)+.6,Color("ffe59c",1.0-p))
+
 
 func write(parent: Control, value: String, rect: Rect2, font_size: int, color: Color) -> void:
 	var label: Label = app.label(parent,value,font_size,color)
@@ -211,21 +386,6 @@ func apply_text_shadow(label: Label) -> void:
 	label.add_theme_color_override("font_shadow_color", Color(.12,.09,.045,.45))
 	label.add_theme_constant_override("shadow_offset_x",1)
 	label.add_theme_constant_override("shadow_offset_y",2)
-
-func add_title_rule(parent: Control, accent: Color) -> void:
-	var stops := Gradient.new()
-	stops.colors = PackedColorArray([Color(accent,.92),Color(accent,.58),Color(accent,0.0)])
-	stops.offsets = PackedFloat32Array([0.0,.32,1.0])
-	var gradient := GradientTexture2D.new()
-	gradient.gradient = stops
-	gradient.width = 108
-	gradient.height = 3
-	gradient.fill_to = Vector2.RIGHT
-	var rule := TextureRect.new()
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rule.texture = gradient
-	parent.add_child(rule)
-	rule.position = Vector2(0,161)
 
 func _leave(callback: Callable) -> void:
 	if leaving or app.hunt_preparing:
@@ -249,34 +409,9 @@ func result_button(parent: Control, value: String, x: float, primary: bool, call
 	for key in ["font_color","font_hover_color","font_pressed_color"]:
 		button.add_theme_color_override(key,Color("49321e") if primary else Color("f3f5f6"))
 	var path := "button-gold.png" if primary else "button-silver.png"
-	var skin: TextureRect = app.picture(button,load(ART+path),Rect2(Vector2.ZERO,button.size))
+	var skin: TextureRect = app.picture(button,load(RES+path),Rect2(Vector2.ZERO,button.size))
 	skin.stretch_mode = TextureRect.STRETCH_SCALE
 	skin.show_behind_parent = true
-	return button
-
-func victory_button(value: String, rect: Rect2, texture: Texture2D, ink: Color, callback: Callable) -> DemoButton:
-	var button: DemoButton = app.button(result_actions, "", func(): _leave(callback))
-	button.accessibility_name = value
-	button.position = rect.position
-	button.custom_minimum_size = Vector2.ZERO
-	button.size = rect.size
-	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	var shadow_rect := Rect2(3.0, rect.size.y - 9.0, rect.size.x - 6.0, 16.0)
-	var shadow: TextureRect = app.picture(button, VICTORY_STONE_SHADOW, shadow_rect)
-	shadow.name = "StoneGroundShadow"
-	shadow.stretch_mode = TextureRect.STRETCH_SCALE
-	shadow.modulate.a = .72
-	var skin: TextureRect = app.picture(button, texture, Rect2(Vector2.ZERO, rect.size))
-	skin.stretch_mode = TextureRect.STRETCH_SCALE
-	var title: Label = app.label(button, value, 17, ink)
-	title.add_theme_font_override("font", VICTORY_ACTION_FONT)
-	title.position.x = rect.size.x * .25
-	title.size = Vector2(rect.size.x * .60, rect.size.y)
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if texture == VICTORY_SELECT_ART:
-		apply_text_shadow(title)
 	return button
 
 func followup(parent: Control, value: String, y: float, icon: String) -> void:
@@ -296,103 +431,6 @@ func followup(parent: Control, value: String, y: float, icon: String) -> void:
 	write(row,value,Rect2(62,0,220,56),21,Color("eae6db"))
 	write(row,"준비 중",Rect2(FAILURE_ROW_WIDTH-108,0,66,56),15,Color("c2c9ca"))
 	app.picture(row,preload("res://assets/ui/hunt-result/chevron-right.svg"),Rect2(FAILURE_ROW_WIDTH-37,18,20,20))
-
-func _draw_paper() -> void:
-	var time := star_elapsed - STAR_REVEAL_START - maxi(0,star_labels.size()-1)*STAR_REVEAL_STEP
-	if time < 0.0: return
-	var colors: Array[Color] = [Color("cf3641"),Color("ef6643"),Color("ffb583"),Color("e9d7a9"),Color("2d89bb"),Color("60b3d7"),Color("3e9382"),Color("54a355"),Color("f5be45"),Color("ede0d4")]
-	var wave := floori(time / 2.75)
-	for w in range(maxi(0,wave-1),wave+1):
-		var seed := RandomNumberGenerator.new()
-		seed.seed = 191 + 83*w
-		for j in (330 if w==0 else 190):
-			var side := j % 2
-			var center := Vector2(114,333) if side==0 else Vector2(898,300)
-			if w%2==1: center.y += 39.0 if side else -36.0
-			var angle := (-1.23 if side==0 else -2.02) + seed.randf_range(-1.19,1.19)
-			var force := seed.randf_range(192.0,690.0)
-			var life := seed.randf_range(2.1,3.8)
-			var radius := seed.randf_range(3.4,8.7)*(1.8 if j%5==0 else 1.0)
-			var phase := seed.randf()*TAU
-			var lag := seed.randf_range(0.0,.21)
-			var age := time-w*2.75-lag
-			if age <= 0.0 or age >= life: continue
-			var travel := (1.0-exp(-1.86*age))/1.86
-			var at := center + Vector2(cos(angle),sin(angle))*force*travel
-			at.x += 24.0*maxf(0.0,age-.22)*sin(age*2.7+phase)
-			at.y += (28.0+phase*4.0)*age*age
-			if not Rect2(0,0,960,540).has_point(at): continue
-			if Rect2(488,67,240,171).has_point(at) or Rect2(25,18,289,61).has_point(at) or Rect2(result_actions.position, VICTORY_NEXT_RECT.end).grow(8).has_point(at): continue
-			var width := radius*(.19+.81*absf(cos(phase+age*7.3)))
-			var height := radius*.63
-			var twist := phase+age*3.1
-			var poly := PackedVector2Array()
-			for v: Vector2 in [Vector2(-width*.8,-height*.8),Vector2(width*.65,-height),Vector2(width,.1),Vector2(width*.28,height),Vector2(-width*.73,height*.46)]:
-				poly.append(at+v.rotated(twist))
-			var color := colors[j%colors.size()]
-			color.a = .94*minf(1,age/.1)*minf(1,(life-age)/.36)
-			paper_layer.draw_colored_polygon(poly,color)
-
-
-func _process(delta: float) -> void:
-	if app.application_active and not reduced_motion and (paper_motion or not star_labels.is_empty()):
-		star_elapsed += delta
-		for i in star_labels.size():
-			star_labels[i].visible = star_elapsed >= STAR_REVEAL_START + STAR_REVEAL_STEP*i
-		if paper_motion: paper_layer.queue_redraw()
-	if is_instance_valid(result_video):
-		result_video.paused=not app.application_active
-		if result_video.is_playing() and result_video.stream_position > .03:
-			result_first.hide()
-		return
-	if not app.application_active or not is_instance_valid(frame_art): return
-	elapsed = fposmod(elapsed+delta,2.0)
-	var frame := int(elapsed*18)
-	frame_art.region.position = Vector2((frame%6)*CELL.x,(frame/6)*CELL.y)
-
-func build_field_video(layout:Control)->bool:
-	var prefix:=FIELD_ART+"han-"+("success" if won else "failure")
-	var stream_path := prefix+".ogv"
-	var stream := load(stream_path) as VideoStream if not reduced_motion and ResourceLoader.exists(stream_path) else null
-	var final_art := load(prefix+"-last.png") as Texture2D
-	if final_art == null:return false
-	var frame := ACTOR_FRAME
-	# Both clips and their stills use the same canvas and standing foot marker.
-	# The raised blade needs headroom at the peak of the victory jump.
-	var scale_factor := APPROVED_VICTORY_SCALE if won else APPROVED_HAN_SCALE
-	frame.position += PRIOR_HAN_FEET - APPROVED_HAN_FEET * scale_factor
-	frame.size *= scale_factor
-	if won:frame.position.x -= VICTORY_LEFT_SHIFT
-	result_last=app.picture(layout,final_art,frame)
-	result_last.name="ConfirmedResultStill"
-	layout.move_child(result_last,0)
-	if reduced_motion or stream==null:return true
-	result_last.hide()
-	result_video=VideoStreamPlayer.new()
-	result_video.name="ConfirmedResultMotion"
-	result_video.stream=stream
-	result_video.expand=true
-	result_video.position=frame.position
-	result_video.size=frame.size
-	result_video.loop=false
-	result_video.volume_db=-80.0
-	result_video.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var shader := Shader.new()
-	shader.code = ACTOR_MASK
-	var mask := ShaderMaterial.new()
-	mask.shader = shader
-	result_video.material = mask
-	layout.add_child(result_video)
-	layout.move_child(result_video,1)
-	result_first=app.picture(layout,load(prefix+"-first.png"),frame)
-	layout.move_child(result_first,2)
-	result_video.finished.connect(func():
-		video_finished=true
-		result_last.show()
-		result_video.hide()
-		result_first.hide())
-	result_video.play()
-	return true
 
 func _exit_tree()->void:
 	if is_instance_valid(result_video):

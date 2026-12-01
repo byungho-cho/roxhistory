@@ -15,6 +15,10 @@ const SCENE_MUSIC := {
 const SCENE_MUSIC_DB := {"village": -12.0, "world_map": -12.0, "title": -10.0, "hunt_preparation": -8.0, "hunt_battle": -10.0}
 var scene_music_players: Dictionary[String, AudioStreamPlayer] = {}
 var scene_music := ""
+const HUNT_VS_FADE_SECONDS := .5
+const HUNT_VS_BGM_DB := -55.0
+var hunt_vs_tail := 0.0
+var hunt_vs_fade := HUNT_VS_FADE_SECONDS
 var ducked := false
 var voices: Array[AudioStreamPlayer] = []
 var resource_receipt_voices: Dictionary[String, AudioStreamPlayer] = {}
@@ -142,6 +146,9 @@ func configure(sound: bool, foreground: bool, playing: bool, popup: bool, region
 	var was_audible := enabled and active
 	enabled = sound; active = foreground; in_world = playing; ducked = popup; in_region = region
 	scene_music = "title" if title else ("world_map" if world_map else "village") if playing else hunt_music
+	if hunt_music != "hunt_battle":
+		hunt_vs_tail = 0.0
+		hunt_vs_fade = HUNT_VS_FADE_SECONDS
 	sync_scene_music()
 	if popup or not playing:stop_work()
 	if not was_nature and (in_region or in_world): bird_wait = nature_random.randf_range(9,14)
@@ -259,13 +266,33 @@ func sync_scene_music() -> void:
 		elif player.stream_paused:
 			player.stop()
 
+func begin_hunt_vs() -> void:
+	hunt_vs_tail = INF
+	hunt_vs_fade = 0.0
+	for key in ["hunt_preparation", "hunt_battle"]:
+		scene_music_players[key].volume_db = HUNT_VS_BGM_DB
+
+
+func release_hunt_vs(cue_tail := 0.0) -> void:
+	if is_inf(hunt_vs_tail):
+		hunt_vs_tail = cue_tail
+
+
 func fade_scene_music(delta: float) -> void:
+	if hunt_vs_tail > 0.0:
+		hunt_vs_tail = maxf(0.0, hunt_vs_tail - delta)
+	elif hunt_vs_fade < HUNT_VS_FADE_SECONDS:
+		hunt_vs_fade = minf(hunt_vs_fade + delta, HUNT_VS_FADE_SECONDS)
 	for key: String in scene_music_players:
 		var player := scene_music_players[key]
 		if not player.playing or player.stream_paused:continue
 		var selected := key == scene_music
 		var target := float(SCENE_MUSIC_DB[key]) - (6.0 if ducked else 0.0) if selected else -60.0
-		player.volume_db = move_toward(player.volume_db, target, delta * 100.0)
+		if selected and key == "hunt_battle" and hunt_vs_fade < HUNT_VS_FADE_SECONDS:
+			var fraction := hunt_vs_fade / HUNT_VS_FADE_SECONDS
+			player.volume_db = linear_to_db(lerpf(db_to_linear(HUNT_VS_BGM_DB), db_to_linear(target), fraction))
+		else:
+			player.volume_db = move_toward(player.volume_db, target, delta * 100.0)
 		if not selected and player.volume_db <= -60.0:player.stop()
 
 func _process(delta: float) -> void:

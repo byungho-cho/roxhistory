@@ -2,7 +2,7 @@ extends SceneTree
 const Main=preload("res://scripts/main.gd")
 const Result=preload("res://scripts/hunt_result.gd")
 class FailedVideoResult extends Result:
- func build_field_video(_layout:Control)->bool:return false
+ func make_actor() -> void: pass
 var app
 var failures:=0
 var checks:Array=[]
@@ -55,10 +55,10 @@ func run():
  app.close_hunt();await process_frame
  app.hunt_stage=6;app.prepare_selected_hunt();await wait_hunt()
  ck(app.hunt.rules.skills_enabled and app.hunt.rules.party_hp==[34,33,33] and not app.hunt.chapter_one_solo,"later chapter keeps all three members and skills")
- var fallback:=FailedVideoResult.new();fallback.app=app;fallback.won=false;fallback.use_han_field=true
+ var fallback:=FailedVideoResult.new();fallback.app=app;fallback.won=false
  app.hunt.add_child(fallback);fallback.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  await process_frame
- ck(not is_instance_valid(fallback.result_video) and fallback.find_children("*","Button",true,false).size()==2,"video read failure retains both live result buttons")
+ ck(not is_instance_valid(fallback.result_video) and is_instance_valid(fallback.find_child("ResultLeave")) and is_instance_valid(fallback.find_child("ResultRetry")),"video read failure retains both live result buttons")
  fallback.queue_free();await process_frame
  app.close_hunt();await process_frame
  app.hunt_stage=0;app.prepare_selected_hunt();await wait_hunt()

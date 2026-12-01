@@ -18,6 +18,7 @@ const LEVELS := {
 
 const COMBAT_CUES := ["monster_death","S12","S15","S16","S18","S20","S21","S22","S23","S24","S25","S27"]
 const HUNT_GAIN := 1.30
+const VS_COLLISION := preload("res://assets/ui/d0026/vs-collision.wav")
 const DUEL_SOUND_ROOT := "res://assets/audio/hunt-duel-lab/"
 const DUEL_CONTACT_CUES := ["han_basic","han_skill","han_chain","uram_basic","uram_skill","uram_chain","bom_basic","bom_skill","bom_chain","deer_basic","deer_skill","deer_hit","boar_basic","boar_skill","boar_hit","ally_hit","enemy_death"]
 const HUNT_PRESENTATION_CUES := ["S09","S10","S11","boar_warning","uram_strike","uram_parry","uram_hurt"]
@@ -39,7 +40,7 @@ func _ready() -> void:
 	streams["S08"] = preload("res://assets/audio/d0001-approved/popup-close.mp3")
 	streams["S09"] = preload("res://assets/audio/d0006-approved/actor-entry-70.mp3")
 	streams["S10"] = preload("res://assets/audio/d0006-approved/vs-entry.mp3")
-	streams["S11"] = preload("res://assets/ui/d0026/vs-collision.wav")
+	streams["S11"] = VS_COLLISION
 	streams["S15"] = preload("res://assets/audio/d0006-approved/spear-flight.mp3")
 	streams["S18"] = preload("res://assets/audio/d0006-approved/heavy-hit.mp3")
 	streams["monster_death"] = preload("res://assets/audio/d0006-approved/monster-death.mp3")

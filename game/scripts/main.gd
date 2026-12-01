@@ -1003,6 +1003,12 @@ func intro_screen() -> void:
 		skip.offset_top = -safe.y - 52
 		skip.offset_bottom = -safe.y
 		skip.add_theme_font_size_override("font_size", 22)
+		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+			skip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		for color_name in ["font_color", "font_hover_color", "font_pressed_color"]:
+			skip.add_theme_color_override(color_name, Color("fff0d0"))
+		skip.add_theme_color_override("font_outline_color", Color("352416"))
+		skip.add_theme_constant_override("outline_size", 4)
 	else:
 		skip = button(stage, "화면을 터치하여 시작", finish_intro)
 		style_start_prompt(skip)
