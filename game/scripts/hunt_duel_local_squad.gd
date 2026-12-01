@@ -1508,7 +1508,7 @@ func _step(dt:float)->void:
 			if u.move!=gait:_play(u,gait)
 			if formation_aggro:_approach_enemy_slot(i,target,dt)
 			else:_approach(i,theirs,dt)
-		elif i == 0 and story_han_view != null and elapsed < han_entry_draw_at + HanEntryDraw.DURATION:
+		elif i == 0 and story_han_view != null and story_join_slot != 1 and elapsed < han_entry_draw_at + HanEntryDraw.DURATION:
 			if not is_finite(han_entry_draw_at):
 				han_entry_draw_at = elapsed
 			if u.move != "idle":
