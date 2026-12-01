@@ -2552,7 +2552,12 @@ func sync_audio() -> void:
 	var hunt_music := ""
 	var hunt_popup := false
 	if screen == "hunt" and is_instance_valid(hunt):
-		hunt_music = "hunt_battle" if hunt.battle_music_started else "hunt_preparation"
+		if hunt.battle_outcome_confirmed:
+			hunt_music = DemoSoundscape.HUNT_RESULT_SCENE
+		elif hunt.battle_music_started:
+			hunt_music = "hunt_battle"
+		else:
+			hunt_music = "hunt_preparation"
 		hunt_popup = is_instance_valid(hunt.exit_popup)
 	audio.configure(sound, application_active, screen == "play",
 		modal or hunt_popup, screen == "region", screen == "title", hunt_music, world_map_open)

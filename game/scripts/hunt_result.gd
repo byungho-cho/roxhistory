@@ -308,6 +308,7 @@ func _input(event: InputEvent) -> void:
 
 func skip_presentation() -> void:
 	presentation_skipped = true
+	app.audio.stop_hunt_result_bgm()
 	elapsed = VICTORY_INITIAL_SECONDS if won else DEFEAT_INITIAL_SECONDS
 	if is_instance_valid(result_video):
 		result_video.stop()

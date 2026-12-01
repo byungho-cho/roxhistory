@@ -327,6 +327,7 @@ var dragging := false
 var start_pending:=false
 var hunt_audio = HUNT_AUDIO.new()
 var battle_music_started := false
+var battle_outcome_confirmed := false
 var impact_pending := false
 var approach := 0.0
 var ally_hud: Control
@@ -3553,6 +3554,8 @@ func _advance_hunt_frame(delta: float) -> void:
 		_refresh_battle_countdown()
 		_update_story_cutin()
 		var outcome: String = chapter_story_battle.story_outcome
+		if not outcome.is_empty():
+			_confirm_battle_music_end()
 		if not outcome.is_empty() and not chapter_story_battle.han_cinema_active():
 			for i in 3:
 				rules.party_hp[i] = chapter_story_battle.units[i].hp
@@ -3691,6 +3694,7 @@ func _advance_hunt_frame(delta: float) -> void:
 	if running:
 		update_combat_ui(elapsed)
 		if not result_shown and not rules.outcome.is_empty():
+			_confirm_battle_music_end()
 			if stage_one_one and rules.outcome == "win" and rules.hunter_hp > 0:
 				_tick_first_hunt_drop(delta)
 				return
@@ -4715,8 +4719,16 @@ func _finish_visual_ready() -> bool:
 	return not impact_pending
 
 
+func _confirm_battle_music_end() -> void:
+	if battle_outcome_confirmed:
+		return
+	battle_outcome_confirmed = true
+	app.sync_audio()
+
+
 func show_result() -> void:
 	if result_shown: return
+	_confirm_battle_music_end()
 	result_shown = true
 	rally_art.cancel()
 	rally_cloud_at=-INF

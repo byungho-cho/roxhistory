@@ -17,6 +17,10 @@ var scene_music_players: Dictionary[String, AudioStreamPlayer] = {}
 var scene_music := ""
 const HUNT_VS_FADE_SECONDS := .5
 const HUNT_VS_BGM_DB := -55.0
+const HUNT_RESULT_SCENE := "hunt_result"
+const HUNT_RESULT_FADE_SECONDS := .5
+var hunt_result_fade_left := 0.0
+var hunt_result_start_gain := 0.0
 var hunt_vs_tail := 0.0
 var hunt_vs_fade := HUNT_VS_FADE_SECONDS
 var ducked := false
@@ -145,7 +149,15 @@ func configure(sound: bool, foreground: bool, playing: bool, popup: bool, region
 	if (in_world and not playing) or (in_region and not region): stop_effects()
 	var was_audible := enabled and active
 	enabled = sound; active = foreground; in_world = playing; ducked = popup; in_region = region
+	var previous_scene := scene_music
 	scene_music = "title" if title else ("world_map" if world_map else "village") if playing else hunt_music
+	if scene_music != previous_scene:
+		hunt_result_fade_left = 0.0
+		if scene_music == HUNT_RESULT_SCENE:
+			var battle_player := scene_music_players["hunt_battle"]
+			if battle_player.playing and not battle_player.stream_paused:
+				hunt_result_start_gain = db_to_linear(battle_player.volume_db)
+				hunt_result_fade_left = HUNT_RESULT_FADE_SECONDS
 	if hunt_music != "hunt_battle":
 		hunt_vs_tail = 0.0
 		hunt_vs_fade = HUNT_VS_FADE_SECONDS
@@ -278,6 +290,12 @@ func release_hunt_vs(cue_tail := 0.0) -> void:
 		hunt_vs_tail = cue_tail
 
 
+func stop_hunt_result_bgm() -> void:
+	if scene_music == HUNT_RESULT_SCENE:
+		hunt_result_fade_left = 0.0
+		scene_music_players["hunt_battle"].stop()
+
+
 func fade_scene_music(delta: float) -> void:
 	if hunt_vs_tail > 0.0:
 		hunt_vs_tail = maxf(0.0, hunt_vs_tail - delta)
@@ -286,6 +304,13 @@ func fade_scene_music(delta: float) -> void:
 	for key: String in scene_music_players:
 		var player := scene_music_players[key]
 		if not player.playing or player.stream_paused:continue
+		if key == "hunt_battle" and scene_music == HUNT_RESULT_SCENE:
+			hunt_result_fade_left = maxf(0.0, hunt_result_fade_left - delta)
+			if hunt_result_fade_left == 0.0:
+				stop_hunt_result_bgm()
+			else:
+				player.volume_db = linear_to_db(hunt_result_start_gain * hunt_result_fade_left / HUNT_RESULT_FADE_SECONDS)
+			continue
 		var selected := key == scene_music
 		var target := float(SCENE_MUSIC_DB[key]) - (6.0 if ducked else 0.0) if selected else -60.0
 		if selected and key == "hunt_battle" and hunt_vs_fade < HUNT_VS_FADE_SECONDS:
