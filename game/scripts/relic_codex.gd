@@ -41,7 +41,7 @@ void fragment() {
 
 var app: Node
 var canvas: Control
-var records := false
+var records := true
 var selected := -1
 var player: VideoStreamPlayer
 var playback_bar: ColorRect
@@ -53,9 +53,143 @@ var regular := FontVariation.new()
 var bold := FontVariation.new()
 var surface_shader := Shader.new()
 
+var opening_backdrop: Texture2D
+var animating := false
+var turn_swapped := false
+var turn_sheet: ColorRect
+var turn_shader := Shader.new()
+const COVER := "codex-cover.png"
+const PARCHMENT := "book-and-village-empty.png"
+const TURN_SHADER := """
+shader_type canvas_item;
+uniform float amount = 0.0;
+uniform bool reverse = false;
+void fragment() {
+	vec2 p = UV;
+	if (reverse) { p.x = 1.0 - p.x; }
+	float x = 1.20 - amount * 1.48 + pow(abs(p.y - .5), 2.0) * .16;
+	float d = p.x - x;
+	float env = sin(amount * 3.14159);
+	float shadow = .28 * env * exp(-abs(d + .035) * 42.0);
+	float ripple = .018 * sin(p.y * 70.0 + p.x * 80.0);
+	float ribbon = smoothstep(-.012, .003, d) * (1.0 - smoothstep(.155, .205, d));
+	vec3 paper = mix(vec3(.67,.46,.24),vec3(1.,.91,.72),sin(clamp(d/.205,0.,1.)*2.75));
+	paper += ripple;
+	float opacity = ribbon * min(1.,env*3.0);
+	COLOR = vec4(mix(vec3(.22,.14,.07),paper,opacity),max(opacity,shadow));
+}
+"""
+const CINEMA_SHADER := """
+shader_type canvas_item;
+void fragment() {
+	vec4 c = texture(TEXTURE,UV) * .20;
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * .785398;
+		c += texture(TEXTURE,clamp(UV + vec2(cos(a),sin(a)) * .035,vec2(0.0),vec2(1.0))) * .10;
+	}
+	float edge = smoothstep(.12,.8,distance(UV,vec2(.5)));
+	COLOR = vec4(c.rgb * mix(.36,.16,edge),1.0);
+}
+"""
+
+func _cropped(parent: Control, tex: Texture2D, region: Rect2, rect: Rect2) -> TextureRect:
+	var atlas := AtlasTexture.new()
+	atlas.atlas = tex
+	atlas.region = region
+	var item: TextureRect = app.picture(parent,atlas,rect)
+	item.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	item.stretch_mode = TextureRect.STRETCH_SCALE
+	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return item
+
+func _start_opening() -> void:
+	if not is_instance_valid(canvas) or is_instance_valid(player): return
+	animating = true
+	var stage := Control.new()
+	stage.name = "CodexOpening"
+	stage.size = DESIGN
+	stage.mouse_filter = Control.MOUSE_FILTER_STOP
+	canvas.add_child(stage)
+	_line(stage,Rect2(Vector2.ZERO,DESIGN),Color("29291f"))
+	if opening_backdrop != null:
+		var scene: TextureRect = app.picture(stage,opening_backdrop,Rect2(Vector2.ZERO,DESIGN))
+		scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		scene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		scene.modulate = Color(.56,.55,.49)
+	opening_backdrop = null
+	var spread := load(ART+PARCHMENT) as Texture2D
+	var cover_tex := load(ART+COVER) as Texture2D
+	var tex_scale := spread.get_size() / DESIGN
+	var left := _cropped(stage,spread,Rect2(Vector2(155,79)*tex_scale,Vector2(678,791)*tex_scale),Rect2())
+	var right := _cropped(stage,spread,Rect2(Vector2(833,79)*tex_scale,Vector2(650,791)*tex_scale),Rect2())
+	var cover := _cropped(stage,cover_tex,Rect2(103,167,819,1218),Rect2())
+	left.hide()
+	right.hide()
+	var move := create_tween()
+	move.tween_method(func(t: float):
+		var k := ease(t,-2.2)
+		cover.size = Vector2(430,639).lerp(Vector2(550,750),k)
+		cover.position = Vector2(621,186).lerp(Vector2(561,94),k)
+		cover.modulate.a = clampf(t*2.7,0.0,1.0)
+	,0.0,1.0,.30)
+	move.tween_interval(.11)
+	move.tween_method(func(t: float):
+		var h := 750.0 + 41.0*t
+		var y := 94.0 - 15.0*t
+		var pivot := lerpf(561.0,833.0,smoothstep(0.0,1.0,t))
+		right.show()
+		right.position = Vector2(pivot,y)
+		right.size = Vector2(lerpf(550.0,650.0,t),h)
+		var angle := PI*t
+		if t < .5:
+			cover.position = Vector2(pivot,y-36.0*sin(angle))
+			cover.size = Vector2(maxf(1.0,cos(angle)*550.0),h+36.0*sin(angle))
+		else:
+			cover.hide()
+			left.show()
+			var width := maxf(1.0,-cos(angle)*678.0)
+			left.position = Vector2(pivot-width,y-15.0*sin(angle))
+			left.size = Vector2(width,h+15.0*sin(angle))
+	,0.0,1.0,.84).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	move.tween_property(stage,"modulate:a",0.0,.23)
+	await move.finished
+	stage.queue_free()
+	animating = false
+
+func _new_turn_sheet(reverse: bool) -> ColorRect:
+	var sheet := _line(canvas,Rect2(251,98,1140,702),Color.WHITE)
+	sheet.name = "CodexTurningPage"
+	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+	var mat := ShaderMaterial.new()
+	mat.shader = turn_shader
+	mat.set_shader_parameter("reverse",reverse)
+	sheet.material = mat
+	return sheet
+
+func _flip_to(next_records: bool, next_selected: int, reverse := false) -> void:
+	if animating or (records == next_records and selected == next_selected): return
+	animating = true
+	turn_swapped = false
+	turn_sheet = _new_turn_sheet(reverse)
+	var tween := create_tween()
+	tween.tween_method(func(t: float):
+		if t >= .5 and not turn_swapped:
+			turn_swapped = true
+			records = next_records
+			selected = next_selected
+			_render()
+			turn_sheet = _new_turn_sheet(reverse)
+		(turn_sheet.material as ShaderMaterial).set_shader_parameter("amount",t)
+	,0.0,1.0,.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tween.finished
+	turn_sheet.queue_free()
+	turn_sheet = null
+	animating = false
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	surface_shader.code = SURFACE_SHADER
+	turn_shader.code = TURN_SHADER
 	var weight := TextServerManager.get_primary_interface().name_to_tag("wght")
 	regular.base_font = FigmaArt.NOTO
 	regular.variation_opentype = {weight: 500.0}
@@ -63,6 +197,7 @@ func _ready() -> void:
 	bold.variation_opentype = {weight: 700.0}
 	resized.connect(_fit)
 	_render()
+	_start_opening.call_deferred()
 
 func _fit() -> void:
 	var area := ViewportLayout.content_rect(size)
@@ -98,10 +233,10 @@ const SUB := Color("684b39")
 const RULE := Color("c2aa87")
 const CENTER := HORIZONTAL_ALIGNMENT_CENTER
 const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
-const BOOK_FONT := preload("res://assets/ui/s40800-relic-codex/NanumMyeongjo-Regular.ttf")
+const BOOK_FONT := preload("res://assets/ui/s40800-relic-codex/ChosunGs.ttf")
 
 func _close_book() -> void:
-	app.show_screen("play")
+	if not animating: app.show_screen("play")
 
 func _glyph(parent: Control, file: String, rect: Rect2, tint := Color.WHITE) -> void:
 	_image(parent, file, rect).modulate = tint
@@ -153,10 +288,7 @@ func _tab(id: String, title: String, at: Rect2, show_records: bool) -> void:
 	_image(button,asset,Rect2(Vector2.ZERO,at.size),TextureRect.STRETCH_SCALE)
 
 func _show_records(value: bool) -> void:
-	if records == value and selected < 0: return
-	records = value
-	selected = -1
-	_render()
+	_flip_to(value,-1,value)
 
 func _relic_available(index: int) -> bool:
 	# The first two are existing readable codex entries, not inventory rewards.
@@ -183,7 +315,8 @@ func _relics() -> void:
 			_paper("미발견",Rect2(130,160,71,44),18,SUB,RIGHT,card)
 			_glyph(card,"lock-silver.png",Rect2(205,170,26,24))
 		if i == 0:
-			_image(card,"badge-required-gold.png",Rect2(184,130,36,22),TextureRect.STRETCH_SCALE)
+			_surface(card,Rect2(175,124,53,27),"8c4831","6c3325",Color("d09a65"),7,1)
+			_paper("필수",Rect2(175,124,53,27),17,IVORY,CENTER,card)
 			if _is_new(FEATURED_RELIC_ID):
 				_image(card,"badge-new.png",Rect2(18,18,46,20),TextureRect.STRETCH_SCALE)
 	_paper("필수 유물  %d / 1" % earned,Rect2(900,753,492,45),23,SUB)
@@ -205,10 +338,9 @@ func _mark_read(id: String) -> void:
 	app.model.commit(next)
 
 func _select_relic(index: int) -> void:
-	if not _relic_available(index): return
+	if animating or not _relic_available(index): return
 	if index == 0: _mark_read(FEATURED_RELIC_ID)
-	selected = index
-	_render()
+	_flip_to(false,index)
 
 func _detail() -> void:
 	var row: Array = RELICS[selected]
@@ -264,19 +396,26 @@ func _records() -> void:
 	_paper("관련 유물  ›",Rect2(0,0,192,48),21,Color("29394d"),RIGHT,related)
 
 func _play_record() -> void:
+	if animating: return
 	var stream := load(HuntChapterOneCatalog.INTRO_VIDEO_PATH) as VideoStream
 	if stream == null:
 		app.toast("인트로를 불러오지 못했어요.")
 		return
 	app.clear_children(canvas)
-	var close := _hit(canvas,"RelicReplayClose","재생 닫기",Rect2(1552,91,64,64),_close_record)
-	_glyph(close,"icon-close.svg",Rect2(20,20,24,24),IVORY)
-	_text(canvas,RECORD_TITLE,Rect2(48,91,900,64),40,IVORY,true)
-	_surface(canvas, Rect2(47,174,1578,638), "151612", "151612")
+	var cinematic := _image(canvas,"chapter-01-intro-poster-crop.png",Rect2(Vector2.ZERO,DESIGN),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	var backdrop_shader := Shader.new()
+	backdrop_shader.code = CINEMA_SHADER
+	var backdrop_material := ShaderMaterial.new()
+	backdrop_material.shader = backdrop_shader
+	cinematic.material = backdrop_material
+	var close := _hit(canvas,"RelicReplayClose","재생 닫기",Rect2(1395,53,64,64),_close_record)
+	_text(close,"×",Rect2(0,0,64,64),43,IVORY,true,CENTER)
+	_paper(RECORD_TITLE,Rect2(212,53,900,64),40,IVORY)
+	_surface(canvas,Rect2(208,121,1256,710),"ba975b","604828",Color.TRANSPARENT,4)
 	var frame := ColorRect.new()
 	frame.color = Color("151612")
-	frame.position = Vector2(47,174)
-	frame.size = Vector2(1578,638)
+	frame.position = Vector2(212,125)
+	frame.size = Vector2(1248,702)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(frame)
 	player = VideoStreamPlayer.new()
@@ -289,18 +428,16 @@ func _play_record() -> void:
 	player.position = (frame.size-player.size) * .5
 	frame.add_child(player)
 	player.finished.connect(_close_record,CONNECT_ONE_SHOT)
-	var poster := _image(canvas,"intro-cover.png",Rect2(47,174,1578,638),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	var poster := _image(frame,"chapter-01-intro-poster-crop.png",Rect2(Vector2.ZERO,frame.size),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	player.get_video_texture().changed.connect(func():
 		poster.hide()
 		_mark_read(CHAPTER_ONE_RECORD_ID), CONNECT_ONE_SHOT)
-	_surface(canvas,Rect2(78,198,372,49),"221d16b8","221d16b8",Color.TRANSPARENT,10)
-	_text(canvas,"이야기  /  한결의 여정",Rect2(98,199,340,42),23,GOLD,true)
-	_surface(canvas,Rect2(48,844,1578,5),"705637","705637",Color.TRANSPARENT,2)
-	playback_bar = _line(canvas,Rect2(48,844,0,5),GOLD)
-	var pause := _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(48,861,43,46),_toggle_playback)
+	_surface(canvas,Rect2(212,850,1248,5),"705637","705637",Color.TRANSPARENT,2)
+	playback_bar = _line(canvas,Rect2(212,850,0,5),GOLD)
+	var pause := _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(212,867,43,46),_toggle_playback)
 	playback_icon = _image(pause,"player-play.svg",Rect2(5,11,29,29))
 	pause_mark = _text(pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
-	playback_time = _text(canvas,"0:00 / 1:45",Rect2(103,856,270,48),24)
+	playback_time = _text(canvas,"0:00 / 1:45",Rect2(265,866,270,48),24)
 	user_paused = false
 	player.play()
 
@@ -315,7 +452,7 @@ func _process(_delta: float) -> void:
 	var position := player.stream_position
 	var duration := player.get_stream_length()
 	if duration > 0.0:
-		playback_bar.size.x = 1578.0 * clampf(position / duration,0.0,1.0)
+		playback_bar.size.x = 1248.0 * clampf(position / duration,0.0,1.0)
 		playback_time.text = _timestamp(int(position)) + " / " + _timestamp(roundi(duration))
 
 func _timestamp(seconds: int) -> String:
@@ -331,13 +468,13 @@ func _close_record() -> void:
 	_render()
 
 func back_from_page() -> void:
+	if animating: return
 	if is_instance_valid(player):
 		_close_record()
 	elif selected >= 0:
-		selected = -1
-		_render()
+		_flip_to(false,-1,true)
 	else:
-		app.show_screen("play")
+		_close_book()
 
 func _hit(parent: Control, id: String, caption: String, rect: Rect2, action: Callable) -> DemoButton:
 	var item: DemoButton = app.button(parent,"",action)

@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dhf23ygfecpdb"
-path="res://.godot/imported/NanumMyeongjo-Regular.ttf-8f08b42dbdcbac490f5a04782ae00fab.fontdata"
+uid="uid://dytjmwynof1fn"
+path="res://.godot/imported/ChosunGs.ttf-3b5742d03bb289219eb93fc84043f1c9.fontdata"
 
 [deps]
 
-source_file="res://assets/ui/s40800-relic-codex/NanumMyeongjo-Regular.ttf"
-dest_files=["res://.godot/imported/NanumMyeongjo-Regular.ttf-8f08b42dbdcbac490f5a04782ae00fab.fontdata"]
+source_file="res://assets/ui/s40800-relic-codex/ChosunGs.ttf"
+dest_files=["res://.godot/imported/ChosunGs.ttf-3b5742d03bb289219eb93fc84043f1c9.fontdata"]
 
 [params]
 
