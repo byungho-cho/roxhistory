@@ -82,78 +82,111 @@ func _render() -> void:
 	(background.material as ShaderMaterial).set_shader_parameter("extent", DESIGN)
 	add_child(canvas)
 	_fit()
+	_image(canvas,"book-and-village-empty.png",Rect2(Vector2.ZERO,DESIGN),TextureRect.STRETCH_SCALE)
 	if selected >= 0:
-		_header(RELICS[selected][1], "유물과 기록   /   1장 첫 터전과 사냥")
+		_header(RELICS[selected][1],"")
 		_detail()
 	else:
-		_header("유물과 기록", "도감   /   장별 이야기와 역사 기록" if records else "도감   /   전곡리에서 시작된 이야기")
+		_header(CHAPTER,"선사 시대 · 구석기 · 연천 전곡리")
 		_chapter_menu()
 		if records: _records()
 		else: _relics()
+	_book_tabs()
+
+const PAPER := Color("332219")
+const SUB := Color("684b39")
+const RULE := Color("c2aa87")
+const CENTER := HORIZONTAL_ALIGNMENT_CENTER
+const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
+const BOOK_FONT := preload("res://assets/ui/s40800-relic-codex/NanumMyeongjo-Regular.ttf")
+
+func _close_book() -> void:
+	app.show_screen("play")
+
+func _glyph(parent: Control, file: String, rect: Rect2, tint := Color.WHITE) -> void:
+	_image(parent, file, rect).modulate = tint
+
+func _rule(x: float, y: float, w: float) -> void:
+	_line(canvas, Rect2(x,y,w,1.5), RULE)
+
+func _paper(value: String, rect: Rect2, points: int, tint := PAPER, align := HORIZONTAL_ALIGNMENT_LEFT, parent: Control = null) -> Label:
+	var label := _text(canvas if parent == null else parent,value,rect,points,tint,false,align)
+	label.add_theme_font_override("font",BOOK_FONT)
+	return label
 
 func _header(title: String, subtitle: String) -> void:
-	var back := _hit(canvas, "RelicCodexBack", "뒤로", Rect2(45,47,64,64), back_from_page)
-	_image(back, "back-button.png", Rect2(0,0,64,64))
-	_image(canvas, "book.png", Rect2(132,42,80,82))
-	_text(canvas,title,Rect2(228,36,900,68),44,IVORY,true)
-	_text(canvas,subtitle,Rect2(230,94,1100,40),22)
-	_text(canvas,"ROXHISTORY   /   01",Rect2(1330,57,294,40),20,GOLD,true,HORIZONTAL_ALIGNMENT_RIGHT)
-	_line(canvas,Rect2(46,149,1580,2))
+	if selected >= 0:
+		var back := _hit(canvas,"RelicCodexBack","뒤로",Rect2(231,111,60,60),back_from_page)
+		_glyph(back,"icon-back.svg",Rect2(20,20,20,20))
+	var close := _hit(canvas,"RelicCodexClose","닫기",Rect2(1347,111,60,60),_close_book)
+	_glyph(close,"icon-close.svg",Rect2(20,20,20,20))
+	_paper("유물 목록" if selected >= 0 else "장 목록",Rect2(251,114,495,54),40,PAPER,CENTER)
+	_paper(title,Rect2(900,113,443 if selected >= 0 else 492,55),40,PAPER,CENTER)
+	if not subtitle.is_empty():
+		_paper(subtitle,Rect2(900,169,492,38),24,SUB,CENTER)
+	_rule(251,215,495)
+	_rule(900,215,492)
 
 func _chapter_menu() -> void:
-	_surface(canvas, Rect2(46,178,365,678),"392c20","251f19",BRONZE,16,1.5)
-	_text(canvas,"1막  ·  선사 시대",Rect2(74,200,309,44),28,GOLD,true)
-	_text(canvas,"장 선택",Rect2(76,249,303,37),20)
-	_surface(canvas, Rect2(66,304,325,96),"634828","352a1d",ACCENT,11,1.5)
-	_surface(canvas, Rect2(69,319,4,65),"edd08a","edd08a",Color.TRANSPARENT,2)
-	_text(canvas,"01",Rect2(91,313,44,38),23,GOLD,true)
-	_text(canvas,CHAPTER_NAMES[0],Rect2(146,307,226,50),26,IVORY,true)
-	_text(canvas,"구석기",Rect2(147,351,200,34),20)
-	for i in range(1, CHAPTER_NAMES.size()):
-		var row := 107 * (i - 1)
-		_text(canvas,"%02d" % (i + 1),Rect2(90,430+row,42,36),21,Color("ab9b80"))
-		_text(canvas,CHAPTER_NAMES[i],Rect2(146,425+row,192,36),22,MUTED,true)
-		_text(canvas,"잠김",Rect2(146,463+row,150,32),18,Color("ab9b80"))
-		_image(canvas,"locked.svg",Rect2(345,439+row,22,22))
-		_line(canvas,Rect2(77,511+row,304,1))
-	_tab("RelicListTab","유물",Rect2(454,178,157,61),false)
-	_tab("RelicRecordsTab","장 기록",Rect2(625,178,183,61),true)
-	if not records and _is_new(CHAPTER_ONE_RECORD_ID):
-		_badge(canvas,"NEW",Rect2(771,172,68,36),true)
-	_text(canvas,CHAPTER,Rect2(454,251,900,63),43,IVORY,true)
-	_text(canvas,"선사 시대 · 구석기" if records else "선사 시대 · 구석기   /   연천 전곡리",Rect2(458,308,820,42),23)
+	_paper("제1막 · 선사 시대",Rect2(251,168,496,36),25,SUB,CENTER)
+	var previous := _image(canvas,"icon-chevron-gold.svg",Rect2(265,182,16,16))
+	previous.flip_h = true
+	previous.modulate.a = 0.45
+	_glyph(canvas,"icon-chevron-gold.svg",Rect2(717,182,16,16),Color(1,1,1,0.65))
+	for i in CHAPTER_NAMES.size():
+		var y := 230 + 96*i
+		var active := i == 0
+		_surface(canvas,Rect2(251,y,496,74),"e5efe7" if active else "a28a6817","e5efe7" if active else "a28a6817",Color("a7bcaf") if active else Color.TRANSPARENT,8 if active else 3,1 if active else 0)
+		if active: _line(canvas,Rect2(257,y+15,3,44),Color("548074"))
+		_paper("%02d" % (i+1),Rect2(279,y,48,74),24,Color("386759" if active else "9a8972"))
+		_paper(CHAPTER_NAMES[i],Rect2(334,y,345,74),28,PAPER if active else Color("8e7d69"))
+		if not active: _glyph(canvas,"lock-silver.png",Rect2(696.5,y+21,36,33))
+
+func _book_tabs() -> void:
+	_tab("RelicRecordsTab","장 기록",Rect2(1454,430,75,41),true)
+	_tab("RelicListTab","유물",Rect2(1454,480,75,41),false)
 
 func _tab(id: String, title: String, at: Rect2, show_records: bool) -> void:
-	var active := records == show_records
+	var active := (records and selected < 0) == show_records
 	var button := _hit(canvas,id,title,at,_show_records.bind(show_records))
-	_surface(button,Rect2(Vector2.ZERO,at.size),"f2d493" if active else "3d3024","b58847" if active else "271f18",Color("ffe0a0") if active else BRONZE,12,1.4)
-	_text(button,title,Rect2(Vector2.ZERO,at.size),25,INK if active else IVORY,true,HORIZONTAL_ALIGNMENT_CENTER)
+	var asset := "tab-%s-%s.png" % ["record" if show_records else "relic","active" if active else "idle"]
+	_image(button,asset,Rect2(Vector2.ZERO,at.size),TextureRect.STRETCH_SCALE)
 
 func _show_records(value: bool) -> void:
-	if records == value: return
+	if records == value and selected < 0: return
 	records = value
+	selected = -1
 	_render()
 
+func _relic_available(index: int) -> bool:
+	# The first two are existing readable codex entries, not inventory rewards.
+	# No discovery source is wired for this locked preview entry yet.
+	return index == 0 or index == 1
+
 func _relics() -> void:
-	var earned := int(bool(app.model.state.get(HuntChapterOneCatalog.INTRO_HAND_AXE_KEY, false)))
-	_text(canvas,"필수 유물  %d / 1" % earned,Rect2(1320,260,278,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_RIGHT)
-	_surface(canvas,Rect2(1399,315,197,5),"a17d46","a17d46",Color.TRANSPARENT,2)
+	var earned := int(bool(app.model.state.get(HuntChapterOneCatalog.INTRO_HAND_AXE_KEY,false)))
+	var icons := ["relic-handaxe.png","relic-chopper.png","relic-scraper-locked.png"]
 	for i in RELICS.size():
 		var row: Array = RELICS[i]
-		var card := _hit(canvas,"RelicCard%d" % i,row[1],Rect2(454+402*i,352,365,452),_select_relic.bind(i))
-		_surface(card,Rect2(0,0,365,452),"443326","251f18",ACCENT if i == 0 else BRONZE,17,2.5 if i == 0 else 1.5)
-		_surface(card,Rect2(24,59,317,252),"2b2720","554034",BRONZE,12,1.0)
-		_image(card,row[0],Rect2(64,67,237,237))
-		_line(card,Rect2(24,322,317,1))
-		_image(card,"card-arrow.svg",Rect2(305,370,25,25))
-		if i == 0:
-			_badge(card,"필수",Rect2(23,16,104,36))
-			if _is_new(FEATURED_RELIC_ID): _badge(card,"NEW",Rect2(261,17,79,36),true)
+		var available := _relic_available(i)
+		var x := 900 + (i % 2)*250
+		var y := 231 + floori(float(i)/2.0)*218
+		var card_rect := Rect2(x,y,238,204)
+		var card: Control = _hit(canvas,"RelicCard%d" % i,row[1],card_rect,_select_relic.bind(i)) if available else _line(canvas,card_rect,Color.TRANSPARENT)
+		card.name = "RelicCard%d" % i
+		var skin := "card-required.png" if i == 0 else ("card-discovered.png" if available else "card-locked.png")
+		_image(card,skin,Rect2(0,0,238,204),TextureRect.STRETCH_SCALE)
+		_image(card,icons[i],Rect2(53,25,132,132))
+		_paper(row[1],Rect2(10,160,122,44),23,Color("1d1d1b"),HORIZONTAL_ALIGNMENT_LEFT,card)
+		if available: _glyph(card,"icon-chevron-gold.svg" if i == 0 else "icon-chevron-right.svg",Rect2(215,174,16,16))
 		else:
-			_text(card,"생활 도구",Rect2(24,11,250,39),20)
-		_text(card,row[1],Rect2(24,326,275,58),34,IVORY,true)
-		_text(card,row[2],Rect2(26,382,280,42),22)
-	_text(canvas,"유물을 선택하면 쓰임새와 관련 자료를 볼 수 있어요.",Rect2(454,826,1145,45),22)
+			_paper("미발견",Rect2(130,160,71,44),18,SUB,RIGHT,card)
+			_glyph(card,"lock-silver.png",Rect2(205,170,26,24))
+		if i == 0:
+			_image(card,"badge-required-gold.png",Rect2(184,130,36,22),TextureRect.STRETCH_SCALE)
+			if _is_new(FEATURED_RELIC_ID):
+				_image(card,"badge-new.png",Rect2(18,18,46,20),TextureRect.STRETCH_SCALE)
+	_paper("필수 유물  %d / 1" % earned,Rect2(900,753,492,45),23,SUB)
 
 static func has_unread_entries(state: Dictionary) -> bool:
 	var seen: Dictionary = state.get(HuntChapterOneCatalog.CODEX_READ_KEY, {})
@@ -172,6 +205,7 @@ func _mark_read(id: String) -> void:
 	app.model.commit(next)
 
 func _select_relic(index: int) -> void:
+	if not _relic_available(index): return
 	if index == 0: _mark_read(FEATURED_RELIC_ID)
 	selected = index
 	_render()
@@ -179,38 +213,55 @@ func _select_relic(index: int) -> void:
 func _detail() -> void:
 	var row: Array = RELICS[selected]
 	var hand_axe := selected == 0
-	_surface(canvas,Rect2(46,178,830,678),"453629","251f18",BRONZE,16,1.5)
-	_surface(canvas,Rect2(908,178,715,678),"392d22","252019",BRONZE,16,1.5)
-	_text(canvas,"실물 사진" if hand_axe else "게임 아이콘",Rect2(85,198,600,43),24,GOLD,true)
-	_image(canvas,"hand-axe-photo.png" if hand_axe else row[0],Rect2(127,269,685,472) if hand_axe else Rect2(233,286,450,450))
+	var photo := _image(canvas,"detail-photo-surface.svg",Rect2(288,239,421,421),TextureRect.STRETCH_SCALE)
+	photo.name = "RelicPhotoSurface"
 	if hand_axe:
-		_text(canvas,"국립중앙박물관  ·  신수51599  ·  공공누리 제1유형",Rect2(87,788,760,42),20)
-		_badge(canvas,"필수 유물",Rect2(951,220,138,36))
-		_image(canvas,row[0],Rect2(1405,198,184,184))
-		_text(canvas,"게임 아이콘",Rect2(1394,385,204,36),20,MUTED,false,HORIZONTAL_ALIGNMENT_CENTER)
-		_text(canvas,"어디에서 발견됐나요?",Rect2(951,522,635,54),30,GOLD,true)
-		_text(canvas,"경기도 연천 전곡리에서 발견됐어요.",Rect2(951,578,630,50),24)
-		var link := _gold_action("RelicMuseumLink","박물관 소장품 보기",Rect2(955,711,400,61),_open_museum)
-		_image(link,"museum-arrow.svg",Rect2(23,18,24,24))
+		_image(canvas,"handaxe-sinsu51599-cutout.png",Rect2(337,239,323,421))
+		_image(canvas,"detail-badge-required-surface.svg",Rect2(303,254,55,28),TextureRect.STRETCH_SCALE)
+		_paper("필수",Rect2(303,254,55,28),16,IVORY,CENTER)
+		_paper("전곡리 출토 · 실물 사진",Rect2(288,621,421,28),20,IVORY,CENTER)
+		_paper("국립중앙박물관 소장 · 신수51599",Rect2(251,698,495,32),22,SUB,CENTER)
+		_paper("사진 출처 · 공공누리 제1유형",Rect2(251,733,495,24),17,SUB,CENTER)
 	else:
-		_text(canvas,"생활 도구",Rect2(951,211,594,49),23,GOLD,true)
-	_text(canvas,row[3],Rect2(951,270,460 if hand_axe else 600,67),37,IVORY,true)
-	_text(canvas,row[4],Rect2(951,352,490 if hand_axe else 635,82),24)
+		_image(canvas,row[0],Rect2(362,306,273,273))
+	_rule(251,684,495)
+	_image(canvas,"detail-game-icon-surface.svg",Rect2(1284,235,108,108),TextureRect.STRETCH_SCALE)
+	_image(canvas,"relic-handaxe.png" if hand_axe else "relic-chopper.png",Rect2(1293,244,90,90))
+	_paper(row[3],Rect2(901,242,365,34),29)
+	_paper("선사 시대 · 구석기",Rect2(921,282,345,28),23,SUB)
+	if hand_axe: _paper("연천 전곡리",Rect2(921,312,345,28),23,SUB)
+	_rule(900,367,492)
+	_paper("어떻게 만들었나요?",Rect2(901,391,485,35),24,Color("8c392d"))
+	_paper("돌의 양쪽을 떼어 내어 날을 만들었어요." if hand_axe else "돌 가장자리를 떼어서 날을 만들었어요.",Rect2(921,441,470,37),23)
+	_rule(900,504,492)
+	_paper("어디에서 발견됐나요?" if hand_axe else "어떻게 썼나요?",Rect2(901,528,485,35),24,Color("8c392d"))
+	_paper("경기도 연천 전곡리에서 발견됐어요." if hand_axe else "단단한 재료를 찍거나 자르는 데 쓰였어요.",Rect2(921,578,470,37),23)
+	_rule(900,684,492)
+	if hand_axe:
+		_paper("실물 길이 · 23.6cm",Rect2(921,620,470,30),20,SUB)
+		var link := _hit(canvas,"RelicMuseumLink","박물관 소장품 보기",Rect2(900,689,492,54),_open_museum)
+		_paper("박물관 소장품 보기",Rect2(1,9,435,35),23,Color("29394d"),HORIZONTAL_ALIGNMENT_LEFT,link)
+		_glyph(link,"icon-chevron-right.svg",Rect2(473,16,20,20))
 
 func _open_museum() -> void:
 	if OS.shell_open(MUSEUM) != OK:
 		app.toast("박물관 페이지를 열지 못했어요.")
 
 func _records() -> void:
-	_surface(canvas,Rect2(454,356,1169,454),"463326","282019",ACCENT,18,1.5)
-	_image(canvas,"intro-cover.png",Rect2(477,379,564,407),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
-	if _is_new(CHAPTER_ONE_RECORD_ID): _badge(canvas,"NEW",Rect2(498,397,87,36),true)
-	_text(canvas,"장 인트로  /  1분 45초",Rect2(1082,395,496,49),22,GOLD,true)
-	_text(canvas,RECORD_TITLE,Rect2(1080,443,495,83),52,IVORY,true)
-	_text(canvas,"한결 일행은 해가 지기 전\n하룻밤을 보낼 터전을 찾아 나섭니다.",Rect2(1084,531,495,92),28)
-	var play := _gold_action("RelicReplayIntro","인트로 다시 보기",Rect2(1082,691,410,61),_play_record)
-	_image(play,"record-play.svg",Rect2(23,18,24,24))
-	_text(canvas,"재생을 닫으면 이 화면으로 돌아옵니다.",Rect2(458,829,1155,43),22)
+	var play := _hit(canvas,"RelicReplayIntro",RECORD_TITLE,Rect2(899,230,494,280),_play_record)
+	_surface(play,Rect2(0,0,494,280),"fff2ba","bc7e27",Color.TRANSPARENT,3)
+	_image(play,"chapter-01-intro-poster-crop.png",Rect2(5,5,484,270),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	_surface(play,Rect2(5,195,484,80),"201a1700","110d0bdb")
+	_glyph(play,"icon-play.svg",Rect2(220,113,54,54))
+	_paper(RECORD_TITLE,Rect2(25,217,295,38),29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,play)
+	_paper("1분 45초",Rect2(351,229,118,26),18,IVORY,RIGHT,play)
+	if _is_new(CHAPTER_ONE_RECORD_ID):
+		_image(play,"badge-new.png",Rect2(18,18,46,20),TextureRect.STRETCH_SCALE)
+	_paper("한결 일행은 강을 따라 첫 터전을 찾아갑니다.",Rect2(900,523,492,45),23)
+	_paper("역사 기록 · 연천 전곡리",Rect2(900,565,492,38),22,Color("8c392d"))
+	_rule(900,610,492)
+	var related := _hit(canvas,"RelicRelated","관련 유물",Rect2(1200,615,192,48),_show_records.bind(false))
+	_paper("관련 유물  ›",Rect2(0,0,192,48),21,Color("29394d"),RIGHT,related)
 
 func _play_record() -> void:
 	var stream := load(HuntChapterOneCatalog.INTRO_VIDEO_PATH) as VideoStream
@@ -218,7 +269,9 @@ func _play_record() -> void:
 		app.toast("인트로를 불러오지 못했어요.")
 		return
 	app.clear_children(canvas)
-	_header(RECORD_TITLE, "장 기록  /  1장 첫 터전과 사냥")
+	var close := _hit(canvas,"RelicReplayClose","재생 닫기",Rect2(1552,91,64,64),_close_record)
+	_glyph(close,"icon-close.svg",Rect2(20,20,24,24),IVORY)
+	_text(canvas,RECORD_TITLE,Rect2(48,91,900,64),40,IVORY,true)
 	_surface(canvas, Rect2(47,174,1578,638), "151612", "151612")
 	var frame := ColorRect.new()
 	frame.color = Color("151612")
