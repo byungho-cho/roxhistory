@@ -536,7 +536,7 @@ func _fixture_han_portrait() -> Texture2D:
 func _setup_ui() -> void:
 	var first_top:=arena.get_child_count()
 	# Local backplates only; no full-width title/header covers the battlefield.
-	_plaque(Rect2(68,10,115,52))
+	_plaque(Rect2(68,10,169 if test_ally == "gahui" else 115,52))
 	_plaque(Rect2(774,17,66,30))
 	timer=_label("00:00",Rect2(774,17,66,30),13)
 	timer.add_theme_color_override("font_color",Color("fff2d6"))
@@ -552,10 +552,21 @@ func _setup_ui() -> void:
 	pause_icon=_button_art(pause_button,preload("res://assets/ui/duel-hud/pause-ivory.svg"),20)
 	pause_caption=_label("▶",Rect2(0,0,36,36),18);pause_caption.reparent(pause_button,false)
 	pause_caption.add_theme_color_override("font_color",Color("fff2d6"))
-	var ids := ["hangyeol", "forest"]
+	if test_ally == "gahui":
+		for index in 2:
+			var ally: String = ["gahui", "bau"][index]
+			var item := _button("",Rect2(78+54*index,14,44,44),func(): pass)
+			item.name = "DuelSelect_"+ally
+			item.tooltip_text = NAMES[ally] if ally == "gahui" else "바우 · 전투 준비 중"
+			item.disabled = ally == "bau"
+			item.modulate.a = .43 if item.disabled else 1.0
+			_selector_portrait(item,load("res://assets/ui/hero-level-up/"+ally+"-portrait-original.png") as Texture2D)
+			if not item.disabled:
+				HuntArt.picture(item,preload("res://assets/ui/duel-hud/selection-gold.svg"),Rect2(0,0,44,44))
+	var ids := ["forest"] if test_ally == "gahui" else ["hangyeol", "forest"]
 	for i in ids.size():
 		var key: String = ids[i]
-		var item := _button("", Rect2(78 + 54 * i, 14, 44, 44), func(): pass)
+		var item := _button("", Rect2(78 + 54 * (2 if test_ally == "gahui" else i), 14, 44, 44), func(): pass)
 		item.name = "Select_" + key
 		item.toggle_mode = true
 		item.focus_mode = Control.FOCUS_NONE

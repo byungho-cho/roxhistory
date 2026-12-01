@@ -2190,16 +2190,14 @@ func show_development_settings()->void:
 
 func start_motion_lab() -> void:
 	if can_open_lab():
-		begin_lab(_new_motion_lab("gahui"))
+		begin_lab(new_one_on_one_lab())
 
-func _new_motion_lab(ally: String) -> Control:
-	if ally == "bau":
-		return preload("res://scripts/bau_motion_preview.gd").new()
-	return load("res://gahui_trial/gahui_hunt_test.tscn").instantiate()
+func new_one_on_one_lab() -> Control:
+	# Preserve the old Gahui duel path, now reachable only via the Lab flask.
+	var duel = preload("res://gahui_trial/gahui_hunt_test.tscn").instantiate()
+	duel.test_ally = "gahui"
+	return duel
 
-func select_motion_lab_ally(ally: String) -> void:
-	if ally in ["gahui", "bau"]:
-		_replace_active_hunt_lab(_new_motion_lab(ally))
 
 func can_open_lab() -> bool:
 	return screen == "play" and not modal and application_active
@@ -2226,22 +2224,6 @@ func begin_lab(lab: Control) -> void:
 
 
 
-func _replace_active_hunt_lab(trial: Control) -> void:
-	if trial == null: return
-	if not is_instance_valid(parry_lab) or not modal or screen != "play":
-		trial.free()
-		return
-	var previous = parry_lab
-	previous.set_process(false)
-	previous.set_process_input(false)
-	previous.hide()
-	previous.queue_free()
-	parry_lab = trial
-	trial.app = self
-	trial.z_index = 57
-	trial.exited.connect(exit_parry_lab)
-	ui.add_child(trial)
-
 func exit_parry_lab() -> void:
 	parry_lab.queue_free()
 	parry_lab = null
@@ -2255,7 +2237,7 @@ func exit_parry_lab() -> void:
 func add_parry_lab_entry(at: Vector2) -> void:
 	var lab := button(stage, "", start_motion_lab, false, "", "")
 	lab.name = "MotionLabEntry"
-	lab.set_meta("semantic_text", "모션 실험실")
+	lab.set_meta("semantic_text", "실험실")
 	picture(lab, preload("res://assets/ui/d0031/lab-flask.png"), Rect2(8, 8, 32, 32))
 	lab.custom_minimum_size = Vector2.ZERO
 	lab.position = at

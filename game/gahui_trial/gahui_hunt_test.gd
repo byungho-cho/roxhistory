@@ -4,6 +4,9 @@ const GahuiVfx = preload("res://gahui_trial/gahui_vfx.gd")
 const GAHUI_LAB_SCALE := 1.5
 const FLOWER_DEER_LAB_SCALE := .78
 const DEER_ORIGIN := Vector3(3.05,0,-1.0)
+const DUEL_ACTIONS := {"idle":0,"walk":1,"run":2,"attack":3,"skill":4,"chain":5,"hit":6}
+const DUEL_WATER_ARROW_DAMAGE := 9
+const DUEL_HEAL := 38
 var gahui: Gahui
 var vfx: GahuiVfx
 var mode_label: Label
@@ -20,6 +23,7 @@ var motion_coverage := {}
 var deer
 var impact_elapsed := 0.0
 var close_button: Button
+var duel_healed := false
 var run_walk_button: Button
 var run_walk_elapsed:=-1.0
 var run_walk_phase:=""
@@ -27,6 +31,10 @@ var run_walk_phase:=""
 func _ready() -> void:
  show_final_test35 = true
  super()
+ if test_ally == "gahui":
+  name = "GahuiDuelLab"
+  _install_duel_gahui()
+  return
  name = "GahuiMotionPreview"
  arena.hide()
  set_process_input(false)
@@ -37,6 +45,73 @@ func _scale_gahui_model(multiplier: float) -> void:
  var visual := gahui.models[0]
  visual.scale *= multiplier
  visual.position.y *= multiplier
+
+func _install_duel_gahui() -> void:
+ for mesh: MeshInstance3D in a.preview.pivot.find_children("*", "MeshInstance3D", true, false):
+  mesh.hide()
+ gahui = Gahui.new()
+ shared_world.scene.add_child(gahui)
+ gahui.position=shared_world.bodies[0].position
+ gahui.initialize(shared_world.bodies[1])
+ _scale_gahui_model(character_preview_scale() * (60.0 / 74.0))
+ gahui.shot_arrived.connect(_duel_shot_arrived)
+ vfx = GahuiVfx.new()
+ shared_world.scene.add_child(vfx)
+ _render_actors()
+
+func _ally_duel_head() -> Vector2:
+ if not is_instance_valid(gahui) or not gahui.rig_ready:
+  return super()
+ var rig := gahui.skeletons[0]
+ var head := rig.find_bone("Head")
+ return shared_world.project(rig.to_global(rig.get_bone_global_pose(head).origin)) if head >= 0 else super()
+
+func _act(side: int, key: String) -> void:
+ if test_ally != "gahui" or side != 0:
+  super(side, key)
+  return
+ motion[0]=key
+ age[0]=0.0
+ frame_contact[0]=-1.0
+ a.duration=Gahui.TIMES[DUEL_ACTIONS[key]]
+ duel_healed=false
+ next_attack[0]=rules.elapsed+BASIC_CADENCE[0]
+ gahui.switch_to(DUEL_ACTIONS[key])
+
+func _render_actors(delta:=0.0) -> void:
+ super(delta)
+ if test_ally != "gahui" or not is_instance_valid(gahui):
+  return
+ gahui.visible=rules.hp[0]>0
+ if not gahui.visible or not rules.living():
+  vfx.clear()
+  return
+ var action: int=DUEL_ACTIONS.get(motion[0],0)
+ gahui.position=shared_world.bodies[0].position
+ var facing: Vector3=shared_world.bodies[1].position-gahui.position
+ facing.y=0.0
+ if facing.length_squared()>.001:
+  gahui.look_at(gahui.position+facing,Vector3.UP,true)
+ if action!=gahui.active:
+  gahui.switch_to(action)
+ var clock: float=age[0]
+ gahui.step_at(clock)
+ # Keep the motion on the shared physical body's footline.
+ gahui.position=shared_world.bodies[0].position
+ var target: Vector3=shared_world.bodies[1].position+Vector3.UP*(.95*character_preview_scale())
+ vfx.draw(action,clock,gahui,shared_world.camera,target)
+ if action==5 and not duel_healed and clock>=Gahui.HEAL_RELEASE:
+  duel_healed=true
+  rules.hp[0]=mini(rules.full_hp(0),rules.hp[0]+DUEL_HEAL)
+
+func _duel_shot_arrived(_index: int) -> void:
+ if not rules.living() or motion[0] not in ["attack","skill"]:
+  return
+ var damage: int=DUEL_WATER_ARROW_DAMAGE if motion[0]=="skill" else RallyCloud.SOLO_BASE
+ if rules.damage(1,damage):
+  _die(1)
+ elif motion[1] in ["idle","walk"]:
+  _react(1,"hit")
 
 func _install_gahui():
  if not is_instance_valid(shared_world):
@@ -79,12 +154,6 @@ func _install_gahui():
  deer=driver.new()
  deer.setup(b,shared_world.bodies[1],gahui)
  _plaque(Rect2(12,10,650,52))
- if app!=null:
-  var own := _lab_button("가희",Rect2(22,18,70,36),func(): pass)
-  own.name = "MotionSelect_gahui"
-  own.disabled = true
-  var other := _lab_button("바우",Rect2(100,18,70,36),_select_bau)
-  other.name = "MotionSelect_bau"
 
  mode_label = _label("",Rect2(283,18,220,45),18)
  mode_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -117,9 +186,6 @@ func _install_gahui():
  set_process_input(true)
  set_process(true)
  if recording:_start_all()
-
-func _select_bau() -> void:
- app.call_deferred("select_motion_lab_ally", "bau")
 
 func _lab_button(value:String, rect:Rect2, pressed:Callable) -> Button:
  var button:=_button(value,rect,pressed)
@@ -172,6 +238,9 @@ func _play(i:int):
  motion_coverage[i] = true
 
 func _process(delta:float):
+ if test_ally == "gahui":
+  super(delta)
+  return
  segment_t += delta
 
  if run_walk_elapsed>=0.0:

@@ -36,7 +36,7 @@ func click(which:Button) -> bool:
 	return observed[0]==1
 
 func run() -> void:
-	if not OS.get_cmdline_user_args().has("--test-ui") or not OS.get_user_data_dir().replace("\\","/").to_lower().contains("/legacy-lab-cleanup-qa/"):
+	if not OS.get_cmdline_user_args().has("--test-ui") or not OS.get_user_data_dir().replace("\\","/").to_lower().contains("/duel-roster-qa/"):
 		printerr("Refusing to access normal app save: ",OS.get_user_data_dir())
 		quit(90)
 		return
@@ -58,45 +58,33 @@ func run() -> void:
 	var entry:=app.find_child("MotionLabEntry",true,false) as Button
 	expect(not is_instance_valid(app.find_child("DuelTestEntry",true,false)), "No village 1:1 entry")
 	expect(await click(entry),"Village flask: actual pointer click")
-	if not await wait_for(func():return is_instance_valid(app.parry_lab) and app.parry_lab.name=="GahuiMotionPreview" and app.parry_lab.gahui!=null and app.parry_lab.arena.visible):
+	if not await wait_for(func():return is_instance_valid(app.parry_lab) and app.parry_lab.name=="GahuiDuelLab" and app.parry_lab.gahui!=null and app.parry_lab.arena.visible):
 		quit(92)
 		return
 	var gahui:Control=app.parry_lab
-	var idler:Button=gahui.find_child("MotionSelect_gahui",true,false)
-	var bau_tab:Button=gahui.find_child("MotionSelect_bau",true,false)
-	var tabs:=gahui.find_children("MotionSelect_*","Button",true,false)
-	expect(tabs.size()==2 and idler.disabled and not bau_tab.disabled,"Only Gahui and Bau tabs")
-	expect(gahui.gahui.rig_ready and gahui.drill_buttons.size()==9,"Existing Gahui rig and eight actions plus full sequence")
-	expect(not gahui.has_method("_select_subject") and not gahui.has_method("_duel_shot_arrived"),"No legacy prey selector or playable Gahui 1:1")
-	expect(await click(gahui.drill_buttons[5]),"Existing Gahui 3SP button receives pointer click")
-	expect(gahui.selected_index==5,"3SP changes Gahui preview selection")
-	expect(await click(bau_tab),"Switch to Bau by pointer")
-	if not await wait_for(func():return is_instance_valid(app.parry_lab) and app.parry_lab.name=="BauMotionPreview"):
-		quit(93)
-		return
-	var bau:Control=app.parry_lab
-	expect(bau.video.is_playing() and bau.video.stream.resource_path.ends_with("bau-levelup-idle.ogv"),"Bau uses real existing idle clip")
-	expect(await click(bau.find_child("BauAction",true,false)),"Bau action receives pointer click")
-	expect(bau.video.stream.resource_path.ends_with("bau-action.ogv"),"Existing Bau action clip bound")
-	expect(await click(bau.find_child("MotionSelect_gahui",true,false)),"Switch back to Gahui by pointer")
-	if not await wait_for(func():return is_instance_valid(app.parry_lab) and app.parry_lab.name=="GahuiMotionPreview" and app.parry_lab.arena.visible):
-		quit(94)
+	var roster:=gahui.find_children("DuelSelect_*","Button",true,false)
+	var gahui_tab:=gahui.find_child("DuelSelect_gahui",true,false) as Button
+	var bau_tab:=gahui.find_child("DuelSelect_bau",true,false) as Button
+	expect(roster.size()==2 and is_instance_valid(gahui_tab) and gahui_tab.is_visible_in_tree() and not gahui_tab.disabled and is_instance_valid(bau_tab) and bau_tab.is_visible_in_tree() and bau_tab.disabled,"Original roster: Gahui active, Bau locked")
+	expect(gahui.test_ally=="gahui" and gahui.rules.enemy_id=="forest","Existing Gahui-vs-deer match")
+	expect(not is_instance_valid(gahui.find_child("MotionSelect_bau",true,false)) and not is_instance_valid(gahui.find_child("BauAction",true,false)),"No replacement motion-video screen")
+	expect(gahui.gahui.rig_ready and gahui.has_method("_duel_shot_arrived"),"Existing Gahui combat rig and damage path")
+	expect(await wait_for(func():return gahui.rules.hp[1]<100,600),"Gahui projectile deals actual enemy HP damage")
+	expect(await wait_for(func():return gahui.rules.hp[0]<100,600),"Enemy deals actual Gahui HP damage")
+	expect(await click(gahui.find_child("DuelPause",true,false)) and gahui.paused,"Original pause button")
+	expect(await click(gahui.find_child("DuelPause",true,false)) and not gahui.paused,"Original resume button")
+	expect(await click(gahui.find_child("DuelReset",true,false)) and gahui.rules.hp==[100,100],"Original reset restores both combatants")
+	expect(await click(gahui.find_child("DuelClose",true,false)),"Original duel close receives pointer click")
+	expect(app.parry_lab==null and not app.modal and app.stage.visible and app.stage.process_mode==stage_mode and app.world.process_mode==world_mode,"Close restores village and world processing")
+	expect(await click(entry),"Village flask works again")
+	if not await wait_for(func():return is_instance_valid(app.parry_lab) and app.parry_lab.name=="GahuiDuelLab" and app.parry_lab.arena.visible):
+		quit(95)
 		return
 	var cancel:=InputEventAction.new()
 	cancel.action="ui_cancel"
 	cancel.pressed=true
 	root.push_input(cancel,true)
 	await process_frame
-	expect(app.parry_lab==null and not app.modal and app.stage.visible and app.stage.process_mode==stage_mode and app.world.process_mode==world_mode,"Back from Gahui restores village and world processing")
-	expect(await click(entry),"Village flask still works after closing")
-	if not await wait_for(func():return is_instance_valid(app.parry_lab) and app.parry_lab.arena.visible):
-		quit(95)
-		return
-	expect(await click(app.parry_lab.find_child("MotionSelect_bau",true,false)),"Reopen Bau to verify close button")
-	if not await wait_for(func():return is_instance_valid(app.parry_lab) and app.parry_lab.name=="BauMotionPreview"):
-		quit(96)
-		return
-	expect(await click(app.parry_lab.find_child("MotionLabClose",true,false)),"Bau close receives pointer click")
-	expect(app.parry_lab==null and not app.modal and app.stage.visible and app.world.process_mode==world_mode,"Close from Bau restores village and world processing")
+	expect(app.parry_lab==null and not app.modal,"Back action closes the duel")
 	print("LAB_QA ",passed," passed / ",failures," failed")
 	quit(0 if failures==0 else 1)
