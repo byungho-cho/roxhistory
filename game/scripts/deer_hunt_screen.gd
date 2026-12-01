@@ -4694,8 +4694,6 @@ func show_result() -> void:
 		reward=app.record_hunt_win(earned_stars,self)
 		if first_hunt_end_age < 0.0 and (not is_instance_valid(chapter_story_battle) or chapter_story_battle.victory_age < 0.0):
 			hunt_audio.cue("enemy_death" if chapter_story_number>0 else "monster_death",4)
-	else:
-		hunt_audio.cue("S27",4)
 	rules.set_auto(false)
 	update_toggles()
 	running = false
@@ -4706,7 +4704,7 @@ func show_result() -> void:
 	for hunter in hunters: hunter.set_enabled(false)
 	deer.hide()
 	deer.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	var result := preload("res://scripts/hunt_result.gd").new()
+	var result: Control = preload("res://scripts/hunt_result_res065.gd").new() if chapter_one_solo or rules.outcome != "win" else preload("res://scripts/hunt_result.gd").new()
 	result.app = app
 	result.won = rules.outcome == "win"
 	result.use_han_field=chapter_one_solo or not result.won
