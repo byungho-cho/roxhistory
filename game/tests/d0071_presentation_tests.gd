@@ -38,7 +38,7 @@ func run():
 			check(Rect2(8,70,944,350).encloses(rect),"head stays in safe bounds")
 			for j in range(i):check(not rect.intersects(Rect2(headers[j].panel.position,HeadHUD.SIZE)),"four clustered headers never overlap")
 	for head in headers:head.panel.queue_free()
-	lab=load("res://scenes/hunt_duel_lab.tscn").instantiate();root.add_child(lab);lab.set_process(false);await process_frame
+	lab=load("res://tests/fixtures/hunt_duel_lab.tscn").instantiate();root.add_child(lab);lab.set_process(false);await process_frame
 	for key in ["attack","skill","chain","miss"]:
 		lab.reset_round();lab.advance(lab.APPROACH_END+.00001);lab.next_attack=[999.0,999.0]
 		if key=="miss":lab.shared_world.bodies[1].position+=Vector3(0,0,10)

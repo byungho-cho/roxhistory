@@ -8,7 +8,7 @@ func check(ok,why):
  checks+=1
  if not ok:failures+=1;push_error(why)
 func run():
- lab=load("res://scenes/hunt_duel_lab.tscn").instantiate();root.add_child(lab);lab.set_process(false);await process_frame
+ lab=load("res://tests/fixtures/hunt_duel_lab.tscn").instantiate();root.add_child(lab);lab.set_process(false);await process_frame
  for moving in [false,true]:
   for key in ["attack","skill"]:
    lab.reset_round();lab.advance(lab.APPROACH_END);lab.next_attack=[999.0,999.0]

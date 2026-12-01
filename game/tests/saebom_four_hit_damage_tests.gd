@@ -1,5 +1,5 @@
 extends SceneTree
-const L=preload("res://scenes/hunt_duel_lab.tscn")
+const L=preload("res://tests/fixtures/hunt_duel_lab.tscn")
 const K=preload("res://scripts/duel_saebom_stone_knife.gd")
 var bad:=0
 var checks:=0

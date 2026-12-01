@@ -18,7 +18,7 @@ func tap(b:Control,touch:bool):
    var e:=InputEventMouseButton.new();e.pressed=down;e.button_index=MOUSE_BUTTON_LEFT;e.position=b.get_global_rect().get_center();e.global_position=e.position;root.push_input(e,true)
   await process_frame
 func run():
- lab=load("res://scenes/hunt_duel_lab.tscn").instantiate();root.add_child(lab);lab.set_process(false);await process_frame
+ lab=load("res://tests/fixtures/hunt_duel_lab.tscn").instantiate();root.add_child(lab);lab.set_process(false);await process_frame
  var hud=lab.skill_hud
  for touch in [false,true]:
   for sp in [2.0,3.0]:

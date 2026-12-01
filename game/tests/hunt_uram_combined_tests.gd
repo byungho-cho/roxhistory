@@ -33,7 +33,7 @@ func run() -> void:
 	squad._advance_uram_short_fans()
 	check(squad.uram_short_fans.is_empty(), "no stuck effects")
 	squad.free()
-	var lab = load("res://scenes/hunt_duel_lab.tscn").instantiate()
+	var lab = load("res://tests/fixtures/hunt_duel_lab.tscn").instantiate()
 	lab.show_final_test35 = true
 	root.add_child(lab)
 	lab.set_process(false)

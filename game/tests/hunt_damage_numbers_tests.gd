@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Squad = preload("res://scripts/hunt_duel_local_squad.gd")
-const Lab = preload("res://scenes/hunt_duel_lab.tscn")
+const Lab = preload("res://tests/fixtures/hunt_duel_lab.tscn")
 var checks := 0
 var fails := 0
 

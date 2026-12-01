@@ -87,7 +87,7 @@ func observe(action:String, fps:int, miss:=false, art:=false)->Dictionary:
 
 func run()->void:
  if capture:DirAccess.make_dir_recursive_absolute("res://reports")
- lab=load("res://scenes/hunt_duel_lab.tscn").instantiate()
+ lab=load("res://tests/fixtures/hunt_duel_lab.tscn").instantiate()
  root.add_child(lab)
  lab.set_process(false)
  await process_frame

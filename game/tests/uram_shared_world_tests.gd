@@ -71,7 +71,7 @@ func event_of(events:Array,kind:String)->Dictionary:
 
 func run():
  if capture:DirAccess.make_dir_recursive_absolute("res://reports")
- lab=load("res://scenes/hunt_duel_lab.tscn").instantiate()
+ lab=load("res://tests/fixtures/hunt_duel_lab.tscn").instantiate()
  root.add_child(lab);lab.set_process(false)
  await process_frame
  lab._select("uram",false)

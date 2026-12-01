@@ -6,7 +6,8 @@ signal exited
 const SkillHUD = preload("res://scripts/duel_skill_hud.gd")
 const Rules = preload("res://scripts/hunt_duel_rules.gd")
 const Actor = preload("res://scripts/model_test_actor.gd")
-const ModelTest = preload("res://scripts/model_test.gd")
+const NAMES={"hangyeol":"한결","uram":"우람","saebom":"새봄","gahui":"가희","bau":"바우","forest":"숲사슴","stag":"산수사슴","juvenile":"어린 수퇘지","adult":"큰 멧돼지"}
+const CHARACTER_PREVIEW_SCALE := 1.5
 const Profile = preload("res://scripts/model_motion_profile.gd")
 const Hunt = preload("res://scripts/deer_hunt_screen.gd")
 const HuntArt = preload("res://scripts/hunt_match_art.gd")
@@ -259,7 +260,7 @@ func _prototype_duel()->bool:
 	return rules.ally_id=="hangyeol" and rules.enemy_id in ["forest","stag"]
 
 func character_preview_scale() -> float:
-	return ModelTest.CHARACTER_PREVIEW_SCALE if is_instance_valid(app) else 1.0
+	return CHARACTER_PREVIEW_SCALE if is_instance_valid(app) else 1.0
 
 func _visible_body_scale(side: int) -> float:
 	if is_instance_valid(app) and is_instance_valid(shared_world):
@@ -526,26 +527,16 @@ func _selector_portrait(item: Button, texture: Texture2D, preserve_aspect := fal
 	material.shader = preload("res://shaders/duel_selector_crop.gdshader")
 	icon.material = material
 
-func _add_test_roster(at: Vector2, current: String, select: Callable, prefix: String) -> void:
-	for index in ModelTest.LAB_ROSTER.size():
-		var ally: String = ModelTest.LAB_ROSTER[index]
-		var item := _button("", Rect2(at + Vector2(index * 54, 0), Vector2(44, 44)), select.bind(ally))
-		item.name = prefix + ally
-		item.disabled = ally not in ModelTest.LAB_AVAILABLE
-		item.modulate.a = .43 if item.disabled else 1.0
-		var approved: Texture2D = ModelTest.LAB_PORTRAITS.get(ally)
-		_selector_portrait(item, approved if approved else ModelTest.portrait(ally), approved != null)
-		if ally == current:
-			HuntArt.picture(item, preload("res://assets/ui/duel-hud/selection-gold.svg"), Rect2(0, 0, 44, 44))
-
-func _select_test_ally(ally: String) -> void:
-	if ally != test_ally:
-		app.call_deferred("select_one_on_one_ally", ally)
+func _fixture_han_portrait() -> Texture2D:
+	var source := preload("res://assets/ui/d0060/hangyeol.png")
+	var dimensions := Vector2(source.get_size())
+	var region := Rect2i(Rect2(dimensions * Vector2(.375, .37), dimensions * Vector2(.25, .20)))
+	return ImageTexture.create_from_image(source.get_image().get_region(region))
 
 func _setup_ui() -> void:
 	var first_top:=arena.get_child_count()
 	# Local backplates only; no full-width title/header covers the battlefield.
-	_plaque(Rect2(68,10,331 if not test_ally.is_empty() else 115,52))
+	_plaque(Rect2(68,10,115,52))
 	_plaque(Rect2(774,17,66,30))
 	timer=_label("00:00",Rect2(774,17,66,30),13)
 	timer.add_theme_color_override("font_color",Color("fff2d6"))
@@ -561,18 +552,16 @@ func _setup_ui() -> void:
 	pause_icon=_button_art(pause_button,preload("res://assets/ui/duel-hud/pause-ivory.svg"),20)
 	pause_caption=_label("▶",Rect2(0,0,36,36),18);pause_caption.reparent(pause_button,false)
 	pause_caption.add_theme_color_override("font_color",Color("fff2d6"))
-	if not test_ally.is_empty():
-		_add_test_roster(Vector2(78, 14), test_ally, _select_test_ally, "DuelSelect_")
-	var ids := ["hangyeol", "forest"] if test_ally.is_empty() else ["forest"]
+	var ids := ["hangyeol", "forest"]
 	for i in ids.size():
 		var key: String = ids[i]
-		var item := _button("", Rect2(78 + 54 * (i if test_ally.is_empty() else ModelTest.LAB_ROSTER.size()), 14, 44, 44), func(): pass)
+		var item := _button("", Rect2(78 + 54 * i, 14, 44, 44), func(): pass)
 		item.name = "Select_" + key
 		item.toggle_mode = true
 		item.focus_mode = Control.FOCUS_NONE
 		item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		touch_buttons.erase(item)
-		var icon = preload("res://assets/ui/duel-hud/deer-selector.png") if key == "forest" else ModelTest.portrait(key)
+		var icon = preload("res://assets/ui/duel-hud/deer-selector.png") if key == "forest" else _fixture_han_portrait()
 		_selector_portrait(item, icon)
 		selection_frames[key] = HuntArt.picture(item, preload("res://assets/ui/duel-hud/selection-gold.svg"), Rect2(0, 0, 44, 44))
 		controls[key] = item
@@ -851,7 +840,7 @@ func _refresh(delta := 0.0) -> void:
 	skill_hud.hp.value=presentation.hp[0]
 	pause_caption.visible=paused;pause_icon.visible=not paused
 	pause_button.tooltip_text="재개" if paused else "일시정지"
-	name_labels[0].text=ModelTest.NAMES[rules.ally_id]
+	name_labels[0].text=NAMES[rules.ally_id]
 	name_labels[1].text="숫사슴" if rules.enemy_id=="stag" else "꽃사슴" if rules.enemy_id=="forest" else "큰 멧돼지"
 	_update_head_hud(delta)
 	_advance_ground_wave(delta)

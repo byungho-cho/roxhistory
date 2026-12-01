@@ -1,5 +1,5 @@
 extends SceneTree
-const LAB=preload("res://scenes/hunt_duel_lab.tscn")
+const LAB=preload("res://tests/fixtures/hunt_duel_lab.tscn")
 const Accent=preload("res://scripts/hunt_ordinary_hit_accent.gd")
 var failed:=0
 var checks:=0

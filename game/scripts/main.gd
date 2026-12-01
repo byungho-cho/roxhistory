@@ -2190,15 +2190,15 @@ func show_development_settings()->void:
 
 func start_motion_lab() -> void:
 	if can_open_lab():
-		begin_lab(_new_motion_lab("hangyeol"))
+		begin_lab(_new_motion_lab("gahui"))
 
 func _new_motion_lab(ally: String) -> Control:
-	if ally == "gahui":
-		return load("res://gahui_trial/gahui_hunt_test.tscn").instantiate()
-	return load("res://scripts/han_model_test.gd").new()
+	if ally == "bau":
+		return preload("res://scripts/bau_motion_preview.gd").new()
+	return load("res://gahui_trial/gahui_hunt_test.tscn").instantiate()
 
 func select_motion_lab_ally(ally: String) -> void:
-	if ally in ["hangyeol", "gahui"]:
+	if ally in ["gahui", "bau"]:
 		_replace_active_hunt_lab(_new_motion_lab(ally))
 
 func can_open_lab() -> bool:
@@ -2224,19 +2224,7 @@ func begin_lab(lab: Control) -> void:
 	stage.hide()
 	ui.add_child(parry_lab)
 
-func new_one_on_one_lab(ally := "hangyeol") -> Control:
-	var duel = load("res://gahui_trial/gahui_hunt_test.tscn").instantiate() if ally == "gahui" else preload("res://scenes/hunt_duel_lab.tscn").instantiate()
-	duel.show_final_test35 = true
-	duel.test_ally = ally
-	return duel
 
-func start_one_on_one_lab() -> void:
-	if can_open_lab():
-		begin_lab(new_one_on_one_lab())
-
-func select_one_on_one_ally(ally: String) -> void:
-	if ally in ["hangyeol", "gahui"]:
-		_replace_active_hunt_lab(new_one_on_one_lab(ally))
 
 func _replace_active_hunt_lab(trial: Control) -> void:
 	if trial == null: return
@@ -2265,24 +2253,19 @@ func exit_parry_lab() -> void:
 	if is_instance_valid(world): world.player.presentation_paused = not application_active
 
 func add_parry_lab_entry(at: Vector2) -> void:
-	var duel := button(stage,"",start_one_on_one_lab,false,"","")
-	duel.name = "DuelTestEntry"
-	picture(duel,preload("res://assets/ui/s40000/hunt-bow-stone-v001.png"),Rect2(8,8,32,32))
-	var lab := button(stage,"",start_motion_lab,false,"","")
+	var lab := button(stage, "", start_motion_lab, false, "", "")
 	lab.name = "MotionLabEntry"
-	picture(lab,preload("res://assets/ui/d0031/lab-flask.png"),Rect2(8,8,32,32))
-	debug_shortcut.position.y += 57
-	for entry in [[lab, at, preload("res://assets/ui/d0060/round-silver.svg")], [duel, at+Vector2(0,57), preload("res://assets/ui/d0060/round-gold.svg")]]:
-		var control: DemoButton = entry[0]
-		control.custom_minimum_size = Vector2.ZERO
-		control.position = entry[1]
-		control.size = Vector2(48,48)
-		control.scale = Vector2.ONE
-		control.z_index = 36
-		var box := StyleBoxTexture.new()
-		box.texture = entry[2]
-		for state in ["normal","hover","pressed","focus"]:
-			control.add_theme_stylebox_override(state,box)
+	lab.set_meta("semantic_text", "모션 실험실")
+	picture(lab, preload("res://assets/ui/d0031/lab-flask.png"), Rect2(8, 8, 32, 32))
+	lab.custom_minimum_size = Vector2.ZERO
+	lab.position = at
+	lab.size = Vector2(48, 48)
+	lab.scale = Vector2.ONE
+	lab.z_index = 36
+	var box := StyleBoxTexture.new()
+	box.texture = preload("res://assets/ui/d0060/round-silver.svg")
+	for state in ["normal", "hover", "pressed", "focus"]:
+		lab.add_theme_stylebox_override(state, box)
 
 func set_quest_preview_enabled(enabled: bool) -> void:
 	var previous := quest_preview_enabled

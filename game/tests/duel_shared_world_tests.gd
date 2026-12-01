@@ -16,7 +16,7 @@ func snapshot()->Dictionary:
  var w=lab.shared_world
  return {"time":lab.rules.elapsed,"sp":lab.rules.sp,"hp":lab.rules.hp.duplicate(),"age":lab.age.duplicate(),"bodies":[w.bodies[0].position,w.bodies[1].position],"knockback":w.knockback.duplicate(),"contact_count":w.contacts.size(),"fx":lab.fx.duplicate(true),"timer":lab.timer.text}
 func run():
- lab=load("res://scenes/hunt_duel_lab.tscn").instantiate();root.add_child(lab);lab.set_process(false);await process_frame
+ lab=load("res://tests/fixtures/hunt_duel_lab.tscn").instantiate();root.add_child(lab);lab.set_process(false);await process_frame
  var w=lab.shared_world
  check(lab.a.preview.skeleton.get_world_3d()==lab.b.preview.skeleton.get_world_3d(),"both native rigs share the same World3D")
  check(lab.a.preview.pivot.get_parent()==w.bodies[0] and lab.b.preview.pivot.get_parent()==w.bodies[1],"rendered rigs belong to their physical bodies")

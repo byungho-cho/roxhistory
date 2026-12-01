@@ -1,6 +1,6 @@
 extends SceneTree
 
-const LAB := preload("res://scenes/hunt_duel_lab.tscn")
+const LAB := preload("res://tests/fixtures/hunt_duel_lab.tscn")
 const Knife := preload("res://scripts/duel_saebom_stone_knife.gd")
 var checks := 0
 var failures := 0

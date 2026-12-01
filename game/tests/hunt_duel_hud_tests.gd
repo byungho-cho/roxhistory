@@ -24,7 +24,7 @@ func shot(name:String):
  await process_frame;await RenderingServer.frame_post_draw
  root.get_texture().get_image().save_png(out+name+".png")
 func run():
- lab=load("res://scenes/hunt_duel_lab.tscn").instantiate();root.add_child(lab);lab.set_process(false);await process_frame
+ lab=load("res://tests/fixtures/hunt_duel_lab.tscn").instantiate();root.add_child(lab);lab.set_process(false);await process_frame
  var hud=lab.skill_hud
  check(lab.a.key=="hangyeol" and lab.b.key=="forest","default matchup")
  check(not hud.badge.visible and not hud.chain_button.visible,"1SP hides both")

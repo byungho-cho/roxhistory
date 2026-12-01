@@ -1,5 +1,5 @@
 extends SceneTree
-const L=preload("res://scenes/hunt_duel_lab.tscn")
+const L=preload("res://tests/fixtures/hunt_duel_lab.tscn")
 var failed:=0
 var checks:=0
 func _initialize()->void:call_deferred("run")
