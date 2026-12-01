@@ -291,6 +291,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 	bars_paint.draw.connect(_paint_bars)
 	damage_numbers.z_index = 604
 	add_child(damage_numbers)
+	if not story_encounter.is_empty(): damage_numbers.protected_top = 104.0
 	if local_melee_polish:
 		cast_notice_style=CastHud.new(CastArt.new())
 		cast_notice_paint=Node2D.new()
@@ -1439,7 +1440,9 @@ func _step(dt:float)->void:
 			continue
 		var ordinary_enemy:=i>=3 and saebom_distance_drill.is_empty()
 		var taunt_walk:=i>=3 and target==1 and _story_uram_tank() and float(u.get("uram_taunted_until",0.))>elapsed
-		var formation_aggro:=ordinary_enemy and not taunt_walk and target==1 and _within_uram_aggro(i)
+		var first_boar_charge := i == 3 and int(story_encounter.get("number", 0)) == 5 and _story_teaching_first_charge()
+		# A charge can launch from regular reach without first filling a melee formation slot.
+		var formation_aggro:=ordinary_enemy and not first_boar_charge and not taunt_walk and target==1 and _within_uram_aggro(i)
 		var arrival_pending:bool=not _enemy_slot_ready(i,target) if formation_aggro else ours.distance_to(theirs)>_gap(i)+2.0
 		# A preferred lane is a movement goal, not an attack prerequisite.
 		# A deer stopped by another body may already be in valid melee reach.
@@ -1761,9 +1764,10 @@ func _subtract_hp_and_show(j:int,amount:int)->void:
 		target.story_death_at = elapsed
 		target.story_death_point = target.feet
 		story_contact_audio.emit("enemy_death",4)
-	var anchor := aim.bone_point(target.actor,"head")
-	anchor.y = minf(anchor.y,float(target.feet.y)-76.0)
-	anchor.x = float(target.feet.x)
+	var anchor := _squad_hp_anchor(target) if not story_encounter.is_empty() else aim.bone_point(target.actor,"head")
+	if story_encounter.is_empty():
+		anchor.y = minf(anchor.y,float(target.feet.y)-76.0)
+		anchor.x = float(target.feet.x)
 	damage_numbers.show_loss(j,hp_before,int(target.hp),anchor-Vector2(0,9),j<3)
 
 const OrdinaryHitAccent = preload("res://scripts/hunt_ordinary_hit_accent.gd")
@@ -2317,14 +2321,19 @@ func _paint_cast_notices()->void:
 		point.y=minf(point.y,float(u.feet.y)-76.0)
 		cast_notice_style.draw_cast_notice(cast_notice_paint,point,null,notice.icon,notice.linked,_effect_clock()-float(notice.at))
 
+func _squad_hp_anchor(u: Dictionary) -> Vector2:
+	var view: HybridCharacter = u.actor.preview
+	if u.id in ["juvenile", "adult"] and is_instance_valid(view.skeleton):
+		var point := _project_actor_point(view, BoarChargeView.head_anchor(view.skeleton, view.camera, u.id == "adult", true))
+		if point.is_finite(): return point - Vector2(0, 67)
+	var head := aim.bone_point(u.actor, "head")
+	return head - Vector2(0, 47) if head.is_finite() else (u.feet as Vector2) - Vector2(0, 76)
+
 func _paint_bars()->void:
 	for i in units.size():
 		var u := units[i]
 		if u.hp<=0:continue
-		var lift:=76.0 if story_encounter.is_empty() else 76.0*Hunt.BATTLEFIELD_MODEL_MULTIPLIER
-		if not story_encounter.is_empty():
-			lift *= Hunt.ally_display_correction(u.actor.preview.display)
-		var at:Vector2=u.feet-Vector2(23,lift)
+		var at:Vector2=u.feet-Vector2(23,76) if story_encounter.is_empty() else _squad_hp_anchor(u) - Vector2(23,0)
 		var back:=Rect2(at,Vector2(46,5))
 		bars_paint.draw_rect(back,Color("211f23"))
 		var color := Color("68c8ff") if (u.id != "forest" if story_encounter.is_empty() else i < 3) else Color("ff8176")
