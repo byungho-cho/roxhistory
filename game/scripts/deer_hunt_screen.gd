@@ -135,6 +135,9 @@ const APPROVED_DEER := preload("res://assets/ui/hunting-combat/png/common/deer-a
 const COMBAT_PREVIEW := preload("res://scripts/hunt_combat_preview.gd") # Legacy parry lab import.
 const Frontline := preload("res://scripts/hunt_production_frontline_rig.gd")
 const BATTLEFIELD_MODEL_MULTIPLIER := 1.5
+# Prep badges are taller than compact combat HP bars. Keep the badge clear of antlers.
+const PREP_ALLY_LEVEL_NUDGE := 3.0
+const PREP_PREY_LEVEL_CLEARANCE := 49.0
 const FRONTLINE_VISUAL_SCALE := 1.20
 const IMPACT_ART := "res://assets/ui/hunt-impact/"
 const BASIC_HIT := preload(IMPACT_ART+"basic-contact.svg")
@@ -722,7 +725,7 @@ func _sync_chapter_preparation_foes() -> void:
 		actor.sample_native_phase("idle", fposmod(pose_clock * PREP_PREY_IDLE_RATE + .29 * i, maxf(.01, actor.native.length(NativeBoar.Prey.clips(actor.native_species).idle))))
 		actor.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		ActorSize.apply(actor, actor.native_species, _resting_battlefield_zoom())
-		tag.position = actor.position + Vector2(0, -actor.world_height * actor.scale.y * ally_display_correction(actor.display) - 15)
+		tag.position = actor.position + Vector2(0, -actor.world_height * actor.scale.y * ally_display_correction(actor.display) - PREP_PREY_LEVEL_CLEARANCE)
 
 
 func build_arrival() -> void:
@@ -4373,13 +4376,13 @@ func update_actors(delta: float) -> void:
 		points.append(transform*(anchor+Vector2(0,-rise*ally_display_correction(hunters[i].display))))
 	var head_prey := prey_start if independent_prey and not running else first_hunt_prey_ground if independent_prey else prey_visual_anchor
 	points.append(transform*(head_prey+Vector2(0,-deer.world_height*deer.scale.y*ally_display_correction(deer.display)-15)))
-	NativeHud.sync_heads(head_headers,points,transform*Rect2(8,70,944,350),NativeHud.HP_FADE_SECONDS if arrival_finished and (transition_elapsed>=0.0 or running) else -INF)
+	NativeHud.sync_heads(head_headers,points,transform*Rect2(8,70,944,350),NativeHud.HP_FADE_SECONDS if arrival_finished and (transition_elapsed>=0.0 or running) else -INF,[],17.0 if forest_duel and running else 0.0)
 	if first_hunt_end_age >= 0.0:
 		prey_hud.hide()
 	for i in prep_tags.size():
 		var tag:=prep_tags[i]
 		var actor=hunters[i] if i<3 else deer
-		tag.position=actor.position+Vector2(0,-63*BATTLEFIELD_MODEL_MULTIPLIER*ally_display_correction(actor.display) if i<3 else -deer.world_height*deer.scale.y-15)
+		tag.position=actor.position+Vector2(0,-63*BATTLEFIELD_MODEL_MULTIPLIER*ally_display_correction(actor.display)+PREP_ALLY_LEVEL_NUDGE if i<3 else -deer.world_height*deer.scale.y*ally_display_correction(deer.display)-PREP_PREY_LEVEL_CLEARANCE)
 		tag.visible=arrival_finished and transition_elapsed<0.0 and not running and (i==3 or i in prep_ally_indices)
 	if chapter_one_solo:
 		for i in [1,2]:head_headers[i].panel.hide()

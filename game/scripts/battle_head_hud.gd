@@ -25,7 +25,7 @@ static func layout(headers:Array,points:Array,bounds:Rect2)->void:
 
 const COMPACT_SIZE:=Vector2(58,4)
 const COMPACT_OUTER:=COMPACT_SIZE+Vector2(2,2)
-const COMPACT_CLEARANCE:=26.0
+const COMPACT_CLEARANCE:=13.0
 
 static func duel_team_color(ally:bool)->Color:
 	return Color("46b6ff") if ally else Color("ff454e")
@@ -50,11 +50,11 @@ static func create_compact(parent:Node,ally:bool)->Dictionary:
 	entry.bar.modulate.a=.90
 	return entry
 
-static func layout_compact(headers:Array,points:Array,bounds:Rect2)->void:
+static func layout_compact(headers:Array,points:Array,bounds:Rect2,first_ally_drop:=0.0)->void:
 	var occupied:Array[Rect2]=[]
 	for i in headers.size():
-		var clearance:=COMPACT_CLEARANCE if i==0 else 13.0
-		var base:Vector2=(points[i]-Vector2(COMPACT_OUTER.x*.5,COMPACT_OUTER.y+clearance)).clamp(bounds.position,bounds.end-COMPACT_OUTER)
+		var base:Vector2=(points[i]-Vector2(COMPACT_OUTER.x*.5,COMPACT_OUTER.y+COMPACT_CLEARANCE)).clamp(bounds.position,bounds.end-COMPACT_OUTER)
+		if i==0:base.y=minf(base.y+first_ally_drop,bounds.end.y-COMPACT_OUTER.y)
 		var chosen:=Rect2(base,COMPACT_OUTER)
 		for offset in [Vector2.ZERO,Vector2(0,-9),Vector2(-64,0),Vector2(64,0)]:
 			chosen=Rect2((base+offset).clamp(bounds.position,bounds.end-COMPACT_OUTER),COMPACT_OUTER)

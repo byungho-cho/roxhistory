@@ -52,9 +52,9 @@ static func create_head(parent: Node, ally: bool) -> Dictionary:
 	entry.panel.hide()
 	return entry
 
-static func sync_heads(headers: Array, points: Array, bounds: Rect2, since_first_hit: float, ko_ages: Array = []) -> void:
+static func sync_heads(headers: Array, points: Array, bounds: Rect2, since_first_hit: float, ko_ages: Array = [], first_ally_drop := 0.0) -> void:
 	if headers.size()!=points.size():return
-	HeadHud.layout_compact(headers,points,bounds)
+	HeadHud.layout_compact(headers,points,bounds,first_ally_drop)
 	var reveal:=smoothstep(0.,HP_FADE_SECONDS,since_first_hit) if is_finite(since_first_hit) else 0.
 	for i in headers.size():
 		var panel:Control=headers[i].panel
