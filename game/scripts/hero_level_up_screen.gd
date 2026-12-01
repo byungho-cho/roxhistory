@@ -171,6 +171,7 @@ var transition_tap_origin := Vector2.ZERO
 var transition_tap_dragged := false
 var transition_tap_pending := false
 var touch_voice := AudioStreamPlayer.new()
+var auto_voice_pending := false
 var valley_waiting_for_hero := false
 var roster_frame: NinePatchRect
 var roster_scroll: ScrollContainer
@@ -370,16 +371,21 @@ func make_hero_motion() -> void:
 	hero_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_frame.hide()
 	active_foreground.add_child(hero_frame)
-	play_hero_motion(false)
+	play_hero_motion(true, true)
 
 func activate_hero_motion() -> void:
 	if not is_instance_valid(hero_video): return
+	play_hero_voice()
+	play_hero_motion(true)
+
+
+func play_hero_voice() -> void:
 	touch_voice.stop()
 	touch_voice.stream = TOUCH_VOICES[selected]
 	touch_voice.play()
-	play_hero_motion(true)
 
-func play_hero_motion(action: bool) -> void:
+func play_hero_motion(action: bool, automatic := false) -> void:
+	auto_voice_pending = automatic
 	var player := hero_video
 	var clips: Array = LEVEL_UP_CLIPS[selected]
 	var stream: VideoStream = clips[0]
@@ -396,7 +402,7 @@ func play_hero_motion(action: bool) -> void:
 	player.loop = not action
 	player.hide()
 	player.play()
-	player.paused = not hero_motion_can_play()
+	player.paused = not hero_video_can_play()
 	show_hero_when_ready(player, motion_generation)
 
 func show_hero_when_ready(player: VideoStreamPlayer, generation: int) -> void:
@@ -406,6 +412,9 @@ func show_hero_when_ready(player: VideoStreamPlayer, generation: int) -> void:
 			player.show()
 			hero_frame.hide()
 			hero_frame.texture = null
+			if auto_voice_pending:
+				auto_voice_pending = false
+				play_hero_voice()
 			return
 		await get_tree().process_frame
 
@@ -427,6 +436,7 @@ func _resume_hero_idle(player: VideoStreamPlayer, generation: int) -> void:
 		play_hero_motion(false)
 
 func stop_hero_motion() -> void:
+	auto_voice_pending = false
 	touch_voice.stop()
 	motion_generation += 1
 	if is_instance_valid(hero_video):
@@ -795,6 +805,7 @@ func set_valley_mist_phase(value: float) -> void:
 
 func choose_valley(index: int, direction: int) -> void:
 	if valley_anim and valley_anim.is_running(): return
+	auto_voice_pending = false
 	touch_voice.stop()
 	clear_transition_tap()
 	valley_waiting_for_hero = true
@@ -1111,10 +1122,14 @@ func reset_swipe() -> void:
 func hero_motion_can_play() -> bool:
 	return app.application_active and is_visible_in_tree() and not app.modal
 
+func hero_video_can_play() -> bool:
+	return hero_motion_can_play() and (not auto_voice_pending or active_foreground.modulate.a > .03)
+
+
 func _process(delta: float) -> void:
 	var can_play := hero_motion_can_play()
 	if is_instance_valid(hero_video):
-		hero_video.paused = not can_play
+		hero_video.paused = not hero_video_can_play()
 	if held == NONE: return
 	if not can_play:
 		stop_hold()

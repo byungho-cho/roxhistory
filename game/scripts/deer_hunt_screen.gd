@@ -2139,6 +2139,9 @@ func finish_battle_transition() -> void:
 				first_hunt_crescents = HanCrescents.new()
 				battlefield.add_child(first_hunt_crescents)
 				first_hunt_crescents.configure(_project_first_hunt_han, _resting_battlefield_zoom(), 8, first_hunt_blade.z_index, true)
+				first_hunt_deer_pearl = DeerPearlArt.new()
+				first_hunt_deer_pearl.z_index = 16
+				battlefield.add_child(first_hunt_deer_pearl)
 				first_hunt_hit_strokes = HanHitStrokes.new()
 				first_hunt_hit_strokes.z_index = 18
 				battlefield.add_child(first_hunt_hit_strokes)
@@ -2774,6 +2777,8 @@ func _tick_first_hunt_deer(elapsed:float) -> void:
 		first_hunt_deer_hit_pending=false
 		var hp := rules.party_hp[0]
 		rules.resolve_independent_prey_basic(0)
+		if rules.party_hp[0] < hp and is_instance_valid(first_hunt_deer_pearl):
+			first_hunt_deer_pearl.contact(_first_hunt_deer_bite_target(), false)
 		if rules.party_hp[0] < hp and rules.party_hp[0] > 0:
 			first_hunt_han_hit_at = manual_combat_clock
 			if is_instance_valid(first_hunt_hit_strokes):
@@ -2797,6 +2802,8 @@ func _tick_first_hunt_deer(elapsed:float) -> void:
 		first_hunt_deer_ready=manual_combat_clock+ManualHunt.recurring_attack_period(float(adult_markers.get("basic",0.)))
 		first_hunt_deer_age=0.
 		first_hunt_deer_hit_pending=true
+		if is_instance_valid(first_hunt_deer_pearl):
+			first_hunt_deer_pearl.reset()
 
 
 func _queue_first_hunt_han() -> void:
@@ -4402,6 +4409,17 @@ func update_actors(delta: float) -> void:
 				_plant_first_hunt_basic_root(deer.rig, deer.native.root_index)
 		elif forest_duel:
 			_present_first_hunt_flower_deer(deer, charge, charge_clock)
+			if is_instance_valid(first_hunt_deer_pearl):
+				first_hunt_deer_pearl.advance_tail(delta)
+				if charge and first_hunt_deer_hit_pending:
+					var rig: Skeleton3D = deer.rig
+					var head := rig.find_bone("head")
+					var joint := rig.get_bone_global_pose(head)
+					var rotation := joint.basis * rig.get_bone_global_rest(head).basis.inverse()
+					var tip := rig.to_global(joint.origin + rotation * Vector3(.07, .32, -.085))
+					var raw := _project_first_hunt_actor(deer, tip)
+					var emitter := Vector2(deer.position) + (raw - Vector2(deer.position)) * ally_display_correction(deer.display)
+					first_hunt_deer_pearl.sample_bite(charge_clock, IMPACT_SECONDS, emitter, _first_hunt_deer_bite_target(), false)
 		elif independent_prey:
 			if charge:_pose_planted_first_hunt_deer_basic(deer,charge_clock)
 			else:
@@ -4544,10 +4562,18 @@ func _present_first_hunt_flower_deer(actor: NativeBoar, striking: bool, strike_a
 		ApprovedDeerPose.forest_headbutt(actor.rig, phase)
 		var weight := smoothstep(0.0, .10, strike_age) * (1.0 - smoothstep(.38, RULES.POSE_SECONDS, strike_age))
 		_blend_local_bones(actor.rig, guard, weight)
+		DeerMotionRetouch.flower_basic(actor.rig, strike_age, IMPACT_SECONDS)
 	actor.pivot.position.y = height
 	_plant_first_hunt_basic_root(actor.rig, actor.native.root_index)
 	if first_hunt_crescents != null and first_hunt_crescents.basic_burst_at >= 0.0 and rules.deer_hp > 0 and running:
 		HanBasicPose.receive(actor.rig, actor.camera, manual_combat_clock - first_hunt_crescents.basic_burst_at)
+
+func _first_hunt_deer_bite_target() -> Vector2:
+	if battle_han_view != null:
+		var shoulder := battle_han_view.rig.find_bone("RightShoulder")
+		return _project_first_hunt_han(battle_han_view.bone_world(shoulder).origin)
+	return hunters[0].position - Vector2(0, 25)
+
 
 func _pose_planted_first_hunt_deer_basic(actor:NativeBoar,age:float) -> void:
 	if adult_markers.is_empty() or not is_instance_valid(actor.native):return
@@ -4566,6 +4592,9 @@ func _pose_planted_first_hunt_deer_basic(actor:NativeBoar,age:float) -> void:
 
 
 const ApprovedDeerPose := preload("res://scripts/hunt_deer_approved_pose.gd")
+const DeerMotionRetouch := preload("res://scripts/res067/motion.gd")
+const DeerPearlArt := preload("res://scripts/res067/pearl_fx.gd")
+var first_hunt_deer_pearl: DeerPearlArt
 
 func _pose_first_hunt_deer(actor:NativeBoar, charging:bool, charge_clock:float)->void:
 	if adult_markers.is_empty():return

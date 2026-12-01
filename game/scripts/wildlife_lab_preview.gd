@@ -4,7 +4,9 @@ const REFERENCE := preload("res://scripts/res011_lab_preview.gd")
 const Profile:=preload("res://scripts/model_motion_profile.gd")
 const DeerPose := preload("res://scripts/hunt_deer_approved_pose.gd")
 var profile_key:=""
+const DeerMotion := preload("res://scripts/res067/motion.gd")
 var retouch_forest_motions := false
+var retouch_deer_gaits := false
 var animation:AnimationPlayer
 var skeleton:Skeleton3D
 var root_index:=-1
@@ -48,6 +50,8 @@ func presentation_length(key:String)->float:
 	return length(key)+(Profile.DEATH_HOLD+Profile.DEATH_FADE if key=="req046_common_death" else 0.0)
 
 func action_length(action: String) -> float:
+	if retouch_deer_gaits and action in ["walk", "run"]:
+		return DeerMotion.RUN_SECONDS if action == "run" else DeerMotion.WALK_SECONDS
 	if action == "skill":
 		return length("req046_skill_anticipation") + length("req046_skill_execute")
 	return presentation_length(Profile.animal_clip(profile_key, action))
@@ -61,6 +65,19 @@ func sample_action(action: String, at: float, route: bool, restart := false) -> 
 			at -= preparation
 	if restart or clip != next:
 		start(next)
+	if retouch_deer_gaits and action in ["walk", "run"]:
+		var period := action_length(action)
+		DeerMotion.gait(skeleton, profile_key, action, at)
+		var path := Vector3(cycle_stride.x, 0.0, cycle_stride.z)
+		if profile_key == "forest":
+			if action == "walk":
+				path = Vector3.BACK * DeerPose.FOREST_WALK_STRIDE
+			else:
+				path *= DeerMotion.FLOWER_RUN_STRIDE_GAIN
+		# The motion is sampled in place. Apply the native travel only here.
+		pivot.position = skeleton.global_basis * path * clampf(at / period, 0.0, 2.0) if route else Vector3.ZERO
+		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return
 	if retouch_forest_motions:
 		if action in ["walk", "backstep"]:
 			_sample_forest_walk(at, route, action == "backstep")

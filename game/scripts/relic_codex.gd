@@ -55,30 +55,66 @@ var surface_shader := Shader.new()
 
 var opening_backdrop: Texture2D
 var animating := false
-var turn_swapped := false
-var turn_sheet: ColorRect
-var turn_shader := Shader.new()
+enum PageStyle { TURN, FADE }
+@export var page_style := PageStyle.TURN
+const PAGE_SECONDS := 0.68
+var museum_prompt: Control
+
+class TurningLeaf extends Node2D:
+	const SPINE := 833.
+	const WIDTH := 608.
+	const TOP := 98.
+	const HEIGHT := 724.
+	const STRIPS := 42
+	var before: Texture2D
+	var after: Texture2D
+	var progress := 0.
+	var backwards := false
+
+	func _draw() -> void:
+		# Keep the destination side covered until the turning leaf lands.
+		var direction := -1. if backwards else 1.
+		var resting := Rect2(SPINE if backwards else SPINE-WIDTH,TOP,WIDTH,HEIGHT)
+		draw_texture_rect_region(before,resting,resting)
+		var theta := PI*progress
+		var lift := sin(theta)
+		var x := SPINE
+		var depth := 0.
+		var top := Vector2(x,TOP)
+		var bottom := Vector2(x,TOP+HEIGHT)
+		var sheet_size := before.get_size()
+		var reach := WIDTH*cos(theta)
+		var shade_width := 92.*lift
+		for band in 12:
+			var strength := 1.-float(band)/12.
+			var distance_from_spine := maxf(0.,reach)+shade_width*float(band)/12.
+			var start := SPINE-distance_from_spine-shade_width/12. if backwards else SPINE+distance_from_spine
+			draw_rect(Rect2(start,TOP,shade_width/12.,HEIGHT),Color(.22,.13,.07,.20*lift*strength))
+		for i in STRIPS:
+			var u0 := float(i)/STRIPS
+			var u1 := float(i+1)/STRIPS
+			var bend := theta + .48*lift*(1.-u0-u1)
+			x += direction*(WIDTH/STRIPS)*cos(bend)
+			depth += (WIDTH/STRIPS)*sin(bend)
+			var far_top := Vector2(x,TOP-.13*depth)
+			var far_bottom := Vector2(x,TOP+HEIGHT+.043*depth)
+			var front := cos(bend)>=0.
+			var side := direction if front else -direction
+			var x0 := SPINE+side*WIDTH*u0
+			var x1 := SPINE+side*WIDTH*u1
+			var uv := PackedVector2Array([Vector2(x0,TOP)/sheet_size,Vector2(x1,TOP)/sheet_size,Vector2(x1,TOP+HEIGHT)/sheet_size,Vector2(x0,TOP+HEIGHT)/sheet_size])
+			var light := 1.-(.18 if front else .24)*sin(bend)
+			var tint := Color(light,light,light)
+			draw_polygon(PackedVector2Array([top,far_top,far_bottom,bottom]),PackedColorArray([tint]),uv,before if front else after)
+			top = far_top
+			bottom = far_bottom
+		if lift>.02:
+			draw_line(top,bottom,Color(.48,.33,.20,.65*lift),1.8,true)
+
+const VIDEO_THUMB := Rect2(904,235,484,270)
+const VIDEO_FRAME := Rect2(212,125,1248,702)
 const COVER := "codex-cover.png"
 const PARCHMENT := "book-and-village-empty.png"
-const TURN_SHADER := """
-shader_type canvas_item;
-uniform float amount = 0.0;
-uniform bool reverse = false;
-void fragment() {
-	vec2 p = UV;
-	if (reverse) { p.x = 1.0 - p.x; }
-	float x = 1.20 - amount * 1.48 + pow(abs(p.y - .5), 2.0) * .16;
-	float d = p.x - x;
-	float env = sin(amount * 3.14159);
-	float shadow = .28 * env * exp(-abs(d + .035) * 42.0);
-	float ripple = .018 * sin(p.y * 70.0 + p.x * 80.0);
-	float ribbon = smoothstep(-.012, .003, d) * (1.0 - smoothstep(.155, .205, d));
-	vec3 paper = mix(vec3(.67,.46,.24),vec3(1.,.91,.72),sin(clamp(d/.205,0.,1.)*2.75));
-	paper += ripple;
-	float opacity = ribbon * min(1.,env*3.0);
-	COLOR = vec4(mix(vec3(.22,.14,.07),paper,opacity),max(opacity,shadow));
-}
-"""
 const CINEMA_SHADER := """
 shader_type canvas_item;
 void fragment() {
@@ -88,7 +124,7 @@ void fragment() {
 		c += texture(TEXTURE,clamp(UV + vec2(cos(a),sin(a)) * .035,vec2(0.0),vec2(1.0))) * .10;
 	}
 	float edge = smoothstep(.12,.8,distance(UV,vec2(.5)));
-	COLOR = vec4(c.rgb * mix(.36,.16,edge),1.0);
+	COLOR = vec4(c.rgb * mix(.36,.16,edge),COLOR.a);
 }
 """
 
@@ -117,11 +153,11 @@ func _start_opening() -> void:
 		scene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		scene.modulate = Color(.56,.55,.49)
 	opening_backdrop = null
-	var spread := load(ART+PARCHMENT) as Texture2D
+	var opening_paper := load(ART+PARCHMENT) as Texture2D
 	var cover_tex := load(ART+COVER) as Texture2D
-	var tex_scale := spread.get_size() / DESIGN
-	var left := _cropped(stage,spread,Rect2(Vector2(155,79)*tex_scale,Vector2(678,791)*tex_scale),Rect2())
-	var right := _cropped(stage,spread,Rect2(Vector2(833,79)*tex_scale,Vector2(650,791)*tex_scale),Rect2())
+	var tex_scale := opening_paper.get_size() / DESIGN
+	var left := _cropped(stage,opening_paper,Rect2(Vector2(155,79)*tex_scale,Vector2(678,791)*tex_scale),Rect2())
+	var right := _cropped(stage,opening_paper,Rect2(Vector2(833,79)*tex_scale,Vector2(650,791)*tex_scale),Rect2())
 	var cover := _cropped(stage,cover_tex,Rect2(103,167,819,1218),Rect2())
 	left.hide()
 	right.hide()
@@ -156,40 +192,72 @@ func _start_opening() -> void:
 	stage.queue_free()
 	animating = false
 
-func _new_turn_sheet(reverse: bool) -> ColorRect:
-	var sheet := _line(canvas,Rect2(251,98,1140,702),Color.WHITE)
-	sheet.name = "CodexTurningPage"
-	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
-	var mat := ShaderMaterial.new()
-	mat.shader = turn_shader
-	mat.set_shader_parameter("reverse",reverse)
-	sheet.material = mat
-	return sheet
+func _page_buffer(sheet: Control, stage: Control) -> SubViewport:
+	var buffer := SubViewport.new()
+	buffer.size = Vector2i(DESIGN)
+	buffer.disable_3d = true
+	buffer.gui_disable_input = true
+	buffer.render_target_update_mode = SubViewport.UPDATE_ONCE
+	stage.add_child(buffer)
+	buffer.add_child(sheet)
+	sheet.position = Vector2.ZERO
+	sheet.scale = Vector2.ONE
+	return buffer
 
-func _flip_to(next_records: bool, next_selected: int, reverse := false) -> void:
-	if animating or (records == next_records and selected == next_selected): return
+func _show_entry(next_records: bool, next_selected: int, backwards := false) -> void:
+	if animating or is_instance_valid(player) or (records == next_records and selected == next_selected): return
+	var detail_change := selected >= 0 or next_selected >= 0
+	records = next_records
+	selected = next_selected
+	if app.reduced_ui_motion():
+		_render()
+		return
 	animating = true
-	turn_swapped = false
-	turn_sheet = _new_turn_sheet(reverse)
-	var tween := create_tween()
-	tween.tween_method(func(t: float):
-		if t >= .5 and not turn_swapped:
-			turn_swapped = true
-			records = next_records
-			selected = next_selected
-			_render()
-			turn_sheet = _new_turn_sheet(reverse)
-		(turn_sheet.material as ShaderMaterial).set_shader_parameter("amount",t)
-	,0.0,1.0,.44).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await tween.finished
-	turn_sheet.queue_free()
-	turn_sheet = null
+	var old_page := canvas
+	remove_child(old_page)
+	_render()
+	var next_page := Control.new()
+	next_page.size = DESIGN
+	for item in canvas.get_children():
+		item.reparent(next_page,false)
+	var stage := Control.new()
+	stage.size = DESIGN
+	stage.mouse_filter = Control.MOUSE_FILTER_STOP
+	canvas.add_child(stage)
+	var old_view := _page_buffer(old_page,stage)
+	var new_view := _page_buffer(next_page,stage)
+	_cropped(stage,new_view.get_texture(),Rect2(Vector2.ZERO,DESIGN),Rect2(Vector2.ZERO,DESIGN))
+	var motion := create_tween()
+	if page_style == PageStyle.TURN:
+		var leaf := TurningLeaf.new()
+		leaf.backwards = backwards
+		leaf.before = old_view.get_texture()
+		leaf.after = new_view.get_texture()
+		stage.add_child(leaf)
+		motion.tween_method(func(t: float):
+			leaf.progress = t
+			leaf.queue_redraw()
+		,0.,1.,PAGE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	else:
+		# Dissolve through the same bare paper so the two texts never stack.
+		var region := Rect2(219,100,1205,709) if detail_change else Rect2(885,220,521,589)
+		var parchment := load(ART+PARCHMENT) as Texture2D
+		var ratio := parchment.get_size()/DESIGN
+		var paper := _cropped(stage,parchment,Rect2(region.position*ratio,region.size*ratio),region)
+		var outgoing := _cropped(stage,old_view.get_texture(),region,region)
+		motion.tween_property(outgoing,"modulate:a",0.,PAGE_SECONDS*.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		motion.tween_property(paper,"modulate:a",0.,PAGE_SECONDS*.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await motion.finished
+	for item in next_page.get_children():
+		item.reparent(canvas,false)
+	stage.hide()
+	stage.queue_free()
 	animating = false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	surface_shader.code = SURFACE_SHADER
-	turn_shader.code = TURN_SHADER
+
 	var weight := TextServerManager.get_primary_interface().name_to_tag("wght")
 	regular.base_font = FigmaArt.NOTO
 	regular.variation_opentype = {weight: 500.0}
@@ -288,7 +356,7 @@ func _tab(id: String, title: String, at: Rect2, show_records: bool) -> void:
 	_image(button,asset,Rect2(Vector2.ZERO,at.size),TextureRect.STRETCH_SCALE)
 
 func _show_records(value: bool) -> void:
-	_flip_to(value,-1,value)
+	_show_entry(value,-1,value)
 
 func _relic_available(index: int) -> bool:
 	# The first two are existing readable codex entries, not inventory rewards.
@@ -340,7 +408,7 @@ func _mark_read(id: String) -> void:
 func _select_relic(index: int) -> void:
 	if animating or not _relic_available(index): return
 	if index == 0: _mark_read(FEATURED_RELIC_ID)
-	_flip_to(false,index)
+	_show_entry(false,index)
 
 func _detail() -> void:
 	var row: Array = RELICS[selected]
@@ -376,6 +444,17 @@ func _detail() -> void:
 		_glyph(link,"icon-chevron-right.svg",Rect2(473,16,20,20))
 
 func _open_museum() -> void:
+	if animating or app.modal: return
+	app.show_modal("외부 사이트를 열까요?", "국립중앙박물관 소장품 페이지를 브라우저에서 엽니다.\nwww.museum.go.kr", [
+		{"text":"취소","action":app.close_modal},
+		{"text":"사이트 열기","action":_confirm_museum,"primary":true},
+	],false,true,false,Vector2(560,270))
+	museum_prompt = app.overlay
+	museum_prompt.name = "RelicMuseumConfirmation"
+
+func _confirm_museum() -> void:
+	if not app.modal or not is_instance_valid(museum_prompt) or app.overlay != museum_prompt: return
+	app.close_modal()
 	if OS.shell_open(MUSEUM) != OK:
 		app.toast("박물관 페이지를 열지 못했어요.")
 
@@ -396,26 +475,73 @@ func _records() -> void:
 	_paper("관련 유물  ›",Rect2(0,0,192,48),21,Color("29394d"),RIGHT,related)
 
 func _play_record() -> void:
-	if animating: return
+	if animating or is_instance_valid(player): return
 	var stream := load(HuntChapterOneCatalog.INTRO_VIDEO_PATH) as VideoStream
 	if stream == null:
 		app.toast("인트로를 불러오지 못했어요.")
 		return
-	app.clear_children(canvas)
-	var cinematic := _image(canvas,"chapter-01-intro-poster-crop.png",Rect2(Vector2.ZERO,DESIGN),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	animating = true
+	if not app.reduced_ui_motion():
+		await _focus_record(true)
+	_enter_player(stream)
+	animating = false
+
+func _focus_record(entering: bool) -> void:
+	var book := Control.new()
+	book.size = DESIGN
+	book.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var contents := canvas.get_children()
+	canvas.add_child(book)
+	for item in contents:
+		item.reparent(book,false)
+	var backdrop := _cinema_backdrop(canvas)
+	var poster := _image(canvas,"chapter-01-intro-poster-crop.png",VIDEO_THUMB,TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	var block := _line(canvas,Rect2(Vector2.ZERO,DESIGN),Color.TRANSPARENT)
+	block.mouse_filter = Control.MOUSE_FILTER_STOP
+	var magnification := VIDEO_FRAME.size / VIDEO_THUMB.size
+	var frame_view := func(t: float):
+		var factor := Vector2.ONE.lerp(magnification,t)
+		var corner := VIDEO_THUMB.position.lerp(VIDEO_FRAME.position,t)
+		book.scale = factor
+		book.position = corner - VIDEO_THUMB.position*factor
+		poster.position = corner
+		poster.size = VIDEO_THUMB.size*factor
+		poster.modulate.a = smoothstep(0.,.26,t)
+		backdrop.modulate.a = smoothstep(.28,.98,t)
+	var start := 0. if entering else 1.
+	var finish := 1. - start
+	frame_view.call(start)
+	var zoom := create_tween()
+	zoom.tween_method(frame_view,start,finish,.52 if entering else .37).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await zoom.finished
+	if not entering:
+		for item in contents:
+			item.reparent(canvas,false)
+		book.queue_free()
+		backdrop.queue_free()
+		poster.queue_free()
+		block.queue_free()
+
+func _cinema_backdrop(parent: Control) -> TextureRect:
+	var cinematic := _image(parent,"chapter-01-intro-poster-crop.png",Rect2(Vector2.ZERO,DESIGN),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	var backdrop_shader := Shader.new()
 	backdrop_shader.code = CINEMA_SHADER
 	var backdrop_material := ShaderMaterial.new()
 	backdrop_material.shader = backdrop_shader
 	cinematic.material = backdrop_material
+	return cinematic
+
+func _enter_player(stream: VideoStream) -> void:
+	app.clear_children(canvas)
+	_cinema_backdrop(canvas)
 	var close := _hit(canvas,"RelicReplayClose","재생 닫기",Rect2(1395,53,64,64),_close_record)
 	_text(close,"×",Rect2(0,0,64,64),43,IVORY,true,CENTER)
 	_paper(RECORD_TITLE,Rect2(212,53,900,64),40,IVORY)
 	_surface(canvas,Rect2(208,121,1256,710),"ba975b","604828",Color.TRANSPARENT,4)
 	var frame := ColorRect.new()
 	frame.color = Color("151612")
-	frame.position = Vector2(212,125)
-	frame.size = Vector2(1248,702)
+	frame.position = VIDEO_FRAME.position
+	frame.size = VIDEO_FRAME.size
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(frame)
 	player = VideoStreamPlayer.new()
@@ -430,7 +556,9 @@ func _play_record() -> void:
 	player.finished.connect(_close_record,CONNECT_ONE_SHOT)
 	var poster := _image(frame,"chapter-01-intro-poster-crop.png",Rect2(Vector2.ZERO,frame.size),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	player.get_video_texture().changed.connect(func():
-		poster.hide()
+		var reveal := poster.create_tween()
+		reveal.tween_property(poster,"modulate:a",0.,.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		reveal.tween_callback(poster.hide)
 		_mark_read(CHAPTER_ONE_RECORD_ID), CONNECT_ONE_SHOT)
 	_surface(canvas,Rect2(212,850,1248,5),"705637","705637",Color.TRANSPARENT,2)
 	playback_bar = _line(canvas,Rect2(212,850,0,5),GOLD)
@@ -463,16 +591,28 @@ func _toggle_playback() -> void:
 	_update_playback_pause()
 
 func _close_record() -> void:
-	if is_instance_valid(player): player.stop()
+	if animating or not is_instance_valid(player): return
+	animating = true
+	var travel: bool = not app.reduced_ui_motion()
+	if travel:
+		var poster := _image(canvas,"chapter-01-intro-poster-crop.png",VIDEO_FRAME,TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+		poster.modulate.a = 0.
+		var dissolve := create_tween()
+		dissolve.tween_property(poster,"modulate:a",1.,.13)
+		await dissolve.finished
+	player.stop()
 	player = null
 	_render()
+	if travel:
+		await _focus_record(false)
+	animating = false
 
 func back_from_page() -> void:
 	if animating: return
 	if is_instance_valid(player):
 		_close_record()
 	elif selected >= 0:
-		_flip_to(false,-1,true)
+		_show_entry(false,-1,true)
 	else:
 		_close_book()
 

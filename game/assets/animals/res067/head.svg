@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="154" viewBox="0 0 180 154">
+<defs>
+ <linearGradient id="coat" x1="0" y1="0" x2="1" y2=".4" gradientUnits="objectBoundingBox"><stop stop-color="#f8fff9"/><stop offset=".25" stop-color="#e2f1eb"/><stop offset=".55" stop-color="#a3c6be"/><stop offset="1" stop-color="#79b7ac" stop-opacity="0"/></linearGradient>
+ <linearGradient id="edge"><stop stop-color="#fffcf5"/><stop offset=".6" stop-color="#e7faf3"/><stop offset="1" stop-color="#a6dece" stop-opacity="0"/></linearGradient>
+</defs>
+<!-- A swept neck tapers into the wake. The near ear and antler overlap its base. -->
+<path d="M26 98 Q39 91 57 74 Q67 60 79 59 Q95 54 103 67 Q119 78 151 84 Q133 85 118 83 Q132 96 165 105 Q141 109 118 100 Q127 114 146 122 Q123 120 109 111 Q93 100 85 90 Q76 100 61 101 L34 104 Q24 104 26 98Z" fill="url(#coat)" fill-opacity=".44"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M81 62 Q92 51 103 44 Q112 38 120 25 M99 47 Q97 38 100 32 M110 38 Q115 36 123 34" stroke="#c7e6dc" stroke-width="3"/>
+ <path d="M77 61 Q84 49 89 43 Q99 35 104 23 Q107 17 108 10 M88 44 Q87 34 90 27 M99 32 Q106 31 115 22" stroke="#70958c" stroke-width="5"/>
+ <path d="M77 61 Q84 49 89 43 Q99 35 104 23 Q107 17 108 10 M88 44 Q87 34 90 27 M99 32 Q106 31 115 22" stroke="#fffdf8" stroke-width="2.6"/>
+</g>
+<path d="M82 63 Q104 51 127 58 Q112 67 88 69Z" fill="#73918b" stroke="#effbf6" stroke-width="2"/>
+<path d="M90 64 Q106 59 118 59" fill="none" stroke="#aec9c2" stroke-width="2"/>
+<path d="M26 98 Q43 89 57 74 Q65 61 77 60 M92 65 Q112 80 143 83 M26 102 Q44 105 65 99 Q77 98 85 88" fill="none" stroke="url(#edge)" stroke-width="2.9" stroke-linecap="round"/>
+<path d="M25 98 Q29 96 36 97 L32 102 L27 103 Q23 102 25 98Z" fill="#435956"/>
+<path d="M52 83 Q57 75 61 74 L85 66 Q77 80 59 84Z" fill="#384d4e"/>
+<path d="M57 80 L78 71 Q72 79 60 81Z" fill="#fcfffc"/>
+<path d="M57 77 L80 66 L73 67 Q62 69 57 74Z" fill="#536965"/>
+<path d="M86 83 Q106 93 123 96 M90 89 Q100 102 116 109" fill="none" stroke="url(#edge)" stroke-width="1.8" opacity=".78"/>
+</svg>

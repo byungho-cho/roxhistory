@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="154" viewBox="0 0 180 154">
+  <defs>
+    <path id="edge" d="M77 61 Q84 49 89 43 Q99 35 104 23 Q107 17 108 10 M88 44 Q87 34 90 27 M99 32 Q106 31 115 22 M27 99 Q44 90 57 74 Q65 62 76 60 M57 80 L77 71 M94 67 Q111 77 130 81"/>
+  </defs>
+  <g xmlns:xlink="http://www.w3.org/1999/xlink" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <use xlink:href="#edge" stroke="#99dcca" stroke-width="13" opacity=".13"/>
+    <use xlink:href="#edge" stroke="#d4f6ea" stroke-width="7" opacity=".30"/>
+    <use xlink:href="#edge" stroke="#fffdf5" stroke-width="2.4" opacity=".65"/>
+  </g>
+</svg>

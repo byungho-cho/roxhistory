@@ -9,7 +9,7 @@ const GOLD:=preload("res://assets/ui/d0026/common-gold-default.svg")
 const BLUE:=preload("res://assets/ui/d0026/common-sapphire-default.svg")
 const ANIMALS:={"forest":"숲사슴","stag":"산수사슴","juvenile":"어린 수퇘지","adult":"큰 멧돼지"}
 const MOTIONS:=Profile.ANIMAL_TEST_MOTIONS
-const LOOP:=["walk","backstep"]
+const LOOP:=["walk","backstep","run"]
 var app:Node
 var canvas:Control
 var preview:Preview
@@ -96,6 +96,7 @@ func select_animal(key:String)->void:
 	preview.model_path=Profile.ANIMAL_MODELS[key]
 	preview.profile_key=key
 	preview.retouch_forest_motions = key == "forest"
+	preview.retouch_deer_gaits = key in ["forest", "stag"]
 	preview.render_size_factor=.75
 	preview.scale=Vector2.ONE*.92
 	preview.position=Vector2(480,325)
@@ -104,15 +105,18 @@ func select_animal(key:String)->void:
 	for id in animal_buttons:animal_buttons[id].set_pressed_no_signal(id==selected)
 	var index:=0
 	var width:=126.0
-	var start:=(960.0-(width+8)*MOTIONS.size()+8)*.5
-	for id in MOTIONS:
-		motion_buttons[id]=button(MOTIONS[id],Rect2(start+(width+8)*index,412,width,42),play_motion.bind(id),true)
+	var motions := MOTIONS.duplicate()
+	if preview.retouch_deer_gaits:
+		motions["run"] = "달리기"
+	var start:=(960.0-(width+8)*motions.size()+8)*.5
+	for id in motions:
+		motion_buttons[id]=button(motions[id],Rect2(start+(width+8)*index,412,width,42),play_motion.bind(id),true)
 		index+=1
 	play_motion("walk")
 	refresh()
 
 func play_motion(key:String)->void:
-	if not MOTIONS.has(key):return
+	if not motion_buttons.has(key):return
 	selection=key;local_time=0;wall_time=0;contact_count=0;contact_wall=-1;contact_pulse=0
 	preview.sample_action(key, 0.0, route, true)
 	playing=true
@@ -151,8 +155,9 @@ func refresh()->void:
 	for value in speed_buttons:speed_buttons[value].set_pressed_no_signal(value==rate)
 	route_button.set_pressed_no_signal(route)
 	route_button.text="고정 경로 ON" if route else "고정 경로 OFF"
-	mode_label.text="%.1f배 · "%rate+("걷기·뒷걸음: 고정 경로 2주기" if route else "걷기·뒷걸음: 제자리 검수")
-	status.text=ANIMALS[selected]+" · "+MOTIONS[selection]+(" · 완료" if not playing else "")
+	var movement := "걷기·뒷걸음·달리기" if preview.retouch_deer_gaits else "걷기·뒷걸음"
+	mode_label.text = "%.1f배 · %s: %s" % [rate, movement, "고정 경로 2주기" if route else "제자리 검수"]
+	status.text=ANIMALS[selected]+" · "+motion_buttons[selection].text+(" · 완료" if not playing else "")
 	contact_label.text="접촉 자세 (검수 표시 · 피해 판정 아님)" if contact_pulse>0 else "접촉 표시는 자세 검수용이며 피해·효과음이 없습니다"
 	contact_label.modulate=Color("ffd258") if contact_pulse>0 else Color.WHITE
 

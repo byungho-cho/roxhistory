@@ -14,6 +14,8 @@ const Actor = preload("res://scripts/model_test_actor.gd")
 const Hunt = preload("res://scripts/deer_hunt_screen.gd")
 const BoarChargeView := preload("res://scripts/res056/boar_charge_view.gd")
 const DeerCollar := preload("res://scripts/res056/deer_basic_collar.gd")
+const DeerMotionRetouch := preload("res://scripts/res067/motion.gd")
+const DeerPearlArt := preload("res://scripts/res067/pearl_fx.gd")
 const StoryHan := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const HanBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
 const HanCrescents := preload("res://scripts/han_res061/crescents.gd")
@@ -408,6 +410,11 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			u.hp = 0 if dormant else u.max_hp
 			u.sp = _story_opening_charge(i) if ally and not dormant else 0.0
 			if i == 2: u.bom_close = false
+		if not story_encounter.is_empty() and not ally and ApprovedDeerPose.supports(id):
+			var pearl := DeerPearlArt.new()
+			pearl.z_index = 16
+			add_child(pearl)
+			u.pearl_fx = pearl
 		units.append(u)
 		_play(u,"idle")
 	_calibrate_han()
@@ -596,6 +603,13 @@ func grant_sp()->void:
 func _play(u:Dictionary,key:String)->void:
 	if story_han_view != null and story_han_crescents == null and u.id == "hangyeol" and key == "idle" and u.move == "skill":
 		story_han_ready_at = elapsed
+	var pearl := u.get("pearl_fx") as DeerPearlArt
+	if pearl != null:
+		var interrupted: bool = key in ["hit", "death"] or (u.move == "skill" and u.age < u.actor.duration)
+		if interrupted:
+			pearl.reset()
+		elif u.move in ["attack", "skill"] or key in ["attack", "skill"]:
+			pearl.reset(true)
 	var charge := u.get("charge_fx") as BoarChargeView
 	if charge != null:
 		if key == "skill":
@@ -823,6 +837,8 @@ func _begin(i:int,key:String,target:int)->void:
 		u["floor_cast_at"]=-1.0;u["floor_impact_age"]=-1.0
 	if i>=3 and key=="skill":
 		u.contact=float(u.actor.preview.length("req046_skill_anticipation"))+.14
+	if u.has("pearl_fx") and key in ["attack", "skill"]:
+		u.pearl_contact = u.contact
 	if i==2 and key!="chain":u.contact=dur*.61
 	if i==2 and local_melee_polish and target>=0:
 		var gap:float=u.feet.distance_to(units[target].feet)
@@ -1846,6 +1862,8 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if j==1 and target.move=="chain" and target.age>URAM_GUARD_LATEST and target.age<minf(URAM_GUARD_EARLIEST,target.actor.duration) and (not local_melee_polish or (not bool(target.get("guarded",false)) and int(target.get("guard_source",-1))==i)):
 		if key == "skill" and units[i].has("charge_fx"):
 			units[i].charge_fx.clear()
+		if units[i].has("pearl_fx"):
+			units[i].pearl_fx.reset()
 		if local_melee_polish:target.guarded=true
 		hits.append({"from":i,"target":j,"type":key,"result":"parried"})
 		if not story_encounter.is_empty() and i == 3 and int(story_encounter.number) in [5, 6]:
@@ -1896,6 +1914,8 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if _story_uram_tank() and j==1 and amount<=0:return
 	var hp_before:=int(target.hp)
 	_subtract_hp_and_show(j,amount)
+	if target.hp < hp_before and key in ["attack", "skill"] and units[i].has("pearl_fx"):
+		units[i].pearl_fx.contact(impact_point, key == "skill")
 	if key == "skill" and units[i].has("charge_fx"):
 		units[i].charge_hit_at = elapsed
 	if j==0:
@@ -2087,6 +2107,39 @@ func _pose_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
 	var reach := maxf(0.0, toward.length() - _campaign_standoff() * (85.0 / 160.0))
 	view.position += toward.normalized() * (reach * lunge - minf(72.0, toward.length()) * retreat)
 
+func _sample_retouch_deer(u: Dictionary, view: HybridCharacter, dt: float) -> void:
+	var move: String = u.move
+	var age: float = u.age
+	var pearl: DeerPearlArt = u.pearl_fx
+	pearl.advance_tail(dt)
+	if move in ["walk", "run"]:
+		DeerMotionRetouch.gait(view.skeleton, u.id, move, age)
+	elif move == "idle":
+		ApprovedDeerPose.apply(view.skeleton, "hunt_idle", age)
+	elif move in ["attack", "skill"] and u.has("pearl_contact") and int(u.victim) >= 0:
+		var contact: float = u.pearl_contact
+		var target: Vector2 = units[int(u.victim)].feet
+		if move == "attack":
+			if u.id == "stag":
+				DeerMotionRetouch.stag_basic(view.skeleton, age, contact)
+			else:
+				DeerCollar.seat_neck(view.skeleton)
+				DeerMotionRetouch.flower_basic(view.skeleton, age, contact)
+			if u.contact >= 0.0:
+				pearl.sample_bite(age, contact, _deer_tip(u), target - Vector2(0, 23), u.id == "stag")
+		else:
+			DeerMotionRetouch.charge(view.skeleton, u.id, age, contact)
+			var steps := 4.0 * clampf(age / DeerMotionRetouch.RETREAT_SECONDS, 0.0, 1.0)
+			var retreat := (floorf(steps) + smoothstep(0.0, 1.0, fposmod(steps, 1.0))) / 4.0
+			var toward := view.position.direction_to(target)
+			var drive := smoothstep(contact - .24, contact, age)
+			var recovery := 1.0 - smoothstep(contact, contact + .30, age)
+			var reach := maxf(0.0, view.position.distance_to(target) - _campaign_standoff() * (85.0 / 160.0))
+			# Move the rendered model without moving its hit and collision anchor.
+			view.position += toward * (reach * drive * recovery - 60.0 * retreat * (1.0 - drive))
+			pearl.sample_charge(age, view, view.position, _project_actor_point)
+
+
 func _sample_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
 	var charge: BoarChargeView = u.charge_fx
 	if ended or u.move != "skill" or int(u.victim) < 0:
@@ -2255,18 +2308,8 @@ func _draw_pose(dt:float)->void:
 			actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 		elif not show_basic:actor.sample(_ranged_visible_age(u) if i==2 else float(u.age),false)
 		if u.has("charge_fx"): _pose_chapter_charge(u, actor.preview)
-		if i>=3 and u.hp>0 and not story_encounter.is_empty() and ApprovedDeerPose.supports(u.id):
-			if u.move=="skill":
-				ApprovedDeerPose.ram_landing(actor.preview.skeleton,float(u.age)-float(actor.preview.length("req046_skill_anticipation")))
-			elif int(story_encounter.number) > 1 and u.move in ["attack", "hit"]:
-				# RES-056 uses the native strikes and hit reactions after 1-1.
-				if u.move == "attack": DeerCollar.seat_neck(actor.preview.skeleton)
-			else:
-				var heavy:bool=u.move=="hit" and bool(u.get("deer_large_hit_pose",false))
-				var motion_age:=float(u.age)/maxf(.001,float(actor.duration))*.74 if heavy else float(u.age)
-				# Keep the native (pre-retarget) run sampled above.
-				if u.move!="run":
-					ApprovedDeerPose.apply(actor.preview.skeleton,"heavy_hit" if heavy else "hunt_idle" if u.move=="idle" else u.move,motion_age)
+		if u.has("pearl_fx") and u.hp > 0:
+			_sample_retouch_deer(u, actor.preview, dt)
 		if i >= 3 and u.hp > 0 and u.has("han_basic_contact_at"):
 			HanBasicPose.receive(actor.preview.skeleton, actor.preview.camera, elapsed - float(u.han_basic_contact_at))
 		if i==0 and u.move=="run" and not story_encounter.is_empty():
@@ -2351,7 +2394,7 @@ func _draw_pose(dt:float)->void:
 				han_cinema.offset_body(view.display, self)
 		if u.has("charge_fx"):
 			_sample_chapter_charge(u, actor.preview)
-		elif silver_draw.is_valid() and i>=3:
+		elif silver_draw.is_valid() and i>=3 and not u.has("pearl_fx"):
 			var wake:Array=deer_wakes[i-3]
 			while not wake.is_empty() and elapsed-float(wake[0].at)>.53:wake.pop_front()
 			if dt>0.0 and u.hp>0 and u.move=="skill" and float(u.age)>=float(actor.preview.length("req046_skill_anticipation")) and u.age<float(actor.preview.length("req046_skill_anticipation"))+.52:
@@ -2572,11 +2615,13 @@ func _paint()->void:
 	if silver_draw.is_valid():
 		for i in range(3,units.size()):
 			var u:=units[i]
-			if u.has("charge_fx"): continue
+			if u.has("charge_fx") or u.has("pearl_fx"): continue
 			var wind:=maxf(.01,float(u.actor.preview.length("req046_skill_anticipation")))
 			var progress:=clampf(float(u.age)/wind,0.0,1.0) if victory_age < 0.0 and u.hp>0 and u.move=="skill" else -1.0
 			silver_draw.call(u.feet,_deer_tip(u),progress,float(u.contact)>=0.0,deer_wakes[i-3],_effect_clock(),paint)
-		for event in silver_hits:silver_impact.call(event,clampf((_effect_clock()-float(event.at))/.67,0,1),paint)
+		for event in silver_hits:
+			if not units[int(event.unit)].has("pearl_fx"):
+				silver_impact.call(event,clampf((_effect_clock()-float(event.at))/.67,0,1),paint)
 	for event in heavy_events:
 		heavy_draw.call(event.point,event.ground,event.forward,_effect_clock()-float(event.at),paint)
 	for gong in gong_events:
