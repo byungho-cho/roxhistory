@@ -700,6 +700,7 @@ func _resolve_uram_taunt()->void:
 			var mouth := Knife.project(view, head + view.pivot.global_basis.z.normalized() * .13 + Vector3.UP * .045)
 			uram_short_fans.append({"from":mouth,"axis":forward,"at":elapsed,"span":.96 / .70 + .40,"shout":true})
 		paint.queue_redraw()
+	if not story_encounter.is_empty():story_contact_audio.emit("campaign_uram_skill",2)
 	if target<0:return
 	var enemy:=units[target]
 	enemy.uram_taunted_until=elapsed+URAM_TAUNT_SECONDS
@@ -829,6 +830,14 @@ func _begin(i:int,key:String,target:int)->void:
 			"attack": u.contact=13./30.
 			"skill": u.contact=66./30.
 			"chain": u.contact=gold_rally.arrival(1)
+		# These clips follow the authored ranged animation rather than the final impact.
+		if not story_encounter.is_empty():
+			if key=="attack" and not bool(u.get("bom_shove",false)):
+				story_contact_audio.emit("campaign_bom_basic",2)
+			elif key=="skill" and not bool(u.get("bom_near_skill",false)):
+				story_contact_audio.emit("campaign_bom_skill",2)
+			elif key=="chain" and not bool(u.get("story_arrival_rally",false)):
+				story_contact_audio.emit("campaign_bom_chain",3)
 	if i==2:
 		u.basic_rope_windup=key=="attack" and not bool(u.get("bom_shove",false))
 		if key in ["skill","chain"]:u.basic_rope_empty=false
@@ -1670,6 +1679,7 @@ func _apply_uram_story_counter(primary: int) -> void:
 func _finish_uram_ordinary_counter(j:int)->void:
 	uram_ordinary_impact.emit()
 	if not story_encounter.is_empty():
+		story_contact_audio.emit("campaign_uram_counter",3)
 		_apply_uram_story_counter(j)
 		return
 	if j<3 or j>=units.size() or units[j].hp<=0:
@@ -1796,6 +1806,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		var new_guard:=absf(cast_at-last_gong_cast)>.03
 		if new_guard:
 			last_gong_cast=cast_at
+			if not story_encounter.is_empty():story_contact_audio.emit("campaign_uram_parry",3)
 			var shield:Node3D=target.actor.preview.shield
 			var point:Vector2=target.feet-Vector2(0,25)
 			if is_instance_valid(shield):
@@ -1850,8 +1861,14 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if not story_encounter.is_empty():
 		var source := ["han","uram","bom"][i] as String if i<3 else "boar" if units[i].id in ["juvenile","adult"] else "deer"
 		if key in ["attack","skill","chain"]:
-			story_contact_audio.emit(source+("_basic" if key=="attack" else "_"+key),2)
-		if target.hp>0:
+			var ranged_bom_cue := i==2 and campaign_saebom!=null and ((key=="attack" and not bool(units[i].get("bom_shove",false))) or (key=="skill" and not bool(units[i].get("bom_near_skill",false))))
+			if not ranged_bom_cue:
+				var cue := source+("_basic" if key=="attack" else "_"+key)
+				story_contact_audio.emit("campaign_"+cue if i==0 or (i==1 and key=="attack") else cue,2)
+		if j==0 and target.hp<hp_before:
+			var heavy: bool = i>=3 and key in ["skill","chain"] and target.move in ["idle","run","walk"] and story_deer_shove_clock<0.0
+			story_contact_audio.emit("campaign_han_death" if target.hp<=0 else "campaign_han_heavy_hit" if heavy else "campaign_han_hit",4 if target.hp<=0 else 2 if heavy else 1)
+		elif target.hp>0 and j!=0:
 			story_contact_audio.emit("ally_hit" if j<3 else "boar_hit" if target.id in ["juvenile","adult"] else "deer_hit",1)
 	if i == 0 and key == "chain":
 		if han_cinema_active():

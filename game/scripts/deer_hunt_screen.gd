@@ -2757,7 +2757,8 @@ func _tick_first_hunt_deer(elapsed:float) -> void:
 		if not rules.outcome.is_empty():
 			impact_pending=false
 			rules.pending_damage=0
-		hunt_audio.cue("S21",2)
+		if rules.party_hp[0]<hp:
+			hunt_audio.cue("campaign_han_death" if rules.party_hp[0]<=0 else "campaign_han_hit",4 if rules.party_hp[0]<=0 else 2)
 	var han_casting := _uses_forest_duel_spacing() and (
 		(is_finite(first_hunt_combo_at) and _first_hunt_combo_clock() < HanModel.DUEL_COMBO_RECOVERY.length)
 		or (pose == ManualHunt.HAN_SPEAR_3 and pose_clock < _manual_duration(pose)))
@@ -2800,7 +2801,7 @@ func _first_hunt_han_basic_step(prev_clock:float, elapsed:float) -> void:
 			hit_point=_stone_render_point(prev.lerp(tip,contact))
 			hit_origin=hit_point
 			basic_recoil=BASIC_RECOIL_TIME
-			hunt_audio.cue("S16",3)
+			if hit_damage>0:hunt_audio.cue("campaign_han_basic",3)
 			hunt_audio.cue("S22",1)
 			impact_pending=false
 	if impact_pending and pose_clock >= FIRST_HUNT_HAN_CONTACT_END:
@@ -2990,10 +2991,10 @@ func _finish_forest_duel_hit(contact: Vector2, elapsed: float, basic: bool, skil
 	else:
 		manual_effects.append({"kind":pose,"age":0.0,"pos":hit_point,"floor":deer.position,"axis":first_hunt_duel_direction})
 	if basic:
-		hunt_audio.cue("S16",3)
+		if hit_damage>0:hunt_audio.cue("campaign_han_basic",3)
 		hunt_audio.cue("S22",1)
 	else:
-		hunt_audio.cue("S15",2)
+		if hit_damage>0:hunt_audio.cue("campaign_han_skill" if skill else "campaign_han_chain",2)
 
 
 func _sample_first_hunt_blade(at: float, skill: bool) -> void:
@@ -3231,7 +3232,7 @@ func _start_chapter_story_preview() -> void:
 	battle.setup_chapter_charge_fx(prey_art.ring_band)
 	battle.story_han_weapon_draw = _draw_story_han_weapon
 	battle.story_uram_entrance_impact.connect(func(): hunt_audio.cue("uram_parry",3))
-	battle.story_deer_shove_impact.connect(func(): hunt_audio.cue("S11",3))
+	battle.story_deer_shove_impact.connect(func(): hunt_audio.cue("campaign_han_heavy_hit",3))
 	battle.story_contact_audio.connect(hunt_audio.cue)
 	if battle.story_join_slot >= 0: _make_story_cutin(battle.story_join_slot)
 	battlefield.queue_redraw()

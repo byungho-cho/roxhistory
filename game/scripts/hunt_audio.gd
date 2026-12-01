@@ -22,6 +22,9 @@ const DUEL_SOUND_ROOT := "res://assets/audio/hunt-duel-lab/"
 const DUEL_CONTACT_CUES := ["han_basic","han_skill","han_chain","uram_basic","uram_skill","uram_chain","bom_basic","bom_skill","bom_chain","deer_basic","deer_skill","deer_hit","boar_basic","boar_skill","boar_hit","ally_hit","enemy_death"]
 const HUNT_PRESENTATION_CUES := ["S09","S10","S11","boar_warning","uram_strike","uram_parry","uram_hurt"]
 
+const CAMPAIGN_SOUND_ROOT := "res://assets/audio/campaign-combat-388/"
+const CAMPAIGN_CUES := ["han_basic","han_skill","han_chain","han_hit","han_heavy_hit","han_death","bom_basic","bom_skill","bom_chain","uram_basic","uram_skill","uram_counter","uram_parry"]
+
 var streams := {}
 var pool: Array[AudioStreamPlayer] = []
 var priorities: Array[int] = []
@@ -47,6 +50,9 @@ func _ready() -> void:
 			streams[id] = load(path+".wav")
 	for id: String in DUEL_CONTACT_CUES:
 		streams[id] = load(DUEL_SOUND_ROOT+id+".wav")
+	for cue_name: String in CAMPAIGN_CUES:
+		var cue_path := CAMPAIGN_SOUND_ROOT + cue_name + ".wav"
+		if ResourceLoader.exists(cue_path): streams["campaign_" + cue_name] = load(cue_path)
 	for index in 6:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
@@ -70,7 +76,11 @@ func update(audible: bool, held: bool) -> void:
 
 
 func cue(id: String, priority := 1) -> void:
-	if not enabled or paused or not streams.has(id):return
+	if not enabled or paused:return
+	if not streams.has(id):
+		if not id.begins_with("campaign_"):return
+		id = id.trim_prefix("campaign_")
+		if not streams.has(id):return
 	var now := Time.get_ticks_msec()
 	var gap := 420 if id == "S22" else 90
 	var cue_key: String = APPROVED.get(id,id)
@@ -92,9 +102,9 @@ func cue(id: String, priority := 1) -> void:
 	priorities[slot] = priority
 	var player := pool[slot]
 	player.stop()
-	player.bus = &"Combat" if id in COMBAT_CUES or id in DUEL_CONTACT_CUES else &"SFX"
+	player.bus = &"Combat" if id in COMBAT_CUES or id in DUEL_CONTACT_CUES or id.begins_with("campaign_") else &"SFX"
 	player.stream = streams[id]
-	player.volume_db = -9.0 if id in DUEL_CONTACT_CUES else linear_to_db(.125) if id == "S09" else float(LEVELS.get(id, -12.0))
+	player.volume_db = -9.0 if id in DUEL_CONTACT_CUES or id.begins_with("campaign_") else linear_to_db(.125) if id == "S09" else float(LEVELS.get(id, -12.0))
 	if id in COMBAT_CUES or id in HUNT_PRESENTATION_CUES:
 		player.volume_db += linear_to_db(HUNT_GAIN)
 	player.play()
