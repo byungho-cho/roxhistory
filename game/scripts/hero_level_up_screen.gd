@@ -34,30 +34,43 @@ const BAG_TOUCH_SLOP := 10.0
 const ROSTER_WIDTH := 280.0
 const ROSTER_X := 1342.0
 const GOLD_LOCK := preload("res://assets/ui/d0024/08-ui-padlock-gold.png")
-const FOLD_SHADER := preload("res://shaders/hero_landscape_feather.gdshader")
 const VALLEY_ART := ART + "valley/"
-const URAM_IDLE := preload("res://assets/ui/hero-level-up/valley/uram-levelup-idle.ogv")
-const URAM_ACTION := preload("res://assets/ui/hero-level-up/valley/uram-action.ogv")
-const URAM_POST_TOUCH_IDLE := preload("res://assets/ui/hero-level-up/valley/uram-levelup-post-touch-idle.ogv")
-const VALLEY_MOTIONS := {
-	1: [URAM_IDLE, URAM_ACTION, URAM_POST_TOUCH_IDLE],
-	3: [
+const LEVEL_UP_CLIPS := [
+	[
+		preload("res://assets/ui/hero-level-up/res064/han-levelup-idle.ogv"),
+		preload("res://assets/ui/hero-level-up/res064/han-action.ogv"),
+	],
+	[
+		preload("res://assets/ui/hero-level-up/valley/uram-levelup-idle.ogv"),
+		preload("res://assets/ui/hero-level-up/valley/uram-action.ogv"),
+		preload("res://assets/ui/hero-level-up/valley/uram-levelup-post-touch-idle.ogv"),
+	],
+	[
+		preload("res://assets/ui/hero-level-up/res064/saebom-levelup-idle.ogv"),
+		preload("res://assets/ui/hero-level-up/res064/saebom-action.ogv"),
+	],
+	[
 		preload("res://assets/ui/hero-level-up/valley/gahui-levelup-idle.ogv"),
 		preload("res://assets/ui/hero-level-up/valley/gahui-action.ogv"),
 		preload("res://assets/ui/hero-level-up/valley/gahui-levelup-post-touch-idle.ogv"),
 	],
-	4: [
+	[
 		preload("res://assets/ui/hero-level-up/valley/bau-levelup-idle.ogv"),
 		preload("res://assets/ui/hero-level-up/valley/bau-action.ogv"),
 		preload("res://assets/ui/hero-level-up/valley/bau-levelup-post-touch-idle.ogv"),
 	],
-}
+]
 const VALLEY_TERRAIN := preload("res://assets/ui/hero-level-up/valley/valley.jpg")
 const VALLEY_MIST := preload("res://assets/ui/hero-level-up/valley/mist.png")
-const HanLevelUpMotion := preload("res://scripts/han_level_up_motion.gd")
-const SaebomLevelUpMotion := preload("res://scripts/saebom_level_up_motion.gd")
 const VALLEY_PACKED_SHADER := preload("res://shaders/packed_alpha_cutin.gdshader")
 const VALLEY_SOURCE_SIZE := Vector2(1112, 834)
+const HAN_SOURCE_SIZE := Vector2(1280, 1008)
+const HAN_TAP_AREA := Rect2(385, 64, 500, 925)
+# Han and Saebom retain their original framing after their clips move to the packed player.
+const CLIP_LAYOUT_OVERRIDES := {
+	0: [HAN_SOURCE_SIZE, Vector2(670, 973), 407.0 / 888.0],
+	2: [Vector2(448, 704), Vector2(194, 634), 400.0 / 598.0],
+}
 const VALLEY_SPAN_RATIO := 366.0 / 960.0
 const HEROES_PER_PANORAMA := 3
 const LEVEL_UP_AURA := preload("res://scripts/village_upgrade_feedback.gd")
@@ -65,23 +78,6 @@ const VALLEY_PANORAMAS := [VALLEY_TERRAIN, preload("res://assets/ui/hero-level-u
 # x is the foot centre; y is the first-frame footline. Heights exclude the spear.
 const VALLEY_LAYOUT := [[552, 792, 728], [553, 748, 535], [550, 645, 507], [525, 735, 615], [553, 783, 679]]
 const VALLEY_CROWNS := [Vector2(539, 91), Vector2(562, 214), Vector2(554, 139), Vector2(529, 117), Vector2(500, 103)]
-const MOTIONS := [
-	{}, # Dedicated approved motion layer.
-	{}, # RES-062 uses the same packed-alpha placement as the valley action.
-	{}, # Dedicated approved motion layer.
-	{
-		"idle": preload("res://assets/ui/hero-level-up/gahui-idle.ogv"),
-		"action": preload("res://assets/ui/hero-level-up/gahui-action.ogv"),
-		"poster": preload("res://assets/ui/hero-level-up/gahui-action-start.webp"),
-		"size": Vector2(960, 960), "anchor": Vector2(451, 812), "stature": 674.0,
-	},
-	{
-		"idle": preload("res://assets/ui/hero-level-up/bau-idle.ogv"),
-		"action": preload("res://assets/ui/hero-level-up/bau-action.ogv"),
-		"poster": preload("res://assets/ui/hero-level-up/bau-action-start.webp"),
-		"size": Vector2(768, 768), "anchor": Vector2(369, 650), "stature": 538.0,
-	},
-]
 const DATA := [
 	["한결", "han", "근접", "ally-melee", "han-3sp-A.png"],
 	["우람", "uram", "방어", "ally-tank", "uram-3sp.png"],
@@ -118,11 +114,7 @@ var back_button: Button
 var bag_button: Button
 var bag_icon: TextureRect
 var screen_title: Label
-var fold_material: ShaderMaterial
-var fold_motion := false
 var hero_video: VideoStreamPlayer
-var han_motion: HanLevelUpMotion
-var saebom_motion: SaebomLevelUpMotion
 var hero_frame: TextureRect
 var motion_generation := 0
 var outgoing_scene: Control
@@ -178,7 +170,6 @@ var transition_tap_pointer := NONE
 var transition_tap_origin := Vector2.ZERO
 var transition_tap_dragged := false
 var transition_tap_pending := false
-var transition_voice_pending := false
 var touch_voice := AudioStreamPlayer.new()
 var valley_waiting_for_hero := false
 var roster_frame: NinePatchRect
@@ -232,7 +223,6 @@ func _ready() -> void:
 	fit()
 	refresh()
 	show_nav_hints()
-	set_process(false)
 
 func fit() -> void:
 	if size.x < 1 or size.y < 1: return
@@ -256,11 +246,7 @@ func fit() -> void:
 	back_button.position = (hud_margin - board.position) / factor
 	screen_title.position = back_button.position + Vector2(96, (back_button.size.y - screen_title.size.y) * 0.5)
 	fit_bag_button(viewport, safe / factor)
-	if is_instance_valid(han_motion):
-		han_motion.place_at(hero_footline(viewport), viewport.size.y / MOTION_SIZE.y)
-	elif is_instance_valid(saebom_motion):
-		saebom_motion.place_at(hero_footline(viewport), viewport.size.y / MOTION_SIZE.y)
-	elif is_instance_valid(hero_video):
+	if is_instance_valid(hero_video):
 		fit_hero_motion(viewport)
 	fit_celebration()
 	if is_instance_valid(outgoing_scene):
@@ -269,37 +255,11 @@ func fit() -> void:
 		background.size = viewport.size
 
 func fit_hero_motion(viewport: Rect2) -> void:
-	if swipe_follow_hero or selected == 1:
-		var a: Array = VALLEY_LAYOUT[selected]
-		var unit := viewport.size.y / MOTION_SIZE.y
-		var scale_to_stature := unit * 400.0 / float(a[2])
-		var feet := hero_footline(viewport)
-		hero_video.size = VALLEY_SOURCE_SIZE * scale_to_stature
-		hero_video.position = feet - Vector2(a[0], a[1]) * scale_to_stature
-		hero_video.material = fold_material
-		hero_frame.material = fold_material
-		hero_frame.position = hero_video.position
-		hero_frame.size = hero_video.size
-		return
-	var fold_layout := viewport.size.aspect() <= 1.5
-	if fold_layout != fold_motion:
-		fold_motion = fold_layout
-		play_hero_motion(not hero_video.loop, true)
-
-	# Match the 16:9 cover's screen-height ratio. On Fold only the sides crop.
-	var cover := viewport.size.y / MOTION_SIZE.y if fold_motion else maxf(viewport.size.x / MOTION_SIZE.x, viewport.size.y / MOTION_SIZE.y)
-	var clip: Dictionary = MOTIONS[selected]
-	if clip.has("anchor"):
-		var unit := viewport.size.y / MOTION_SIZE.y
-		var scale_to_stature := unit * 400.0 / float(clip.stature)
-		var feet := viewport.position + Vector2(viewport.size.x * 0.5, unit * 500.0)
-		hero_video.size = Vector2(clip.size) * scale_to_stature
-		hero_video.position = feet - Vector2(clip.anchor) * scale_to_stature
-	else:
-		hero_video.size = MOTION_SIZE * cover
-		hero_video.position = viewport.get_center() - hero_video.size * 0.5
-	hero_video.material = fold_material if fold_motion or clip.has("anchor") else null
-	hero_frame.material = hero_video.material
+	var pose: Array = VALLEY_LAYOUT[selected]
+	var layout: Array = CLIP_LAYOUT_OVERRIDES.get(selected, [VALLEY_SOURCE_SIZE, Vector2(pose[0], pose[1]), 400.0 / float(pose[2])])
+	var factor := viewport.size.y / MOTION_SIZE.y * float(layout[2])
+	hero_video.size = Vector2(layout[0]) * factor
+	hero_video.position = hero_footline(viewport) - Vector2(layout[1]) * factor
 	hero_frame.position = hero_video.position
 	hero_frame.size = hero_video.size
 
@@ -390,100 +350,53 @@ func make_scene() -> void:
 	active_foreground.name = "HeroForeground"
 	active_foreground.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	active_scene.add_child(active_foreground)
-	if selected < MOTIONS.size():
-		make_hero_motion()
+	make_hero_motion()
 
 func make_hero_motion() -> void:
-	if selected == 0:
-		han_motion = HanLevelUpMotion.new()
-		han_motion.can_animate = func(): return app.application_active and not app.modal and is_visible_in_tree()
-		active_foreground.add_child(han_motion)
-		return
-	if selected == 2:
-		saebom_motion = SaebomLevelUpMotion.new()
-		saebom_motion.can_animate = func(): return app.application_active and not app.modal and is_visible_in_tree()
-		active_foreground.add_child(saebom_motion)
-		return
-	fold_material = ShaderMaterial.new()
-	fold_material.shader = VALLEY_PACKED_SHADER if swipe_follow_hero or selected == 1 else FOLD_SHADER
-	fold_motion = size.y > 0 and size.aspect() <= 1.5
+	var packed_alpha := ShaderMaterial.new()
+	packed_alpha.shader = VALLEY_PACKED_SHADER
 	hero_video = VideoStreamPlayer.new()
 	hero_video.name = "HeroLevelUpMotion"
 	hero_video.expand = true
 	hero_video.volume_db = -80.0
+	hero_video.material = packed_alpha
 	hero_video.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_video.finished.connect(_finish_hero_motion.bind(hero_video))
 	active_foreground.add_child(hero_video)
 	hero_frame = TextureRect.new()
 	hero_frame.name = "HeroTransitionFrame"
 	hero_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hero_frame.material = packed_alpha
 	hero_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_frame.hide()
 	active_foreground.add_child(hero_frame)
-	if swipe_follow_hero or selected == 1:
-		play_valley_motion(false)
-	else:
-		play_hero_motion(true)
-
-func show_valley_start() -> void:
-	var id := str(DATA[selected][1])
-	hero_frame.texture = load(VALLEY_ART + id + "-start.png") as Texture2D
-	hero_frame.show()
-	hero_video.hide()
+	play_hero_motion(false)
 
 func activate_hero_motion() -> void:
-	if not is_instance_valid(han_motion) and not is_instance_valid(saebom_motion) and not is_instance_valid(hero_video): return
+	if not is_instance_valid(hero_video): return
 	touch_voice.stop()
 	touch_voice.stream = TOUCH_VOICES[selected]
 	touch_voice.play()
 	play_hero_motion(true)
 
-func play_hero_motion(action: bool, mode_changed := false) -> void:
-	if is_instance_valid(han_motion):
-		if action: han_motion.play_swing()
-		return
-	if is_instance_valid(saebom_motion):
-		if action: saebom_motion.play_swing()
-		return
-	if not is_instance_valid(hero_video): return
+func play_hero_motion(action: bool) -> void:
 	var player := hero_video
-	if swipe_follow_hero or selected == 1:
-		play_valley_motion(action)
-		return
-	var clips: Dictionary = MOTIONS[selected]
+	var clips: Array = LEVEL_UP_CLIPS[selected]
+	var stream: VideoStream = clips[0]
+	if action:
+		stream = clips[1]
+	elif clips.size() > 2 and player.stream == clips[1]:
+		stream = clips[2]
 	motion_generation += 1
-	if action or mode_changed:
-		# Show the requested first frame at once, including rapid action restarts.
-		hero_frame.texture = clips.poster
-		hero_frame.show()
-	else:
-		freeze_hero_frame()
+	# Keep the last decoded pose during the stream swap without a separate art layer.
+	freeze_hero_frame()
 	player.stop()
-	var stream: VideoStream = clips.get("fold_full_action", clips.action) if action and fold_motion else (clips.action if action else clips.idle)
 	if player.stream != stream:
 		player.stream = stream
 	player.loop = not action
 	player.hide()
 	player.play()
-	show_hero_when_ready(player, motion_generation)
-
-func play_valley_motion(action: bool) -> void:
-	var player := hero_video
-	var clips: Array = VALLEY_MOTIONS[selected]
-	var stream: VideoStream = clips[0]
-	if action:
-		stream = clips[1]
-	elif player.stream == clips[1]:
-		stream = clips[2]
-	motion_generation += 1
-	if action or player.stream == null:
-		show_valley_start()
-	else:
-		freeze_hero_frame()
-	player.stop()
-	player.stream = stream
-	player.loop = not action
-	player.hide()
-	player.play()
+	player.paused = not hero_motion_can_play()
 	show_hero_when_ready(player, motion_generation)
 
 func show_hero_when_ready(player: VideoStreamPlayer, generation: int) -> void:
@@ -516,12 +429,6 @@ func _resume_hero_idle(player: VideoStreamPlayer, generation: int) -> void:
 func stop_hero_motion() -> void:
 	touch_voice.stop()
 	motion_generation += 1
-	if is_instance_valid(han_motion):
-		han_motion.stop()
-		han_motion = null
-	if is_instance_valid(saebom_motion):
-		saebom_motion.stop()
-		saebom_motion = null
 	if is_instance_valid(hero_video):
 		hero_video.stop()
 		hero_video.stream = null
@@ -721,7 +628,7 @@ func make_roster() -> void:
 	for i in DATA.size():
 		var offset := i if i < 3 else i - 3
 		var at := Vector2((offset % 2) * 124, floori(float(offset) / 2.0) * 124 + (250 if i >= 3 else 0))
-		var card := action(content, Rect2(at, Vector2(116, 116)), "HeroCard" + str(i), choose_from_roster.bind(i))
+		var card := action(content, Rect2(at, Vector2(116, 116)), "HeroCard" + str(i), choose.bind(i))
 		card.set_meta("semantic_text", DATA[i][0])
 		roster.append(card)
 		navigable.append(i)
@@ -839,16 +746,6 @@ func cycle(direction: int, fixed_forest := false) -> void:
 	show_nav_hints()
 	var current := navigable.find(selected)
 	choose(navigable[posmod(current + direction, navigable.size())], direction, fixed_forest)
-
-func choose_from_roster(index: int) -> void:
-	if index != 0 or not swipe_follow_hero:
-		choose(index)
-		return
-	if selected == 0:
-		if not valley_waiting_for_hero: play_hero_motion(true)
-	elif not valley_anim or not valley_anim.is_running():
-		choose(index)
-		transition_tap_pending = true
 
 func choose(index: int, direction := 0, fixed_forest := false) -> void:
 	if index == selected or index not in navigable: return
@@ -1041,7 +938,6 @@ func capture_transition_hero_tap(index: int, point: Vector2, pressed: bool) -> b
 		transition_tap_dragged = false
 		if clean and is_hero_action_point(point) and is_swipe_origin(point):
 			transition_tap_pending = true
-			transition_voice_pending = true
 			flush_transition_tap()
 		return true
 	if not pressed or swipe != NONE or transition_tap_pointer != NONE: return false
@@ -1056,7 +952,6 @@ func clear_transition_tap() -> void:
 	transition_tap_pointer = NONE
 	transition_tap_dragged = false
 	transition_tap_pending = false
-	transition_voice_pending = false
 
 func flush_transition_tap() -> void:
 	if not transition_tap_pending: return
@@ -1064,13 +959,8 @@ func flush_transition_tap() -> void:
 		clear_transition_tap()
 		return
 	if valley_waiting_for_hero or not is_instance_valid(active_foreground) or not active_foreground.visible: return
-	var play_voice := transition_voice_pending
 	transition_tap_pending = false
-	transition_voice_pending = false
-	if play_voice:
-		activate_hero_motion()
-	else:
-		play_hero_motion(true)
+	activate_hero_motion()
 
 func pointer(index: int, point: Vector2, pressed: bool) -> void:
 	if capture_transition_hero_tap(index, point, pressed):
@@ -1082,7 +972,6 @@ func pointer(index: int, point: Vector2, pressed: bool) -> void:
 			hold_seconds = 0.0
 			repeats_in = REPEAT_SECONDS
 			feed()
-			set_process(held != NONE)
 		get_viewport().set_input_as_handled()
 	elif not pressed and held == index:
 		stop_hold()
@@ -1123,7 +1012,10 @@ func pointer(index: int, point: Vector2, pressed: bool) -> void:
 func is_hero_action_point(point: Vector2) -> bool:
 	if HERO_INTERACTION.has_point(board.get_global_transform().affine_inverse() * point):
 		return true
-	return is_instance_valid(han_motion) and HanLevelUpMotion.TAP_AREA.has_point(han_motion.get_global_transform().affine_inverse() * point)
+	if selected != 0 or not is_instance_valid(hero_video) or hero_video.size.x <= 0.0:
+		return false
+	var source_point := (hero_video.get_global_transform().affine_inverse() * point) * (HAN_SOURCE_SIZE / hero_video.size)
+	return HAN_TAP_AREA.has_point(source_point)
 
 func is_swipe_origin(point: Vector2) -> bool:
 	var local := board.get_global_transform().affine_inverse() * point
@@ -1186,8 +1078,6 @@ func present_swipe_actor(offset: float, opacity: float) -> void:
 	active_foreground.position.x = offset
 	fit_celebration()
 	active_foreground.modulate.a = opacity
-	if not swipe_follow_hero and is_instance_valid(fold_material):
-		fold_material.set_shader_parameter("drag_opacity",opacity)
 	active_foreground.visible = opacity > 0.001
 
 func animate_swipe_actor(progress: float, start_x: float) -> void:
@@ -1218,8 +1108,15 @@ func reset_swipe() -> void:
 	swipe_moved = false
 	clear_swipe_hint()
 
+func hero_motion_can_play() -> bool:
+	return app.application_active and is_visible_in_tree() and not app.modal
+
 func _process(delta: float) -> void:
-	if not app.application_active or not is_visible_in_tree() or app.modal or held == NONE:
+	var can_play := hero_motion_can_play()
+	if is_instance_valid(hero_video):
+		hero_video.paused = not can_play
+	if held == NONE: return
+	if not can_play:
 		stop_hold()
 		return
 	hold_seconds = minf(hold_seconds + delta, FEED_RAMP_SECONDS)
@@ -1248,7 +1145,6 @@ func _notification(what: int) -> void:
 func stop_hold() -> void:
 	held = NONE
 	hold_seconds = 0.0
-	set_process(false)
 
 func feed(amount: int = 1) -> void:
 	var result: Dictionary = app.model.feed_hero(HeroGrowth.HEROES[selected], amount)
