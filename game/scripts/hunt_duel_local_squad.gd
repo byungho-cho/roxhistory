@@ -17,6 +17,15 @@ const DeerCollar := preload("res://scripts/res056/deer_basic_collar.gd")
 const StoryHan := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const HanBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
 const HanCrescents := preload("res://scripts/han_res061/crescents.gd")
+const HanContactPose := preload("res://scripts/han_res066/contact_pose.gd")
+const HanBasicPose := preload("res://scripts/han_res066/basic_pose.gd")
+const HanHitStrokes := preload("res://scripts/han_res066/impact.gd")
+const HanGroundedDeath := preload("res://scripts/han_res066/grounded_death.gd")
+const HanEntryDraw := preload("res://scripts/han_res066/entry_draw.gd")
+var han_entry_draw: HanEntryDraw
+var han_entry_draw_at := INF
+const HanBossKnockdown := preload("res://scripts/han_res066/boss_knockdown.gd")
+var han_grounded_death := HanGroundedDeath.new()
 const HanCinema := preload("res://scripts/han_3sp_approved/cinematic.gd")
 const HanSkillImpact := preload("res://scripts/han_skill_impact.gd")
 var han_cinema: HanCinema
@@ -35,6 +44,7 @@ const CastArt=preload("res://scripts/hunt_production_prey_effects.gd")
 const HEROES := ["hangyeol","uram","saebom"]
 var neutral_actor_frame := 1.0
 var campaign_walk_speed := Hunt.FIRST_HUNT_WALK_SPEED
+var han_approach := Hunt.HanApproach.new()
 const RES060Parry := preload("res://scripts/res060/uram_parry.gd")
 const UramArt := preload("res://scripts/uram_combat_presentation.gd")
 const RES060Shield := preload("res://scripts/res060/uram_shield_effects.gd")
@@ -171,6 +181,7 @@ var story_han_weapon_draw:Callable
 var story_han_view: StoryHan
 var story_han_blade: HanBladeAfterglow
 var story_han_crescents: HanCrescents
+var story_han_hit_strokes: HanHitStrokes
 var story_han_stroke := 0
 var story_han_basic_contact := 0.0
 var story_han_ready_at := 0.0
@@ -332,6 +343,9 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			actor.preview.add_child(presentation)
 			if presentation.bind_duel(actor.preview.pivot, null, actor.preview.camera):
 				story_han_view = presentation
+				story_han_hit_strokes = HanHitStrokes.new()
+				story_han_hit_strokes.z_index = paint.z_index
+				add_child(story_han_hit_strokes)
 				story_han_blade = HanBladeAfterglow.new()
 				story_han_blade.z_index = paint.z_index
 				story_han_blade.projection = func(point: Vector3) -> Vector2: return _project_actor_point(actor.preview, point)
@@ -339,7 +353,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 				if int(story_encounter.number) == 2:
 					story_han_crescents = HanCrescents.new()
 					add_child(story_han_crescents)
-					story_han_crescents.configure(story_han_blade.projection, neutral_actor_frame, paint.z_index, paint.z_index)
+					story_han_crescents.configure(story_han_blade.projection, neutral_actor_frame, paint.z_index, paint.z_index, true)
 			else:
 				presentation.queue_free()
 		var visual_multiplier:=Hunt.BATTLEFIELD_MODEL_MULTIPLIER if not story_encounter.is_empty() else 1.0
@@ -615,6 +629,8 @@ func _free_to_cast(i:int)->bool:
 
 func _request(key:String,i:int)->void:
 	var cost:=2 if key=="skill" else 3
+	if units[i].has("han_boss_knockdown") or (i == 0 and is_finite(han_entry_draw_at) and elapsed < han_entry_draw_at + HanEntryDraw.DURATION):
+		return
 	if not story_allows(i, key) or not _free_to_cast(i) or units[i].sp+0.000001<float(cost):return
 	var target:=_target(i)
 	if target<0:return
@@ -924,7 +940,9 @@ func _approach(i:int,target:Vector2,dt:float)->void:
 	var u:=units[i]
 	var delta:Vector2=target-u.feet
 	var speed := campaign_walk_speed if not story_encounter.is_empty() else 98.0 if i < 3 else 104.0
-	var step := minf(speed * dt, maxf(0.0, delta.length() - _gap(i)))
+	var remaining := maxf(0.0,delta.length()-_gap(i))
+	if i==0 and not story_encounter.is_empty():speed=Hunt.HanApproach.speed(remaining,campaign_walk_speed)
+	var step := minf(speed * dt, remaining)
 	if not story_encounter.is_empty():
 		_campaign_step(i, delta.normalized(), step)
 		return
@@ -1004,6 +1022,10 @@ func tick(delta:float,paused:bool,real_delta:float=-1.0)->void:
 	if han_cinema_active():
 		var han := units[0]
 		var view: HybridCharacter = han.actor.preview
+		if han.hp > 0 and han.move == "chain" and int(han.victim) >= 3 and int(han.victim) < units.size():
+			var target := _deer_tip(units[int(han.victim)])
+			var project := func(point: Vector3) -> Vector2: return _project_actor_point(view, point)
+			HanContactPose.land(story_han_view, view.camera, project, target, han_cinema.wall)
 		var tip := _project_actor_point(view, story_han_view.approved_weapon.to_global(StoryHan.APPROVED_BLADE_TIP))
 		if han.hp <= 0 and han_cinema.landed < 0.0:
 			han_cinema.finish()
@@ -1020,7 +1042,7 @@ func _present_story_ally_death(u: Dictionary) -> void:
 	var grave_age := maxf(0.0, float(u.age) - duration)
 	actor.preview.modulate.a = DeathArt.model_alpha(grave_age)
 	if u.id == "hangyeol" and story_han_view != null:
-		story_han_view.show_duel_motion("death", u.age, duration, false)
+		han_grounded_death.sample(story_han_view, actor.preview.camera, u.age, duration)
 	if u.id=="saebom" and campaign_saebom!=null:campaign_saebom.sync("death",u.age)
 	actor.death_effect.position = u.feet
 	actor.death_effect.z_index = 598
@@ -1163,11 +1185,17 @@ func _start_story_deer_shove()->bool:
 	story_deer_shove_han=han.feet
 	story_deer_shove_han_end=Vector2(maxf(165.,story_deer_shove_han.x-STORY_SHOVE_AIR_TRAVEL-STORY_SHOVE_GROUND_EXTRA),story_deer_shove_han.y+6.)
 	story_deer_shove_deer=deer.feet
+	if story_han_view != null:
+		story_han_view.sample_han_clip(StoryHan.FLIGHT_CLIP, story_han_view.ap.get_animation(StoryHan.FLIGHT_CLIP).length)
+		han_story_floor = HanStoryStandUp.lowest_support(story_han_view)
 	han.actor.play("hit")
 	deer.actor.play("attack")
 	return true
 
 const HAN_STORY_SHOVE_FLY_UP: Animation = preload("res://assets/characters/res050/han-story-deer-shove-fly-up.res")
+
+const HanStoryStandUp := preload("res://scripts/hunt_han_story_stand_up.gd")
+var han_story_floor := 0.0
 
 const STORY_SHOVE_LAND := .87
 const STORY_SHOVE_HANDOFF := 1.38
@@ -1242,14 +1270,18 @@ func _tick_story_deer_shove(real_delta:float)->bool:
 		# displacement is now a short grounded slide, not an upright recovery.
 		var air := clampf((t-.29)/.58,0.,1.)
 		han.actor.preview.position.y -= 68. * 4. * air * (1. - air)
-		han.actor.preview.position.y += 13. * smoothstep(.79,STORY_SHOVE_LAND,t) + 2. * smoothstep(STORY_SHOVE_LAND,.96,t)
+		if story_han_view != null:
+			var settling := smoothstep(STORY_SHOVE_LAND - .085, STORY_SHOVE_LAND, t)
+			HanStoryStandUp.align_approved_floor(story_han_view, han.actor.preview, han_story_floor, settling)
+		else:
+			han.actor.preview.position.y += 13. * smoothstep(.79,STORY_SHOVE_LAND,t) + 2. * smoothstep(STORY_SHOVE_LAND,.96,t)
 	if t>=STORY_SHOVE_HANDOFF:
 		deer.feet=story_deer_shove_deer
 		deer.actor.play(deer.move)
 		han.feet=story_deer_shove_han_end
 		story_deer_shove_clock=-1.0
 		# Complete the planted get-up before opening the original Uram cut-in.
-		story_han_stand_up = preload("res://scripts/hunt_han_story_stand_up.gd").new(han.actor, han.feet, story_han_view)
+		story_han_stand_up = HanStoryStandUp.new(han.actor, han.feet, story_han_view, han_story_floor)
 		story_han_stand_up.sample(0.0)
 	return true
 
@@ -1434,7 +1466,15 @@ func _step(dt:float)->void:
 			if u.age>=(Knife.DURATION if i==2 and u.move=="skill" and bool(u.get("bom_near_skill",false)) else float(u.actor.duration))+extra and not (i==1 and u.move=="counter" and not uram_ordinary_wave.is_empty()):_play(u,"idle")
 			continue
 		if u.move=="hit":
-			if u.age>=u.actor.duration:_play(u,"idle")
+			if u.has("han_boss_knockdown"):
+				var pushed: Vector2 = u.han_knockdown_start.lerp(u.han_knockdown_end, HanBossKnockdown.slide_progress(u.age))
+				var anchor: Vector2 = u.feet
+				_campaign_step(i, anchor.direction_to(pushed), anchor.distance_to(pushed))
+				if u.age >= HanBossKnockdown.DURATION:
+					u.erase("han_boss_knockdown")
+					_play(u, "idle")
+			elif u.age>=u.actor.duration:
+				_play(u,"idle")
 			continue
 		# An already committed attack may land. Hold Han and his opponents in
 		# combat ready after recovery until the approved effect has finished.
@@ -1462,9 +1502,17 @@ func _step(dt:float)->void:
 		if arrival_pending:
 			# Ordinary campaign travel uses the same gait and pace as the existing walk lane.
 			var gait := "run" if story_encounter.is_empty() else "walk"
+			if i==0 and not story_encounter.is_empty():
+				if u.move not in ["walk","run"]:han_approach.reset()
+				gait="run" if Hunt.HanApproach.blend(ours.distance_to(theirs)-_gap(i),campaign_walk_speed)>.5 else "walk"
 			if u.move!=gait:_play(u,gait)
 			if formation_aggro:_approach_enemy_slot(i,target,dt)
 			else:_approach(i,theirs,dt)
+		elif i == 0 and story_han_view != null and elapsed < han_entry_draw_at + HanEntryDraw.DURATION:
+			if not is_finite(han_entry_draw_at):
+				han_entry_draw_at = elapsed
+			if u.move != "idle":
+				_play(u, "idle")
 		elif i==2 and campaign_saebom!=null and not u.get("approved_drawn",false):
 			if u.move!="idle":_play(u,"idle")
 			if not u.has("draw_started"):u.draw_started=elapsed
@@ -1852,6 +1900,15 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		units[i].charge_hit_at = elapsed
 	if j==0:
 		target.erase(HanStrongHitVisual.START)
+		if story_han_view != null and key == "attack" and int(target.hp) > 0 and int(target.hp) < hp_before:
+			var shoulder := story_han_view.rig.find_bone("RightShoulder")
+			var point := _project_actor_point(target.actor.preview, story_han_view.bone_world(shoulder).origin)
+			var source: Vector2 = units[i].feet
+			target.han_ordinary_hit_at = elapsed
+			target.han_ordinary_hit_point = point
+			target.han_ordinary_hit_direction = (source - Vector2(0, 23)).direction_to(point)
+	if i == 0 and story_han_crescents != null and key == "attack" and j >= 3 and target.hp > 0 and target.hp < hp_before and ApprovedDeerPose.supports(target.id):
+		target.han_basic_contact_at = elapsed
 	var saebom_switch_hit:=false
 	if j==2 and target.hp<hp_before and local_melee_polish and not bool(target.get("bom_close",false)):
 		_remember_saebom_proximity(target,_target(2))
@@ -1903,7 +1960,18 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		heavy_events.append({"at":elapsed,"point":impact_point,"ground":ground,"forward":from.direction_to(ground)})
 	elif key!="han_chain_splash" and not (i==2 and (key=="saebom_melee_2sp_4" or (key=="attack" and _uses_close_basic_pose(units[i],j)))):
 		glints.append({"at":elapsed,"point":impact_point,"tint":Color("ffc971") if i<3 else Color("f0ffe8"),"rope":i==2 and key=="attack" and stone_impact.is_finite()})
-	if target.hp<=0:_play(target,"death")
+	if target.hp<=0:
+		target.erase("han_boss_knockdown")
+		_play(target,"death")
+	elif j == 0 and i >= 3 and story_han_view != null and key == "skill" and units[i].id == "adult" and story_encounter.get("rank") == "finalboss" and int(target.hp) < hp_before and target.move in ["idle", "walk", "run", "hit"]:
+		if not target.has("han_boss_knockdown"):
+			var attacker: Vector2 = units[i].feet
+			var anchor: Vector2 = target.feet
+			var away := attacker.direction_to(anchor)
+			target.han_boss_knockdown = HanBossKnockdown.new(story_han_view)
+			target.han_knockdown_start = anchor
+			target.han_knockdown_end = anchor + away * HanBossKnockdown.SLIDE_DISTANCE
+			_play(target, "hit")
 	else:
 		var resting:bool=target.move in ["idle","run","walk"]
 		target.ordinary_resting_hit=resting and (key=="attack" or saebom_switch_hit)
@@ -2046,8 +2114,16 @@ func _sample_story_han(u: Dictionary) -> void:
 	var duration: float = u.actor.duration
 	var move: String = u.move
 	var hit_age := elapsed - float(u.get(HanStrongHitVisual.START, -INF))
+	var ordinary_age := elapsed - float(u.get("han_ordinary_hit_at", -INF))
+	story_han_hit_strokes.sample(ordinary_age, u.get("han_ordinary_hit_point", Vector2.INF), u.get("han_ordinary_hit_direction", Vector2.ZERO))
 	var heavy_duration: float = StoryHan.APPROVED_HEAVY_RECOIL.length
-	if move in ["hit", "idle"] and hit_age < heavy_duration:
+	if u.has("han_boss_knockdown"):
+		u.han_boss_knockdown.sample(age)
+	elif move == "idle" and is_finite(han_entry_draw_at) and hit_age >= heavy_duration and ordinary_age >= .49:
+		if han_entry_draw == null:
+			han_entry_draw = HanEntryDraw.new(story_han_view, u.actor.preview.camera)
+		han_entry_draw.sample(elapsed - han_entry_draw_at)
+	elif move in ["hit", "idle"] and hit_age < heavy_duration:
 		story_han_view.show_duel_motion("heavy_hit", hit_age, heavy_duration, true)
 	elif move == "skill":
 		if story_han_crescents != null:
@@ -2060,18 +2136,16 @@ func _sample_story_han(u: Dictionary) -> void:
 	elif move in ["attack", "chain"]:
 		story_han_view.show_hunt_attack("basic" if move == "attack" else move, age, duration, elapsed)
 	elif move in ["walk", "run"]:
-		var view: HybridCharacter = u.actor.preview
-		var origin := view.camera.unproject_position(Vector3.ZERO)
-		var pixel := origin + (u.feet as Vector2) / (view.display.scale * view.scale)
-		var ray := view.camera.project_ray_normal(pixel)
-		var start := view.camera.project_ray_origin(pixel)
-		var ground := start - ray * (start.y / ray.y)
-		story_han_view.show_duel_motion(move, age, duration, true, ground)
+		var target:=_target(0)
+		var remaining:=0.0 if target<0 else (u.feet as Vector2).distance_to(units[target].feet)-_gap(0)
+		han_approach.sample(story_han_view,u.feet,remaining,campaign_walk_speed,story_han_blade.projection)
 	else:
 		story_han_view.show_duel_motion(move, elapsed - story_han_ready_at if move == "idle" else age, duration, true)
+		if move in ["idle", "hit"] and ordinary_age >= 0.0 and ordinary_age < .49:
+			HanContactPose.recoil(story_han_view, u.actor.preview.camera, ordinary_age)
 	if story_han_crescents != null:
 		if move == "attack":
-			story_han_crescents.sample_basic(story_han_view, age, _deer_tip(units[int(u.victim)]))
+			story_han_crescents.sample_basic(story_han_view, age, _deer_tip(units[int(u.victim)]), u.actor.preview.camera)
 		else:
 			story_han_crescents.finish_pose()
 	_sample_story_han_blade(move, age)
@@ -2193,6 +2267,8 @@ func _draw_pose(dt:float)->void:
 				# Keep the native (pre-retarget) run sampled above.
 				if u.move!="run":
 					ApprovedDeerPose.apply(actor.preview.skeleton,"heavy_hit" if heavy else "hunt_idle" if u.move=="idle" else u.move,motion_age)
+		if i >= 3 and u.hp > 0 and u.has("han_basic_contact_at"):
+			HanBasicPose.receive(actor.preview.skeleton, actor.preview.camera, elapsed - float(u.han_basic_contact_at))
 		if i==0 and u.move=="run" and not story_encounter.is_empty():
 			var target:=_target(i)
 			if target>=0:

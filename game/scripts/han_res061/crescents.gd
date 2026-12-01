@@ -4,6 +4,7 @@ const Han := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const BasicWave := preload("basic_crescent.gd")
 const SkillWave := preload("skill_crescent.gd")
 const SkillTrail := preload("skill_trail.gd")
+const BasicPose := preload("res://scripts/han_res066/basic_pose.gd")
 const SingleCut := preload("single_cut.gd")
 const BASIC_RELEASE := .135
 const BASIC_FLIGHT_SECONDS := .30
@@ -16,6 +17,7 @@ var basic: BasicWave
 var skill: SkillWave
 var trail: SkillTrail
 var cut: SingleCut
+var basic_pose: BasicPose
 var action := ""
 var launched := false
 var basic_burst_at := -1.0
@@ -25,7 +27,7 @@ var recent_tips := PackedVector2Array()
 var planted_pose: Dictionary[int, Transform3D] = {}
 var planted_hips := Transform3D.IDENTITY
 
-func configure(project: Callable, frame_zoom: float, wave_z: int, trail_z: int) -> void:
+func configure(project: Callable, frame_zoom: float, wave_z: int, trail_z: int, res066 := false) -> void:
 	projection = project
 	scale_factor = APPROVED_FRAME_ZOOM / frame_zoom
 	basic = BasicWave.new()
@@ -41,10 +43,15 @@ func configure(project: Callable, frame_zoom: float, wave_z: int, trail_z: int) 
 	trail.z_index = trail_z
 	add_child(trail)
 	cut = SingleCut.new()
+	if res066:
+		cut.apply_res066_timing()
+		basic_pose = BasicPose.new()
 
 func begin_basic(model: Han, ready_time: float) -> void:
 	finish_pose()
 	action = "basic"
+	if basic_pose != null:
+		basic_pose.fist_pose.clear()
 	recent_tips.clear()
 	model.show_battle_ready(ready_time)
 	var rig := model.rig
@@ -55,7 +62,7 @@ func begin_basic(model: Han, ready_time: float) -> void:
 		var bone := rig.find_bone(name)
 		if bone >= 0: planted_pose[bone] = rig.get_bone_pose(bone)
 
-func sample_basic(model: Han, age: float, target: Vector2) -> void:
+func sample_basic(model: Han, age: float, target: Vector2, camera: Camera3D = null) -> void:
 	if action != "basic": return
 	var rig := model.rig
 	var grip := model.bone_world(model.hand_index).affine_inverse() * model.approved_weapon.global_transform
@@ -63,6 +70,8 @@ func sample_basic(model: Han, age: float, target: Vector2) -> void:
 	rig.set_bone_global_pose(rig.find_bone("Hips"), rig.global_transform.affine_inverse() * planted_hips)
 	rig.force_update_all_bone_transforms()
 	model.approved_weapon.global_transform = model.bone_world(model.hand_index) * grip
+	if basic_pose != null and camera != null and age >= BASIC_RELEASE:
+		basic_pose.follow(model, camera, age - BASIC_RELEASE)
 	if not target.is_finite() or age >= BASIC_IMPACT: return
 	var tip: Vector2 = projection.call(model.approved_weapon.to_global(Han.APPROVED_BLADE_TIP))
 	tip /= scale_factor

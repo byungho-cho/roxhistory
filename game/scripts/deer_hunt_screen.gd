@@ -229,6 +229,8 @@ const FIRST_HUNT_HAN_VISUAL_SCALE := 1.58
 const FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE := 1.35
 const FIRST_HUNT_HAN_STANDOFF := 51.0
 const FIRST_HUNT_WALK_SPEED := 132.0
+const HanApproach := preload("res://scripts/han_approach_gait.gd")
+var han_approach := HanApproach.new()
 const FIRST_HUNT_HAN_WALK_STRIDE_SCALE := 1.5
 const FOREST_DUEL_LANE := Vector2(1.0,-.60)
 const FOREST_DUEL_BASIC_CONTACT_START := .13
@@ -2006,6 +2008,7 @@ func start_combat() -> void:
 	else:
 		pan = Vector2.ZERO
 	if _uses_independent_first_hunt():
+		han_approach.reset()
 		first_hunt_han_ground = hunters[0].position
 		first_hunt_prey_ground = deer.position
 		first_hunt_attack_ground = first_hunt_prey_ground.move_toward(first_hunt_han_ground, FIRST_HUNT_HAN_STANDOFF)
@@ -2125,7 +2128,10 @@ func finish_battle_transition() -> void:
 			if stage_one_one:
 				first_hunt_crescents = HanCrescents.new()
 				battlefield.add_child(first_hunt_crescents)
-				first_hunt_crescents.configure(_project_first_hunt_han, _resting_battlefield_zoom(), 8, first_hunt_blade.z_index)
+				first_hunt_crescents.configure(_project_first_hunt_han, _resting_battlefield_zoom(), 8, first_hunt_blade.z_index, true)
+				first_hunt_hit_strokes = HanHitStrokes.new()
+				first_hunt_hit_strokes.z_index = 18
+				battlefield.add_child(first_hunt_hit_strokes)
 	transition_elapsed = -1.0
 	combat.show()
 	combat.modulate.a = 1.0
@@ -2217,6 +2223,14 @@ var manual_front_fx := FrontFx.new()
 var manual_art_ready := false
 const HanBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
 const HanCrescents := preload("res://scripts/han_res061/crescents.gd")
+const HanContactPose := preload("res://scripts/han_res066/contact_pose.gd")
+const HanBasicPose := preload("res://scripts/han_res066/basic_pose.gd")
+const HanHitStrokes := preload("res://scripts/han_res066/impact.gd")
+const HanGroundedDeath := preload("res://scripts/han_res066/grounded_death.gd")
+const HanEntryDraw := preload("res://scripts/han_res066/entry_draw.gd")
+var han_entry_draw: HanEntryDraw
+var han_entry_draw_at := INF
+var han_grounded_death := HanGroundedDeath.new()
 const HanSkillImpact := preload("res://scripts/han_skill_impact.gd")
 const HanGround := preload("res://scripts/hunt_han_3sp_ground.gd")
 const HanRisingAura := preload("res://scripts/han_rising_aura.gd")
@@ -2231,6 +2245,9 @@ var first_hunt_chain_aura: HanRisingAura
 var first_hunt_combo_at := -INF
 var first_hunt_blade_action := 0
 var first_hunt_han_hit_at := -INF
+var first_hunt_hit_strokes: HanHitStrokes
+var first_hunt_hit_point := Vector2.INF
+var first_hunt_hit_direction := Vector2.ZERO
 
 const PreyFx := preload("res://scripts/hunt_production_prey_effects.gd")
 const RallyFx := preload("res://scripts/hunt_production_saebom_rally_vfx.gd")
@@ -2492,7 +2509,7 @@ func _draw_normal_hunt_art(front:bool) -> void:
 
 
 func _can_take_hunt_input() -> bool:
-	return running and not result_shown and exit_popup == null and not app.modal and app.application_active and (not _uses_independent_first_hunt() or _first_hunt_has_melee_range())
+	return running and not result_shown and exit_popup == null and not app.modal and app.application_active and (not _uses_independent_first_hunt() or (_first_hunt_has_melee_range() and (battle_han_view == null or manual_combat_clock >= han_entry_draw_at + HanEntryDraw.DURATION)))
 
 
 func _uses_ordered_chain() -> bool:
@@ -2749,7 +2766,11 @@ func _tick_first_hunt_deer(elapsed:float) -> void:
 		rules.resolve_independent_prey_basic(0)
 		if rules.party_hp[0] < hp and rules.party_hp[0] > 0:
 			first_hunt_han_hit_at = manual_combat_clock
-			if is_instance_valid(first_hunt_blade):
+			if is_instance_valid(first_hunt_hit_strokes):
+				var shoulder := battle_han_view.rig.find_bone("RightShoulder")
+				first_hunt_hit_point = _project_first_hunt_han(battle_han_view.bone_world(shoulder).origin)
+				first_hunt_hit_direction = _first_hunt_crescent_target().direction_to(first_hunt_hit_point)
+			elif is_instance_valid(first_hunt_blade):
 				var spine := battle_han_view.rig.find_bone("Spine")
 				var contact := _project_first_hunt_han(battle_han_view.bone_world(spine).origin)
 				manual_effects.append({"kind": "lab_deer_basic", "age": 0.0, "pos": contact})
@@ -3001,7 +3022,7 @@ func _sample_first_hunt_blade(at: float, skill: bool) -> void:
 	if not is_instance_valid(first_hunt_blade):
 		return
 	if not skill and first_hunt_crescents != null:
-		first_hunt_crescents.sample_basic(battle_han_view, at, _first_hunt_crescent_target())
+		first_hunt_crescents.sample_basic(battle_han_view, at, _first_hunt_crescent_target(), hunters[0].camera)
 	var blade := PackedVector3Array()
 	if not skill or at <= HanModel.DUEL_COMBO_LIGHT_END:
 		var weapon := battle_han_view.approved_weapon
@@ -3561,7 +3582,13 @@ func _advance_hunt_frame(delta: float) -> void:
 		if _uses_independent_first_hunt() and not _first_hunt_has_melee_range():
 			# Start ordinary melee travel when the first attack is ready.
 			var walking_time := clampf(manual_combat_clock - first_hunt_han_ready, 0.0, elapsed)
-			first_hunt_han_ground = first_hunt_han_ground.move_toward(first_hunt_attack_ground, FIRST_HUNT_WALK_SPEED * walking_time)
+			var remaining := first_hunt_han_ground.distance_to(first_hunt_attack_ground)
+			var approach_speed := HanApproach.speed(remaining,FIRST_HUNT_WALK_SPEED)
+			first_hunt_han_ground = first_hunt_han_ground.move_toward(first_hunt_attack_ground, approach_speed * walking_time)
+			if _first_hunt_has_melee_range():first_hunt_han_ready=maxf(first_hunt_han_ready,manual_combat_clock+.12)
+		if _uses_independent_first_hunt() and battle_han_view != null and _first_hunt_has_melee_range() and not is_finite(han_entry_draw_at):
+			han_entry_draw_at = manual_combat_clock
+			first_hunt_han_ready = maxf(first_hunt_han_ready, han_entry_draw_at + HanEntryDraw.DURATION)
 		chain_window.advance(manual_input_clock)
 		var han_basic_pending := impact_pending and _is_first_hunt_han_basic()
 		if han_basic_pending or (impact_pending and (pose == "counter" or _is_native_manual(pose))):
@@ -4179,7 +4206,7 @@ func update_actors(delta: float) -> void:
 			han_fall_age+=maxf(0.0,delta)
 			hunter.resident_sample("death",minf(han_fall_age,fall_span-.00001))
 			if battle_han_view != null:
-				battle_han_view.show_duel_motion("death",han_fall_age,fall_span,false)
+				han_grounded_death.sample(battle_han_view, hunter.camera, han_fall_age, fall_span)
 			if han_fall_age >= fall_span:
 				if han_grave == null:
 					han_grave = FirstHuntDrop.new()
@@ -4223,10 +4250,7 @@ func update_actors(delta: float) -> void:
 				_plant_first_hunt_basic_root(hunter.skeleton,hunter.root_bone)
 			if stage_han and battle_han_view != null:
 				if han_walking:
-					# The solo route uses screen ground units rather than the squad's
-					# model projection. Match the visible stride at the same travel speed.
-					var walk_ground := Vector3(base.x, 0.0, base.y) / (STONE_METRIC * FIRST_HUNT_HAN_WALK_STRIDE_SCALE)
-					battle_han_view.show_duel_motion("walk",manual_combat_clock-first_hunt_han_ready,1.0,true,walk_ground)
+					han_approach.sample(battle_han_view,base,base.distance_to(first_hunt_attack_ground),FIRST_HUNT_WALK_SPEED,_project_first_hunt_han)
 				elif is_finite(first_hunt_combo_at) and _first_hunt_combo_clock() < HanModel.DUEL_COMBO_RECOVERY.length:
 					var combo_clock := _first_hunt_combo_clock()
 					if first_hunt_crescents != null:
@@ -4240,8 +4264,14 @@ func update_actors(delta: float) -> void:
 					var hit_age_now := manual_combat_clock - first_hunt_han_hit_at
 					if hit_age_now < .24:
 						battle_han_view.show_duel_motion("hit", hit_age_now, .24, true)
+					elif running and is_finite(han_entry_draw_at):
+						if han_entry_draw == null:
+							han_entry_draw = HanEntryDraw.new(battle_han_view, hunter.camera)
+						han_entry_draw.sample(manual_combat_clock - han_entry_draw_at)
 					else:
 						battle_han_view.show_battle_ready(manual_combat_clock)
+					if is_instance_valid(first_hunt_hit_strokes) and hit_age_now < .49:
+						HanContactPose.recoil(battle_han_view, hunter.camera, hit_age_now)
 					if is_instance_valid(first_hunt_blade):
 						first_hunt_blade.clear_history()
 				elif HanModel.HUNT_ATTACK_CLIPS.has(motion):
@@ -4253,6 +4283,8 @@ func update_actors(delta: float) -> void:
 						_sample_first_hunt_blade(pose_clock, false)
 				else:
 					battle_han_view.show_duel_motion(motion, motion_time, duration, true)
+				if solo_han_cinema != null and solo_han_cinema.active():
+					HanContactPose.land(battle_han_view, hunter.camera, _project_first_hunt_han, _first_hunt_crescent_target(), solo_han_cinema.wall)
 			elif i==0 and hunter is Frontline.Han:
 				if stage_han and running and not approaching and approach>=1.0 and motion=="basic" and pose=="auto_thrust" and rules.outcome.is_empty():
 					HanCombatIdleVisual.basic(hunter,pose_clock)
@@ -4366,6 +4398,8 @@ func update_actors(delta: float) -> void:
 		else:_pose_adult_boar(deer,charge)
 	else: deer.animate_rig(delta)
 	if charge and rules.attacker == 1 and guard_prey_origin.is_finite(): _align_uram_guard()
+	if is_instance_valid(first_hunt_hit_strokes):
+		first_hunt_hit_strokes.sample(manual_combat_clock - first_hunt_han_hit_at, first_hunt_hit_point, first_hunt_hit_direction)
 	var prey_visual_anchor := deer.position+ordinary_prey_visual_offset
 	prey_hud.position = prey_visual_anchor + Vector2(0,-deer.world_height*deer.scale.y-15)
 	prey_hud.visible = arrival_finished
@@ -4499,6 +4533,8 @@ func _present_first_hunt_flower_deer(actor: NativeBoar, striking: bool, strike_a
 		_blend_local_bones(actor.rig, guard, weight)
 	actor.pivot.position.y = height
 	_plant_first_hunt_basic_root(actor.rig, actor.native.root_index)
+	if first_hunt_crescents != null and first_hunt_crescents.basic_burst_at >= 0.0 and rules.deer_hp > 0 and running:
+		HanBasicPose.receive(actor.rig, actor.camera, manual_combat_clock - first_hunt_crescents.basic_burst_at)
 
 func _pose_planted_first_hunt_deer_basic(actor:NativeBoar,age:float) -> void:
 	if adult_markers.is_empty() or not is_instance_valid(actor.native):return

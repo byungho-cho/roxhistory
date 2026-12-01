@@ -4,6 +4,32 @@ extends RefCounted
 const MOTION := "res://data/han_res061_single_cut.json"
 var authored: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MOTION))
 
+func apply_res066_timing() -> void:
+	# Resample the approved two-handed cut. Its grip solver, blade trail,
+	# projectile release and combat clock still come from the hunting scene.
+	var original: Array = authored.single
+	var poses := []
+	var timing := PackedVector2Array([Vector2(0,0),Vector2(7,12),Vector2(10,14),
+		Vector2(14,19),Vector2(18,23),Vector2(24,25),Vector2(37,37)])
+	for frame in original.size():
+		var seg := 0
+		while seg < timing.size()-2 and frame > timing[seg+1].x:
+			seg += 1
+		var source := remap(frame,timing[seg].x,timing[seg+1].x,timing[seg].y,timing[seg+1].y)
+		var index := floori(source)
+		var row: Array = original[index].duplicate()
+		for j in row.size():
+			row[j] = lerpf(original[index][j],original[mini(index+1,original.size()-1)][j],source-index)
+		var brace := smoothstep(0.,6.,frame)*(1.-smoothstep(10.,14.,frame))
+		var follow := smoothstep(11.,17.,frame)*(1.-smoothstep(22.,34.,frame))
+		row[0] += -.038*brace + .018*follow  # hand center in camera space
+		row[1] += .046*brace
+		row[6] += -.046*brace + .035*follow  # hip transfer across planted feet
+		row[7] += .045*brace + .024*follow
+		row[8] += -4.*brace + 3.*follow
+		poses.append(row)
+	authored.single = poses
+
 func v(row:Array,n:=0)->Vector3:
 	return Vector3(row[n],row[n+1],row[n+2])
 

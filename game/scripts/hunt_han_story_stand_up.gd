@@ -15,13 +15,15 @@ var idle_floor: float
 var ground: Vector2
 var down: Vector2
 var age := 0.0
+var approved_floor := 0.0
 
-func _init(fighter, anchor: Vector2, presentation: StoryHan = null) -> void:
+func _init(fighter, anchor: Vector2, presentation: StoryHan = null, floor_height := 0.0) -> void:
 	actor = fighter
 	view = actor.preview
 	ground = anchor
 	down = view.position
 	approved_view = presentation
+	approved_floor = floor_height
 	if approved_view != null:
 		return
 	skeleton = view.skeleton
@@ -47,7 +49,8 @@ func sample(delta: float) -> bool:
 		var finish := approved_view.ap.get_animation(StoryHan.FLIGHT_CLIP).length
 		var time := lerpf(StoryHan.FLIGHT_LANDING, finish, age / STAND_UP.length)
 		approved_view.sample_han_clip(StoryHan.FLIGHT_CLIP, time)
-		view.position = down.lerp(ground, smoothstep(0.0, .30, age))
+		view.position = ground
+		align_approved_floor(approved_view, view, approved_floor, 1.0)
 		view.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		return age >= STAND_UP.length
 	actor.resident_sample("idle", .3)
@@ -74,3 +77,16 @@ func sample(delta: float) -> bool:
 	view.position = down.lerp(ground, enter)
 	view.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	return age >= STAND_UP.length
+
+static func lowest_support(m) -> float:
+	var low := INF
+	for item in [["Hips",.14],["Spine01",.13],["Spine02",.12],["Head",.13],["LeftHand",.043],["RightHand",.043],["LeftLeg",.06],["RightLeg",.06],["LeftFoot",.048],["RightFoot",.048],["LeftToeBase",.028],["RightToeBase",.028]]:
+		var height:float = m.bone_world(m.rig.find_bone(item[0])).origin.y
+		low = minf(low,height-float(item[1]))
+	return low
+
+static func align_approved_floor(model: StoryHan, actor_view: HybridCharacter, floor_height: float, weight: float) -> void:
+	var hip := model.bone_world(model.rig.find_bone("Hips")).origin
+	var correction := Vector3.UP * (floor_height - lowest_support(model))
+	var vertical := actor_view.camera.unproject_position(hip + correction).y - actor_view.camera.unproject_position(hip).y
+	actor_view.position.y += vertical * actor_view.display.scale.y * actor_view.scale.y * weight
