@@ -167,6 +167,7 @@ const STEP := 1.0/120.0
 const SaebomMelee=preload("res://scripts/duel_shared_world.gd")
 const Knife=preload("res://scripts/duel_saebom_stone_knife.gd")
 var knife_events:Array[Dictionary]=[]
+const HAN_DRILL_3SP_DAMAGE := 38
 const HAN_3SP_SPLASH_FRACTION:=.60
 const CampaignSaebom := preload("res://scripts/saebom_approved/field_rig.gd")
 const CampaignSaebomFx := preload("res://scripts/hunt_campaign_saebom_fx.gd")
@@ -1769,11 +1770,12 @@ func _resolve(i:int)->void:
 		return
 	# The ground strike reaches all living enemies on the existing contact beat.
 	if i == 0 and u.move == "chain":
-		var power := HeroGrowth.HAN_CHAIN_DAMAGE * story_allied_growth[0]
+		var campaign := not story_encounter.is_empty()
+		var power := float(_campaign_ally_stats(0).chain) if campaign else HAN_DRILL_3SP_DAMAGE * story_allied_growth[0]
 		if u.rally > elapsed:
 			power *= 1.20 if local_melee_polish else 1.25
 		var amount := roundi(power)
-		if not story_encounter.is_empty():
+		if campaign:
 			var story_targets := _story_skill_targets(j)
 			for rank in story_targets.size():
 				var target_index := story_targets[rank]

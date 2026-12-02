@@ -310,6 +310,7 @@ const ART := "res://assets/ui/hunting-combat/"
 var preparation: Control
 var combat: Control
 var combat_controls: Control
+var party_skill_controls: Control
 var placement_grid: Control
 var portrait_frames: Array[Panel] = []
 var assigned_cells: Array[int] = FORMATION_DEFAULT_CELLS.duplicate()
@@ -1238,12 +1239,17 @@ func build_combat() -> void:
 	combat = layer()
 	combat.hide()
 	combat_controls = layer(combat)
+	party_skill_controls = layer(combat_controls)
+	party_skill_controls.name = "HuntPartySkillControls"
+	# Keep the interactive cards above depth-sorted actors and battlefield effects,
+	# with story cut-ins and pause chrome still in front.
+	party_skill_controls.z_index = 1000
 	for index in hunters.size():
 		var hud:=SkillHUD.new()
 		hud.position=Vector2(447. if prep_ally_count==1 and index==0 else 354.6+92.4*index,437)
 		hud.chain_allowed=not (stage_one_one and (rules.first_hunt or chapter_story_number == 0))
 		hud.hunt_han_portraits = true
-		combat_controls.add_child(hud)
+		party_skill_controls.add_child(hud)
 		hud.reset(["hangyeol","uram","saebom"][index])
 		hud.enable_duel_ready_feedback()
 		hud.enable_portrait_damage_feedback()
@@ -3300,7 +3306,7 @@ func _start_chapter_story_preview() -> void:
 	battlefield.queue_redraw()
 	for head in head_headers: head.panel.hide()
 	for tag in prep_tags: tag.hide()
-	battle.hud_parent.reparent(combat_controls, false)
+	battle.hud_parent.reparent(party_skill_controls, false)
 	for actor in hunters:
 		actor.hide()
 		actor.set_enabled(false)
