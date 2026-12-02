@@ -1,0 +1,227 @@
+extends Control
+
+const ViewportLayout := preload("res://scripts/viewport_layout.gd")
+const DESIGN_SIZE := Vector2(1280, 720)
+const LANE := Rect2(302, 600, 677, 36)
+const START_X := 327.0
+const END_X := 952.0
+const SPEAKER_ON := preload("res://assets/ui/haedongrok-launch/update-speaker-on@2x.png")
+const SPEAKER_MUTED := preload("res://assets/ui/haedongrok-launch/update-speaker-muted.png")
+const SETTINGS := preload("res://assets/ui/haedongrok-launch/update-settings@2x.png")
+const HAN_IDLE := preload("res://assets/ui/haedongrok-launch/han-idle.png")
+const HAN_CELEBRATE := preload("res://assets/ui/haedongrok-launch/han-celebrate.png")
+const HAN_RUN := [
+	preload("res://assets/ui/haedongrok-launch/han-run-01.png"),
+	preload("res://assets/ui/haedongrok-launch/han-run-02.png"),
+	preload("res://assets/ui/haedongrok-launch/han-run-03.png"),
+]
+
+signal sound_requested
+signal settings_requested
+signal primary_requested
+signal secondary_requested
+signal notes_requested
+
+var design := Control.new()
+var title_frame := AtlasTexture.new()
+var fill := Control.new()
+var runner: TextureRect
+var speaker: TextureRect
+var status: Label
+var percent: Label
+var primary: Button
+var secondary: Button
+var notes: Button
+var elapsed := 0.0
+var run_time := 0.0
+var last_advance := -1.0
+var progress := 0.0
+var complete := false
+var bold := FontVariation.new()
+
+
+func _ready() -> void:
+	mouse_filter = MOUSE_FILTER_STOP
+	bold.base_font = FigmaArt.NOTO
+	bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700.0}
+	var backdrop := art(self, preload("res://assets/ui/haedongrok-launch/update-village-dusk.jpg"), Rect2())
+	backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	design.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(design)
+	design.size = DESIGN_SIZE
+	title_frame.atlas = preload("res://assets/ui/haedongrok-launch/update-title-animation-24fps.png")
+	title_frame.region = Rect2(0, 0, 400, 198)
+	title_frame.filter_clip = true
+	art(design, title_frame, Rect2(440, 0, 400, 198))
+	art(design, preload("res://assets/ui/haedongrok-launch/update-lane-empty.png"), LANE)
+	fill.position = LANE.position
+	fill.size = Vector2(0, LANE.size.y)
+	fill.clip_contents = true
+	fill.mouse_filter = MOUSE_FILTER_IGNORE
+	design.add_child(fill)
+	art(fill, preload("res://assets/ui/haedongrok-launch/update-lane-full.png"), Rect2(Vector2.ZERO, LANE.size))
+	var deer := art(design, preload("res://assets/ui/haedongrok-launch/deer-idle.png"), Rect2())
+	place_at_feet(deer, deer.texture, Vector2(955, 607))
+	var dust := Control.new()
+	dust.mouse_filter = MOUSE_FILTER_IGNORE
+	design.add_child(dust)
+	dust.draw.connect(draw_dust.bind(dust))
+	design.set_meta("dust", dust)
+	runner = art(design, HAN_IDLE, Rect2())
+	var sound := action("", Rect2(1192, 16, 64, 64), func(): sound_requested.emit())
+	sound.name = "UpdateSpeaker"
+	speaker = art(sound, SPEAKER_ON, Rect2(8, 8, 48, 48))
+	var settings := action("", Rect2(1192, 640, 64, 64), func(): settings_requested.emit())
+	settings.name = "UpdateSettings"
+	settings.tooltip_text = "설정"
+	art(settings, SETTINGS, Rect2(8, 8, 48, 48))
+	make_label("InstalledVersion", Rect2(32, 649, 240, 26), 16)
+	make_label("InstalledBuildDate", Rect2(32, 674, 240, 22), 13)
+	status = make_label("UpdateStatus", Rect2(305, 658, 560, 32), 19)
+	percent = make_label("UpdatePercent", Rect2(865, 652, 110, 44), 28)
+	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	percent.add_theme_color_override("font_color", Color("ffe0a3"))
+	notes = action("변경 내역", Rect2(32, 29, 125, 38), func(): notes_requested.emit())
+	secondary = action("", Rect2(810, 551, 168, 40), func(): secondary_requested.emit())
+	primary = action("", Rect2(718, 488, 260, 46), func(): primary_requested.emit())
+	primary.name = "LaunchUpdatePrimary"
+	secondary.name = "LaunchUpdateSecondary"
+	resized.connect(fit)
+	fit()
+	set_progress(0.0)
+	visibility_changed.connect(reset_animation)
+
+
+func fit() -> void:
+	var bounds := ViewportLayout.content_rect(size)
+	var ratio := minf(bounds.size.x / DESIGN_SIZE.x, bounds.size.y / DESIGN_SIZE.y)
+	design.scale = Vector2.ONE * ratio
+	design.position = bounds.get_center() - DESIGN_SIZE * ratio * 0.5
+
+
+func present_version(version: String, build_date: String) -> void:
+	design.get_node("InstalledVersion").text = "v" + version
+	design.get_node("InstalledBuildDate").text = build_date
+
+
+func set_sound(enabled: bool) -> void:
+	speaker.texture = SPEAKER_ON if enabled else SPEAKER_MUTED
+	speaker.get_parent().tooltip_text = "소리 끄기" if enabled else "소리 켜기"
+
+
+func present(message: String, detail: String, primary_text: String, secondary_text: String, has_notes: bool, can_act: bool) -> void:
+	status.text = message
+	status.tooltip_text = detail
+	status.mouse_filter = MOUSE_FILTER_PASS if not detail.is_empty() else MOUSE_FILTER_IGNORE
+	primary.text = primary_text
+	primary.visible = not primary_text.is_empty()
+	primary.disabled = not can_act
+	secondary.text = secondary_text
+	secondary.visible = not secondary_text.is_empty()
+	notes.visible = has_notes
+
+
+func set_progress(value: float) -> void:
+	var next := clampf(value, 0.0, 1.0)
+	if next > progress and not complete:
+		last_advance = elapsed
+	elif next < progress:
+		last_advance = -1.0
+	progress = next
+	var foot_x := lerpf(START_X, END_X, progress)
+	fill.size.x = minf(LANE.size.x, foot_x - LANE.position.x) if progress > 0.0 else 0.0
+	percent.text = "%d%%" % floori(progress * 100.0 + 0.001)
+	place_at_feet(runner, HAN_CELEBRATE if complete else HAN_IDLE, Vector2(955 if complete else foot_x, 610))
+
+
+func show_complete() -> void:
+	complete = true
+	present("업데이트 적용 완료", "", "", "", false, false)
+	set_progress(1.0)
+
+
+func reset_animation() -> void:
+	if visible:
+		elapsed = 0.0
+		last_advance = -1.0
+		title_frame.region = Rect2(0, 0, 400, 198)
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree(): return
+	elapsed += delta
+	var frame := mini(47, floori(elapsed * 24.0))
+	var region := Rect2(float(frame % 8) * 400.0, floorf(frame / 8.0) * 198.0, 400, 198)
+	if region != title_frame.region: title_frame.region = region
+	var moving := not complete and last_advance >= 0.0 and elapsed - last_advance < 0.18
+	run_time = run_time + delta if moving else 0.0
+	var pose: Texture2D = HAN_CELEBRATE if complete else HAN_RUN[floori(run_time * 12.0) % HAN_RUN.size()] if moving else HAN_IDLE
+	place_at_feet(runner, pose, Vector2(955 if complete else lerpf(START_X, END_X, progress), 610))
+	design.get_meta("dust").queue_redraw()
+
+
+func draw_dust(layer: Control) -> void:
+	var age := elapsed - last_advance
+	if complete or last_advance < 0.0 or age > 0.28: return
+	var feet := Vector2(lerpf(START_X, END_X, progress), 610)
+	for index in range(3):
+		var drift := fposmod(elapsed * 4.0 + index * 0.36, 1.0)
+		var alpha := (1.0 - drift) * (1.0 - age / 0.28)
+		layer.draw_circle(feet - Vector2(14.0 + drift * 17.0, drift * 5.0 - 2.0), 2.0 + drift * 3.0, Color(0.87, 0.68, 0.43, alpha * 0.48))
+
+
+func place_at_feet(sprite: TextureRect, texture: Texture2D, feet: Vector2) -> void:
+	sprite.texture = texture
+	sprite.size = texture.get_size()
+	sprite.position = feet - Vector2(sprite.size.x * 0.5, sprite.size.y)
+
+
+func art(parent: Control, texture: Texture2D, rect: Rect2) -> TextureRect:
+	var sprite := TextureRect.new()
+	sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sprite.mouse_filter = MOUSE_FILTER_IGNORE
+	sprite.texture = texture
+	parent.add_child(sprite)
+	sprite.position = rect.position
+	sprite.size = rect.size
+	return sprite
+
+
+func make_label(id: String, rect: Rect2, font_size: int) -> Label:
+	var label := Label.new()
+	label.name = id
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", bold)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", Color("ede3cc"))
+	label.add_theme_color_override("font_outline_color", Color("302216"))
+	label.add_theme_constant_override("outline_size", 3)
+	design.add_child(label)
+	label.position = rect.position
+	label.size = rect.size
+	return label
+
+
+func action(text: String, rect: Rect2, handler: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = FOCUS_NONE
+	button.add_theme_font_override("font", bold)
+	button.add_theme_font_size_override("font_size", 18)
+	if text.is_empty() and rect.size.x == 64:
+		for state in ["normal", "hover", "pressed", "focus"]:
+			button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	else:
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var plate := StyleBoxFlat.new()
+			plate.bg_color = Color("533821dc") if state == "normal" else Color("765333ed")
+			plate.border_color = Color("bd9458")
+			plate.set_border_width_all(1)
+			plate.set_corner_radius_all(7)
+			button.add_theme_stylebox_override(state, plate)
+	button.pressed.connect(handler)
+	design.add_child(button)
+	button.position = rect.position
+	button.size = rect.size
+	return button

@@ -23,6 +23,7 @@ var check_status := "":
 var checked_title := false
 var title_active := false
 var restart_pending := false
+const LAUNCH_RESUME := "user://launch-update-resume.cfg"
 const TRUST := preload("res://patch_test/patch_key.gd")
 
 var cache := ("user://rox-windows-patches-" if windows_channel else "user://rox-patches-") + channel_base + "/"
@@ -52,6 +53,10 @@ var progress_text: Label
 var downloading := false
 var previous_mouse_emulation := false
 var embedded_version := str(ProjectSettings.get_setting("application/config/version",channel_base))
+var embedded_build_date := str(ProjectSettings.get_setting("application/config/build_date", ""))
+var launch_app: Node
+var launch_view: Control
+var launch_applied := false
 var cached := {}
 var candidate := {}
 var envelope := PackedByteArray()
@@ -110,10 +115,74 @@ func title_ready() -> void:
 		checked_title = true
 		check_for_patch()
 
+func configure_launch(app: Node) -> bool:
+	launch_app = app
+	# Load after mounting an update so an older bootstrap can adopt this view.
+	launch_view = load("res://patch_test/launch_update.gd").new()
+	launch_view.name = "LaunchUpdate"
+	launch_view.hide()
+	add_child(launch_view)
+	launch_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	launch_view.present_version(embedded_version, embedded_build_date)
+	launch_view.sound_requested.connect(app.toggle_sound)
+	launch_view.settings_requested.connect(app.open_launch_settings)
+	launch_view.primary_requested.connect(primary_action)
+	launch_view.secondary_requested.connect(cancel_launch_download)
+	launch_view.notes_requested.connect(dialog.show_notes)
+	sync_launch_sound()
+
+	var receipt := ConfigFile.new()
+	if receipt.load(LAUNCH_RESUME) != OK: return false
+	discard(LAUNCH_RESUME)
+	if receipt.get_value("update", "expires", 0) < Time.get_unix_time_from_system(): return false
+	if receipt.get_value("update", "version", "") != ProjectSettings.get_setting("application/config/version"): return false
+	if receipt.get_value("update", "commit", "") != ProjectSettings.get_setting("roxhistory/update/source_commit", ""): return false
+	launch_applied = true
+	launch_view.show()
+	launch_view.show_complete()
+	get_tree().create_timer(1.25).timeout.connect(func():
+		launch_applied = false
+		if not popup.visible: launch_view.hide())
+	return bool(receipt.get_value("update", "opening_finished", false))
+
+
+func remember_launch_update() -> void:
+	if not is_instance_valid(launch_app): return
+	var receipt := ConfigFile.new()
+	receipt.set_value("update", "version", candidate.version)
+	receipt.set_value("update", "commit", candidate.commit)
+	receipt.set_value("update", "opening_finished", launch_app.opening_finished)
+	receipt.set_value("update", "expires", Time.get_unix_time_from_system() + 600)
+	if receipt.save(LAUNCH_RESUME) != OK:
+		push_warning("Unable to write launch update resume receipt.")
+
+
+func sync_launch_sound() -> void:
+	if is_instance_valid(launch_view):
+		launch_view.set_sound(bool(launch_app.settings.get_value("app", "sound", true)))
+
+
+func cancel_launch_download() -> void:
+	if not apk_selected and phase == Phase.DOWNLOADING:
+		request.cancel_request()
+		verification_generation += 1
+		downloading = false
+		discard(cache + "incoming.part")
+		phase = Phase.DOWNLOAD_FAILED
+		failure_message = "다운로드를 취소했습니다."
+		render_phase()
+	elif apk_selected:
+		close_popup()
+
+
 func show_popup() -> void:
 	if not popup.visible:previous_mouse_emulation = Input.emulate_mouse_from_touch
 	Input.emulate_mouse_from_touch = true
-	shade.show()
+	if is_instance_valid(launch_view):
+		dialog.hide()
+		launch_view.show()
+	else:
+		shade.show()
 	popup.show()
 
 func leave_title() -> void:
@@ -134,6 +203,7 @@ func close_popup()->void:
 	if popup.visible:Input.emulate_mouse_from_touch = previous_mouse_emulation
 	popup.hide()
 	shade.hide()
+	if is_instance_valid(launch_view) and not launch_applied: launch_view.hide()
 
 func _process(_delta: float) -> void:
 	if apk_bridge and apk_selected:
@@ -154,11 +224,14 @@ func patch_download_stalled(received:int,now:int)->bool:
 	return now-patch_last_progress_ms>=PATCH_IDLE_TIMEOUT_MS
 
 func update_download_progress(received: int, total: int) -> void:
+	if total <= 0: return
 	var downloaded := clampi(received, 0, total)
 	progress_bar.value = minf(99.0, 100.0 * downloaded / float(total))
 	progress_text.text = "%d%%  ·  %.1f / %.1f MB" % [
 		floori(progress_bar.value), downloaded / 1000000.0, total / 1000000.0
 	]
+	if is_instance_valid(launch_view) and not launch_applied:
+		launch_view.set_progress(progress_bar.value / 100.0)
 
 func render_phase() -> void:
 	update_button.disabled = false
@@ -192,6 +265,16 @@ func render_phase() -> void:
 			dialog.render("업데이트를 진행하지 못했습니다",failure_message,"연결 상태를 확인한 뒤 다시 시도해 주세요.","","",false,"닫기","다시 시도")
 		_:
 			dialog.render("게임 업데이트","","","","",false,"닫기","")
+
+	if is_instance_valid(launch_view) and not launch_applied:
+		var secondary: String = close_button.get_node("Caption").text if apk_selected else ""
+		if phase == Phase.DOWNLOADING and not apk_selected: secondary = "다운로드 취소"
+		var message := status.text
+		if not failure_message.is_empty(): message = failure_message
+		launch_view.present(message, dialog.body.text,
+			update_button.get_node("Caption").text if update_button.visible else "", secondary,
+			dialog.notes_button.visible, not update_button.disabled)
+
 
 func check_for_patch() -> void:
 	begin_manifest_check(channel_root+"latest.json")
@@ -316,6 +399,8 @@ func primary_action() -> void:
 func download_patch() -> void:
 	if restart_pending:
 		update_button.disabled = true
+		if is_instance_valid(launch_view): launch_view.primary.disabled = true
+		remember_launch_update()
 		if OS.has_feature("android"):
 			if OS.create_instance(PackedStringArray())<0:
 				failure_message = "게임을 다시 열지 못했습니다. 한 번 더 눌러 주세요."

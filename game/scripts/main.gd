@@ -70,7 +70,6 @@ var intro_music_choice: DemoButton
 var intro_playback_failed := false
 var hunt_intro_pending := false
 var intro_sound: DemoButton
-var title_sound: DemoButton
 const RELIC_CODEX := preload("res://scripts/relic_codex.gd")
 const VILLAGE_ACTIONS := [["도감",""],["사냥","spear"],["채집","berries"],["영웅","hero"],["가방","bag"],["건설","hut"]]
 var relic_codex: RELIC_CODEX
@@ -81,7 +80,6 @@ var focus_han_icon: TextureRect
 const VILLAGE_CENTER_TOLERANCE := 2.0
 const RETURN_VILLAGE_SHOW := 460.0
 const RETURN_VILLAGE_HIDE := 300.0
-var title_prompt: DemoButton
 var intro_player: VideoStreamPlayer
 var intro_stream: VideoStream
 var intro_position := -1.0
@@ -96,30 +94,27 @@ var preparing_intro_world := false
 var intro_preload_paths: Array[String] = []
 var intro_preloaded: Array[Resource] = []
 var intro_preload_started := false
-var intro_preload_total := 0
-var title_loading: ProgressBar
-var title_world_progress := 0.0
 var title_load_generation := 0
-var title_loader_started_at := 0
 var intro_loading: Label
 var intro_probe := OS.is_debug_build() and OS.has_feature("android")
 var intro_cloud_tween: Tween
 var transition_started_at := 0
 var transition_prepare_ms := 0.0
 var first_village_loading := false
-var title_prompt_time := 0.0
 var title_update_at := -60000
-var title_cloud_seen := false
 var tutorial_choice_made := false
 var skip_tutorial := false
-var title_reveal: Tween
-var title_loader_first_frame := false
+var opening: VideoStreamPlayer
+var opening_skip: DemoButton
+var opening_finished := false
+var opening_stall := 0.0
+var opening_position := 0.0
+var launch_resume_finished := false
+var launch_settings_open := false
 var title_initial_update_done := false
 var mounted_notes_checked := false
 const PATCH_NOTES := preload("res://patch_test/patch_notes.gd")
 var title_update_in_flight := false
-const TITLE_UPDATE_TIMEOUT := 4.0
-const PATCH_DOWNLOAD_TIMEOUT := 30.0
 var task_bar: ProgressBar
 var toast_label: Label
 var toast_time := 0.0
@@ -247,16 +242,21 @@ func _ready() -> void:
 	canvas.add_child(ui)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	get_viewport().size_changed.connect(queue_layout)
+	var updates := get_node("/root/PatchBootstrap/Overlay")
+	launch_resume_finished = updates.configure_launch(self)
+	updates.request.request_completed.connect(update_title_patch_action)
+	updates.manifest_check_failed_to_start.connect(finish_title_update_check)
 	show_screen("title")
 
 func install_patch_overlay() -> void:
 	var old := get_node("/root/PatchBootstrap/Overlay")
-	if old.has_method("select_delta") and old.popup.find_child("FullApkLink",true,false): return
+	if old.has_method("configure_launch"): return
 	var script := ResourceLoader.load("res://patch_test/bootstrap.gd","GDScript",ResourceLoader.CACHE_MODE_IGNORE)
-	if not script or not script.get_script_method_list().any(func(method): return method.name == "select_delta"): return
+	if not script or not script.get_script_method_list().any(func(method): return method.name == "configure_launch"): return
 	var updated: Control = script.new(false)
 	updated.cached = old.cached
 	updated.embedded_version = old.embedded_version
+	updated.embedded_build_date = str(old.get("embedded_build_date") if "embedded_build_date" in old else ProjectSettings.get_setting("application/config/build_date",""))
 	var layer := old.get_parent()
 	layer.remove_child(old)
 	old.queue_free()
@@ -266,7 +266,7 @@ func install_patch_overlay() -> void:
 
 func queue_layout() -> void:
 	if is_instance_valid(parry_lab): return
-	if rebuilding or screen in ["hunt","intro"] or title_reveal or intro_leaving or village_entry_active():
+	if rebuilding or screen in ["hunt","intro"] or intro_leaving or village_entry_active():
 		return
 	rebuilding = true
 	call_deferred("relayout")
@@ -275,7 +275,11 @@ func relayout() -> void:
 	if is_instance_valid(parry_lab):
 		rebuilding = false
 		return
-	if screen in ["hunt","intro"]:
+	if screen in ["hunt","intro","title"]:
+		if screen == "title":
+			update_window_layout()
+			refresh_viewport_metrics()
+			fit_opening_skip()
 		rebuilding = false
 		return
 	if screen in ["hunt_select","hero_level_up","relic_codex"]:
@@ -333,9 +337,7 @@ func show_screen(next: String,spread_hud:=false) -> void:
 		world.player.settle_pan(false)
 	if screen=="title" and next!="title":
 		get_node("/root/PatchBootstrap/Overlay").leave_title()
-		if title_reveal:
-			title_reveal.kill()
-			title_reveal = null
+		restore_launch_settings()
 	finish_village_entry()
 	if menu_tween:menu_tween.kill()
 	menu_animating=false
@@ -404,19 +406,11 @@ func show_screen(next: String,spread_hud:=false) -> void:
 	toast_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	toast_label=label(toast_panel,"",15,Color("fff0d0"));toast_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	toast_panel.visible=false
-	if screen in ["onboarding","title"]:
+	if screen == "onboarding":
 		var info:=label(stage,"버전 "+str(ProjectSettings.get_setting("application/config/version"))+" · 생성일자 "+str(ProjectSettings.get_setting("application/config/build_date","")),12,Color("fff0d0"))
 		info.position=Vector2(safe.x,h-safe.y-15);info.add_theme_constant_override("outline_size",3);info.add_theme_color_override("font_outline_color",Color("30271b"))
-		if screen=="title":
-			var version_button := button(stage,"",open_title_update)
-			version_button.name = "VersionUpdate"
-			version_button.custom_minimum_size = Vector2.ZERO
-			version_button.position = Vector2(safe.x-4,h-safe.y-35)
-			version_button.size = Vector2(310,40)
-			for state in ["normal","hover","pressed","focus"]:
-				version_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	sync_audio()
-	if next != previous and not is_instance_valid(intro_cloud):
+	if next != previous and next != "title" and not is_instance_valid(intro_cloud):
 		var fade := ColorRect.new()
 		fade.color = Color("302d26")
 		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -588,86 +582,47 @@ func welcome(sound: bool) -> void:
 	show_screen("title")
 
 func title_screen() -> void:
-	var updates := get_node("/root/PatchBootstrap/Overlay")
-	var background:=picture(stage,preload("res://assets/ui/title-hanbando/start-background-clean-v1.png"),Rect2(0,0,w,h))
-	background.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	if not title_cloud_seen:
-		title_reveal = stage.create_tween().set_parallel()
-		for i in 2:
-			var cloud := picture(stage,VillageEntry.BANK_A if i==0 else VillageEntry.BANK_B,Rect2(-w*.15,h*(.05 if i==0 else .45),w*1.3,h*.55))
-			cloud.modulate.a = .85
-			title_reveal.tween_property(cloud,"position:x",w*(.45 if i==0 else -.72),1.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-			title_reveal.tween_property(cloud,"modulate:a",0.0,1.25)
-			title_reveal.finished.connect(cloud.queue_free)
-		title_reveal.finished.connect(finish_title_reveal)
-		if not application_active:title_reveal.pause()
-
-	var logo_width:=minf(w*(.62 if w<h else .31),h*.61)
-	var logo:=picture(stage,preload("res://assets/ui/title-hanbando/hanbando-upheaval-logo-v1.png"),Rect2((w-logo_width)*.5,safe.y+h*.022,logo_width,logo_width*.5))
-	logo.name="HanbandoTitleLogo"
-	var surface := button(stage,"",start_or_continue,false,"","")
-	surface.custom_minimum_size=Vector2.ZERO
-	surface.size=Vector2(w,h)
-	for state in ["normal","hover","pressed","focus"]:surface.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	var start:=button(stage,"화면을 터치하여 시작",func():start_or_continue(true),false,"","")
-	title_prompt=start
-	title_prompt_time=0
-	style_start_prompt(start)
-	install_title_loader(start)
-	var config:=button(stage,"",pause_game)
-	config.name="TitleSettings";config.custom_minimum_size=Vector2.ZERO;config.position=Vector2(w-safe.x-56,h-safe.y-56);config.size=Vector2(56,56)
-	for state in ["normal","hover","pressed","focus"]:config.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	picture(config,preload("res://assets/ui/review-v037/settings-figma.png"),Rect2(4,4,48,48))
-	config.set_meta("semantic_text","설정")
-	title_sound = button(stage,"",toggle_sound)
-	title_sound.name = "TitleSound"
-	title_sound.custom_minimum_size = Vector2.ZERO
-	title_sound.position = Vector2(config.position.x,safe.y+2)
-	title_sound.size = Vector2(56,56)
-	for state in ["normal","hover","pressed","focus"]:
-		title_sound.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	install_speaker_icon(title_sound)
-	update_title_sound()
-	var patch_status:=Label.new()
-	patch_status.position=Vector2(safe.x,h-safe.y-37)
-	patch_status.add_theme_color_override("font_color",Color("fff0d0"))
-	stage.add_child(patch_status)
-	patch_status.process_mode=Node.PROCESS_MODE_ALWAYS
-	updates.check_status_changed.connect(patch_status.set_text)
-	if not updates.popup.visibility_changed.is_connected(on_title_patch_popup_changed):
-		updates.popup.visibility_changed.connect(on_title_patch_popup_changed)
-	patch_status.text=updates.check_status
-	if not updates.request.request_completed.is_connected(update_title_patch_action):
-		updates.request.request_completed.connect(update_title_patch_action)
-	if updates.has_signal("manifest_check_failed_to_start") and not updates.is_connected("manifest_check_failed_to_start",finish_title_update_check):
-		updates.connect("manifest_check_failed_to_start",finish_title_update_check)
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(black)
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	opening_finished = launch_resume_finished
+	launch_resume_finished = false
+	opening_stall = 0.0
+	opening_position = 0.0
+	title_initial_update_done = false
+	title_update_at = -60000
 	call_deferred("check_title_update")
+	if opening_finished: return
+	opening = VideoStreamPlayer.new()
+	opening.name = "HaedongrokOpening"
+	opening.expand = true
+	opening.bus = &"SFX"
+	opening.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(opening)
+	opening.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	opening.stream = load("res://assets/ui/haedongrok-launch/opening.ogv") as VideoStream
+	opening.finished.connect(finish_opening)
+	opening_skip = DemoButton.new()
+	opening_skip.name = "OpeningSkip"
+	opening_skip.text = "스킵"
+	opening_skip.focus_mode = Control.FOCUS_NONE
+	for state in ["normal","hover","pressed","focus"]:
+		opening_skip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var bold := FontVariation.new()
+	bold.base_font = FigmaArt.NOTO
+	bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700.0}
+	opening_skip.add_theme_font_override("font", bold)
+	for state in ["font_color","font_hover_color","font_pressed_color"]:
+		opening_skip.add_theme_color_override(state, Color("ede3cc"))
+	opening_skip.add_theme_constant_override("outline_size", 2)
+	opening_skip.add_theme_color_override("font_outline_color", Color("3b291b"))
+	opening_skip.pressed.connect(finish_opening)
+	stage.add_child(opening_skip)
+	fit_opening_skip()
+	opening.play()
 
-func on_title_patch_popup_changed() -> void:
-	if not get_node("/root/PatchBootstrap/Overlay").popup.visible and title_update_in_flight:
-		finish_title_update_check()
-	refresh_title_start_prompt()
-
-func open_title_update() -> void:
-	if not bool(ProjectSettings.get_setting("roxhistory/distribution/reset_patch_channel_enabled",false)): return
-	if screen!="title" or not application_active or modal or title_input_blocked() or is_instance_valid(intro_cloud):return
-	var updates := get_node("/root/PatchBootstrap/Overlay")
-	if not updates.popup.visible:updates.show_popup()
-	check_title_update(true)
-
-func update_title_patch_action(_result:int,_code:int,_headers:PackedStringArray,_body:PackedByteArray) -> void:
-	var updates := get_node("/root/PatchBootstrap/Overlay")
-	if title_update_in_flight and (not updates.has_method("is_manifest_check_pending") or not updates.is_manifest_check_pending()):finish_title_update_check()
-	if updates.has_method("begin_manifest_check"):return
-	if updates.restart_pending or updates.downloading:return
-	if updates.candidate.is_empty():
-		if updates.popup.visible and updates.check_status.is_empty():
-			updates.status.text = "이미 최신 버전입니다"
-			updates.update_button.disabled = true
-	else:
-		var current := str(ProjectSettings.get_setting("application/config/version"))
-		if updates.version_number(updates.candidate.version)<=updates.version_number(current):
-			updates.update_button.disabled = true
 
 func style_start_prompt(start: DemoButton) -> void:
 	start.name="StartGame";start.custom_minimum_size=Vector2.ZERO
@@ -684,45 +639,82 @@ func style_start_prompt(start: DemoButton) -> void:
 	start.add_theme_color_override("font_color",Color("fff0d0"))
 	start.add_theme_color_override("font_outline_color",Color("49321e"));start.add_theme_constant_override("outline_size",3)
 
-func check_title_update(manual:=false) -> void:
-	if not bool(ProjectSettings.get_setting("roxhistory/distribution/reset_patch_channel_enabled",false)): return
-	if screen!="title" or not application_active or modal or title_reveal or title_update_in_flight or is_instance_valid(intro_cloud):return
-	if test_mode and not manual:return
+func fit_opening_skip() -> void:
+	if not is_instance_valid(opening_skip): return
+	var bounds := ViewportLayout.content_rect(Vector2(w,h))
+	var ratio := minf(bounds.size.x / 1280.0, bounds.size.y / 720.0)
+	opening_skip.add_theme_font_size_override("font_size", maxi(14, roundi(22.0 * ratio)))
+	opening_skip.size = Vector2(94, 62) * ratio
+	opening_skip.position = bounds.end - Vector2(112, 72) * ratio
+
+
+func finish_opening() -> void:
+	if opening_finished or screen != "title": return
+	opening_finished = true
+	if is_instance_valid(opening): opening.stop()
+	if is_instance_valid(opening_skip): opening_skip.hide()
+
+
+func check_title_update() -> void:
+	if screen != "title" or not application_active or title_update_in_flight: return
 	var updates := get_node("/root/PatchBootstrap/Overlay")
-	if updates.downloading or updates.restart_pending:return
-	if not manual and updates.popup.visible:return
+	if updates.popup.visible or updates.launch_applied or updates.restart_pending: return
+	if not bool(ProjectSettings.get_setting("roxhistory/distribution/reset_patch_channel_enabled",false)) or test_mode:
+		title_initial_update_done = true
+		return
 	var now := Time.get_ticks_msec()
-	if not manual and title_initial_update_done and now-title_update_at<5000:return
+	if title_initial_update_done and now-title_update_at < 60000: return
 	title_update_at = now
 	title_update_in_flight = true
 	updates.title_active = true
 	updates.checked_title = true
-	var root_url: Variant = updates.get("channel_root")
-	var url := str(updates.RELEASE_ROOT if root_url == null else root_url)+"latest.json?check="+str(Time.get_unix_time_from_system())
-	if updates.has_method("begin_manifest_check"):
-		if not updates.begin_manifest_check(url):finish_title_update_check()
-		return
-	updates.candidate.clear()
-	updates.update_button.disabled = true
-	updates.status.text = "업데이트 확인 중…"
-	updates.check_status = updates.status.text
-	updates.request.cancel_request()
-	updates.request.timeout = TITLE_UPDATE_TIMEOUT
-	updates.request.download_file = ""
-	updates.request.body_size_limit = 8192
-	if updates.request.request(url) != OK:
-		updates.show_failure()
-		finish_title_update_check()
+	updates.begin_manifest_check(updates.channel_root + "latest.json?check=" + str(Time.get_unix_time_from_system()))
+
+
+func update_title_patch_action(_result: int, _code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+	var updates := get_node("/root/PatchBootstrap/Overlay")
+	if title_update_in_flight and not updates.is_manifest_check_pending(): finish_title_update_check()
+
 
 func finish_title_update_check() -> void:
 	title_update_in_flight = false
 	title_initial_update_done = true
-	get_node("/root/PatchBootstrap/Overlay").request.timeout = PATCH_DOWNLOAD_TIMEOUT
-	refresh_title_start_prompt()
 
-func refresh_title_start_prompt() -> void:
-	if screen!="title" or not is_instance_valid(title_prompt):return
-	title_prompt.visible = not modal and not title_input_blocked()
+
+func open_launch_settings() -> void:
+	if screen != "title" or modal: return
+	launch_settings_open = true
+	canvas.layer = 110
+	stage.hide()
+	show_game_settings()
+
+
+func restore_launch_settings() -> void:
+	if not launch_settings_open: return
+	launch_settings_open = false
+	canvas.layer = 1
+	stage.show()
+
+
+func advance_opening(delta: float) -> void:
+	var updates := get_node("/root/PatchBootstrap/Overlay")
+	if launch_settings_open and not modal: restore_launch_settings()
+	var blocked: bool = updates.popup.visible or updates.launch_applied or modal
+	if not opening_finished and is_instance_valid(opening):
+		opening.paused = not application_active or blocked
+		if not opening.paused:
+			var position := opening.stream_position
+			opening_stall = opening_stall + delta if is_equal_approx(position, opening_position) else 0.0
+			opening_position = position
+			if opening_stall >= 3.0: finish_opening()
+	if not application_active: return
+	check_title_update()
+	if blocked: return
+	preload_intro_assets()
+	if intro_preload_paths.is_empty(): prepare_intro_world()
+	if opening_finished and title_initial_update_done and not title_update_in_flight:
+		start_or_continue()
+
 
 func show_version_notes(version: String, after_update := false) -> void:
 	var placeholder := show_modal("","",[],false,true,false,Vector2.ZERO,false,true)
@@ -763,68 +755,6 @@ func show_mounted_patch_notes() -> void:
 		if receipt.save(receipt_path) != OK: push_warning("Unable to save patch note receipt.")
 	,CONNECT_ONE_SHOT)
 
-func install_title_loader(start: Button) -> void:
-	title_loading = ProgressBar.new()
-	title_loading.name = "TitleLoading"
-	title_loading.show_percentage = false
-	title_loading.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title_loading.position = Vector2(w*.5-minf(w*.54,270.0)*.5,start.position.y+start.size.y*.5-4)
-	title_loading.size = Vector2(minf(w*.54,270.0),8)
-	title_loading.max_value = 1.0
-	title_loading.step = 0.0
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(.12,.09,.06,.40)
-	track.set_corner_radius_all(4)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(.94,.80,.54,.66)
-	fill.set_corner_radius_all(4)
-	title_loading.add_theme_stylebox_override("background",track)
-	title_loading.add_theme_stylebox_override("fill",fill)
-	stage.add_child(title_loading)
-	refresh_title_loading_visibility()
-
-func finish_title_reveal() -> void:
-	title_cloud_seen = true
-	title_reveal = null
-	if get_viewport().get_visible_rect().size != Vector2(w,h):
-		queue_layout()
-		return
-	refresh_title_loading_visibility()
-	call_deferred("check_title_update")
-
-func refresh_title_loading_visibility() -> void:
-	title_loading.visible = not title_reveal and title_needs_loading()
-	refresh_title_start_prompt()
-	title_loader_first_frame = title_loading.visible
-	title_loader_started_at = Time.get_ticks_usec()
-
-func title_input_blocked() -> bool:
-	if screen!="title":return false
-	var popup: Control = get_node("/root/PatchBootstrap/Overlay").popup
-	return title_reveal!=null or (is_instance_valid(title_loading) and title_loading.visible) or popup.visible
-
-func title_needs_loading() -> bool:
-	return not is_instance_valid(world) and (not intro_preload_started or not intro_preload_paths.is_empty() or
-		(not model.state.is_empty() and not is_instance_valid(prepared_intro_world)))
-
-func advance_title_loading() -> void:
-	if title_reveal or not is_instance_valid(title_loading) or not title_loading.visible or not application_active:return
-	# Render the bar once before issuing requests or creating the hidden world.
-	if title_loader_first_frame:
-		title_loader_first_frame = false
-		return
-	preload_intro_assets()
-	var assets_progress := 1.0-float(intro_preload_paths.size())/maxi(1,intro_preload_total)
-	if not model.state.is_empty():
-		title_loading.value = assets_progress*.32+title_world_progress*.68
-		if intro_preload_paths.is_empty():prepare_intro_world()
-	else:
-		title_loading.value = assets_progress
-	if not title_needs_loading():
-		title_loading.hide()
-		refresh_title_start_prompt()
-		if intro_probe:print("ROX_INTRO_TIMING title_ready ms=",(Time.get_ticks_usec()-title_loader_started_at)/1000.0)
-
 func show_tutorial_choice() -> void:
 	if tutorial_choice_made or not model.state.is_empty() or modal or screen!="title": return
 	var placeholder := show_modal("","",[],false,true,false,Vector2.ZERO,false,true)
@@ -851,18 +781,26 @@ func choose_tutorial(skip: bool) -> void:
 	close_modal()
 	start_or_continue()
 
-func start_or_continue(with_click := false)->void:
-	if title_input_blocked() and not test_mode:return
-	if modal or screen!="title" or not application_active or is_instance_valid(intro_cloud):return
-	if model.state.is_empty() and not tutorial_choice_made and not test_mode:
-		show_tutorial_choice()
-		return
-	if with_click:audio.cue("ui")
-	get_node("/root/PatchBootstrap/Overlay").leave_title()
-	cover_intro(prepare_intro,true)
-	for control in [title_prompt,stage.get_node_or_null("HanbandoTitleLogo")]:
-		if is_instance_valid(control):
-			control.create_tween().tween_property(control,"self_modulate:a",0.0,.24)
+func start_or_continue() -> void:
+	if screen != "title" or not application_active or not opening_finished or modal or is_instance_valid(intro_cloud): return
+	var updates := get_node("/root/PatchBootstrap/Overlay")
+	if updates.popup.visible or updates.launch_applied or not title_initial_update_done or title_update_in_flight: return
+	if not test_mode:
+		show_mounted_patch_notes()
+		if modal: return
+		if model.state.is_empty() and not tutorial_choice_made:
+			show_tutorial_choice()
+			return
+	if not model.state.is_empty() and not is_instance_valid(world):
+		if not is_instance_valid(prepared_intro_world): return
+		adopt_prepared_world()
+	cover_intro(enter_opening_destination, true)
+
+
+func enter_opening_destination() -> void:
+	await continue_to_village()
+	reveal_intro_destination()
+
 
 func prepare_intro() -> void:
 	var path := HUNT_CHAPTER_ONE.INTRO_VIDEO_PATH if hunt_intro_pending else INTRO_VIDEO_PATH
@@ -1122,7 +1060,6 @@ func preload_intro_assets() -> void:
 		for path in paths:
 			if ResourceLoader.load_threaded_request(path)==OK:
 				intro_preload_paths.append(path)
-		intro_preload_total = intro_preload_paths.size()
 	for index in range(intro_preload_paths.size()-1,-1,-1):
 		var path := intro_preload_paths[index]
 		match ResourceLoader.load_threaded_get_status(path):
@@ -1137,11 +1074,9 @@ func prepare_intro_world() -> void:
 		return
 	preparing_intro_world = true
 	var generation := title_load_generation
-	title_world_progress = 0.0
 	var world_started := Time.get_ticks_usec()
 	var assembling_world := DemoWorld.new(model)
 	assembling_world.spread_startup = true
-	assembling_world.startup_progress.connect(func(progress: float):title_world_progress = progress)
 	assembling_world.hide()
 	assembling_world.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(assembling_world)
@@ -1183,8 +1118,8 @@ func install_speaker_icon(control: DemoButton) -> void:
 
 func update_title_sound() -> void:
 	var enabled: bool = settings.get_value("app","sound",true)
-	for control in [title_sound,intro_sound]:
-		if is_instance_valid(control):update_speaker_icon(control, enabled)
+	if is_instance_valid(intro_sound): update_speaker_icon(intro_sound, enabled)
+	get_node("/root/PatchBootstrap/Overlay").sync_launch_sound()
 
 
 func update_speaker_icon(control: DemoButton, enabled: bool) -> void:
@@ -1230,7 +1165,6 @@ func discard_prepared_intro_world() -> void:
 	title_load_generation += 1
 	if is_instance_valid(prepared_intro_world):prepared_intro_world.queue_free()
 	prepared_intro_world = null
-	title_world_progress = 0.0
 
 func full_reset() -> void:
 	tutorial_choice_made=false
@@ -1736,15 +1670,7 @@ func _process(delta: float) -> void:
 			elif intro_preparing:intro_loading.visible = intro_stall>=1.0
 		sync_intro_music()
 		return
-	if screen=="title" and application_active and is_instance_valid(title_prompt):
-		advance_title_loading()
-		if not title_initial_update_done or Time.get_ticks_msec()-title_update_at>=60000:check_title_update()
-		if not test_mode and not title_input_blocked() and not title_update_in_flight:
-			show_mounted_patch_notes()
-			show_tutorial_choice()
-		refresh_title_start_prompt()
-		title_prompt_time=fposmod(title_prompt_time+delta,3.0)
-		title_prompt.modulate.a=.87+.13*cos(title_prompt_time*TAU/3.0)
+	if screen == "title": advance_opening(delta)
 	if is_instance_valid(toast_panel): toast_panel.visible = toast_time > 0 and toast_label.text != ""
 	if toast_time > 0:
 		toast_time -= delta
@@ -2230,6 +2156,11 @@ func pause_game() -> void:
 	if is_instance_valid(world):model.save_position(world.player.position)
 	show_game_settings()
 
+func return_to_start_settings() -> void:
+	close_modal()
+	if screen != "title": show_screen("title")
+
+
 func show_game_settings() -> void:
 	preload("res://scripts/game_settings_menu.gd").open(self)
 	enable_settings_backdrop()
@@ -2613,8 +2544,8 @@ func sync_audio() -> void:
 			hunt_music = "hunt_preparation"
 		hunt_popup = is_instance_valid(hunt.exit_popup)
 	audio.configure(sound, application_active, screen == "play",
-		modal or hunt_popup, screen == "region", screen == "title", hunt_music, world_map_open)
-	if screen=="intro":
+		modal or hunt_popup, screen == "region", false, hunt_music, world_map_open)
+	if screen in ["intro","title"]:
 		# Do not leave a title/region crossfade audible beneath the authored intro.
 		for player in audio.scene_music_players.values():player.stop()
 		audio.bgm.stop()
@@ -2908,7 +2839,12 @@ func go_back() -> void:
 		hunt_preparation_cancelled = true
 		toast_time = 0.0
 		return
-	if title_input_blocked():return
+	if screen == "title" and not launch_settings_open:
+		var updates := get_node("/root/PatchBootstrap/Overlay")
+		if is_instance_valid(updates.dialog.notes_panel):
+			updates.dialog.close_notes()
+			return
+		if updates.popup.visible or updates.launch_applied: return
 	if screen=="intro":
 		if hunt_intro_pending:
 			if modal: close_modal()
@@ -2943,10 +2879,6 @@ func go_back() -> void:
 	elif screen == "region": show_screen("title")
 	else:
 		show_modal("여정을 나갈까요?","앱을 종료합니다.",[{"text":"돌아가기","action":close_modal},{"text":"종료","action":_quit_after_windows_cleanup}],false,false,false,Vector2.ZERO,true)
-
-func _input(event: InputEvent) -> void:
-	if not modal and title_input_blocked() and not get_node("/root/PatchBootstrap/Overlay").popup.visible and (event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event.is_action("ui_accept") or event.is_action("ui_cancel")):
-		get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(windows_idle_layer):
@@ -3079,7 +3011,7 @@ func _notification(what: int) -> void:
 		application_active = false
 		if screen=="hunt" and is_instance_valid(hunt):
 			hunt.pause_for_background()
-		if title_reveal:title_reveal.pause()
+		if screen == "title" and is_instance_valid(opening): opening.paused = true
 		if intro_cloud_tween and intro_cloud_tween.is_valid():intro_cloud_tween.pause()
 		if is_instance_valid(intro_player):intro_player.paused = true
 		sync_audio()
@@ -3092,7 +3024,6 @@ func _notification(what: int) -> void:
 			if not was_demolition and not is_instance_valid(parry_lab):model.save_position(world.player.position)
 	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		application_active = true
-		if title_reveal:title_reveal.play()
 		if screen=="title":call_deferred("check_title_update")
 		if intro_cloud_tween and intro_cloud_tween.is_valid():intro_cloud_tween.play()
 		if is_instance_valid(intro_player) and not intro_leaving and not intro_playback_failed:intro_player.paused = modal

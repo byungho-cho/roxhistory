@@ -1,10 +1,10 @@
 config_version=5
 
 [application]
-config/name="RoxHistory"
+config/name="해동록: 한반도"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="RoxHistory"
-config/version="0.379.396"
+config/version="0.379.397"
 config/build_date="2026.12.02"
 config/icon="res://assets/app-icon-pioneer.png"
 run/main_scene="res://scenes/main.tscn"
