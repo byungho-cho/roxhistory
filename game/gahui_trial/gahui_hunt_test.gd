@@ -34,9 +34,6 @@ func _ready() -> void:
  if test_ally == "gahui":
   name = "GahuiDuelLab"
   _install_duel_gahui()
-  if is_instance_valid(app):
-   _lab_button("우람 3대3", Rect2(250,16,120,40), app.start_squad_parry_lab).name = "UramSquadLabEntry"
-   _lab_button("가희 리터치", Rect2(380,16,142,40), app.start_gahui_retouch_lab).name = "GahuiCombatRetouchEntry"
   return
  name = "GahuiMotionPreview"
  arena.hide()

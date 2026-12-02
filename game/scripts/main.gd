@@ -1,6 +1,11 @@
 extends Node
 
 const ViewportLayout = preload("res://scripts/viewport_layout.gd")
+const MOTION_LABS := {
+	"gahui": "res://gahui_trial/combat_retouch/combat_lab.gd",
+	"uram": "res://scripts/uram_squad_parry_lab.gd",
+	"bau": "res://scripts/bau_motion_lab.gd",
+}
 
 var model: GameState
 var world: DemoWorld
@@ -24,6 +29,7 @@ var performance_diagnostics := PerformanceDiagnostics.new()
 const PERFORMANCE_HUD:=preload("res://scripts/performance_hud.gd")
 var performance_hud:PanelContainer
 var parry_lab: Control
+var motion_lab_character := ""
 var parry_world_mode: ProcessMode
 var parry_work_mode: ProcessMode
 var parry_stage_mode: ProcessMode
@@ -2234,29 +2240,19 @@ func show_development_settings()->void:
 
 func start_motion_lab() -> void:
 	if can_open_lab():
-		begin_lab(new_one_on_one_lab())
+		motion_lab_character = "gahui"
+		begin_lab(load(MOTION_LABS[motion_lab_character]).new())
 
-func new_one_on_one_lab() -> Control:
-	# Preserve the old Gahui duel path, now reachable only via the Lab flask.
-	var duel = preload("res://gahui_trial/gahui_hunt_test.tscn").instantiate()
-	duel.test_ally = "gahui"
-	return duel
-
-
-func start_squad_parry_lab() -> void:
-	replace_motion_lab("res://scripts/uram_squad_parry_lab.gd")
-
-
-func start_gahui_retouch_lab() -> void:
-	replace_motion_lab("res://gahui_trial/combat_retouch/combat_lab.gd")
-
-
-func replace_motion_lab(path: String) -> void:
-	if not is_instance_valid(parry_lab):
+func select_motion_lab(character: String) -> void:
+	if not is_instance_valid(parry_lab) or character == motion_lab_character or not MOTION_LABS.has(character):
 		return
-	parry_lab.hide()
-	exit_parry_lab()
-	begin_lab(load(path).new())
+	var lab: Control = load(MOTION_LABS[character]).new()
+	var previous := parry_lab
+	previous.hide()
+	previous.process_mode = Node.PROCESS_MODE_DISABLED
+	previous.queue_free()
+	motion_lab_character = character
+	mount_motion_lab(lab)
 
 
 func can_open_lab() -> bool:
@@ -2272,21 +2268,24 @@ func begin_lab(lab: Control) -> void:
 	if is_instance_valid(building_workflow):
 		parry_work_mode = building_workflow.process_mode
 		building_workflow.process_mode = Node.PROCESS_MODE_DISABLED
-	parry_lab = lab
-	parry_lab.app = self
-	parry_lab.z_index = 57
-	parry_lab.exited.connect(exit_parry_lab)
 	modal = true
 	parry_stage_mode = stage.process_mode
 	stage.process_mode = Node.PROCESS_MODE_DISABLED
 	stage.hide()
+	mount_motion_lab(lab)
+
+
+func mount_motion_lab(lab: Control) -> void:
+	parry_lab = lab
+	parry_lab.app = self
+	parry_lab.z_index = 57
+	parry_lab.exited.connect(exit_parry_lab)
 	ui.add_child(parry_lab)
-
-
 
 func exit_parry_lab() -> void:
 	parry_lab.queue_free()
 	parry_lab = null
+	motion_lab_character = ""
 	if is_instance_valid(world): world.process_mode = parry_world_mode
 	if is_instance_valid(building_workflow): building_workflow.process_mode = parry_work_mode
 	stage.process_mode = parry_stage_mode

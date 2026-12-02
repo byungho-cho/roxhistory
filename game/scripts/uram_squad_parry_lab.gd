@@ -7,6 +7,7 @@ const HuntAudio := preload("res://scripts/hunt_audio.gd")
 const PreyArt := preload("res://scripts/hunt_production_prey_effects.gd")
 const Ground := preload("res://assets/ui/hunting-formation/clearing-dirt.png")
 const ViewportLayout := preload("res://scripts/viewport_layout.gd")
+const Roster := preload("res://scripts/motion_lab_roster.gd")
 const CANVAS := Vector2(960, 540)
 const SEATS := [Vector2(405, 205), Vector2(450, 279), Vector2(402, 346),
 	Vector2(497, 270), Vector2(503, 302), Vector2(494, 252)]
@@ -14,7 +15,7 @@ const SEATS := [Vector2(405, 205), Vector2(450, 279), Vector2(402, 346),
 var app: Node
 var field := Control.new()
 var ground := TextureRect.new()
-var status := Label.new()
+var status: Label
 var battle: Squad
 var active := false
 var attack_at := INF
@@ -41,6 +42,8 @@ func _ready() -> void:
 	_button("동시 돌진", "ChargeBoth", Rect2(818, 16, 124, 42), _reset.bind(2))
 	var title := _label("우람 3대3 패링", Rect2(100, 16, 280, 42), 23)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if is_instance_valid(app):
+		Roster.add_to(field, app, "uram")
 	status = _label("", Rect2(170, 75, 620, 36), 20)
 	resized.connect(_layout)
 	_layout()

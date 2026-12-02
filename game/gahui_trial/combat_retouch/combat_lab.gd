@@ -12,6 +12,7 @@ const Camera := preload("res://scripts/battlefield_camera.gd")
 const PreyArt := preload("res://scripts/hunt_production_prey_effects.gd")
 const RallyCloud := preload("res://scripts/saebom_rally_cloud.gd")
 const Layout := preload("res://scripts/viewport_layout.gd")
+const Roster := preload("res://scripts/motion_lab_roster.gd")
 const Ground := preload("res://assets/ui/hunting-formation/clearing-dirt.png")
 const Boar := preload("res://assets/animals/res050/juvenile-boar-latest.glb")
 const FRAME_RATE := 30.0
@@ -28,8 +29,14 @@ const HEAL_HP := 38
 const MAX_HP := 100
 const BAR_WIDTH := 43.0
 const ACTIONS := {
-	"move": "이동·발도", "basic": "평타", "barrage": "물화살 2SP", "heal": "아군 치유 3SP",
-	"hit": "평타 피격", "charge": "멧돼지 돌진", "fall": "넉다운·기상", "death": "사망"
+	"idle": "대기", "walk": "걷기", "run": "달리기", "stop": "정지", "draw": "발도",
+	"ready": "전투 대기", "basic": "평타", "barrage": "물화살 2SP", "heal": "아군 치유 3SP", "hit": "일반 피격",
+	"charge": "돌진 피격", "parry": "물방패 패링", "fall": "넉다운", "stand": "일어서기", "death": "사망",
+}
+# Half-open frame ranges from the approved travel sequence in gahui-combat-retouch.json.
+const TRAVEL_FRAMES := {
+	"walk": Vector2i(49, 115), "run": Vector2i(227, 287),
+	"stop": Vector2i(399, 529), "draw": Vector2i(529, 578),
 }
 
 var app: Node
@@ -52,7 +59,6 @@ var prey_skeleton: Skeleton3D
 var prey_player: AnimationPlayer
 var prey_clip := ""
 var home_trunk := Vector3.ZERO
-var guard_button: Button
 var status: Label
 var motion_data: Dictionary
 var forward := Vector3.ZERO
@@ -103,15 +109,15 @@ func _ready() -> void:
 	_button("닫기", "GahuiRetouchClose", Rect2(18,16,65,41), _exit)
 	var title := _label("가희 전투 리터치", Rect2(98,16,280,41), 25)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if is_instance_valid(app):
+		Roster.add_to(ui, app, "gahui")
 	_button("초기화", "GahuiRetouchReset", Rect2(854,16,88,41), _reset)
-	status = _label("검수할 동작을 선택하세요.", Rect2(130,66,700,36), 20)
+	status = _label("검수할 동작을 선택하세요.", Rect2(130,71,700,36), 20)
 	var i := 0
 	for key: String in ACTIONS:
-		var at := Vector2(171 + (i % 4) * 158, 438 + (i / 4) * 47)
-		_button(ACTIONS[key], key, Rect2(at, Vector2(144,41)), _start.bind(key))
+		var at := Vector2(92 + (i % 5) * 158, 391 + floori(i / 5.0) * 47)
+		_button(ACTIONS[key], key, Rect2(at, Vector2(144,40)), _start.bind(key))
 		i += 1
-	guard_button = _button("물방패", "water_guard", Rect2(411,384,138,41), _raise_guard)
-	guard_button.hide()
 	resized.connect(_layout)
 	_layout()
 	_reset()
@@ -291,25 +297,17 @@ func _start(key: String) -> void:
 	cast_hits = 0
 	prey_hit_at = -INF
 	charge_started = false
-	charge_complete = key != "charge"
+	charge_complete = key not in ["charge", "parry"]
 	rig.launches.clear()
 	water.clear()
 	guard.hide()
 	pressure.hide()
-	guard_button.hide()
 	charge.clear()
 	if key == "heal": _ensure_healing_allies()
 	for ally in allies: ally.visible = key == "heal"
 	if key == "death": hp[0] = 0
 	status.text = ACTIONS.get(key, "검수할 동작을 선택하세요.")
 	_present(0.0)
-
-
-func _raise_guard() -> void:
-	if active == "charge" and age >= GUARD_OPEN and age < CHARGE_IMPACT and not guarded:
-		guarded = true
-		guard_button.hide()
-		status.text = "물방패"
 
 
 func _process(delta: float) -> void:
@@ -328,14 +326,24 @@ func _present(delta: float) -> void:
 	var prey_time := fposmod(age, 1.6)
 	var retreat := 0.0
 	match active:
-		"move":
+		"idle":
+			clip = "01_Idle"
+			t = fposmod(age, rig.duration(clip))
+			belt = true
+		"walk", "run", "stop", "draw":
 			var frames: Array = motion_data.walk
-			if age * FRAME_RATE < frames.size():
-				var row: Array = frames[floori(age * FRAME_RATE)]
+			var span: Vector2i = TRAVEL_FRAMES[active]
+			var frame := span.x + floori(age * FRAME_RATE)
+			var row: Array = frames[mini(frame, span.y - 1)]
+			hero_foot = Basis(Vector3.UP, HEADING) * Vector3(0,0,row[2])
+			if frame < span.y:
 				clip = row[0]
 				t = row[1]
-				hero_foot = Basis(Vector3.UP, HEADING) * Vector3(0,0,row[2])
-				belt = row[3] or clip == "01_Idle" or (clip == "09a_Draw" and t < .60)
+				belt = row[3] or (clip == "09a_Draw" and t < .60)
+			elif active != "draw":
+				clip = "01_Idle"
+				t = fposmod(age - (span.y - span.x) / FRAME_RATE, rig.duration(clip))
+				belt = true
 		"basic":
 			clip = "10_WaterBasic" if age < 1.45 else clip
 			if clip == "10_WaterBasic": t = age
@@ -357,14 +365,14 @@ func _present(delta: float) -> void:
 			if age >= .5 and age < 1.62:
 				clip = "13_Hit"
 				t = age - .5
-		"charge":
+		"charge", "parry":
+			guarded = active == "parry" and age >= GUARD_OPEN
 			var frames: Array = motion_data.guarded if guarded else motion_data.unguarded
 			if age * FRAME_RATE < frames.size():
 				var row: Array = frames[floori(age * FRAME_RATE)]
 				prey_key = row[0]
 				prey_time = row[1]
 				retreat = 1.22 * smoothstep(0.0,.72,row[3]) if row[2] == "retreat" else 1.22 * (1.0-smoothstep(0.0,1.0,row[3])) if row[2] == "rush" else 0.0
-			guard_button.visible = age >= GUARD_OPEN and age < CHARGE_IMPACT and not guarded
 			if age >= CHARGE_IMPACT and not landed:
 				landed = true
 				if guarded:
@@ -379,12 +387,12 @@ func _present(delta: float) -> void:
 				clip = "20_SkillHeavyStagger"
 				t = age - CHARGE_IMPACT
 		"fall":
-			if age < 91.0/FRAME_RATE:
-				clip = "15_Knockdown"
-				t = age
-			elif age < 193.0/FRAME_RATE:
+			clip = "15_Knockdown"
+			t = minf(age, 90.0 / FRAME_RATE)
+		"stand":
+			if age < 102.0 / FRAME_RATE:
 				clip = "16_Stand"
-				t = age - 91.0/FRAME_RATE
+				t = age
 		"death":
 			clip = "17_Death"
 			t = minf(age, rig.duration(clip)-.001)
@@ -434,7 +442,7 @@ func _sample_charge(clip: String, t: float) -> void:
 	var guarded_pose := t if clip == "19_ParryBrace" else -1.0
 	guard.sample_guard(guarded_pose, hero_foot, rig.staff_tip(), forward, camera)
 	pressure.sample_flow(guarded_pose, head, guard.to_global(guard.CONTACT), -forward)
-	if active == "charge" and age >= CHARGE_WINDUP and age < CHARGE_VISUAL_END:
+	if active in ["charge", "parry"] and age >= CHARGE_WINDUP and age < CHARGE_VISUAL_END:
 		if not charge_started:
 			charge_started = true
 			charge.begin_cast(1.6)

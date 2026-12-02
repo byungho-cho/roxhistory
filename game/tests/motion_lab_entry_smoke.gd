@@ -18,20 +18,26 @@ func wait_for(condition:Callable, max_frames:=240) -> bool:
 		await process_frame
 	return condition.call()
 
-func click(which:Button) -> bool:
+func click(which:Button, touch := false) -> bool:
 	if not is_instance_valid(which) or not which.is_visible_in_tree() or which.disabled:
 		return false
 	var at:=which.get_global_rect().get_center()
 	var observed:Array[int]=[0]
 	which.pressed.connect(func():observed[0]+=1,CONNECT_ONE_SHOT)
 	for down in [true,false]:
-		var e:=InputEventMouseButton.new()
-		e.button_index=MOUSE_BUTTON_LEFT
-		e.pressed=down
-		e.position=at
-		e.global_position=at
-		e.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
-		root.push_input(e,true)
+		if touch:
+			var e := InputEventScreenTouch.new()
+			e.pressed = down
+			e.position = at
+			root.push_input(e, true)
+		else:
+			var e:=InputEventMouseButton.new()
+			e.button_index=MOUSE_BUTTON_LEFT
+			e.pressed=down
+			e.position=at
+			e.global_position=at
+			e.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+			root.push_input(e,true)
 		await process_frame
 	return observed[0]==1
 
@@ -58,26 +64,59 @@ func run() -> void:
 	var entry:=app.find_child("MotionLabEntry",true,false) as Button
 	expect(not is_instance_valid(app.find_child("DuelTestEntry",true,false)), "No village 1:1 entry")
 	expect(await click(entry),"Village flask: actual pointer click")
-	if not await wait_for(func():return is_instance_valid(app.parry_lab) and app.parry_lab.name=="GahuiDuelLab" and app.parry_lab.gahui!=null and app.parry_lab.arena.visible):
+	if not await wait_for(func():return is_instance_valid(app.parry_lab) and app.parry_lab.name=="GahuiCombatRetouchLab"):
 		quit(92)
 		return
 	var gahui:Control=app.parry_lab
-	var roster:=gahui.find_children("DuelSelect_*","Button",true,false)
-	var gahui_tab:=gahui.find_child("DuelSelect_gahui",true,false) as Button
-	var bau_tab:=gahui.find_child("DuelSelect_bau",true,false) as Button
-	expect(roster.size()==2 and is_instance_valid(gahui_tab) and gahui_tab.is_visible_in_tree() and not gahui_tab.disabled and is_instance_valid(bau_tab) and bau_tab.is_visible_in_tree() and bau_tab.disabled,"Original roster: Gahui active, Bau locked")
-	expect(gahui.test_ally=="gahui" and gahui.rules.enemy_id=="forest","Existing Gahui-vs-deer match")
-	expect(not is_instance_valid(gahui.find_child("MotionSelect_bau",true,false)) and not is_instance_valid(gahui.find_child("BauAction",true,false)),"No replacement motion-video screen")
-	expect(gahui.gahui.rig_ready and gahui.has_method("_duel_shot_arrived"),"Existing Gahui combat rig and damage path")
-	expect(await wait_for(func():return gahui.rules.hp[1]<100,600),"Gahui projectile deals actual enemy HP damage")
-	expect(await wait_for(func():return gahui.rules.hp[0]<100,600),"Enemy deals actual Gahui HP damage")
-	expect(await click(gahui.find_child("DuelPause",true,false)) and gahui.paused,"Original pause button")
-	expect(await click(gahui.find_child("DuelPause",true,false)) and not gahui.paused,"Original resume button")
-	expect(await click(gahui.find_child("DuelReset",true,false)) and gahui.rules.hp==[100,100],"Original reset restores both combatants")
-	expect(await click(gahui.find_child("DuelClose",true,false)),"Original duel close receives pointer click")
+	var roster := gahui.find_children("MotionLab_*","Button",true,false)
+	expect(roster.size()==3 and not is_instance_valid(gahui.find_child("MotionLab_hangyeol",true,false)) and not is_instance_valid(gahui.find_child("MotionLab_saebom",true,false)),"Only Gahui, Uram and Bau in the roster")
+	var clips := {
+		"idle": "01_Idle", "walk": "06_Walk", "run": "07_Run", "stop": "08_Stop",
+		"draw": "09a_Draw", "ready": "09_CombatReady", "basic": "10_WaterBasic",
+		"barrage": "11_WaterBarrage2SP", "heal": "12_AreaHeal3SP", "hit": "13_Hit",
+		"charge": "20_SkillHeavyStagger", "parry": "19_ParryBrace",
+		"fall": "15_Knockdown", "stand": "16_Stand", "death": "17_Death",
+	}
+	for action: String in clips:
+		var pressed := await click(gahui.find_child(action,true,false))
+		var played := await wait_for(func():return gahui.rig.clip==clips[action],240)
+		expect(pressed and gahui.active==action and played,"Gahui motion button plays " + action)
+		match action:
+			"basic", "barrage":
+				expect(await wait_for(func():return gahui.hp[1]<100,240),"Gahui projectile reduces enemy HP: " + action)
+			"heal":
+				expect(await wait_for(func():return gahui.ally_hp==[84,90,96],240),"Gahui 3SP heals the three allies")
+			"charge":
+				expect(gahui.hp[0]<100,"Unblocked charge causes damage")
+			"parry":
+				expect(await wait_for(func():return gahui.age>=gahui.CHARGE_IMPACT,240) and gahui.hp[0]==100,"Parry blocks the incoming charge")
+	expect(await click(gahui.find_child("MotionLab_uram",true,false),true),"Uram portrait receives a touch")
+	var uram:Control=app.parry_lab
+	expect(uram.name=="UramSquadParryLab" and uram.find_children("MotionLab_*","Button",true,false).size()==3,"Uram portrait opens the existing 3v3 parry lab")
+	expect(await click(uram.find_child("ChargeUram",true,false)) and uram.preset==0 and uram.active,"Uram charge scenario starts")
+	expect(await wait_for(func():return uram.battle.drill_focus_attacker==4),"Uram and the charging enemy receive focus")
+	expect(await wait_for(func():return uram.battle._squad_guard_candidate()==4),"Uram reaches the manual guard window")
+	expect(await click(uram.battle.huds[1].chain_button,true),"Uram manual 3SP receives touch")
+	expect(await wait_for(func():return uram.status.text=="패링 성공"),"Uram manual parry succeeds")
+	expect(await click(uram.find_child("ChargeAlly",true,false)) and uram.preset==1,"Ally charge scenario starts")
+	var focused_on_ally := await wait_for(func():return uram.battle.drill_focus_attacker>=0 or uram.battle.hits.size()>0)
+	expect(focused_on_ally and uram.battle.drill_focus_attacker==-1,"Charge targeting an ally does not trigger focus")
+	expect(await click(uram.find_child("ChargeBoth",true,false)) and uram.preset==2,"Simultaneous charge scenario starts")
+	var first_attacker: int = 4 if float(uram.battle.units[4].contact)<=float(uram.battle.units[5].contact) else 5
+	expect(await wait_for(func():return uram.battle.drill_focus_attacker>=0) and uram.battle.drill_focus_attacker==first_attacker,"Simultaneous charge focuses the first contact")
+	expect(await click(uram.find_child("MotionLab_bau",true,false)),"Bau portrait receives the pointer click")
+	var bau:Control=app.parry_lab
+	expect(bau.name=="BauMotionLab" and bau.motion=="Bau_Idle","Bau opens with the GLB idle animation")
+	expect(bau.find_children("Bau_*","Button",true,false).size()==3,"Bau has exactly three playable motion buttons")
+	for clip in ["Bau_Idle", "Bau_Walk", "Bau_Run"]:
+		expect(await click(bau.find_child(clip,true,false),true) and bau.animator.assigned_animation==clip and bau.animator.current_animation_position>0.0,"Bau motion button plays " + clip)
+		if clip != "Bau_Idle":
+			expect(await wait_for(func():return bau.motion=="Bau_Idle",120) and bau.actor.position.length()>.5,"Bau moves and returns to idle: " + clip)
+	expect(await click(bau.find_child("MotionLab_gahui",true,false)) and app.parry_lab.name=="GahuiCombatRetouchLab","Bau switches back to Gahui retouch")
+	expect(await click(app.parry_lab.find_child("GahuiRetouchClose",true,false)),"Close receives pointer click")
 	expect(app.parry_lab==null and not app.modal and app.stage.visible and app.stage.process_mode==stage_mode and app.world.process_mode==world_mode,"Close restores village and world processing")
 	expect(await click(entry),"Village flask works again")
-	if not await wait_for(func():return is_instance_valid(app.parry_lab) and app.parry_lab.name=="GahuiDuelLab" and app.parry_lab.arena.visible):
+	if not await wait_for(func():return is_instance_valid(app.parry_lab) and app.parry_lab.name=="GahuiCombatRetouchLab"):
 		quit(95)
 		return
 	var cancel:=InputEventAction.new()
@@ -85,6 +124,6 @@ func run() -> void:
 	cancel.pressed=true
 	root.push_input(cancel,true)
 	await process_frame
-	expect(app.parry_lab==null and not app.modal,"Back action closes the duel")
+	expect(app.parry_lab==null and not app.modal,"Back action closes the motion lab")
 	print("LAB_QA ",passed," passed / ",failures," failed")
 	quit(0 if failures==0 else 1)
