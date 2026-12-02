@@ -643,7 +643,7 @@ func style_start_prompt(start: DemoButton) -> void:
 
 func fit_opening_skip() -> void:
 	if not is_instance_valid(opening_skip): return
-	var bounds := ViewportLayout.content_rect(Vector2(w,h))
+	var bounds := ViewportLayout.startup_controls_rect(Vector2(w,h))
 	var ratio := minf(bounds.size.x / 1280.0, bounds.size.y / 720.0)
 	opening_skip.add_theme_font_size_override("font_size", maxi(14, roundi(22.0 * ratio)))
 	opening_skip.size = Vector2(94, 62) * ratio

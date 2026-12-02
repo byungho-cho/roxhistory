@@ -28,6 +28,7 @@ var fill := Control.new()
 var runner: TextureRect
 var speaker: TextureRect
 var status: Label
+var instruction: Label
 var percent: Label
 var primary: Button
 var secondary: Button
@@ -80,6 +81,8 @@ func _ready() -> void:
 	make_label("InstalledVersion", Rect2(32, 649, 240, 26), 16)
 	make_label("InstalledBuildDate", Rect2(32, 674, 240, 22), 13)
 	status = make_label("UpdateStatus", Rect2(305, 658, 560, 32), 19)
+	instruction = make_label("RestartInstruction", Rect2(305, 491, 402, 44), 16)
+	instruction.hide()
 	percent = make_label("UpdatePercent", Rect2(865, 652, 110, 44), 28)
 	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	percent.add_theme_color_override("font_color", Color("ffe0a3"))
@@ -100,8 +103,9 @@ func fit() -> void:
 	design.scale = Vector2.ONE * ratio
 	design.position = bounds.get_center() - DESIGN_SIZE * ratio * 0.5
 	if ratio <= 0.0: return
-	var design_end := (bounds.end - design.position) / ratio
-	sound_control.position = Vector2(design_end.x - 88.0, (bounds.position.y - design.position.y) / ratio + 16.0)
+	var touch_bounds := ViewportLayout.startup_controls_rect(size)
+	var design_end := (touch_bounds.end - design.position) / ratio
+	sound_control.position = Vector2(design_end.x - 88.0, (touch_bounds.position.y - design.position.y) / ratio + 16.0)
 	settings_control.position = design_end - Vector2(88.0, 80.0)
 
 
@@ -125,6 +129,8 @@ func present(message: String, detail: String, primary_text: String, secondary_te
 	secondary.text = secondary_text
 	secondary.visible = not secondary_text.is_empty()
 	notes.visible = has_notes
+	instruction.visible = primary_text == "게임 재실행"
+	instruction.text = "앱이 닫히면 아이콘을 눌러 다시 열어 주세요." if OS.has_feature("android") else "재실행하면 새 버전이 적용됩니다."
 
 
 func set_progress(value: float) -> void:
@@ -142,6 +148,9 @@ func set_progress(value: float) -> void:
 
 func show_complete() -> void:
 	complete = true
+	# The same update flow has already played the title while downloading.
+	elapsed = 2.0
+	title_frame.region = Rect2(2800, 990, 400, 198)
 	present("업데이트 적용 완료", "", "", "", false, false)
 	set_progress(1.0)
 
