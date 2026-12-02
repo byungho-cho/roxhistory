@@ -366,6 +366,7 @@ var pose := ""
 var exit_button: DemoButton
 var prep_sound_button: DemoButton
 var prep_camera_button: DemoButton
+var prep_bag_button: DemoButton
 var prep_camera_guide: CanvasLayer
 const PrepCameraGuide := preload("res://scripts/hunt_prep_camera_guide.gd")
 
@@ -416,7 +417,7 @@ func _ready() -> void:
 			chapter_story_preview = false
 	for i in 3:
 		var level: int = HeroGrowth.read(app.model.state, HeroGrowth.HEROES[i]).level
-		rules.apply_growth(i, HeroGrowth.multiplier(level))
+		rules.apply_growth(i, HeroGrowth.secondary_effect_multiplier(level))
 		if chapter_story_number > 0:
 			var stats := HeroGrowth.stats_at(HeroGrowth.HEROES[i], level)
 			story_party_stats.append(stats)
@@ -945,11 +946,11 @@ func build_preparation() -> void:
 		prep_image(swap,preload(PREP_02E_DIR+"swap.svg"),Rect2(0,0,44,44))
 	prep_image(footer_left,preload(PREP_02E_DIR+"bag-shadow.svg"),Rect2(689,880,105,33))
 	prep_image(footer_left,preload(PREP_02E_DIR+"bag-contact.svg"),Rect2(698.5,888.5,69,18))
-	var bag := make_button(footer_left,"",prep_rect(Rect2(688,813,92,102)),app.inventory_summary)
-	bag.name = "HuntPreparationBag"
-	bag.accessibility_name = "가방"
-	clear_button_art(bag)
-	prep_image(bag,preload(PREP_02E_DIR+"bag.png"),Rect2(0,0,92,102),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
+	prep_bag_button = make_button(footer_left,"",prep_rect(Rect2(688,813,92,102)),app.inventory_summary)
+	prep_bag_button.name = "HuntPreparationBag"
+	prep_bag_button.accessibility_name = "가방"
+	clear_button_art(prep_bag_button)
+	prep_image(prep_bag_button,preload(PREP_02E_DIR+"bag.png"),Rect2(0,0,92,102),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 	prep_image(footer_right,preload(PREP_02E_DIR+"quick-shadow.svg"),Rect2(1073.5,893.5,251,28))
 	prep_image(footer_right,preload(PREP_02E_DIR+"start-shadow.svg"),Rect2(1335.2,893.2,274.6,28.6))
 	var start := prep_action("사냥 시작",Rect2(1335,824,286,90),Rect2(91,19,164,50),30,preload(PREP_02E_DIR+"start-stone.png"),start_combat,Color("572d14"),false)
@@ -1094,6 +1095,13 @@ func _preparation_power_ratings() -> Array[int]:
 			prey_power += int(ChapterOneCatalog.prey_stats(chapter_story_number,species).power)
 	return [rules.hunter_hp*int(RULES.SKILLS.thrust.damage),prey_power]
 
+
+func play_intro_hand_axe_reward() -> void:
+	if not is_instance_valid(prep_bag_button) or not prep_bag_button.is_visible_in_tree():
+		return
+	var reward := preload("res://scripts/intro_hand_axe_reward.gd").new()
+	add_child(reward)
+	reward.play(prep_bag_button)
 
 func prep_rect(rect: Rect2) -> Rect2:
 	return Rect2(rect.position * PREP_02E_SCALE, rect.size * PREP_02E_SCALE)

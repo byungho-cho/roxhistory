@@ -605,7 +605,7 @@ func title_screen() -> void:
 	opening.finished.connect(finish_opening)
 	opening_skip = DemoButton.new()
 	opening_skip.name = "OpeningSkip"
-	opening_skip.text = "스킵"
+	opening_skip.text = "스킵 >>"
 	opening_skip.focus_mode = Control.FOCUS_NONE
 	for state in ["normal","hover","pressed","focus"]:
 		opening_skip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -616,7 +616,7 @@ func title_screen() -> void:
 	for state in ["font_color","font_hover_color","font_pressed_color"]:
 		opening_skip.add_theme_color_override(state, Color("ede3cc"))
 	opening_skip.add_theme_constant_override("outline_size", 2)
-	opening_skip.add_theme_color_override("font_outline_color", Color("3b291b"))
+	opening_skip.add_theme_color_override("font_outline_color", Color.BLACK)
 	opening_skip.pressed.connect(finish_opening)
 	stage.add_child(opening_skip)
 	fit_opening_skip()
@@ -643,9 +643,9 @@ func fit_opening_skip() -> void:
 	if not is_instance_valid(opening_skip): return
 	var bounds := ViewportLayout.startup_controls_rect(Vector2(w,h))
 	var ratio := minf(bounds.size.x / 1280.0, bounds.size.y / 720.0)
-	opening_skip.add_theme_font_size_override("font_size", maxi(14, roundi(22.0 * ratio)))
-	opening_skip.size = Vector2(94, 62) * ratio
-	opening_skip.position = bounds.end - Vector2(112, 72) * ratio
+	opening_skip.add_theme_font_size_override("font_size", maxi(21, roundi(33.0 * ratio)))
+	opening_skip.size = Vector2(141, 93) * ratio
+	opening_skip.position = bounds.end - (opening_skip.size + Vector2(18, 10) * ratio)
 
 
 func finish_opening() -> void:
@@ -877,7 +877,7 @@ func animate_intro_cloud(target: float, duration: float, completed: Callable) ->
 	intro_cloud_tween.tween_callback(completed)
 	if not application_active:intro_cloud_tween.pause()
 
-func reveal_intro_destination() -> void:
+func reveal_intro_destination(on_revealed: Callable = Callable()) -> void:
 	transition_prepare_ms = (Time.get_ticks_usec()-transition_started_at)/1000.0
 	intro_loading.hide()
 	if screen=="intro":
@@ -887,7 +887,14 @@ func reveal_intro_destination() -> void:
 		intro_cloud = null
 		intro_leaving = false
 		first_village_loading = false
-		if screen=="play" and get_viewport().get_visible_rect().size!=Vector2(w,h):queue_layout())
+		if screen=="play" and get_viewport().get_visible_rect().size!=Vector2(w,h):queue_layout()
+		if on_revealed.is_valid(): on_revealed.call())
+
+func show_intro_hand_axe_reward() -> void:
+	if screen != "hunt" or not is_instance_valid(hunt): return
+	toast("유물 획득 · 주먹도끼")
+	if not reduced_ui_motion():
+		hunt.play_intro_hand_axe_reward()
 
 func intro_screen() -> void:
 	var backdrop := ColorRect.new()
@@ -948,20 +955,20 @@ func intro_screen() -> void:
 		intro_music_choice.alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	var skip: DemoButton
 	if hunt_intro_pending:
-		skip = button(stage, "스킵", request_hunt_intro_skip)
+		skip = button(stage, "스킵 >>", request_hunt_intro_skip)
 		skip.custom_minimum_size = Vector2.ZERO
 		skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-		skip.offset_left = -safe.x - 128
+		skip.offset_left = -safe.x - 192
 		skip.offset_right = -safe.x
-		skip.offset_top = -safe.y - 52
+		skip.offset_top = -safe.y - 78
 		skip.offset_bottom = -safe.y
-		skip.add_theme_font_size_override("font_size", 22)
+		skip.add_theme_font_size_override("font_size", 33)
 		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 			skip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		for color_name in ["font_color", "font_hover_color", "font_pressed_color"]:
 			skip.add_theme_color_override(color_name, Color("fff0d0"))
-		skip.add_theme_color_override("font_outline_color", Color("352416"))
-		skip.add_theme_constant_override("outline_size", 4)
+		skip.add_theme_color_override("font_outline_color", Color.BLACK)
+		skip.add_theme_constant_override("outline_size", 2)
 	else:
 		skip = button(stage, "화면을 터치하여 시작", finish_intro)
 		style_start_prompt(skip)
@@ -1036,8 +1043,7 @@ func leave_intro_under_cover(return_to_title := false, hunt_intro_completed := f
 			if earns_hand_axe: next[HUNT_CHAPTER_ONE.INTRO_HAND_AXE_KEY] = true
 			awarded = model.commit(next) and earns_hand_axe
 		show_screen("hunt")
-		reveal_intro_destination()
-		if awarded: toast("유물 획득 · 주먹도끼")
+		reveal_intro_destination(show_intro_hand_axe_reward if awarded else Callable())
 		return
 	if return_to_title:
 		show_screen("title")
@@ -1678,6 +1684,8 @@ func _process(delta: float) -> void:
 		toast_time -= delta
 		if toast_time <= 0 and is_instance_valid(toast_label): toast_label.text = ""
 	if is_instance_valid(world):world.simulation_paused=not application_active or world_map_open or map_transition_active
+	if is_instance_valid(danger_move_bubble) and is_instance_valid(world):
+		position_danger_move_bubble()
 	if screen != "play" or world_map_open or map_transition_active or is_instance_valid(intro_cloud) or village_entry_active() or not is_instance_valid(world):
 		return
 	show_pending_quest_guide()
@@ -2071,8 +2079,7 @@ func show_danger_move_hint() -> void:
 	var focus_tween := player.tutorial_camera_tween
 	var bubble := PanelContainer.new()
 	bubble.name = "DangerMoveSpeech"
-	bubble.position = Vector2(-132, -155)
-	bubble.custom_minimum_size = Vector2(264, 44)
+	bubble.custom_minimum_size = Vector2(minf(260.0, w - safe.x * 2.0), FamilyArrival.BUBBLE_HEIGHT)
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bubble.z_index = 24
 	var skin := StyleBoxFlat.new()
@@ -2081,12 +2088,13 @@ func show_danger_move_hint() -> void:
 	skin.set_border_width_all(2)
 	skin.set_corner_radius_all(12)
 	bubble.add_theme_stylebox_override("panel", skin)
-	var speech := label(bubble, "저쪽은 위험해. 다른 길로 가자.", 17, Color("49321e"))
+	var speech := label(bubble, "저쪽은 위험해. 다른 길로 가자.", 14, Color("49321e"))
 	speech.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	speech.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	speech.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	player.add_child(bubble)
+	stage.add_child(bubble)
 	danger_move_bubble = bubble
+	position_danger_move_bubble()
 	await get_tree().create_timer(1.8).timeout
 	if not is_instance_valid(bubble): return
 	bubble.queue_free()
@@ -2096,6 +2104,15 @@ func show_danger_move_hint() -> void:
 		player.hold_tutorial_camera(previous_center)
 	else:
 		player.release_tutorial_camera()
+
+
+func position_danger_move_bubble() -> void:
+	var bubble := danger_move_bubble
+	var viewport_point := world.player.get_global_transform_with_canvas() * Vector2(0, -112)
+	var anchor := stage.get_global_transform_with_canvas().affine_inverse() * viewport_point
+	bubble.position = Vector2(
+		clampf(anchor.x - bubble.size.x * 0.5, safe.x, w - safe.x - bubble.size.x),
+		clampf(anchor.y - bubble.size.y - 6.0, safe.y, h - safe.y - bubble.size.y))
 
 
 func world_tap(screen_point:Vector2) -> void:

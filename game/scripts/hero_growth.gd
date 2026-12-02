@@ -41,18 +41,21 @@ static func valid_save(value: Variant) -> bool:
 		if not BuildingRules.valid_number(hero.get("xp"), 0, BuildingRules.MAX_RESOURCE, true): return false
 	return true
 
-static func multiplier(level: int) -> float:
-	return Story.stat_multiplier(level)
+static func secondary_effect_multiplier(level: int) -> float:
+	# Legacy combat and separate effects such as Saebom's wind retain their tuning.
+	return (19 + clampi(level, 1, 20)) / 20.0
 
 static func stats_at(id: String, level: int) -> Dictionary:
 	var base: Dictionary = BASE_STATS.get(id, {})
 	if base.is_empty(): return {}
+	var steps := clampi(level, 1, 20) - 1
+	var percent := 100 + mini(steps, 9) * 20 + maxi(steps - 9, 0) * 15
 	var stats := {
-		"hp": Story.scaled_stat(base.hp, level),
-		"attack": Story.scaled_stat(base.attack, level),
-		"skill": Story.scaled_stat(base.skill, level),
+		"hp": Story.scale_base_stat(base.hp, percent),
+		"attack": Story.scale_base_stat(base.attack, percent),
+		"skill": Story.scale_base_stat(base.skill, percent),
 	}
-	if id == Story.ALLY_HAN: stats.chain = Story.scaled_stat(HAN_CHAIN_DAMAGE, level)
+	if id == Story.ALLY_HAN: stats.chain = Story.scale_base_stat(HAN_CHAIN_DAMAGE, percent)
 	if id == Story.ALLY_URAM: stats.chain = stats.skill
 	return stats
 

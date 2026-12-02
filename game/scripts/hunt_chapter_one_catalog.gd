@@ -30,10 +30,10 @@ const PREY_LEVELS := [1, 1, 1, 2, 2, 3, 3, 4, 4, 5]
 const SQUAD_PREY_BASIC := 11
 const PREY_BASE_STATS := {
 	FLOWER: {"hp": 278, "attack": 3, "skill": 25},
-	STAG: {"hp": 371, "attack": 4, "skill": 33},
-	JUVENILE: {"hp": 463, "attack": 5, "skill": 42},
-	"juvenile_midboss": {"hp": 533, "attack": 7, "skill": 48},
-	ADULT: {"hp": 1200, "attack": 10, "skill": 108},
+	STAG: {"hp": 334, "attack": 4, "skill": 33},
+	JUVENILE: {"hp": 417, "attack": 5, "skill": 42},
+	"juvenile_midboss": {"hp": 695, "attack": 7, "skill": 48},
+	ADULT: {"hp": 834, "attack": 10, "skill": 108},
 }
 const ROWS := [
 	{"party": SOLO, "prey": [FLOWER], "enemy_skill": "none", "lesson": "han_manual_2sp", "rank": "normal", "seconds": 50, "base_meat": 10, "first_clear_stars": 3},
@@ -87,16 +87,13 @@ static func shared_damage(total: int, count: int, rank: int) -> int:
 
 static func prey_stats_at_level(requested_level:int,base_hp:int=100,base_attack:int=3,base_skill:int=23,base_power:int=300)->Dictionary:
 	var level := clampi(requested_level,1,20)
-	return {"level": level, "hp": scaled_stat(base_hp, level), "attack": scaled_stat(base_attack, level), "skill": scaled_stat(base_skill, level), "power": scaled_stat(base_power, level)}
+	var percent := 100 + (level - 1) * 10
+	return {"level": level, "hp": scale_base_stat(base_hp, percent), "attack": scale_base_stat(base_attack, percent), "skill": scale_base_stat(base_skill, percent), "power": scale_base_stat(base_power, percent)}
 
 
-static func stat_multiplier(level: int) -> float:
-	return (19 + clampi(level, 1, 20)) / 20.0
-
-
-static func scaled_stat(base: int, level: int) -> int:
-	# Use the exact linear ratio so a half-point always rounds up.
-	return floori((base * (19 + clampi(level, 1, 20)) + 10) / 20.0)
+static func scale_base_stat(base: int, percent: int) -> int:
+	# Scale the Lv.1 value once, rounding half points up.
+	return floori((base * percent + 50) / 100.0)
 
 
 ## S40420 / 3600:313: score by the fraction of the battle limit remaining.

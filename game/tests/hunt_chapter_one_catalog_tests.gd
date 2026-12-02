@@ -39,12 +39,16 @@ func run() -> void:
 		check(row.prey_level == level, "configured enemy level %s" % row.key)
 		for kind: String in row.prey:
 			var stats := CATALOG.prey_stats(i+1,kind)
-			var baseline: Array = {"forest":[278,3,25], "stag":[371,4,33], "juvenile":[533,7,48] if i == 4 else [463,5,42], "adult":[1200,10,108]}[kind]
-			var growth := 1.0 + .05 * (level - 1)
+			var baseline: Array = {"forest":[278,3,25], "stag":[334,4,33], "juvenile":[695,7,48] if i == 4 else [417,5,42], "adult":[834,10,108]}[kind]
+			var growth := 1.0 + .10 * (level - 1)
 			check(stats == {"level": level, "hp": roundi(baseline[0]*growth), "attack": roundi(baseline[1]*growth), "skill": roundi(baseline[2]*growth), "power": roundi(baseline[0]*baseline[1]*growth)}, "linear independent stats %s %s" % [row.key,kind])
-	check(CATALOG.prey_stats(10, "adult", 170, 11, 23, 1870) == {"level":5,"hp":204,"attack":13,"skill":28,"power":2244}, "final boss uses its custom baseline at Lv.5")
+	check(CATALOG.prey_stats(5, CATALOG.JUVENILE).hp == 765 and CATALOG.prey_stats(10, CATALOG.ADULT).hp == 1168, "boss HP matches the two stage targets")
+	check(CATALOG.prey_stats(10, "adult", 170, 11, 23, 1870) == {"level":5,"hp":238,"attack":15,"skill":32,"power":2618}, "final boss uses its custom baseline at Lv.5")
 	check(CATALOG.encounter(0).is_empty() and CATALOG.encounter(11).is_empty(), "invalid numbers aren't stages")
-	check(CATALOG.prey_stats_at_level(20)=={"level":20,"hp":195,"attack":6,"skill":45,"power":585} and CATALOG.prey_stats_at_level(0).level==1 and CATALOG.prey_stats_at_level(99).level==20,"linear range reaches Lv.20 and does not leak beyond it")
+	check(CATALOG.prey_stats_at_level(20)=={"level":20,"hp":290,"attack":9,"skill":67,"power":870} and CATALOG.prey_stats_at_level(0).level==1 and CATALOG.prey_stats_at_level(99).level==20,"linear range reaches Lv.20 and does not leak beyond it")
+	var han_skill := {1:42, 5:76, 10:118, 11:124, 20:181}
+	for level: int in han_skill:
+		check(HeroGrowth.stats_at("han", level).skill == han_skill[level], "Han 2SP at Lv.%d" % level)
 	check(CATALOG.victory_stars(20.0,60.0)==3 and CATALOG.victory_stars(20.001,60.0)==2, "three-star threshold is inclusive")
 	check(CATALOG.victory_stars(25.0,50.0)==2 and CATALOG.victory_stars(25.001,50.0)==1, "two-star threshold is inclusive")
 	check(CATALOG.victory_stars(89.999,90.0)==1 and CATALOG.victory_stars(90.0,90.0)==0, "timeout has no victory stars")
