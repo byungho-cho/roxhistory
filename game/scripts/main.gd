@@ -703,10 +703,11 @@ func advance_opening(delta: float) -> void:
 	var updates := get_node("/root/PatchBootstrap/Overlay")
 	if launch_settings_open and not modal: restore_launch_settings()
 	if application_active: check_title_update()
-	var blocked: bool = updates.popup.visible or updates.launch_applied or modal or not title_initial_update_done or title_update_in_flight
+	var updating: bool = updates.popup.visible or updates.launch_applied or not title_initial_update_done or title_update_in_flight
+	var blocked := updating or modal
 	if not opening_finished and is_instance_valid(opening):
 		opening.paused = not application_active or blocked
-		opening.visible = not blocked
+		opening.visible = not updating
 		opening_skip.visible = not blocked
 		if not opening.paused:
 			if not opening.is_playing():
@@ -2879,7 +2880,8 @@ func go_back() -> void:
 			{"text":"종료","action":save_and_quit_windows,"primary":true}],false,true,true,Vector2(424,230))
 	elif screen == "region": show_screen("title")
 	else:
-		show_modal("여정을 나갈까요?","앱을 종료합니다.",[{"text":"돌아가기","action":close_modal},{"text":"종료","action":_quit_after_windows_cleanup}],false,false,false,Vector2(410,210),true)
+		var quit_notice := show_modal("여정을 나갈까요?","앱을 종료합니다.",[{"text":"돌아가기","action":close_modal},{"text":"종료","action":_quit_after_windows_cleanup}],false,false,false,Vector2(410,232),true)
+		quit_notice.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(windows_idle_layer):

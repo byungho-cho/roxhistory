@@ -123,7 +123,7 @@ func configure_launch(app: Node) -> bool:
 	launch_view.hide()
 	add_child(launch_view)
 	launch_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	launch_view.present_version(embedded_version, embedded_build_date)
+	launch_view.present_version(str(ProjectSettings.get_setting("application/config/version", embedded_version)), embedded_build_date)
 	launch_view.sound_requested.connect(app.toggle_sound)
 	launch_view.settings_requested.connect(app.open_launch_settings)
 	launch_view.primary_requested.connect(primary_action)
