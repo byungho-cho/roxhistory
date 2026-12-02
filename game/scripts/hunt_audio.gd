@@ -26,6 +26,9 @@ const HUNT_PRESENTATION_CUES := ["S09","S10","S11","boar_warning","uram_strike",
 const CAMPAIGN_SOUND_ROOT := "res://assets/audio/campaign-combat-388/"
 const CAMPAIGN_CUES := ["han_basic","han_skill","han_chain","han_hit","han_heavy_hit","han_death","bom_basic","bom_skill","bom_chain","uram_basic","uram_skill","uram_counter","uram_parry"]
 
+const WildlifeAudio := preload("res://scripts/hunt_wildlife_audio.gd")
+
+var wildlife := WildlifeAudio.new()
 var streams := {}
 var pool: Array[AudioStreamPlayer] = []
 var priorities: Array[int] = []
@@ -34,6 +37,7 @@ var enabled := false
 var paused := false
 
 func _ready() -> void:
+	add_child(wildlife)
 	for id in ["S02", "S03", "S04", "S05", "S06"]:
 		streams[id] = preload("res://assets/audio/d0001-approved/quest-click.wav")
 	streams["S07"] = preload("res://assets/audio/d0001-approved/popup-open.mp3")
@@ -70,6 +74,7 @@ func _exit_tree() -> void:
 
 func update(audible: bool, held: bool) -> void:
 	enabled = audible
+	wildlife.update(audible, held)
 	if paused != held or not enabled:
 		for player in pool:
 			if not enabled or player.stream != streams["S07"]:player.stop()

@@ -2243,6 +2243,14 @@ func new_one_on_one_lab() -> Control:
 	return duel
 
 
+func start_squad_parry_lab() -> void:
+	if not is_instance_valid(parry_lab):
+		return
+	parry_lab.hide()
+	exit_parry_lab()
+	begin_lab(load("res://scripts/uram_squad_parry_lab.gd").new())
+
+
 func can_open_lab() -> bool:
 	return screen == "play" and not modal and application_active
 

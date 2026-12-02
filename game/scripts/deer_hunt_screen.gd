@@ -2815,6 +2815,8 @@ func _tick_first_hunt_deer(elapsed:float) -> void:
 			impact_pending=false
 			rules.pending_damage=0
 		if rules.party_hp[0]<hp:
+			if chapter_story_number == 1:
+				hunt_audio.wildlife.contact(3, "forest", "attack")
 			hunt_audio.cue("campaign_han_death" if rules.party_hp[0]<=0 else "campaign_han_hit",4 if rules.party_hp[0]<=0 else 2)
 	var han_casting := _uses_forest_duel_spacing() and (
 		(is_finite(first_hunt_combo_at) and _first_hunt_combo_clock() < HanModel.DUEL_COMBO_RECOVERY.length)
@@ -3294,6 +3296,7 @@ func _start_chapter_story_preview() -> void:
 	battle.story_uram_entrance_impact.connect(func(): hunt_audio.cue("uram_parry",3))
 	battle.story_deer_shove_impact.connect(func(): hunt_audio.cue("campaign_han_heavy_hit",3))
 	battle.story_contact_audio.connect(hunt_audio.cue)
+	battle.wildlife_audio = hunt_audio.wildlife
 	if battle.story_join_slot >= 0: _make_story_cutin(battle.story_join_slot)
 	battlefield.queue_redraw()
 	for head in head_headers: head.panel.hide()

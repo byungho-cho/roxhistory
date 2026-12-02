@@ -62,6 +62,14 @@ var story_encounter: Dictionary = {}
 var story_allied_growth: Array[float] = [1.0, 1.0, 1.0]
 var story_party_stats: Array[Dictionary] = []
 var story_outcome := ""
+const WildlifeAudio := preload("res://scripts/hunt_wildlife_audio.gd")
+var wildlife_audio: WildlifeAudio
+var parry_drill := false
+var drill_focus_attacker := -1
+var drill_focus_closed := false
+const DRILL_DIM := .18
+const DRILL_SCALE := 1.10
+const DRILL_ENEMIES := ["forest", "juvenile", "adult"]
 var victory_age := -1.0
 var victory_allies:Dictionary={}
 var last_defeated_prey := -1
@@ -270,6 +278,7 @@ var launch_dust_events:Array[Dictionary]=[]
 
 func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callable=Callable(), windup:Callable=Callable(),authored:Callable=Callable(),silver:Callable=Callable(),impact:Callable=Callable(),ring_projection:Callable=Callable(),weapon:Callable=Callable(),heavy_seconds:=1.15,bom_hit:Callable=Callable(),bom_trail:Callable=Callable(),bom_wings:Callable=Callable(),bom_ally:Callable=Callable(),bom_pose_hook:Callable=Callable(),melee_polish:=false)->void:
 	local_melee_polish=melee_polish
+	if parry_drill: story_ground_art = GroundArt.new()
 	if not story_encounter.is_empty() and int(story_encounter.number)==3:story_uram_entrance_art=CastArt.new()
 	uram_combined.prepare() # The squad includes Uram; retain textures for this encounter.
 	bom_hit_draw=bom_hit
@@ -319,7 +328,10 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		var ally:=i<3
 		if not story_encounter.is_empty() and not ally and i - 3 >= story_encounter.prey.size():
 			break
-		var id:String=HEROES[i] if ally else "forest" if story_encounter.is_empty() else story_encounter.prey[i - 3]
+		var id: String
+		if ally: id = HEROES[i]
+		elif parry_drill: id = DRILL_ENEMIES[i - 3]
+		else: id = "forest" if story_encounter.is_empty() else story_encounter.prey[i - 3]
 		var dormant := not story_encounter.is_empty() and ally and Hunt.FORMATION_HERO_IDS[i] not in opening_party
 		var home:Vector2
 		if ally:
@@ -332,7 +344,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			var enemy_seat: int = Hunt.ENEMY_FRONT_FILL[i-3] if not story_encounter.is_empty() else DEER_SLOTS[i-3]
 			home=Hunt.DEER_SLOT+Vector2(111,-9)+(Hunt.ENEMY_CELLS[enemy_seat]-Hunt.ENEMY_CELLS[4])*.86
 		var actor:=Actor.new();actor.create(self,id);actor.configure(true,battlefield_angles)
-		if id=="uram" and _story_uram_tank():
+		if id=="uram" and (parry_drill or _story_uram_tank()):
 			var tank_view:=actor.preview as HybridCharacter
 			tank_view.enable_campaign_right_shield()
 			if tank_view.combat_art != null:
@@ -394,7 +406,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			var ring_bounds := StoryFoot.ground_rect(actor.preview.camera, Vector2.ZERO, radius)
 			ring.draw.connect(story_ground_art.draw_ground_ring.bind(ring, ring_bounds, ally))
 		add_child(ring)
-		var u:Dictionary={"actor":actor,"id":id,"home":home,"feet":home,"hp":MAX_HP,"sp":1.0,"move":"idle","age":0.0,"next":.52+float(i%3)*.17,"contact":-1.0,"victim":-1,"ring":ring,"rally":0.0}
+		var u:Dictionary={"actor":actor,"id":id,"slot":i,"home":home,"feet":home,"hp":MAX_HP,"sp":1.0,"move":"idle","age":0.0,"next":.52+float(i%3)*.17,"contact":-1.0,"victim":-1,"ring":ring,"rally":0.0}
 		if not story_encounter.is_empty():
 			var team_direction:Vector2=story_team_forward if not story_team_forward.is_zero_approx() else Hunt.DEER_SLOT+Vector2(111,-9)-Hunt.HUNTER_BATTLE_CENTER
 			u.team_heading=_ground_heading(actor.preview.camera,team_direction if ally else -team_direction)
@@ -603,6 +615,8 @@ func grant_sp()->void:
 	_draw_pose(0.0)
 
 func _play(u:Dictionary,key:String)->void:
+	if wildlife_audio != null and int(u.slot) >= 3:
+		wildlife_audio.cancel(int(u.slot))
 	if story_han_view != null and story_han_crescents == null and u.id == "hangyeol" and key == "idle" and u.move == "skill":
 		story_han_ready_at = elapsed
 	var pearl := u.get("pearl_fx") as DeerPearlArt
@@ -661,8 +675,8 @@ func _request(key:String,i:int)->void:
 		cast_notice_paint.queue_redraw()
 	if local_melee_polish and i==1 and key=="chain":
 		var guard_index:=_squad_guard_candidate()
-		_begin(i,"chain" if guard_index>=0 else "counter",target)
-		units[i].guard_source=guard_index
+		_begin(i, "chain" if guard_index >= 0 else "counter", guard_index if parry_drill and guard_index >= 0 else target)
+		units[i].guard_source = guard_index
 	else:_begin(i,key,target)
 	if i==2 and key=="skill":
 		_update_saebom_range()
@@ -675,10 +689,42 @@ func _squad_guard_candidate(lead:=0.0)->int:
 	for i in range(3,units.size()):
 		var u:=units[i]
 		var remaining:=float(u.contact)-float(u.age)
+		if parry_drill and (drill_focus_closed or not _valid_drill_charge(i)): continue
 		if u.hp>0 and u.victim==1 and u.move in ["skill","attack"] and remaining>URAM_GUARD_LATEST and remaining<delay:
 			delay=remaining
 			id=i
 	return id
+
+func _valid_drill_charge(index: int) -> bool:
+	var unit := units[index]
+	return not ended and units[1].hp > 0 and unit.hp > 0 and unit.victim == 1 and unit.move == "skill" and (
+		float(unit.contact) >= 0.0 and float(unit.get("uram_splash_stun_until", 0.0)) <= elapsed and
+		(unit.feet as Vector2).distance_to(units[1].feet) <= _gap(index) + 22.0)
+
+
+func _update_drill_focus() -> void:
+	var among_pending := false
+	for i in range(3, units.size()):
+		among_pending = among_pending or _valid_drill_charge(i)
+	if not among_pending:
+		drill_focus_attacker = -1
+		drill_focus_closed = false
+		return
+	if drill_focus_attacker >= 0 and units[1].move == "chain" and _valid_drill_charge(drill_focus_attacker):
+		return
+	if drill_focus_attacker >= 0:
+		var unit := units[drill_focus_attacker]
+		if not _valid_drill_charge(drill_focus_attacker) or unit.contact - unit.age <= URAM_GUARD_LATEST:
+			drill_focus_attacker = -1
+			drill_focus_closed = true
+	if drill_focus_closed: return
+	var uram := units[1]
+	if uram.move == "chain":
+		var committed := int(uram.get("guard_source", -1))
+		drill_focus_attacker = committed if committed >= 3 and _valid_drill_charge(committed) else -1
+	else:
+		drill_focus_attacker = _squad_guard_candidate(URAM_BORDER_LEAD)
+
 
 const URAM_TAUNT_SECONDS := 5.0
 const URAM_TAUNT_RANGE := 99.0
@@ -788,7 +834,7 @@ func _begin(i:int,key:String,target:int)->void:
 		u["floor_pins"]=pins
 		u["floor_y"]=view.pivot.global_position.y
 	_play(u,key)
-	if i==1 and key in ["attack","skill"] and _story_uram_tank():
+	if i==1 and key in ["attack","skill"] and (_story_uram_tank() or parry_drill):
 		var view: HybridCharacter = u.actor.preview
 		if view.combat_art != null:
 			var clip := "10_SingleBash" if key == "attack" else "11_GroundPress"
@@ -876,6 +922,8 @@ func _begin(i:int,key:String,target:int)->void:
 		u.basic_rope_windup=key=="attack" and not bool(u.get("bom_shove",false))
 		if key in ["skill","chain"]:u.basic_rope_empty=false
 	u.next=elapsed+FrontlineActions.recurring_attack_period(dur)
+	if wildlife_audio != null and i >= 3:
+		wildlife_audio.begin(i, u.id, key)
 
 func _campaign_standoff() -> float:
 	return Hunt.campaign_standoff(neutral_actor_frame)
@@ -1464,6 +1512,11 @@ func _step(dt:float)->void:
 		var ours:Vector2=u.feet
 		var theirs:Vector2=units[target].feet
 		if u.move in ["attack","skill","chain","counter"]:
+			if wildlife_audio != null and i >= 3 and u.contact >= 0.0:
+				if u.victim < 0 or units[int(u.victim)].hp <= 0:
+					wildlife_audio.cancel(i)
+				else:
+					wildlife_audio.advance(i, float(u.contact) - float(u.age))
 			if story_encounter.is_empty() and i==2 and u.move=="skill" and float(u.get("bom_hop",0.))>0.:
 				var hop:=float(u.bom_hop)*SaebomMelee.saebom_hop_envelope(float(u.age)/maxf(.01,float(u.actor.duration)))
 				var candidate:Vector2=u.bom_origin+u.bom_dir*hop
@@ -1584,6 +1637,8 @@ func _step(dt:float)->void:
 			for u in units:
 				var charge := u.get("charge_fx") as BoarChargeView
 				if charge != null: charge.clear()
+	if ended and wildlife_audio != null:
+		for i in range(3, units.size()): wildlife_audio.cancel(i)
 
 func _resolve(i:int)->void:
 	var u:=units[i];var j:int=u.victim
@@ -1649,8 +1704,12 @@ func _resolve(i:int)->void:
 			if enemy != j and int(units[enemy].hp) > 0:
 				_damage(0, enemy, splash, "han_chain_splash")
 		return
-	if j<0:return
-	if units[j].hp<=0 and not (local_melee_polish and i==1 and u.move=="counter"):return
+	if j<0:
+		if wildlife_audio != null and i >= 3: wildlife_audio.cancel(i)
+		return
+	if units[j].hp<=0 and not (local_melee_polish and i==1 and u.move=="counter"):
+		if wildlife_audio != null and i >= 3: wildlife_audio.cancel(i)
+		return
 	if i==1 and u.move=="chain":
 		if local_melee_polish and not bool(u.get("guarded",false)):
 			_begin(i,"counter",j)
@@ -1843,6 +1902,7 @@ func _resolve_saebom_near(i:int,j:int,amount:int,beat:int)->void:
 	if v.hp<=0:_play(v,"death")
 
 func _miss(i:int,j:int,key:String)->void:
+	if wildlife_audio != null and i >= 3: wildlife_audio.cancel(i)
 	hits.append({"from":i,"target":j,"type":key,"result":"miss"})
 
 func _subtract_hp_and_show(j:int,amount:int)->void:
@@ -1876,6 +1936,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if i == 1 and key == "attack" and approved_shield_mesh != null:
 		approved_bash_event = {"point": _deer_tip(target), "forward": (units[i].feet as Vector2).direction_to(target.feet), "at": elapsed}
 	if j==1 and target.move=="chain" and target.age>URAM_GUARD_LATEST and target.age<minf(URAM_GUARD_EARLIEST,target.actor.duration) and (not local_melee_polish or (not bool(target.get("guarded",false)) and int(target.get("guard_source",-1))==i)):
+		if wildlife_audio != null and i >= 3: wildlife_audio.cancel(i)
 		if key == "skill" and units[i].has("charge_fx"):
 			units[i].charge_fx.clear()
 		if units[i].has("pearl_fx"):
@@ -1888,7 +1949,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		var new_guard:=absf(cast_at-last_gong_cast)>.03
 		if new_guard:
 			last_gong_cast=cast_at
-			if not story_encounter.is_empty():story_contact_audio.emit("campaign_uram_parry",3)
+			if not story_encounter.is_empty() or parry_drill:story_contact_audio.emit("campaign_uram_parry",3)
 			var shield:Node3D=target.actor.preview.shield
 			var point:Vector2=target.feet-Vector2(0,25)
 			if is_instance_valid(shield):
@@ -1951,11 +2012,14 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		target.saebom_switch_hit_until=elapsed+OrdinaryHitAccent.END
 		saebom_switch_hit=bool(target.get("saebom_melee_pending",false))
 	hits.append({"from":i,"target":j,"type":key,"result":"hit","hp":target.hp})
+	var approved_wildlife := i >= 3 and wildlife_audio != null and WildlifeAudio.replaces(units[i].id, key)
+	if approved_wildlife:
+		wildlife_audio.contact(i, units[i].id, key)
 	if not story_encounter.is_empty():
 		var source := ["han","uram","bom"][i] as String if i<3 else "boar" if units[i].id in ["juvenile","adult"] else "deer"
 		if key in ["attack","skill","chain"]:
 			var ranged_bom_cue := i==2 and campaign_saebom!=null and ((key=="attack" and not bool(units[i].get("bom_shove",false))) or (key=="skill" and not bool(units[i].get("bom_near_skill",false))))
-			if not ranged_bom_cue:
+			if not approved_wildlife and not ranged_bom_cue:
 				var cue := source+("_basic" if key=="attack" else "_"+key)
 				story_contact_audio.emit("campaign_"+cue if i==0 or (i==1 and key=="attack") else cue,2)
 		if j==0 and target.hp<hp_before:
@@ -2277,20 +2341,25 @@ func _draw_pose(dt:float)->void:
 	if han_cinema_active(): han_cinema.clear_offset()
 	if story_han_crescents != null: story_han_crescents.advance(_effect_clock())
 	_update_saebom_range()
-	var ambient:=Color.WHITE.lerp(Color.BLACK,spotlight_dim())
+	if parry_drill: _update_drill_focus()
+	var focused := parry_drill and drill_focus_attacker >= 0
+	var ambient := Color.WHITE.lerp(Color.BLACK, DRILL_DIM if focused else spotlight_dim())
 	for i in units.size():
 		var u:=units[i];var actor=u.actor
 		if bool(u.get("story_dormant", false)):
 			u.ring.hide()
 			actor.preview.hide()
 			continue
-		var isolated:=spotlight_attacker==i or spotlight_defender==i
+		var isolated := (focused and (i == 1 or i == drill_focus_attacker)) or spotlight_attacker == i or spotlight_defender == i
 		var tint:=Color.WHITE if isolated else ambient
 		actor.preview.modulate=tint
 		u.ring.modulate=tint
 		actor.preview.position=u.feet
 		var silhouette := float(Hunt.ActorSize.SQUAD_PREY_IDLE.get(u.id, 0.0))
 		Hunt.ActorSize.apply(actor.preview, u.id, neutral_actor_frame, silhouette)
+		if parry_drill:
+			var visual := actor.preview.display.material as ShaderMaterial
+			visual.set_shader_parameter("focus_scale", DRILL_SCALE if isolated and focused else 1.0)
 		actor.preview.z_index=int(u.feet.y)
 		u.ring.position=u.feet;u.ring.visible=u.hp>0
 		if ring_project.is_valid() and u.ring is Line2D and u.hp>0 and i!=1:
@@ -2488,7 +2557,10 @@ func _paint_bars()->void:
 		var at:Vector2=u.feet-Vector2(23,76) if story_encounter.is_empty() else _squad_hp_anchor(u) - Vector2(23,0)
 		var back:=Rect2(at,Vector2(46,5))
 		bars_paint.draw_rect(back,Color("211f23"))
-		var color := Color("68c8ff") if (u.id != "forest" if story_encounter.is_empty() else i < 3) else Color("ff8176")
+		var allied: bool = (u.id != "forest") if story_encounter.is_empty() and not parry_drill else i < 3
+		var color := Color("68c8ff") if allied else Color("ff8176")
+		if parry_drill and drill_focus_attacker >= 0 and i != 1 and i != drill_focus_attacker:
+			color = color.lerp(Color.BLACK, DRILL_DIM)
 		bars_paint.draw_rect(Rect2(at+Vector2.ONE,Vector2(44.0*float(u.hp)/float(u.get("max_hp", MAX_HP)),3)),color)
 
 func _paint_rally_silver_wings()->void:
