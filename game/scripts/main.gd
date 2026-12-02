@@ -249,7 +249,7 @@ func _ready() -> void:
 
 func install_patch_overlay() -> void:
 	var old := get_node("/root/PatchBootstrap/Overlay")
-	if old.has_method("configure_launch"): return
+	if old.has_method("show_installed_version_notes"): return
 	var script := ResourceLoader.load("res://patch_test/bootstrap.gd","GDScript",ResourceLoader.CACHE_MODE_IGNORE)
 	if not script or not script.get_script_method_list().any(func(method): return method.name == "configure_launch"): return
 	var updated: Control = script.new(false)
@@ -620,7 +620,8 @@ func title_screen() -> void:
 	opening_skip.pressed.connect(finish_opening)
 	stage.add_child(opening_skip)
 	fit_opening_skip()
-	opening.play()
+	opening.hide()
+	opening_skip.hide()
 
 
 func style_start_prompt(start: DemoButton) -> void:
@@ -650,7 +651,9 @@ func fit_opening_skip() -> void:
 func finish_opening() -> void:
 	if opening_finished or screen != "title": return
 	opening_finished = true
-	if is_instance_valid(opening): opening.stop()
+	if is_instance_valid(opening):
+		opening.stop()
+		opening.hide()
 	if is_instance_valid(opening_skip): opening_skip.hide()
 
 
@@ -699,17 +702,20 @@ func restore_launch_settings() -> void:
 func advance_opening(delta: float) -> void:
 	var updates := get_node("/root/PatchBootstrap/Overlay")
 	if launch_settings_open and not modal: restore_launch_settings()
-	var blocked: bool = updates.popup.visible or updates.launch_applied or modal
+	if application_active: check_title_update()
+	var blocked: bool = updates.popup.visible or updates.launch_applied or modal or not title_initial_update_done or title_update_in_flight
 	if not opening_finished and is_instance_valid(opening):
 		opening.paused = not application_active or blocked
+		opening.visible = not blocked
+		opening_skip.visible = not blocked
 		if not opening.paused:
+			if not opening.is_playing():
+				opening.play()
 			var position := opening.stream_position
 			opening_stall = opening_stall + delta if is_equal_approx(position, opening_position) else 0.0
 			opening_position = position
 			if opening_stall >= 3.0: finish_opening()
-	if not application_active: return
-	check_title_update()
-	if blocked: return
+	if not application_active or blocked: return
 	preload_intro_assets()
 	# Avoid constructing the village while the manifest response is still being processed.
 	if title_initial_update_done and intro_preload_paths.is_empty(): prepare_intro_world()
@@ -2873,7 +2879,7 @@ func go_back() -> void:
 			{"text":"종료","action":save_and_quit_windows,"primary":true}],false,true,true,Vector2(424,230))
 	elif screen == "region": show_screen("title")
 	else:
-		show_modal("여정을 나갈까요?","앱을 종료합니다.",[{"text":"돌아가기","action":close_modal},{"text":"종료","action":_quit_after_windows_cleanup}],false,false,false,Vector2.ZERO,true)
+		show_modal("여정을 나갈까요?","앱을 종료합니다.",[{"text":"돌아가기","action":close_modal},{"text":"종료","action":_quit_after_windows_cleanup}],false,false,false,Vector2(410,210),true)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(windows_idle_layer):

@@ -84,10 +84,9 @@ func run()->void:
  var dead_feet:Vector2=reform.units[4].feet
  var before:float=reform.elapsed
  var before_hp:int=reform.units[0].hp
- var han_contact:float=reform.units[0].contact
  reform.story_entry_clock=2.5
  ck(reform.dismiss_story_entry(),"manual guide dismissal reforms chapter 1-3")
- ck(reform.units[0].move=="skill" and reform.units[0].contact==han_contact and reform.units[0].sp==0.0 and reform.units[0].hp==before_hp and reform.elapsed==before,"preserves Han's paid action, HP, SP and battle clock")
+ ck(reform.units[0].move=="idle" and reform.units[0].contact<0.0 and reform.units[0].sp==0.0 and reform.units[0].hp==before_hp and reform.elapsed==before,"the scripted sequence starts from idle and preserves Han's HP, SP and battle clock")
  ck(reform.units[3].victim==-1 and reform.units[3].contact<0.0 and reform.units[3].hp==79 and reform._target(3)==1,"clears only pending old basic, preserves deer HP and redirects living prey")
  ck(reform.units[4].hp==0 and reform.units[4].feet==dead_feet and not reform.story_uram_opening_targets.has(4),"dead prey neither moves nor returns")
  for frame in 34:reform.tick(1./60.,false)
@@ -96,8 +95,15 @@ func run()->void:
   if reform.story_uram_entrance_clock<0.0:break
   reform.tick(1./60.,false)
  ck(impacts.size()==1 and impacts[0]==before and is_equal_approx(impact_gaps[0],reform._campaign_standoff()),"one shield cue at the shared standoff distance")
- for frame in 8:reform.tick(1./60.,false)
- ck(reform.story_uram_entrance_clock<0.0 and reform.elapsed>before and not reform.story_uram_entrance_controls_locked(),"combat and controls resume after the introduction")
+ ck(reform.story_uram_entrance_clock < 0.0 and reform.join_cast == reform.JoinCast.HAN_WAIT,"the shield cast enters the one-second hold")
+ for frame in 59:reform.tick(1./60.,false)
+ ck(reform.join_cast == reform.JoinCast.HAN_WAIT and is_equal_approx(reform.battle_elapsed(),before),"the hold keeps the countdown and controls frozen")
+ reform.tick(1./60.,false)
+ ck(reform.join_cast == reform.JoinCast.HAN_FINISH and reform.units[0].move == "chain","Han starts the ultimate after a full second")
+ for frame in 240:
+  if not reform.story_controls_locked():break
+  reform.tick(1./60.,false)
+ ck(not reform.story_controls_locked() and is_equal_approx(reform.battle_elapsed(),before),"only the final contact unlocks combat")
  reform.units[1].hp=0
  ck(reform._target(3)==0,"if Uram is no longer alive, normal living-target rules apply")
  ck(reform.units[3].uram_splash_stun_until==before+reform.URAM_STUN_SECONDS and not reform.units[4].has("uram_splash_stun_until"),"one existing timed stun on live roster, no stun on dead prey")
@@ -105,23 +111,20 @@ func run()->void:
  await process_frame
  var rally=make(4,true,preset)
  rally.story_entry_clock=2.50
- ck(rally.dismiss_story_entry() and rally.units[2].move=="chain" and rally.units[2].sp==2.0,"1-4 automatically casts only once without spending its existing starting SP")
- var enemy_hp:Array=[]
- for i in range(3,rally.units.size()):enemy_hp.append(rally.units[i].hp)
- rally._resolve(2)
- ck(rally.units[0].rally==rally.elapsed+5.0 and rally.units[1].rally==rally.elapsed+5.0,"normal five-second rally applied to both front allies")
- ck(rally.bom_cloud_at==-INF and not rally.units[2].has("story_arrival_rally") and rally.units[3].hp==enemy_hp[0] and rally.units[4].hp==enemy_hp[1] and rally.units[5].hp==enemy_hp[2] and not rally.dismiss_story_entry(),"scripted rally is support only, no cloud damage, no second arrival cast")
+ ck(rally.dismiss_story_entry() and rally.join_cast == rally.JoinCast.STAG and rally.units[2].sp == 2.0,"1-4 opens with the stag without spending Saebom's starting SP")
+ var phases: Array[int] = []
+ var freeze := true
+ var before_rally := float(rally.battle_elapsed())
+ for frame in 720:
+  if not rally.story_controls_locked():break
+  var phase: int = rally.join_cast
+  if phases.is_empty() or phases.back() != phase:phases.append(phase)
+  rally.tick(1./60.,false)
+  freeze = freeze and is_equal_approx(rally.battle_elapsed(),before_rally)
+ ck(phases == [rally.JoinCast.STAG,rally.JoinCast.URAM,rally.JoinCast.SAEBOM,rally.JoinCast.HAN_FINISH] and freeze,"stag, Uram, Saebom and Han play in order without using the stage timer")
+ ck(rally.units[0].rally > rally.elapsed and rally.bom_cloud_at == -INF and not rally.dismiss_story_entry(),"arrival rally boosts the finisher without a damage cloud or recast")
  rally.queue_free()
  await process_frame
- var ramp=squad_script.new()
- for fps:float in [30.,60.,120.]:
-  ramp.story_uram_resume_wall=0.0
-  var amount:=0.0
-  for frame in roundi(fps*2.5):
-   amount+=ramp._story_uram_resume_delta(1.5/fps,1./fps)
-  ck(is_equal_approx(amount,2.5125),"2.5s resume integration stable at "+str(fps)+" fps")
- ck(is_equal_approx(ramp._story_uram_resume_delta(.1,.05),.1),"finished resume restores selected normal/x2 speed")
- ramp.free()
  var lab=make(0,false)
  ck(lab.story_encounter.is_empty() and lab.units.size()==6 and lab.units[3].id=="forest" and lab.units[0].hp==100,"legacy laboratory defaults unchanged")
  lab.queue_free()

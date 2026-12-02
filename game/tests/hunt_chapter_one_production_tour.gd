@@ -123,7 +123,7 @@ func run() -> void:
     var same_deer_anchors:=true
     for f in (540 if n==3 else 285):
      h._process(1./60.)
-     if n==3 and (b.story_uram_entrance_clock>=0.0 or b.story_uram_resume_wall>=0.0):
+     if n==3 and (b.story_controls_locked()):
       same_deer_anchors=same_deer_anchors and b.units[3].feet==pre_join_feet[3] and b.units[4].feet==pre_join_feet[4]
      if n==3:
       for i in [3,4]:
@@ -136,7 +136,7 @@ func run() -> void:
      ck(seen_arrival and clear and lane_ok,"1-4: Saebom appears at assigned open cell or a clear alternate")
     ck(b.story_entry_done and moved.has(slot) and b.huds[slot].visible,"reinforcement joins and attacks following a real delay")
     if n==3:
-     ck(same_deer_anchors,"both deer stay at exact pre-guide positions through entrance and slow recovery")
+     ck(same_deer_anchors,"both deer stay at exact pre-guide positions through the scripted casts")
      ck(first_enemy_attacks.get(3,-1)==1 and first_enemy_attacks.get(4,-1)==1 and b.story_uram_opening_targets.is_empty(),"both opening attacks really commit to Uram, then normal targets")
      ck(not moved.has(2) and not b.huds[2].visible,"no Saebom in 1-3")
    # Force only result of seeded QA fight to test the public-facing save and CTA.

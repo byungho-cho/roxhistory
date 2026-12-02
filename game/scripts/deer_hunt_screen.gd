@@ -1366,7 +1366,7 @@ func _refresh_battle_countdown() -> void:
 	if not running or not is_instance_valid(battle_countdown):return
 	var seconds := -1
 	if chapter_story_number != 1 and is_instance_valid(chapter_story_battle):
-		seconds = ceili(maxf(0.,float(chapter_story_battle.story_encounter.seconds)-float(chapter_story_battle.elapsed)-.00001))
+		seconds = ceili(maxf(0.,float(chapter_story_battle.story_encounter.seconds)-chapter_story_battle.battle_elapsed()-.00001))
 	var value := "%02d:%02d" % [seconds/60,seconds%60] if seconds>=0 else "시간 제한 없음"
 	if battle_countdown.text!=value:
 		battle_countdown.text=value
@@ -1402,8 +1402,6 @@ func pause_for_background() -> void:
 		pause_continue.clear()
 		pause_end.clear()
 		pause_back.clear()
-	else:
-		_open_battle_pause(false)
 
 
 func pause_battle() -> void:
@@ -1423,6 +1421,7 @@ func _open_battle_pause(with_cue:bool) -> void:
 		control.clear()
 	# A touch begun before the overlay must not activate an underlying skill.
 	for card in party_cards:card.hud.reset(card.hud.character)
+	if is_instance_valid(story_cutin): story_cutin.hide()
 	if with_cue:hunt_audio.cue("S07")
 	exit_popup = Control.new()
 	exit_popup.name = "HuntPauseOverlay"
@@ -3525,7 +3524,7 @@ func _story_uram_controls_locked() -> bool:
 
 
 func _story_bottom_controls_locked() -> bool:
-	return _story_uram_controls_locked() or (is_instance_valid(chapter_story_battle) and chapter_story_battle.story_entry_active())
+	return is_instance_valid(chapter_story_battle) and chapter_story_battle.story_controls_locked()
 
 
 func _cinematic_owns_camera() -> bool:
@@ -4792,7 +4791,7 @@ func show_result() -> void:
 		if stage_one_one:
 			earned_stars=int(ChapterOneCatalog.encounter(1).first_clear_stars)
 		elif is_instance_valid(chapter_story_battle):
-			earned_stars=ChapterOneCatalog.victory_stars(chapter_story_battle.elapsed,chapter_story_battle.story_encounter.seconds)
+			earned_stars=ChapterOneCatalog.victory_stars(chapter_story_battle.battle_elapsed(),chapter_story_battle.story_encounter.seconds)
 		reward=app.record_hunt_win(earned_stars,self)
 		if first_hunt_end_age < 0.0 and (not is_instance_valid(chapter_story_battle) or chapter_story_battle.victory_age < 0.0):
 			hunt_audio.cue("enemy_death" if chapter_story_number>0 else "monster_death",4)

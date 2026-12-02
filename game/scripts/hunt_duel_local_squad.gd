@@ -88,15 +88,16 @@ var pc_prepared_actor_scales := PackedFloat32Array()
 var pc_prepared_body_heights := PackedFloat32Array()
 var story_entry_clock := 0.0
 var story_entry_done := false
+enum JoinCast { NONE, STAG, URAM, HAN_WAIT, SAEBOM, HAN_FINISH }
+var join_cast := JoinCast.NONE
+var join_wait := 0.0
+var join_presentation_seconds := 0.0
 # Chapter 1-3's reinforcing tank owns only each living deer's next basic.
 var story_uram_opening_targets: Dictionary = {}
 const STORY_URAM_APPROACH_RATE := 1.65
 const STORY_URAM_LANDING := .22
 const STORY_URAM_WAVE_CONTACT := STORY_URAM_LANDING + .18
 const STORY_URAM_ENTRANCE := 1.06 # Last .24s holds the posed frame before combat eases in again.
-const STORY_URAM_RESUME_SECONDS := 2.5
-const STORY_URAM_RESUME_START := .34
-var story_uram_resume_wall := -1.0
 var story_deer_shove_clock := -1.0
 var story_deer_shove_wall_clock := 0.0
 var story_deer_shove_done := false
@@ -279,7 +280,7 @@ var launch_dust_events:Array[Dictionary]=[]
 func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callable=Callable(), windup:Callable=Callable(),authored:Callable=Callable(),silver:Callable=Callable(),impact:Callable=Callable(),ring_projection:Callable=Callable(),weapon:Callable=Callable(),heavy_seconds:=1.15,bom_hit:Callable=Callable(),bom_trail:Callable=Callable(),bom_wings:Callable=Callable(),bom_ally:Callable=Callable(),bom_pose_hook:Callable=Callable(),melee_polish:=false)->void:
 	local_melee_polish=melee_polish
 	if parry_drill: story_ground_art = GroundArt.new()
-	if not story_encounter.is_empty() and int(story_encounter.number)==3:story_uram_entrance_art=CastArt.new()
+	if story_join_slot >= 1: story_uram_entrance_art = CastArt.new()
 	uram_combined.prepare() # The squad includes Uram; retain textures for this encounter.
 	bom_hit_draw=bom_hit
 	bom_trail_draw=bom_trail
@@ -655,7 +656,7 @@ func _play(u:Dictionary,key:String)->void:
 		u.bom_shove=false;u.bom_near_skill=false
 
 func _free_to_cast(i:int)->bool:
-	return not input_paused and not story_entry_active() and story_deer_shove_clock<0.0 and story_han_stand_up == null and story_uram_entrance_clock<0.0 and not ended and units[i].hp>0 and units[i].move in ["idle","run","walk","attack","hit"]
+	return not input_paused and not story_controls_locked() and not ended and units[i].hp>0 and units[i].move in ["idle","run","walk","attack","hit"]
 
 func _request(key:String,i:int)->void:
 	var cost:=2 if key=="skill" else 3
@@ -734,7 +735,7 @@ func _story_uram_tank()->bool:
 	return not story_encounter.is_empty()
 
 static func _uram_tank_damage(amount:int,percent:int)->int:
-	return maxi(0,ceili(maxi(0,amount)*percent/100.0))
+	return maxi(0,floori(maxi(0,amount)*percent/100.0))
 
 func _taunt_target_for_uram()->int:
 	var uram:=units[1]
@@ -786,6 +787,8 @@ func _resolve_uram_taunt()->void:
 	_play(enemy, "walk" if (enemy.feet as Vector2).distance_to(ground) > _gap(target) + 2.0 else "idle")
 	enemy.victim=1
 	enemy.next=maxf(float(enemy.next),elapsed+.18)
+	_subtract_hp_and_show(target, int(_campaign_ally_stats(1).attack))
+	if enemy.hp <= 0: _play(enemy, "death")
 	hits.append({"from":1,"target":target,"type":"taunt","result":"redirected","hp":enemy.hp})
 
 func _target(i:int)->int:
@@ -1065,8 +1068,10 @@ func han_cinema_active() -> bool:
 func tick(delta:float,paused:bool,real_delta:float=-1.0)->void:
 	if paused:return
 	var wall_delta:=delta if real_delta<0.0 else real_delta
-	if _tick_story_deer_shove(wall_delta) or _tick_story_han_stand_up(wall_delta) or _tick_story_entry(wall_delta) or _tick_story_uram_entrance(wall_delta):return
-	delta=_story_uram_resume_delta(delta,wall_delta)
+	if _tick_story_deer_shove(wall_delta) or _tick_story_han_stand_up(wall_delta) or _tick_story_entry(wall_delta):return
+	if join_cast != JoinCast.NONE:
+		_tick_join_cast(wall_delta)
+		return
 	han_cinema_pose_delta = delta
 	if han_cinema_active():
 		han_cinema_pose_delta = han_cinema.step(delta)
@@ -1085,6 +1090,10 @@ func tick(delta:float,paused:bool,real_delta:float=-1.0)->void:
 	while acc>=STEP:
 		acc-=STEP;_step(STEP)
 	_draw_pose(delta)
+	_present_han_cinema()
+
+
+func _present_han_cinema() -> void:
 	if han_cinema_active():
 		var han := units[0]
 		var view: HybridCharacter = han.actor.preview
@@ -1182,26 +1191,19 @@ func _effect_clock() -> float:
 func story_entry_active()->bool:
 	return story_join_slot>=0 and not story_entry_done and not ended and story_deer_shove_clock<0.0 and story_han_stand_up == null and story_entry_clock>=STORY_JOIN_SECONDS
 
+func story_controls_locked() -> bool:
+	return story_deer_shove_clock >= 0.0 or story_han_stand_up != null or story_entry_active() or join_cast != JoinCast.NONE
+
+
 func story_uram_entrance_controls_locked() -> bool:
-	return story_join_slot == 1 and (story_deer_shove_clock >= 0.0 or story_han_stand_up != null
-		or story_entry_active() or story_uram_entrance_clock >= 0.0)
+	return story_join_slot == 1 and story_controls_locked()
+
+
+func battle_elapsed() -> float:
+	return maxf(0.0, elapsed - join_presentation_seconds)
 
 func story_entry_fraction()->float:
 	return clampf((story_entry_clock-STORY_JOIN_SECONDS)/STORY_CUTIN_SECONDS,0.0,1.0)
-
-func _story_uram_resume_delta(scaled_delta:float,wall_delta:float)->float:
-	if story_uram_resume_wall<0.0 or wall_delta<=0.0:return scaled_delta
-	var before:=story_uram_resume_wall
-	var after:=minf(STORY_URAM_RESUME_SECONDS,before+wall_delta)
-	# Integral average of smoothstep, independent of render rate. Any excess
-	# wall time in the finishing frame is simulated at the chosen normal speed.
-	var x0:=before/STORY_URAM_RESUME_SECONDS
-	var x1:=after/STORY_URAM_RESUME_SECONDS
-	var area:=STORY_URAM_RESUME_SECONDS*((x1*x1*x1-.5*x1*x1*x1*x1)-(x0*x0*x0-.5*x0*x0*x0*x0))
-	var consumed:=after-before
-	var weighted:=STORY_URAM_RESUME_START*consumed+(1.-STORY_URAM_RESUME_START)*area+(wall_delta-consumed)
-	story_uram_resume_wall=after if after<STORY_URAM_RESUME_SECONDS else -1.0
-	return scaled_delta*(weighted/wall_delta)
 
 func _story_position_clear(spot:Vector2)->bool:
 	for unit in units:
@@ -1323,7 +1325,11 @@ func _tick_story_deer_shove(real_delta:float)->bool:
 	var away:=story_deer_shove_deer.direction_to(story_deer_shove_han)
 	deer.feet=story_deer_shove_deer+away*24.*smoothstep(.02,.29,t)*(1.-smoothstep(.38,.81,t))
 	han.feet=_story_han_shove_path(t)
-	if old<.29 and t>=.29:story_deer_shove_impact.emit()
+	if old < .29 and t >= .29:
+		var pearl := deer.get("pearl_fx") as DeerPearlArt
+		if pearl != null: pearl.reset()
+		deer_wakes[story_deer_shove_attacker - 3].clear()
+		story_deer_shove_impact.emit()
 	_draw_pose(0.0)
 	deer.actor.sample(lerpf(.03,.78,smoothstep(.01,.64,t))*deer.actor.duration,false)
 	if t>=.29:
@@ -1458,18 +1464,11 @@ func _tick_story_uram_entrance(wall_delta:float)->bool:
 	if previous < STORY_URAM_LANDING and age >= STORY_URAM_LANDING and not story_uram_opening_targets.is_empty():
 		story_uram_entrance_impact.emit()
 	if previous < STORY_URAM_WAVE_CONTACT and age >= STORY_URAM_WAVE_CONTACT:
-		for i in story_uram_opening_targets:
-			var deer:=units[i]
-			if deer.hp<=0:continue
-			_play(deer,"hit")
-			deer.uram_splash_stun_until=elapsed+URAM_STUN_SECONDS
-			deer.next=maxf(float(deer.next),elapsed+URAM_STUN_SECONDS)
-			squad_stuns[i]=elapsed
+		var target := _target(1)
+		if target >= 3: _apply_uram_story_counter(target)
 	_draw_pose(0.0)
 	if story_uram_entrance_clock < finish: _pose_story_uram_entrance()
-	else:
-		story_uram_entrance_clock=-1.0
-		story_uram_resume_wall=0.0
+	else: story_uram_entrance_clock = -1.0
 	story_uram_dust_layer.queue_redraw()
 	return true
 
@@ -1486,17 +1485,106 @@ func dismiss_story_entry()->bool:
 	_play(u,"idle")
 	for i in story_encounter.party.size():
 		huds[i].place_local_combat_hud(480.+128.*(float(i)-float(story_encounter.party.size()-1)*.5))
-	if int(story_encounter.number)==3 and story_join_slot==1:
+	for actor in units:
+		if actor.hp > 0: _play(actor, "idle")
+	if story_join_slot == 1:
 		_story_reform_uram_frontline()
 		_start_story_uram_entrance()
+		join_cast = JoinCast.URAM
 	huds[story_join_slot].show()
 	u.actor.preview.show()
 	_draw_pose(0.0)
 	if story_uram_entrance_clock>=0.0:_pose_story_uram_entrance()
-	if int(story_encounter.number)==4 and story_join_slot==2:
-		u.story_arrival_rally=true
-		_begin(2,"chain",_target(2))
+	if story_join_slot == 2:
+		if units[3].id == ChapterEnemyLevels.STAG and units[3].hp > 0:
+			join_cast = JoinCast.STAG
+			_begin(3, "skill", 1 if units[1].hp > 0 else _target(3))
+		else:
+			_start_join_uram_stun()
 	return true
+
+
+func _start_join_uram_stun() -> void:
+	if units[1].hp <= 0 or _target(1) < 0:
+		_start_join_saebom_rally()
+		return
+	for i in range(3, units.size()):
+		if units[i].hp > 0: story_uram_opening_targets[i] = true
+	_start_story_uram_entrance()
+	join_cast = JoinCast.URAM
+
+
+func _start_join_saebom_rally() -> void:
+	story_uram_opening_targets.clear()
+	var target := _target(2)
+	if target < 0:
+		_finish_join_cast()
+		return
+	units[2].story_arrival_rally = true
+	_begin(2, "chain", target)
+	join_cast = JoinCast.SAEBOM
+
+
+func _start_join_han_finisher() -> void:
+	var target := _target(0)
+	if units[0].hp <= 0 or target < 0:
+		_finish_join_cast()
+		return
+	_begin(0, "chain" if story_join_slot == 1 else "skill", target)
+	join_cast = JoinCast.HAN_FINISH
+
+
+func _finish_join_cast() -> void:
+	join_cast = JoinCast.NONE
+	for unit in units:
+		unit.next = maxf(float(unit.next), elapsed + .2)
+	_check_battle_end()
+
+
+func _tick_join_cast(delta: float) -> void:
+	if join_cast == JoinCast.URAM:
+		_tick_story_uram_entrance(delta)
+		if story_uram_entrance_clock < 0.0:
+			if story_join_slot == 1:
+				join_wait = 1.0
+				join_cast = JoinCast.HAN_WAIT
+			else:
+				_start_join_saebom_rally()
+		return
+
+	# Authored effects and buff durations use the simulation clock. The stage
+	# timer and star thresholds exclude this scripted presentation time.
+	han_cinema_pose_delta = han_cinema.step(delta) if han_cinema_active() else delta
+	var pose_delta := han_cinema_pose_delta
+	elapsed += pose_delta
+	join_presentation_seconds += pose_delta
+	for unit in units:
+		if unit.move in ["idle", "hit", "death"]:
+			unit.age += pose_delta
+			if unit.move == "hit" and float(unit.age) >= float(unit.actor.duration):
+				_play(unit, "idle")
+
+	if join_cast == JoinCast.HAN_WAIT:
+		join_wait -= delta
+		if join_wait <= .00001: _start_join_han_finisher()
+	else:
+		var index := 3 if join_cast == JoinCast.STAG else 2 if join_cast == JoinCast.SAEBOM else 0
+		var unit := units[index]
+		unit.age += pose_delta
+		if unit.contact >= 0.0 and unit.age >= unit.contact:
+			unit.contact = -1.0
+			_resolve(index)
+			if join_cast == JoinCast.HAN_FINISH: _finish_join_cast()
+		if unit.age >= unit.actor.duration and join_cast in [JoinCast.STAG, JoinCast.SAEBOM]:
+			_play(unit, "idle")
+			if join_cast == JoinCast.STAG: _start_join_uram_stun()
+			else: _start_join_han_finisher()
+
+	for index in squad_stuns.keys():
+		if elapsed - float(squad_stuns[index]) >= URAM_STUN_SECONDS: squad_stuns.erase(index)
+	_draw_pose(pose_delta)
+	_present_han_cinema()
+
 
 func _step(dt:float)->void:
 	if not story_outcome.is_empty():return
@@ -1551,12 +1639,6 @@ func _step(dt:float)->void:
 		# combat ready after recovery until the approved effect has finished.
 		if han_cinema_active() and (i == 0 or i >= 3):
 			if u.move != "idle": _play(u, "idle")
-			continue
-		# The slow reveal holds the separation from the guide. Existing
-		# animations and timers advance slowly, but neither side closes
-		# the gap until the selected battle speed has been restored.
-		if story_uram_resume_wall>=0.0:
-			if u.move!="idle":_play(u,"idle")
 			continue
 		var ordinary_enemy:=i>=3 and saebom_distance_drill.is_empty()
 		var taunt_walk:=i>=3 and target==1 and _story_uram_tank() and float(u.get("uram_taunted_until",0.))>elapsed
@@ -1624,11 +1706,15 @@ func _step(dt:float)->void:
 		if elapsed-float(gong_events[k].at)>=1.6:gong_events.remove_at(k)
 	for j in range(glints.size()-1,-1,-1):
 		if elapsed-float(glints[j].at)>.45:glints.remove_at(j)
+	_check_battle_end()
+
+
+func _check_battle_end() -> void:
 	var left:=_target(3)
 	var right:=_target(0)
 	ended=left<0 or right<0
 	if not story_encounter.is_empty():
-		if left < 0 or (int(story_encounter.number) != 1 and elapsed >= float(story_encounter.seconds)):
+		if left < 0 or (int(story_encounter.number) != 1 and battle_elapsed() >= float(story_encounter.seconds)):
 			story_outcome = "loss"
 			ended = true
 		elif right < 0:
@@ -1774,7 +1860,7 @@ func _resolve(i:int)->void:
 	var range_px := _gap(i) + 8.0 + (14.0 if u.move != "attack" else 0.0)
 	if i == 2 and u.move == "attack" and bool(u.get("bom_shove", false)):
 		range_px = 80.0 if story_encounter.is_empty() else _campaign_standoff() + (80.0 - 59.0)
-	var story_range_free: bool = not story_encounter.is_empty() and i in [0,1] and u.move == "skill"
+	var story_range_free: bool = u.move == "skill" and not story_encounter.is_empty() and (i in [0,1] or (join_cast == JoinCast.STAG and i == 3))
 	if not story_range_free and u.feet.distance_to(units[j].feet)>range_px:_miss(i,j,u.move);return
 	if i==2 and _uses_close_basic_pose(u,j):
 		# Capture the receiver pose before damage initializes the native hit clip.

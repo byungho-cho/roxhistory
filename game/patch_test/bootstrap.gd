@@ -128,7 +128,7 @@ func configure_launch(app: Node) -> bool:
 	launch_view.settings_requested.connect(app.open_launch_settings)
 	launch_view.primary_requested.connect(primary_action)
 	launch_view.secondary_requested.connect(cancel_launch_download)
-	launch_view.notes_requested.connect(show_launch_notes)
+	launch_view.notes_requested.connect(show_installed_version_notes)
 	sync_launch_sound()
 
 	var receipt := ConfigFile.new()
@@ -146,14 +146,16 @@ func configure_launch(app: Node) -> bool:
 	return bool(receipt.get_value("update", "opening_finished", false))
 
 
-func show_launch_notes() -> void:
-	# The shared history buttons use emulated mouse input on Android.
-	Input.emulate_mouse_from_touch = true
-	dialog.show_notes()
+func show_installed_version_notes() -> void:
+	if is_instance_valid(dialog.notes_panel): return
+	var emulation := Input.emulate_mouse_from_touch
+	var version := str(ProjectSettings.get_setting("application/config/version", embedded_version))
+	dialog.show_notes(version)
 	if is_instance_valid(dialog.notes_panel):
+		# History buttons use emulated mouse input on Android.
+		Input.emulate_mouse_from_touch = true
 		dialog.notes_panel.tree_exited.connect(func():
-			if popup.visible and is_instance_valid(launch_view):
-				Input.emulate_mouse_from_touch = previous_mouse_emulation, CONNECT_ONE_SHOT)
+			Input.emulate_mouse_from_touch = emulation, CONNECT_ONE_SHOT)
 
 
 func remember_launch_update() -> void:
@@ -276,6 +278,10 @@ func render_phase() -> void:
 		_:
 			dialog.render("게임 업데이트","","","","",false,"닫기","")
 
+	if phase in [Phase.READY, Phase.APK_READY]:
+		progress_bar.value = 100.0
+		progress_text.text = "100%"
+		if is_instance_valid(launch_view): launch_view.mark_verified()
 	if is_instance_valid(launch_view) and not launch_applied:
 		var secondary: String = close_button.get_node("Caption").text if apk_selected else ""
 		if phase == Phase.DOWNLOADING and not apk_selected: secondary = "다운로드 취소"
@@ -283,7 +289,7 @@ func render_phase() -> void:
 		if not failure_message.is_empty(): message = failure_message
 		launch_view.present(message, dialog.body.text,
 			update_button.get_node("Caption").text if update_button.visible else "", secondary,
-			dialog.notes_button.visible, not update_button.disabled)
+			true, not update_button.disabled)
 
 
 func check_for_patch() -> void:

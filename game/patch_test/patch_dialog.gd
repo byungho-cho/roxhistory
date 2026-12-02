@@ -225,10 +225,11 @@ func render(title: String, description: String, note: String, current: String, n
 	set_action(close_button,secondary_art,secondary,x,180 if both else single_width)
 	set_action(update_button,primary_art,primary,x+192 if both else x,180 if both else single_width)
 
-func show_notes() -> void:
-	if PATCH_NOTES.rows(notes_version).is_empty() or is_instance_valid(notes_panel):
+func show_notes(version := "") -> void:
+	var selected_version := version if not version.is_empty() else notes_version
+	if PATCH_NOTES.recent_versions(selected_version).is_empty() or is_instance_valid(notes_panel):
 		return
-	notes_panel = preload("res://patch_test/patch_history.gd").new(notes_version,close_notes)
+	notes_panel = preload("res://patch_test/patch_history.gd").new(selected_version,close_notes)
 	get_parent().get_parent().add_child(notes_panel)
 
 func close_notes() -> void:

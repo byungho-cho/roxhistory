@@ -23,7 +23,6 @@ signal secondary_requested
 signal notes_requested
 
 var design := Control.new()
-var title_frame := AtlasTexture.new()
 var fill := Control.new()
 var runner: TextureRect
 var speaker: TextureRect
@@ -54,8 +53,9 @@ func _ready() -> void:
 	design.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(design)
 	design.size = DESIGN_SIZE
+	var title_frame := AtlasTexture.new()
 	title_frame.atlas = preload("res://assets/ui/haedongrok-launch/update-title-animation-24fps.png")
-	title_frame.region = Rect2(0, 0, 400, 198)
+	title_frame.region = Rect2(2800, 990, 400, 198)
 	title_frame.filter_clip = true
 	art(design, title_frame, Rect2(440, 0, 400, 198))
 	art(design, preload("res://assets/ui/haedongrok-launch/update-lane-empty.png"), LANE)
@@ -81,14 +81,21 @@ func _ready() -> void:
 	make_label("InstalledVersion", Rect2(32, 649, 240, 26), 16)
 	make_label("InstalledBuildDate", Rect2(32, 674, 240, 22), 13)
 	status = make_label("UpdateStatus", Rect2(305, 658, 560, 32), 19)
-	instruction = make_label("RestartInstruction", Rect2(305, 491, 402, 44), 16)
+	instruction = make_label("RestartInstruction", Rect2(302, 544, 677, 35), 16)
+	instruction.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	instruction.hide()
 	percent = make_label("UpdatePercent", Rect2(865, 652, 110, 44), 28)
 	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	percent.add_theme_color_override("font_color", Color("ffe0a3"))
-	notes = action("변경 내역", Rect2(32, 29, 125, 38), func(): notes_requested.emit())
+	notes = action("", Rect2(24, 644, 248, 58), func(): notes_requested.emit())
+	notes.name = "UpdateVersionNotes"
+	notes.tooltip_text = "변경 내역"
+	for state in ["normal", "hover", "pressed", "focus"]:
+		notes.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	secondary = action("", Rect2(32, 77, 168, 40), func(): secondary_requested.emit())
-	primary = action("", Rect2(718, 488, 260, 46), func(): primary_requested.emit())
+	var action_width := 260.0
+	primary = action("", Rect2(LANE.get_center().x - action_width * .5, 486, action_width, SharedPopupArt.WOOD_ACTION_HEIGHT), func(): primary_requested.emit())
+	SharedPopupArt.button_style(primary, "wood", "gold")
 	primary.name = "LaunchUpdatePrimary"
 	secondary.name = "LaunchUpdateSecondary"
 	resized.connect(fit)
@@ -147,11 +154,12 @@ func set_progress(value: float) -> void:
 
 
 func show_complete() -> void:
+	mark_verified()
+	present("업데이트 적용 완료", "", "", "", true, false)
+
+
+func mark_verified() -> void:
 	complete = true
-	# The same update flow has already played the title while downloading.
-	elapsed = 2.0
-	title_frame.region = Rect2(2800, 990, 400, 198)
-	present("업데이트 적용 완료", "", "", "", false, false)
 	set_progress(1.0)
 
 
@@ -159,15 +167,13 @@ func reset_animation() -> void:
 	if visible:
 		elapsed = 0.0
 		last_advance = -1.0
-		title_frame.region = Rect2(0, 0, 400, 198)
+		complete = false
+		set_progress(0.0)
 
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
 	elapsed += delta
-	var frame := mini(47, floori(elapsed * 24.0))
-	var region := Rect2(float(frame % 8) * 400.0, floorf(frame / 8.0) * 198.0, 400, 198)
-	if region != title_frame.region: title_frame.region = region
 	var moving := not complete and last_advance >= 0.0 and elapsed - last_advance < 0.18
 	run_time = run_time + delta if moving else 0.0
 	var pose: Texture2D = HAN_CELEBRATE if complete else HAN_RUN[floori(run_time * 12.0) % HAN_RUN.size()] if moving else HAN_IDLE
