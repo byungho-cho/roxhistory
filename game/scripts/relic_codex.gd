@@ -404,7 +404,7 @@ func _change_chapter(index: int) -> void:
 
 func _input(event: InputEvent) -> void:
 	if animating or app.modal or is_instance_valid(player):
-		pointer = NO_POINTER
+		_cancel_book_pointer()
 		return
 	if event is InputEventScreenDrag and event.index == pointer:
 		_track_motion(event.position)
@@ -412,7 +412,7 @@ func _input(event: InputEvent) -> void:
 		_track_motion(event.position)
 	elif event is InputEventScreenTouch:
 		if event.canceled:
-			if pointer == event.index: pointer = NO_POINTER
+			if pointer == event.index: _cancel_book_pointer()
 		else:
 			_book_pointer(event.index, event.position, event.pressed)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -422,6 +422,12 @@ func _input(event: InputEvent) -> void:
 func _track_motion(screen_at: Vector2) -> void:
 	var offset := canvas.get_global_transform_with_canvas().affine_inverse() * screen_at - pointer_start
 	if offset.length_squared() > pointer_motion.length_squared(): pointer_motion = offset
+
+
+func _cancel_book_pointer() -> void:
+	if is_instance_valid(pointer_button): pointer_button.clear()
+	pointer_button = null
+	pointer = NO_POINTER
 
 
 func _book_pointer(id: int, screen_at: Vector2, pressed: bool) -> void:
@@ -442,14 +448,21 @@ func _book_pointer(id: int, screen_at: Vector2, pressed: bool) -> void:
 	var offset := at - pointer_start
 	if BOOK_BOUNDS.has_point(pointer_start):
 		if pointer_motion.length() < 36.0: return
-		if is_instance_valid(pointer_button): pointer_button.clear()
+		_cancel_book_pointer()
 		get_viewport().set_input_as_handled()
 		if absf(offset.x) >= 66.0 and absf(offset.x) > absf(offset.y) * 1.35:
-			_change_chapter(chapter + (1 if offset.x < 0 else -1))
+			_swipe_book(1 if offset.x < 0 else -1)
 	elif not RECORD_TAB.has_point(pointer_start) and not RELIC_TAB.has_point(pointer_start):
 		get_viewport().set_input_as_handled()
 		if pointer_motion.length() < 36.0 and not BOOK_BOUNDS.has_point(at) and not RECORD_TAB.has_point(at) and not RELIC_TAB.has_point(at):
 			_close_book()
+
+
+func _swipe_book(direction: int) -> void:
+	if selected >= 0:
+		_select_relic(selected + direction, direction < 0)
+	else:
+		_show_records(direction < 0)
 
 
 func _book_tabs() -> void:
@@ -525,10 +538,10 @@ func _mark_read(id: String) -> void:
 	next[HuntChapterOneCatalog.CODEX_READ_KEY] = seen
 	app.model.commit(next)
 
-func _select_relic(index: int) -> void:
+func _select_relic(index: int, backwards := false) -> void:
 	if animating or index not in range(CHAPTER_RELICS[chapter].size()): return
 	if chapter == 0 and index == 0 and _relic_found(app.model.state, chapter, index): _mark_read(FEATURED_RELIC_ID)
-	_show_entry(false,index)
+	_show_entry(false,index,backwards)
 
 func _detail() -> void:
 	var row: Array = CHAPTER_RELICS[chapter][selected]
