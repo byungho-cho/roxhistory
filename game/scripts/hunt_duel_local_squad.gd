@@ -1486,7 +1486,9 @@ func dismiss_story_entry()->bool:
 	for i in story_encounter.party.size():
 		huds[i].place_local_combat_hud(480.+128.*(float(i)-float(story_encounter.party.size()-1)*.5))
 	for actor in units:
-		if actor.hp > 0: _play(actor, "idle")
+		if actor.hp > 0:
+			_play(actor, "idle")
+			actor.victim = -1
 	if story_join_slot == 1:
 		_story_reform_uram_frontline()
 		_start_story_uram_entrance()

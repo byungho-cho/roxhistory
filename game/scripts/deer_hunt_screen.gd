@@ -3519,10 +3519,6 @@ func _process(delta: float) -> void:
 	else:_tick_hunt_frame(delta)
 
 
-func _story_uram_controls_locked() -> bool:
-	return is_instance_valid(chapter_story_battle) and chapter_story_battle.story_uram_entrance_controls_locked()
-
-
 func _story_bottom_controls_locked() -> bool:
 	return is_instance_valid(chapter_story_battle) and chapter_story_battle.story_controls_locked()
 
@@ -3530,7 +3526,7 @@ func _story_bottom_controls_locked() -> bool:
 func _cinematic_owns_camera() -> bool:
 	return (solo_han_cinema != null and solo_han_cinema.active()) or (
 		is_instance_valid(chapter_story_battle) and (
-			chapter_story_battle.han_cinema_active() or chapter_story_battle.story_uram_entrance_controls_locked()))
+			chapter_story_battle.han_cinema_active() or chapter_story_battle.story_controls_locked()))
 
 
 func _tick_hunt_frame(delta: float) -> void:
