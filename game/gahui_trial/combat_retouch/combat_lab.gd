@@ -11,9 +11,7 @@ const Charge := preload("res://scripts/res056/boar_charge_view.gd")
 const Camera := preload("res://scripts/battlefield_camera.gd")
 const PreyArt := preload("res://scripts/hunt_production_prey_effects.gd")
 const RallyCloud := preload("res://scripts/saebom_rally_cloud.gd")
-const Layout := preload("res://scripts/viewport_layout.gd")
-const Roster := preload("res://scripts/motion_lab_roster.gd")
-const Ground := preload("res://assets/ui/hunting-formation/clearing-dirt.png")
+const MotionView := preload("res://scripts/motion_lab_view.gd")
 const Boar := preload("res://assets/animals/res050/juvenile-boar-latest.glb")
 const FRAME_RATE := 30.0
 const VIEW := Vector2(960,540)
@@ -29,10 +27,17 @@ const HEAL_HP := 38
 const MAX_HP := 100
 const BAR_WIDTH := 43.0
 const ACTIONS := {
-	"idle": "대기", "walk": "걷기", "run": "달리기", "stop": "정지", "draw": "발도",
-	"ready": "전투 대기", "basic": "평타", "barrage": "물화살 2SP", "heal": "아군 치유 3SP", "hit": "일반 피격",
-	"charge": "돌진 피격", "parry": "물방패 패링", "fall": "넉다운", "stand": "일어서기", "death": "사망",
+	"idle": "대기", "walk": "걷기", "run": "달리기", "basic": "기본 공격",
+	"hit": "피격", "barrage": "물화살 2SP", "heal": "치유 3SP", "stop": "정지",
+	"draw": "발도", "ready": "전투 대기", "charge": "돌진 피격", "parry": "물방패 패링",
+	"fall": "넉다운", "stand": "일어서기", "death": "사망",
 }
+const PREVIEW_DURATIONS := {
+	"idle": 2.0, "walk": 2.2, "run": 2.0, "stop": 4.4, "draw": 1.65, "ready": 1.7,
+	"basic": 1.75, "barrage": 4.1, "heal": 4.4, "hit": 1.7, "charge": 6.0,
+	"parry": 6.0, "fall": 3.1, "stand": 3.5, "death": 3.6,
+}
+const ENCOUNTER_PREVIEWS := ["basic", "barrage", "heal", "hit", "charge", "parry"]
 # Half-open frame ranges from the approved travel sequence in gahui-combat-retouch.json.
 const TRAVEL_FRAMES := {
 	"walk": Vector2i(49, 115), "run": Vector2i(227, 287),
@@ -40,7 +45,7 @@ const TRAVEL_FRAMES := {
 }
 
 var app: Node
-var ui := Control.new()
+var view := MotionView.new()
 var field := Control.new()
 var under := Node2D.new()
 var front := Node2D.new()
@@ -59,7 +64,6 @@ var prey_skeleton: Skeleton3D
 var prey_player: AnimationPlayer
 var prey_clip := ""
 var home_trunk := Vector3.ZERO
-var status: Label
 var motion_data: Dictionary
 var forward := Vector3.ZERO
 var hero_foot := Vector3.ZERO
@@ -86,15 +90,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	motion_data = JSON.parse_string(FileAccess.get_file_as_string("res://data/gahui-combat-retouch.json"))
-	var background := _texture(Ground, TextureRect.STRETCH_KEEP_ASPECT_COVERED)
-	add_child(background)
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ui.size = VIEW
-	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(ui)
-	ui.add_child(field)
-	field.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	field.size = VIEW
+	add_child(view)
+	view.setup(app, "gahui", field, ACTIONS, PREVIEW_DURATIONS, _start, _exit, true)
 	field.add_child(under)
 	under.draw.connect(_draw_rings)
 	healing[0].rear = true
@@ -106,21 +103,7 @@ func _ready() -> void:
 	field.add_child(healing[1])
 	add_child(charge)
 	charge.setup(front, under, front, false, art.ring_band)
-	_button("닫기", "GahuiRetouchClose", Rect2(18,16,65,41), _exit)
-	var title := _label("가희 전투 리터치", Rect2(98,16,280,41), 25)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	if is_instance_valid(app):
-		Roster.add_to(ui, app, "gahui")
-	_button("초기화", "GahuiRetouchReset", Rect2(854,16,88,41), _reset)
-	status = _label("검수할 동작을 선택하세요.", Rect2(130,71,700,36), 20)
-	var i := 0
-	for key: String in ACTIONS:
-		var at := Vector2(92 + (i % 5) * 158, 391 + floori(i / 5.0) * 47)
-		_button(ACTIONS[key], key, Rect2(at, Vector2(144,40)), _start.bind(key))
-		i += 1
-	resized.connect(_layout)
-	_layout()
-	_reset()
+	view.select_initial("idle")
 
 
 func _setup_scene() -> void:
@@ -244,48 +227,6 @@ func _texture(image: Texture2D, stretch: TextureRect.StretchMode) -> TextureRect
 	return result
 
 
-func _layout() -> void:
-	var bounds := Layout.content_rect(size)
-	var scale_factor := minf(bounds.size.x / VIEW.x, bounds.size.y / VIEW.y)
-	ui.scale = Vector2.ONE * scale_factor
-	ui.position = bounds.position + (bounds.size - VIEW*scale_factor) * .5
-
-
-func _button(text: String, key: String, rect: Rect2, callback: Callable) -> Button:
-	var button := DemoButton.new()
-	button.name = key
-	button.text = text
-	button.position = rect.position
-	button.size = rect.size
-	button.add_theme_font_size_override("font_size", 17)
-	button.add_theme_stylebox_override("normal", DemoArt.button_style(false))
-	button.add_theme_stylebox_override("hover", DemoArt.button_style(true))
-	button.add_theme_stylebox_override("pressed", DemoArt.button_style(true))
-	button.pressed.connect(callback)
-	ui.add_child(button)
-	return button
-
-
-func _label(text: String, rect: Rect2, font_size: int) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.position = rect.position
-	label.size = rect.size
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", Color("fff0cd"))
-	label.add_theme_color_override("font_outline_color", Color("24180d"))
-	label.add_theme_constant_override("outline_size", 5)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(label)
-	return label
-
-
-func _reset() -> void:
-	_start("")
-
-
 func _start(key: String) -> void:
 	active = key
 	age = 0.0
@@ -306,12 +247,12 @@ func _start(key: String) -> void:
 	if key == "heal": _ensure_healing_allies()
 	for ally in allies: ally.visible = key == "heal"
 	if key == "death": hp[0] = 0
-	status.text = ACTIONS.get(key, "검수할 동작을 선택하세요.")
 	_present(0.0)
 
 
 func _process(delta: float) -> void:
 	if app != null and not app.application_active: return
+	delta *= view.speed
 	clock += delta
 	age += delta
 	_present(delta)
@@ -335,7 +276,8 @@ func _present(delta: float) -> void:
 			var span: Vector2i = TRAVEL_FRAMES[active]
 			var frame := span.x + floori(age * FRAME_RATE)
 			var row: Array = frames[mini(frame, span.y - 1)]
-			hero_foot = Basis(Vector3.UP, HEADING) * Vector3(0,0,row[2])
+			if not view.fixed_path:
+				hero_foot = Basis(Vector3.UP, HEADING) * Vector3(0,0,row[2])
 			if frame < span.y:
 				clip = row[0]
 				t = row[1]
@@ -376,10 +318,10 @@ func _present(delta: float) -> void:
 			if age >= CHARGE_IMPACT and not landed:
 				landed = true
 				if guarded:
-					status.text = "패링 성공"
+					view.set_action_status("패링 성공")
 				else:
 					hp[0] = maxi(0, hp[0]-27)
-					status.text = "돌진 명중 · 큰 피격"
+					view.set_action_status("돌진 명중 · 큰 피격")
 			if guarded and age < GUARD_OPEN + 3.60:
 				clip = "19_ParryBrace"
 				t = age - GUARD_OPEN
@@ -401,8 +343,11 @@ func _present(delta: float) -> void:
 		prey_time = clock - prey_hit_at
 	prey_foot = enemy_slot + forward * retreat
 	_sample_prey(prey_key, prey_time, prey_foot, true)
+	prey.visible = view.preview_focus in ["all", "wild"] or (view.preview_focus == "auto" and active in ENCOUNTER_PREVIEWS)
+	rig.visible = view.preview_focus != "wild"
 	rig.position = hero_foot
 	rig.sample(clip, t, belt, delta, clock)
+	view.update_nameplate(camera.unproject_position(hero_foot))
 	_sample_water()
 	_sample_charge(clip, t)
 	_sample_heal()
@@ -470,7 +415,7 @@ func _sample_heal() -> void:
 		landed = true
 		hp[0] = mini(MAX_HP,hp[0]+HEAL_HP)
 		for i in ally_hp.size(): ally_hp[i] = mini(MAX_HP, ally_hp[i]+HEAL_HP)
-		status.text = "가희와 아군 3명 치유"
+		view.set_action_status("가희와 아군 3명 치유")
 	for effect in healing:
 		effect.time0 = age
 		effect.feet = feet
@@ -481,17 +426,25 @@ func _sample_heal() -> void:
 
 
 func _draw_rings() -> void:
+	if _solo_preview(): return
 	var ring_size := Vector2(81,46)
-	art.draw_ground_ring(under,Rect2(camera.unproject_position(hero_foot)-ring_size*.5,ring_size),true)
-	art.draw_ground_ring(under,Rect2(camera.unproject_position(prey_foot)-ring_size*.5,ring_size),false)
+	if rig.visible:
+		art.draw_ground_ring(under,Rect2(camera.unproject_position(hero_foot)-ring_size*.5,ring_size),true)
+	if prey.visible:
+		art.draw_ground_ring(under,Rect2(camera.unproject_position(prey_foot)-ring_size*.5,ring_size),false)
 
 
 func _draw_bars() -> void:
-	_draw_bar(rig.head(), hp[0], Color("62c5ec"))
-	_draw_bar(_bone(prey_skeleton,"head")+Vector3.UP*.34, hp[1], Color("f77e74"))
+	if _solo_preview(): return
+	if rig.visible: _draw_bar(rig.head(), hp[0], Color("62c5ec"))
+	if prey.visible: _draw_bar(_bone(prey_skeleton,"head")+Vector3.UP*.34, hp[1], Color("f77e74"))
 	if active != "heal": return
 	for i in ally_heads.size():
 		_draw_bar(ally_heads[i], ally_hp[i], Color("79e5af"))
+
+
+func _solo_preview() -> bool:
+	return view.preview_focus == "ally" or (view.preview_focus == "auto" and active not in ENCOUNTER_PREVIEWS)
 
 
 func _draw_bar(head: Vector3, value: int, tint: Color) -> void:

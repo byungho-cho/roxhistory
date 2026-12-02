@@ -70,6 +70,23 @@ func run() -> void:
 	var gahui:Control=app.parry_lab
 	var roster := gahui.find_children("MotionLab_*","Button",true,false)
 	expect(roster.size()==3 and not is_instance_valid(gahui.find_child("MotionLab_hangyeol",true,false)) and not is_instance_valid(gahui.find_child("MotionLab_saebom",true,false)),"Only Gahui, Uram and Bau in the roster")
+	var slow_button := gahui.find_child("Speed0_5",true,false) as Button
+	var replay_button := gahui.find_child("ReplayMotion",true,false) as Button
+	expect(not slow_button.get_global_rect().intersects(replay_button.get_global_rect()),"The speed and restart controls do not overlap")
+	expect(await click(gahui.find_child("Speed0_5",true,false),true) and gahui.view.speed==.5,"The right speed selector changes playback speed")
+	expect(await click(gahui.find_child("Speed1_0",true,false)) and gahui.view.speed==1.0,"Normal speed is restored")
+	expect(await click(gahui.find_child("Toggle_battlefield",true,false)) and not gahui.view.background.visible,"Battlefield can be hidden")
+	expect(await click(gahui.find_child("Toggle_battlefield",true,false)) and gahui.view.background.visible,"Battlefield can be restored")
+	expect(await click(gahui.find_child("Toggle_path",true,false)) and gahui.view.fixed_path,"The fixed path switch is interactive")
+	expect(await click(gahui.find_child("walk",true,false)) and gahui.hero_foot.is_zero_approx(),"Fixed path plays walking in place")
+	expect(await click(gahui.find_child("Toggle_path",true,false)) and not gahui.view.fixed_path,"Walking travel can be restored")
+	expect(await click(gahui.find_child("FocusWild",true,false)) and gahui.prey.visible and not gahui.rig.visible,"The opponent focus button isolates the existing boar")
+	expect(await click(gahui.find_child("FocusAll",true,false)) and gahui.prey.visible and gahui.rig.visible,"ALL restores both actors")
+	expect(await click(gahui.find_child("AllMotions",true,false)) and gahui.active=="idle","The all-motions button starts playback")
+	expect(await wait_for(func():return gahui.active=="walk"),"All-motions playback advances automatically")
+	expect(await click(gahui.find_child("run",true,false)) and gahui.active=="run","Selecting a motion interrupts the sequence")
+	expect(await wait_for(func():return gahui.age>.2,40),"The selected motion has advanced")
+	expect(await click(gahui.find_child("ReplayMotion",true,false)) and gahui.active=="run" and gahui.age<.15,"The right restart button replays the selected motion")
 	var clips := {
 		"idle": "01_Idle", "walk": "06_Walk", "run": "07_Run", "stop": "08_Stop",
 		"draw": "09a_Draw", "ready": "09_CombatReady", "basic": "10_WaterBasic",
@@ -97,7 +114,7 @@ func run() -> void:
 	expect(await wait_for(func():return uram.battle.drill_focus_attacker==4),"Uram and the charging enemy receive focus")
 	expect(await wait_for(func():return uram.battle._squad_guard_candidate()==4),"Uram reaches the manual guard window")
 	expect(await click(uram.battle.huds[1].chain_button,true),"Uram manual 3SP receives touch")
-	expect(await wait_for(func():return uram.status.text=="패링 성공"),"Uram manual parry succeeds")
+	expect(await wait_for(func():return uram.view.detail.text.begins_with("패링 성공")),"Uram manual parry succeeds")
 	expect(await click(uram.find_child("ChargeAlly",true,false)) and uram.preset==1,"Ally charge scenario starts")
 	var focused_on_ally := await wait_for(func():return uram.battle.drill_focus_attacker>=0 or uram.battle.hits.size()>0)
 	expect(focused_on_ally and uram.battle.drill_focus_attacker==-1,"Charge targeting an ally does not trigger focus")
@@ -113,7 +130,7 @@ func run() -> void:
 		if clip != "Bau_Idle":
 			expect(await wait_for(func():return bau.motion=="Bau_Idle",120) and bau.actor.position.length()>.5,"Bau moves and returns to idle: " + clip)
 	expect(await click(bau.find_child("MotionLab_gahui",true,false)) and app.parry_lab.name=="GahuiCombatRetouchLab","Bau switches back to Gahui retouch")
-	expect(await click(app.parry_lab.find_child("GahuiRetouchClose",true,false)),"Close receives pointer click")
+	expect(await click(app.parry_lab.find_child("MotionLabBack",true,false)),"Close receives pointer click")
 	expect(app.parry_lab==null and not app.modal and app.stage.visible and app.stage.process_mode==stage_mode and app.world.process_mode==world_mode,"Close restores village and world processing")
 	expect(await click(entry),"Village flask works again")
 	if not await wait_for(func():return is_instance_valid(app.parry_lab) and app.parry_lab.name=="GahuiCombatRetouchLab"):

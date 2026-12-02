@@ -5,17 +5,14 @@ signal exited
 const Squad := preload("res://scripts/hunt_duel_local_squad.gd")
 const HuntAudio := preload("res://scripts/hunt_audio.gd")
 const PreyArt := preload("res://scripts/hunt_production_prey_effects.gd")
-const Ground := preload("res://assets/ui/hunting-formation/clearing-dirt.png")
-const ViewportLayout := preload("res://scripts/viewport_layout.gd")
-const Roster := preload("res://scripts/motion_lab_roster.gd")
-const CANVAS := Vector2(960, 540)
+const MotionView := preload("res://scripts/motion_lab_view.gd")
+const SCENARIOS := {"ChargeUram": "우람 돌진", "ChargeAlly": "다른 아군 돌진", "ChargeBoth": "동시 돌진"}
 const SEATS := [Vector2(405, 205), Vector2(450, 279), Vector2(402, 346),
 	Vector2(497, 270), Vector2(503, 302), Vector2(494, 252)]
 
 var app: Node
+var view := MotionView.new()
 var field := Control.new()
-var ground := TextureRect.new()
-var status: Label
 var battle: Squad
 var active := false
 var attack_at := INF
@@ -27,65 +24,13 @@ func _ready() -> void:
 	name = "UramSquadParryLab"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	ground.texture = Ground
-	ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ground.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(ground)
-	field.size = CANVAS
-	field.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(field)
-	_button("닫기", "UramLabClose", Rect2(18, 16, 66, 42), _exit)
-	_button("우람에게 돌진", "ChargeUram", Rect2(502, 16, 140, 42), _reset.bind(0))
-	_button("다른 아군에게 돌진", "ChargeAlly", Rect2(650, 16, 160, 42), _reset.bind(1))
-	_button("동시 돌진", "ChargeBoth", Rect2(818, 16, 124, 42), _reset.bind(2))
-	var title := _label("우람 3대3 패링", Rect2(100, 16, 280, 42), 23)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	if is_instance_valid(app):
-		Roster.add_to(field, app, "uram")
-	status = _label("", Rect2(170, 75, 620, 36), 20)
-	resized.connect(_layout)
-	_layout()
-	_reset(-1)
+	add_child(view)
+	view.setup(app, "uram", field, SCENARIOS, {}, _select_scenario, _exit)
+	view.select_initial("")
 
 
-func _button(caption: String, key: String, bounds: Rect2, action: Callable) -> void:
-	var button := DemoButton.new()
-	button.name = key
-	button.text = caption
-	button.position = bounds.position
-	button.size = bounds.size
-	button.z_index = 620
-	button.add_theme_font_size_override("font_size", 17)
-	button.add_theme_stylebox_override("normal", DemoArt.button_style(false))
-	button.add_theme_stylebox_override("hover", DemoArt.button_style(true))
-	button.add_theme_stylebox_override("pressed", DemoArt.button_style(true))
-	button.pressed.connect(action)
-	field.add_child(button)
-
-
-func _label(caption: String, bounds: Rect2, font_size: int) -> Label:
-	var label := Label.new()
-	label.text = caption
-	label.position = bounds.position
-	label.size = bounds.size
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", Color("fff0cd"))
-	label.add_theme_color_override("font_outline_color", Color("24180d"))
-	label.add_theme_constant_override("outline_size", 5)
-	label.z_index = 620
-	field.add_child(label)
-	return label
-
-
-func _layout() -> void:
-	var bounds := ViewportLayout.content_rect(size)
-	var fit := minf(bounds.size.x / CANVAS.x, bounds.size.y / CANVAS.y)
-	field.scale = Vector2.ONE * fit
-	field.position = bounds.position + (bounds.size - CANVAS * fit) * .5
+func _select_scenario(key: String) -> void:
+	_reset(SCENARIOS.keys().find(key))
 
 
 func _reset(selection: int) -> void:
@@ -111,8 +56,8 @@ func _reset(selection: int) -> void:
 	preset = selection
 	pending_hits = 0
 	attack_at = INF
-	ground.modulate = Color.WHITE
-	status.text = "돌진 상황을 선택하세요."
+	view.background.modulate = Color.WHITE
+	view.set_action_status("돌진 상황 선택")
 	if active:
 		var audible := bool(app.settings.get_value("app", "sound", true)) if is_instance_valid(app) else true
 		audio.update(audible, false)
@@ -125,25 +70,27 @@ func _reset(selection: int) -> void:
 		if preset == 2:
 			first_contact = minf(first_contact, float(battle.units[5].contact))
 		attack_at = maxf(0.0, first_contact - .78)
-		status.text = "우람의 3SP 버튼을 눌러 패링하세요." if preset != 1 else "돌진 목표는 한결입니다."
+		view.set_action_status("3SP 버튼으로 패링" if preset != 1 else "돌진 목표는 한결")
 	battle._draw_pose(0.0)
+	view.update_nameplate(battle.units[1].feet)
 
 
 func _process(delta: float) -> void:
-	if not active:
+	if not active or (is_instance_valid(app) and not app.application_active):
 		return
-	battle.tick(delta, false)
+	battle.tick(delta * view.speed, false)
 	if battle.elapsed >= attack_at:
 		attack_at = INF
 		battle._begin(1, "attack", 3)
 		for unit in battle.units:
 			unit.next = INF
-	ground.modulate = Color.WHITE.lerp(Color.BLACK, Squad.DRILL_DIM if battle.drill_focus_attacker >= 0 else 0.0)
+	view.background.modulate = Color.WHITE.lerp(Color.BLACK, Squad.DRILL_DIM if battle.drill_focus_attacker >= 0 else 0.0)
+	view.update_nameplate(battle.units[1].feet)
 	while pending_hits < battle.hits.size():
 		var hit := battle.hits[pending_hits]
 		pending_hits += 1
 		if hit["result"] == "parried":
-			status.text = "패링 성공"
+			view.set_action_status("패링 성공")
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
