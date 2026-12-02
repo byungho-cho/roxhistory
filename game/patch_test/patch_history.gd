@@ -10,14 +10,16 @@ const VERSION_INK := Color("183d65")
 var version: String
 var dismiss: Callable
 var fit_ratio: float
+var notice: bool
 var paper: TextureRect
 var margins: MarginContainer
 var scroll: ScrollContainer
 
-func _init(current_version: String, close: Callable, panel_ratio := 1.0) -> void:
+func _init(current_version: String, close: Callable, panel_ratio := 1.0, village_notice := false) -> void:
 	version = current_version
 	dismiss = close
 	fit_ratio = panel_ratio
+	notice = village_notice
 
 func _ready() -> void:
 	name = "UpdateNotesPanel"
@@ -38,7 +40,7 @@ func _ready() -> void:
 	margins.add_child(layout)
 	var header := HBoxContainer.new()
 	layout.add_child(header)
-	var title := text_label("업데이트 내역",26,FigmaArt.TITLE)
+	var title := text_label("업데이트 공지" if notice else "업데이트 내역",26,FigmaArt.TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	SharedPopupArt.header_title(title)
@@ -62,7 +64,10 @@ func _ready() -> void:
 	var bold := FontVariation.new()
 	bold.base_font = FigmaArt.NOTO
 	bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):700.0}
-	for item in NOTES.recent_versions(version):
+	var versions: Array[String] = [version]
+	if not notice:
+		versions = NOTES.recent_versions(version)
+	for item in versions:
 		var section := VBoxContainer.new()
 		section.add_theme_constant_override("separation",4)
 		list.add_child(section)
@@ -102,6 +107,8 @@ func fit() -> void:
 	var room := ViewportLayout.content_rect(size)
 	room = room.grow(-minf(12.0,minf(room.size.x,room.size.y)*.08))
 	var panel_size := room.size * fit_ratio
+	if notice:
+		panel_size = panel_size.min(Vector2(640.0,300.0))
 	room = Rect2(room.get_center() - panel_size * .5,panel_size)
 	paper.position = room.position
 	paper.size = room.size

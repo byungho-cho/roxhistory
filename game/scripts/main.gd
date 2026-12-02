@@ -731,10 +731,10 @@ func show_version_notes(version: String, after_update := false) -> void:
 	panel.queue_free()
 	overlay.set_meta("update_history_version",version)
 	overlay.set_meta("update_history_after_update",after_update)
-	overlay.add_child(preload("res://patch_test/patch_history.gd").new(version,close_modal,.8))
+	overlay.add_child(preload("res://patch_test/patch_history.gd").new(version,close_modal,.8,after_update))
 
 func show_mounted_patch_notes() -> void:
-	if mounted_notes_checked or modal or not application_active:
+	if test_mode or mounted_notes_checked or modal or not application_active or screen != "play":
 		return
 	mounted_notes_checked = true
 	var updates := get_node("/root/PatchBootstrap/Overlay")
@@ -753,9 +753,10 @@ func show_mounted_patch_notes() -> void:
 		return
 	show_version_notes(version,true)
 	show_modal_immediately()
-	var note_overlay := overlay
 	RenderingServer.frame_post_draw.connect(func():
-		if not is_instance_valid(note_overlay) or overlay != note_overlay or not note_overlay.is_visible_in_tree():
+		if not is_instance_valid(overlay) or not overlay.is_visible_in_tree() or (
+			not overlay.get_meta("update_history_after_update",false)
+			or overlay.get_meta("update_history_version","") != version):
 			mounted_notes_checked = false
 			return
 		receipt.set_value("versions",version,true)
@@ -794,8 +795,6 @@ func start_or_continue() -> void:
 	var updates := get_node("/root/PatchBootstrap/Overlay")
 	if updates.popup.visible or not title_initial_update_done or title_update_in_flight: return
 	if not test_mode:
-		show_mounted_patch_notes()
-		if modal: return
 		if model.state.is_empty() and not tutorial_choice_made:
 			show_tutorial_choice()
 			return
@@ -1688,6 +1687,7 @@ func _process(delta: float) -> void:
 		position_danger_move_bubble()
 	if screen != "play" or world_map_open or map_transition_active or is_instance_valid(intro_cloud) or village_entry_active() or not is_instance_valid(world):
 		return
+	show_mounted_patch_notes()
 	show_pending_quest_guide()
 	update_return_village_button()
 	if application_active:
