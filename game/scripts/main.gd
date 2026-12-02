@@ -2244,11 +2244,19 @@ func new_one_on_one_lab() -> Control:
 
 
 func start_squad_parry_lab() -> void:
+	replace_motion_lab("res://scripts/uram_squad_parry_lab.gd")
+
+
+func start_gahui_retouch_lab() -> void:
+	replace_motion_lab("res://gahui_trial/combat_retouch/combat_lab.gd")
+
+
+func replace_motion_lab(path: String) -> void:
 	if not is_instance_valid(parry_lab):
 		return
 	parry_lab.hide()
 	exit_parry_lab()
-	begin_lab(load("res://scripts/uram_squad_parry_lab.gd").new())
+	begin_lab(load(path).new())
 
 
 func can_open_lab() -> bool:
