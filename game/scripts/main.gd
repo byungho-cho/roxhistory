@@ -249,9 +249,9 @@ func _ready() -> void:
 
 func install_patch_overlay() -> void:
 	var old := get_node("/root/PatchBootstrap/Overlay")
-	if old.has_method("show_installed_version_notes"): return
+	if old.has_method("consume_launch_update_resume"): return
 	var script := ResourceLoader.load("res://patch_test/bootstrap.gd","GDScript",ResourceLoader.CACHE_MODE_IGNORE)
-	if not script or not script.get_script_method_list().any(func(method): return method.name == "configure_launch"): return
+	if not script or not script.get_script_method_list().any(func(method): return method.name == "consume_launch_update_resume"): return
 	var updated: Control = script.new(false)
 	updated.cached = old.cached
 	updated.embedded_version = old.embedded_version
@@ -660,7 +660,7 @@ func finish_opening() -> void:
 func check_title_update() -> void:
 	if screen != "title" or not application_active or title_update_in_flight: return
 	var updates := get_node("/root/PatchBootstrap/Overlay")
-	if updates.popup.visible or updates.launch_applied or updates.restart_pending: return
+	if updates.popup.visible or updates.restart_pending: return
 	if not bool(ProjectSettings.get_setting("roxhistory/distribution/reset_patch_channel_enabled",false)) or test_mode:
 		title_initial_update_done = true
 		return
@@ -703,7 +703,7 @@ func advance_opening(delta: float) -> void:
 	var updates := get_node("/root/PatchBootstrap/Overlay")
 	if launch_settings_open and not modal: restore_launch_settings()
 	if application_active: check_title_update()
-	var updating: bool = updates.popup.visible or updates.launch_applied or not title_initial_update_done or title_update_in_flight
+	var updating: bool = updates.popup.visible or not title_initial_update_done or title_update_in_flight
 	var blocked := updating or modal
 	if not opening_finished and is_instance_valid(opening):
 		opening.paused = not application_active or blocked
@@ -792,7 +792,7 @@ func choose_tutorial(skip: bool) -> void:
 func start_or_continue() -> void:
 	if screen != "title" or not application_active or not opening_finished or modal or is_instance_valid(intro_cloud): return
 	var updates := get_node("/root/PatchBootstrap/Overlay")
-	if updates.popup.visible or updates.launch_applied or not title_initial_update_done or title_update_in_flight: return
+	if updates.popup.visible or not title_initial_update_done or title_update_in_flight: return
 	if not test_mode:
 		show_mounted_patch_notes()
 		if modal: return
@@ -2863,7 +2863,7 @@ func go_back() -> void:
 		if is_instance_valid(updates.dialog.notes_panel):
 			updates.dialog.close_notes()
 			return
-		if updates.popup.visible or updates.launch_applied: return
+		if updates.popup.visible: return
 	if screen=="intro":
 		if hunt_intro_pending:
 			if modal: close_modal()

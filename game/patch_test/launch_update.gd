@@ -153,11 +153,6 @@ func set_progress(value: float) -> void:
 	place_at_feet(runner, HAN_CELEBRATE if complete else HAN_IDLE, Vector2(955 if complete else foot_x, 610))
 
 
-func show_complete() -> void:
-	mark_verified()
-	present("업데이트 적용 완료", "", "", "", true, false)
-
-
 func mark_verified() -> void:
 	complete = true
 	set_progress(1.0)
