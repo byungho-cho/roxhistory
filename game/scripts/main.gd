@@ -73,7 +73,6 @@ var intro_sound: DemoButton
 const RELIC_CODEX := preload("res://scripts/relic_codex.gd")
 const VILLAGE_ACTIONS := [["도감",""],["사냥","spear"],["채집","berries"],["영웅","hero"],["가방","bag"],["건설","hut"]]
 var relic_codex: RELIC_CODEX
-var relic_opening_backdrop: Texture2D
 var return_village_button: DemoButton
 var return_village_icon: TextureRect
 var focus_han_icon: TextureRect
@@ -385,8 +384,6 @@ func show_screen(next: String,spread_hud:=false) -> void:
 		"relic_codex":
 			relic_codex = RELIC_CODEX.new()
 			relic_codex.app = self
-			relic_codex.opening_backdrop = relic_opening_backdrop
-			relic_opening_backdrop = null
 			stage.add_child(relic_codex)
 			relic_codex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		"hunt_select":
@@ -1449,12 +1446,6 @@ func open_relic_codex() -> void:
 	gestures.clear()
 	cancel_task()
 	world.player.direction = Vector2.ZERO
-	if DisplayServer.get_name() != "headless":
-		var shot := get_viewport().get_texture().get_image()
-		if shot != null and not shot.is_empty():
-			var downscale := minf(1.0,640.0 / float(shot.get_width()))
-			shot.resize(maxi(1,roundi(shot.get_width()*downscale)),maxi(1,roundi(shot.get_height()*downscale)),Image.INTERPOLATE_BILINEAR)
-			relic_opening_backdrop = ImageTexture.create_from_image(shot)
 	show_screen("relic_codex")
 
 

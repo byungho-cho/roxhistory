@@ -1,5 +1,6 @@
 extends Control
 
+const STUDY := preload("res://scripts/haedong_study.gd")
 const ART := "res://assets/ui/s40800-relic-codex/"
 const ViewportLayout := preload("res://scripts/viewport_layout.gd")
 const DESIGN := Vector2(1672,941)
@@ -20,9 +21,9 @@ const CHAPTER_ONE_RELICS := [
 ]
 const CHAPTER_NAMES := ["첫 터전과 사냥", "돌도구와 이동 생활", "토기와 정착", "농경 마을과 청동기"]
 const CHAPTER_RELICS := {0: CHAPTER_ONE_RELICS}
-const BOOK_BOUNDS := Rect2(155, 79, 1328, 791)
-const RECORD_TAB := Rect2(1447, 394, 150, 82)
-const RELIC_TAB := Rect2(1447, 494, 150, 82)
+const BOOK_BOUNDS := STUDY.BOOK
+const RECORD_TAB := Rect2(1454, 430, 75, 41)
+const RELIC_TAB := Rect2(1454, 480, 75, 41)
 const NO_POINTER := -2
 const MONO := """
 shader_type canvas_item;
@@ -86,7 +87,9 @@ var surface_shader := Shader.new()
 var mono_shader := Shader.new()
 var text_gradient_shader := Shader.new()
 
-var opening_backdrop: Texture2D
+var study: STUDY
+var study_shade: ColorRect
+var current_book := -1
 var animating := false
 enum PageStyle { TURN, FADE }
 @export var page_style := PageStyle.TURN
@@ -146,8 +149,6 @@ class TurningLeaf extends Node2D:
 
 const VIDEO_THUMB := Rect2(904,235,484,270)
 const VIDEO_FRAME := Rect2(212,125,1248,702)
-const COVER := "codex-cover.png"
-const PARCHMENT := "book-and-village-empty.png"
 const CINEMA_SHADER := """
 shader_type canvas_item;
 void fragment() {
@@ -171,63 +172,27 @@ func _cropped(parent: Control, tex: Texture2D, region: Rect2, rect: Rect2) -> Te
 	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return item
 
-func _start_opening() -> void:
-	if not is_instance_valid(canvas) or is_instance_valid(player): return
+func _open_study_book(index: int) -> void:
+	if animating or current_book >= 0: return
 	animating = true
-	var stage := Control.new()
-	stage.name = "CodexOpening"
-	stage.size = DESIGN
-	stage.mouse_filter = Control.MOUSE_FILTER_STOP
-	canvas.add_child(stage)
-	_line(stage,Rect2(Vector2.ZERO,DESIGN),Color("29291f"))
-	if opening_backdrop != null:
-		var scene: TextureRect = app.picture(stage,opening_backdrop,Rect2(Vector2.ZERO,DESIGN))
-		scene.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		scene.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		scene.modulate = Color(.56,.55,.49)
-	opening_backdrop = null
-	var opening_paper := load(ART+PARCHMENT) as Texture2D
-	var cover_tex := load(ART+COVER) as Texture2D
-	var tex_scale := opening_paper.get_size() / DESIGN
-	var left := _cropped(stage,opening_paper,Rect2(Vector2(155,79)*tex_scale,Vector2(678,791)*tex_scale),Rect2())
-	var right := _cropped(stage,opening_paper,Rect2(Vector2(833,79)*tex_scale,Vector2(650,791)*tex_scale),Rect2())
-	var cover := _cropped(stage,cover_tex,Rect2(103,167,819,1218),Rect2())
-	left.hide()
-	right.hide()
-	var move := create_tween()
-	move.tween_method(func(t: float):
-		var k := ease(t,-2.2)
-		cover.size = Vector2(430,639).lerp(Vector2(550,750),k)
-		cover.position = Vector2(621,186).lerp(Vector2(561,94),k)
-		cover.modulate.a = clampf(t*2.7,0.0,1.0)
-	,0.0,1.0,.30)
-	move.tween_interval(.11)
-	move.tween_method(func(t: float):
-		var h := 750.0 + 41.0*t
-		var y := 94.0 - 15.0*t
-		var pivot := lerpf(561.0,833.0,smoothstep(0.0,1.0,t))
-		right.show()
-		right.position = Vector2(pivot,y)
-		right.size = Vector2(lerpf(550.0,650.0,t),h)
-		var angle := PI*t
-		if t < .5:
-			cover.position = Vector2(pivot,y-36.0*sin(angle))
-			cover.size = Vector2(maxf(1.0,cos(angle)*550.0),h+36.0*sin(angle))
-		else:
-			cover.hide()
-			left.show()
-			var width := maxf(1.0,-cos(angle)*678.0)
-			left.position = Vector2(pivot-width,y-15.0*sin(angle))
-			left.size = Vector2(width,h+15.0*sin(angle))
-	,0.0,1.0,.84).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	move.tween_property(stage,"modulate:a",0.0,.23)
-	await move.finished
-	stage.queue_free()
+	current_book = index
+	study.set_book_open(index)
+	records = index == 0
+	chapter = 0
+	selected = -1
+	_render()
+	if app.reduced_ui_motion():
+		study_shade.color.a = .27
+	else:
+		await study.open_motion(self,canvas,index,study_shade)
+	_fit()
 	animating = false
+
 
 func _page_buffer(sheet: Control, stage: Control) -> SubViewport:
 	var buffer := SubViewport.new()
 	buffer.size = Vector2i(DESIGN)
+	buffer.transparent_bg = true
 	buffer.disable_3d = true
 	buffer.gui_disable_input = true
 	buffer.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -277,9 +242,7 @@ func _show_entry(next_records: bool, next_selected: int, backwards := false, nex
 	else:
 		# Dissolve through the same bare paper so the two texts never stack.
 		var region := Rect2(219,100,1205,709) if detail_change else Rect2(885,220,521,589)
-		var parchment := load(ART+PARCHMENT) as Texture2D
-		var ratio := parchment.get_size()/DESIGN
-		var paper := _cropped(stage,parchment,Rect2(region.position*ratio,region.size*ratio),region)
+		var paper := _cropped(stage,STUDY.PAPER,Rect2(region.position-BOOK_BOUNDS.position,region.size),region)
 		var outgoing := _cropped(stage,old_view.get_texture(),region,region)
 		motion.tween_property(outgoing,"modulate:a",0.,PAGE_SECONDS*.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		motion.tween_property(paper,"modulate:a",0.,PAGE_SECONDS*.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -301,29 +264,35 @@ func _ready() -> void:
 	regular.variation_opentype = {weight: 500.0}
 	bold.base_font = FigmaArt.NOTO
 	bold.variation_opentype = {weight: 700.0}
+	var border := _line(self,Rect2(),Color("0c1016"))
+	border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	study = STUDY.new()
+	study.name = "HaedongStudy"
+	add_child(study)
+	study.build(self,_open_study_book,app.show_screen.bind("play"))
+	study_shade = _line(self,Rect2(Vector2.ZERO,DESIGN),Color(0.0,0.0,0.0,0.0))
 	resized.connect(_fit)
-	_render()
-	_start_opening.call_deferred()
+	_fit()
 
 func _fit() -> void:
 	var area := ViewportLayout.content_rect(size)
 	var fit := maxf(.01,minf(area.size.x / DESIGN.x,area.size.y / DESIGN.y))
-	canvas.scale = Vector2.ONE * fit
-	canvas.position = area.position + (area.size - DESIGN * fit) * .5
+	var origin := area.position + (area.size - DESIGN * fit) * .5
+	for layer: Control in [study,study_shade,canvas,get_node_or_null("HaedongBookOpening")]:
+		if is_instance_valid(layer) and layer.get_parent() == self:
+			layer.scale = Vector2.ONE * fit
+			layer.position = origin
 
 func _render() -> void:
-	for child in get_children():
-		remove_child(child)
-		child.queue_free()
+	if is_instance_valid(canvas) and canvas.get_parent() == self:
+		remove_child(canvas)
+		canvas.queue_free()
 	canvas = Control.new()
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.size = DESIGN
-	var background := _surface(self, Rect2(), "30261d", "151612")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	(background.material as ShaderMaterial).set_shader_parameter("extent", DESIGN)
 	add_child(canvas)
 	_fit()
-	_image(canvas,"book-and-village-empty.png",Rect2(Vector2.ZERO,DESIGN),TextureRect.STRETCH_SCALE)
+	study.art(canvas,STUDY.PAPER,BOOK_BOUNDS)
 	if selected >= 0:
 		_header(CHAPTER_RELICS[chapter][selected][1],"")
 		_detail()
@@ -343,7 +312,14 @@ const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
 const BOOK_FONT := preload("res://assets/ui/s40800-relic-codex/ChosunGs.ttf")
 
 func _close_book() -> void:
-	if not animating: app.show_screen("play")
+	if animating or current_book < 0: return
+	_cancel_book_pointer()
+	remove_child(canvas)
+	canvas.queue_free()
+	canvas = null
+	current_book = -1
+	study_shade.color.a = 0.0
+	study.set_book_open(-1)
 
 func _glyph(parent: Control, file: String, rect: Rect2, tint := Color.WHITE) -> void:
 	_image(parent, file, rect).modulate = tint
@@ -403,7 +379,7 @@ func _change_chapter(index: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if animating or app.modal or is_instance_valid(player):
+	if current_book < 0 or animating or app.modal or is_instance_valid(player):
 		_cancel_book_pointer()
 		return
 	if event is InputEventScreenDrag and event.index == pointer:
@@ -759,7 +735,9 @@ func _close_record() -> void:
 
 func back_from_page() -> void:
 	if animating: return
-	if is_instance_valid(player):
+	if current_book < 0:
+		app.show_screen("play")
+	elif is_instance_valid(player):
 		_close_record()
 	elif selected >= 0:
 		_show_entry(false,-1,true)
