@@ -32,6 +32,9 @@ var percent: Label
 var primary: Button
 var secondary: Button
 var notes: Button
+var sound_control: Button
+var settings_control: Button
+var dust := Control.new()
 var elapsed := 0.0
 var run_time := 0.0
 var last_advance := -1.0
@@ -63,19 +66,17 @@ func _ready() -> void:
 	art(fill, preload("res://assets/ui/haedongrok-launch/update-lane-full.png"), Rect2(Vector2.ZERO, LANE.size))
 	var deer := art(design, preload("res://assets/ui/haedongrok-launch/deer-idle.png"), Rect2())
 	place_at_feet(deer, deer.texture, Vector2(955, 607))
-	var dust := Control.new()
 	dust.mouse_filter = MOUSE_FILTER_IGNORE
 	design.add_child(dust)
 	dust.draw.connect(draw_dust.bind(dust))
-	design.set_meta("dust", dust)
 	runner = art(design, HAN_IDLE, Rect2())
-	var sound := action("", Rect2(1192, 16, 64, 64), func(): sound_requested.emit())
-	sound.name = "UpdateSpeaker"
-	speaker = art(sound, SPEAKER_ON, Rect2(8, 8, 48, 48))
-	var settings := action("", Rect2(1192, 640, 64, 64), func(): settings_requested.emit())
-	settings.name = "UpdateSettings"
-	settings.tooltip_text = "설정"
-	art(settings, SETTINGS, Rect2(8, 8, 48, 48))
+	sound_control = action("", Rect2(1192, 16, 64, 64), func(): sound_requested.emit())
+	sound_control.name = "UpdateSpeaker"
+	speaker = art(sound_control, SPEAKER_ON, Rect2(8, 8, 48, 48))
+	settings_control = action("", Rect2(1192, 640, 64, 64), func(): settings_requested.emit())
+	settings_control.name = "UpdateSettings"
+	settings_control.tooltip_text = "설정"
+	art(settings_control, SETTINGS, Rect2(8, 8, 48, 48))
 	make_label("InstalledVersion", Rect2(32, 649, 240, 26), 16)
 	make_label("InstalledBuildDate", Rect2(32, 674, 240, 22), 13)
 	status = make_label("UpdateStatus", Rect2(305, 658, 560, 32), 19)
@@ -83,7 +84,7 @@ func _ready() -> void:
 	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	percent.add_theme_color_override("font_color", Color("ffe0a3"))
 	notes = action("변경 내역", Rect2(32, 29, 125, 38), func(): notes_requested.emit())
-	secondary = action("", Rect2(810, 551, 168, 40), func(): secondary_requested.emit())
+	secondary = action("", Rect2(32, 77, 168, 40), func(): secondary_requested.emit())
 	primary = action("", Rect2(718, 488, 260, 46), func(): primary_requested.emit())
 	primary.name = "LaunchUpdatePrimary"
 	secondary.name = "LaunchUpdateSecondary"
@@ -98,6 +99,10 @@ func fit() -> void:
 	var ratio := minf(bounds.size.x / DESIGN_SIZE.x, bounds.size.y / DESIGN_SIZE.y)
 	design.scale = Vector2.ONE * ratio
 	design.position = bounds.get_center() - DESIGN_SIZE * ratio * 0.5
+	if ratio <= 0.0: return
+	var design_end := (bounds.end - design.position) / ratio
+	sound_control.position = Vector2(design_end.x - 88.0, (bounds.position.y - design.position.y) / ratio + 16.0)
+	settings_control.position = design_end - Vector2(88.0, 80.0)
 
 
 func present_version(version: String, build_date: String) -> void:
@@ -130,7 +135,7 @@ func set_progress(value: float) -> void:
 		last_advance = -1.0
 	progress = next
 	var foot_x := lerpf(START_X, END_X, progress)
-	fill.size.x = minf(LANE.size.x, foot_x - LANE.position.x) if progress > 0.0 else 0.0
+	fill.size.x = LANE.size.x if complete else foot_x - LANE.position.x if progress > 0.0 else 0.0
 	percent.text = "%d%%" % floori(progress * 100.0 + 0.001)
 	place_at_feet(runner, HAN_CELEBRATE if complete else HAN_IDLE, Vector2(955 if complete else foot_x, 610))
 
@@ -158,7 +163,7 @@ func _process(delta: float) -> void:
 	run_time = run_time + delta if moving else 0.0
 	var pose: Texture2D = HAN_CELEBRATE if complete else HAN_RUN[floori(run_time * 12.0) % HAN_RUN.size()] if moving else HAN_IDLE
 	place_at_feet(runner, pose, Vector2(955 if complete else lerpf(START_X, END_X, progress), 610))
-	design.get_meta("dust").queue_redraw()
+	dust.queue_redraw()
 
 
 func draw_dust(layer: Control) -> void:
@@ -204,7 +209,8 @@ func make_label(id: String, rect: Rect2, font_size: int) -> Label:
 
 
 func action(text: String, rect: Rect2, handler: Callable) -> Button:
-	var button := Button.new()
+	var button := DemoButton.new()
+	button.set_process(false)
 	button.text = text
 	button.focus_mode = FOCUS_NONE
 	button.add_theme_font_override("font", bold)

@@ -128,7 +128,7 @@ func configure_launch(app: Node) -> bool:
 	launch_view.settings_requested.connect(app.open_launch_settings)
 	launch_view.primary_requested.connect(primary_action)
 	launch_view.secondary_requested.connect(cancel_launch_download)
-	launch_view.notes_requested.connect(dialog.show_notes)
+	launch_view.notes_requested.connect(show_launch_notes)
 	sync_launch_sound()
 
 	var receipt := ConfigFile.new()
@@ -144,6 +144,16 @@ func configure_launch(app: Node) -> bool:
 		launch_applied = false
 		if not popup.visible: launch_view.hide())
 	return bool(receipt.get_value("update", "opening_finished", false))
+
+
+func show_launch_notes() -> void:
+	# The shared history buttons use emulated mouse input on Android.
+	Input.emulate_mouse_from_touch = true
+	dialog.show_notes()
+	if is_instance_valid(dialog.notes_panel):
+		dialog.notes_panel.tree_exited.connect(func():
+			if popup.visible and is_instance_valid(launch_view):
+				Input.emulate_mouse_from_touch = previous_mouse_emulation, CONNECT_ONE_SHOT)
 
 
 func remember_launch_update() -> void:
@@ -177,11 +187,11 @@ func cancel_launch_download() -> void:
 
 func show_popup() -> void:
 	if not popup.visible:previous_mouse_emulation = Input.emulate_mouse_from_touch
-	Input.emulate_mouse_from_touch = true
 	if is_instance_valid(launch_view):
 		dialog.hide()
 		launch_view.show()
 	else:
+		Input.emulate_mouse_from_touch = true
 		shade.show()
 	popup.show()
 

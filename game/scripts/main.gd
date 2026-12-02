@@ -256,7 +256,9 @@ func install_patch_overlay() -> void:
 	var updated: Control = script.new(false)
 	updated.cached = old.cached
 	updated.embedded_version = old.embedded_version
-	updated.embedded_build_date = str(old.get("embedded_build_date") if "embedded_build_date" in old else ProjectSettings.get_setting("application/config/build_date",""))
+	var original_date: Variant = old.get("embedded_build_date")
+	if original_date is String and not original_date.is_empty():
+		updated.embedded_build_date = original_date
 	var layer := old.get_parent()
 	layer.remove_child(old)
 	old.queue_free()
@@ -668,7 +670,8 @@ func check_title_update() -> void:
 	title_update_in_flight = true
 	updates.title_active = true
 	updates.checked_title = true
-	updates.begin_manifest_check(updates.channel_root + "latest.json?check=" + str(Time.get_unix_time_from_system()))
+	if not updates.begin_manifest_check(updates.channel_root + "latest.json?check=" + str(Time.get_unix_time_from_system())):
+		finish_title_update_check()
 
 
 func update_title_patch_action(_result: int, _code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
@@ -711,7 +714,8 @@ func advance_opening(delta: float) -> void:
 	check_title_update()
 	if blocked: return
 	preload_intro_assets()
-	if intro_preload_paths.is_empty(): prepare_intro_world()
+	# Avoid constructing the village while the manifest response is still being processed.
+	if title_initial_update_done and intro_preload_paths.is_empty(): prepare_intro_world()
 	if opening_finished and title_initial_update_done and not title_update_in_flight:
 		start_or_continue()
 
