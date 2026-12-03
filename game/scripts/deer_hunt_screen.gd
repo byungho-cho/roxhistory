@@ -2129,7 +2129,7 @@ func finish_battle_transition() -> void:
 		return
 	app.audio.release_hunt_vs()
 	if stage_one_one and chapter_story_number == 1 and app.consume_first_hunt_damage_bonus():
-		rules.han_opening_damage_multiplier = 2
+		rules.han_opening_damage_multiplier = 1.5
 	if stage_one_one:
 		pan = Vector2.ZERO
 		if formation_vs != null: battle_recenter_age = 0.0
@@ -2873,7 +2873,7 @@ func _first_hunt_han_basic_step(prev_clock:float, elapsed:float) -> void:
 		var contact := StoneContact.capsule_hit(prev+delta_cap,tip,cap.a,cap.b,float(cap.radius)+.035)
 		if is_finite(contact):
 			var hp := rules.deer_hp
-			rules.resolve_attack(false, elapsed*contact)
+			rules.resolve_attack(false, elapsed*contact, true)
 			hit_damage=hp-rules.deer_hp
 			hit_age=0.
 			hit_kind="auto_thrust"
@@ -2919,7 +2919,7 @@ func _manual_weapon_contact(elapsed := 0.0) -> void:
 		if is_finite(fraction):
 			var contact := manual_tip_prev.lerp(tip,fraction)
 			var before := rules.deer_hp
-			rules.resolve_attack(manual_ordered_han_finisher and pose==ManualHunt.HAN_SPEAR_3, elapsed*fraction)
+			rules.resolve_attack(manual_ordered_han_finisher and pose==ManualHunt.HAN_SPEAR_3, elapsed*fraction, pose == ManualHunt.HAN_SPEAR_2)
 			manual_ordered_han_finisher = false
 			hit_damage = before-rules.deer_hp
 			hit_age = 0.0
@@ -3052,7 +3052,7 @@ func _first_hunt_crescent_target() -> Vector2:
 
 func _finish_forest_duel_hit(contact: Vector2, elapsed: float, basic: bool, skill: bool) -> void:
 	var before := rules.deer_hp
-	rules.resolve_attack(manual_ordered_han_finisher and pose == ManualHunt.HAN_SPEAR_3, elapsed)
+	rules.resolve_attack(manual_ordered_han_finisher and pose == ManualHunt.HAN_SPEAR_3, elapsed, basic or skill)
 	if pose == ManualHunt.HAN_SPEAR_3 and solo_han_cinema != null and solo_han_cinema.active() and rules.deer_hp < before:
 		solo_han_cinema.hit(deer.position)
 	manual_ordered_han_finisher = false

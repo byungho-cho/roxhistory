@@ -46,7 +46,7 @@ func run() -> void:
 	check(CATALOG.prey_stats(10, "adult", 170, 11, 23, 1870) == {"level":5,"hp":238,"attack":15,"skill":32,"power":2618}, "final boss uses its custom baseline at Lv.5")
 	check(CATALOG.encounter(0).is_empty() and CATALOG.encounter(11).is_empty(), "invalid numbers aren't stages")
 	check(CATALOG.prey_stats_at_level(20)=={"level":20,"hp":290,"attack":9,"skill":67,"power":870} and CATALOG.prey_stats_at_level(0).level==1 and CATALOG.prey_stats_at_level(99).level==20,"linear range reaches Lv.20 and does not leak beyond it")
-	var han_skill := {1:42, 5:76, 10:118, 11:124, 20:181}
+	var han_skill := {1:93, 5:167, 10:260, 11:274, 20:400}
 	for level: int in han_skill:
 		check(HeroGrowth.stats_at("han", level).skill == han_skill[level], "Han 2SP at Lv.%d" % level)
 	check(CATALOG.victory_stars(20.0,60.0)==3 and CATALOG.victory_stars(20.001,60.0)==2, "three-star threshold is inclusive")
