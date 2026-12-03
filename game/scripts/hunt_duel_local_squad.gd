@@ -116,6 +116,8 @@ var story_uram_old_headings: Dictionary = {}
 var story_uram_dust_layer: Node2D
 var story_uram_entrance_front = StoryFrontFx.new()
 var story_uram_entrance_art: RefCounted
+var story_uram_opening_hit_at := -INF
+var story_uram_stun_art := RES060Parry.new()
 var story_first_charge_resolved := false
 var story_taught_parry := false
 
@@ -1305,6 +1307,7 @@ const HanStoryStandUp := preload("res://scripts/hunt_han_story_stand_up.gd")
 var han_story_floor := 0.0
 
 const STORY_SHOVE_LAND := .87
+const STORY_SHOVE_CONTACT := .29
 const STORY_SHOVE_HANDOFF := 1.38
 const STORY_SHOVE_AIR_TRAVEL := 253.
 const STORY_SHOVE_GROUND_EXTRA := 18.
@@ -1327,17 +1330,16 @@ func _sample_story_han_shove_fly_up(actor, age: float, recovery := 0.0) -> void:
 	skeleton.force_update_all_bone_transforms()
 
 static func _story_han_shove_pose_time(wall:float)->float:
-	const CONTACT := .29
 	const RAMP := 1.50
 	const SLOW := .01
-	if wall<=CONTACT:return maxf(0.,wall)
-	var x:=clampf(wall-CONTACT,0.,RAMP)
+	if wall<=STORY_SHOVE_CONTACT:return maxf(0.,wall)
+	var x:=clampf(wall-STORY_SHOVE_CONTACT,0.,RAMP)
 	# Integrate the speed ramp so the result is independent of frame rate.
-	return minf(STORY_SHOVE_HANDOFF,CONTACT+SLOW*x+(1.-SLOW)*x*x/(2.*RAMP)+maxf(0.,wall-CONTACT-RAMP))
+	return minf(STORY_SHOVE_HANDOFF,STORY_SHOVE_CONTACT+SLOW*x+(1.-SLOW)*x*x/(2.*RAMP)+maxf(0.,wall-STORY_SHOVE_CONTACT-RAMP))
 
 func _story_han_shove_air_path(t:float)->Vector2:
 	var original_end:=Vector2(maxf(165.,story_deer_shove_han.x-STORY_SHOVE_AIR_TRAVEL),story_deer_shove_han_end.y)
-	var flight:=clampf((t-.29)/.65,0.,1.)
+	var flight:=clampf((t-STORY_SHOVE_CONTACT)/.65,0.,1.)
 	return story_deer_shove_han.lerp(original_end,1.-pow(1.-flight,1.28))
 
 func _story_han_shove_path(t:float)->Vector2:
@@ -1362,24 +1364,32 @@ func _tick_story_deer_shove(real_delta:float)->bool:
 	var han:=units[0]
 	var deer:=units[story_deer_shove_attacker]
 	var away:=story_deer_shove_deer.direction_to(story_deer_shove_han)
-	deer.feet=story_deer_shove_deer+away*24.*smoothstep(.02,.29,t)*(1.-smoothstep(.38,.81,t))
+	deer.feet=story_deer_shove_deer+away*24.*smoothstep(.02,STORY_SHOVE_CONTACT,t)*(1.-smoothstep(.38,.81,t))
 	han.feet=_story_han_shove_path(t)
-	if old < .29 and t >= .29:
-		var pearl := deer.get("pearl_fx") as DeerPearlArt
-		if pearl != null: pearl.reset()
-		deer_wakes[story_deer_shove_attacker - 3].clear()
+	if old < STORY_SHOVE_CONTACT and t >= STORY_SHOVE_CONTACT:
+		for i in range(3, units.size()):
+			var prey := units[i]
+			if prey.hp <= 0: continue
+			_play(prey, "idle")
+			prey.victim = -1
+			prey.erase("han_basic_contact_at")
+			var pearl := prey.get("pearl_fx") as DeerPearlArt
+			if pearl != null: pearl.reset()
+			deer_wakes[i - 3].clear()
 		story_deer_shove_impact.emit()
 	_draw_pose(0.0)
-	deer.actor.sample(lerpf(.03,.78,smoothstep(.01,.64,t))*deer.actor.duration,false)
-	if t>=.29:
+	if t < STORY_SHOVE_CONTACT:
+		deer.actor.sample(lerpf(.03,.78,smoothstep(.01,.64,t))*deer.actor.duration,false)
+	else:
+		_sample_story_deer_idle(t - maxf(old, STORY_SHOVE_CONTACT))
 		if story_han_view != null:
-			story_han_view.sample_han_clip(StoryHan.FLIGHT_CLIP, StoryHan.FLIGHT_LANDING * inverse_lerp(.29, STORY_SHOVE_HANDOFF, t))
+			story_han_view.sample_han_clip(StoryHan.FLIGHT_CLIP, StoryHan.FLIGHT_LANDING * inverse_lerp(STORY_SHOVE_CONTACT, STORY_SHOVE_HANDOFF, t))
 		else:
-			han.actor.sample(minf(han.actor.duration-.015,minf(t-.29,.58)*.72),false)
-			_sample_story_han_shove_fly_up(han.actor,t-.29)
+			han.actor.sample(minf(han.actor.duration-.015,minf(t-STORY_SHOVE_CONTACT,.58)*.72),false)
+			_sample_story_han_shove_fly_up(han.actor,t-STORY_SHOVE_CONTACT)
 		# End the flight at the original point; the last stretch of the authored
 		# displacement is now a short grounded slide, not an upright recovery.
-		var air := clampf((t-.29)/.58,0.,1.)
+		var air := clampf((t-STORY_SHOVE_CONTACT)/.58,0.,1.)
 		han.actor.preview.position.y -= 68. * 4. * air * (1. - air)
 		if story_han_view != null:
 			var settling := smoothstep(STORY_SHOVE_LAND - .085, STORY_SHOVE_LAND, t)
@@ -1388,7 +1398,6 @@ func _tick_story_deer_shove(real_delta:float)->bool:
 			han.actor.preview.position.y += 13. * smoothstep(.79,STORY_SHOVE_LAND,t) + 2. * smoothstep(STORY_SHOVE_LAND,.96,t)
 	if t>=STORY_SHOVE_HANDOFF:
 		deer.feet=story_deer_shove_deer
-		deer.actor.play(deer.move)
 		han.feet=story_deer_shove_han_end
 		story_deer_shove_clock=-1.0
 		# Complete the planted get-up before opening the original Uram cut-in.
@@ -1397,9 +1406,19 @@ func _tick_story_deer_shove(real_delta:float)->bool:
 	return true
 
 
+func _sample_story_deer_idle(delta: float) -> void:
+	for i in range(3, units.size()):
+		var deer := units[i]
+		if deer.hp <= 0 or deer.move != "idle": continue
+		deer.age += delta
+		deer.actor.sample(deer.age, false)
+		ApprovedDeerPose.apply(deer.actor.preview.skeleton, "hunt_idle", deer.age)
+
+
 func _tick_story_han_stand_up(real_delta: float) -> bool:
 	if story_han_stand_up == null:
 		return false
+	_sample_story_deer_idle(real_delta)
 	if story_han_stand_up.sample(real_delta):
 		_play(units[0], "idle")
 		story_han_stand_up = null
@@ -1504,7 +1523,11 @@ func _tick_story_uram_entrance(wall_delta:float)->bool:
 		story_uram_entrance_impact.emit()
 	if previous < STORY_URAM_WAVE_CONTACT and age >= STORY_URAM_WAVE_CONTACT:
 		var target := _target(1)
-		if target >= 3: _apply_uram_story_counter(target)
+		if target >= 3:
+			if story_join_slot == 1: story_uram_opening_hit_at = elapsed
+			_apply_uram_story_counter(target)
+	if story_join_slot == 1 and age > STORY_URAM_WAVE_CONTACT:
+		_advance_join_pose(age - maxf(previous, STORY_URAM_WAVE_CONTACT))
 	_draw_pose(0.0)
 	if story_uram_entrance_clock < finish: _pose_story_uram_entrance()
 	else: story_uram_entrance_clock = -1.0
@@ -1582,6 +1605,16 @@ func _finish_join_cast() -> void:
 	_check_battle_end()
 
 
+func _advance_join_pose(delta: float) -> void:
+	elapsed += delta
+	join_presentation_seconds += delta
+	for unit in units:
+		if unit.move in ["idle", "hit", "death"]:
+			unit.age += delta
+			if unit.move == "hit" and float(unit.age) >= float(unit.actor.duration):
+				_play(unit, "idle")
+
+
 func _tick_join_cast(delta: float) -> void:
 	if join_cast == JoinCast.URAM:
 		_tick_story_uram_entrance(delta)
@@ -1597,13 +1630,7 @@ func _tick_join_cast(delta: float) -> void:
 	# timer and star thresholds exclude this scripted presentation time.
 	han_cinema_pose_delta = han_cinema.step(delta) if han_cinema_active() else delta
 	var pose_delta := han_cinema_pose_delta
-	elapsed += pose_delta
-	join_presentation_seconds += pose_delta
-	for unit in units:
-		if unit.move in ["idle", "hit", "death"]:
-			unit.age += pose_delta
-			if unit.move == "hit" and float(unit.age) >= float(unit.actor.duration):
-				_play(unit, "idle")
+	_advance_join_pose(pose_delta)
 
 	if join_cast == JoinCast.HAN_WAIT:
 		join_wait -= delta
@@ -2331,6 +2358,9 @@ func _sample_retouch_deer(u: Dictionary, view: HybridCharacter, dt: float) -> vo
 		DeerMotionRetouch.gait(view.skeleton, u.id, move, age)
 	elif move == "idle":
 		ApprovedDeerPose.apply(view.skeleton, "hunt_idle", age)
+	elif move == "hit" and squad_stuns.get(int(u.slot), INF) == story_uram_opening_hit_at:
+		view.skeleton.reset_bone_poses()
+		ApprovedDeerPose.apply(view.skeleton, "heavy_hit", .74 * age / maxf(.01, u.actor.duration))
 	elif move in ["attack", "skill"] and u.has("pearl_contact") and int(u.victim) >= 0:
 		var contact: float = u.pearl_contact
 		var target: Vector2 = units[int(u.victim)].feet
@@ -2870,6 +2900,10 @@ func _paint()->void:
 				var view: HybridCharacter = enemy.actor.preview
 				head = _project_actor_point(view, BoarChargeView.head_anchor(view.skeleton, view.camera, enemy.id == "adult", true))
 			approved_parry.draw_stars(paint, story_ground_art.soft, head, age)
+	for index in squad_stuns:
+		var enemy := units[index]
+		if enemy.hp > 0 and squad_stuns[index] == story_uram_opening_hit_at:
+			story_uram_stun_art.draw_stars(paint, story_ground_art.soft, aim.bone_point(enemy.actor, "head"), elapsed - story_uram_opening_hit_at)
 
 
 func _uses_close_basic_pose(u:Dictionary,j:int)->bool:
