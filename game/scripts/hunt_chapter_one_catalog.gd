@@ -29,6 +29,7 @@ const LEGACY_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-10"
 # Chapter 1 prey progression in display order, independent of runtime route IDs.
 const PREY_LEVELS := [1, 1, 1, 2, 2, 3, 3, 4, 4, 5]
 const SQUAD_PREY_BASIC := 11
+const FIRST_STAGE_SECONDS := 50
 const PREY_BASE_STATS := {
 	FLOWER: {"hp": 278, "attack": 3, "skill": 25},
 	STAG: {"hp": 334, "attack": 4, "skill": 33},
@@ -37,7 +38,7 @@ const PREY_BASE_STATS := {
 	ADULT: {"hp": 834, "attack": 10, "skill": 108},
 }
 const ROWS := [
-	{"party": SOLO, "prey": [FLOWER], "enemy_skill": "none", "lesson": "han_manual_2sp", "rank": "normal", "seconds": 50, "base_meat": 10, "first_clear_stars": 3},
+	{"party": SOLO, "prey": [FLOWER], "enemy_skill": "none", "lesson": "han_manual_2sp", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 10, "first_clear_stars": 3},
 	{"party": SOLO, "prey": [STAG], "enemy_skill": "none", "lesson": "han_ground_thrust", "rank": "normal", "seconds": 50, "base_meat": 20},
 	{"party": [ALLY_HAN, ALLY_URAM], "opening_party": SOLO, "prey": [STAG, FLOWER], "enemy_skill": "none", "lesson": "uram_taunt", "rank": "normal", "seconds": 50, "base_meat": 30, "story_join": [ALLY_URAM]},
 	{"party": TEAM, "opening_party": [ALLY_HAN, ALLY_URAM], "story_join": [ALLY_SAEBOM], "prey": [STAG, FLOWER, FLOWER], "enemy_skill": "none", "lesson": "saebom_sling", "rank": "normal", "seconds": 50, "base_meat": 40},

@@ -54,6 +54,8 @@ const RES060Shield := preload("res://scripts/res060/uram_shield_effects.gd")
 const RES060ShieldMesh := preload("res://scripts/res060/uram_shield_mesh_effects.gd")
 var approved_shield_mesh: RES060ShieldMesh
 var approved_bash_event := {}
+const UramRes072 := preload("res://scripts/uram_res072.gd")
+var uram_res072: UramRes072
 var approved_parry: RES060Parry
 var approved_parry_event := {}
 var approved_taunt_event := {}
@@ -361,6 +363,9 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 				approved_shield_mesh = RES060ShieldMesh.new()
 				approved_shield_mesh.z_index = 599
 				add_child(approved_shield_mesh)
+			if _story_uram_tank():
+				uram_res072 = UramRes072.new()
+				uram_res072.install(paint)
 		if id=="hangyeol" and not story_encounter.is_empty() and actor.preview.has_method("install_han_production_motion"):
 			actor.preview.call("install_han_production_motion")
 			var presentation := StoryHan.new()
@@ -462,7 +467,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		hud.enable_duel_ready_feedback();hud.reset(HEROES[i])
 		if i == 1 and _story_uram_tank():
 			hud.badge_art.texture = CAMPAIGN_URAM_TAUNT
-			hud.portrait_button.tooltip_text = "2SP 도발 · 피해 없음"
+			hud.portrait_button.tooltip_text = "2SP 도발 · 20초"
 		if local_melee_polish:
 			hud.enable_portrait_damage_feedback()
 			hud.place_local_combat_hud(480.+128.*float(i-1))
@@ -632,6 +637,11 @@ func grant_sp()->void:
 	_draw_pose(0.0)
 
 func _play(u:Dictionary,key:String)->void:
+	if uram_res072 != null and int(u.slot) == 1 and key in ["hit", "death"]:
+		if not uram_res072.basic.is_empty() and elapsed < float(uram_res072.basic.at) + UramRes072.BASIC_RELEASE:
+			uram_res072.basic.clear()
+		if not uram_res072.taunt.has("hit_at"):
+			uram_res072.taunt.clear()
 	if wildlife_audio != null and int(u.slot) >= 3:
 		wildlife_audio.cancel(int(u.slot))
 	if story_han_view != null and story_han_crescents == null and u.id == "hangyeol" and key == "idle" and u.move == "skill":
@@ -690,7 +700,9 @@ func _request(key:String,i:int)->void:
 			var skill_icon:Texture2D=hud.chain_art.texture if key=="chain" else hud.badge_art.texture
 			cast_notices[i]={"at":elapsed,"linked":key=="chain","icon":skill_icon}
 		cast_notice_paint.queue_redraw()
-	if local_melee_polish and i==1 and key=="chain":
+	if uram_res072 != null and i == 1 and key == "chain":
+		_begin_uram_spirit_parry(target)
+	elif local_melee_polish and i==1 and key=="chain":
 		var guard_index:=_squad_guard_candidate()
 		_begin(i, "chain" if guard_index >= 0 else "counter", guard_index if parry_drill and guard_index >= 0 else target)
 		units[i].guard_source = guard_index
@@ -777,6 +789,9 @@ func _taunt_target_for_uram()->int:
 	return selected
 
 func _resolve_uram_taunt()->void:
+	if uram_res072 != null:
+		_resolve_uram_spirit_taunt()
+		return
 	var uram:=units[1]
 	var target:=_taunt_target_for_uram()
 	var ground:Vector2=uram.feet
@@ -807,13 +822,72 @@ func _resolve_uram_taunt()->void:
 	if enemy.hp <= 0: _play(enemy, "death")
 	hits.append({"from":1,"target":target,"type":"taunt","result":"redirected","hp":enemy.hp})
 
+
+func _resolve_uram_spirit_taunt() -> void:
+	var cast := uram_res072.taunt
+	if cast.is_empty():
+		return
+	var index: int = cast.target
+	if index < 3 or units[index].hp <= 0:
+		return
+	var enemy := units[index]
+	cast.point = _ranged_impact_anchor(enemy, enemy.feet - Vector2(0, 25))
+	cast.hit_at = elapsed
+	_subtract_hp_and_show(index, int(_campaign_ally_stats(1).attack))
+	story_contact_audio.emit("campaign_uram_skill", 2)
+	if enemy.hp <= 0:
+		_play(enemy, "death")
+		return
+	_play(enemy, "idle")
+	enemy.contact = -1.0
+	enemy.uram_spirit_taunt_hit = elapsed
+	enemy.uram_spirit_taunt_scale = cast.scale
+	enemy.uram_spirit_turn_from = enemy.actor.preview.pivot.rotation.y
+	enemy.uram_spirit_taunt_start = elapsed + UramRes072.TAUNT_SETTLE
+	enemy.uram_taunted_until = float(enemy.uram_spirit_taunt_start) + UramRes072.TAUNT_SECONDS
+	enemy.next = maxf(float(enemy.next), float(enemy.uram_spirit_taunt_start))
+	# The target lock and the existing five-second damage reduction have separate durations.
+	units[1].uram_taunt_guard_start = enemy.uram_spirit_taunt_start
+	units[1].uram_taunt_guard_until = float(enemy.uram_spirit_taunt_start) + URAM_TAUNT_SECONDS
+	hits.append({"from": 1, "target": index, "type": "taunt", "result": "hit", "hp": enemy.hp})
+
+
+func _begin_uram_spirit_parry(fallback: int) -> void:
+	var committed := _squad_guard_candidate()
+	# A late or early input can still show the pre-contact ghost for an incoming attack.
+	var incoming := committed if committed >= 3 else _squad_guard_candidate(1.05)
+	var expected: float = INF
+	if incoming >= 3:
+		expected = elapsed + float(units[incoming].contact) - float(units[incoming].age)
+	var target := incoming if incoming >= 3 else fallback
+	_begin(1, "chain", target)
+	var uram := units[1]
+	uram.guard_source = committed
+	uram.contact = -1.0
+	uram.actor.duration = maxf(1.57, expected - elapsed + .28) if is_finite(expected) else 1.57
+	uram_res072.parry = {"at": elapsed, "expected_contact": expected, "source": incoming, "sign_x": _uram_spirit_direction(target), "scale": _uram_spirit_scale()}
+
+
+func _uram_spirit_direction(target: int) -> float:
+	return -1.0 if target >= 3 and units[target].feet.x < units[1].feet.x else 1.0
+
+
+func _advance_uram_spirit_parry() -> void:
+	var cast := uram_res072.parry
+	if not cast.has("hit_at") or cast.has("counter_applied") or elapsed + .000001 < float(cast.hit_at) + UramRes072.PARRY_SHOVE:
+		return
+	cast.counter_applied = true
+	uram_ordinary_impact.emit()
+	story_contact_audio.emit("campaign_uram_counter", 3)
+	_apply_uram_story_counter(int(cast.source))
+
 func _target(i:int)->int:
 	if not saebom_distance_drill.is_empty():
 		if i<3:return 3 if units[3].hp>0 else -1
 		if units[1].hp>0:return 1
 		return 2 if units[2].hp>0 else -1
 	if i>=3:
-		if _story_uram_tank() and units[1].hp>0 and float(units[i].get('uram_taunted_until',0.))>elapsed:return 1
+		if _story_uram_tank() and units[1].hp>0 and float(units[i].get("uram_spirit_taunt_start",0.))<=elapsed and float(units[i].get('uram_taunted_until',0.))>elapsed:return 1
 		if story_uram_opening_targets.has(i) and units[1].hp>0:return 1
 		if i == 3 and _story_teaching_first_charge():
 			return 1
@@ -897,6 +971,20 @@ func _begin(i:int,key:String,target:int)->void:
 			dur = HanCinema.ATTACK_DURATION
 	if i == 1 and key in ["attack", "skill"] and approved_shield_mesh != null:
 		u.contact = UramArt.BASH_IMPACT if key == "attack" else UramArt.TAUNT_IMPACT
+	if i == 1 and uram_res072 != null:
+		if key == "attack":
+			u.contact = UramRes072.BASIC_CONTACT
+			u.actor.duration = UramRes072.BASIC_END
+			uram_res072.basic = {"at": elapsed, "target": target, "point": units[target].feet - Vector2(0, 25), "sign_x": _uram_spirit_direction(target), "scale": _uram_spirit_scale()}
+		elif key == "skill":
+			u.contact = UramRes072.TAUNT_CONTACT
+			u.actor.duration = UramRes072.TAUNT_END
+			var selected := _taunt_target_for_uram()
+			if selected >= 3:
+				u.victim = selected
+			var point := _ranged_impact_anchor(units[u.victim], units[u.victim].feet - Vector2(0, 25))
+			uram_res072.taunt = {"at": elapsed, "target": selected, "point": point, "sign_x": _uram_spirit_direction(u.victim), "scale": _uram_spirit_scale()}
+		dur = u.actor.duration
 	if local_melee_polish and i==1:
 		if key=="chain":
 			u.guarded=false
@@ -1477,6 +1565,8 @@ func _clear_story_entry_casts() -> void:
 	approved_taunt_event.clear()
 	approved_bash_event.clear()
 	approved_parry_event.clear()
+	if uram_res072 != null:
+		uram_res072.clear()
 	if approved_parry != null: approved_parry.set_impact(Vector2.ZERO, Vector2.ZERO, -1.0)
 	gong_events.clear()
 	cast_notices.clear()
@@ -1713,10 +1803,14 @@ func _tick_join_cast(delta: float) -> void:
 func _step(dt:float)->void:
 	if not story_outcome.is_empty():return
 	elapsed+=dt
+	if uram_res072 != null:
+		_advance_uram_spirit_parry()
 	_update_saebom_range()
 	for i in units.size():
 		var u:=units[i];u.age+=dt
 		if ended or u.hp<=0:continue
+		if i >= 3 and units[1].hp > 0 and float(u.get("uram_spirit_taunt_start", 0.0)) > elapsed:
+			continue
 		if float(u.get("uram_splash_stun_until",0.))>elapsed:continue
 		if i<3:u.sp=minf(3.0,u.sp+dt/3.1)
 		var target:=_target(i)
@@ -1837,7 +1931,7 @@ func _check_battle_end() -> void:
 	var right:=_target(0)
 	ended=left<0 or right<0
 	if not story_encounter.is_empty():
-		if left < 0 or (int(story_encounter.number) != 1 and battle_elapsed() >= float(story_encounter.seconds)):
+		if left < 0 or battle_elapsed() >= float(story_encounter.seconds):
 			story_outcome = "loss"
 			ended = true
 		elif right < 0:
@@ -1925,6 +2019,8 @@ func _resolve(i:int)->void:
 		if wildlife_audio != null and i >= 3: wildlife_audio.cancel(i)
 		return
 	if i==1 and u.move=="chain":
+		if uram_res072 != null:
+			return
 		if local_melee_polish and not bool(u.get("guarded",false)):
 			_begin(i,"counter",j)
 		return
@@ -2159,7 +2255,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		glints.append({"at":elapsed,"point":target.feet-Vector2(0,23) if stone_impact==Vector2.INF else stone_impact,"tint":Color("ffc971")})
 		return
 	if _story_uram_tank() and j==1 and amount<=0:return
-	if i == 1 and key == "attack" and approved_shield_mesh != null:
+	if i == 1 and key == "attack" and approved_shield_mesh != null and uram_res072 == null:
 		approved_bash_event = {"point": _deer_tip(target), "forward": (units[i].feet as Vector2).direction_to(target.feet), "at": elapsed}
 	if j==1 and target.move=="chain" and target.age>URAM_GUARD_LATEST and target.age<minf(URAM_GUARD_EARLIEST,target.actor.duration) and (not local_melee_polish or (not bool(target.get("guarded",false)) and int(target.get("guard_source",-1))==i)):
 		if wildlife_audio != null and i >= 3: wildlife_audio.cancel(i)
@@ -2171,6 +2267,18 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		hits.append({"from":i,"target":j,"type":key,"result":"parried"})
 		if not story_encounter.is_empty() and i == 3 and int(story_encounter.number) in [5, 6]:
 			story_taught_parry = true
+		if uram_res072 != null and not uram_res072.parry.is_empty():
+			var cast := uram_res072.parry
+			cast.hit_at = elapsed
+			cast.source = i
+			cast.contact_point = _uram_spirit_shield()
+			cast.wave_origin = Vector2(target.feet).lerp(units[i].feet, .60)
+			_play(units[i], "idle")
+			units[i].contact = -1.0
+			units[i].next = maxf(float(units[i].next), elapsed + UramRes072.PARRY_SHOVE)
+			target.actor.duration = float(target.age) + 38.0 / 30.0
+			story_contact_audio.emit("campaign_uram_parry", 3)
+			return
 		var cast_at:=elapsed-float(target.age)
 		var new_guard:=absf(cast_at-last_gong_cast)>.03
 		if new_guard:
@@ -2213,10 +2321,15 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if impact_point == Vector2.INF:
 		impact_point = target.feet-Vector2(0,23)
 		if not story_encounter.is_empty():impact_point = _ranged_impact_anchor(target,impact_point)
-	if j==1 and _story_uram_tank():amount=_uram_tank_damage(amount,50 if float(target.get('uram_taunt_guard_until',0.))>elapsed else 70)
+	if j == 1 and _story_uram_tank():
+		var taunt_guard := elapsed >= float(target.get("uram_taunt_guard_start", 0.0)) and elapsed < float(target.get("uram_taunt_guard_until", 0.0))
+		amount = _uram_tank_damage(amount, 50 if taunt_guard else 70)
 	if _story_uram_tank() and j==1 and amount<=0:return
 	var hp_before:=int(target.hp)
 	_subtract_hp_and_show(j,amount)
+	if uram_res072 != null and i == 1 and key == "attack" and not uram_res072.basic.is_empty() and target.hp < hp_before:
+		uram_res072.basic.hit_at = elapsed
+		uram_res072.basic.point = impact_point
 	var res070_hit := i == 0 and j >= 3 and story_han_crescents != null and key in ["attack","skill","chain","han_chain_splash"]
 	if res070_hit and key == "skill" and is_instance_valid(story_han_res070) and target.hp < hp_before:
 		story_han_res070.follow_target(target.feet)
@@ -2542,6 +2655,9 @@ func _sample_story_han_blade(move: String, age: float) -> void:
 func _sample_approved_uram(u: Dictionary) -> void:
 	var view: HybridCharacter = u.actor.preview
 	var age: float = u.age
+	if uram_res072 != null and _sample_uram_spirit(u, view, age):
+		view.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return
 	var bash_age := -INF
 	var muzzle := Vector2.INF
 	match u.move:
@@ -2575,6 +2691,79 @@ func _sample_approved_uram(u: Dictionary) -> void:
 	approved_shield_mesh.present(view, view.combat_art.shield, bash_age, muzzle, elapsed - taunt_cast, taunt_target, taunt_cast)
 	view.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
+
+func _sample_uram_spirit(unit: Dictionary, view: HybridCharacter, age: float) -> bool:
+	match unit.move:
+		"attack":
+			view.combat_art.sample_spirit_bash(age, view.camera)
+			var cast := uram_res072.basic
+			if not cast.is_empty() and age >= UramRes072.BASIC_RELEASE and not cast.has("origin"):
+				cast.scale = _uram_spirit_scale()
+				cast.origin = _uram_spirit_shield() + Vector2(0.0, 5.0 * float(cast.scale))
+		"skill":
+			view.combat_art.sample_spirit_taunt(age)
+		"chain":
+			var cast := uram_res072.parry
+			if cast.is_empty():
+				return false
+			var impact_age := elapsed - float(cast.get("hit_at", INF))
+			if impact_age >= 0.0:
+				if impact_age < 8.0 / 30.0:
+					view.combat_art.sample_spirit_parry(36.0, 42.0, smoothstep(0.0, .10, impact_age))
+				else:
+					view.combat_art.sample_spirit_parry(42.0, 0.0, smoothstep(20.0 / 30.0, 38.0 / 30.0, impact_age))
+			elif int(unit.get("guard_source", -1)) >= 3 or age < 32.0 / 30.0:
+				view.combat_art.sample_spirit_parry(0.0, 36.0, smoothstep(0.0, .60, age))
+			else:
+				view.combat_art.sample_spirit_parry(36.0, 0.0, smoothstep(32.0 / 30.0, 47.0 / 30.0, age))
+		_:
+			return false
+	return true
+
+
+func _uram_spirit_shield() -> Vector2:
+	var view: HybridCharacter = units[1].actor.preview
+	if view.combat_art == null:
+		return units[1].feet - Vector2(0, 35)
+	return _project_actor_point(view, view.combat_art.shield.global_position)
+
+
+func _uram_spirit_scale() -> float:
+	var view: HybridCharacter = units[1].actor.preview
+	if view.combat_art == null:
+		return neutral_actor_frame / 120.0
+	return view.combat_art.projected_shield_height(view.camera) * view.display.scale.y * view.scale.y * Hunt.ally_display_correction(view.display) / 65.0
+
+
+func _draw_uram_spirit() -> void:
+	var unit := units[1]
+	var view: HybridCharacter = unit.actor.preview
+	var visual_scale := _uram_spirit_scale()
+	var belt: Vector2 = unit.feet - Vector2(0, 41) * visual_scale
+	if view.combat_art != null:
+		var sk: Skeleton3D = view.combat_art.skeleton
+		var joint := sk.find_bone("Hips")
+		if joint >= 0:
+			belt = _project_actor_point(view, sk.to_global(sk.get_bone_global_pose(joint).origin))
+	uram_res072.draw(paint, elapsed, _uram_spirit_shield(), belt, unit.feet)
+	for i in range(3, units.size()):
+		var enemy := units[i]
+		if enemy.hp <= 0 or unit.hp <= 0 or not enemy.has("uram_spirit_taunt_hit") or elapsed >= float(enemy.uram_taunted_until):
+			continue
+		var head := aim.bone_point(enemy.actor, "head")
+		if enemy.id in ["juvenile", "adult"]:
+			var prey: HybridCharacter = enemy.actor.preview
+			head = _project_actor_point(prey, BoarChargeView.head_anchor(prey.skeleton, prey.camera, enemy.id == "adult", true))
+		uram_res072.draw_taunt_mark(paint, elapsed, float(enemy.uram_spirit_taunt_hit), float(enemy.uram_spirit_taunt_start), float(enemy.uram_taunted_until), head, float(enemy.uram_spirit_taunt_scale))
+
+
+func _track_uram_spirit_targets() -> void:
+	for cast in [uram_res072.basic, uram_res072.taunt]:
+		if not cast.is_empty() and not cast.has("hit_at") and int(cast.target) >= 3:
+			var enemy := units[int(cast.target)]
+			if enemy.hp > 0:
+				cast.point = _ranged_impact_anchor(enemy, enemy.feet - Vector2(0, 25))
+
 func _draw_pose(dt:float)->void:
 	if han_cinema_active(): han_cinema.clear_offset()
 	if story_han_crescents != null: story_han_crescents.advance(_effect_clock())
@@ -2605,11 +2794,18 @@ func _draw_pose(dt:float)->void:
 			u.ring.points=ring_project.call(actor.preview,u.feet)
 		if u.move!="death":
 			var j:int=u.victim if u.move in ["skill","chain","attack","counter"] else _target(i)
-			if j>=0:
+			var taunt_start := float(u.get("uram_spirit_taunt_start", -INF))
+			if i >= 3 and taunt_start > elapsed and units[1].hp > 0:
+				var direction: Vector2 = units[1].feet - u.feet
+				var turn := smoothstep(taunt_start - .20, taunt_start, elapsed)
+				actor.preview.pivot.rotation.y = lerp_angle(float(u.uram_spirit_turn_from), _ground_heading(actor.preview.camera, direction), turn)
+			elif j>=0:
 				var d:Vector2=units[j].feet-u.feet
 				var heading:=_ground_heading(actor.preview.camera,d)
 				var facing:=heading-float(spear_forward_bias.get(u.move,0.0)) if i==0 else heading
-				if not story_encounter.is_empty() and u.move in ["idle","walk","run","attack","hit"]:
+				if i >= 3 and j == 1 and float(u.get("uram_taunted_until", 0.0)) > elapsed:
+					actor.preview.pivot.rotation.y = rotate_toward(actor.preview.pivot.rotation.y, facing, TAU * maxf(0., dt))
+				elif not story_encounter.is_empty() and u.move in ["idle","walk","run","attack","hit"]:
 					# Keep team-forward while the target is already in front, and progressively aim outside the cone.
 					var team_heading:=float(u.team_heading)
 					var angle:=absf(angle_difference(team_heading,heading))
@@ -2744,6 +2940,8 @@ func _draw_pose(dt:float)->void:
 		uram_ground_layer.self_modulate=ambient
 		uram_ground_layer.queue_redraw()
 	paint.self_modulate=ambient
+	if uram_res072 != null:
+		uram_res072.sync_wave(elapsed)
 	han_ground_layer.queue_redraw()
 	# Keep foreground wing feathers ahead of foes and behind HP/skill HUD.
 	rally_silver_back.z_index=int(units[2].feet.y)-1 if story_encounter.is_empty() else 599
@@ -2963,6 +3161,9 @@ func _paint()->void:
 	for gong in gong_events:
 		if approved_parry_event.is_empty() or not is_equal_approx(float(gong.at), float(approved_parry_event.at)):
 			gong_draw.call(gong.point,gong.forward,_effect_clock()-float(gong.at),paint)
+	if uram_res072 != null:
+		_track_uram_spirit_targets()
+		_draw_uram_spirit()
 	if not approved_bash_event.is_empty():
 		var bash := approved_bash_event
 		RES060Shield.draw_contact_pop(paint, story_ground_art.soft, bash.point, bash.forward, _effect_clock() - float(bash.at))

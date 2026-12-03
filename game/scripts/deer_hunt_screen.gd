@@ -1377,10 +1377,12 @@ func _fit_pause_chrome(safe_area:Rect2, fit:float) -> void:
 
 
 func _refresh_battle_countdown() -> void:
-	if stage_one_one or not running or not is_instance_valid(battle_countdown):return
+	if not running or not is_instance_valid(battle_countdown):return
 	var seconds := -1
-	if chapter_story_number != 1 and is_instance_valid(chapter_story_battle):
+	if is_instance_valid(chapter_story_battle):
 		seconds = ceili(maxf(0.,float(chapter_story_battle.story_encounter.seconds)-chapter_story_battle.battle_elapsed()-.00001))
+	elif stage_one_one:
+		seconds = ceili(maxf(0.0, ChapterOneCatalog.FIRST_STAGE_SECONDS - manual_combat_clock - .00001))
 	var value := "%02d:%02d" % [seconds/60,seconds%60] if seconds>=0 else "시간 제한 없음"
 	if battle_countdown.text!=value:
 		battle_countdown.text=value
@@ -2187,7 +2189,7 @@ func finish_battle_transition() -> void:
 		_start_chapter_story_preview()
 	move_child(pause_button,-1)
 	pause_button.show()
-	battle_countdown.visible = not stage_one_one
+	battle_countdown.show()
 	_refresh_battle_countdown()
 	location_brush.hide()
 	prep_back_art.hide()
@@ -3597,6 +3599,7 @@ func _tick_hunt_frame(delta: float) -> void:
 	if solo_han_cinema != null and solo_han_cinema.active():
 		solo_han_cinema.clear_offset()
 		_advance_hunt_frame(solo_han_cinema.step(delta))
+		if result_shown: return
 		solo_han_cinema.offset_body(hunters[0].display, battlefield)
 		var tip := _project_first_hunt_han(battle_han_view.approved_weapon.to_global(HanModel.APPROVED_BLADE_TIP))
 		solo_han_cinema.present(tip)
@@ -3662,6 +3665,16 @@ func _advance_hunt_frame(delta: float) -> void:
 		if first_hunt_crescents == null and pose == ManualHunt.HAN_SPEAR_3 and previous_pose_clock < .40 and pose_clock >= .40:
 			_start_camera_accent("han_chain",hunters[0].position.lerp(deer.position,.52))
 		manual_combat_clock += elapsed
+		if stage_one_one:
+			_refresh_battle_countdown()
+			if rules.outcome.is_empty() and manual_combat_clock >= ChapterOneCatalog.FIRST_STAGE_SECONDS:
+				rules.outcome = "loss"
+				if solo_han_cinema != null and solo_han_cinema.active():
+					solo_han_cinema.finish()
+					ground.self_modulate = Color.WHITE
+					update_camera(0.0)
+				show_result()
+				return
 		if _uses_independent_first_hunt() and not _first_hunt_has_melee_range():
 			# Start ordinary melee travel when the first attack is ready.
 			var walking_time := clampf(manual_combat_clock - first_hunt_han_ready, 0.0, elapsed)

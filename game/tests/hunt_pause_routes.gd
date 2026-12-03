@@ -96,7 +96,7 @@ func _run()->void:
 	if not await live(h):quit(92);return
 	var pause:=find(h,"HuntPause")
 	var countdown:=find(h,"HuntRemainingTime") as Label
-	ck(pause.is_visible_in_tree() and countdown.is_visible_in_tree() and countdown.text=="시간 제한 없음","real stage 1-1 explicitly has no time limit")
+	ck(pause.is_visible_in_tree() and countdown.is_visible_in_tree() and countdown.text=="00:50","real stage 1-1 shows the 50-second battle timer")
 	var simulated:=Rect2(Vector2(49,17),h.size-Vector2(103,35))
 	h._fit_hunt_chrome(simulated)
 	ck(simulated.encloses(pause.get_global_rect()) and simulated.encloses(countdown.get_global_rect()) and countdown.get_global_rect().end.x<pause.get_global_rect().position.x,"time and pause fit within asymmetric mobile safe area")
