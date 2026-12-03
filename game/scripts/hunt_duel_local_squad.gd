@@ -1383,15 +1383,8 @@ func _tick_story_deer_shove(real_delta:float)->bool:
 	deer.feet=story_deer_shove_deer+away*24.*smoothstep(.02,STORY_SHOVE_CONTACT,t)*(1.-smoothstep(.38,.81,t))
 	han.feet=_story_han_shove_path(t)
 	if old < STORY_SHOVE_CONTACT and t >= STORY_SHOVE_CONTACT:
-		for i in range(3, units.size()):
-			var prey := units[i]
-			if prey.hp <= 0: continue
-			_play(prey, "idle")
-			prey.victim = -1
-			prey.erase("han_basic_contact_at")
-			var pearl := prey.get("pearl_fx") as DeerPearlArt
-			if pearl != null: pearl.reset()
-			deer_wakes[i - 3].clear()
+		_play(han, "hit")
+		_clear_story_entry_casts()
 		story_deer_shove_impact.emit()
 	_draw_pose(0.0)
 	if t < STORY_SHOVE_CONTACT:
@@ -1442,9 +1435,51 @@ func _tick_story_han_stand_up(real_delta: float) -> bool:
 
 func _tick_story_entry(real_delta:float)->bool:
 	if story_join_slot<0 or story_entry_done or ended or not story_outcome.is_empty():return false
+	var was_before_guide := story_entry_clock < STORY_JOIN_SECONDS
 	story_entry_clock=minf(story_entry_clock+maxf(0.0,real_delta),STORY_JOIN_SECONDS+STORY_CUTIN_SECONDS)
 	if int(story_encounter.number)==3 and story_entry_clock>=STORY_JOIN_SECONDS and not story_deer_shove_done and _start_story_deer_shove():return true
+	if was_before_guide and story_entry_active():
+		for i in range(3):
+			if units[i].hp > 0:
+				_play(units[i], "idle")
+				units[i].victim = -1
+		_clear_story_entry_casts()
+		_draw_pose(0.0)
 	return story_entry_active()
+
+func _clear_story_entry_casts() -> void:
+	# End pre-guide cast visuals before the story freezes the combat clock.
+	for i in range(3, units.size()):
+		var prey := units[i]
+		if prey.hp <= 0: continue
+		_play(prey, "idle")
+		prey.victim = -1
+		prey.erase("han_basic_contact_at")
+		var pearl := prey.get("pearl_fx") as DeerPearlArt
+		if pearl != null: pearl.reset()
+		deer_wakes[i - 3].clear()
+	if story_han_crescents != null: story_han_crescents.clear_cast_effects()
+	if is_instance_valid(story_han_res070) and story_han_res070.active:
+		story_han_res070.cancel()
+		story_contact_audio.emit("res070_han_cancel", 0)
+	if story_han_blade != null: story_han_blade.clear_history()
+	units[0].erase("han_ordinary_hit_at")
+	units[0].erase(HanStrongHitVisual.START)
+	missiles.clear()
+	glints.clear()
+	silver_hits.clear()
+	authored_events.clear()
+	han_ground_events.clear()
+	uram_ordinary_wave.clear()
+	uram_short_fans.clear()
+	uram_wave_pop.clear()
+	approved_taunt_event.clear()
+	approved_bash_event.clear()
+	approved_parry_event.clear()
+	if approved_parry != null: approved_parry.set_impact(Vector2.ZERO, Vector2.ZERO, -1.0)
+	gong_events.clear()
+	cast_notices.clear()
+	if is_instance_valid(cast_notice_paint): cast_notice_paint.queue_redraw()
 
 func _story_reform_uram_frontline()->void:
 	var han:Dictionary=units[0]

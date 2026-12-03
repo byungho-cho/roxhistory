@@ -140,6 +140,16 @@ func finish_pose() -> void:
 	action = ""
 	launched = false
 
+func clear_cast_effects() -> void:
+	finish_pose()
+	basic_burst_at = -1.0
+	skill_burst_at = -1.0
+	for wave in [basic, skill]:
+		wave.travel = -1.0
+		wave.impact = -1.0
+		wave.queue_redraw()
+	trail.clear_history()
+
 func advance(clock: float) -> void:
 	if basic_burst_at >= 0.0 and basic.impact <= .40:
 		basic.impact = maxf(0.0, clock - basic_burst_at)
