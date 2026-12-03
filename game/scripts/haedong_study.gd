@@ -3,8 +3,11 @@ extends Control
 const DESIGN := Vector2(1672, 941)
 const PAPER := preload("res://assets/ui/haedong-study/open-book-paper.png")
 const BOOK := Rect2(160, 83, 1323, 787)
+const EMPTY_BOOK := Rect2(350, 230, 972, 500)
 const SPINE := 833.0
 const NAMES := ["해동실록", "해동보감", "해동도감", "해동열전", "해동국록"]
+const BOOK_IDS := ["HaedongSillok", "HaedongBogam", "HaedongDogam", "HaedongYeoljeon", "HaedongGungnok"]
+const BACK_ARROW := preload("res://assets/ui/haedong-study/back-arrow.png")
 const BOOK_ART := [
 	preload("res://assets/ui/haedong-study/cover-sillok-lectern.png"),
 	preload("res://assets/ui/haedong-study/cover-bogam.png"),
@@ -18,11 +21,10 @@ const SHELF_CROP := Rect2(60, 42, 229, 231)
 const LECTERN_CROP := Rect2(71, 63, 253, 212)
 
 var books: Array[TextureRect] = []
-var back: DemoButton
 var book_buttons: Array[DemoButton] = []
 
 
-func build(codex: Control, open_book: Callable, leave: Callable) -> void:
+func build(codex: Control, open_book: Callable) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	size = DESIGN
 	art(self, preload("res://assets/ui/haedong-study/study-background.png"), Rect2(Vector2.ZERO, DESIGN))
@@ -32,33 +34,34 @@ func build(codex: Control, open_book: Callable, leave: Callable) -> void:
 	art(self, preload("res://assets/ui/haedong-study/cabinet-plaque.png"), Rect2(938, 186, 265, 60))
 	var plaque: Label = codex._text(self, "해동편찬록", Rect2(963, 195, 215, 41), 24, Color("e8c28a"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	plaque.add_theme_font_override("font", codex.BOOK_FONT)
-	back = codex._hit(self, "HaedongStudyBack", "마을로 돌아가기", Rect2(42, 42, 62, 62), leave)
-	art(back, preload("res://assets/ui/haedong-study/back-arrow.png"), Rect2(21, 21, 20, 20))
-
 	for index in BOOK_ART.size():
 		var rect := LECTERN if index == 0 else Rect2(584 + 238*(index-1), 419, 229, 231)
-		var cover := AtlasTexture.new()
-		cover.atlas = BOOK_ART[index]
-		cover.region = LECTERN_CROP if index == 0 else SHELF_CROP
-		cover.filter_clip = true
-		books.append(art(self, cover, rect))
-		if index < 2:
-			var hit := rect.grow(10.0)
-			if index == 1: hit.size.y = 742.0-hit.position.y
-			book_buttons.append(codex._hit(self, ["HaedongSillok", "HaedongBogam"][index], NAMES[index], hit, open_book.bind(index)))
-		if index > 0:
-			var caption := "열기  ›" if index == 1 else "준비 중"
-			var text_rect := Rect2(rect.position.x, 695, rect.size.x, 34)
-			codex._text(self, caption, text_rect, 19 if index == 1 else 17, Color("e0caad"), index == 1, HORIZONTAL_ALIGNMENT_CENTER)
+		books.append(art(self, cover_texture(index), rect))
+		var hit := rect.grow(8.0)
+		hit.end.y = 750.0
+		var button: DemoButton = codex._hit(self, BOOK_IDS[index], NAMES[index] + " 열기", hit, open_book.bind(index))
+		book_buttons.append(button)
+		var caption := Rect2(0, (697.0 if index == 0 else 706.0) - hit.position.y, hit.size.x, 34)
+		codex._text(button, "열기 ›", caption, 22, Color("efd5a0"), true, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func set_book_open(index: int) -> void:
-	for i in books.size(): books[i].visible = i != index
-	var interactive := index < 0
-	back.mouse_filter = MOUSE_FILTER_STOP if interactive else MOUSE_FILTER_IGNORE
+	for book in books: book.visible = index < 0
 	for button in book_buttons:
 		button.clear()
-		button.mouse_filter = MOUSE_FILTER_STOP if interactive else MOUSE_FILTER_IGNORE
+		button.visible = index < 0
+
+
+func cover_texture(index: int) -> AtlasTexture:
+	var cover := AtlasTexture.new()
+	cover.atlas = BOOK_ART[index]
+	cover.region = LECTERN_CROP if index == 0 else SHELF_CROP
+	cover.filter_clip = true
+	return cover
+
+
+static func book_bounds(index: int) -> Rect2:
+	return EMPTY_BOOK if index >= 2 else BOOK
 
 
 func art(parent: Control, texture: Texture2D, rect: Rect2) -> TextureRect:
@@ -78,6 +81,7 @@ class Opening extends Control:
 	var cover: Texture2D
 	var page: Texture2D
 	var rect: Rect2
+	var bounds: Rect2
 	var straighten := 0.0
 	var rotation_progress := 0.0
 
@@ -88,20 +92,20 @@ class Opening extends Control:
 			return
 
 		var angle := PI * rotation_progress
-		var right_width := BOOK.end.x - SPINE
-		var left_width := SPINE - BOOK.position.x
+		var right_width := bounds.end.x - SPINE
+		var left_width := SPINE - bounds.position.x
 		var reach := cos(angle)
 		var right_start := SPINE + maxf(0.0, reach) * right_width
-		var right := Rect2(right_start,BOOK.position.y,BOOK.end.x-right_start,BOOK.size.y)
+		var right := Rect2(right_start,bounds.position.y,bounds.end.x-right_start,bounds.size.y)
 		if right.size.x > 0.0: draw_texture_rect_region(page,right,right)
 		if reach < 0.0:
 			var width := -reach * left_width
-			var left := Rect2(SPINE-width,BOOK.position.y,width,BOOK.size.y)
+			var left := Rect2(SPINE-width,bounds.position.y,width,bounds.size.y)
 			draw_texture_rect_region(page,left,left)
 		elif reach > 0.0:
 			var lift := sin(angle) * 23.0
-			var top := Vector2(SPINE, BOOK.position.y)
-			var bottom := Vector2(SPINE, BOOK.end.y)
+			var top := Vector2(SPINE, bounds.position.y)
+			var bottom := Vector2(SPINE, bounds.end.y)
 			var edge := right_start
 			var texture := cover
 			var uv := Rect2(Vector2.ZERO,Vector2.ONE)
@@ -113,17 +117,18 @@ class Opening extends Control:
 				PackedVector2Array([uv.position,Vector2(uv.end.x,uv.position.y),uv.end,Vector2(uv.position.x,uv.end.y)]),texture)
 		var depth := sin(angle)
 		if depth > 0.03:
-			draw_line(Vector2(SPINE, BOOK.position.y),Vector2(SPINE, BOOK.end.y),Color(0.30,0.17,0.10,depth*.45),2.0,true)
+			draw_line(Vector2(SPINE, bounds.position.y),Vector2(SPINE, bounds.end.y),Color(0.30,0.17,0.10,depth*.45),2.0,true)
 
 
-func open_motion(owner: Control, target_canvas: Control, index: int, shade: ColorRect) -> void:
+func open_motion(owner: Control, target_canvas: Control, index: int, shade: ColorRect, from_cover: Rect2) -> void:
 	var opening := Opening.new()
 	opening.name = "HaedongBookOpening"
 	opening.size = DESIGN
 	opening.mouse_filter = MOUSE_FILTER_STOP
 	opening.shelved = books[index].texture
 	opening.cover = SILLOK_LIFT if index == 0 else books[index].texture
-	opening.rect = Rect2(books[index].position, books[index].size)
+	opening.rect = from_cover if from_cover.has_area() else Rect2(books[index].position, books[index].size)
+	opening.bounds = book_bounds(index)
 	owner.add_child(opening)
 	opening.position = position
 	opening.scale = scale
@@ -132,15 +137,16 @@ func open_motion(owner: Control, target_canvas: Control, index: int, shade: Colo
 	opening.page = buffer.get_texture()
 
 	var start := opening.rect
-	var closed_size := Vector2(BOOK.end.x - SPINE, BOOK.size.y)
-	var centered := Rect2(Vector2((DESIGN.x-closed_size.x)*.5,BOOK.position.y),closed_size)
-	var moved := Rect2(Vector2(SPINE,BOOK.position.y),closed_size)
+	var closed_size := Vector2(opening.bounds.end.x - SPINE, opening.bounds.size.y)
+	var centered := Rect2(Vector2((DESIGN.x-closed_size.x)*.5,opening.bounds.position.y),closed_size)
+	var moved := Rect2(Vector2(SPINE,opening.bounds.position.y),closed_size)
+	var shade_start := shade.color.a
 	var travel := opening.create_tween()
 	travel.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	travel.tween_method(func(t: float):
 		opening.rect = Rect2(start.position.lerp(centered.position,t),start.size.lerp(centered.size,t))
 		opening.straighten = t if index == 0 else 0.0
-		shade.color.a = .27*t
+		shade.color.a = lerpf(shade_start, .50, t)
 		opening.queue_redraw()
 	,0.0,1.0,.45)
 	travel.tween_method(func(t: float):

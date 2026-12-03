@@ -6,7 +6,7 @@ const Duel := preload("res://scripts/deer_hunt_rules.gd")
 
 const SAVE_KEY := "hero_growth"
 const HEROES := [Story.ALLY_HAN, Story.ALLY_URAM, Story.ALLY_SAEBOM, "gahui", "bau"]
-const HAN_CHAIN_DAMAGE := 90
+const HAN_CHAIN_DAMAGE := 120
 const STATS := ["hp", "attack", "skill"]
 const BASE_STATS := {
 	"han": {"hp": 85, "attack": 5, "skill": 93},

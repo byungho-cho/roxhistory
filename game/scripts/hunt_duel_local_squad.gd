@@ -249,6 +249,7 @@ var uram_combined := UramCombined.new()
 var uram_short_fans:Array[Dictionary]=[]
 const URAM_SPLASH_DAMAGE:=9
 const URAM_STUN_SECONDS:=1.15
+const CAMPAIGN_URAM_STUN_SECONDS := 3.0
 var uram_wave_pop:Dictionary={}
 var uram_ground_layer:Node2D
 var input_paused:=false
@@ -1577,7 +1578,7 @@ func _tick_story_uram_entrance(wall_delta:float)->bool:
 		if target >= 3:
 			if story_join_slot == 1: story_uram_opening_hit_at = elapsed
 			_apply_uram_story_counter(target)
-	if story_join_slot == 1 and age > STORY_URAM_WAVE_CONTACT:
+	if age > STORY_URAM_WAVE_CONTACT:
 		_advance_join_pose(age - maxf(previous, STORY_URAM_WAVE_CONTACT))
 	_draw_pose(0.0)
 	if story_uram_entrance_clock < finish: _pose_story_uram_entrance()
@@ -1681,16 +1682,21 @@ func _tick_join_cast(delta: float) -> void:
 	# timer and star thresholds exclude this scripted presentation time.
 	han_cinema_pose_delta = han_cinema.step(delta) if han_cinema_active() else delta
 	var pose_delta := han_cinema_pose_delta
+	# A slow frame must not carry the joining sequence past its contact boundary.
+	if join_cast == JoinCast.HAN_WAIT:
+		pose_delta = minf(pose_delta, join_wait)
+	elif join_cast == JoinCast.HAN_FINISH and story_join_slot == 1 and float(units[0].contact) >= 0.0:
+		pose_delta = minf(pose_delta, maxf(0.0, float(units[0].contact) - float(units[0].age)))
 	_advance_join_pose(pose_delta)
 
 	if join_cast == JoinCast.HAN_WAIT:
-		join_wait -= delta
+		join_wait -= pose_delta
 		if join_wait <= .00001: _start_join_han_finisher()
 	else:
 		var index := 3 if join_cast == JoinCast.STAG else 2 if join_cast == JoinCast.SAEBOM else 0
 		var unit := units[index]
 		unit.age += pose_delta
-		if unit.contact >= 0.0 and unit.age >= unit.contact:
+		if unit.contact >= 0.0 and unit.age + .000001 >= unit.contact:
 			unit.contact = -1.0
 			_resolve(index)
 			if join_cast == JoinCast.HAN_FINISH: _finish_join_cast()
@@ -1699,8 +1705,7 @@ func _tick_join_cast(delta: float) -> void:
 			if join_cast == JoinCast.STAG: _start_join_uram_stun()
 			else: _start_join_han_finisher()
 
-	for index in squad_stuns.keys():
-		if elapsed - float(squad_stuns[index]) >= URAM_STUN_SECONDS: squad_stuns.erase(index)
+	_expire_squad_stuns()
 	_draw_pose(pose_delta)
 	_present_han_cinema()
 
@@ -1802,8 +1807,7 @@ func _step(dt:float)->void:
 	while not knife_events.is_empty() and elapsed-float(knife_events[0].at)>Knife.ECHO_SECONDS:knife_events.pop_front()
 	_advance_uram_ordinary_wave()
 	_advance_uram_short_fans()
-	for index in squad_stuns.keys():
-		if elapsed-float(squad_stuns[index])>=1.15:squad_stuns.erase(index)
+	_expire_squad_stuns()
 	for k in range(launch_dust_events.size()-1,-1,-1):
 		if elapsed-float(launch_dust_events[k].at)>=2.5:launch_dust_events.remove_at(k)
 	for k in range(group_bom_ally_events.size()-1,-1,-1):
@@ -2025,9 +2029,16 @@ func _apply_uram_story_counter(primary: int) -> void:
 		_damage(1,j,amount,"counter" if j == primary else "counter_splash")
 		if units[j].hp > 0:
 			_play(units[j],"hit")
-			units[j].next=maxf(float(units[j].next),elapsed+URAM_STUN_SECONDS)
-			units[j].uram_splash_stun_until=elapsed+URAM_STUN_SECONDS
+			units[j].next = maxf(float(units[j].next), elapsed + CAMPAIGN_URAM_STUN_SECONDS)
+			units[j].uram_splash_stun_until = elapsed + CAMPAIGN_URAM_STUN_SECONDS
 			squad_stuns[j]=elapsed
+
+
+func _expire_squad_stuns() -> void:
+	for index in squad_stuns.keys():
+		var deadline := float(squad_stuns[index]) + URAM_STUN_SECONDS if story_encounter.is_empty() else float(units[index].uram_splash_stun_until)
+		if elapsed >= deadline:
+			squad_stuns.erase(index)
 
 
 func _finish_uram_ordinary_counter(j:int)->void:
@@ -2965,15 +2976,20 @@ func _paint()->void:
 		paint.draw_set_transform(units[1].feet, 0.0, Vector2.ONE * .98)
 		story_uram_entrance_front.draw_uram_gong_dust(paint, story_ground_art.soft, Vector2.ZERO, age)
 		paint.draw_set_transform(Vector2.ZERO)
-		if int(enemy.hp) > 0 and squad_stuns.has(int(event.enemy)):
+		if story_encounter.is_empty() and int(enemy.hp) > 0 and squad_stuns.has(int(event.enemy)):
 			if enemy.id in ["juvenile", "adult"]:
 				var view: HybridCharacter = enemy.actor.preview
 				head = _project_actor_point(view, BoarChargeView.head_anchor(view.skeleton, view.camera, enemy.id == "adult", true))
 			approved_parry.draw_stars(paint, story_ground_art.soft, head, age)
-	for index in squad_stuns:
-		var enemy := units[index]
-		if enemy.hp > 0 and squad_stuns[index] == story_uram_opening_hit_at:
-			story_uram_stun_art.draw_stars(paint, story_ground_art.soft, aim.bone_point(enemy.actor, "head"), elapsed - story_uram_opening_hit_at)
+	if not story_encounter.is_empty():
+		for index in squad_stuns:
+			var enemy := units[index]
+			if int(enemy.hp) <= 0: continue
+			var head := aim.bone_point(enemy.actor, "head")
+			if enemy.id in ["juvenile", "adult"]:
+				var view: HybridCharacter = enemy.actor.preview
+				head = _project_actor_point(view, BoarChargeView.head_anchor(view.skeleton, view.camera, enemy.id == "adult", true))
+			story_uram_stun_art.draw_stars(paint, story_ground_art.soft, head, elapsed - float(squad_stuns[index]), CAMPAIGN_URAM_STUN_SECONDS)
 
 
 func _uses_close_basic_pose(u:Dictionary,j:int)->bool:

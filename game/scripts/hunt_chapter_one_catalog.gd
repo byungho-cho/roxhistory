@@ -5,6 +5,7 @@ extends RefCounted
 ## Stable keys decouple slot order from the old six-encounter save counter.
 
 const CLEARS_KEY := "hunt_ch1_completed"
+const BEST_STARS_KEY := "hunt_ch1_best_stars"
 const FIRST_BATTLE_STARTED_KEY := "hunt_ch1_01_started"
 const INTRO_SEEN_KEY := "hunt_ch1_intro_seen"
 const INTRO_HAND_AXE_KEY := "hunt_ch1_intro_hand_axe"

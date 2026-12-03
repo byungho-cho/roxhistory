@@ -52,9 +52,11 @@ func draw_flash(layer:Node2D,soft:Texture2D,at:Vector2,forward:Vector2,age:float
 		layer.draw_line(tip,p,Color(.85,.30,.045,alpha*.78),3.2,true)
 		layer.draw_line(tip.lerp(p,.28),p,Color(1.,.91,.55,alpha),1.5,true)
 
-func draw_stars(layer:Node2D,soft:Texture2D,head:Vector2,age:float) -> void:
-	if age<.09 or age>1.40:return
-	var fade=smoothstep(.09,.22,age)*(1.-smoothstep(1.08,1.40,age))
+func draw_stars(layer:Node2D,soft:Texture2D,head:Vector2,age:float,duration := 1.40) -> void:
+	var campaign := duration > 1.40
+	if age < (0.0 if campaign else .09) or age >= duration: return
+	var onset := 1.0 if campaign else smoothstep(.09,.22,age)
+	var fade := onset * (1.0 - smoothstep(duration - .32, duration, age))
 	var center=head+Vector2(4.,-37.-2.*sin(age*8.))
 	for j in 3:
 		var angle=TAU*(age*1.38+j/3.)

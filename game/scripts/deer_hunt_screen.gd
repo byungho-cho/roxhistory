@@ -1317,7 +1317,7 @@ func _build_pause_chrome() -> void:
 	pause_button.z_index = 2100
 	pause_button.draw.connect(_draw_pause_icon)
 	pause_button.hide()
-	battle_countdown = caption(self,"시간 제한 없음",Rect2(0,0,120,44),19,Color("fff0ca"))
+	battle_countdown = caption(self,"",Rect2(0,0,120,44),19,Color("fff0ca"))
 	battle_countdown.name = "HuntRemainingTime"
 	battle_countdown.accessibility_name = "남은 전투 시간"
 	battle_countdown.add_theme_constant_override("outline_size",5)
@@ -1377,7 +1377,7 @@ func _fit_pause_chrome(safe_area:Rect2, fit:float) -> void:
 
 
 func _refresh_battle_countdown() -> void:
-	if not running or not is_instance_valid(battle_countdown):return
+	if stage_one_one or not running or not is_instance_valid(battle_countdown):return
 	var seconds := -1
 	if chapter_story_number != 1 and is_instance_valid(chapter_story_battle):
 		seconds = ceili(maxf(0.,float(chapter_story_battle.story_encounter.seconds)-chapter_story_battle.battle_elapsed()-.00001))
@@ -2128,8 +2128,6 @@ func finish_battle_transition() -> void:
 	if transition_elapsed < 0.0 or running:
 		return
 	app.audio.release_hunt_vs()
-	if stage_one_one and chapter_story_number == 1 and app.consume_first_hunt_damage_bonus():
-		rules.han_opening_damage_multiplier = 1.5
 	if stage_one_one:
 		pan = Vector2.ZERO
 		if formation_vs != null: battle_recenter_age = 0.0
@@ -2189,7 +2187,7 @@ func finish_battle_transition() -> void:
 		_start_chapter_story_preview()
 	move_child(pause_button,-1)
 	pause_button.show()
-	battle_countdown.show()
+	battle_countdown.visible = not stage_one_one
 	_refresh_battle_countdown()
 	location_brush.hide()
 	prep_back_art.hide()
@@ -2873,7 +2871,7 @@ func _first_hunt_han_basic_step(prev_clock:float, elapsed:float) -> void:
 		var contact := StoneContact.capsule_hit(prev+delta_cap,tip,cap.a,cap.b,float(cap.radius)+.035)
 		if is_finite(contact):
 			var hp := rules.deer_hp
-			rules.resolve_attack(false, elapsed*contact, true)
+			rules.resolve_attack(false, elapsed*contact)
 			hit_damage=hp-rules.deer_hp
 			hit_age=0.
 			hit_kind="auto_thrust"
@@ -2919,7 +2917,7 @@ func _manual_weapon_contact(elapsed := 0.0) -> void:
 		if is_finite(fraction):
 			var contact := manual_tip_prev.lerp(tip,fraction)
 			var before := rules.deer_hp
-			rules.resolve_attack(manual_ordered_han_finisher and pose==ManualHunt.HAN_SPEAR_3, elapsed*fraction, pose == ManualHunt.HAN_SPEAR_2)
+			rules.resolve_attack(manual_ordered_han_finisher and pose==ManualHunt.HAN_SPEAR_3, elapsed*fraction)
 			manual_ordered_han_finisher = false
 			hit_damage = before-rules.deer_hp
 			hit_age = 0.0
@@ -3052,7 +3050,7 @@ func _first_hunt_crescent_target() -> Vector2:
 
 func _finish_forest_duel_hit(contact: Vector2, elapsed: float, basic: bool, skill: bool) -> void:
 	var before := rules.deer_hp
-	rules.resolve_attack(manual_ordered_han_finisher and pose == ManualHunt.HAN_SPEAR_3, elapsed, basic or skill)
+	rules.resolve_attack(manual_ordered_han_finisher and pose == ManualHunt.HAN_SPEAR_3, elapsed)
 	if pose == ManualHunt.HAN_SPEAR_3 and solo_han_cinema != null and solo_han_cinema.active() and rules.deer_hp < before:
 		solo_han_cinema.hit(deer.position)
 	manual_ordered_han_finisher = false
@@ -4837,6 +4835,8 @@ func show_result() -> void:
 			earned_stars=int(ChapterOneCatalog.encounter(1).first_clear_stars)
 		elif is_instance_valid(chapter_story_battle):
 			earned_stars=ChapterOneCatalog.victory_stars(chapter_story_battle.battle_elapsed(),chapter_story_battle.story_encounter.seconds)
+		if _has_fallen_ally():
+			earned_stars = mini(2, earned_stars)
 		reward=app.record_hunt_win(earned_stars,self)
 		if first_hunt_end_age < 0.0 and (not is_instance_valid(chapter_story_battle) or chapter_story_battle.victory_age < 0.0):
 			hunt_audio.cue("enemy_death" if chapter_story_number>0 else "monster_death",4)
@@ -4859,6 +4859,19 @@ func show_result() -> void:
 	result.progression_advanced=app.chapter_one_story_completions()!=previous_story if chapter_story_preview else int(app.model.state.get("hunt_cleared",0))>previous_progress
 	add_child(result)
 	result.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func _has_fallen_ally() -> bool:
+	if is_instance_valid(chapter_story_battle):
+		for i in mini(3, chapter_story_battle.units.size()):
+			var ally: Dictionary = chapter_story_battle.units[i]
+			if not ally.get("story_dormant", false) and ally.hp <= 0:
+				return true
+	else:
+		for i in prep_ally_indices:
+			if rules.party_hp[i] <= 0:
+				return true
+	return false
+
 
 func _exit_tree()->void:
 	if is_instance_valid(branch_video):

@@ -42,16 +42,15 @@ func run() -> void:
 		var opening := Rules.new()
 		opening.deer_hp = 1000
 		opening.han_story_stats = HeroGrowth.stats_at("han", level)
-		opening.han_opening_damage_multiplier = 1.5
 		opening.queue_attack(int(opening.han_story_stats.attack), 0)
-		opening.resolve_attack(false, 0.0, true)
-		check(1000 - opening.deer_hp == (8 if level == 1 else 14), "Lv.%d opening basic rounds up at a half" % level)
+		opening.resolve_attack()
+		check(1000 - opening.deer_hp == (5 if level == 1 else 9), "Lv.%d opening basic uses base damage" % level)
 		var before := opening.deer_hp
 		opening.queue_attack(int(opening.han_story_stats.skill), 0)
-		opening.resolve_attack(false, 0.0, true)
-		check(before - opening.deer_hp == (140 if level == 1 else 251), "Lv.%d opening 2SP rounds after level growth" % level)
+		opening.resolve_attack()
+		check(before - opening.deer_hp == (93 if level == 1 else 167), "Lv.%d opening 2SP uses base damage" % level)
 		before = opening.deer_hp
 		opening.queue_attack(int(opening.han_story_stats.chain), 0)
 		opening.resolve_attack()
-		check(before - opening.deer_hp == (90 if level == 1 else 162), "Lv.%d 3SP does not receive the opening bonus" % level)
+		check(before - opening.deer_hp == (120 if level == 1 else 216), "Lv.%d 3SP uses campaign damage" % level)
 	quit(failures)

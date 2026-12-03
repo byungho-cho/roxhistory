@@ -39,6 +39,11 @@ func valid(s: Variant) -> bool:
 	for serial in ["outpost_serial","home_serial","construction_serial"]:
 		if s.has(serial) and not BuildingRules.valid_number(s[serial],0,BuildingRules.MAX_RESOURCE,true):return false
 	if s.has("hunt_cleared") and not BuildingRules.valid_number(s.hunt_cleared,0,12,true):return false
+	var best_stars: Variant = s.get(HuntChapterOneCatalog.BEST_STARS_KEY, {})
+	if not best_stars is Dictionary: return false
+	for stage_key in best_stars:
+		if stage_key not in HuntChapterOneCatalog.STAGE_KEYS or not BuildingRules.valid_number(best_stars[stage_key], 1, 3, true):
+			return false
 	if not _valid_buildings(s,int(hq)):return false
 	if not ResidentAdmission.valid_saved_population(s):return false
 	if not ResidentJobs.valid_saved_jobs(s):return false

@@ -106,7 +106,7 @@ func run()->void:
  ck(not reform.story_controls_locked() and is_equal_approx(reform.battle_elapsed(),before),"only the final contact unlocks combat")
  reform.units[1].hp=0
  ck(reform._target(3)==0,"if Uram is no longer alive, normal living-target rules apply")
- ck(reform.units[3].uram_splash_stun_until==before+reform.URAM_STUN_SECONDS and not reform.units[4].has("uram_splash_stun_until"),"one existing timed stun on live roster, no stun on dead prey")
+ ck(reform.units[3].uram_splash_stun_until==before+reform.CAMPAIGN_URAM_STUN_SECONDS and not reform.units[4].has("uram_splash_stun_until"),"three-second campaign stun on live roster, no stun on dead prey")
  reform.queue_free()
  await process_frame
  var rally=make(4,true,preset)

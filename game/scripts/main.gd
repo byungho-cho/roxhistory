@@ -2691,6 +2691,7 @@ func _reset_hunt_progress(on_reset: Callable) -> void:
 		next["hunt_ch1_recruited"] = recruited
 	next["hunt_cleared"] = 0
 	next[HUNT_CHAPTER_ONE.CLEARS_KEY] = {}
+	next.erase(HUNT_CHAPTER_ONE.BEST_STARS_KEY)
 	next.erase(HUNT_CHAPTER_ONE.FIRST_BATTLE_STARTED_KEY)
 	next[HUNT_CHAPTER_ONE.INTRO_SEEN_KEY] = false
 	if not model.commit(next):
@@ -2724,19 +2725,6 @@ func hunt_recruitment_clears() -> Dictionary:
 func chapter_one_story_completions() -> Dictionary:
 	var raw: Variant = model.state.get(HUNT_CHAPTER_ONE.CLEARS_KEY, {})
 	return HUNT_CHAPTER_ONE.completion_view(int(model.state.get("hunt_cleared", 0)), raw if raw is Dictionary else {})
-
-
-func consume_first_hunt_damage_bonus() -> bool:
-	if chapter_one_story_number(hunt_stage) != 1 or chapter_one_story_completions().get(HUNT_CHAPTER_ONE.STAGE_KEYS[0], false):
-		return false
-	if model.state.get(HUNT_CHAPTER_ONE.FIRST_BATTLE_STARTED_KEY, false):
-		return false
-	var next := model.state.duplicate(true)
-	next[HUNT_CHAPTER_ONE.FIRST_BATTLE_STARTED_KEY] = true
-	if not model.commit(next):
-		toast("첫 사냥 기록을 저장하지 못했습니다.")
-		return false
-	return true
 
 
 func hunt_stage_is_unlocked(stage_id: int) -> bool:
@@ -2840,6 +2828,7 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 	var story := chapter_one_story_number(hunt_stage)
 	var next := model.state.duplicate(true)
 	var progress := false
+	var best_improved := false
 	var meat_awarded := 0
 	if story > 0:
 		var next_story := HUNT_CHAPTER_ONE.after_first_win(story, chapter_one_story_completions())
@@ -2851,13 +2840,19 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 			progress = true
 		# S40420: same ordinary payout on first and repeat clears. Extra first-clear bonus remains TBD.
 		if battle != null and stars >= 1 and stars <= 3:
+			var stage_key: String = HUNT_CHAPTER_ONE.STAGE_KEYS[story - 1]
+			var best: Dictionary = next.get(HUNT_CHAPTER_ONE.BEST_STARS_KEY, {})
+			if stars > int(best.get(stage_key, 0)):
+				best[stage_key] = stars
+				next[HUNT_CHAPTER_ONE.BEST_STARS_KEY] = best
+				best_improved = true
 			var base := int(HUNT_CHAPTER_ONE.encounter(story).get("base_meat",0))
 			var multipliers := [1.0,1.5,2.0]
 			meat_awarded = model.credit_hunt_meat(next, roundi(base * multipliers[stars-1]))
 	elif hunt_stage == int(model.state.get("hunt_cleared", 0)):
 		next.hunt_cleared = hunt_stage + 1
 		progress = true
-	if (progress or meat_awarded > 0) and not model.commit(next):
+	if (progress or best_improved or meat_awarded > 0) and not model.commit(next):
 		toast("사냥 결과를 저장하지 못했습니다.")
 		return {}
 	if battle != null:

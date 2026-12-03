@@ -15,6 +15,7 @@ const MUSEUM := "https://www.museum.go.kr/MUSEUM/contents/M0502000000.do?relicId
 const RECORD_TITLE := "해 지기 전에"
 const CHAPTER_ONE_RECORD_ID := "record_ch1_before_sunset"
 const FEATURED_RELIC_ID := "hand_axe"
+const PREFS := "codex"
 const CHAPTER_ONE_RELICS := [
 	["relic-handaxe.png", "주먹도끼", "자르고 찍는 데 쓰던 도구", "뗀석기의 대표 도구", "돌 양쪽을 떼어 내어 날을 만들었어요.\n손에 쥐고 자르거나 찍을 때 쓸 수 있었어요."],
 	["relic-chopper.png", "찍개", "날을 만들어 찍는 데 쓰던 도구", "찍는 데 쓰던 돌도구", "돌 가장자리를 떼어서 날을 만들었어요.\n단단한 재료를 찍거나 자르는 데 쓰였어요."],
@@ -23,8 +24,7 @@ const CHAPTER_ONE_RELICS := [
 const CHAPTER_NAMES := ["첫 터전과 사냥", "돌도구와 이동 생활", "토기와 정착", "농경 마을과 청동기"]
 const CHAPTER_RELICS := {0: CHAPTER_ONE_RELICS}
 const BOOK_BOUNDS := STUDY.BOOK
-const RECORD_TAB := Rect2(1454, 430, 75, 41)
-const RELIC_TAB := Rect2(1454, 480, 75, 41)
+const STUDY_CLOSE_RECT := Rect2(1426,834,181,55)
 const NO_POINTER := -2
 const MONO := """
 shader_type canvas_item;
@@ -69,9 +69,10 @@ void fragment() {
 
 var app: Node
 var canvas: Control
-var records := true
 var selected := -1
 var chapter := 0
+var book_chapters := [0, 0]
+var bogam_selected := -1
 var pointer := NO_POINTER
 var pointer_start := Vector2.ZERO
 var pointer_motion := Vector2.ZERO
@@ -92,6 +93,7 @@ var text_gradient_shader := Shader.new()
 
 var study: STUDY
 var study_shade: ColorRect
+var study_controls: Control
 var current_book := -1
 var animating := false
 enum PageStyle { TURN, FADE }
@@ -175,19 +177,20 @@ func _cropped(parent: Control, tex: Texture2D, region: Rect2, rect: Rect2) -> Te
 	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return item
 
-func _open_study_book(index: int) -> void:
-	if animating or current_book >= 0: return
+func _open_study_book(index: int, from_cover := Rect2()) -> void:
+	if animating or is_instance_valid(player) or index == current_book: return
+	_cancel_book_pointer()
 	animating = true
 	current_book = index
 	study.set_book_open(index)
-	records = index == 0
-	chapter = 0
-	selected = -1
+	chapter = book_chapters[index] if index < book_chapters.size() else 0
+	selected = bogam_selected if index == 1 else -1
 	_render()
 	if app.reduced_ui_motion():
-		study_shade.color.a = .27
+		study_shade.color.a = .50
 	else:
-		await study.open_motion(self,canvas,index,study_shade)
+		await study.open_motion(self,canvas,index,study_shade,from_cover)
+	move_child(study_controls, -1)
 	_fit()
 	animating = false
 
@@ -205,14 +208,16 @@ func _page_buffer(sheet: Control, stage: Control) -> SubViewport:
 	sheet.scale = Vector2.ONE
 	return buffer
 
-func _show_entry(next_records: bool, next_selected: int, backwards := false, next_chapter := -1) -> void:
+func _show_entry(next_selected: int, backwards := false, next_chapter := -1) -> void:
 	if next_chapter < 0: next_chapter = chapter
 	if animating or is_instance_valid(player) or not _chapter_available(next_chapter): return
-	if records == next_records and selected == next_selected and chapter == next_chapter: return
+	if selected == next_selected and chapter == next_chapter: return
 	chapter = next_chapter
 	var detail_change := selected >= 0 or next_selected >= 0
-	records = next_records
 	selected = next_selected
+	book_chapters[current_book] = chapter
+	if current_book == 1: bogam_selected = selected
+	_save_book_position()
 	if app.reduced_ui_motion():
 		_render()
 		return
@@ -261,6 +266,11 @@ func _ready() -> void:
 	surface_shader.code = SURFACE_SHADER
 	mono_shader.code = MONO
 	text_gradient_shader.code = TEXT_GRADIENT
+	for index in book_chapters.size():
+		var saved_chapter := int(app.settings.get_value(PREFS, "chapter_%d" % index, 0))
+		if _chapter_available(saved_chapter): book_chapters[index] = saved_chapter
+	var relics: Array = CHAPTER_RELICS[book_chapters[1]]
+	bogam_selected = clampi(int(app.settings.get_value(PREFS,"relic_page",-1)), -1, relics.size()-1)
 
 	var weight := TextServerManager.get_primary_interface().name_to_tag("wght")
 	regular.base_font = FigmaArt.NOTO
@@ -272,8 +282,16 @@ func _ready() -> void:
 	study = STUDY.new()
 	study.name = "HaedongStudy"
 	add_child(study)
-	study.build(self,_open_study_book,app.show_screen.bind("play"))
+	study.build(self,_open_study_book)
 	study_shade = _line(self,Rect2(Vector2.ZERO,DESIGN),Color(0.0,0.0,0.0,0.0))
+	study_controls = Control.new()
+	study_controls.size = DESIGN
+	study_controls.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(study_controls)
+	var back := _hit(study_controls,"HaedongStudyBack","뒤로",Rect2(44,42,74,67),back_from_page)
+	study.art(back,STUDY.BACK_ARROW,Rect2(18,14,40,38))
+	var close := QuestRewards.gold_button(app,study_controls,"HaedongStudyClose",STUDY_CLOSE_RECT,_leave_study)
+	QuestRewards.caption(app,close,"닫기",Rect2(Vector2.ZERO,STUDY_CLOSE_RECT.size),24,QuestRewards.INK)
 	resized.connect(_fit)
 	_fit()
 
@@ -281,7 +299,7 @@ func _fit() -> void:
 	var area := ViewportLayout.content_rect(size)
 	var fit := maxf(.01,minf(area.size.x / DESIGN.x,area.size.y / DESIGN.y))
 	var origin := area.position + (area.size - DESIGN * fit) * .5
-	for layer: Control in [study,study_shade,canvas,get_node_or_null("HaedongBookOpening")]:
+	for layer: Control in [study,study_shade,canvas,study_controls,get_node_or_null("HaedongBookOpening")]:
 		if is_instance_valid(layer) and layer.get_parent() == self:
 			layer.scale = Vector2.ONE * fit
 			layer.position = origin
@@ -294,18 +312,24 @@ func _render() -> void:
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.size = DESIGN
 	add_child(canvas)
+	move_child(study_controls, -1)
 	_fit()
-	study.art(canvas,STUDY.PAPER,BOOK_BOUNDS)
-	if selected >= 0:
+	var bounds := STUDY.book_bounds(current_book)
+	study.art(canvas,STUDY.PAPER,bounds)
+	_neighbor_books(bounds)
+	if current_book >= 2:
+		_book_close(Rect2(bounds.end.x-112,bounds.position.y+26,60,60))
+		_paper(STUDY.NAMES[current_book],Rect2(bounds.position+Vector2(92,27),Vector2(480,58)),42)
+		_paper("준비 중",Rect2(bounds.position,bounds.size),63,Color("713b14"),CENTER)
+	elif selected >= 0:
 		_header(CHAPTER_RELICS[chapter][selected][1],"")
 		_detail()
 	else:
 		_header("%d장 · %s" % [chapter + 1, CHAPTER_NAMES[chapter]], "선사 시대 · 구석기 · 연천 전곡리" if chapter == 0 else "선사 시대")
 		_chapter_menu()
-		if records and chapter == 0: _records()
-		elif records: _paper("등록된 장 기록이 없어요.", Rect2(900,235,492,60), 24, SUB, CENTER)
+		if current_book == 0 and chapter == 0: _records()
+		elif current_book == 0: _paper("등록된 장 기록이 없어요.", Rect2(900,235,492,60), 24, SUB, CENTER)
 		else: _relics()
-	_book_tabs()
 
 const PAPER := Color("332219")
 const SUB := Color("684b39")
@@ -324,6 +348,35 @@ func _close_book() -> void:
 	study_shade.color.a = 0.0
 	study.set_book_open(-1)
 
+func _leave_study() -> void:
+	if not animating:
+		app.show_screen("play")
+
+func _book_close(rect: Rect2) -> void:
+	var close := _hit(canvas,"RelicCodexClose","책 닫기",rect,_close_book)
+	_glyph(close,"icon-close.svg",Rect2(18,18,24,24))
+
+func _neighbor_books(bounds: Rect2) -> void:
+	for direction in [-1, 1]:
+		var index: int = current_book + direction
+		if index < 0 or index >= STUDY.NAMES.size(): continue
+		var gap := 10.0
+		var outer_space := bounds.position.x if direction < 0 else DESIGN.x - bounds.end.x
+		var width := minf(162.0, outer_space - 50.0)
+		var x := bounds.position.x - width - gap if direction < 0 else bounds.end.x + gap
+		var cover := Rect2(x,bounds.get_center().y - width*.43,width,width)
+		var hit := cover.grow(7.0)
+		if direction < 0: hit.position.x -= 33.0
+		hit.size.x += 33.0
+		var side := "Previous" if direction < 0 else "Next"
+		var button := _hit(canvas,"HaedongBook" + side,STUDY.NAMES[index] + " 열기",hit,_open_study_book.bind(index,cover))
+		var art := study.art(button,study.cover_texture(index),Rect2(cover.position-hit.position,cover.size))
+		art.pivot_offset = art.size * .5
+		art.rotation = direction * -.11
+		var arrow_x := 3.0 if direction < 0 else hit.size.x - 29.0
+		var arrow := _image(button,"icon-chevron-gold.svg",Rect2(arrow_x,(hit.size.y-26.0)*.5,26,26))
+		arrow.flip_h = direction < 0
+
 func _glyph(parent: Control, file: String, rect: Rect2, tint := Color.WHITE) -> void:
 	_image(parent, file, rect).modulate = tint
 
@@ -339,8 +392,7 @@ func _header(title: String, subtitle: String) -> void:
 	if selected >= 0:
 		var back := _hit(canvas,"RelicCodexBack","뒤로",Rect2(231,111,60,60),back_from_page)
 		_glyph(back,"icon-back.svg",Rect2(20,20,20,20))
-	var close := _hit(canvas,"RelicCodexClose","닫기",Rect2(1347,111,60,60),_close_book)
-	_glyph(close,"icon-close.svg",Rect2(20,20,20,20))
+	_book_close(Rect2(1347,111,60,60))
 	_paper("유물 목록" if selected >= 0 else "장 목록",Rect2(251,114,495,54),40,PAPER,CENTER)
 	_paper(title,Rect2(900,113,443 if selected >= 0 else 492,55),40,PAPER,CENTER)
 	if not subtitle.is_empty():
@@ -378,7 +430,7 @@ func _chapter_available(index: int) -> bool:
 
 func _change_chapter(index: int) -> void:
 	if _chapter_available(index):
-		_show_entry(records, -1, index < chapter, index)
+		_show_entry(-1, index < chapter, index)
 
 
 func _input(event: InputEvent) -> void:
@@ -425,37 +477,28 @@ func _book_pointer(id: int, screen_at: Vector2, pressed: bool) -> void:
 	pointer = NO_POINTER
 	_track_motion(screen_at)
 	var offset := at - pointer_start
-	if BOOK_BOUNDS.has_point(pointer_start):
+	if STUDY.book_bounds(current_book).has_point(pointer_start):
 		if pointer_motion.length() < 36.0: return
 		_cancel_book_pointer()
 		get_viewport().set_input_as_handled()
 		if absf(offset.x) >= 66.0 and absf(offset.x) > absf(offset.y) * 1.35:
 			_swipe_book(1 if offset.x < 0 else -1)
-	elif not RECORD_TAB.has_point(pointer_start) and not RELIC_TAB.has_point(pointer_start):
-		get_viewport().set_input_as_handled()
-		if pointer_motion.length() < 36.0 and not BOOK_BOUNDS.has_point(at) and not RECORD_TAB.has_point(at) and not RELIC_TAB.has_point(at):
-			_close_book()
-
-
 func _swipe_book(direction: int) -> void:
 	if selected >= 0:
 		_select_relic(selected + direction, direction < 0)
-	else:
-		_show_records(direction < 0)
+	elif current_book < 2:
+		_change_chapter(chapter + direction)
 
+func _open_related_relics() -> void:
+	bogam_selected = -1
+	app.settings.set_value(PREFS,"relic_page",bogam_selected)
+	app.settings.save(app.prefs_path)
+	_open_study_book(1)
 
-func _book_tabs() -> void:
-	_tab("RelicRecordsTab","장 기록",RECORD_TAB,true)
-	_tab("RelicListTab","유물",RELIC_TAB,false)
-
-func _tab(id: String, title: String, at: Rect2, show_records: bool) -> void:
-	var active := (records and selected < 0) == show_records
-	var button := _hit(canvas,id,title,at,_show_records.bind(show_records))
-	var asset := "tab-%s-%s.png" % ["record" if show_records else "relic","active" if active else "idle"]
-	_image(button,asset,Rect2(Vector2.ZERO,at.size),TextureRect.STRETCH_SCALE)
-
-func _show_records(value: bool) -> void:
-	_show_entry(value,-1,value)
+func _save_book_position() -> void:
+	app.settings.set_value(PREFS, "chapter_%d" % current_book, chapter)
+	if current_book == 1: app.settings.set_value(PREFS, "relic_page", bogam_selected)
+	app.settings.save(app.prefs_path)
 
 static func _relic_found(state: Dictionary, chapter_index: int, index: int) -> bool:
 	return chapter_index == 0 and index == 0 and bool(state.get(HuntChapterOneCatalog.INTRO_HAND_AXE_KEY, false))
@@ -520,7 +563,7 @@ func _mark_read(id: String) -> void:
 func _select_relic(index: int, backwards := false) -> void:
 	if animating or index not in range(CHAPTER_RELICS[chapter].size()): return
 	if chapter == 0 and index == 0 and _relic_found(app.model.state, chapter, index): _mark_read(FEATURED_RELIC_ID)
-	_show_entry(false,index,backwards)
+	_show_entry(index,backwards)
 
 func _detail() -> void:
 	var row: Array = CHAPTER_RELICS[chapter][selected]
@@ -563,6 +606,25 @@ func _detail() -> void:
 		var link := _hit(canvas,"RelicMuseumLink","박물관 소장품 보기",Rect2(900,689,492,54),_open_museum)
 		_paper("박물관 소장품 보기",Rect2(1,9,435,35),23,Color("29394d"),HORIZONTAL_ALIGNMENT_LEFT,link)
 		_glyph(link,"icon-chevron-right.svg",Rect2(473,16,20,20))
+	_relic_pager(CHAPTER_RELICS[chapter].size())
+
+func _relic_pager(count: int) -> void:
+	_paper("%d/%d" % [selected + 1, count],Rect2(1100,770,100,57),36,PAPER,CENTER)
+	for direction in [-1, 1]:
+		var page: int = selected + direction
+		var enabled := page >= 0 and page < count
+		var rect := Rect2(1037 if direction < 0 else 1209,768,56,61)
+		var button := _hit(canvas,"RelicPagePrevious" if direction < 0 else "RelicPageNext",
+			"이전 유물" if direction < 0 else "다음 유물",rect,_select_relic.bind(page,direction < 0))
+		button.disabled = not enabled
+		var arrow := _image(button,"icon-chevron-right.svg",Rect2(13,15,30,30))
+		arrow.flip_h = direction < 0
+		if not enabled: arrow.modulate.a = .38
+	if not app.settings.get_value(PREFS,"page_swipe_hint_seen",false):
+		var hint := _paper("좌우로 밀어 페이지 넘기기",Rect2(BOOK_BOUNDS.end.x-352,STUDY_CLOSE_RECT.end.y+4,352,30),21,IVORY,RIGHT)
+		hint.modulate.a = .50
+		app.settings.set_value(PREFS,"page_swipe_hint_seen",true)
+		app.settings.save(app.prefs_path)
 
 func _open_museum() -> void:
 	if animating or app.modal: return
@@ -601,7 +663,7 @@ func _records() -> void:
 	_paper("한결 일행은 강을 따라 첫 터전을 찾아갑니다.",Rect2(900,523,492,45),23)
 	_paper("역사 기록 · 연천 전곡리",Rect2(900,565,492,38),22,Color("8c392d"))
 	_rule(900,610,492)
-	var related := _hit(canvas,"RelicRelated","관련 유물",Rect2(1200,615,192,48),_show_records.bind(false))
+	var related := _hit(canvas,"RelicRelated","관련 유물",Rect2(1200,615,192,48),_open_related_relics)
 	_paper("관련 유물  ›",Rect2(0,0,192,48),21,Color("29394d"),RIGHT,related)
 
 func _play_record() -> void:
@@ -662,6 +724,7 @@ func _cinema_backdrop(parent: Control) -> TextureRect:
 	return cinematic
 
 func _enter_player(stream: VideoStream) -> void:
+	study_controls.hide()
 	app.clear_children(canvas)
 	_cinema_backdrop(canvas)
 	var close := _hit(canvas,"RelicReplayClose","재생 닫기",Rect2(1395,53,64,64),_request_record_skip)
@@ -755,6 +818,7 @@ func _close_record() -> void:
 	player.stop()
 	chapter_record = null
 	player = null
+	study_controls.show()
 	_render()
 	if travel:
 		await _focus_record(false)
@@ -763,11 +827,11 @@ func _close_record() -> void:
 func back_from_page() -> void:
 	if animating: return
 	if current_book < 0:
-		app.show_screen("play")
+		_leave_study()
 	elif is_instance_valid(player):
 		_request_record_skip()
 	elif selected >= 0:
-		_show_entry(false,-1,true)
+		_show_entry(-1,true)
 	else:
 		_close_book()
 
