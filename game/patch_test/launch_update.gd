@@ -30,6 +30,9 @@ var runner: TextureRect
 var title_art: TextureRect
 var speaker: TextureRect
 var status: Label
+var transfer: Label
+var download_bar: ProgressBar
+var download_text: Label
 var instruction: Label
 var percent: Label
 var primary: Button
@@ -84,6 +87,11 @@ func _ready() -> void:
 	make_label("InstalledVersion", Rect2(32, 649, 240, 26), 16)
 	make_label("InstalledBuildDate", Rect2(32, 674, 240, 22), 13)
 	status = make_label("UpdateStatus", Rect2(305, 658, 560, 32), 19)
+	transfer = make_label("UpdateTransfer", Rect2(LANE.get_center().x - 120, 658, 240, 32), 19)
+	transfer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	transfer.hide()
+	download_bar = get_parent().get("progress_bar")
+	download_text = get_parent().get("progress_text")
 	instruction = make_label("RestartInstruction", Rect2(302, 544, 677, 35), 16)
 	instruction.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	instruction.hide()
@@ -138,8 +146,10 @@ func present(message: String, detail: String, primary_text: String, secondary_te
 	primary.text = primary_text
 	primary.visible = not primary_text.is_empty()
 	primary.disabled = not can_act
-	secondary.text = secondary_text
-	secondary.visible = not secondary_text.is_empty()
+	# The installed updater can still request this action after loading a newer view.
+	secondary.text = "" if secondary_text == "다운로드 취소" else secondary_text
+	secondary.visible = not secondary.text.is_empty()
+	transfer.visible = not transfer.text.is_empty() and (download_bar.visible or (complete and primary_text in ["게임 재실행", "설치하기"]))
 	notes.visible = has_notes
 	instruction.visible = primary_text == "게임 재실행"
 	instruction.text = "앱이 닫히면 아이콘을 눌러 다시 열어 주세요." if OS.has_feature("android") else "재실행하면 새 버전이 적용됩니다."
@@ -155,6 +165,10 @@ func set_progress(value: float) -> void:
 	var foot_x := lerpf(START_X, END_X, progress)
 	fill.size.x = LANE.size.x if complete else foot_x - LANE.position.x if progress > 0.0 else 0.0
 	percent.text = "%d%%" % floori(progress * 100.0 + 0.001)
+	# Reuse the byte counts supplied by both the embedded and current updaters.
+	var progress_parts := download_text.text.split("·", false, 1)
+	if progress_parts.size() == 2:
+		transfer.text = progress_parts[1].strip_edges().replace(".0 ", " ").replace(" / ", "/")
 	place_at_feet(runner, HAN_CELEBRATE if complete else HAN_IDLE, Vector2(955 if complete else foot_x, 610))
 
 
@@ -169,6 +183,8 @@ func reset_animation() -> void:
 		last_advance = -1.0
 		complete = false
 		set_progress(0.0)
+		transfer.text = ""
+		transfer.hide()
 
 
 func _process(delta: float) -> void:
