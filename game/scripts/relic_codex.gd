@@ -588,7 +588,7 @@ func _records() -> void:
 	var thumbnail := _image(play,"chapter-01-intro-poster-crop.png",Rect2(5,5,484,270),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	if not found: _grayscale(thumbnail, .30)
 	_surface(play,Rect2(5,195,484,80),"201a1700","110d0bdb")
-	if found: _glyph(play,"icon-play.svg",Rect2(220,207,54,54))
+	if found: _glyph(play,"icon-play.svg",Rect2(220,113,54,54))
 	if _chapter_one_cleared(state):
 		_stamp(play,"CLEAR",Rect2(328,13,160,57),42,20.02,true)
 	elif not found:
