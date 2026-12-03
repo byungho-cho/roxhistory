@@ -6,7 +6,7 @@ const SkillWave := preload("skill_crescent.gd")
 const SkillTrail := preload("skill_trail.gd")
 const BasicPose := preload("res://scripts/han_res066/basic_pose.gd")
 const SingleCut := preload("single_cut.gd")
-const BASIC_RELEASE := .135
+const BASIC_RELEASE := .17
 const BASIC_FLIGHT_SECONDS := .30
 const BASIC_IMPACT := BASIC_RELEASE + BASIC_FLIGHT_SECONDS
 const SKILL_RELEASE := 14.0 / 30.0
@@ -23,7 +23,6 @@ var launched := false
 var basic_burst_at := -1.0
 var skill_burst_at := -1.0
 var scale_factor := 1.0
-var recent_tips := PackedVector2Array()
 var planted_pose: Dictionary[int, Transform3D] = {}
 var planted_hips := Transform3D.IDENTITY
 
@@ -34,6 +33,7 @@ func configure(project: Callable, frame_zoom: float, wave_z: int, trail_z: int, 
 	basic.scale = Vector2.ONE * scale_factor
 	basic.z_index = wave_z
 	add_child(basic)
+	basic.add_child(preload("res://scripts/han_res070/basic/spirit_face.gd").new())
 	skill = SkillWave.new()
 	skill.scale = Vector2.ONE * scale_factor
 	skill.z_index = wave_z
@@ -49,10 +49,12 @@ func configure(project: Callable, frame_zoom: float, wave_z: int, trail_z: int, 
 
 func begin_basic(model: Han, ready_time: float) -> void:
 	finish_pose()
+	basic_burst_at = -1.0
+	basic.impact = -1.0
+	basic.queue_redraw()
 	action = "basic"
 	if basic_pose != null:
 		basic_pose.fist_pose.clear()
-	recent_tips.clear()
 	model.show_battle_ready(ready_time)
 	var rig := model.rig
 	planted_hips = model.bone_world(rig.find_bone("Hips"))
@@ -76,19 +78,12 @@ func sample_basic(model: Han, age: float, target: Vector2, camera: Camera3D = nu
 	var tip: Vector2 = projection.call(model.approved_weapon.to_global(Han.APPROVED_BLADE_TIP))
 	tip /= scale_factor
 	target /= scale_factor
-	# Use the same three-tick tip sweep as the approved take.
-	if not launched:
-		recent_tips.append(tip)
-		if recent_tips.size() > 3: recent_tips.remove_at(0)
 	if age < BASIC_RELEASE: return
 	var phase := clampf((age - BASIC_RELEASE) / BASIC_FLIGHT_SECONDS, 0.0, 1.0) if launched else 0.0
 	if not launched:
 		launched = true
 		basic.born = tip
 		basic.normal = tip.direction_to(target)
-		var sweep := recent_tips[-1] - recent_tips[0]
-		var offset := wrapf(sweep.angle() - (basic.normal.angle() - .18 + PI * .5), -PI * .5, PI * .5)
-		basic.tilt = clampf(offset, -deg_to_rad(11.0), deg_to_rad(11.0)) if sweep.length() > 1.0 else 0.0
 		basic.impact = -1.0
 		basic_burst_at = -1.0
 	basic.travel = phase

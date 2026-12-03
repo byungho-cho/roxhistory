@@ -2266,6 +2266,7 @@ var manual_front_fx := FrontFx.new()
 var manual_art_ready := false
 const HanBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
 const HanCrescents := preload("res://scripts/han_res061/crescents.gd")
+const HanRes070 := preload("res://scripts/han_res070/cast.gd")
 const HanContactPose := preload("res://scripts/han_res066/contact_pose.gd")
 const HanBasicPose := preload("res://scripts/han_res066/basic_pose.gd")
 const HanHitStrokes := preload("res://scripts/han_res066/impact.gd")
@@ -2281,6 +2282,7 @@ const ApprovedHanCinema := preload("res://scripts/han_3sp_approved/cinematic.gd"
 var solo_han_cinema: ApprovedHanCinema
 var first_hunt_blade: HanBladeAfterglow
 var first_hunt_crescents: HanCrescents
+var first_hunt_res070: HanRes070
 var first_hunt_skill_frames: Array[Texture2D] = []
 var first_hunt_chain_frames: Array[Texture2D] = []
 var first_hunt_chain_ground: HanGround
@@ -2453,7 +2455,7 @@ func _update_native_hunt_art(elapsed:float,previous_pose_clock:float) -> void:
 			PreyFx.sample_wake(prey_wake,prey_fx_tip,deer.position,manual_combat_clock)
 	previous_prey_floor = deer.position
 	PreyFx.prune_wake(prey_wake,manual_combat_clock)
-	if pose == ManualHunt.HAN_SPEAR_3 and pose_clock < _manual_duration(pose):
+	if first_hunt_crescents == null and pose == ManualHunt.HAN_SPEAR_3 and pose_clock < _manual_duration(pose):
 		var tip := _weapon_metric(0)
 		if tip.is_finite():
 			var at := _stone_render_point(tip)
@@ -2502,7 +2504,7 @@ func _draw_normal_hunt_art(front:bool) -> void:
 		var tip := _weapon_metric(1)
 		if tip.is_finite():
 			manual_front_fx.draw_uram_skill_windup(dest,prey_art.soft,_stone_render_point(tip),pose_clock/.3,1.0)
-	if front and pose == ManualHunt.HAN_SPEAR_3 and pose_clock < _manual_duration(pose):
+	if front and first_hunt_crescents == null and pose == ManualHunt.HAN_SPEAR_3 and pose_clock < _manual_duration(pose):
 		var foot := hunters[0].position
 		var phase := pose_clock / _manual_duration(pose)
 		if first_hunt_chain_aura != null:
@@ -2668,6 +2670,9 @@ func _draw_uram_prey_stun(layer:Node2D) -> void:
 
 
 func _manual_duration(id: String) -> float:
+	if first_hunt_crescents != null:
+		if id == ManualHunt.HAN_SPEAR_2: return HanRes070.SKILL_END
+		if id == ManualHunt.HAN_SPEAR_3: return HanRes070.ULTIMATE_END
 	if id == ManualHunt.HAN_SPEAR_3: return .96
 	return .68
 
@@ -2791,7 +2796,7 @@ func _forest_duel_attack_travel() -> float:
 	var travel := 0.0
 	if pose == "auto_thrust" and first_hunt_crescents == null:
 		travel = FOREST_DUEL_BASIC_ADVANCE * smoothstep(.07,.32,phase) * (1.0 - smoothstep(.58,1.0,phase))
-	elif pose == ManualHunt.HAN_SPEAR_3:
+	elif pose == ManualHunt.HAN_SPEAR_3 and first_hunt_crescents == null:
 		phase = pose_clock / _manual_duration(pose)
 		travel = FOREST_DUEL_CHAIN_ADVANCE * smoothstep(.29,.47,phase) * (1.0 - smoothstep(.625,.84,phase))
 	return _forest_duel_gap() * travel
@@ -2832,7 +2837,8 @@ func _tick_first_hunt_deer(elapsed:float) -> void:
 				hunt_audio.wildlife.contact(3, "forest", "attack")
 			hunt_audio.cue("campaign_han_death" if rules.party_hp[0]<=0 else "campaign_han_hit",4 if rules.party_hp[0]<=0 else 2)
 	var han_casting := _uses_forest_duel_spacing() and (
-		(is_finite(first_hunt_combo_at) and _first_hunt_combo_clock() < HanModel.DUEL_COMBO_RECOVERY.length)
+		(is_instance_valid(first_hunt_res070) and first_hunt_res070.active)
+		or (is_finite(first_hunt_combo_at) and _first_hunt_combo_clock() < HanModel.DUEL_COMBO_RECOVERY.length)
 		or (pose == ManualHunt.HAN_SPEAR_3 and pose_clock < _manual_duration(pose)))
 	if not han_casting and manual_combat_clock+0.000001>=first_hunt_deer_ready and first_hunt_deer_age>=RULES.POSE_SECONDS and rules.prey_stun_remaining<=0. and rules.outcome.is_empty():
 		first_hunt_deer_ready=manual_combat_clock+ManualHunt.recurring_attack_period(float(adult_markers.get("basic",0.)))
@@ -2989,13 +2995,13 @@ func _aim_first_hunt_slash() -> void:
 func _forest_duel_contact(previous_clock: float, elapsed: float) -> void:
 	var basic := pose == "auto_thrust"
 	var skill := pose == ManualHunt.HAN_SPEAR_2
-	if basic and first_hunt_crescents != null:
-		var impact := HanCrescents.BASIC_IMPACT
+	if first_hunt_crescents != null and (basic or skill or pose == ManualHunt.HAN_SPEAR_3):
+		var impact := HanCrescents.BASIC_IMPACT if basic else HanRes070.SKILL_HIT if skill else HanRes070.ULTIMATE_HIT
 		if pose_clock < impact or previous_clock > impact or rules.deer_hp <= 0: return
-		var target := _first_hunt_crescent_target()
+		var target := _first_hunt_crescent_target() if basic else deer.position
 		if target.is_finite():
 			var fraction := clampf((impact - previous_clock) / maxf(elapsed, .000001), 0.0, 1.0)
-			_finish_forest_duel_hit(target, elapsed * fraction, true, false)
+			_finish_forest_duel_hit(target, elapsed * fraction, basic, skill)
 		else:
 			rules.pending_damage = 0
 			impact_pending = false
@@ -3058,8 +3064,12 @@ func _finish_forest_duel_hit(contact: Vector2, elapsed: float, basic: bool, skil
 	hit_point = contact
 	hit_origin = hit_point
 	basic_recoil = BASIC_RECOIL_TIME
-	if (basic or skill) and first_hunt_crescents != null and hit_damage > 0:
-		first_hunt_crescents.hit(manual_combat_clock, hit_point)
+	if first_hunt_crescents != null:
+		if basic and hit_damage > 0: first_hunt_crescents.hit(manual_combat_clock, hit_point)
+		if not basic and is_instance_valid(first_hunt_res070) and hit_damage > 0:
+			first_hunt_res070.follow_target(deer.position)
+			first_hunt_res070.hit(manual_combat_clock)
+		return
 	elif basic:
 		manual_effects.append({"kind":"forest_han_basic","age":0.0,"pos":hit_point})
 	else:
@@ -3222,15 +3232,18 @@ func play_pose(id: String) -> void:
 	_reset_manual_contact()
 	pose = id
 	if first_hunt_crescents != null:
-		if id == ManualHunt.HAN_SPEAR_2:
-			first_hunt_blade.clear_history()
-			first_hunt_crescents.begin_skill()
-		elif id == "auto_thrust":
+		if is_instance_valid(first_hunt_res070) and first_hunt_res070.active:
+			first_hunt_res070.cancel()
+			hunt_audio.cue("res070_han_cancel")
+		if id == "auto_thrust":
 			hunters[0].position = first_hunt_han_ground
 			first_hunt_crescents.begin_basic(battle_han_view, manual_combat_clock)
+			hunt_audio.cue(HanRes070.BASIC_SOUND)
 		else:
 			first_hunt_crescents.finish_pose()
-	if is_instance_valid(first_hunt_blade):
+			if id in [ManualHunt.HAN_SPEAR_2,ManualHunt.HAN_SPEAR_3]:
+				_start_first_hunt_res070(id == ManualHunt.HAN_SPEAR_3)
+	if is_instance_valid(first_hunt_blade) and first_hunt_crescents == null:
 		first_hunt_blade_action += 1
 		first_hunt_combo_at = manual_combat_clock if id == ManualHunt.HAN_SPEAR_2 else -INF
 		if id == ManualHunt.HAN_SPEAR_2 and _uses_forest_duel_spacing():
@@ -3241,7 +3254,7 @@ func play_pose(id: String) -> void:
 			var dome := HanGround.new()
 			if dome.prepare():
 				first_hunt_chain_ground = dome
-	if id == ManualHunt.HAN_SPEAR_3 and _uses_forest_duel_spacing() and is_instance_valid(battle_han_view):
+	if first_hunt_crescents == null and id == ManualHunt.HAN_SPEAR_3 and _uses_forest_duel_spacing() and is_instance_valid(battle_han_view):
 		if solo_han_cinema == null:
 			solo_han_cinema = ApprovedHanCinema.new()
 			solo_han_cinema.install(battlefield, battle_vfx_under, 6)
@@ -3263,7 +3276,25 @@ func play_pose(id: String) -> void:
 	if id=="thrust":
 		rules.action_lock = maxf(rules.action_lock,JumpMotion.JUMP_SECONDS)
 	match id:
-		"auto_thrust":hunt_audio.cue("S15",2)
+		"auto_thrust":
+			if first_hunt_crescents == null: hunt_audio.cue("S15",2)
+
+func _start_first_hunt_res070(ultimate: bool) -> void:
+	first_hunt_blade.clear_history()
+	first_hunt_res070 = HanRes070.new()
+	battle_vfx_under.add_child(first_hunt_res070)
+	first_hunt_res070.begin(ultimate,manual_combat_clock,manual_combat_clock,battle_han_view,hunters[0].camera,_project_first_hunt_han,deer.position,100)
+	hunt_audio.cue(HanRes070.ULTIMATE_SOUND if ultimate else HanRes070.SKILL_SOUND)
+
+func _sample_first_hunt_res070(clock: float) -> void:
+	if not is_instance_valid(first_hunt_res070) or not first_hunt_res070.active: return
+	if rules.party_hp[0] <= 0:
+		first_hunt_res070.cancel()
+		hunt_audio.cue("res070_han_cancel")
+		return
+	first_hunt_res070.follow_target(deer.position)
+	first_hunt_res070.sample(clock)
+	hunters[0].viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _start_chapter_story_preview() -> void:
 	# The legacy squad shares this script's layout constants. Late load avoids
@@ -3539,8 +3570,10 @@ func _story_bottom_controls_locked() -> bool:
 
 func _cinematic_owns_camera() -> bool:
 	return (solo_han_cinema != null and solo_han_cinema.active()) or (
+		is_instance_valid(first_hunt_res070) and first_hunt_res070.active and first_hunt_res070.ultimate) or (
 		is_instance_valid(chapter_story_battle) and (
-			chapter_story_battle.han_cinema_active() or chapter_story_battle.story_controls_locked()))
+			chapter_story_battle.han_cinema_active() or chapter_story_battle.han_res070_ultimate_active()
+			or chapter_story_battle.story_controls_locked()))
 
 
 func _tick_hunt_frame(delta: float) -> void:
@@ -3572,6 +3605,7 @@ func _tick_hunt_frame(delta: float) -> void:
 		ground.self_modulate = solo_han_cinema.foreground_tint() if solo_han_cinema.active() else Color.WHITE
 		return
 	_advance_hunt_frame(delta)
+	_sample_first_hunt_res070(manual_combat_clock)
 	if first_hunt_crescents != null:
 		var basic_finished := first_hunt_crescents.action == "basic" and pose_clock >= RULES.POSE_SECONDS
 		var skill_finished := first_hunt_crescents.action == "skill" and _first_hunt_combo_clock() >= HanModel.DUEL_COMBO_RECOVERY.length
@@ -3627,7 +3661,7 @@ func _advance_hunt_frame(delta: float) -> void:
 		var active_visual := delta/maxf(Engine.time_scale,.0001)
 		manual_input_clock += active_visual
 		camera_accent_age += active_visual
-		if pose == ManualHunt.HAN_SPEAR_3 and previous_pose_clock < .40 and pose_clock >= .40:
+		if first_hunt_crescents == null and pose == ManualHunt.HAN_SPEAR_3 and previous_pose_clock < .40 and pose_clock >= .40:
 			_start_camera_accent("han_chain",hunters[0].position.lerp(deer.position,.52))
 		manual_combat_clock += elapsed
 		if _uses_independent_first_hunt() and not _first_hunt_has_melee_range():
@@ -4737,6 +4771,7 @@ func _tick_first_hunt_drop(delta: float) -> void:
 	han.pivot.position=first_hunt_victory_pivot.lerp(han.pivot.position,progress)
 	if battle_han_view != null:
 		battle_han_view.show_battle_ready(first_hunt_end_age)
+	_sample_first_hunt_res070(manual_combat_clock + first_hunt_end_age)
 	# Keep facing the last opponent while the battle pose settles.
 	han.pivot.rotation.y=first_hunt_victory_yaw
 	han.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE

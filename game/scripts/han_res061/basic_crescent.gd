@@ -5,9 +5,7 @@ var pos:=Vector2.ZERO
 var travel:=-1.0
 var impact:=-1.0
 var soft:GradientTexture2D
-var wave:ImageTexture
 var normal:=Vector2.RIGHT
-var tilt:=0.0
 
 func _init():
 	var g=Gradient.new()
@@ -20,36 +18,8 @@ func _init():
 	soft.fill_to=Vector2(1.,.5)
 	soft.width=64
 	soft.height=64
-	var img=Image.create_empty(144,174,false,Image.FORMAT_RGBA8)
-	for y in 174:
-		var v=(y-86.5)/74.
-		for x in 144:
-			var u=(x-76.)/48.
-			var profile=.57-1.03*v*v+.12*v
-			var d=u-profile
-			var taper=pow(maxf(0.,1.-v*v),.68)
-			var width=.024+.112*taper
-			var core=exp(-pow(d/width,2.))*taper
-			var glow=exp(-absf(d)/(.08+.16*taper))*taper
-			var silk=exp(-pow((d+.43*taper+.03*sin(v*8.))/(.032+.034*taper),2.))*taper
-			var alpha=clampf(core*.97+glow*.88+silk*.58,0.,1.)
-			var color=Color("#246dc9").lerp(Color("#43d9ff"),clampf(glow*.96+silk*.5,0.,1.)).lerp(Color("#e0ffff"),core*.97)
-			img.set_pixel(x,y,Color(color,alpha))
-	img.generate_mipmaps()
-	wave=ImageTexture.create_from_image(img)
 
 func _draw():
-	if travel>=0. and impact<0.:
-		var t=travel
-		# Use the approved arriving crescent as the unit; complete the taper
-		# before the contact frame replaces the projectile with the burst.
-		var scale_fx=1.05*.82*lerpf(2.,1.,smoothstep(.04,.89,t))
-		var extent=Vector2(49.,65.)*1.15*scale_fx
-		draw_set_transform(pos,normal.angle()-.18+tilt)
-		for i in [2,1,0]:
-			var offset=Vector2(-i*(2.7+2.1*t),i*.5)
-			draw_texture_rect(wave,Rect2(offset-extent*Vector2(.63,.5),extent),false,Color(1,1,1,1. if i==0 else (.30 if i==1 else .13)))
-		draw_set_transform(Vector2.ZERO)
 	if impact<0. or impact>.40:return
 	var t=impact/.40
 	var env=1.-smoothstep(.12,1.,t)

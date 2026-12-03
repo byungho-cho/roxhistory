@@ -27,8 +27,14 @@ const CAMPAIGN_SOUND_ROOT := "res://assets/audio/campaign-combat-388/"
 const CAMPAIGN_CUES := ["han_basic","han_skill","han_chain","han_hit","han_heavy_hit","han_death","bom_basic","bom_skill","bom_chain","uram_basic","uram_skill","uram_counter","uram_parry"]
 
 const WildlifeAudio := preload("res://scripts/hunt_wildlife_audio.gd")
+const HAN_ATTACK_STREAMS := {
+	"res070_han_basic": preload("res://assets/audio/han-res070/01-Han-Basic-Frost.wav"),
+	"res070_han_skill": preload("res://assets/audio/han-res070/02-Han-Skill-Guardian.wav"),
+	"res070_han_chain": preload("res://assets/audio/han-res070/03-Han-Ultimate-Spear-Rain.wav"),
+}
 
 var wildlife := WildlifeAudio.new()
+var han_attack := AudioStreamPlayer.new()
 var streams := {}
 var pool: Array[AudioStreamPlayer] = []
 var priorities: Array[int] = []
@@ -38,6 +44,9 @@ var paused := false
 
 func _ready() -> void:
 	add_child(wildlife)
+	add_child(han_attack)
+	han_attack.bus = &"Combat"
+	han_attack.volume_db = -9.0
 	for id in ["S02", "S03", "S04", "S05", "S06"]:
 		streams[id] = preload("res://assets/audio/d0001-approved/quest-click.wav")
 	streams["S07"] = preload("res://assets/audio/d0001-approved/popup-open.mp3")
@@ -66,6 +75,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	han_attack.stop()
 	for player in pool:
 		player.stop()
 		player.stream = null
@@ -75,6 +85,8 @@ func _exit_tree() -> void:
 func update(audible: bool, held: bool) -> void:
 	enabled = audible
 	wildlife.update(audible, held)
+	if not enabled: han_attack.stop()
+	han_attack.stream_paused = held
 	if paused != held or not enabled:
 		for player in pool:
 			if not enabled or player.stream != streams["S07"]:player.stop()
@@ -82,7 +94,15 @@ func update(audible: bool, held: bool) -> void:
 
 
 func cue(id: String, priority := 1) -> void:
+	if id == "res070_han_cancel":
+		han_attack.stop()
+		return
 	if not enabled or paused:return
+	if HAN_ATTACK_STREAMS.has(id):
+		han_attack.stop()
+		han_attack.stream = HAN_ATTACK_STREAMS[id]
+		han_attack.play()
+		return
 	if not streams.has(id):
 		if not id.begins_with("campaign_"):return
 		id = id.trim_prefix("campaign_")

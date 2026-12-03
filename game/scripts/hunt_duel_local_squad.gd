@@ -19,6 +19,7 @@ const DeerPearlArt := preload("res://scripts/res067/pearl_fx.gd")
 const StoryHan := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const HanBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
 const HanCrescents := preload("res://scripts/han_res061/crescents.gd")
+const HanRes070 := preload("res://scripts/han_res070/cast.gd")
 const HanContactPose := preload("res://scripts/han_res066/contact_pose.gd")
 const HanBasicPose := preload("res://scripts/han_res066/basic_pose.gd")
 const HanHitStrokes := preload("res://scripts/han_res066/impact.gd")
@@ -195,6 +196,7 @@ var story_han_weapon_draw:Callable
 var story_han_view: StoryHan
 var story_han_blade: HanBladeAfterglow
 var story_han_crescents: HanCrescents
+var story_han_res070: HanRes070
 var story_han_hit_strokes: HanHitStrokes
 var story_han_stroke := 0
 var story_han_basic_contact := 0.0
@@ -368,10 +370,9 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 				story_han_blade.z_index = paint.z_index
 				story_han_blade.projection = func(point: Vector3) -> Vector2: return _project_actor_point(actor.preview, point)
 				add_child(story_han_blade)
-				if int(story_encounter.number) == 2:
-					story_han_crescents = HanCrescents.new()
-					add_child(story_han_crescents)
-					story_han_crescents.configure(story_han_blade.projection, neutral_actor_frame, paint.z_index, paint.z_index, true)
+				story_han_crescents = HanCrescents.new()
+				add_child(story_han_crescents)
+				story_han_crescents.configure(story_han_blade.projection, neutral_actor_frame, paint.z_index, paint.z_index, true)
 			else:
 				presentation.queue_free()
 		var visual_multiplier:=Hunt.BATTLEFIELD_MODEL_MULTIPLIER if not story_encounter.is_empty() else 1.0
@@ -855,29 +856,31 @@ func _begin(i:int,key:String,target:int)->void:
 		if key == "attack":
 			story_han_stroke += 1
 			if story_han_crescents != null:
+				if is_instance_valid(story_han_res070) and story_han_res070.active:
+					story_han_res070.cancel()
 				u.contact = HanCrescents.BASIC_IMPACT
 				u.actor.duration = Hunt.RULES.POSE_SECONDS
 				story_han_crescents.begin_basic(story_han_view, elapsed - story_han_ready_at)
+				story_contact_audio.emit(HanRes070.BASIC_SOUND,3)
 			story_han_basic_contact = u.contact
 		elif key == "skill":
 			story_han_stroke += 1
-			# Use the authored beat for damage and visuals. Preserve the existing
-			# next auto-attack time via the original duration stored in dur.
-			u.contact = StoryHan.DUEL_COMBO_IMPACT
-			u.actor.duration = StoryHan.DUEL_COMBO_RECOVERY.length
 			if story_han_crescents != null:
-				story_han_blade.clear_history()
-				story_han_crescents.begin_skill()
+				u.contact = HanRes070.SKILL_HIT
+				u.actor.duration = HanRes070.SKILL_END
+				_start_story_han_res070(u,target,false)
+			else:
+				u.contact = StoryHan.DUEL_COMBO_IMPACT
+				u.actor.duration = StoryHan.DUEL_COMBO_RECOVERY.length
 	if i == 0 and key == "chain" and story_han_view != null:
-		if han_cinema == null:
-			han_cinema = HanCinema.new()
-			han_cinema.install(self, han_ground_layer, 606, neutral_actor_frame)
-			han_chain_frames = HanSkillImpact.load_chain(192)
-		han_cinema_forward = (u.feet as Vector2).direction_to(units[target].feet)
-		han_cinema.begin()
-		u.actor.duration = HanCinema.ATTACK_DURATION
-		dur = HanCinema.ATTACK_DURATION
-		u.contact = HanCinema.IMPACT_POSE_TIME
+		if story_han_crescents != null:
+			u.contact = HanRes070.ULTIMATE_HIT
+			u.actor.duration = HanRes070.ULTIMATE_END
+			dur = HanRes070.ULTIMATE_END
+			_start_story_han_res070(u,target,true)
+		else:
+			_start_legacy_han_cinema(u,target)
+			dur = HanCinema.ATTACK_DURATION
 	if i == 1 and key in ["attack", "skill"] and approved_shield_mesh != null:
 		u.contact = UramArt.BASH_IMPACT if key == "attack" else UramArt.TAUNT_IMPACT
 	if local_melee_polish and i==1:
@@ -1066,6 +1069,40 @@ func _campaign_entry_clear(spot: Vector2, ally: bool) -> Vector2:
 func han_cinema_active() -> bool:
 	return han_cinema != null and han_cinema.active()
 
+func han_res070_ultimate_active() -> bool:
+	return is_instance_valid(story_han_res070) and story_han_res070.active and story_han_res070.ultimate
+
+func _start_legacy_han_cinema(unit: Dictionary, target: int) -> void:
+	if han_cinema == null:
+		han_cinema = HanCinema.new()
+		han_cinema.install(self, han_ground_layer, 606, neutral_actor_frame)
+		han_chain_frames = HanSkillImpact.load_chain(192)
+	han_cinema_forward = (unit.feet as Vector2).direction_to(units[target].feet)
+	han_cinema.begin()
+	unit.actor.duration = HanCinema.ATTACK_DURATION
+	unit.contact = HanCinema.IMPACT_POSE_TIME
+
+func _start_story_han_res070(unit: Dictionary, target: int, ultimate: bool) -> void:
+	if is_instance_valid(story_han_res070) and story_han_res070.active: story_han_res070.cancel()
+	story_han_blade.clear_history()
+	story_han_crescents.finish_pose()
+	story_han_res070 = HanRes070.new()
+	han_ground_layer.add_child(story_han_res070)
+	var floor_point: Vector2 = units[target].feet if target >= 3 and target < units.size() else unit.feet
+	story_han_res070.begin(ultimate,elapsed,elapsed-story_han_ready_at,story_han_view,unit.actor.preview.camera,story_han_blade.projection,floor_point,600)
+	story_contact_audio.emit(HanRes070.ULTIMATE_SOUND if ultimate else HanRes070.SKILL_SOUND,3)
+
+func _sample_story_han_res070(unit: Dictionary, pose_actor := true) -> bool:
+	if not is_instance_valid(story_han_res070) or not story_han_res070.active: return false
+	if unit.hp <= 0 or (story_han_res070.contact_at < 0.0 and unit.move not in ["skill","chain"]):
+		story_han_res070.cancel()
+		story_contact_audio.emit("res070_han_cancel",0)
+		return false
+	var target := int(unit.victim)
+	if target >= 3 and target < units.size(): story_han_res070.follow_target(units[target].feet)
+	story_han_res070.sample(_effect_clock(),pose_actor)
+	return story_han_res070.active
+
 func tick(delta:float,paused:bool,real_delta:float=-1.0)->void:
 	if paused:return
 	var wall_delta:=delta if real_delta<0.0 else real_delta
@@ -1151,6 +1188,7 @@ func present_victory(delta: float) -> void:
 	if story_han_crescents != null:
 		story_han_crescents.finish_pose()
 		story_han_crescents.advance(_effect_clock())
+	_sample_story_han_res070(units[0],false)
 	for i:int in victory_allies:
 		var u:=units[i]
 		var view:Node2D=u.actor.preview
@@ -1777,6 +1815,9 @@ func _resolve(i:int)->void:
 		var amount := roundi(power)
 		if campaign:
 			var story_targets := _story_skill_targets(j)
+			if not story_targets.is_empty() and is_instance_valid(story_han_res070):
+				story_han_res070.follow_target(units[story_targets[0]].feet)
+				story_han_res070.hit(elapsed)
 			for rank in story_targets.size():
 				var target_index := story_targets[rank]
 				_damage(0,target_index,ChapterEnemyLevels.shared_damage(amount,story_targets.size(),rank),"chain" if target_index == j else "han_chain_splash")
@@ -2081,6 +2122,10 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if _story_uram_tank() and j==1 and amount<=0:return
 	var hp_before:=int(target.hp)
 	_subtract_hp_and_show(j,amount)
+	var res070_hit := i == 0 and j >= 3 and story_han_crescents != null and key in ["attack","skill","chain","han_chain_splash"]
+	if res070_hit and key == "skill" and is_instance_valid(story_han_res070) and target.hp < hp_before:
+		story_han_res070.follow_target(target.feet)
+		story_han_res070.hit(elapsed)
 	if target.hp < hp_before and key in ["attack", "skill"] and units[i].has("pearl_fx"):
 		units[i].pearl_fx.contact(impact_point, key == "skill")
 	if key == "skill" and units[i].has("charge_fx"):
@@ -2109,15 +2154,15 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		var source := ["han","uram","bom"][i] as String if i<3 else "boar" if units[i].id in ["juvenile","adult"] else "deer"
 		if key in ["attack","skill","chain"]:
 			var ranged_bom_cue := i==2 and campaign_saebom!=null and ((key=="attack" and not bool(units[i].get("bom_shove",false))) or (key=="skill" and not bool(units[i].get("bom_near_skill",false))))
-			if not approved_wildlife and not ranged_bom_cue:
+			if not approved_wildlife and not ranged_bom_cue and not res070_hit:
 				var cue := source+("_basic" if key=="attack" else "_"+key)
 				story_contact_audio.emit("campaign_"+cue if i==0 or (i==1 and key=="attack") else cue,2)
 		if j==0 and target.hp<hp_before:
 			var heavy: bool = i>=3 and key in ["skill","chain"] and target.move in ["idle","run","walk"] and story_deer_shove_clock<0.0
 			story_contact_audio.emit("campaign_han_death" if target.hp<=0 else "campaign_han_heavy_hit" if heavy else "campaign_han_hit",4 if target.hp<=0 else 2 if heavy else 1)
-		elif target.hp>0 and j!=0:
+		elif target.hp>0 and j!=0 and not res070_hit:
 			story_contact_audio.emit("ally_hit" if j<3 else "boar_hit" if target.id in ["juvenile","adult"] else "deer_hit",1)
-	if i == 0 and key == "chain":
+	if i == 0 and key == "chain" and not res070_hit:
 		if han_cinema_active():
 			han_cinema.hit(target.feet)
 			impact_point = _deer_tip(target)
@@ -2125,8 +2170,8 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		han_ground_events.append({"at":elapsed,"floor":target.feet,"scale":factor})
 	# Other campaign basics keep their original contact, sound and motion.
 	var skip_saebom_flash := (campaign_saebom != null and (j == 2 or i == 2)) or (not story_encounter.is_empty() and key=="attack")
-	if story_han_crescents != null and i == 0 and j >= 3 and key in ["attack","skill"]:
-		story_han_crescents.hit(elapsed, _deer_tip(target) if key == "attack" else impact_point)
+	if res070_hit:
+		if key == "attack": story_han_crescents.hit(elapsed,_deer_tip(target))
 	elif i == 0 and j >= 3 and key == "attack" and story_han_view != null and authored_draw.is_valid():
 		authored_events.append({"tag":"han_basic","at":elapsed,"point":_deer_tip(target),"forward":Vector2.ZERO})
 	elif skip_saebom_flash:
@@ -2330,9 +2375,11 @@ func _sample_story_han(u: Dictionary) -> void:
 		HanStrongHitVisual.display(u, elapsed, not story_encounter.is_empty() and not input_paused and not ended)
 		return
 	if int(u.hp) <= 0:
+		_sample_story_han_res070(u)
 		story_han_blade.clear_history()
 		if story_han_crescents != null: story_han_crescents.finish_pose()
 		return # The ally death outro owns this pose.
+	if _sample_story_han_res070(u) and u.move in ["skill","chain"]: return
 	var age: float = u.age
 	var duration: float = u.actor.duration
 	var move: String = u.move
