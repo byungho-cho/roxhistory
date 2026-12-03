@@ -1,6 +1,7 @@
 extends Control
 
 const STUDY := preload("res://scripts/haedong_study.gd")
+const CHAPTER_RECORD_PLAYBACK := preload("res://scripts/chapter_record_playback.gd")
 const ART := "res://assets/ui/s40800-relic-codex/"
 const ViewportLayout := preload("res://scripts/viewport_layout.gd")
 const DESIGN := Vector2(1672,941)
@@ -76,6 +77,8 @@ var pointer_start := Vector2.ZERO
 var pointer_motion := Vector2.ZERO
 var pointer_button: DemoButton
 var player: VideoStreamPlayer
+var chapter_record: CHAPTER_RECORD_PLAYBACK
+var replay_pause: DemoButton
 var playback_bar: ColorRect
 var playback_time: Label
 var playback_icon: TextureRect
@@ -591,7 +594,8 @@ func _records() -> void:
 	elif not found:
 		_stamp(play,"미발견",Rect2(111,93,273,94),77,-17.0)
 	_paper(RECORD_TITLE,Rect2(25,217,295,38),29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,play)
-	_paper("1분 45초",Rect2(351,229,118,26),18,IVORY,RIGHT,play)
+	var seconds := roundi(CHAPTER_RECORD_PLAYBACK.DURATION)
+	_paper("%d분 %d초" % [seconds / 60, seconds % 60], Rect2(351,229,118,26), 18, IVORY, RIGHT, play)
 	if found and _is_new(CHAPTER_ONE_RECORD_ID):
 		_image(play,"badge-new.png",Rect2(18,18,46,20),TextureRect.STRETCH_SCALE)
 	_paper("한결 일행은 강을 따라 첫 터전을 찾아갑니다.",Rect2(900,523,492,45),23)
@@ -660,7 +664,7 @@ func _cinema_backdrop(parent: Control) -> TextureRect:
 func _enter_player(stream: VideoStream) -> void:
 	app.clear_children(canvas)
 	_cinema_backdrop(canvas)
-	var close := _hit(canvas,"RelicReplayClose","재생 닫기",Rect2(1395,53,64,64),_close_record)
+	var close := _hit(canvas,"RelicReplayClose","재생 닫기",Rect2(1395,53,64,64),_request_record_skip)
 	_text(close,"×",Rect2(0,0,64,64),43,IVORY,true,CENTER)
 	_paper(RECORD_TITLE,Rect2(212,53,900,64),40,IVORY)
 	_surface(canvas,Rect2(208,121,1256,710),"ba975b","604828",Color.TRANSPARENT,4)
@@ -679,7 +683,6 @@ func _enter_player(stream: VideoStream) -> void:
 	player.size = Vector2(frame.size.y * 16.0 / 9.0,frame.size.y)
 	player.position = (frame.size-player.size) * .5
 	frame.add_child(player)
-	player.finished.connect(_close_record,CONNECT_ONE_SHOT)
 	var poster := _image(frame,"chapter-01-intro-poster-crop.png",Rect2(Vector2.ZERO,frame.size),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	player.get_video_texture().changed.connect(func():
 		var reveal := poster.create_tween()
@@ -688,37 +691,60 @@ func _enter_player(stream: VideoStream) -> void:
 		_mark_read(CHAPTER_ONE_RECORD_ID), CONNECT_ONE_SHOT)
 	_surface(canvas,Rect2(212,850,1248,5),"705637","705637",Color.TRANSPARENT,2)
 	playback_bar = _line(canvas,Rect2(212,850,0,5),GOLD)
-	var pause := _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(212,867,43,46),_toggle_playback)
-	playback_icon = _image(pause,"player-play.svg",Rect2(5,11,29,29))
-	pause_mark = _text(pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
-	playback_time = _text(canvas,"0:00 / 1:45",Rect2(265,866,270,48),24)
+	replay_pause = _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(212,867,43,46),_toggle_playback)
+	playback_icon = _image(replay_pause,"player-play.svg",Rect2(5,11,29,29))
+	pause_mark = _text(replay_pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
+	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi(CHAPTER_RECORD_PLAYBACK.DURATION)),Rect2(265,866,270,48),24)
+	var next := _gold_action("ChapterRecordNext", "다음 ›", Rect2(1290, 865, 170, 50), func(): chapter_record.advance())
+	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, next)
+	chapter_record.completed.connect(_close_record)
+	chapter_record.failed.connect(_close_record)
 	user_paused = false
 	player.play()
+	sync_record_playback()
 
-func _update_playback_pause() -> void:
-	player.paused = user_paused or not app.application_active
-	playback_icon.visible = player.paused
-	pause_mark.visible = not player.paused
+func sync_record_playback() -> void:
+	if chapter_record == null or not is_instance_valid(player):
+		return
+	chapter_record.set_suspended(user_paused or animating or app.modal or not app.application_active)
+	replay_pause.visible = not chapter_record.waiting_for_next
+	playback_icon.visible = user_paused
+	pause_mark.visible = not user_paused
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(player): return
-	_update_playback_pause()
-	var position := player.stream_position
-	var duration := player.get_stream_length()
-	if duration > 0.0:
-		playback_bar.size.x = 1248.0 * clampf(position / duration,0.0,1.0)
-		playback_time.text = _timestamp(int(position)) + " / " + _timestamp(roundi(duration))
+	chapter_record.check_gate()
+	sync_record_playback()
+	var duration: float = CHAPTER_RECORD_PLAYBACK.DURATION
+	var position := clampf(player.stream_position, 0.0, duration)
+	playback_bar.size.x = 1248.0 * (position / duration)
+	playback_time.text = _timestamp(int(position)) + " / " + _timestamp(roundi(duration))
 
 func _timestamp(seconds: int) -> String:
 	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 func _toggle_playback() -> void:
 	user_paused = not user_paused
-	_update_playback_pause()
+	sync_record_playback()
+
+func _request_record_skip() -> void:
+	if animating or not is_instance_valid(player) or app.modal or not app.application_active:
+		return
+	app.show_modal("기록을 건너뛸까요?", "서재의 장 기록 화면으로 돌아갑니다.", [
+		{"text": "취소", "action": app.close_modal},
+		{"text": "확인", "action": _confirm_record_skip, "primary": true},
+	], false, true, false, Vector2(510, 270))
+	app.overlay.name = "ChapterRecordReplaySkipConfirmation"
+	sync_record_playback()
+
+func _confirm_record_skip() -> void:
+	_close_record()
+	app.close_modal()
 
 func _close_record() -> void:
 	if animating or not is_instance_valid(player): return
 	animating = true
+	sync_record_playback()
 	var travel: bool = not app.reduced_ui_motion()
 	if travel:
 		var poster := _image(canvas,"chapter-01-intro-poster-crop.png",VIDEO_FRAME,TextureRect.STRETCH_KEEP_ASPECT_COVERED)
@@ -727,6 +753,7 @@ func _close_record() -> void:
 		dissolve.tween_property(poster,"modulate:a",1.,.13)
 		await dissolve.finished
 	player.stop()
+	chapter_record = null
 	player = null
 	_render()
 	if travel:
@@ -738,7 +765,7 @@ func back_from_page() -> void:
 	if current_book < 0:
 		app.show_screen("play")
 	elif is_instance_valid(player):
-		_close_record()
+		_request_record_skip()
 	elif selected >= 0:
 		_show_entry(false,-1,true)
 	else:
