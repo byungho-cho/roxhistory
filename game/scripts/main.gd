@@ -972,10 +972,10 @@ func intro_screen() -> void:
 		next.name = "ChapterRecordNext"
 		next.custom_minimum_size = Vector2.ZERO
 		next.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-		next.offset_left = -safe.x - 348
-		next.offset_right = -safe.x - 182
-		next.offset_top = -safe.y - 70
-		next.offset_bottom = -safe.y - 8
+		next.offset_left = -safe.x - 192
+		next.offset_right = -safe.x
+		next.offset_top = -safe.y - 166
+		next.offset_bottom = -safe.y - 104
 		next.add_theme_font_size_override("font_size", 28)
 		hunt_record = CHAPTER_RECORD_PLAYBACK.new(intro_player, next)
 		hunt_record.completed.connect(finish_intro.bind(false, true))
