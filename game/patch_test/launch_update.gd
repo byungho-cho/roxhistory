@@ -5,6 +5,8 @@ const DESIGN_SIZE := Vector2(1280, 720)
 const LANE := Rect2(302, 600, 677, 36)
 const START_X := 327.0
 const END_X := 952.0
+const CORNER_MARGIN := 48.0
+const CORNER_ICON_INSET := 8.0
 const SPEAKER_ON := preload("res://assets/ui/haedongrok-launch/update-speaker-on@2x.png")
 const SPEAKER_MUTED := preload("res://assets/ui/haedongrok-launch/update-speaker-muted.png")
 const SETTINGS := preload("res://assets/ui/haedongrok-launch/update-settings@2x.png")
@@ -25,6 +27,7 @@ signal notes_requested
 var design := Control.new()
 var fill := Control.new()
 var runner: TextureRect
+var title_art: TextureRect
 var speaker: TextureRect
 var status: Label
 var instruction: Label
@@ -57,7 +60,7 @@ func _ready() -> void:
 	title_frame.atlas = preload("res://assets/ui/haedongrok-launch/update-title-animation-24fps.png")
 	title_frame.region = Rect2(2800, 990, 400, 198)
 	title_frame.filter_clip = true
-	art(design, title_frame, Rect2(440, 0, 400, 198))
+	title_art = art(design, title_frame, Rect2(440, 0, 400, 198))
 	art(design, preload("res://assets/ui/haedongrok-launch/update-lane-empty.png"), LANE)
 	fill.position = LANE.position
 	fill.size = Vector2(0, LANE.size.y)
@@ -73,11 +76,11 @@ func _ready() -> void:
 	runner = art(design, HAN_IDLE, Rect2())
 	sound_control = action("", Rect2(1192, 16, 64, 64), func(): sound_requested.emit())
 	sound_control.name = "UpdateSpeaker"
-	speaker = art(sound_control, SPEAKER_ON, Rect2(8, 8, 48, 48))
+	speaker = art(sound_control, SPEAKER_ON, Rect2(CORNER_ICON_INSET, CORNER_ICON_INSET, 48, 48))
 	settings_control = action("", Rect2(1192, 640, 64, 64), func(): settings_requested.emit())
 	settings_control.name = "UpdateSettings"
 	settings_control.tooltip_text = "설정"
-	art(settings_control, SETTINGS, Rect2(8, 8, 48, 48))
+	art(settings_control, SETTINGS, Rect2(CORNER_ICON_INSET, CORNER_ICON_INSET, 48, 48))
 	make_label("InstalledVersion", Rect2(32, 649, 240, 26), 16)
 	make_label("InstalledBuildDate", Rect2(32, 674, 240, 22), 13)
 	status = make_label("UpdateStatus", Rect2(305, 658, 560, 32), 19)
@@ -108,12 +111,14 @@ func fit() -> void:
 	var bounds := ViewportLayout.content_rect(size)
 	var ratio := minf(bounds.size.x / DESIGN_SIZE.x, bounds.size.y / DESIGN_SIZE.y)
 	design.scale = Vector2.ONE * ratio
-	design.position = bounds.get_center() - DESIGN_SIZE * ratio * 0.5
 	if ratio <= 0.0: return
+	var centered := bounds.get_center() - DESIGN_SIZE * ratio * 0.5
+	design.position = Vector2(centered.x, bounds.end.y - DESIGN_SIZE.y * ratio)
+	title_art.position.y = (centered.y - design.position.y) / ratio
 	var touch_bounds := ViewportLayout.startup_controls_rect(size)
 	var design_end := (touch_bounds.end - design.position) / ratio
 	sound_control.position = Vector2(design_end.x - 88.0, (touch_bounds.position.y - design.position.y) / ratio + 16.0)
-	settings_control.position = design_end - Vector2(88.0, 80.0)
+	settings_control.position = design_end - settings_control.size - Vector2.ONE * (CORNER_MARGIN - CORNER_ICON_INSET)
 
 
 func present_version(version: String, build_date: String) -> void:

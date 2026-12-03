@@ -207,7 +207,6 @@ func draw_under(c:Node2D,tex:Texture2D,v:int,t:float,back:Vector2,feet:Vector2,t
   var beat:=clampf((t-.80)/.52,0.,1.)
   if beat>0. and beat<1.:
    arc(c,feet,34.+beat*62.,.41,0,TAU,LIGHT_GOLD,6.*(1.-beat)+1.,sin(beat*PI))
-  for i in targets.size():ground_surge(c,tex,t,feet,targets[i],i)
  for i in targets.size():reception(c,tex,targets[i],chests[i],t-arrival(i),v,false)
 
 func draw_front(c:Node2D,tex:Texture2D,v:int,t:float,chest:Vector2,back:Vector2,feet:Vector2,targets:PackedVector2Array,chests:PackedVector2Array,above_head:Vector2):
