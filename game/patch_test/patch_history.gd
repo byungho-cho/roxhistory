@@ -9,15 +9,14 @@ const VERSION_INK := Color("183d65")
 
 var version: String
 var dismiss: Callable
-var fit_ratio: float
+const PANEL_RATIO := .8
 var paper: TextureRect
 var margins: MarginContainer
 var scroll: ScrollContainer
 
-func _init(current_version: String, close: Callable, panel_ratio := 1.0) -> void:
+func _init(current_version: String, close: Callable) -> void:
 	version = current_version
 	dismiss = close
-	fit_ratio = panel_ratio
 
 func _ready() -> void:
 	name = "UpdateNotesPanel"
@@ -102,7 +101,7 @@ func text_label(value: String, point: int, font: Font) -> Label:
 func fit() -> void:
 	var room := ViewportLayout.content_rect(size)
 	room = room.grow(-minf(12.0,minf(room.size.x,room.size.y)*.08))
-	var panel_size := room.size * fit_ratio
+	var panel_size := room.size * PANEL_RATIO
 	room = Rect2(room.get_center() - panel_size * .5,panel_size)
 	paper.position = room.position
 	paper.size = room.size

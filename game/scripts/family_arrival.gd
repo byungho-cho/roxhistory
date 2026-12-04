@@ -14,7 +14,7 @@ const BUBBLE_FONT_SIZE := 14
 const BUBBLE_TEXT_PADDING := 10.0
 const BUBBLE_TEXT_LEFT := 40.0 + BUBBLE_TEXT_PADDING
 # The paper body spans y=12 to y=76 in the 105px crop, excluding the tail.
-const BUBBLE_BODY_CENTER := 44.0 / 105.0
+const BUBBLE_BODY_TOP := BUBBLE_HEIGHT * 12.0 / 105.0
 const BUBBLE_BODY_HEIGHT := BUBBLE_HEIGHT * 64.0 / 105.0
 var progress:ProgressBar
 var talking:=false
@@ -31,12 +31,39 @@ func _ready()->void:
 		bubble.add_theme_color_override(state,Color("49321e"))
 	for state in ["normal","hover","pressed","focus"]:bubble.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	bubble.pressed.connect(request);app.stage.add_child(bubble)
-	var atlas:=AtlasTexture.new();atlas.atlas=preload("res://assets/ui/v0158/resident-bubble-bg.png");atlas.region=Rect2(211,11,345,105);atlas.filter_clip=true
-	background=app.picture(bubble,atlas,Rect2(0,0,270,44));background.stretch_mode=TextureRect.STRETCH_SCALE
+	background=make_paper(bubble)
 	var icon:=AtlasTexture.new();icon.atlas=PlayChrome.RESIDENT_ICON;icon.region=PORTRAIT_REGION;icon.filter_clip=true
 	portrait=app.picture(bubble,icon,Rect2(-4,-20,44,60));portrait.name="ResidentPortrait"
-	headline=Label.new();headline.theme=DemoArt.theme();headline.position=Vector2(BUBBLE_TEXT_LEFT,BUBBLE_HEIGHT*(BUBBLE_BODY_CENTER-.5));headline.size=Vector2(210,BUBBLE_HEIGHT);headline.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;headline.add_theme_font_size_override("font_size",BUBBLE_FONT_SIZE);headline.add_theme_color_override("font_color",Color("49321e"));headline.mouse_filter=Control.MOUSE_FILTER_IGNORE;bubble.add_child(headline)
+	headline=make_headline(bubble)
 	progress=ProgressBar.new();progress.show_percentage=false;progress.size=Vector2(250,3);progress.mouse_filter=Control.MOUSE_FILTER_IGNORE;bubble.add_child(progress);progress.position=Vector2(10,BUBBLE_HEIGHT-4);progress.hide()
+static func make_paper(parent: Control) -> TextureRect:
+	var atlas := AtlasTexture.new()
+	atlas.atlas = preload("res://assets/ui/v0158/resident-bubble-bg.png")
+	atlas.region = Rect2(211, 11, 345, 105)
+	atlas.filter_clip = true
+	var paper := TextureRect.new()
+	paper.texture = atlas
+	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(paper)
+	return paper
+
+
+static func make_headline(parent: Control) -> Label:
+	var text := Label.new()
+	text.theme = DemoArt.theme()
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	text.add_theme_font_size_override("font_size", BUBBLE_FONT_SIZE)
+	text.add_theme_color_override("font_color", Color("49321e"))
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(text)
+	return text
+
+
+static func text_padding(text: Label) -> Vector2:
+	return Vector2(BUBBLE_TEXT_PADDING, maxf(0.0, (BUBBLE_BODY_HEIGHT - text.get_minimum_size().y) * .5))
+
+
 func request()->void:
 	if talking or app.modal or app.world_map_open or not app.application_active or not app.model.family_available():return
 	var needed:int=app.model.family_visitor_count()
@@ -81,7 +108,10 @@ func _process(delta:float)->void:
 	var padding := BUBBLE_TEXT_LEFT + BUBBLE_TEXT_PADDING
 	var width:float=headline.get_theme_font("font").get_string_size(headline.text,HORIZONTAL_ALIGNMENT_LEFT,-1,BUBBLE_FONT_SIZE).x+padding
 	bubble.size=Vector2(minf(width,app.w-app.safe.x*2),BUBBLE_HEIGHT);background.position.x=BUBBLE_FRONT;background.size=Vector2(bubble.size.x-background.position.x,bubble.size.y)
-	headline.size.x=bubble.size.x-padding;progress.size.x=bubble.size.x-20
+	var inset := text_padding(headline)
+	headline.position = Vector2(BUBBLE_TEXT_LEFT, BUBBLE_BODY_TOP + inset.y)
+	headline.size = Vector2(bubble.size.x-padding, headline.get_minimum_size().y)
+	progress.size.x=bubble.size.x-20
 	var viewport:=Rect2(0,0,app.w,app.h).grow(4)
 	var party_bounds:=Rect2()
 	var transform_to_screen:Transform2D=app.world.get_global_transform_with_canvas()

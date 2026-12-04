@@ -799,7 +799,7 @@ func _enter_player(stream: VideoStream) -> void:
 	pause_mark = _text(replay_pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
 	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi(CHAPTER_RECORD_PLAYBACK.DURATION)),Rect2(701,866,270,48),24,MUTED,false,CENTER)
 	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app)
-	chapter_record.add_fast_forward(canvas, app, Rect2(1350, 862, 110, 55), BOOK_NEXT)
+	chapter_record.add_fast_forward(canvas, app, Rect2(1350, 862, 110, 55))
 	chapter_record.completed.connect(_close_record)
 	player.play()
 	sync_record_playback()

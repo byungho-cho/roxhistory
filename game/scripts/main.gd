@@ -149,7 +149,7 @@ var village_entry:VillageEntry
 var task_target := ""
 var task_site := -1
 var gather_approach:=false
-var danger_move_bubble: PanelContainer
+var danger_move_bubble: Control
 var approach_elapsed:=0.0
 var application_active := true
 var hero_level_up
@@ -753,7 +753,7 @@ func show_version_notes(version: String, after_update := false) -> void:
 	panel.queue_free()
 	overlay.set_meta("update_history_version",version)
 	overlay.set_meta("update_history_after_update",after_update)
-	overlay.add_child(preload("res://patch_test/patch_history.gd").new(version,close_modal,.8))
+	overlay.add_child(preload("res://patch_test/patch_history.gd").new(version,close_modal))
 
 func show_mounted_patch_notes() -> void:
 	if test_mode or mounted_notes_checked or modal or not application_active or screen != "play":
@@ -2149,27 +2149,21 @@ func show_danger_move_hint() -> void:
 	var previous_center := player.camera.get_screen_center_position()
 	player.hold_tutorial_camera(player.global_position)
 	var focus_tween := player.tutorial_camera_tween
-	var bubble := PanelContainer.new()
+	var bubble := Control.new()
 	bubble.name = "DangerMoveSpeech"
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bubble.z_index = 24
-	var skin := StyleBoxFlat.new()
-	skin.bg_color = Color("fff0d8")
-	skin.border_color = Color("a0784e")
-	skin.set_border_width_all(2)
-	skin.set_corner_radius_all(12)
-	var speech := label(bubble, "저쪽은 위험해. 다른 길로 가자.", FamilyArrival.BUBBLE_FONT_SIZE, Color("49321e"))
-	speech.theme = DemoArt.theme()
-	speech.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	speech.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	stage.add_child(bubble)
-	var vertical_padding := maxf(0.0, (FamilyArrival.BUBBLE_BODY_HEIGHT - speech.get_minimum_size().y) * 0.5)
-	skin.content_margin_left = FamilyArrival.BUBBLE_TEXT_PADDING
-	skin.content_margin_right = FamilyArrival.BUBBLE_TEXT_PADDING
-	skin.content_margin_top = vertical_padding
-	skin.content_margin_bottom = vertical_padding
-	bubble.add_theme_stylebox_override("panel", skin)
-	bubble.reset_size()
+	var paper := FamilyArrival.make_paper(bubble)
+	var speech := FamilyArrival.make_headline(bubble)
+	speech.text = "저쪽은 위험해. 다른 길로 가자."
+	var text_size := speech.get_minimum_size()
+	var padding := FamilyArrival.text_padding(speech)
+	bubble.size = text_size + padding * 2.0
+	paper.position.y = -FamilyArrival.BUBBLE_BODY_TOP
+	paper.size = Vector2(bubble.size.x, FamilyArrival.BUBBLE_HEIGHT)
+	speech.position = padding
+	speech.size = text_size
 	danger_move_bubble = bubble
 	position_danger_move_bubble()
 	await get_tree().create_timer(1.8).timeout

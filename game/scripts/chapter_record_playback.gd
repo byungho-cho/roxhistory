@@ -15,6 +15,7 @@ const HOLD_SECONDS := .35
 const AUDIO_CHECK_INTERVAL := .70
 const AUDIO_DRIFT_LIMIT := .13
 const FIRST_FOOTER_HEIGHT := 60.0
+const GUIDE_FORWARD := preload("res://assets/ui/village-guidance/guide-next.svg")
 
 signal completed
 
@@ -166,7 +167,7 @@ func add_skip_control(parent: Control, app: Node, skip_action: Callable, button_
 	skip.add_theme_font_size_override("font_size", 23)
 
 
-func add_fast_forward(parent: Control, app: Node, right: Rect2, forward_icon: Texture2D = null) -> void:
+func add_fast_forward(parent: Control, app: Node, right: Rect2) -> void:
 	fast = HoldArea.new()
 	fast.name = "ChapterRecordFastForward"
 	fast.accessibility_name = "길게 눌러 2배속"
@@ -174,22 +175,12 @@ func add_fast_forward(parent: Control, app: Node, right: Rect2, forward_icon: Te
 	parent.add_child(fast)
 	fast.position = right.position
 	fast.size = right.size
-	if forward_icon != null:
-		fast.arrows = Control.new()
-		fast.arrows.name = "FastForwardIcon"
-		fast.arrows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fast.add_child(fast.arrows)
-		var icon_size := forward_icon.get_size()
-		var step := icon_size.x * .62
-		var origin := (right.size - Vector2(icon_size.x + step, icon_size.y)) * .5
-		for i in 2:
-			app.picture(fast.arrows, forward_icon, Rect2(origin + Vector2(step * i, 0), icon_size))
-	else:
-		var label: Label = app.label(fast, ">>", 35, Color("ecd09b"))
-		label.size = right.size
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		fast.arrows = label
+	fast.arrows = Control.new()
+	fast.arrows.name = "FastForwardIcon"
+	fast.arrows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fast.add_child(fast.arrows)
+	var icon_size := Vector2.ONE * roundf(right.size.y * .62)
+	app.picture(fast.arrows, GUIDE_FORWARD, Rect2((right.size - icon_size) * .5, icon_size))
 	fast.arrows.modulate.a = .76
 	fast.released.connect(_release_fast)
 	hint = app.label(parent, "길게 눌러 2배속", 16, Color("ecd09b"))
