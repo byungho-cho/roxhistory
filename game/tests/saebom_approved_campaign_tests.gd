@@ -30,7 +30,7 @@ func run()->void:
 	b._begin(2,"attack",3)
 	check(not u.bom_shove and is_equal_approx(u.contact,13./30.),"basic dagger release")
 	b._begin(2,"skill",3)
-	check(not u.bom_near_skill and is_equal_approx(u.contact,66./30.),"banked final release")
+	check(not u.bom_near_skill and is_equal_approx(u.contact,68./30.),"RES-073 final release at frame 68")
 	for frame in [9,19,29]:
 		u.age=float(frame)/30.
 		b._advance_campaign_throw(u,1./30.)

@@ -952,40 +952,19 @@ func intro_screen() -> void:
 		intro_music_choice.anchor_left=1.0;intro_music_choice.anchor_right=1.0
 		intro_music_choice.offset_left=-130;intro_music_choice.offset_right=-22
 		intro_music_choice.alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	var skip: DemoButton
 	if hunt_intro_pending:
-		skip = button(stage, "스킵 >>", request_hunt_intro_skip)
-		skip.custom_minimum_size = Vector2.ZERO
-		skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-		skip.offset_left = -safe.x - 192
-		skip.offset_right = -safe.x
-		skip.offset_top = -safe.y - 78
-		skip.offset_bottom = -safe.y
-		skip.add_theme_font_size_override("font_size", 33)
-		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-			skip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-		for color_name in ["font_color", "font_hover_color", "font_pressed_color"]:
-			skip.add_theme_color_override(color_name, Color("fff0d0"))
-		skip.add_theme_color_override("font_outline_color", Color.BLACK)
-		skip.add_theme_constant_override("outline_size", 2)
-		var next := button(stage, "다음 ›", func(): hunt_record.advance(), true)
-		next.name = "ChapterRecordNext"
-		next.custom_minimum_size = Vector2.ZERO
-		next.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-		next.offset_left = -safe.x - 192
-		next.offset_right = -safe.x
-		next.offset_top = -safe.y - 166
-		next.offset_bottom = -safe.y - 104
-		next.add_theme_font_size_override("font_size", 28)
-		hunt_record = CHAPTER_RECORD_PLAYBACK.new(intro_player, next)
+		hunt_record = CHAPTER_RECORD_PLAYBACK.new(intro_player, self)
+		var footer := CHAPTER_RECORD_PLAYBACK.FIRST_FOOTER_HEIGHT
+		hunt_record.add_controls(stage, self, request_hunt_intro_skip, Rect2(0, 0, 140, footer), Rect2(0, 0, 112, footer))
+		hunt_record.layout_first(stage, safe)
+		stage.resized.connect(hunt_record.layout_first.bind(stage, safe))
 		hunt_record.completed.connect(finish_intro.bind(false, true))
-		hunt_record.failed.connect(fail_intro_playback)
 	else:
-		skip = button(stage, "화면을 터치하여 시작", finish_intro)
+		var skip := button(stage, "화면을 터치하여 시작", finish_intro)
 		style_start_prompt(skip)
 		skip.offset_left = -116
 		skip.offset_right = 116
-	skip.name = "SkipIntro"
+		skip.name = "SkipIntro"
 	intro_position = -1.0
 	intro_stall = 0.0
 	var texture := intro_player.get_video_texture()
@@ -1029,8 +1008,18 @@ func fit_intro_video() -> void:
 	var texture := intro_player.get_video_texture()
 	var source_size := texture.get_size() if texture else Vector2.ZERO
 	if source_size.x <= 0 or source_size.y <= 0:source_size = Vector2(16,9)
-	intro_player.size = source_size * minf(stage.size.x/source_size.x,stage.size.y/source_size.y)
-	intro_player.position = (stage.size-intro_player.size)*0.5
+	var available := stage.size
+	if hunt_intro_pending:
+		available.y = maxf(1.0, available.y - CHAPTER_RECORD_PLAYBACK.FIRST_FOOTER_HEIGHT - safe.y)
+	intro_player.size = source_size * minf(available.x/source_size.x,available.y/source_size.y)
+	intro_player.position = (available-intro_player.size)*0.5
+
+func claim_chapter_record_hold_hint() -> bool:
+	if bool(settings.get_value("chapter_record", "hold_hint_seen", false)):
+		return false
+	settings.set_value("chapter_record", "hold_hint_seen", true)
+	settings.save(prefs_path)
+	return true
 
 func request_hunt_intro_skip() -> void:
 	if screen != "intro" or not hunt_intro_pending or intro_leaving or modal or not application_active:
@@ -1690,8 +1679,8 @@ func _process(delta: float) -> void:
 	hunt_preloader.pump()
 	if screen=="intro":
 		if hunt_record != null:
-			hunt_record.check_gate()
-		if hunt_record != null and hunt_record.waiting_for_next:
+			hunt_record.tick(delta, not intro_preparing and not intro_leaving)
+		if hunt_record != null and hunt_record.reading_left > 0.0:
 			intro_stall = 0.0
 		elif application_active and not modal and not intro_leaving and not intro_playback_failed and is_instance_valid(intro_player):
 			var position := intro_player.stream_position

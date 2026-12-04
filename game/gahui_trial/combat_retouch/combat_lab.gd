@@ -3,8 +3,8 @@ extends Control
 signal exited
 
 const Rig := preload("combat_rig.gd")
-const Water := preload("water_barrage.gd")
-const Heal := preload("healing_droplets.gd")
+const Res073 := preload("res073_fx.gd")
+const Basic := preload("res073_basic.gd")
 const Guard := preload("water_guard.gd")
 const Pressure := preload("charge_pressure.gd")
 const Charge := preload("res://scripts/res056/boar_charge_view.gd")
@@ -20,8 +20,9 @@ const CHARGE_IMPACT := 83.0 / FRAME_RATE
 const GUARD_OPEN := 71.0 / FRAME_RATE
 const CHARGE_WINDUP := 20.0 / FRAME_RATE
 const CHARGE_VISUAL_END := 91.0 / FRAME_RATE
-const BASIC_RELEASES := [.67]
-const BARRAGE_RELEASES := [1.80, 2.23, 3.51]
+const BASIC_RELEASE := .67
+const BASIC_CONTACT := BASIC_RELEASE + .28
+const BARRAGE_DAMAGE_SHOTS := [0, 1, 3]
 const DUEL_DAMAGE := 9
 const HEAL_HP := 38
 const MAX_HP := 100
@@ -34,7 +35,7 @@ const ACTIONS := {
 }
 const PREVIEW_DURATIONS := {
 	"idle": 2.0, "walk": 2.2, "run": 2.0, "stop": 4.4, "draw": 1.65, "ready": 1.7,
-	"basic": 1.75, "barrage": 4.1, "heal": 4.4, "hit": 1.7, "charge": 6.0,
+	"basic": 1.75, "barrage": 3.0, "heal": 4.8, "hit": 1.7, "charge": 6.0,
 	"parry": 6.0, "fall": 3.1, "stand": 3.5, "death": 3.6,
 }
 const ENCOUNTER_PREVIEWS := ["basic", "barrage", "heal", "hit", "charge", "parry"]
@@ -53,11 +54,11 @@ var bars := Node2D.new()
 var scene := Node3D.new()
 var camera := Camera3D.new()
 var rig := Rig.new()
-var water := Water.new()
+var basic := Basic.new()
+var cast_dim := ColorRect.new()
 var guard := Guard.new()
 var pressure := Pressure.new()
 var charge := Charge.new()
-var healing := [Heal.new(), Heal.new()]
 var art := PreyArt.new()
 var prey := Boar.instantiate() as Node3D
 var prey_skeleton: Skeleton3D
@@ -80,6 +81,8 @@ var ally_heads: Array[Vector3] = []
 var guarded := false
 var landed := false
 var cast_hits := 0
+var water_launches := {}
+var water_hits := {}
 var prey_hit_at := -INF
 var charge_started := false
 var charge_complete := true
@@ -94,13 +97,16 @@ func _ready() -> void:
 	view.setup(app, "gahui", field, ACTIONS, PREVIEW_DURATIONS, _start, _exit, true)
 	field.add_child(under)
 	under.draw.connect(_draw_rings)
-	healing[0].rear = true
-	field.add_child(healing[0])
 	_setup_scene()
+	cast_dim.size = VIEW
+	cast_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cast_dim.hide()
+	field.add_child(cast_dim)
 	field.add_child(front)
+	front.add_child(basic)
+	front.draw.connect(_draw_water)
 	field.add_child(bars)
 	bars.draw.connect(_draw_bars)
-	field.add_child(healing[1])
 	add_child(charge)
 	charge.setup(front, under, front, false, art.ring_band)
 	view.select_initial("idle")
@@ -151,7 +157,6 @@ func _setup_scene() -> void:
 	rig.grip = motion_data.grip
 	rig.cast_grip = motion_data.cast_grip
 	rig.initialize(prey)
-	scene.add_child(water)
 	scene.add_child(guard)
 	scene.add_child(pressure)
 
@@ -240,7 +245,10 @@ func _start(key: String) -> void:
 	charge_started = false
 	charge_complete = key not in ["charge", "parry"]
 	rig.launches.clear()
-	water.clear()
+	basic.contact = Vector2.INF
+	basic.launch = Vector2.INF
+	water_launches.clear()
+	water_hits.clear()
 	guard.hide()
 	pressure.hide()
 	charge.clear()
@@ -291,9 +299,9 @@ func _present(delta: float) -> void:
 			if clip == "10_WaterBasic": t = age
 		"barrage":
 			var frames: Array = motion_data.barrage
-			if age * FRAME_RATE < frames.size():
+			if age < PREVIEW_DURATIONS.barrage:
 				clip = "11_WaterBarrage2SP"
-				t = frames[floori(age * FRAME_RATE)]
+				t = Res073.source_pose(age * FRAME_RATE, frames)
 		"heal":
 			clip = "12_AreaHeal3SP" if age < 74.0/FRAME_RATE else clip
 			if clip == "12_AreaHeal3SP": t = age
@@ -369,17 +377,54 @@ func _sample_prey(clip: String, t: float, at: Vector3, correct_drift: bool) -> v
 
 
 func _sample_water() -> void:
-	var barrage := active == "barrage"
-	if not barrage and active != "basic": return
-	var releases := BARRAGE_RELEASES if barrage else BASIC_RELEASES
-	for i in releases.size():
-		if age >= releases[i] and not rig.launches.has(i):
-			rig.launches[i] = rig.staff_tip()
-		if i == cast_hits and age >= releases[i] + Rig.FLIGHT_SECONDS:
-			cast_hits += 1
-			hp[1] = maxi(0, hp[1] - (DUEL_DAMAGE if barrage else RallyCloud.SOLO_BASE))
-			prey_hit_at = clock
-	water.draw(4 if barrage else 3, age, rig, camera, _bone(prey_skeleton, "head"))
+	var aim := camera.unproject_position(_bone(prey_skeleton, "trunk"))
+	var tip := camera.unproject_position(rig.staff_tip())
+	basic.visible = active == "basic" and rig.visible
+	if basic.visible:
+		basic.elapsed = age
+		basic.tip = tip
+		basic.target = aim
+		if age >= BASIC_RELEASE and not basic.launch.is_finite():
+			basic.launch = tip
+		if age >= BASIC_CONTACT and cast_hits == 0:
+			basic.contact = aim
+			_record_water_hit(RallyCloud.SOLO_BASE)
+		basic.queue_redraw()
+	if active == "barrage":
+		var head := camera.unproject_position(rig.head())
+		for i in Res073.RELEASES.size():
+			if age * FRAME_RATE >= Res073.RELEASES[i] and not water_launches.has(i):
+				water_launches[i] = Res073.spear_origin(head) if i == 3 else tip
+			if age * FRAME_RATE >= Res073.CONTACTS[i] and not water_hits.has(i):
+				water_hits[i] = aim
+				# The extra volley cue does not add a fourth damage event.
+				if i in BARRAGE_DAMAGE_SHOTS:
+					_record_water_hit(DUEL_DAMAGE)
+	cast_dim.visible = rig.visible and active in ["barrage", "heal"]
+	if cast_dim.visible:
+		var fade := smoothstep(.12, .55, age) * (1.0 - smoothstep(PREVIEW_DURATIONS[active] - .65, PREVIEW_DURATIONS[active], age))
+		cast_dim.color = Color(.051, .161, .239, .19 * fade) if active == "barrage" else Color(.071, .192, .255, .34 * fade)
+	front.queue_redraw()
+
+
+func _record_water_hit(damage: int) -> void:
+	cast_hits += 1
+	hp[1] = maxi(0, hp[1] - damage)
+	prey_hit_at = clock
+
+
+func _draw_water() -> void:
+	if not rig.visible:
+		return
+	var head := camera.unproject_position(rig.head())
+	if active == "barrage":
+		var aim := camera.unproject_position(_bone(prey_skeleton, "trunk"))
+		Res073.draw_barrage(front, age, head, aim, water_launches, water_hits)
+	elif active == "heal":
+		var feet := PackedVector2Array([camera.unproject_position(hero_foot)])
+		for foot in ally_feet:
+			feet.append(camera.unproject_position(foot))
+		Res073.draw_heal(front, age, head, feet)
 
 
 func _sample_charge(clip: String, t: float) -> void:
@@ -402,27 +447,11 @@ func _sample_charge(clip: String, t: float) -> void:
 
 
 func _sample_heal() -> void:
-	var healing_now := active == "heal"
-	for effect in healing:
-		effect.visible = healing_now
-	if not healing_now: return
-	var feet := PackedVector2Array([camera.unproject_position(hero_foot)])
-	var heads := PackedVector2Array([camera.unproject_position(rig.head())-Vector2(0,11)])
-	for i in ally_feet.size():
-		heads.append(camera.unproject_position(ally_heads[i])-Vector2(0,12))
-		feet.append(camera.unproject_position(ally_feet[i]))
-	if age >= Heal.ARRIVAL and not landed:
+	if active == "heal" and age >= Res073.HEAL_CONTACT and not landed:
 		landed = true
 		hp[0] = mini(MAX_HP,hp[0]+HEAL_HP)
 		for i in ally_hp.size(): ally_hp[i] = mini(MAX_HP, ally_hp[i]+HEAL_HP)
 		view.set_action_status("가희와 아군 3명 치유")
-	for effect in healing:
-		effect.time0 = age
-		effect.feet = feet
-		effect.heads = heads
-		effect.source = camera.unproject_position(rig.staff_tip())
-		if age <= Heal.RELEASE: effect.launch_from = effect.source
-		effect.queue_redraw()
 
 
 func _draw_rings() -> void:

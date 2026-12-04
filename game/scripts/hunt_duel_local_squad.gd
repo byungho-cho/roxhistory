@@ -177,6 +177,7 @@ const HAN_3SP_SPLASH_FRACTION:=.60
 const CampaignSaebom := preload("res://scripts/saebom_approved/field_rig.gd")
 const CampaignSaebomFx := preload("res://scripts/hunt_campaign_saebom_fx.gd")
 const SaebomRes071 := preload("res://scripts/saebom_approved/res071_fx.gd")
+const SaebomRes073 := preload("res://scripts/saebom_approved/res073_fx.gd")
 const CAMPAIGN_URAM_TAUNT := preload("res://assets/ui/d0071-hud/uram-taunt.png")
 var campaign_saebom: CampaignSaebom
 var gold_rally := preload("res://scripts/saebom_approved/party_rally.gd").new()
@@ -1018,7 +1019,7 @@ func _begin(i:int,key:String,target:int)->void:
 		match key:
 			"attack": u.contact=13./30.
 			"skill":
-				u.contact = SaebomRes071.SKILL_RELEASE
+				u.contact = SaebomRes073.RELEASE
 				u.actor.duration = SaebomRes071.SKILL_SECONDS
 			"chain":
 				u.contact = SaebomRes071.RALLY_CONTACT
@@ -2076,14 +2077,14 @@ func _resolve(i:int)->void:
 			BasicRope.set_loaded(view,false)
 		var release:=jewel if paired_presentation or (bom_trail_draw.is_valid() and jewel.distance_to(start)<65.0) else start
 		if campaign_throw:
-			var release_time := SaebomRes071.SKILL_RELEASE if u.move == "skill" else 13.0 / 30.0
+			var release_time := SaebomRes073.RELEASE if u.move == "skill" else 13.0 / 30.0
 			campaign_saebom.sync(u.move, release_time - 1.0 / 30.0)
 			release = campaign_saebom.palm()
 		# Original simulation uses start/destination; only the visible launch point changes.
 		missiles.append({"from":i,"target":j,"point":start,"destination":finish,"damage":damage,"kind":u.move,"trace":PackedVector2Array([release]),"origin":start,"paired_presentation":paired_presentation,"release":release,"rendered":release,"basic_rope":basic_rope,"launched_at":elapsed,"campaign_throw":campaign_throw})
 		if campaign_throw and u.move == "skill":
-			var head := campaign_saebom.point("Head")
-			missiles.back().spirit_palm = SaebomRes071.spirit_palm(head, 65.0, neutral_actor_frame, _campaign_saebom_facing(u))
+			var hip := campaign_saebom.point("Hips")
+			missiles.back().spirit_palm = SaebomRes073.palm(hip, SaebomRes073.RELEASE_FRAME, neutral_actor_frame, _campaign_saebom_facing(u))
 			missiles.back().spirit_floor = units[j].feet
 		return
 	var range_px := _gap(i) + 8.0 + (14.0 if u.move != "attack" else 0.0)
@@ -2438,7 +2439,7 @@ func _update_projectiles(dt:float)->void:
 	for index in range(missiles.size()-1,-1,-1):
 		var m:=missiles[index]
 		if m.get("campaign_throw",false):
-			var frames := float(SaebomRes071.SKILL_GROUND_FRAME) - SaebomRes071.SKILL_RELEASE * 30.0 if m.has("spirit_palm") else 3.0
+			var frames := SaebomRes073.GROUND_FRAME - SaebomRes073.RELEASE_FRAME if m.has("spirit_palm") else 3
 			m.point=(m.origin as Vector2).lerp(m.destination,clampf((elapsed-float(m.launched_at))*30./frames,0.,1.))
 		else:m.point=m.point.move_toward(m.destination,340.0*dt)
 		var paired:bool=m.paired_presentation
@@ -2473,7 +2474,7 @@ func _update_projectiles(dt:float)->void:
 		else:_miss(m.from,m.target,m.kind)
 		if m.get("campaign_throw", false):
 			campaign_echoes.append({"at": elapsed, "from": m.release, "to": drawn, "strong": m.kind == "skill",
-				"landed": landed, "floor": m.get("spirit_floor", drawn)})
+				"landed": landed, "floor": u.feet if landed else drawn})
 		missiles.remove_at(index)
 
 func _ground_heading(cam:Camera3D,d:Vector2)->float:
@@ -3092,8 +3093,8 @@ func _paint()->void:
 		var drawn:Vector2=m.rendered if use_projected else m.point
 		if m.get("campaign_throw", false):
 			if m.has("spirit_palm"):
-				var frame := SaebomRes071.frame_at(_effect_clock() - float(m.launched_at) + SaebomRes071.SKILL_RELEASE)
-				SaebomRes071.draw_knife(paint, frame, m.spirit_palm, m.spirit_floor, neutral_actor_frame)
+				var frame := SaebomRes071.frame_at(_effect_clock() - float(m.launched_at) + SaebomRes073.RELEASE)
+				SaebomRes073.draw_blade(paint, frame, m.spirit_palm, m.spirit_floor, neutral_actor_frame)
 			else:
 				var finish: Vector2 = m.get("visual_end", m.destination)
 				gold_shots.flight(paint,m.release,finish,float(m.get("visual_progress",0.)),false)
@@ -3305,35 +3306,35 @@ func _advance_campaign_throw(u: Dictionary, dt: float) -> void:
 	if target_index < 3 or units[target_index].hp <= 0 or float(u.contact) < 0.0:
 		return
 	# The three wind-up knives are visual. Only the existing post-spin release hits.
-	for frame in [9,19,29]:
+	for beat in SaebomRes073.BOLT_FRAMES.size():
+		var frame: int = SaebomRes073.BOLT_FRAMES[beat]
 		var at := float(frame)/30.
 		if float(u.age) - dt < at and float(u.age) >= at:
 			_pose_ranged_release(u)
 			campaign_saebom.sync("skill", at - 1.0 / 30.0)
 			var target := units[target_index]
-			campaign_bolts.append({"at": elapsed - (float(u.age)-at), "from": campaign_saebom.palm(), "to": aim.bone_point(target.actor, "head")})
+			campaign_bolts.append({"at": elapsed - (float(u.age)-at), "from": campaign_saebom.palm(),
+				"to": aim.bone_point(target.actor, "head"), "beat": beat})
 
 
 func _paint_campaign_saebom() -> void:
 	var caster := units[2]
 	if caster.hp > 0 and caster.move == "skill":
 		var age := float(caster.age)
-		var head := campaign_saebom.point("Head")
+		var hip := campaign_saebom.point("Hips")
 		var facing := _campaign_saebom_facing(caster)
 		var frame := SaebomRes071.frame_at(age)
-		SaebomRes071.draw_skill(paint, age, head, neutral_actor_frame, facing)
-		if frame >= 62 and frame < 66 and int(caster.victim) >= 3:
-			SaebomRes071.draw_knife(paint, frame, SaebomRes071.spirit_palm(head, frame, neutral_actor_frame, facing),
+		SaebomRes073.draw_spirit(paint, frame, hip, neutral_actor_frame, facing)
+		if frame >= 48 and frame < SaebomRes073.RELEASE_FRAME and int(caster.victim) >= 3:
+			SaebomRes073.draw_blade(paint, frame, SaebomRes073.palm(hip, frame, neutral_actor_frame, facing),
 				units[int(caster.victim)].feet, neutral_actor_frame)
 	for shot in campaign_bolts:
 		var age := _effect_clock() - float(shot.at)
-		var flight_time:=4./30.
-		if age<flight_time:gold_shots.flight(paint,shot.from,shot.to,age/flight_time,true)
-		else:gold_shots.impact(paint,shot.from,shot.to,age-flight_time,true)
+		SaebomRes073.draw_bolt(paint, shot.beat, age, shot.from, shot.to, neutral_actor_frame)
 	for shot in campaign_echoes:
 		var age := _effect_clock()-float(shot.at)
 		if shot.strong:
-			SaebomRes071.draw_ground_hit(paint, age, shot.floor, neutral_actor_frame)
+			if shot.landed: SaebomRes073.draw_ground(paint, age, shot.floor, neutral_actor_frame)
 			continue
 		if age<.08:gold_shots.flight(paint,shot.from,shot.to,1.+age*7.5,false)
 		if shot.landed:gold_shots.impact(paint,shot.from,shot.to,age,false)

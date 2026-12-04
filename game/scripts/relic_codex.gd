@@ -754,14 +754,13 @@ func _enter_player(stream: VideoStream) -> void:
 		_mark_read(CHAPTER_ONE_RECORD_ID), CONNECT_ONE_SHOT)
 	_surface(canvas,Rect2(212,850,1248,5),"705637","705637",Color.TRANSPARENT,2)
 	playback_bar = _line(canvas,Rect2(212,850,0,5),GOLD)
-	replay_pause = _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(212,867,43,46),_toggle_playback)
+	replay_pause = _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(366,867,43,46),_toggle_playback)
 	playback_icon = _image(replay_pause,"player-play.svg",Rect2(5,11,29,29))
 	pause_mark = _text(replay_pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
-	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi(CHAPTER_RECORD_PLAYBACK.DURATION)),Rect2(265,866,270,48),24)
-	var skip := _gold_action("ChapterRecordSentenceSkip", "스킵", Rect2(1290, 865, 170, 50), func(): chapter_record.advance())
-	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, skip, true)
+	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi(CHAPTER_RECORD_PLAYBACK.DURATION)),Rect2(419,866,270,48),24)
+	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app)
+	chapter_record.add_controls(canvas, app, _request_record_skip, Rect2(212, 862, 136, 55), Rect2(1350, 862, 110, 55))
 	chapter_record.completed.connect(_close_record)
-	chapter_record.failed.connect(_close_record)
 	user_paused = false
 	player.play()
 	sync_record_playback()
@@ -770,16 +769,15 @@ func sync_record_playback() -> void:
 	if chapter_record == null or not is_instance_valid(player):
 		return
 	chapter_record.set_suspended(user_paused or animating or app.modal or not app.application_active)
-	replay_pause.visible = not chapter_record.waiting_for_next
 	playback_icon.visible = user_paused
 	pause_mark.visible = not user_paused
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
-	chapter_record.check_gate()
 	sync_record_playback()
+	chapter_record.tick(delta, not animating)
 	var duration: float = CHAPTER_RECORD_PLAYBACK.DURATION
-	var position := clampf(chapter_record.position(), 0.0, duration)
+	var position := clampf(player.stream_position, 0.0, duration)
 	playback_bar.size.x = 1248.0 * (position / duration)
 	playback_time.text = _timestamp(int(position)) + " / " + _timestamp(roundi(duration))
 
