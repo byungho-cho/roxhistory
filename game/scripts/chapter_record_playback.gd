@@ -276,14 +276,21 @@ func _update_caption(seconds: float) -> void:
 	if seconds > float(cue.hold_until) or (seconds < start and revealed_caption != caption_index):
 		caption.hide()
 		return
-	var finish: float = cue.full_reveal
+	var finish := _caption_reveal_end(cue)
 	var reveal := inverse_lerp(start, finish, seconds) if finish > start else 1.0
 	if revealed_caption == caption_index:
 		reveal = 1.0
 	caption.set_reveal(reveal, brush_progress)
 
 
+func _caption_reveal_end(cue: Dictionary) -> float:
+	# Some delivered cues are authored as instant. Reveal them with their narration
+	# so the first short press is available in every spoken section.
+	return maxf(float(cue.full_reveal), minf(float(cue.voice_end), float(cue.hold_until)))
+
+
 func _show_cue(cue: Dictionary) -> void:
+	revealed_caption = -1
 	if brush_index >= 0:
 		_end_brush()
 	brush_progress = 0.0
@@ -352,11 +359,16 @@ func _tap_forward() -> void:
 	if seconds < title_ends:
 		return
 	_update_caption(seconds)
-	if caption_index >= 0 and revealed_caption != caption_index and seconds < float(cues[caption_index].full_reveal):
-		revealed_caption = caption_index
-		caption.set_reveal(1.0)
-		return
 	var next := caption_index + 1
+	if next < cues.size() and seconds >= float(cues[next].voice_start):
+		# Narration can start just before the caption's normal reveal frame.
+		caption_index = next
+		_show_cue(cues[next])
+		next += 1
+	if caption_index >= 0 and revealed_caption != caption_index and seconds < _caption_reveal_end(cues[caption_index]):
+		revealed_caption = caption_index
+		caption.set_reveal(1.0, brush_progress)
+		return
 	if next >= cues.size():
 		return
 	var cue: Dictionary = cues[next]
@@ -364,7 +376,6 @@ func _tap_forward() -> void:
 	var target := minf(float(cue.voice_start), float(cue.reveal_start))
 	video.stream_position = target
 	caption_index = next
-	revealed_caption = -1
 	_show_cue(cue)
 	caption.hide()
 	suppressed_music = _music_at(target)
