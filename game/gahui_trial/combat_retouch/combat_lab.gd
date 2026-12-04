@@ -2,6 +2,9 @@ extends Control
 
 signal exited
 
+const HuntAudio := preload("res://scripts/hunt_audio.gd")
+const BASIC_SOUND := preload("res://assets/audio/gahui-res073/01-Basic-v3.wav")
+const HEAL_SOUND := preload("res://assets/audio/gahui-res073/03-Healing-Bubbles-v3.wav")
 const Rig := preload("combat_rig.gd")
 const Res073 := preload("res073_fx.gd")
 const Basic := preload("res073_basic.gd")
@@ -47,6 +50,8 @@ const TRAVEL_FRAMES := {
 
 var app: Node
 var view := MotionView.new()
+var preview_audio := HuntAudio.new()
+var approved_audio := AudioStreamPlayer.new()
 var field := Control.new()
 var under := Node2D.new()
 var front := Node2D.new()
@@ -93,15 +98,18 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	motion_data = JSON.parse_string(FileAccess.get_file_as_string("res://data/gahui-combat-retouch.json"))
+	add_child(preview_audio)
+	approved_audio.bus = &"Combat"
+	add_child(approved_audio)
 	add_child(view)
 	view.setup(app, "gahui", field, ACTIONS, PREVIEW_DURATIONS, _start, _exit, true)
-	field.add_child(under)
-	under.draw.connect(_draw_rings)
-	_setup_scene()
 	cast_dim.size = VIEW
 	cast_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cast_dim.hide()
 	field.add_child(cast_dim)
+	field.add_child(under)
+	under.draw.connect(_draw_rings)
+	_setup_scene()
 	field.add_child(front)
 	front.add_child(basic)
 	front.draw.connect(_draw_water)
@@ -233,6 +241,7 @@ func _texture(image: Texture2D, stretch: TextureRect.StretchMode) -> TextureRect
 
 
 func _start(key: String) -> void:
+	approved_audio.stop()
 	active = key
 	age = 0.0
 	hp[0] = 55 if key == "heal" else MAX_HP
@@ -259,6 +268,9 @@ func _start(key: String) -> void:
 
 
 func _process(delta: float) -> void:
+	var enabled: bool = app != null and app.application_active and bool(app.settings.get_value("app", "sound", true))
+	preview_audio.update(enabled, false)
+	if not enabled: approved_audio.stop()
 	if app != null and not app.application_active: return
 	delta *= view.speed
 	clock += delta
@@ -386,6 +398,9 @@ func _sample_water() -> void:
 		basic.target = aim
 		if age >= BASIC_RELEASE and not basic.launch.is_finite():
 			basic.launch = tip
+			# The original track's first impact is at 1.30s. After release, it
+			# has the same .28s flight as the visible water arrow.
+			_play_approved_audio(BASIC_SOUND, 1.02)
 		if age >= BASIC_CONTACT and cast_hits == 0:
 			basic.contact = aim
 			_record_water_hit(RallyCloud.SOLO_BASE)
@@ -395,15 +410,17 @@ func _sample_water() -> void:
 		for i in Res073.RELEASES.size():
 			if age * FRAME_RATE >= Res073.RELEASES[i] and not water_launches.has(i):
 				water_launches[i] = Res073.spear_origin(head) if i == 3 else tip
+				preview_audio.cue("S15", 2)
 			if age * FRAME_RATE >= Res073.CONTACTS[i] and not water_hits.has(i):
 				water_hits[i] = aim
 				# The extra volley cue does not add a fourth damage event.
 				if i in BARRAGE_DAMAGE_SHOTS:
 					_record_water_hit(DUEL_DAMAGE)
+					preview_audio.cue("S16", 2)
 	cast_dim.visible = rig.visible and active in ["barrage", "heal"]
 	if cast_dim.visible:
 		var fade := smoothstep(.12, .55, age) * (1.0 - smoothstep(PREVIEW_DURATIONS[active] - .65, PREVIEW_DURATIONS[active], age))
-		cast_dim.color = Color(.051, .161, .239, .19 * fade) if active == "barrage" else Color(.071, .192, .255, .34 * fade)
+		cast_dim.color = Color(0, 0, 0, (.15 if active == "barrage" else .60) * fade)
 	front.queue_redraw()
 
 
@@ -449,9 +466,17 @@ func _sample_charge(clip: String, t: float) -> void:
 func _sample_heal() -> void:
 	if active == "heal" and age >= Res073.HEAL_CONTACT and not landed:
 		landed = true
+		_play_approved_audio(HEAL_SOUND)
 		hp[0] = mini(MAX_HP,hp[0]+HEAL_HP)
 		for i in ally_hp.size(): ally_hp[i] = mini(MAX_HP, ally_hp[i]+HEAL_HP)
 		view.set_action_status("가희와 아군 3명 치유")
+
+
+func _play_approved_audio(stream: AudioStream, from_position := 0.0) -> void:
+	if not preview_audio.enabled: return
+	approved_audio.stream = stream
+	approved_audio.pitch_scale = view.speed
+	approved_audio.play(from_position)
 
 
 func _draw_rings() -> void:

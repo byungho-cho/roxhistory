@@ -1,12 +1,11 @@
 extends Node2D
 
 const Han := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
-const SkillAvatar := preload("skill/summon.gd")
-const Blast := preload("skill/impact.gd")
+const Quickdraw := preload("res://scripts/field_quickdraw/quickdraw.gd")
 const UltimateAvatar := preload("ultimate/summon.gd")
 const Rain := preload("ultimate/rain.gd")
-const SKILL_HIT := 1.70
-const SKILL_END := 2.87
+const SKILL_HIT := Quickdraw.CONTACT / 30.0
+const SKILL_END := 3.0
 const ULTIMATE_HIT := 1.30
 const ULTIMATE_END := 2.93
 const BASIC_SOUND := "res070_han_basic"
@@ -48,15 +47,9 @@ func begin(chain: bool, started_at: float, ready_clock: float, source: Han, lens
 		impact.z_index = front_depth-2
 		impact.setup(field,goal)
 	else:
-		avatar = SkillAvatar.new()
-		impact = Blast.new()
+		avatar = Quickdraw.new()
 		add_child(avatar)
-		avatar.setup("res://scripts/han_res070/skill",field,unit)
-		avatar.body.z_index = front_depth
-		avatar.floor_target = goal
-		add_child(impact)
-		impact.position = goal
-		impact.setup("res://scripts/han_res070/skill",field.size.x)
+		avatar.setup(model,camera,project,goal,ready_at,front_depth)
 	model.show_battle_ready(ready_at)
 	for side in ["Left","Right"]:
 		feet.append(model.bone_world(model.rig.find_bone(side+"Foot")))
@@ -68,8 +61,7 @@ func follow_target(goal: Vector2) -> void:
 		impact.target = goal
 		impact.shafts[-1].at = goal
 	else:
-		avatar.floor_target = goal
-		impact.position = goal
+		avatar.goal = goal
 
 func hit(clock: float) -> void:
 	if not active or contact_at >= 0.0: return
@@ -89,7 +81,7 @@ func sample(clock: float, pose_actor := true) -> void:
 	if not is_instance_valid(model) or not is_instance_valid(camera):
 		cancel()
 		return
-	var time := _ultimate_time(age) if ultimate else age * 2.233333333 / SKILL_HIT
+	var time := _ultimate_time(age) if ultimate else age
 	if pose_actor: model.show_battle_ready(ready_at+(maxf(0.0,time-4.18) if ultimate else age))
 	var grip := model.bone_world(model.hand_index).affine_inverse()*model.approved_weapon.global_transform
 	if ultimate:
@@ -103,17 +95,7 @@ func sample(clock: float, pose_actor := true) -> void:
 		avatar.sample(time,lowered,lowered,0.0,1.70)
 		impact.sample(time)
 	else:
-		var weight := smoothstep(.04,.48,time)*(1.0-smoothstep(.65,1.15,time))
-		if pose_actor and weight > .0001:
-			var axis := camera.global_basis.z
-			_rotate_bone("Spine",axis,deg_to_rad(-3.)*weight)
-			_rotate_bone("RightForeArm",axis,deg_to_rad(9.)*weight)
-			_rotate_bone("LeftForeArm",axis,deg_to_rad(5.)*weight)
-			model.approved_weapon.global_transform = model.bone_world(model.hand_index)*grip
-		var spine: Vector2 = project.call(model.bone_world(model.rig.find_bone("Spine")).origin)
-		var tip: Vector2 = project.call(model.approved_weapon.to_global(Han.APPROVED_BLADE_TIP))
-		avatar.sample(time,spine,tip,weight,1.70)
-		impact.sample((clock-contact_at)*1.50/(SKILL_END-SKILL_HIT) if contact_at >= 0.0 else -1.0)
+		avatar.sample_pose(age)
 
 func cancel() -> void:
 	active = false

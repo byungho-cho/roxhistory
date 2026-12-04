@@ -29,7 +29,7 @@ const CAMPAIGN_CUES := ["han_basic","han_skill","han_chain","han_hit","han_heavy
 const WildlifeAudio := preload("res://scripts/hunt_wildlife_audio.gd")
 const HAN_ATTACK_STREAMS := {
 	"res070_han_basic": preload("res://assets/audio/han-res070/01-Han-Basic-Frost.wav"),
-	"res070_han_skill": preload("res://assets/audio/han-res070/02-Han-Skill-Guardian.wav"),
+	"res070_han_skill": preload("res://assets/audio/han-res070/approved-draw.wav"),
 	"res070_han_chain": preload("res://assets/audio/han-res070/03-Han-Ultimate-Spear-Rain.wav"),
 }
 
@@ -101,6 +101,7 @@ func cue(id: String, priority := 1) -> void:
 	if HAN_ATTACK_STREAMS.has(id):
 		han_attack.stop()
 		han_attack.stream = HAN_ATTACK_STREAMS[id]
+		han_attack.volume_db = 0.0 if id == "res070_han_skill" else -9.0
 		han_attack.play()
 		return
 	if not streams.has(id):

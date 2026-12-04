@@ -6,6 +6,7 @@ const NOTICE := preload("res://assets/characters/res072/notice.png")
 const BADGE := preload("res://assets/characters/res072/taunt-badge.png")
 const WAVE_SHADER := preload("res://scripts/uram_res072_wave.gdshader")
 const WAVE_CENTER := Vector2(880.0, 420.0)
+const BULL_HEAD := preload("res://assets/characters/res072/jingak-head.res")
 const BASIC_END := 49.0 / 30.0
 const BASIC_RELEASE := 18.0 / 30.0
 const BASIC_CONTACT := 24.0 / 30.0
@@ -64,7 +65,7 @@ func draw(canvas: CanvasItem, now: float, shield: Vector2, waist: Vector2, foot:
 		var origin: Vector2 = basic.get("origin", shield + Vector2(0, 5 * visual_scale))
 		var endpoint: Vector2 = basic.point
 		_draw_frame(canvas, Art.BASIC_SHIELD_TEXTURES, Art.BASIC_SHIELD_FRAMES, frame - 12, shield, visual_scale, sign_x)
-		_draw_frame(canvas, Art.BASIC_SPIRIT_TEXTURES, Art.BASIC_SPIRIT_FRAMES, frame - 18, origin, visual_scale, sign_x, endpoint - origin)
+		_draw_bull_head(canvas, (now-float(basic.at)-BASIC_RELEASE)*30., origin, endpoint, visual_scale, sign_x, float(basic.get("range_px",0.)))
 		if basic.has("hit_at"):
 			_draw_frame(canvas, Art.BASIC_HIT_TEXTURES, Art.BASIC_HIT_FRAMES, _frame(now - float(basic.hit_at)), endpoint, visual_scale, sign_x)
 	if not taunt.is_empty():
@@ -90,6 +91,71 @@ func draw(canvas: CanvasItem, now: float, shield: Vector2, waist: Vector2, foot:
 			_draw_frame(canvas, Art.SHOCK_DUST_TEXTURES, Art.SHOCK_DUST_FRAMES, _frame(phase - PARRY_SHOVE), parry.wave_origin, visual_scale, sign_x)
 		_draw_frame(canvas, texture, dims, ghost_frame, foot, visual_scale, sign_x)
 
+
+func _draw_bull_head(canvas: CanvasItem, flight: float, launch: Vector2, target: Vector2, scale_factor: float, facing: float, range_px: float) -> void:
+	if flight < 0. or flight >= 18.:
+		return
+	var ray := target-launch
+	var reach := ray.length()
+	if reach < 1. or range_px <= reach: return
+	var direction := ray/reach
+	var u := clampf(flight/6.,0.,1.)
+	var exit_u := clampf((flight-6.)/12.,0.,1.)
+	var distance_px := reach * u*(.82+.18*u)
+	# Carry the release velocity through impact and ease off toward the exit.
+	var tangent := minf(reach*2.*1.18,1.85*(range_px-reach))
+	distance_px += exit_u*(tangent+(range_px-reach-tangent)*exit_u)
+	var progress := clampf(distance_px/range_px,0.,1.)
+	var size_curve := progress*(1.46-.46*progress)
+	var width := scale_factor*lerpf(25.6,276.,size_curve)
+	var size := Vector2(width,width*301./384.)
+	var muzzle := Vector2(.80,.84)
+	var aim_angle := atan2(direction.y,absf(direction.x))-.57
+	var tip := launch+direction*distance_px
+	canvas.draw_set_transform(tip,aim_angle*facing,Vector2(facing,1.))
+	var wake := smoothstep(0.,3.8,flight)*(1.-smoothstep(.51,.97,progress))
+	for lane in 3:
+		var points := PackedVector2Array()
+		var colors := PackedColorArray()
+		for j in 12:
+			var t := j/11.
+			var curl := sin(4.4*t+.22*flight+lane)*.052*t
+			var behind := minf(distance_px*.68,width*.68)*t
+			points.append(Vector2(-width*.44-behind,size.y*(-.41+.13*lane+curl)-behind*.34))
+			colors.append(Color(1.,.57+.075*lane,.24,.42*wake*sin(PI*t)*(1.-.35*t)))
+		canvas.draw_polyline_colors(points,colors,maxf(.8,width*.021),true)
+	_draw_jingak_surface(canvas,size,muzzle,flight,progress)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+# Warp and dissolve the rear of the mane first. Keep the face and horns legible.
+func _draw_jingak_surface(canvas: CanvasItem, size: Vector2, muzzle: Vector2, flight: float, progress: float) -> void:
+	const NX := 18
+	const NY := 11
+	var vertices := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var dissolve := smoothstep(.52,1.,progress)
+	var appear := .38+.62*smoothstep(0.,1.6,flight)
+	for y in NY+1:
+		for x in NX+1:
+			var uv := Vector2(float(x)/NX,float(y)/NY)
+			var mane := (1.-smoothstep(.06,.57,uv.x))*sin(PI*uv.y)
+			var ripple := sin(7.*uv.x-8.*uv.y+.34*flight)
+			var pos := (uv-muzzle)*size
+			pos.y += mane*size.y*(.03+.034*dissolve)*ripple
+			pos.x -= mane*size.x*(.035+.095*dissolve)
+			var edge := 1.50*dissolve-.26
+			var filament := uv.x+.075*sin(uv.y*17.+progress*4.)+.03*ripple
+			var opacity := smoothstep(edge-.22,edge+.12,filament)
+			var amber := (1.-opacity)*.48
+			colors.append(Color(1.+.18*amber,1.-.28*amber,1.-.39*amber,appear*opacity))
+			vertices.append(pos)
+			uvs.append(uv)
+			if x<NX and y<NY:
+				var i := y*(NX+1)+x
+				indices.append_array(PackedInt32Array([i,i+1,i+NX+1,i+1,i+NX+2,i+NX+1]))
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),indices,vertices,colors,uvs,PackedInt32Array(),PackedFloat32Array(),BULL_HEAD.get_rid())
 
 func draw_taunt_mark(canvas: CanvasItem, now: float, contact: float, activate: float, expires: float, head: Vector2, visual_scale: float) -> void:
 	var t := now - contact

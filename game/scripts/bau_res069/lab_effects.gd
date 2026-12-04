@@ -1,5 +1,7 @@
 extends Node2D
 
+signal contact_audio(cue: String, priority: int)
+
 const Boar := preload("res://assets/characters/bau-res069/Juvenile-Boar-No-Death.glb")
 const Charger := preload("res://assets/characters/bau-res069/charge.glb")
 const Orb := preload("res://scripts/bau_res069/Basic/Bau-Orb-Impact-FX.gd")
@@ -34,6 +36,7 @@ var burns: Array[Burn] = []
 var shot_origin := Vector2.ZERO
 var shot_end := Vector2.ZERO
 var shot_locked := false
+var previous_age := -1.0
 var rings := RINGS.new()
 
 func configure(source: Node3D, lens: Camera3D, field: Control, terrain: TextureRect) -> void:
@@ -120,6 +123,7 @@ func clear() -> void:
 	parry = null
 	burns.clear()
 	shot_locked = false
+	previous_age = -1.0
 	if is_instance_valid(background): background.self_modulate = Color.WHITE
 	for unit in targets: unit.hide()
 	if is_instance_valid(charge): charge.hide()
@@ -163,6 +167,8 @@ func sample(action: String, age: float) -> void:
 		_aim_shot()
 		shot_locked = age >= .60+Orb.CHARGE
 		orb.present(shot_origin,shot_end,age-.60)
+		if previous_age < .60 + Orb.CHARGE + Orb.FLIGHT and hit_age >= 0.0:
+			contact_audio.emit("S16", 2)
 	elif tiger != null:
 		var hit_age := age-Tiger.IMPACT_AT
 		var shove := smoothstep(0.0,.10,hit_age)*(1.0-smoothstep(.15,.57,hit_age))
@@ -172,6 +178,9 @@ func sample(action: String, age: float) -> void:
 		_aim_shot()
 		shot_locked = age >= 8.0/60.0
 		tiger.present(shot_origin,shot_end,age,camera.unproject_position(unit.position),camera.unproject_position(actor.position))
+		if previous_age < Tiger.IMPACT_AT and hit_age >= 0.0:
+			contact_audio.emit("S18", 3)
+		_dim_background(.15, age, 3.50)
 	elif quake != null:
 		var impact := age-2.36
 		var center := _quake_center()
@@ -180,8 +189,9 @@ func sample(action: String, age: float) -> void:
 			var hit_age := impact-quake.delay(camera.unproject_position(targets[i].position)-center)
 			_target_hit(targets[i],age,hit_age)
 			burns[i].present(hit_age)
-		var shade := .35*smoothstep(.35,1.30,age)*(1.0-smoothstep(1.05,2.46,impact))
-		background.self_modulate = Color(1.0-shade,1.0-shade,1.0-shade)
+		if previous_age < 2.36 and impact >= 0.0:
+			contact_audio.emit("S18", 3)
+		_dim_background(.60, age, 6.20)
 	elif guard != null or parry != null:
 		_guard_sample(age,parry != null)
 	elif action in ["Bau_13_Hit","Bau_14_Heavy"]:
@@ -194,7 +204,14 @@ func sample(action: String, age: float) -> void:
 		_pose(unit,"req046_basic_attack" if age < .85 else "req046_idle",age if age < .85 else fposmod(age,1.6))
 	else:
 		_pose(unit,"req046_idle",fposmod(age,1.6))
+	previous_age = age
 	under.queue_redraw()
+
+
+func _dim_background(strength: float, age: float, duration: float) -> void:
+	var opacity := strength * smoothstep(0.0, .30, age) * (1.0 - smoothstep(duration - .45, duration, age))
+	background.self_modulate = Color.WHITE.lerp(Color.BLACK, opacity)
+
 
 func _quake_center() -> Vector2:
 	return camera.unproject_position(actor.to_global(Vector3(-.043,0.0,.411)))

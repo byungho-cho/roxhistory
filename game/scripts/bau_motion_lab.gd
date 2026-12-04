@@ -2,6 +2,7 @@ extends Control
 
 signal exited
 
+const HuntAudio := preload("res://scripts/hunt_audio.gd")
 const CombatModel := preload("res://assets/characters/bau-res069/Bau-Step-Brace-Parry.glb")
 const TravelModel := preload("res://assets/characters/bau-res069/Bau-Basic-Stop.glb")
 const ListenModel := preload("res://assets/characters/bau-res069/Bau-Basic-Listen.glb")
@@ -46,6 +47,7 @@ var players := {}
 var clip_names := {}
 var model: Node3D
 var effects: CombatEffects
+var preview_audio := HuntAudio.new()
 var durations := {}
 var stop_route: Array
 var motion := ""
@@ -67,6 +69,8 @@ func _ready() -> void:
 	add_child(view)
 	view.setup(app, "bau", field, actions, durations, _play, func(): exited.emit())
 	effects.configure(actor, camera, field, view.background)
+	add_child(preview_audio)
+	effects.contact_audio.connect(preview_audio.cue)
 	view.select_initial("Bau_Idle")
 
 
@@ -152,6 +156,7 @@ func _set_pose(clip: String, phase: float) -> void:
 
 
 func _process(delta: float) -> void:
+	preview_audio.update(app != null and app.application_active and bool(app.settings.get_value("app", "sound", true)), false)
 	if motion.is_empty() or (app != null and not app.application_active):
 		return
 	elapsed += delta * view.speed

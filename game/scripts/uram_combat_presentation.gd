@@ -110,49 +110,57 @@ func sample_authored(clip: String, time: float, source: Node3D = null) -> void:
 		attachment.on_skeleton_update()
 
 
-func sample_spirit_bash(age: float, camera: Camera3D) -> void:
-	if spirit_bash_rig == null:
-		spirit_bash_rig = SPIRIT_BASH_MODEL.instantiate() as Node3D
-		add_child(spirit_bash_rig)
-	sample_authored("10_SingleBash", age, spirit_bash_rig)
-	var joints := PackedInt32Array()
-	var authored: Array[Quaternion] = []
-	for name in BASH_JOINT_NAMES + ["RightHand"]:
-		var id := skeleton.find_bone(name)
-		joints.append(id)
-		authored.append(skeleton.get_bone_pose_rotation(id))
-	animation.seek(0.0, true)
-	for i in joints.size():
-		var blend := .18 if i < 3 or i == joints.size() - 1 else .065
-		var id := joints[i]
-		skeleton.set_bone_pose_rotation(id, skeleton.get_bone_pose_rotation(id).slerp(authored[i], blend))
+func sample_spirit_bash(age: float, _camera: Camera3D) -> void:
+	# Start and finish on the actual guard pose, including its forearm socket.
+	sample("idle", 0.)
+	var t := age * 30.
+	var load_weight := smoothstep(0., 11., t) * (1. - smoothstep(13., 18., t))
+	var drive := smoothstep(13., 19., t) * (1. - smoothstep(21., 36., t))
+	var forward := (skeleton.global_basis.inverse() * (get_parent() as Node3D).global_basis.z).normalized()
+	var up := (skeleton.global_basis.inverse() * Vector3.UP).normalized()
+	var axis := up.cross(forward).normalized()
+	var hips := skeleton.find_bone("Hips")
+	var chest := skeleton.find_bone("Spine02")
+	var arm := skeleton.find_bone("RightArm")
+	var elbow := skeleton.find_bone("RightForeArm")
+	var hand := skeleton.find_bone("RightHand")
+	var reach := skeleton.get_bone_global_pose(arm).origin.distance_to(skeleton.get_bone_global_pose(elbow).origin)
+	var feet: Array[Transform3D] = []
+	for side in ["Left","Right"]:
+		feet.append(skeleton.get_bone_global_pose(skeleton.find_bone(side+"Foot")))
+	var wrist := skeleton.get_bone_global_pose(hand).origin
+	var forearm_rot := skeleton.get_bone_global_pose(elbow).basis.orthonormalized().get_rotation_quaternion()
+	var shift := (forward * (.29*drive - .18*load_weight) - up * (.15*load_weight + .05*drive)) * reach
+	var parent := skeleton.get_bone_parent(hips)
+	var hip_offset := skeleton.get_bone_global_pose(parent).basis.inverse()*shift if parent >= 0 else shift
+	skeleton.set_bone_pose_position(hips, skeleton.get_bone_pose_position(hips) + hip_offset)
 	skeleton.force_update_all_bone_transforms()
-	var frame := float(roundi(age * 30.0))
-	var push := smoothstep(7.0, 15.0, frame) * (1.0 - smoothstep(17.0, 28.0, frame))
-	var hand := joints[-1]
-	var initial := skeleton.get_bone_global_pose(hand)
-	var scale := projected_shield_height(camera) / 65.0
-	var forward := (get_parent() as Node3D).global_basis.z.normalized()
-	var projected := camera.unproject_position(shield.global_position + forward) - camera.unproject_position(shield.global_position)
-	if push > 0.0 and projected.length() > .001:
-		var extent := maxf(absf(projected.x), projected.length() * .60)
-		var displacement := forward * 15.0 * scale * push / extent
-		var goal := initial.origin + skeleton.global_basis.inverse() * displacement
-		for iteration in 22:
-			if skeleton.get_bone_global_pose(hand).origin.distance_to(goal) < .0004:
-				break
-			for index in BASH_JOINT_WEIGHTS.size():
-				var joint := joints[index]
-				var center := skeleton.get_bone_global_pose(joint).origin
-				var current := skeleton.get_bone_global_pose(hand).origin
-				var adjustment := Quaternion((current - center).normalized(), (goal - center).normalized())
-				_rotate_around_bone(joint, Quaternion.IDENTITY.slerp(adjustment, BASH_JOINT_WEIGHTS[index]))
-		var rotation := skeleton.get_bone_global_pose(hand).basis.orthonormalized().get_rotation_quaternion()
-		_rotate_around_bone(hand, initial.basis.orthonormalized().get_rotation_quaternion() * rotation.inverse())
-	travel.position = Vector3(0, travel.position.y, 0)
+	for i in 2:
+		var side: String = ["Left","Right"][i]
+		var foot := skeleton.find_bone(side+"Foot")
+		_bash_aim(foot, [skeleton.find_bone(side+"Leg"),skeleton.find_bone(side+"UpLeg")], feet[i].origin)
+		var foot_rotation := skeleton.get_bone_global_pose(foot).basis.orthonormalized().get_rotation_quaternion()
+		_rotate_around_bone(foot, feet[i].basis.orthonormalized().get_rotation_quaternion()*foot_rotation.inverse())
+	var lean := deg_to_rad(14.*drive - 7.*load_weight)
+	_rotate_around_bone(skeleton.find_bone("Spine"), Quaternion(axis,lean*.68))
+	_rotate_around_bone(chest, Quaternion(axis,lean*.32))
+	_rotate_around_bone(skeleton.find_bone("Head"), Quaternion(axis,-lean*.55))
+	var target := wrist + reach * (forward*(.99*drive-.21*load_weight) - up*.13*load_weight)
+	_bash_aim(hand,[elbow,arm,skeleton.find_bone("RightShoulder")],target)
+	# Let the shield follow the arm while restraining roll at full extension.
+	var current := skeleton.get_bone_global_pose(elbow).basis.orthonormalized().get_rotation_quaternion()
+	_rotate_around_bone(elbow,Quaternion.IDENTITY.slerp(forearm_rot*current.inverse(),.62))
 	if attachment != null:
 		attachment.on_skeleton_update()
 
+func _bash_aim(tip: int, joints: Array, goal: Vector3) -> void:
+	for iteration in 9:
+		for joint: int in joints:
+			var center := skeleton.get_bone_global_pose(joint).origin
+			var from := skeleton.get_bone_global_pose(tip).origin-center
+			var towards := goal-center
+			if from.length_squared() > .000001 and towards.length_squared() > .000001:
+				_rotate_around_bone(joint,Quaternion.IDENTITY.slerp(Quaternion(from.normalized(),towards.normalized()),.65))
 
 func projected_shield_height(camera: Camera3D) -> float:
 	var top := camera.unproject_position(shield.to_global(Vector3(0, SHIELD_RIM, 0)))

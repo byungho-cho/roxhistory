@@ -183,7 +183,8 @@ var campaign_saebom: CampaignSaebom
 var gold_rally := preload("res://scripts/saebom_approved/party_rally.gd").new()
 var gold_shots := preload("res://scripts/saebom_approved/projectile_fx.gd").new()
 var campaign_far_wing: Node2D
-var campaign_saebom_dim: ColorRect
+var campaign_cast_slot := -1
+var campaign_cast_move := ""
 var campaign_rally_facing := 1.0
 var campaign_bolts: Array[Dictionary] = []
 var campaign_echoes: Array[Dictionary] = []
@@ -400,14 +401,6 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			campaign_far_wing.name = "CampaignSaebomFarWing"
 			add_child(campaign_far_wing)
 			campaign_far_wing.draw.connect(_paint_campaign_wing.bind(campaign_far_wing, false))
-			campaign_saebom_dim = ColorRect.new()
-			campaign_saebom_dim.name = "CampaignSaebomCastDim"
-			campaign_saebom_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			campaign_saebom_dim.position = Vector2(-2048, -2048)
-			campaign_saebom_dim.size = Vector2(4096, 4096)
-			campaign_saebom_dim.z_index = 595
-			campaign_saebom_dim.hide()
-			add_child(campaign_saebom_dim)
 		if not story_encounter.is_empty() and pc_prepared_body_heights.size() > i:
 			var combat_rig: Skeleton3D = campaign_saebom.rig if i==2 and campaign_saebom!=null else null
 			if i == 0 and story_han_view != null: combat_rig = story_han_view.rig
@@ -913,6 +906,9 @@ func _target(i:int)->int:
 
 func _begin(i:int,key:String,target:int)->void:
 	var u:=units[i]
+	if i < 3 and not story_encounter.is_empty() and key in ["skill", "chain"]:
+		campaign_cast_slot = i
+		campaign_cast_move = key
 	if i==2 and local_melee_polish and target>=0:_sample_saebom_mode(u,target)
 	if i==1 and key=="skill" and not _story_uram_tank() and uram_ground_draw.is_valid():
 		var view:HybridCharacter=u.actor.preview
@@ -2337,7 +2333,8 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	_subtract_hp_and_show(j,amount)
 	if uram_res072 != null and i == 1 and key == "attack" and not uram_res072.basic.is_empty() and target.hp < hp_before:
 		uram_res072.basic.hit_at = elapsed
-		uram_res072.basic.point = impact_point
+		if not uram_res072.basic.has("origin"):
+			uram_res072.basic.point = impact_point
 	var res070_hit := i == 0 and j >= 3 and story_han_crescents != null and key in ["attack","skill","chain","han_chain_splash"]
 	if res070_hit and key == "skill" and is_instance_valid(story_han_res070) and target.hp < hp_before:
 		story_han_res070.follow_target(target.feet)
@@ -2387,7 +2384,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	# Other campaign basics keep their original contact, sound and motion.
 	var skip_saebom_flash := (campaign_saebom != null and (j == 2 or i == 2)) or (not story_encounter.is_empty() and key=="attack")
 	if res070_hit:
-		if key == "attack": story_han_crescents.hit(elapsed,_deer_tip(target))
+		if key == "attack": story_han_crescents.hit(elapsed,_combat_shoulder(target, .76))
 	elif i == 0 and j >= 3 and key == "attack" and story_han_view != null and authored_draw.is_valid():
 		authored_events.append({"tag":"han_basic","at":elapsed,"point":_deer_tip(target),"forward":Vector2.ZERO})
 	elif skip_saebom_flash:
@@ -2637,7 +2634,7 @@ func _sample_story_han(u: Dictionary) -> void:
 			HanContactPose.recoil(story_han_view, u.actor.preview.camera, ordinary_age)
 	if story_han_crescents != null:
 		if move == "attack":
-			story_han_crescents.sample_basic(story_han_view, age, _deer_tip(units[int(u.victim)]), u.actor.preview.camera)
+			story_han_crescents.sample_basic(story_han_view, age, _combat_shoulder(units[int(u.victim)], .76), u.actor.preview.camera)
 		else:
 			story_han_crescents.finish_pose()
 	_sample_story_han_blade(move, age)
@@ -2707,7 +2704,13 @@ func _sample_uram_spirit(unit: Dictionary, view: HybridCharacter, age: float) ->
 			var cast := uram_res072.basic
 			if not cast.is_empty() and age >= UramRes072.BASIC_RELEASE and not cast.has("origin"):
 				cast.scale = _uram_spirit_scale()
-				cast.origin = _uram_spirit_shield() + Vector2(0.0, 5.0 * float(cast.scale))
+				cast.origin = _uram_spirit_shield()
+				var enemy: Dictionary = units[int(cast.target)]
+				var origin: Vector2 = cast.origin
+				var previous_ray := _ranged_impact_anchor(enemy, enemy.feet - Vector2(0, 25)) - origin
+				var previous_end := previous_ray + Vector2(previous_ray.x, previous_ray.y * .43) * 1.1352
+				cast.range_px = 1.2 * previous_end.length()
+				cast.point = _combat_shoulder(enemy, .65)
 		"skill":
 			view.combat_art.sample_spirit_taunt(age)
 		"chain":
@@ -2769,8 +2772,38 @@ func _track_uram_spirit_targets() -> void:
 	for cast in [uram_res072.basic, uram_res072.taunt]:
 		if not cast.is_empty() and not cast.has("hit_at") and int(cast.target) >= 3:
 			var enemy := units[int(cast.target)]
-			if enemy.hp > 0:
+			if enemy.hp > 0 and not cast.has("range_px"):
 				cast.point = _ranged_impact_anchor(enemy, enemy.feet - Vector2(0, 25))
+
+func _campaign_cast_caster() -> Dictionary:
+	if campaign_cast_slot < 0 or ended or not story_outcome.is_empty():
+		return {}
+	var caster := units[campaign_cast_slot]
+	if caster.hp <= 0 or caster.get("story_dormant", false):
+		return {}
+	if caster.move != campaign_cast_move:
+		return {}
+	return caster
+
+
+func campaign_cast_dim() -> float:
+	var caster := _campaign_cast_caster()
+	if caster.is_empty(): return 0.0
+	var age := float(caster.age)
+	var duration := float(caster.actor.duration)
+	return (.15 if campaign_cast_move == "skill" else .60) * smoothstep(0.0, .30, age) * (1.0 - smoothstep(maxf(.30, duration - .45), maxf(.31, duration), age))
+
+
+func _campaign_cast_lights(index: int, caster: Dictionary) -> bool:
+	if caster.is_empty(): return false
+	if index == campaign_cast_slot: return true
+	if campaign_cast_move == "chain":
+		if campaign_cast_slot == 2: return index < 3 and units[index].hp > 0
+		if campaign_cast_slot == 0: return index >= 3 and units[index].hp > 0
+		if uram_res072 != null and uram_res072.parry.has("hit_at"):
+			return index >= 3 and units[index].hp > 0
+	return index == int(caster.victim) and units[index].hp > 0
+
 
 func _draw_pose(dt:float)->void:
 	if han_cinema_active(): han_cinema.clear_offset()
@@ -2778,17 +2811,21 @@ func _draw_pose(dt:float)->void:
 	_update_saebom_range()
 	if parry_drill: _update_drill_focus()
 	var focused := parry_drill and drill_focus_attacker >= 0
-	var ambient := Color.WHITE.lerp(Color.BLACK, DRILL_DIM if focused else spotlight_dim())
+	var active_caster := _campaign_cast_caster()
+	var dim := DRILL_DIM if focused else spotlight_dim() if story_encounter.is_empty() else campaign_cast_dim()
+	var ambient := Color.WHITE.lerp(Color.BLACK, dim)
 	for i in units.size():
 		var u:=units[i];var actor=u.actor
 		if bool(u.get("story_dormant", false)):
 			u.ring.hide()
 			actor.preview.hide()
 			continue
-		var isolated := (focused and (i == 1 or i == drill_focus_attacker)) or spotlight_attacker == i or spotlight_defender == i
+		var isolated := (focused and (i == 1 or i == drill_focus_attacker)) or spotlight_attacker == i or spotlight_defender == i or _campaign_cast_lights(i, active_caster)
 		var tint:=Color.WHITE if isolated else ambient
 		actor.preview.modulate=tint
 		u.ring.modulate=tint
+		if i == 1 and approved_shield_mesh != null:
+			approved_shield_mesh.modulate = tint
 		actor.preview.position=u.feet
 		var silhouette := float(Hunt.ActorSize.SQUAD_PREY_IDLE.get(u.id, 0.0))
 		Hunt.ActorSize.apply(actor.preview, u.id, neutral_actor_frame, silhouette)
@@ -2949,7 +2986,7 @@ func _draw_pose(dt:float)->void:
 	if is_instance_valid(uram_ground_layer):
 		uram_ground_layer.self_modulate=ambient
 		uram_ground_layer.queue_redraw()
-	paint.self_modulate=ambient
+	paint.self_modulate=ambient if story_encounter.is_empty() else Color.WHITE
 	if uram_res072 != null:
 		uram_res072.sync_wave(elapsed)
 	han_ground_layer.queue_redraw()
@@ -2958,11 +2995,7 @@ func _draw_pose(dt:float)->void:
 	if campaign_saebom != null:
 		campaign_far_wing.z_index = campaign_saebom.view.z_index - 1
 		campaign_far_wing.queue_redraw()
-		var caster := units[2]
-		var cast_age := float(caster.age) if caster.hp > 0 and caster.move == "skill" else -1.0
-		var dim := SaebomRes071.dim(cast_age, _effect_clock() - rally_silver_cast_at)
-		campaign_saebom_dim.color = Color(0, 0, 0, dim)
-		campaign_saebom_dim.visible = dim > 0.0
+
 	rally_silver_back.queue_redraw()
 	paint.queue_redraw()
 	bars_paint.queue_redraw()
@@ -3211,6 +3244,15 @@ func _uses_close_basic_pose(u:Dictionary,j:int)->bool:
 	for joint in ["front_upper.R","trunk","head","neck"]:
 		if sk.find_bone(joint)<0:return false
 	return true
+
+func _combat_shoulder(unit: Dictionary, weight: float) -> Vector2:
+	var view: HybridCharacter = unit.actor.preview
+	var rig := view.skeleton as Skeleton3D
+	var trunk := rig.find_bone("trunk")
+	if trunk < 0: return _deer_tip(unit)
+	var torso := _project_actor_point(view, rig.to_global(rig.get_bone_global_pose(trunk).origin))
+	return _deer_tip(unit).lerp(torso, weight)
+
 
 func _deer_tip(u:Dictionary)->Vector2:
 	var view:HybridCharacter=u.actor.preview

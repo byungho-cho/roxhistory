@@ -6,8 +6,9 @@ const SkillWave := preload("skill_crescent.gd")
 const SkillTrail := preload("skill_trail.gd")
 const BasicPose := preload("res://scripts/han_res066/basic_pose.gd")
 const SingleCut := preload("single_cut.gd")
-const BASIC_RELEASE := .17
-const BASIC_FLIGHT_SECONDS := .30
+const BASIC_POSE_FOLLOW_START := 3./30.
+const BASIC_RELEASE := .12
+const BASIC_FLIGHT_SECONDS := 7./30. - BASIC_RELEASE
 const BASIC_IMPACT := BASIC_RELEASE + BASIC_FLIGHT_SECONDS
 const SKILL_RELEASE := 14.0 / 30.0
 const APPROVED_FRAME_ZOOM := .72
@@ -72,8 +73,8 @@ func sample_basic(model: Han, age: float, target: Vector2, camera: Camera3D = nu
 	rig.set_bone_global_pose(rig.find_bone("Hips"), rig.global_transform.affine_inverse() * planted_hips)
 	rig.force_update_all_bone_transforms()
 	model.approved_weapon.global_transform = model.bone_world(model.hand_index) * grip
-	if basic_pose != null and camera != null and age >= BASIC_RELEASE:
-		basic_pose.follow(model, camera, age - BASIC_RELEASE)
+	if basic_pose != null and camera != null and age >= BASIC_POSE_FOLLOW_START:
+		basic_pose.follow(model, camera, age - BASIC_POSE_FOLLOW_START)
 	if not target.is_finite() or age >= BASIC_IMPACT: return
 	var tip: Vector2 = projection.call(model.approved_weapon.to_global(Han.APPROVED_BLADE_TIP))
 	tip /= scale_factor
@@ -86,6 +87,7 @@ func sample_basic(model: Han, age: float, target: Vector2, camera: Camera3D = nu
 		basic.normal = tip.direction_to(target)
 		basic.impact = -1.0
 		basic_burst_at = -1.0
+	basic.target = target
 	basic.travel = phase
 	basic.pos = basic.born.lerp(target, phase) + Vector2.UP * (4.0 * sin(PI * phase))
 	basic.queue_redraw()

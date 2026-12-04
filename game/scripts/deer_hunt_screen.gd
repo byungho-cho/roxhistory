@@ -3615,6 +3615,13 @@ func _tick_hunt_frame(delta: float) -> void:
 		return
 	_advance_hunt_frame(delta)
 	_sample_first_hunt_res070(manual_combat_clock)
+	if first_hunt_crescents != null and not result_shown and not is_instance_valid(chapter_story_battle):
+		var dim := 0.0
+		if is_instance_valid(first_hunt_res070) and first_hunt_res070.active:
+			var age: float = manual_combat_clock - first_hunt_res070.started
+			var duration := HanRes070.ULTIMATE_END if first_hunt_res070.ultimate else HanRes070.SKILL_END
+			dim = (.60 if first_hunt_res070.ultimate else .15) * smoothstep(0.0, .30, age) * (1.0 - smoothstep(duration - .45, duration, age))
+		ground.self_modulate = Color.WHITE.lerp(Color.BLACK, dim)
 	if first_hunt_crescents != null:
 		var basic_finished := first_hunt_crescents.action == "basic" and pose_clock >= RULES.POSE_SECONDS
 		var skill_finished := first_hunt_crescents.action == "skill" and _first_hunt_combo_clock() >= HanModel.DUEL_COMBO_RECOVERY.length
@@ -3631,6 +3638,7 @@ func _advance_hunt_frame(delta: float) -> void:
 		var had_cinema: bool = chapter_story_battle.han_cinema_active()
 		if chapter_story_battle.story_outcome.is_empty() or had_cinema:
 			chapter_story_battle.tick(delta, false, delta)
+		ground.self_modulate = Color.WHITE.lerp(Color.BLACK, chapter_story_battle.campaign_cast_dim())
 		if had_cinema:
 			var cinema: ApprovedHanCinema = chapter_story_battle.han_cinema
 			ground.self_modulate = cinema.foreground_tint() if cinema.active() else Color.WHITE
@@ -4836,6 +4844,7 @@ func _finish_visual_ready() -> bool:
 func show_result() -> void:
 	if result_shown: return
 	result_shown = true
+	ground.self_modulate = Color.WHITE
 	app.sync_audio()
 	rally_art.cancel()
 	rally_cloud_at=-INF

@@ -128,7 +128,5 @@ func draw_cut(idx:int,fade:float):
 		draw_line(points[i-1],points[i],Color(.75,.97,1.,.96*fade),2.4*w,true)
 
 func _draw():
-	var dim:=smoothstep(.10,1.62,age)*(1.-smoothstep(3.33,4.09,age))
-	draw_rect(field,Color(.028,.05,.115,.57*dim))
 	draw_cut(0,1.-smoothstep(1.30,1.97,age))
 	draw_cut(1,1.-smoothstep(1.87,2.26,age))
