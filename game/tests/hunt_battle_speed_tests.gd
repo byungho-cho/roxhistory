@@ -1,4 +1,6 @@
 extends SceneTree
+
+const SkillCharge := preload("res://scripts/hunt_skill_charge.gd")
 ## Real Main-route touch inputs and fixed real-frame timing; use a disposable save.
 var app
 var failures:=0
@@ -103,7 +105,7 @@ func run()->void:
 	var sp_before:float=squad.units[0].sp
 	await frames(60)
 	check(absf(squad.elapsed-before-2.0)<.05 and absf((50.0-before)-(50.0-squad.elapsed)-2.0)<.05,"1-2 existing 50s fight timer drains two seconds in two real seconds")
-	check(absf(float(squad.units[0].sp)-sp_before-2.0/3.1)<.04,"1-2 retains existing SP charge per simulation second at real 1x")
+	check(absf(float(squad.units[0].sp)-SkillCharge.advance(sp_before,2.0))<.04,"1-2 charges on the shared SP clock at real 1x")
 	for stage_id in [2,3,4]:
 		h=await enter(stage_id)
 		if not is_instance_valid(h):quit(93);return
@@ -117,7 +119,7 @@ func run()->void:
 		sp_before=squad.units[0].sp
 		await frames(30)
 		check(absf(squad.elapsed-before-1.0)<.05,"later actual combat countdown ticks one second per 30 real frames")
-		check(absf(float(squad.units[0].sp)-sp_before-1.0/3.1)<.04,"later story still charges SP at the same 1x clock")
+		check(absf(float(squad.units[0].sp)-SkillCharge.advance(sp_before,1.0))<.04,"later story still charges SP at the same 1x clock")
 	app.queue_free()
 	await frames(7)
 	print("RESULT ",checks-failures,"/",checks)

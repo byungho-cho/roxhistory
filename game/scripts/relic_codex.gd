@@ -817,7 +817,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
 	sync_record_playback()
 	chapter_record.tick(delta, not animating)
-	var duration: float = CHAPTER_RECORD_PLAYBACK.DURATION
+	var duration := chapter_record.duration()
 	var position := clampf(player.stream_position, 0.0, duration)
 	playback_bar.size.x = 1248.0 * (position / duration)
 	playback_time.text = _timestamp(int(position)) + " / " + _timestamp(roundi(duration))

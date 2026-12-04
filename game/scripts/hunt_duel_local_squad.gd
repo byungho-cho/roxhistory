@@ -1,5 +1,7 @@
 extends Node2D
 
+const SkillCharge := preload("res://scripts/hunt_skill_charge.gd")
+
 const BasicRope := preload("res://scripts/saebom_rope_sling_basic_presentation.gd")
 var basic_rope_glow:=BasicRope.make_glow()
 var basic_rope_hit:=Vector2.INF
@@ -1816,7 +1818,7 @@ func _step(dt:float)->void:
 		if i >= 3 and units[1].hp > 0 and float(u.get("uram_spirit_taunt_start", 0.0)) > elapsed:
 			continue
 		if float(u.get("uram_splash_stun_until",0.))>elapsed:continue
-		if i<3:u.sp=minf(3.0,u.sp+dt/3.1)
+		if i < 3: u.sp = SkillCharge.advance(u.sp, dt)
 		var target:=_target(i)
 		if target<0:continue
 		var ours:Vector2=u.feet

@@ -5,7 +5,7 @@ signal hp_lost(side: int, before: int, after: int)
 const MAX_SP := 3.0
 const REVIVE_SECONDS := 1.0
 const CampaignRules = preload("res://scripts/deer_hunt_rules.gd")
-const TIME_PER_SP := 3.0
+const SkillCharge := preload("res://scripts/hunt_skill_charge.gd")
 const BASIC_EVERY := CampaignRules.AUTO_INTERVAL
 const ALLY_HP := 100
 const ENEMY_HP := {"forest":100,"stag":100,"adult":180}
@@ -33,9 +33,9 @@ func living() -> bool:
 func advance(delta: float) -> Array[int]:
 	var revived: Array[int] = []
 	if hp[0] > 0:
-		sp = minf(MAX_SP, sp + delta / TIME_PER_SP)
+		sp = SkillCharge.advance(sp, delta)
 	else:
-		sp = minf(MAX_SP, sp + maxf(0.0, elapsed + delta - revive_at[0]) / TIME_PER_SP)
+		sp = SkillCharge.advance(sp, maxf(0.0, elapsed + delta - revive_at[0]))
 	elapsed += delta
 	for side in 2:
 		if revive_at[side] >= 0.0 and elapsed + 0.000001 >= revive_at[side]:

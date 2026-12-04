@@ -1,0 +1,301 @@
+{
+  "chapter": 1,
+  "version": "integration-v03",
+  "picture_duration": 142.125,
+  "playback_rate": 1,
+  "cues": [
+    {
+      "id": "ch1-01",
+      "text": "옛날 옛적, 산도 강도 아직 이름이 없던 시절.",
+      "reveal_start": 5.536667,
+      "full_reveal": 5.536667,
+      "voice_start": 5.476667,
+      "voice_end": 9.876667,
+      "hold_until": 10.096667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-02",
+      "text": "뜨겁던 땅이 식어 바다가 생기고,",
+      "reveal_start": 10.426667,
+      "full_reveal": 10.426667,
+      "voice_start": 10.366667,
+      "voice_end": 12.966667,
+      "hold_until": 13.866667,
+      "highlights": [
+        "바다"
+      ]
+    },
+    {
+      "id": "ch1-03",
+      "text": "한참 뒤에는 숲 사이로\n짐승들이 다니기 시작했다.",
+      "reveal_start": 14.416667,
+      "full_reveal": 15.406667,
+      "voice_start": 14.356667,
+      "voice_end": 18.556667,
+      "hold_until": 18.736667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-04",
+      "text": "먼 옛날, 아프리카.\n두 발로 대지를 걷는 한 무리가 있었다.",
+      "reveal_start": 18.906667,
+      "full_reveal": 19.896667,
+      "voice_start": 18.846667,
+      "voice_end": 23.746667,
+      "hold_until": 24.446667,
+      "highlights": [
+        "아프리카"
+      ]
+    },
+    {
+      "id": "ch1-05",
+      "text": "그 이름은 오스트랄로피테쿠스.",
+      "reveal_start": 24.706667,
+      "full_reveal": 24.706667,
+      "voice_start": 24.646667,
+      "voice_end": 27.246667,
+      "hold_until": 27.716667,
+      "highlights": [
+        "오스트랄로피테쿠스"
+      ]
+    },
+    {
+      "id": "ch1-06",
+      "text": "그 뒤로 오랜 세월,\n여러 인류가 저마다의 길을 걸었다.",
+      "reveal_start": 27.946667,
+      "full_reveal": 28.936667,
+      "voice_start": 27.886667,
+      "voice_end": 32.886667,
+      "hold_until": 33.046667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-07",
+      "text": "호모 에렉투스는 아프리카를 벗어나\n낯선 땅으로 향했다.",
+      "reveal_start": 33.256667,
+      "full_reveal": 34.246667,
+      "voice_start": 33.196667,
+      "voice_end": 37.996667,
+      "hold_until": 38.146667,
+      "highlights": [
+        "호모 에렉투스"
+      ]
+    },
+    {
+      "id": "ch1-08",
+      "text": "불을 다루게 된 이들은\n그 불빛 곁에서 긴 밤을 견뎠다.",
+      "reveal_start": 38.366667,
+      "full_reveal": 39.356667,
+      "voice_start": 38.306667,
+      "voice_end": 42.856667,
+      "hold_until": 43.166667,
+      "highlights": [
+        "불"
+      ]
+    },
+    {
+      "id": "ch1-09",
+      "text": "훗날 네안데르탈인과 또 다른 인류가\n같은 시대를 살았다.",
+      "reveal_start": 43.386667,
+      "full_reveal": 44.376667,
+      "voice_start": 43.326667,
+      "voice_end": 47.626667,
+      "hold_until": 48.146667,
+      "highlights": [
+        "네안데르탈인"
+      ]
+    },
+    {
+      "id": "ch1-10",
+      "text": "그중 우리가 가장 위대하다고 믿는,\n오늘날 우리의 조상!",
+      "reveal_start": 48.376667,
+      "full_reveal": 49.366667,
+      "voice_start": 48.316667,
+      "voice_end": 52.566667,
+      "hold_until": 53.146667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-11",
+      "text": "호모 사피엔스.",
+      "reveal_start": 53.386667,
+      "full_reveal": 54.186667,
+      "voice_start": 53.346667,
+      "voice_end": 54.846667,
+      "hold_until": 55.566667,
+      "highlights": [
+        "호모 사피엔스"
+      ]
+    },
+    {
+      "id": "ch1-12",
+      "text": "바로 우리다.",
+      "reveal_start": 55.846667,
+      "full_reveal": 56.486667,
+      "voice_start": 55.806667,
+      "voice_end": 57.206667,
+      "hold_until": 58.586667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-13",
+      "text": "오늘날 만주와 한반도라 부르는 땅에서도\n사람들은 먹을 것을 찾아 물길을 따라 걸었다.",
+      "reveal_start": 58.946667,
+      "full_reveal": 60.020667,
+      "voice_start": 58.886667,
+      "voice_end": 65.836667,
+      "hold_until": 66.266667,
+      "highlights": [
+        "만주와 한반도"
+      ]
+    },
+    {
+      "id": "ch1-14",
+      "text": "열매를 모으고,\n짐승이 지나간 흔적을 따라갔다.",
+      "reveal_start": 66.516667,
+      "full_reveal": 67.506667,
+      "voice_start": 66.456667,
+      "voice_end": 70.056667,
+      "hold_until": 71.116667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-15",
+      "text": "손에 쥔 돌을 두드려\n뗀석기를 만들었다.",
+      "reveal_start": 71.346667,
+      "full_reveal": 72.336667,
+      "voice_start": 71.286667,
+      "voice_end": 74.736667,
+      "hold_until": 76.296667,
+      "highlights": [
+        "뗀석기"
+      ]
+    },
+    {
+      "id": "ch1-16",
+      "text": "북쪽 큰 산이 겨울마다 바람을 풀어놓는단다.",
+      "reveal_start": 79.136667,
+      "full_reveal": 79.136667,
+      "voice_start": 79.076667,
+      "voice_end": 82.926667,
+      "hold_until": 83.206667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-17",
+      "text": "바람이 골짜기를 다 돌아 여기까지 오면,\n아무리 큰 불도 꺼지고 말지.",
+      "reveal_start": 83.446667,
+      "full_reveal": 84.574667,
+      "voice_start": 83.386667,
+      "voice_end": 89.036667,
+      "hold_until": 89.646667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-18",
+      "text": "그럼 내일은 불이 없어요?",
+      "reveal_start": 89.916667,
+      "full_reveal": 89.916667,
+      "voice_start": 89.856667,
+      "voice_end": 91.406667,
+      "hold_until": 93.206667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-19",
+      "text": "그래서 불씨를 재 속에 숨겨 두는 거야.",
+      "reveal_start": 93.526667,
+      "full_reveal": 93.526667,
+      "voice_start": 93.466667,
+      "voice_end": 96.466667,
+      "hold_until": 97.136667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-20",
+      "text": "자, 네가 덮어 볼래?",
+      "reveal_start": 97.406667,
+      "full_reveal": 97.406667,
+      "voice_start": 97.346667,
+      "voice_end": 99.846667,
+      "hold_until": 100.256667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-21",
+      "text": "이쪽으로 갔네.\n오늘 하루 종일 굶지 않으려면, 이놈을 꼭 잡아야 해!",
+      "reveal_start": 109.696667,
+      "full_reveal": 110.686667,
+      "voice_start": 109.636667,
+      "voice_end": 115.386667,
+      "hold_until": 115.486667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-22",
+      "text": "그나마 있는 식량이 다 떨어지기 전에\n꼭 잡아 올게.",
+      "reveal_start": 115.716667,
+      "full_reveal": 116.736667,
+      "voice_start": 115.656667,
+      "voice_end": 120.606667,
+      "hold_until": 121.216667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-23",
+      "text": "저기, 강가에.\n사슴이 물을 마시고 있어.",
+      "reveal_start": 121.586667,
+      "full_reveal": 122.576667,
+      "voice_start": 121.526667,
+      "voice_end": 124.976667,
+      "hold_until": 125.276667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-24",
+      "text": "한결, 넌 저쪽에서 사슴을 몰아줘.\n난 이쪽에서 기다릴게.",
+      "reveal_start": 125.556667,
+      "full_reveal": 126.546667,
+      "voice_start": 125.496667,
+      "voice_end": 129.946667,
+      "hold_until": 130.346667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-25",
+      "text": "그럼 난 저 풀숲 너머에 있을게.",
+      "reveal_start": 130.636667,
+      "full_reveal": 130.636667,
+      "voice_start": 130.576667,
+      "voice_end": 132.676667,
+      "hold_until": 132.956667,
+      "highlights": []
+    },
+    {
+      "id": "ch1-26",
+      "text": "좋아. 내가 먼저 움직일게.",
+      "reveal_start": 133.196667,
+      "full_reveal": 133.196667,
+      "voice_start": 133.136667,
+      "voice_end": 136.636667,
+      "hold_until": 138.016667,
+      "highlights": []
+    }
+  ],
+  "music": [
+    {
+      "id": "development-theme",
+      "start": 56.166667,
+      "end": 105.366667,
+      "source_start": 9.7,
+      "source_end": 58.9
+    }
+  ],
+  "final_shot_start": 138.036667,
+  "end_behavior": "Preserve existing game runtime destinations and first-view reward. Graphic ends in a short fade.",
+  "picture_frame_count": 3411,
+  "picture_fps": 24,
+  "title_ends": 5.291667,
+  "hunt_game_style_begins": 109.046667
+}

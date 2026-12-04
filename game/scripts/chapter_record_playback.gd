@@ -1,20 +1,18 @@
 extends RefCounted
 
-const DURATION := 3281 / 24.0
-const HOLD_SECONDS := .35
-const FIRST_FOOTER_HEIGHT := 60.0
-# Whole-caption time, narration boundary, and displayed character count.
-# Only longer captions can add reading time to the approved master.
-const LONG_CAPTIONS := [
-	Vector3(12.50, 16.78, 34), Vector3(20.00, 22.22, 39),
-	Vector3(27.50, 30.875, 33), Vector3(33.60, 36.29, 40),
-	Vector3(38.00, 41.25, 37), Vector3(44.00, 46.08, 39),
-	Vector3(48.00, 50.79, 35), Vector3(60.00, 64.30, 55),
-	Vector3(65.50, 69.08, 34), Vector3(78.68, 81.25, 33),
-	Vector3(84.03, 87.23, 46), Vector3(107.73, 113.46, 46),
-	Vector3(113.77, 118.93, 32), Vector3(119.29, 123.16, 30),
-	Vector3(123.28, 128.10, 35),
+const Caption := preload("res://scripts/chapter_record_caption.gd")
+const CUE_PATH := "res://data/chapter1_cues.json"
+const TRACKS := [
+	preload("res://assets/video/chapter-one/chapter1_voice.ogg"),
+	preload("res://assets/video/chapter-one/chapter1_sfx.ogg"),
+	preload("res://assets/video/chapter-one/chapter1_bgm.ogg"),
 ]
+const MUSIC := 2
+const DURATION := 142.125
+const HOLD_SECONDS := .35
+const AUDIO_CHECK_INTERVAL := .70
+const AUDIO_DRIFT_LIMIT := .13
+const FIRST_FOOTER_HEIGHT := 60.0
 
 signal completed
 
@@ -26,15 +24,22 @@ var hint_claim: Callable
 var hint_time := 0.0
 var motion_enabled: bool
 var visual_age := 0.0
-var caption_index := 0
-var reading_left := 0.0
 var pressed_time := 0.0
 var suspended := false
 var ended := false
+var cues: Array = []
+var music_cues: Array = []
+var title_ends := 0.0
+var caption_index := -1
+var revealed_caption := -1
+var suppressed_music := -1
+var last_audio_check := -1.0
+var caption: Caption
+var stems: Array[AudioStreamPlayer] = []
 
 
 class HoldArea extends Control:
-	signal released
+	signal released(tap: bool)
 	const NONE := -2
 	const MOUSE := -1
 	var pointer := NONE
@@ -55,33 +60,50 @@ class HoldArea extends Control:
 		if pointer == NONE:
 			return
 		if event is InputEventScreenTouch and event.index == pointer and (event.canceled or not event.pressed):
-			clear_hold()
+			clear_hold(not event.canceled and _inside(event.position))
 			get_viewport().set_input_as_handled()
 		elif event is InputEventMouseButton and pointer == MOUSE and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-			clear_hold()
+			clear_hold(_inside(event.position))
 			get_viewport().set_input_as_handled()
-		elif event is InputEventScreenDrag and event.index == pointer:
-			var local: Vector2 = get_global_transform_with_canvas().affine_inverse() * (event as InputEventScreenDrag).position
-			if not Rect2(Vector2.ZERO, size).has_point(local):
-				clear_hold()
-		elif event is InputEventMouseMotion and pointer == MOUSE and event.button_mask & MOUSE_BUTTON_MASK_LEFT == 0:
+		elif event is InputEventScreenDrag and event.index == pointer and not _inside(event.position):
 			clear_hold()
+		elif event is InputEventMouseMotion and pointer == MOUSE:
+			if event.button_mask & MOUSE_BUTTON_MASK_LEFT == 0 or not _inside(event.position):
+				clear_hold()
+
+	func _inside(point: Vector2) -> bool:
+		return Rect2(Vector2.ZERO, size).has_point(get_global_transform_with_canvas().affine_inverse() * point)
 
 	func _notification(what: int) -> void:
 		if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
 			clear_hold()
 
-	func clear_hold() -> void:
+	func clear_hold(tap := false) -> void:
 		var was_pressed := pointer != NONE
 		pointer = NONE
 		if was_pressed:
-			released.emit()
+			released.emit(tap)
 
 
 func _init(video_player: VideoStreamPlayer, app: Node) -> void:
 	video = video_player
 	motion_enabled = not app.reduced_ui_motion()
 	hint_claim = app.claim_chapter_record_hold_hint
+	var timeline: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CUE_PATH))
+	cues = timeline.cues
+	music_cues = timeline.music
+	title_ends = float(timeline.title_ends)
+	caption = Caption.new()
+	video.add_child(caption)
+	for i in TRACKS.size():
+		var stem := AudioStreamPlayer.new()
+		stem.name = ["ChapterRecordVoice", "ChapterRecordSFX", "ChapterRecordBGM"][i]
+		stem.stream = TRACKS[i]
+		stem.bus = &"BGM" if i == MUSIC else &"SFX"
+		if i == MUSIC:
+			stem.volume_db = linear_to_db(1.0 / (SoundSettings.BGM_REFERENCE_GAIN * SoundSettings.BGM_MIX))
+		video.add_child(stem)
+		stems.append(stem)
 	video.finished.connect(_on_video_finished)
 
 
@@ -148,10 +170,24 @@ func set_suspended(blocked: bool) -> void:
 	_sync_player()
 
 
+func duration() -> float:
+	var stream_duration := video.get_stream_length()
+	return stream_duration if stream_duration > 0.0 else DURATION
+
+
 func tick(delta: float, presentable := true) -> void:
-	fast.enabled = presentable and not suspended and not ended and video.is_playing()
-	if not fast.enabled:
+	var playing := not suspended and not ended and video.is_playing()
+	fast.enabled = presentable and playing
+	if not playing:
 		return
+	var seconds := maxf(0.0, video.stream_position)
+	if fast.enabled:
+		_animate_controls(delta)
+	_update_caption(seconds)
+	_sync_audio(seconds)
+
+
+func _animate_controls(delta: float) -> void:
 	if hint_claim.is_valid():
 		if hint_claim.call():
 			hint_time = 3.5
@@ -161,34 +197,119 @@ func tick(delta: float, presentable := true) -> void:
 	if fast.pointer != HoldArea.NONE:
 		pressed_time += delta
 		if pressed_time >= HOLD_SECONDS and video.speed_scale == 1.0:
-			reading_left = 0.0
-			video.speed_scale = 2.0
-			_sync_player()
+			_set_speed(2.0)
 	visual_age += delta
 	fast.arrows.position.y = sin(TAU * visual_age / 1.25) * 2.5 if motion_enabled else 0.0
 	fast.arrows.modulate.a = 1.0 if video.speed_scale == 2.0 else .76
-	if reading_left > 0.0:
-		reading_left = maxf(0.0, reading_left - delta)
-		_sync_player()
+
+
+func _update_caption(seconds: float) -> void:
+	var next := caption_index + 1
+	while next < cues.size() and seconds >= float(cues[next].reveal_start):
+		caption_index = next
+		caption.show_cue(cues[next])
+		next += 1
+	if caption_index < 0:
+		caption.hide()
 		return
-	while caption_index < LONG_CAPTIONS.size() and video.stream_position >= LONG_CAPTIONS[caption_index].y:
-		var cue: Vector3 = LONG_CAPTIONS[caption_index]
-		caption_index += 1
-		if video.speed_scale == 1.0 and video.stream_position < cue.y + .16:
-			var available := cue.y - cue.x
-			reading_left = clampf(.4 + cue.z / 14.0 - available, 0.0, 1.15)
-			if reading_left > 0.0:
-				_sync_player()
-				return
+	var cue: Dictionary = cues[caption_index]
+	var start: float = cue.reveal_start
+	if seconds > float(cue.hold_until) or (seconds < start and revealed_caption != caption_index):
+		caption.hide()
+		return
+	var finish: float = cue.full_reveal
+	var reveal := inverse_lerp(start, finish, seconds) if finish > start else 1.0
+	if revealed_caption == caption_index:
+		reveal = 1.0
+	caption.set_reveal(reveal)
 
 
-func _release_fast() -> void:
+func _release_fast(tap: bool) -> void:
+	var was_fast := video.speed_scale == 2.0
 	pressed_time = 0.0
-	video.speed_scale = 1.0
+	_set_speed(1.0)
+	if tap and not was_fast and fast.enabled and not suspended and not ended:
+		_tap_forward()
+
+
+func _tap_forward() -> void:
+	var seconds := video.stream_position
+	if seconds < title_ends:
+		return
+	_update_caption(seconds)
+	if caption_index >= 0 and revealed_caption != caption_index and seconds < float(cues[caption_index].full_reveal):
+		revealed_caption = caption_index
+		caption.set_reveal(1.0)
+		return
+	var next := caption_index + 1
+	if next >= cues.size():
+		return
+	var cue: Dictionary = cues[next]
+	# Keep the first syllable, which is authored slightly before visible text.
+	var target := minf(float(cue.voice_start), float(cue.reveal_start))
+	video.stream_position = target
+	caption_index = next
+	revealed_caption = -1
+	caption.show_cue(cue)
+	caption.hide()
+	suppressed_music = _music_at(target)
+	if suppressed_music >= 0 and is_equal_approx(target, float(music_cues[suppressed_music].start)):
+		suppressed_music = -1
+	_stop_audio()
+	_sync_audio(target, true)
+
+
+func _set_speed(rate: float) -> void:
+	if video.speed_scale == rate:
+		return
+	video.speed_scale = rate
+	for stem in stems:
+		stem.pitch_scale = rate
+	# Account for any queued samples at the next sync without restarting a song.
+	last_audio_check = -1.0
 
 
 func _sync_player() -> void:
-	video.paused = suspended or ended or reading_left > 0.0
+	video.paused = suspended or ended
+	for stem in stems:
+		stem.stream_paused = video.paused
+	if not video.paused:
+		last_audio_check = -1.0
+
+
+func _music_at(seconds: float) -> int:
+	for i in music_cues.size():
+		var song: Dictionary = music_cues[i]
+		if seconds >= float(song.start) and seconds < float(song.end):
+			return i
+	return -1
+
+
+func _sync_audio(seconds: float, force := false) -> void:
+	var song := _music_at(seconds)
+	var check := last_audio_check < 0.0 or seconds - last_audio_check >= AUDIO_CHECK_INTERVAL
+	for i in stems.size():
+		var stem := stems[i]
+		var audible := i != MUSIC or (song >= 0 and song != suppressed_music)
+		if not audible or seconds >= stem.stream.get_length():
+			if stem.playing:
+				stem.stop()
+			continue
+		var latency := AudioServer.get_output_latency() * video.speed_scale
+		if not stem.playing or force:
+			stem.play(seconds)
+		elif check:
+			var current := stem.get_playback_position() + AudioServer.get_time_since_last_mix() * video.speed_scale - latency
+			if absf(current - seconds) > AUDIO_DRIFT_LIMIT:
+				stem.seek(minf(seconds + latency, stem.stream.get_length() - .001))
+	if check:
+		last_audio_check = seconds
+
+
+func _stop_audio() -> void:
+	for stem in stems:
+		stem.stop()
+	last_audio_check = -1.0
 
 
 func _on_video_finished() -> void:
@@ -197,5 +318,6 @@ func _on_video_finished() -> void:
 	ended = true
 	fast.clear_hold()
 	fast.enabled = false
+	_stop_audio()
 	_sync_player()
 	completed.emit()

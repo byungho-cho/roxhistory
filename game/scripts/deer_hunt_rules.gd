@@ -7,7 +7,7 @@ const MAX_HP := 100
 const COUNTER_DAMAGE := 2
 const MAX_ORBS := 3
 const PARTY_HP := [34, 33, 33]
-const CHARGE_SECONDS := [1.5, 1.8, 2.0]
+const SkillCharge := preload("res://scripts/hunt_skill_charge.gd")
 const PARTY_SKILLS := ["thrust", "strike", "team"]
 const BASIC_INTERVAL := 10.0 / 14.0
 const POSE_SECONDS := 0.52
@@ -306,7 +306,8 @@ func advance(delta: float, tick_rally := true, prefer_manual := false) -> String
 	if tick_rally:
 		advance_rally_clock(delta)
 	for index in party_hp.size():
-		if skills_enabled and party_hp[index]>0:charges[index]=minf(MAX_ORBS,charges[index]+delta/CHARGE_SECONDS[index])
+		if skills_enabled and party_hp[index] > 0:
+			charges[index] = SkillCharge.advance(charges[index], delta)
 	prey_stun_remaining = maxf(0.0, prey_stun_remaining - delta)
 	action_lock = maxf(0.0, action_lock - delta)
 	basic_lock = maxf(0.0, basic_lock - delta)
