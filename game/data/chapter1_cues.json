@@ -242,22 +242,22 @@
     },
     {
       "id": "ch1-21",
-      "text": "이쪽으로 갔네.\n오늘 하루 종일 굶지 않으려면, 이놈을 꼭 잡아야 해!",
+      "text": "이쪽으로 갔네.\n하루 종일 굶지 않으려면 꼭 잡아야 해!",
       "reveal_start": 109.696667,
       "full_reveal": 110.686667,
       "voice_start": 109.636667,
-      "voice_end": 115.386667,
-      "hold_until": 115.486667,
+      "voice_end": 113.456667,
+      "hold_until": 114.186667,
       "highlights": []
     },
     {
       "id": "ch1-22",
-      "text": "그나마 있는 식량이 다 떨어지기 전에\n꼭 잡아 올게.",
+      "text": "우리 이번엔 실패하지 말고,\n힘을 모아 반드시 잡자!",
       "reveal_start": 115.716667,
       "full_reveal": 116.736667,
       "voice_start": 115.656667,
-      "voice_end": 120.606667,
-      "hold_until": 121.216667,
+      "voice_end": 119.366667,
+      "hold_until": 120.096667,
       "highlights": []
     },
     {
@@ -292,12 +292,12 @@
     },
     {
       "id": "ch1-26",
-      "text": "좋아. 내가 먼저 움직일게.",
+      "text": "내가 먼저 저 앞에 가서 기다릴께.",
       "reveal_start": 133.196667,
       "full_reveal": 133.196667,
       "voice_start": 133.136667,
-      "voice_end": 136.636667,
-      "hold_until": 138.016667,
+      "voice_end": 135.406667,
+      "hold_until": 136.336667,
       "highlights": []
     }
   ],
