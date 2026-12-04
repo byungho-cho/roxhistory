@@ -231,6 +231,10 @@ func duration() -> float:
 	return stream_duration if stream_duration > 0.0 else DURATION
 
 
+var complete_at := INF
+var reached_complete_at := false
+
+
 func tick(delta: float, presentable := true) -> void:
 	var available := not suspended and not ended and video.is_playing()
 	pause_target.disabled = not (presentable and available)
@@ -239,6 +243,11 @@ func tick(delta: float, presentable := true) -> void:
 	if not playing:
 		return
 	var seconds := maxf(0.0, video.stream_position)
+	# Leave the first viewing on the last bright pose, before the decoder advances to black.
+	if presentable and is_finite(complete_at) and seconds + delta * video.speed_scale >= complete_at:
+		reached_complete_at = true
+		_on_video_finished()
+		return
 	if fast.enabled:
 		_animate_controls(delta)
 	_update_caption(seconds)
@@ -297,7 +306,10 @@ func _advance_brush(seconds: float, delta: float) -> bool:
 	if brush_progress >= count and brush_index < 0:
 		return false
 	var cue: Dictionary = cues[caption_index]
-	if not cue.has("underline_start") or seconds < float(cue.underline_start) or seconds > float(cue.hold_until):
+	var quiet_start := maxf(float(cue.voice_end), float(cue.full_reveal))
+	var quiet_gap := maxf(0.0, float(cue.hold_until) - quiet_start)
+	var underline_start := float(cue.get("underline_start", quiet_start + minf(.135, quiet_gap * .40)))
+	if seconds < underline_start or seconds > float(cue.hold_until):
 		return false
 	if video.speed_scale > 1.0:
 		brush_progress = float(count)

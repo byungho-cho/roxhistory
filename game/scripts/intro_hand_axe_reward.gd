@@ -4,6 +4,7 @@ const AXE := preload("res://assets/ui/s40800-relic-codex/relic-handaxe.png")
 const GOLD := Color(1.0, 0.83, 0.43)
 const HALO := Color(1.0, 0.74, 0.27)
 const AXE_SIZE := Vector2(104.0, 104.0)
+const DURATION := 1.58
 
 var bag: Control
 var icon: TextureRect
@@ -25,7 +26,7 @@ func play(target: Control) -> void:
 	add_child(icon)
 	_update_effect(0.0)
 	var sequence := create_tween()
-	sequence.tween_method(_update_effect, 0.0, 1.0, 1.58)
+	sequence.tween_method(_update_effect, 0.0, 1.0, DURATION)
 	sequence.tween_callback(queue_free)
 
 func _focus() -> Vector2:

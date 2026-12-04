@@ -346,6 +346,11 @@ var deer_health_text: Label
 var hunter_health_text: Label
 var transition_elapsed := -1.0
 var combat_layout := false
+var chapter_record_entry := false
+var chapter_record_entry_age := 0.0
+var chapter_record_entry_duration := 0.0
+var chapter_record_river: AudioStreamPlayer
+const CHAPTER_RECORD_RIVER_DURATION := .68
 var hunters: Array[HybridCharacter] = []
 var deer: WorldAnimal
 var adult_markers: Dictionary
@@ -1096,12 +1101,55 @@ func _preparation_power_ratings() -> Array[int]:
 	return [rules.hunter_hp*int(RULES.SKILLS.thrust.damage),prey_power]
 
 
-func play_intro_hand_axe_reward() -> void:
-	if not is_instance_valid(prep_bag_button) or not prep_bag_button.is_visible_in_tree():
+func prepare_chapter_record_battle() -> void:
+	chapter_record_entry = true
+	advance_arrival(arrival_duration)
+	settle_age = 1.0
+	start_combat()
+
+
+func begin_chapter_record_entry(show_reward: bool) -> void:
+	chapter_record_entry_duration = CHAPTER_RECORD_RIVER_DURATION
+	chapter_record_river = AudioStreamPlayer.new()
+	chapter_record_river.stream = preload("res://assets/audio/d0004-approved/river-flow.wav")
+	chapter_record_river.bus = &"Environment"
+	chapter_record_river.volume_db = -9.0
+	add_child(chapter_record_river)
+	chapter_record_river.play()
+	sync_chapter_record_audio()
+	if show_reward:
+		prep_bag_button.reparent(canvas)
+		prep_bag_button.disabled = true
+		prep_bag_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var reward := preload("res://scripts/intro_hand_axe_reward.gd").new()
+		add_child(reward)
+		reward.play(prep_bag_button)
+		chapter_record_entry_duration = reward.DURATION
+	mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+
+
+func sync_chapter_record_audio() -> void:
+	if is_instance_valid(chapter_record_river):
+		chapter_record_river.stream_paused = not app.application_active or app.modal
+
+
+func _advance_chapter_record_entry(delta: float) -> void:
+	chapter_record_entry_age += delta
+	if is_instance_valid(chapter_record_river):
+		var river_gain := 1.0 - smoothstep(.15, CHAPTER_RECORD_RIVER_DURATION, chapter_record_entry_age)
+		chapter_record_river.volume_db = -9.0 + linear_to_db(maxf(.001, river_gain))
+		if chapter_record_entry_age >= CHAPTER_RECORD_RIVER_DURATION:
+			chapter_record_river.stop()
+			chapter_record_river.queue_free()
+			chapter_record_river = null
+	if chapter_record_entry_age < chapter_record_entry_duration:
 		return
-	var reward := preload("res://scripts/intro_hand_axe_reward.gd").new()
-	add_child(reward)
-	reward.play(prep_bag_button)
+	prep_bag_button.hide()
+	mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+	chapter_record_entry = false
+	battle_music_started = true
+	update_toggles()
+	app.sync_audio()
 
 func prep_rect(rect: Rect2) -> Rect2:
 	return Rect2(rect.position * PREP_02E_SCALE, rect.size * PREP_02E_SCALE)
@@ -1232,7 +1280,7 @@ func toggle_auto() -> void:
 func update_toggles() -> void:
 	if not battle_toggles_unlocked:
 		rules.set_auto(false)
-	auto_button.visible=battle_toggles_unlocked and combat_layout and running and not _story_bottom_controls_locked()
+	auto_button.visible=battle_toggles_unlocked and combat_layout and running and not chapter_record_entry and not _story_bottom_controls_locked()
 	auto_button.disabled=not auto_button.visible
 	var active:bool=rules.auto_enabled
 	var icon:TextureRect=auto_button.get_meta("toggle_icon")
@@ -1387,6 +1435,7 @@ func _refresh_battle_countdown() -> void:
 
 
 func request_exit() -> void:
+	if chapter_record_entry:return
 	if _close_party_picker():
 		return
 	if not result_shown and rules.outcome == "win":return
@@ -1424,7 +1473,7 @@ func pause_battle() -> void:
 
 func _open_battle_pause(with_cue:bool) -> void:
 	if not rules.outcome.is_empty():return
-	if not running or result_shown or exit_popup or app.modal:return
+	if not running or chapter_record_entry or result_shown or exit_popup or app.modal:return
 	pan_pointer = -2
 	touch_points.clear()
 	clear_formation_drag()
@@ -1615,6 +1664,7 @@ func handle_vs_skip(event: InputEvent) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if chapter_record_entry:return
 	if not result_shown and rules.outcome == "win":
 		get_viewport().set_input_as_handled()
 		return
@@ -1671,6 +1721,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func _gui_input(event: InputEvent) -> void:
+	if chapter_record_entry:return
 	if not arrival_finished or exit_popup or not app.application_active or app.modal:return
 	if transition_elapsed>=0 or result_shown or _cinematic_owns_camera():return
 	if not running and handle_formation_pointer(event,false):
@@ -2026,7 +2077,7 @@ func start_combat() -> void:
 		start_pending=false
 		start_combat()
 		return
-	if not arrival_finished or running or transition_elapsed>=0 or not app.application_active or app.modal:return
+	if not arrival_finished or combat_layout or running or transition_elapsed>=0 or not app.application_active or app.modal:return
 	if not _persist_hunt_formation():return
 	clear_formation_drag()
 	pan_pointer = -2
@@ -2049,9 +2100,10 @@ func start_combat() -> void:
 			first_hunt_duel_direction = deployment_to_prey.normalized() if not deployment_to_prey.is_zero_approx() else FOREST_DUEL_LANE.normalized()
 			var gap := _forest_duel_gap()
 			first_hunt_attack_ground = first_hunt_prey_ground.move_toward(first_hunt_han_ground, gap) if rules.first_hunt else first_hunt_prey_ground - first_hunt_duel_direction * gap
-	battle_music_started = true
-	app.audio.begin_hunt_vs()
-	app.sync_audio()
+	if not chapter_record_entry:
+		battle_music_started = true
+		app.audio.begin_hunt_vs()
+		app.sync_audio()
 	if pc_hunt_frame_locked:
 		pc_prepared_actor_scales.clear()
 		pc_prepared_body_heights.clear()
@@ -2074,6 +2126,17 @@ func start_combat() -> void:
 	preparation.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	preparation.hide()
 	prep_sound_button.hide()
+	if chapter_record_entry:
+		if formation_vs == null:
+			_end_prep_equipment()
+			_finish_prep_camera()
+			_sync_chapter_preparation_foes()
+			placement_grid.hide()
+		finish_battle_transition()
+		# The cut opens on the settled combat composition.
+		battle_recenter_age = VS_RECENTER_SECONDS
+		update_camera(0.0)
+		return
 	if formation_vs != null:
 		header_left.hide()
 		header_right.hide()
@@ -2126,7 +2189,7 @@ func _end_formation_vs() -> void:
 func finish_battle_transition() -> void:
 	if transition_elapsed < 0.0 or running:
 		return
-	app.audio.release_hunt_vs()
+	if not chapter_record_entry: app.audio.release_hunt_vs()
 	if stage_one_one:
 		pan = Vector2.ZERO
 		if formation_vs != null: battle_recenter_age = 0.0
@@ -2551,7 +2614,7 @@ func _draw_normal_hunt_art(front:bool) -> void:
 
 
 func _can_take_hunt_input() -> bool:
-	return running and not result_shown and exit_popup == null and not app.modal and app.application_active and (not _uses_independent_first_hunt() or (_first_hunt_has_melee_range() and (battle_han_view == null or manual_combat_clock >= han_entry_draw_at + HanEntryDraw.DURATION)))
+	return running and not chapter_record_entry and not result_shown and exit_popup == null and not app.modal and app.application_active and (not _uses_independent_first_hunt() or (_first_hunt_has_melee_range() and (battle_han_view == null or manual_combat_clock >= han_entry_draw_at + HanEntryDraw.DURATION)))
 
 
 func _uses_ordered_chain() -> bool:
@@ -3595,6 +3658,9 @@ func _tick_hunt_frame(delta: float) -> void:
 		clear_formation_drag()
 		return
 	if result_shown: return
+	if chapter_record_entry:
+		_advance_chapter_record_entry(delta)
+		return
 	if battle_recenter_age < VS_RECENTER_SECONDS:
 		battle_recenter_age = minf(battle_recenter_age + delta, VS_RECENTER_SECONDS)
 		if is_instance_valid(chapter_story_battle): update_camera(delta)

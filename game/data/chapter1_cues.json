@@ -1,6 +1,6 @@
 {
   "chapter": 1,
-  "version": "integration-v03",
+  "version": "integration-v04-han-jaegyeong",
   "picture_duration": 142.125,
   "playback_rate": 1,
   "cues": [
@@ -24,8 +24,7 @@
       "hold_until": 13.866667,
       "highlights": [
         "바다"
-      ],
-      "underline_start": 13.101667
+      ]
     },
     {
       "id": "ch1-03",
@@ -47,8 +46,7 @@
       "hold_until": 24.446667,
       "highlights": [
         "아프리카"
-      ],
-      "underline_start": 23.881667
+      ]
     },
     {
       "id": "ch1-05",
@@ -60,8 +58,7 @@
       "hold_until": 27.716667,
       "highlights": [
         "오스트랄로피테쿠스"
-      ],
-      "underline_start": 27.381667
+      ]
     },
     {
       "id": "ch1-06",
@@ -80,11 +77,10 @@
       "full_reveal": 34.246667,
       "voice_start": 33.196667,
       "voice_end": 37.996667,
-      "hold_until": 38.286667,
+      "hold_until": 38.146667,
       "highlights": [
         "호모 에렉투스"
-      ],
-      "underline_start": 38.055467
+      ]
     },
     {
       "id": "ch1-08",
@@ -93,11 +89,10 @@
       "full_reveal": 39.356667,
       "voice_start": 38.306667,
       "voice_end": 42.856667,
-      "hold_until": 43.284667,
+      "hold_until": 43.166667,
       "highlights": [
         "불"
-      ],
-      "underline_start": 42.991667
+      ]
     },
     {
       "id": "ch1-09",
@@ -109,8 +104,7 @@
       "hold_until": 48.146667,
       "highlights": [
         "네안데르탈인"
-      ],
-      "underline_start": 47.761667
+      ]
     },
     {
       "id": "ch1-10",
@@ -132,8 +126,7 @@
       "hold_until": 55.566667,
       "highlights": [
         "호모 사피엔스"
-      ],
-      "underline_start": 54.981667
+      ]
     },
     {
       "id": "ch1-12",
@@ -155,8 +148,7 @@
       "hold_until": 66.266667,
       "highlights": [
         "만주와 한반도"
-      ],
-      "underline_start": 65.971667
+      ]
     },
     {
       "id": "ch1-14",
@@ -178,8 +170,7 @@
       "hold_until": 76.296667,
       "highlights": [
         "뗀석기"
-      ],
-      "underline_start": 74.871667
+      ]
     },
     {
       "id": "ch1-16",
@@ -235,20 +226,20 @@
       "id": "ch1-21",
       "text": "이쪽으로 갔네.\n하루 종일 굶지 않으려면 꼭 잡아야 해!",
       "reveal_start": 109.696667,
-      "full_reveal": 110.686667,
+      "full_reveal": 112.376667,
       "voice_start": 109.636667,
-      "voice_end": 113.456667,
-      "hold_until": 114.186667,
+      "voice_end": 113.476667,
+      "hold_until": 115.486667,
       "highlights": []
     },
     {
       "id": "ch1-22",
       "text": "우리 이번엔 실패하지 말고,\n힘을 모아 반드시 잡자!",
       "reveal_start": 115.716667,
-      "full_reveal": 116.736667,
+      "full_reveal": 117.636667,
       "voice_start": 115.656667,
-      "voice_end": 119.366667,
-      "hold_until": 120.096667,
+      "voice_end": 119.376667,
+      "hold_until": 121.216667,
       "highlights": []
     },
     {
@@ -283,12 +274,12 @@
     },
     {
       "id": "ch1-26",
-      "text": "내가 먼저 저 앞에 가서 기다릴께.",
+      "text": "내가 먼저 저 앞에 가서 기다릴게.",
       "reveal_start": 133.196667,
       "full_reveal": 133.196667,
       "voice_start": 133.136667,
-      "voice_end": 135.406667,
-      "hold_until": 136.336667,
+      "voice_end": 135.376667,
+      "hold_until": 138.016667,
       "highlights": []
     }
   ],

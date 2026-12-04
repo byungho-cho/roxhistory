@@ -38,7 +38,6 @@ func _ready() -> void:
 	name = "ChapterRecordCaption"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	brush_font.base_font = FACE
-	brush_font.variation_embolden = 0.72
 	brush_font.spacing_glyph = 1
 	get_parent().resized.connect(_fit_video)
 	_fit_video()
@@ -116,10 +115,9 @@ func _draw() -> void:
 		if count <= 0:
 			continue
 		var rid := line.shaped.get_rid()
-		var visible_span := _span_x(line, 0, count)
-		var io := get_canvas_item()
-		text_server.shaped_text_draw_outline(rid, io, line.origin, -1.0, visible_span.y + .01, maxi(4, roundi(font_size * .043)), INK)
-		text_server.shaped_text_draw(rid, io, line.origin, -1.0, visible_span.y + .01, body_color)
+		var right := -1.0 if count == line.text.length() else _span_x(line, 0, count).y + .01
+		text_server.shaped_text_draw_outline(rid, get_canvas_item(), line.origin, -1.0, right, maxi(4, roundi(font_size * .043)), INK)
+		_draw_brush_ink(rid, line.origin, -1.0, right, body_color)
 		if line.character_offset == 0 and speaker_length > 0:
 			_color_span(line, 0, mini(speaker_length, count), speaker_color)
 		for i in line.words.size():
@@ -140,7 +138,15 @@ func _color_span(line: CaptionLine, start: int, end: int, color: Color) -> void:
 	if end <= start:
 		return
 	var bounds := _span_x(line, start, end)
-	text_server.shaped_text_draw(line.shaped.get_rid(), get_canvas_item(), line.origin, bounds.x - .01, bounds.y + .01, color)
+	_draw_brush_ink(line.shaped.get_rid(), line.origin, bounds.x - .01, bounds.y + .01, color)
+
+
+func _draw_brush_ink(rid: RID, origin: Vector2, left: float, right: float, color: Color) -> void:
+	# Synthetic font emboldening collapses the fine stroke in 날. Apply weight
+	# at draw time so every glyph keeps the original brush outlines.
+	var weight := float(font_size) * .019
+	for direction in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN, Vector2.ZERO]:
+		text_server.shaped_text_draw(rid, get_canvas_item(), origin + direction * weight, left, right, color)
 
 
 func _draw_stroke(origin: Vector2, span: Vector2, progress: float) -> void:

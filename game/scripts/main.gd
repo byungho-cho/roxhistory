@@ -71,6 +71,9 @@ var intro_playback_failed := false
 var hunt_intro_pending := false
 const CHAPTER_RECORD_PLAYBACK := preload("res://scripts/chapter_record_playback.gd")
 var hunt_record: CHAPTER_RECORD_PLAYBACK
+var prepared_record_hunt: HUNT_SCREEN
+const RECORD_HUNT_WARM_AT := 135.0
+const RECORD_HUNT_CUT_AT := 141.30
 var intro_sound: DemoButton
 const RELIC_CODEX := preload("res://scripts/relic_codex.gd")
 const VILLAGE_ACTIONS := [["도감",""],["사냥","spear"],["채집","berries"],["영웅","hero"],["가방","bag"],["건설","hut"]]
@@ -336,7 +339,7 @@ func refresh_viewport_metrics() -> void:
 	safe = Vector2(maxf(24.0, maxf(bounds.position.x, w - bounds.end.x)),
 		maxf(18.0, maxf(bounds.position.y, h - bounds.end.y)))
 
-func show_screen(next: String,spread_hud:=false) -> void:
+func show_screen(next: String,spread_hud:=false,from_chapter_record:=false) -> void:
 	if screen in ["hunt","hunt_select"] and next not in ["hunt","hunt_select"] and not (next == "intro" and hunt_intro_pending):
 		hunt_preloader.set_paths(PackedStringArray())
 	if is_instance_valid(world) and is_instance_valid(world.player):
@@ -399,10 +402,18 @@ func show_screen(next: String,spread_hud:=false) -> void:
 			stage.add_child(selection)
 			selection.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		"hunt":
-			hunt = HUNT_SCREEN.new()
-			hunt.app = self
-			stage.add_child(hunt)
+			if from_chapter_record and is_instance_valid(prepared_record_hunt):
+				hunt = prepared_record_hunt
+				prepared_record_hunt = null
+				hunt.reparent(stage, false)
+				hunt.process_mode = Node.PROCESS_MODE_INHERIT
+				hunt.show()
+			else:
+				hunt = HUNT_SCREEN.new()
+				hunt.app = self
+				stage.add_child(hunt)
 			hunt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			if from_chapter_record: hunt.prepare_chapter_record_battle()
 	toast_panel=PanelContainer.new();toast_panel.z_index=45;stage.add_child(toast_panel)
 	toast_panel.position=Vector2(w*.5-120,safe.y+(190 if w<h else 118) if screen=="play" else safe.y+8);toast_panel.size=Vector2(240,38)
 	var toast_style:=StyleBoxFlat.new();toast_style.bg_color=Color(.13,.10,.07,.87);toast_style.set_corner_radius_all(19);toast_style.set_content_margin_all(8)
@@ -414,7 +425,7 @@ func show_screen(next: String,spread_hud:=false) -> void:
 		var info:=label(stage,"버전 "+str(ProjectSettings.get_setting("application/config/version"))+" · 생성일자 "+str(ProjectSettings.get_setting("application/config/build_date","")),12,Color("fff0d0"))
 		info.position=Vector2(safe.x,h-safe.y-15);info.add_theme_constant_override("outline_size",3);info.add_theme_color_override("font_outline_color",Color("30271b"))
 	sync_audio()
-	if next != previous and next != "title" and not is_instance_valid(intro_cloud):
+	if next != previous and next != "title" and not from_chapter_record and not is_instance_valid(intro_cloud):
 		var fade := ColorRect.new()
 		fade.color = Color("302d26")
 		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -900,12 +911,6 @@ func reveal_intro_destination(on_revealed: Callable = Callable()) -> void:
 		if screen=="play" and get_viewport().get_visible_rect().size!=Vector2(w,h):queue_layout()
 		if on_revealed.is_valid(): on_revealed.call())
 
-func show_intro_hand_axe_reward() -> void:
-	if screen != "hunt" or not is_instance_valid(hunt): return
-	toast("유물 획득 · 주먹도끼")
-	if not reduced_ui_motion():
-		hunt.play_intro_hand_axe_reward()
-
 func intro_screen() -> void:
 	var backdrop := ColorRect.new()
 	backdrop.color = Color("141710")
@@ -968,7 +973,8 @@ func intro_screen() -> void:
 		hunt_record.add_fast_forward(stage, self, Rect2(0, 0, 112, footer))
 		hunt_record.layout_first(stage, safe)
 		stage.resized.connect(hunt_record.layout_first.bind(stage, safe))
-		hunt_record.completed.connect(finish_intro.bind(false, true))
+		hunt_record.complete_at = RECORD_HUNT_CUT_AT
+		hunt_record.completed.connect(_finish_chapter_record_hunt)
 	else:
 		var skip := button(stage, "화면을 터치하여 시작", finish_intro)
 		style_start_prompt(skip)
@@ -1045,15 +1051,58 @@ func confirm_hunt_intro_skip() -> void:
 	finish_intro()
 	close_modal()
 
-func finish_intro(return_to_title := false, hunt_intro_completed := false) -> void:
+func _warm_chapter_record_hunt() -> void:
+	if screen != "intro" or not hunt_intro_pending or intro_leaving or is_instance_valid(prepared_record_hunt):
+		return
+	prepared_record_hunt = HUNT_SCREEN.new()
+	prepared_record_hunt.app = self
+	prepared_record_hunt.theme = ui.theme
+	prepared_record_hunt.hide()
+	prepared_record_hunt.process_mode = Node.PROCESS_MODE_DISABLED
+	canvas.add_child(prepared_record_hunt)
+	prepared_record_hunt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _save_hunt_intro(completed: bool) -> bool:
+	if intro_playback_failed:
+		return false
+	var next := model.state.duplicate(true)
+	next[HUNT_CHAPTER_ONE.INTRO_SEEN_KEY] = true
+	var earns_hand_axe: bool = completed and not next.get(HUNT_CHAPTER_ONE.INTRO_HAND_AXE_KEY, false)
+	if earns_hand_axe: next[HUNT_CHAPTER_ONE.INTRO_HAND_AXE_KEY] = true
+	return model.commit(next) and earns_hand_axe
+
+
+func _finish_chapter_record_hunt() -> void:
+	if screen != "intro" or intro_leaving or not hunt_intro_pending:
+		return
+	if not hunt_record.reached_complete_at:
+		intro_playback_failed = true
+		finish_intro()
+		return
+	_warm_chapter_record_hunt()
+	intro_leaving = true
+	intro_preparing = false
+	var awarded := _save_hunt_intro(true)
+	hunt_intro_pending = false
+	hunt_record = null
+	intro_player = null
+	intro_stream = null
+	show_screen("hunt", false, true)
+	hunt.begin_chapter_record_entry(awarded and not reduced_ui_motion())
+	if awarded: toast("유물 획득 · 주먹도끼")
+	intro_leaving = false
+
+
+func finish_intro(return_to_title := false) -> void:
 	if screen!="intro" or intro_leaving:return
 	intro_leaving = true
 	sync_intro_music()
 	intro_preparing = false
 	sync_intro_player_pause()
-	cover_intro(leave_intro_under_cover.bind(return_to_title, hunt_intro_completed),not return_to_title)
+	cover_intro(leave_intro_under_cover.bind(return_to_title),not return_to_title)
 
-func leave_intro_under_cover(return_to_title := false, hunt_intro_completed := false) -> void:
+func leave_intro_under_cover(return_to_title := false) -> void:
 	var covered_at := Time.get_ticks_usec()
 	if is_instance_valid(intro_player):intro_player.stop()
 	hunt_record = null
@@ -1062,15 +1111,12 @@ func leave_intro_under_cover(return_to_title := false, hunt_intro_completed := f
 	intro_stream = null
 	if hunt_intro_pending:
 		hunt_intro_pending = false
-		var awarded := false
-		if not intro_playback_failed:
-			var next := model.state.duplicate(true)
-			next[HUNT_CHAPTER_ONE.INTRO_SEEN_KEY] = true
-			var earns_hand_axe: bool = hunt_intro_completed and not next.get(HUNT_CHAPTER_ONE.INTRO_HAND_AXE_KEY, false)
-			if earns_hand_axe: next[HUNT_CHAPTER_ONE.INTRO_HAND_AXE_KEY] = true
-			awarded = model.commit(next) and earns_hand_axe
+		if is_instance_valid(prepared_record_hunt):
+			prepared_record_hunt.free()
+			prepared_record_hunt = null
+		_save_hunt_intro(false)
 		show_screen("hunt")
-		reveal_intro_destination(show_intro_hand_axe_reward if awarded else Callable())
+		reveal_intro_destination()
 		return
 	if return_to_title:
 		show_screen("title")
@@ -1688,6 +1734,8 @@ func _process(delta: float) -> void:
 	hunt_preloader.pump()
 	if screen=="intro":
 		if hunt_record != null:
+			if application_active and not modal and not intro_preparing and not intro_leaving and not is_instance_valid(prepared_record_hunt) and intro_player.stream_position >= RECORD_HUNT_WARM_AT:
+				_warm_chapter_record_hunt()
 			hunt_record.tick(delta, not intro_preparing and not intro_leaving)
 		if application_active and not modal and not intro_leaving and not intro_playback_failed and is_instance_valid(intro_player) and (intro_preparing or not intro_player.paused):
 			var position := intro_player.stream_position
@@ -2590,8 +2638,9 @@ func sync_audio() -> void:
 			hunt_music = DemoSoundscape.HUNT_RESULT_SCENE
 		elif hunt.battle_music_started:
 			hunt_music = "hunt_battle"
-		else:
+		elif not hunt.chapter_record_entry:
 			hunt_music = "hunt_preparation"
+		hunt.sync_chapter_record_audio()
 		hunt_popup = is_instance_valid(hunt.exit_popup)
 	audio.configure(sound, application_active, screen == "play",
 		modal or hunt_popup, screen == "region", false, hunt_music, world_map_open)
