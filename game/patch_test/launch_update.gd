@@ -82,7 +82,7 @@ func _ready() -> void:
 	speaker = art(sound_control, SPEAKER_ON, Rect2(CORNER_ICON_INSET, CORNER_ICON_INSET, 48, 48))
 	settings_control = action("", Rect2(1192, 640, 64, 64), func(): settings_requested.emit())
 	settings_control.name = "UpdateSettings"
-	settings_control.tooltip_text = "설정"
+	settings_control.accessibility_name = "설정"
 	art(settings_control, SETTINGS, Rect2(CORNER_ICON_INSET, CORNER_ICON_INSET, 48, 48))
 	make_label("InstalledVersion", Rect2(32, 649, 240, 26), 16)
 	make_label("InstalledBuildDate", Rect2(32, 674, 240, 22), 13)
@@ -100,7 +100,7 @@ func _ready() -> void:
 	percent.add_theme_color_override("font_color", Color("ffe0a3"))
 	notes = action("", Rect2(24, 644, 248, 58), func(): notes_requested.emit())
 	notes.name = "UpdateVersionNotes"
-	notes.tooltip_text = "변경 내역"
+	notes.accessibility_name = "변경 내역"
 	for state in ["normal", "hover", "pressed", "focus"]:
 		notes.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	secondary = action("", Rect2(32, 77, 168, 40), func(): secondary_requested.emit())
@@ -136,7 +136,7 @@ func present_version(version: String, build_date: String) -> void:
 
 func set_sound(enabled: bool) -> void:
 	speaker.texture = SPEAKER_ON if enabled else SPEAKER_MUTED
-	speaker.get_parent().tooltip_text = "소리 끄기" if enabled else "소리 켜기"
+	sound_control.accessibility_name = "소리 끄기" if enabled else "소리 켜기"
 
 
 func present(message: String, detail: String, primary_text: String, secondary_text: String, has_notes: bool, can_act: bool) -> void:

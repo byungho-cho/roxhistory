@@ -878,7 +878,6 @@ func _hit(parent: Control, id: String, caption: String, rect: Rect2, action: Cal
 	var item: DemoButton = app.button(parent,"",action)
 	item.name = id
 	item.accessibility_name = caption
-	item.tooltip_text = caption
 	item.custom_minimum_size = Vector2.ZERO
 	item.position = rect.position
 	item.size = rect.size

@@ -15,7 +15,7 @@ func _init(owner:Node)->void:
 	size=Vector2(88.5,90)
 	z_index=20
 	focus_mode=Control.FOCUS_NONE
-	tooltip_text="마을 보상"
+	accessibility_name="마을 보상"
 
 func _ready()->void:
 	for state in ["normal","hover","pressed","focus","disabled"]:

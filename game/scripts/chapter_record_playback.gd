@@ -122,7 +122,7 @@ func add_controls(parent: Control, app: Node, skip_action: Callable, left: Rect2
 	skip.add_theme_font_size_override("font_size", 23)
 	fast = HoldArea.new()
 	fast.name = "ChapterRecordFastForward"
-	fast.tooltip_text = "길게 눌러 2배속"
+	fast.accessibility_name = "길게 눌러 2배속"
 	fast.mouse_filter = Control.MOUSE_FILTER_STOP
 	parent.add_child(fast)
 	fast.position = right.position

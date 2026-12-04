@@ -463,7 +463,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		hud.enable_duel_ready_feedback();hud.reset(HEROES[i])
 		if i == 1 and _story_uram_tank():
 			hud.badge_art.texture = CAMPAIGN_URAM_TAUNT
-			hud.portrait_button.tooltip_text = "2SP 도발 · 20초"
+			hud.portrait_button.accessibility_name = "2SP 도발 · 20초"
 		if local_melee_polish:
 			hud.enable_portrait_damage_feedback()
 			hud.place_local_combat_hud(480.+128.*float(i-1))

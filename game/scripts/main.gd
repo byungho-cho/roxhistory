@@ -1548,7 +1548,6 @@ func switch_map_scene()->void:
 		village_icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;village_icon.position=Vector2(0,2);village_icon.size=Vector2(48,43)
 		village_icon.mouse_filter=Control.MOUSE_FILTER_IGNORE;home_face.add_child(village_icon)
 	home_face.visible=world_map_open
-	map_toggle.tooltip_text=""
 	map_toggle.hint_text=""
 	if world_map_open:
 		world.player.direction=Vector2.ZERO

@@ -105,7 +105,7 @@ static func detail_header(app: Node, scroll: ScrollContainer, back_id: String, r
 	var header: HBoxContainer = scroll.get_parent().get_node("ModalHeader")
 	var back: DemoButton = app.button(header,"",action)
 	back.name=back_id
-	back.tooltip_text="뒤로가기"
+	back.accessibility_name="뒤로가기"
 	back.custom_minimum_size=Vector2.ONE*48
 	for state in ["normal","hover","pressed","focus"]:
 		back.add_theme_stylebox_override(state,StyleBoxEmpty.new())

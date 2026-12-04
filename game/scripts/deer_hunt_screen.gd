@@ -1163,16 +1163,14 @@ func build_duel_header() -> void:
 	header_right = layer(header)
 	prep_sound_button = make_button(header_right,"",prep_rect(Rect2(1535,19,77,77)),open_preparation_sound)
 	prep_sound_button.name = "HuntPreparationSound"
-	prep_sound_button.tooltip_text = "소리 설정"
-	prep_sound_button.accessibility_name = prep_sound_button.tooltip_text
-	prep_sound_button.set_meta("semantic_text",prep_sound_button.tooltip_text)
+	prep_sound_button.accessibility_name = "소리 설정"
+	prep_sound_button.set_meta("semantic_text",prep_sound_button.accessibility_name)
 	clear_button_art(prep_sound_button)
 	prep_image(prep_sound_button,preload(PREP_02E_DIR+"settings.png"),Rect2(0,0,77,77))
 	prep_sound_button.hide()
 	prep_camera_button = make_button(header_right,"",prep_rect(Rect2(1442,19,77,77)),_toggle_prep_camera_guide)
 	prep_camera_button.name = "HuntPreparationCamera"
-	prep_camera_button.tooltip_text = "카메라 조정 (F7)" if OS.has_feature("windows") else "카메라 조정"
-	prep_camera_button.accessibility_name = prep_camera_button.tooltip_text
+	prep_camera_button.accessibility_name = "카메라 조정 (F7)" if OS.has_feature("windows") else "카메라 조정"
 	clear_button_art(prep_camera_button)
 	prep_image(prep_camera_button,preload(PREP_02E_DIR+"camera.png"),Rect2(0,0,77,77))
 	prep_camera_button.hide()
@@ -1222,7 +1220,7 @@ func toggle_control(parent: Control, rect: Rect2, label: String, asset: String, 
 	var icon: TextureRect = app.picture(button,load("res://assets/ui/hunt-readiness/"+label+"-0.png"),Rect2(Vector2.ZERO,rect.size))
 	button.set_meta("toggle_icon",icon)
 	button.set_meta("toggle_name",label)
-	button.tooltip_text = label
+	button.accessibility_name = label
 	return button
 
 func toggle_auto() -> void:
@@ -1311,7 +1309,6 @@ func open_preparation_sound() -> void:
 func _build_pause_chrome() -> void:
 	pause_button = make_button(self,"",Rect2(0,0,44,44),pause_battle)
 	pause_button.name = "HuntPause"
-	pause_button.tooltip_text = "일시정지"
 	pause_button.accessibility_name = "일시정지"
 	clear_button_art(pause_button)
 	pause_button.z_index = 2100

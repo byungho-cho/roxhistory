@@ -542,10 +542,10 @@ func _setup_ui() -> void:
 	timer.add_theme_color_override("font_color",Color("fff2d6"))
 	var exit_button:=_button("",Rect2(16,16,36,36),_exit)
 	exit_button.name="DuelClose"
-	exit_button.tooltip_text="닫기"
+	exit_button.accessibility_name="닫기"
 	_button_art(exit_button,preload("res://assets/ui/duel-hud/close-ivory.svg"),20)
 	var reset:=_button("",Rect2(900,16,36,36),reset_round)
-	reset.name="DuelReset";reset.tooltip_text="같은 조합으로 다시 시작"
+	reset.name="DuelReset";reset.accessibility_name="같은 조합으로 다시 시작"
 	_button_art(reset,preload("res://assets/ui/duel-hud/restart-ivory.svg"),20)
 	pause_button=_button("",Rect2(850,16,36,36),toggle_pause)
 	pause_button.name="DuelPause"
@@ -557,7 +557,7 @@ func _setup_ui() -> void:
 			var ally: String = ["gahui", "bau"][index]
 			var item := _button("",Rect2(78+54*index,14,44,44),func(): pass)
 			item.name = "DuelSelect_"+ally
-			item.tooltip_text = NAMES[ally] if ally == "gahui" else "바우 · 전투 준비 중"
+			item.accessibility_name = NAMES[ally] if ally == "gahui" else "바우 · 전투 준비 중"
 			item.disabled = ally == "bau"
 			item.modulate.a = .43 if item.disabled else 1.0
 			_selector_portrait(item,load("res://assets/ui/hero-level-up/"+ally+"-portrait-original.png") as Texture2D)
@@ -850,7 +850,7 @@ func _refresh(delta := 0.0) -> void:
 	skill_hud.sync(rules.sp,rules.hp[0],rules.full_hp(0),rules.living(),_can_request(),delta)
 	skill_hud.hp.value=presentation.hp[0]
 	pause_caption.visible=paused;pause_icon.visible=not paused
-	pause_button.tooltip_text="재개" if paused else "일시정지"
+	pause_button.accessibility_name="재개" if paused else "일시정지"
 	name_labels[0].text=NAMES[rules.ally_id]
 	name_labels[1].text="숫사슴" if rules.enemy_id=="stag" else "꽃사슴" if rules.enemy_id=="forest" else "큰 멧돼지"
 	_update_head_hud(delta)

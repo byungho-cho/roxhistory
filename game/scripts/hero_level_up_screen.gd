@@ -456,7 +456,7 @@ func make_header() -> void:
 
 func make_bag_button() -> void:
 	bag_button = action(board, Rect2(), "HeroBagButton", app.inventory_summary)
-	bag_button.tooltip_text = "가방"
+	bag_button.accessibility_name = "가방"
 	bag_icon = app.picture(bag_button, DemoArt.play_icon("bag"), Rect2(Vector2.ZERO, Vector2.ONE * BAG_ICON_SIDE))
 	bag_icon.name = "HeroBagArtwork"
 

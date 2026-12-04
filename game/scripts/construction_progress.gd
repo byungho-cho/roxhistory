@@ -77,7 +77,7 @@ func _ready() -> void:
 	if upgrading or not construction_uid.is_empty():
 		cancel_holder=Control.new();cancel_holder.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(cancel_holder)
 		cancel_button=HudButtons.create(cancel_holder,false,request_cancel,"CancelConstruction")
-		cancel_button.tooltip_text="공사 취소 · 재료 100% 반환"
+		cancel_button.accessibility_name="공사 취소 · 재료 100% 반환"
 	visible = false
 
 func _process(delta: float) -> void:

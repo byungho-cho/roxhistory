@@ -11,3 +11,4 @@
 - Reuse the existing signing key. Never generate, replace, print, or commit signing keys/passwords. Keep signing material outside the repository. Do not treat a newly generated debug key as the previous distribution key.
 - Report build success separately from gameplay verification. Do not describe known failing legacy regression tests as passing.
 - Do not modify game functionality as part of environment or release maintenance.
+- Do not assign hover tooltips to game buttons or button-like controls. Give icon-only controls an `accessibility_name`, and show any essential instructions in the interface.
