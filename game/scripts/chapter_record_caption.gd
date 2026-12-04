@@ -4,7 +4,7 @@ const REFERENCE_SIZE := Vector2(1280, 720)
 const FACE := preload("res://assets/fonts/NanumBrushScript-Regular.ttf")
 const STROKE := preload("res://assets/ui/haedong-study/chapter-brush-stroke.svg")
 const INK := Color("20170e")
-const CREAM := Color("fff3d9")
+const CREAM := Color("fffaf3")
 const GOLD := Color("ffd475")
 const SPEAKERS := {
 	"ch1-21": ["한결", Color("f4e1b4")], "ch1-22": ["한결", Color("f4e1b4")],
@@ -23,6 +23,7 @@ class CaptionLine:
 var brush_font := FontVariation.new()
 var text_server := TextServerManager.get_primary_interface()
 var lines: Array[CaptionLine] = []
+var highlight_words: Array[String] = []
 var font_size := 55
 var speaker_length := 0
 var speaker_color := CREAM
@@ -37,7 +38,7 @@ func _ready() -> void:
 	name = "ChapterRecordCaption"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	brush_font.base_font = FACE
-	brush_font.variation_embolden = 0.24
+	brush_font.variation_embolden = 0.72
 	brush_font.spacing_glyph = 1
 	get_parent().resized.connect(_fit_video)
 	_fit_video()
@@ -57,6 +58,12 @@ func show_cue(cue: Dictionary) -> void:
 	visible_characters = 0
 	stroke_progress = 0.0
 	lines.clear()
+	highlight_words.clear()
+	var body: String = cue.text
+	for word: String in cue.get("highlights", []):
+		if not word.is_empty() and body.contains(word):
+			highlight_words.append(word)
+	highlight_words.sort_custom(func(a: String, b: String): return body.find(a) < body.find(b))
 
 	var text_lines := (prefix + str(cue.text)).split("\n")
 	var baseline := 390.0 if id == "ch1-11" else 401.0 if id == "ch1-12" else 657.0
@@ -69,7 +76,7 @@ func show_cue(cue: Dictionary) -> void:
 		if not lines.is_empty():
 			var previous := lines[-1]
 			line.character_offset = previous.character_offset + previous.text.length() + 1
-		for word: String in cue.get("highlights", []):
+		for word in highlight_words:
 			_add_emphasis(line, word)
 		lines.append(line)
 
@@ -84,8 +91,9 @@ func _add_emphasis(line: CaptionLine, word: String) -> void:
 		return
 	var end := start + word.length()
 	var spans := text_server.shaped_text_get_selection(line.shaped.get_rid(), start, end)
-	if not spans.is_empty():
-		line.words.append(spans[0])
+	if spans.is_empty():
+		return
+	line.words.append(spans[0])
 	var ink_end := end
 	while ink_end < line.text.length() and line.text[ink_end] in [".", ",", "!", "?", "…"]:
 		ink_end += 1
@@ -102,6 +110,7 @@ func set_reveal(fraction: float, underline := 0.0) -> void:
 
 
 func _draw() -> void:
+	var brush_index := 0
 	for line in lines:
 		var count := mini(visible_characters - line.character_offset, line.text.length())
 		if count <= 0:
@@ -113,12 +122,13 @@ func _draw() -> void:
 		text_server.shaped_text_draw(rid, io, line.origin, -1.0, visible_span.y + .01, body_color)
 		if line.character_offset == 0 and speaker_length > 0:
 			_color_span(line, 0, mini(speaker_length, count), speaker_color)
-		if stroke_progress <= 0.0:
-			continue
-		for span in line.emphasis:
-			_color_span(line, span.x, mini(span.y, count), GOLD)
-		for word in line.words:
-			_draw_stroke(line.origin, word)
+		for i in line.words.size():
+			var progress := clampf(stroke_progress - brush_index, 0.0, 1.0)
+			if progress > 0.0:
+				var span := line.emphasis[i]
+				_color_span(line, span.x, mini(span.y, count), GOLD)
+				_draw_stroke(line.origin, line.words[i], progress)
+			brush_index += 1
 
 
 func _span_x(line: CaptionLine, start: int, end: int) -> Vector2:
@@ -133,10 +143,10 @@ func _color_span(line: CaptionLine, start: int, end: int, color: Color) -> void:
 	text_server.shaped_text_draw(line.shaped.get_rid(), get_canvas_item(), line.origin, bounds.x - .01, bounds.y + .01, color)
 
 
-func _draw_stroke(origin: Vector2, span: Vector2) -> void:
+func _draw_stroke(origin: Vector2, span: Vector2, progress: float) -> void:
 	var height := roundf(font_size * .145)
 	var width := span.y - span.x + height
-	var tip := stroke_progress * stroke_progress * (3.0 - 2.0 * stroke_progress)
+	var tip := smoothstep(0.0, 1.0, progress)
 	var into := Rect2(origin + Vector2(span.x - height * .45, height * .68), Vector2(width * tip, height))
 	var source := Rect2(Vector2.ZERO, Vector2(STROKE.get_width() * tip, STROKE.get_height()))
 	draw_texture_rect_region(STROKE, into, source)

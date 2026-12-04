@@ -1689,8 +1689,7 @@ func _process(delta: float) -> void:
 	if screen=="intro":
 		if hunt_record != null:
 			hunt_record.tick(delta, not intro_preparing and not intro_leaving)
-		var reading_paused := hunt_record != null and hunt_record.user_paused
-		if application_active and not modal and not intro_leaving and not intro_playback_failed and not reading_paused and is_instance_valid(intro_player):
+		if application_active and not modal and not intro_leaving and not intro_playback_failed and is_instance_valid(intro_player) and (intro_preparing or not intro_player.paused):
 			var position := intro_player.stream_position
 			if position+.5<intro_position:
 				for player in intro_music:player.stop()

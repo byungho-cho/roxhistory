@@ -8,6 +8,8 @@ const TRACKS := [
 	preload("res://assets/video/chapter-one/chapter1_bgm.ogg"),
 ]
 const MUSIC := 2
+const BRUSH_SOUND := preload("res://assets/video/chapter-one/chapter1_brush.wav")
+const BRUSH_SECONDS_PER_CHARACTER := .2
 const DURATION := 142.125
 const HOLD_SECONDS := .35
 const AUDIO_CHECK_INTERVAL := .70
@@ -38,6 +40,12 @@ var suppressed_music := -1
 var last_audio_check := -1.0
 var caption: Caption
 var stems: Array[AudioStreamPlayer] = []
+var brush := AudioStreamPlayer.new()
+var brush_index := -1
+var brush_elapsed := 0.0
+var brush_progress := 0.0
+var music_clock_song := -1
+var music_reading_extra := 0.0
 
 
 class PauseTarget extends DemoButton:
@@ -126,6 +134,10 @@ func _init(video_player: VideoStreamPlayer, app: Node) -> void:
 			stem.volume_db = linear_to_db(1.0 / (SoundSettings.BGM_REFERENCE_GAIN * SoundSettings.BGM_MIX))
 		video.add_child(stem)
 		stems.append(stem)
+	brush.name = "ChapterRecordBrush"
+	brush.stream = BRUSH_SOUND
+	brush.bus = &"SFX"
+	video.add_child(brush)
 	video.finished.connect(_on_video_finished)
 	pause_target = PauseTarget.new()
 	pause_target.name = "ChapterRecordVideoToggle"
@@ -230,7 +242,8 @@ func tick(delta: float, presentable := true) -> void:
 	if fast.enabled:
 		_animate_controls(delta)
 	_update_caption(seconds)
-	_sync_audio(seconds)
+	if not _advance_brush(seconds, delta):
+		_sync_audio(seconds)
 
 
 func _animate_controls(delta: float) -> void:
@@ -253,7 +266,7 @@ func _update_caption(seconds: float) -> void:
 	var next := caption_index + 1
 	while next < cues.size() and seconds >= float(cues[next].reveal_start):
 		caption_index = next
-		caption.show_cue(cues[next])
+		_show_cue(cues[next])
 		next += 1
 	if caption_index < 0:
 		caption.hide()
@@ -267,10 +280,60 @@ func _update_caption(seconds: float) -> void:
 	var reveal := inverse_lerp(start, finish, seconds) if finish > start else 1.0
 	if revealed_caption == caption_index:
 		reveal = 1.0
-	var stroke := 0.0
-	if cue.has("underline_start"):
-		stroke = clampf((seconds - float(cue.underline_start)) / float(cue.underline_duration), 0.0, 1.0)
-	caption.set_reveal(reveal, stroke)
+	caption.set_reveal(reveal, brush_progress)
+
+
+func _show_cue(cue: Dictionary) -> void:
+	if brush_index >= 0:
+		_end_brush()
+	brush_progress = 0.0
+	caption.show_cue(cue)
+
+
+func _advance_brush(seconds: float, delta: float) -> bool:
+	if caption_index < 0 or caption.highlight_words.is_empty():
+		return false
+	var count := caption.highlight_words.size()
+	if brush_progress >= count and brush_index < 0:
+		return false
+	var cue: Dictionary = cues[caption_index]
+	if not cue.has("underline_start") or seconds < float(cue.underline_start) or seconds > float(cue.hold_until):
+		return false
+	if video.speed_scale > 1.0:
+		brush_progress = float(count)
+		caption.set_reveal(1.0, brush_progress)
+		brush.play()
+		return false
+	if brush_index < 0:
+		brush_index = 0
+		brush_elapsed = 0.0
+		brush.play()
+		_sync_player()
+		return true
+	if stems[MUSIC].playing:
+		music_reading_extra += delta
+	brush_elapsed += delta
+	var draw_time := brush.stream.get_length()
+	var letters := caption.highlight_words[brush_index].replace(" ", "").length()
+	var reading_time := minf(float(letters) * BRUSH_SECONDS_PER_CHARACTER, 1.6)
+	brush_progress = float(brush_index) + minf(1.0, brush_elapsed / draw_time)
+	caption.set_reveal(1.0, brush_progress)
+	if brush_elapsed < draw_time + reading_time:
+		return true
+	brush_index += 1
+	if brush_index >= count:
+		_end_brush()
+		return false
+	brush_elapsed = 0.0
+	brush.play()
+	return true
+
+
+func _end_brush() -> void:
+	brush_index = -1
+	brush_elapsed = 0.0
+	brush.stop()
+	_sync_player()
 
 
 func _release_fast(tap: bool) -> void:
@@ -299,11 +362,12 @@ func _tap_forward() -> void:
 	video.stream_position = target
 	caption_index = next
 	revealed_caption = -1
-	caption.show_cue(cue)
+	_show_cue(cue)
 	caption.hide()
 	suppressed_music = _music_at(target)
 	if suppressed_music >= 0 and is_equal_approx(target, float(music_cues[suppressed_music].start)):
 		suppressed_music = -1
+	music_reading_extra = 0.0
 	_stop_audio()
 	_sync_audio(target, true)
 
@@ -314,16 +378,22 @@ func _set_speed(rate: float) -> void:
 	video.speed_scale = rate
 	for stem in stems:
 		stem.pitch_scale = rate
+	brush.pitch_scale = rate
+	if rate > 1.0 and brush_index >= 0:
+		brush_progress = float(caption.highlight_words.size())
+		_end_brush()
 	# Account for any queued samples at the next sync without restarting a song.
 	last_audio_check = -1.0
 
 
 func _sync_player() -> void:
-	video.paused = suspended or user_paused or ended
-	if video.paused and is_instance_valid(fast):
+	var externally_paused := suspended or user_paused or ended
+	video.paused = externally_paused or brush_index >= 0
+	if externally_paused and is_instance_valid(fast):
 		fast.enabled = false
-	for stem in stems:
-		stem.stream_paused = video.paused
+	for i in stems.size():
+		stems[i].stream_paused = externally_paused or (i != MUSIC and brush_index >= 0)
+	brush.stream_paused = externally_paused
 	if not video.paused:
 		last_audio_check = -1.0
 
@@ -338,21 +408,25 @@ func _music_at(seconds: float) -> int:
 
 func _sync_audio(seconds: float, force := false) -> void:
 	var song := _music_at(seconds)
+	if song != music_clock_song:
+		music_clock_song = song
+		music_reading_extra = 0.0
 	var check := last_audio_check < 0.0 or seconds - last_audio_check >= AUDIO_CHECK_INTERVAL
 	for i in stems.size():
 		var stem := stems[i]
-		var audible := i != MUSIC or (song >= 0 and song != suppressed_music)
-		if not audible or seconds >= stem.stream.get_length():
+		var playhead := seconds + music_reading_extra if i == MUSIC else seconds
+		var audible := i != MUSIC or (song >= 0 and song != suppressed_music and playhead < float(music_cues[song].end))
+		if not audible or playhead >= stem.stream.get_length():
 			if stem.playing:
 				stem.stop()
 			continue
 		var latency := AudioServer.get_output_latency() * video.speed_scale
 		if not stem.playing or force:
-			stem.play(seconds)
+			stem.play(playhead)
 		elif check:
 			var current := stem.get_playback_position() + AudioServer.get_time_since_last_mix() * video.speed_scale - latency
-			if absf(current - seconds) > AUDIO_DRIFT_LIMIT:
-				stem.seek(minf(seconds + latency, stem.stream.get_length() - .001))
+			if absf(current - playhead) > AUDIO_DRIFT_LIMIT:
+				stem.seek(minf(playhead + latency, stem.stream.get_length() - .001))
 	if check:
 		last_audio_check = seconds
 
@@ -360,6 +434,7 @@ func _sync_audio(seconds: float, force := false) -> void:
 func _stop_audio() -> void:
 	for stem in stems:
 		stem.stop()
+	brush.stop()
 	last_audio_check = -1.0
 
 
