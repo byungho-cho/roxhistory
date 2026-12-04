@@ -1,107 +1,152 @@
-extends RichTextLabel
+extends Control
 
 const REFERENCE_SIZE := Vector2(1280, 720)
-const NARRATION_FONT := preload("res://assets/ui/hunt-prep-02e/NotoSerifKR-Bold.ttf")
-const DIALOGUE_FONT := preload("res://assets/fonts/NotoSansKR.ttf")
-const CREAM := Color("eee9dc")
-const GOLD := Color("f2d341")
-# Speaker colors and the two centered emphasis cards follow the previous approved picture.
+const FACE := preload("res://assets/fonts/NanumBrushScript-Regular.ttf")
+const STROKE := preload("res://assets/ui/haedong-study/chapter-brush-stroke.svg")
+const INK := Color("20170e")
+const CREAM := Color("fff3d9")
+const GOLD := Color("ffd475")
 const SPEAKERS := {
 	"ch1-21": ["한결", Color("f4e1b4")], "ch1-22": ["한결", Color("f4e1b4")],
-	"ch1-23": ["새봄", Color("cde4c8")], "ch1-24": ["우람", Color("c9e7eb")],
-	"ch1-25": ["새봄", Color("cde4c8")], "ch1-26": ["한결", Color("f4e1b4")],
+	"ch1-23": ["새봄", Color("d3ebc3")], "ch1-24": ["우람", Color("c9e7eb")],
+	"ch1-25": ["새봄", Color("d3ebc3")], "ch1-26": ["한결", Color("f4e1b4")],
 }
 
-var reference_position := Vector2.ZERO
+class CaptionLine:
+	var text: String
+	var shaped := TextLine.new()
+	var origin: Vector2
+	var character_offset: int
+	var emphasis: Array[Vector2i] = []
+	var words: Array[Vector2] = []
+
+var brush_font := FontVariation.new()
+var text_server := TextServerManager.get_primary_interface()
+var lines: Array[CaptionLine] = []
+var font_size := 55
 var speaker_length := 0
+var speaker_color := CREAM
+var body_color := CREAM
 var text_length := 0
+var visible_characters := 0
+var content_height := 0.0
+var stroke_progress := 0.0
 
 
 func _ready() -> void:
 	name = "ChapterRecordCaption"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	focus_mode = Control.FOCUS_NONE
-	scroll_active = false
-	selection_enabled = false
-	autowrap_mode = TextServer.AUTOWRAP_OFF
-	visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
-	add_theme_color_override("font_outline_color", Color("15130f"))
-	var video := get_parent() as VideoStreamPlayer
-	video.resized.connect(_fit_video)
+	brush_font.base_font = FACE
+	brush_font.variation_embolden = 0.24
+	brush_font.spacing_glyph = 1
+	get_parent().resized.connect(_fit_video)
 	_fit_video()
 	hide()
 
 
 func show_cue(cue: Dictionary) -> void:
 	var id: String = cue.id
-	var line: String = cue.text
 	var speaker: Array = SPEAKERS.get(id, [])
-	var central := id in ["ch1-11", "ch1-12"]
-	var dialogue := not speaker.is_empty()
-	var font_size := 108 if id == "ch1-11" else 75 if id == "ch1-12" else 31 if dialogue else 40
-	var font: Font = NARRATION_FONT
-	if dialogue:
-		var bold := FontVariation.new()
-		bold.base_font = DIALOGUE_FONT
-		bold.variation_opentype = { "wght": 700 }
-		font = bold
-	add_theme_font_override("normal_font", font)
-	add_theme_font_size_override("normal_font_size", font_size)
-	add_theme_constant_override("outline_size", 12 if central else 6 if dialogue else 8)
-	add_theme_constant_override("line_separation", 1)
-	add_theme_color_override("default_color", Color.WHITE if dialogue else CREAM)
-	clear()
-	push_paragraph(HORIZONTAL_ALIGNMENT_CENTER)
-	speaker_length = 0
-	if dialogue:
-		var prefix: String = str(speaker[0]) + "  "
-		push_color(speaker[1])
-		add_text(prefix)
-		pop()
-		speaker_length = prefix.length()
-	_append_highlights(line, cue.get("highlights", []))
-	pop()
-	text_length = line.length()
-	size = Vector2(1188, 172)
-	# Anchor the full block before revealing it so the first line never jumps.
-	var bottom := 670.0
-	if id == "ch1-11":
-		bottom = 397.0
-	elif id == "ch1-12":
-		bottom = 411.0
-	reference_position = Vector2(46.0, bottom - get_content_height())
-	_fit_video()
+	var prefix: String = "" if speaker.is_empty() else str(speaker[0]) + "  "
+	speaker_length = prefix.length()
+	speaker_color = CREAM if speaker.is_empty() else speaker[1]
+	body_color = GOLD if id == "ch1-11" else CREAM
+	font_size = 120 if id == "ch1-11" else 92 if id == "ch1-12" else 55
+	text_length = cue.text.length()
+	accessibility_name = prefix + cue.text
 	visible_characters = 0
+	stroke_progress = 0.0
+	lines.clear()
+
+	var text_lines := (prefix + str(cue.text)).split("\n")
+	var baseline := 390.0 if id == "ch1-11" else 401.0 if id == "ch1-12" else 657.0
+	for i in text_lines.size():
+		var line := CaptionLine.new()
+		line.text = text_lines[i]
+		line.shaped.add_string(line.text, brush_font, font_size, "ko")
+		line.origin = Vector2((REFERENCE_SIZE.x - line.shaped.get_line_width()) * 0.5,
+			baseline - (text_lines.size() - 1 - i) * roundf(font_size * 0.91))
+		if not lines.is_empty():
+			var previous := lines[-1]
+			line.character_offset = previous.character_offset + previous.text.length() + 1
+		for word: String in cue.get("highlights", []):
+			_add_emphasis(line, word)
+		lines.append(line)
+
+	var top := lines[0].origin.y - lines[0].shaped.get_line_ascent()
+	content_height = baseline + lines[-1].shaped.get_line_descent() - top
+	queue_redraw()
 
 
-func set_reveal(fraction: float) -> void:
-	visible_characters = speaker_length + floori(text_length * clampf(fraction, 0.0, 1.0))
+func _add_emphasis(line: CaptionLine, word: String) -> void:
+	var start := line.text.find(word)
+	if start < 0:
+		return
+	var end := start + word.length()
+	var spans := text_server.shaped_text_get_selection(line.shaped.get_rid(), start, end)
+	if not spans.is_empty():
+		line.words.append(spans[0])
+	var ink_end := end
+	while ink_end < line.text.length() and line.text[ink_end] in [".", ",", "!", "?", "…"]:
+		ink_end += 1
+	line.emphasis.append(Vector2i(start, ink_end))
+
+
+func set_reveal(fraction: float, underline := 0.0) -> void:
+	var count := speaker_length + floori(text_length * clampf(fraction, 0.0, 1.0))
+	if visible_characters != count or not is_equal_approx(stroke_progress, underline):
+		visible_characters = count
+		stroke_progress = underline
+		queue_redraw()
 	show()
 
 
-func _append_highlights(line: String, highlights: Array) -> void:
-	var start := 0
-	while start < line.length():
-		var nearest := -1
-		var word := ""
-		for item: String in highlights:
-			var found := line.find(item, start)
-			if found >= 0 and (nearest < 0 or found < nearest):
-				nearest = found
-				word = item
-		if nearest < 0:
-			add_text(line.substr(start))
-			break
-		add_text(line.substr(start, nearest - start))
-		push_color(GOLD)
-		push_underline()
-		add_text(word)
-		pop()
-		pop()
-		start = nearest + word.length()
+func _draw() -> void:
+	for line in lines:
+		var count := mini(visible_characters - line.character_offset, line.text.length())
+		if count <= 0:
+			continue
+		var rid := line.shaped.get_rid()
+		var visible_span := _span_x(line, 0, count)
+		var io := get_canvas_item()
+		text_server.shaped_text_draw_outline(rid, io, line.origin, -1.0, visible_span.y + .01, maxi(4, roundi(font_size * .043)), INK)
+		text_server.shaped_text_draw(rid, io, line.origin, -1.0, visible_span.y + .01, body_color)
+		if line.character_offset == 0 and speaker_length > 0:
+			_color_span(line, 0, mini(speaker_length, count), speaker_color)
+		if stroke_progress <= 0.0:
+			continue
+		for span in line.emphasis:
+			_color_span(line, span.x, mini(span.y, count), GOLD)
+		for word in line.words:
+			_draw_stroke(line.origin, word)
+
+
+func _span_x(line: CaptionLine, start: int, end: int) -> Vector2:
+	var spans := text_server.shaped_text_get_selection(line.shaped.get_rid(), start, end)
+	return spans[0] if not spans.is_empty() else Vector2.ZERO
+
+
+func _color_span(line: CaptionLine, start: int, end: int, color: Color) -> void:
+	if end <= start:
+		return
+	var bounds := _span_x(line, start, end)
+	text_server.shaped_text_draw(line.shaped.get_rid(), get_canvas_item(), line.origin, bounds.x - .01, bounds.y + .01, color)
+
+
+func _draw_stroke(origin: Vector2, span: Vector2) -> void:
+	var height := roundf(font_size * .145)
+	var width := span.y - span.x + height
+	var tip := stroke_progress * stroke_progress * (3.0 - 2.0 * stroke_progress)
+	var into := Rect2(origin + Vector2(span.x - height * .45, height * .68), Vector2(width * tip, height))
+	var source := Rect2(Vector2.ZERO, Vector2(STROKE.get_width() * tip, STROKE.get_height()))
+	draw_texture_rect_region(STROKE, into, source)
 
 
 func _fit_video() -> void:
 	var video := get_parent() as VideoStreamPlayer
+	size = REFERENCE_SIZE
 	scale = video.size / REFERENCE_SIZE
-	position = reference_position * scale
+
+
+func get_content_height() -> float:
+	return content_height

@@ -86,7 +86,6 @@ var playback_bar: ColorRect
 var playback_time: Label
 var playback_icon: TextureRect
 var pause_mark: Label
-var user_paused := false
 var regular := FontVariation.new()
 var bold := FontVariation.new()
 var surface_shader := Shader.new()
@@ -802,16 +801,15 @@ func _enter_player(stream: VideoStream) -> void:
 	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app)
 	chapter_record.add_controls(canvas, app, _request_record_skip, Rect2(212, 862, 136, 55), Rect2(1350, 862, 110, 55), BOOK_NEXT)
 	chapter_record.completed.connect(_close_record)
-	user_paused = false
 	player.play()
 	sync_record_playback()
 
 func sync_record_playback() -> void:
 	if chapter_record == null or not is_instance_valid(player):
 		return
-	chapter_record.set_suspended(user_paused or animating or app.modal or not app.application_active)
-	playback_icon.visible = user_paused
-	pause_mark.visible = not user_paused
+	chapter_record.set_suspended(animating or app.modal or not app.application_active)
+	playback_icon.visible = chapter_record.user_paused
+	pause_mark.visible = not chapter_record.user_paused
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
@@ -826,7 +824,8 @@ func _timestamp(seconds: int) -> String:
 	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 func _toggle_playback() -> void:
-	user_paused = not user_paused
+	if chapter_record != null:
+		chapter_record.toggle_user_pause()
 	sync_record_playback()
 
 func _request_record_skip() -> void:

@@ -19,6 +19,7 @@ signal completed
 var video: VideoStreamPlayer
 var skip: DemoButton
 var fast: HoldArea
+var pause_target: PauseTarget
 var hint: Label
 var hint_claim: Callable
 var hint_time := 0.0
@@ -26,6 +27,7 @@ var motion_enabled: bool
 var visual_age := 0.0
 var pressed_time := 0.0
 var suspended := false
+var user_paused := false
 var ended := false
 var cues: Array = []
 var music_cues: Array = []
@@ -36,6 +38,26 @@ var suppressed_music := -1
 var last_audio_check := -1.0
 var caption: Caption
 var stems: Array[AudioStreamPlayer] = []
+
+
+class PauseTarget extends DemoButton:
+	var show_play := false:
+		set(value):
+			show_play = value
+			accessibility_name = "재생" if value else "일시정지"
+			queue_redraw()
+
+	func _draw() -> void:
+		if not show_play:
+			return
+		var center := size * 0.5
+		var radius := clampf(minf(size.x, size.y) * 0.105, 28.0, 78.0)
+		draw_circle(center, radius, Color(0.09, 0.06, 0.035, 0.52), true, -1.0, true)
+		draw_arc(center, radius - 1.5, 0.0, TAU, 72, Color(1.0, 0.92, 0.75, 0.62), 2.0, true)
+		var triangle := PackedVector2Array([Vector2(-0.22, -0.40), Vector2(0.45, 0), Vector2(-0.22, 0.40)])
+		for i in triangle.size():
+			triangle[i] = center + triangle[i] * radius
+		draw_colored_polygon(triangle, Color(1.0, 0.95, 0.83, 0.88))
 
 
 class HoldArea extends Control:
@@ -105,6 +127,18 @@ func _init(video_player: VideoStreamPlayer, app: Node) -> void:
 		video.add_child(stem)
 		stems.append(stem)
 	video.finished.connect(_on_video_finished)
+	pause_target = PauseTarget.new()
+	pause_target.name = "ChapterRecordVideoToggle"
+	pause_target.accessibility_name = "일시정지"
+	pause_target.focus_mode = Control.FOCUS_NONE
+	pause_target.disabled = true
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		pause_target.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	pause_target.pressed.connect(toggle_user_pause)
+	video.add_child(pause_target)
+	pause_target.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pause_target.set_process(false)
+	pause_target.resized.connect(pause_target.queue_redraw)
 
 
 func add_controls(parent: Control, app: Node, skip_action: Callable, left: Rect2, right: Rect2,
@@ -166,7 +200,16 @@ func set_suspended(blocked: bool) -> void:
 	suspended = blocked
 	if blocked:
 		fast.clear_hold()
-	fast.enabled = not suspended and not ended and video.is_playing()
+	_sync_player()
+
+
+func toggle_user_pause() -> void:
+	if suspended or ended or pause_target.disabled or not video.is_playing():
+		return
+	user_paused = not user_paused
+	pause_target.show_play = user_paused
+	if user_paused:
+		fast.clear_hold()
 	_sync_player()
 
 
@@ -176,7 +219,9 @@ func duration() -> float:
 
 
 func tick(delta: float, presentable := true) -> void:
-	var playing := not suspended and not ended and video.is_playing()
+	var available := not suspended and not ended and video.is_playing()
+	pause_target.disabled = not (presentable and available)
+	var playing := available and not user_paused
 	fast.enabled = presentable and playing
 	if not playing:
 		return
@@ -221,7 +266,10 @@ func _update_caption(seconds: float) -> void:
 	var reveal := inverse_lerp(start, finish, seconds) if finish > start else 1.0
 	if revealed_caption == caption_index:
 		reveal = 1.0
-	caption.set_reveal(reveal)
+	var stroke := 0.0
+	if cue.has("underline_start"):
+		stroke = clampf((seconds - float(cue.underline_start)) / float(cue.underline_duration), 0.0, 1.0)
+	caption.set_reveal(reveal, stroke)
 
 
 func _release_fast(tap: bool) -> void:
@@ -270,7 +318,9 @@ func _set_speed(rate: float) -> void:
 
 
 func _sync_player() -> void:
-	video.paused = suspended or ended
+	video.paused = suspended or user_paused or ended
+	if video.paused and is_instance_valid(fast):
+		fast.enabled = false
 	for stem in stems:
 		stem.stream_paused = video.paused
 	if not video.paused:
