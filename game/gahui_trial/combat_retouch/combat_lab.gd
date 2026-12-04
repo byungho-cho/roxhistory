@@ -54,6 +54,9 @@ var preview_audio := HuntAudio.new()
 var approved_audio := AudioStreamPlayer.new()
 var field := Control.new()
 var under := Node2D.new()
+var prey_ring := Node2D.new()
+var prey_dim := StandardMaterial3D.new()
+var prey_meshes: Array[Node] = []
 var front := Node2D.new()
 var bars := Node2D.new()
 var scene := Node3D.new()
@@ -108,7 +111,9 @@ func _ready() -> void:
 	cast_dim.hide()
 	field.add_child(cast_dim)
 	field.add_child(under)
+	field.add_child(prey_ring)
 	under.draw.connect(_draw_rings)
+	prey_ring.draw.connect(_draw_prey_ring)
 	_setup_scene()
 	field.add_child(front)
 	front.add_child(basic)
@@ -154,6 +159,9 @@ func _setup_scene() -> void:
 	enemy_slot = authored_axis * (160.0 / camera.unproject_position(authored_axis).distance_to(camera.unproject_position(Vector3.ZERO)))
 	Camera.orbit(camera, enemy_slot * .48 + Vector3.UP * .55, 10.0)
 	scene.add_child(prey)
+	prey_meshes = prey.find_children("*", "MeshInstance3D", true, false)
+	prey_dim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	prey_dim.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	prey.rotation.y = HEADING + PI
 	prey.scale = Vector3.ONE * 1.13
 	prey_skeleton = prey.find_children("*", "Skeleton3D", true, false)[0]
@@ -418,9 +426,17 @@ func _sample_water() -> void:
 					_record_water_hit(DUEL_DAMAGE)
 					preview_audio.cue("S16", 2)
 	cast_dim.visible = rig.visible and active in ["barrage", "heal"]
+	var dim := 0.0
 	if cast_dim.visible:
 		var fade := smoothstep(.12, .55, age) * (1.0 - smoothstep(PREVIEW_DURATIONS[active] - .65, PREVIEW_DURATIONS[active], age))
-		cast_dim.color = Color(0, 0, 0, (.15 if active == "barrage" else .60) * fade)
+		dim = (.15 if active == "barrage" else .60) * fade
+	cast_dim.color = Color(0, 0, 0, dim)
+	var prey_opacity := dim if active == "heal" else 0.0
+	prey_dim.albedo_color = Color(0, 0, 0, prey_opacity)
+	for mesh: MeshInstance3D in prey_meshes:
+		mesh.material_overlay = prey_dim if prey_opacity > 0.0 else null
+	prey_ring.modulate = Color.WHITE.lerp(Color.BLACK, prey_opacity)
+	prey_ring.queue_redraw()
 	front.queue_redraw()
 
 
@@ -484,8 +500,10 @@ func _draw_rings() -> void:
 	var ring_size := Vector2(81,46)
 	if rig.visible:
 		art.draw_ground_ring(under,Rect2(camera.unproject_position(hero_foot)-ring_size*.5,ring_size),true)
-	if prey.visible:
-		art.draw_ground_ring(under,Rect2(camera.unproject_position(prey_foot)-ring_size*.5,ring_size),false)
+func _draw_prey_ring() -> void:
+	if _solo_preview() or not prey.visible: return
+	var ring_size := Vector2(81,46)
+	art.draw_ground_ring(prey_ring,Rect2(camera.unproject_position(prey_foot)-ring_size*.5,ring_size),false)
 
 
 func _draw_bars() -> void:

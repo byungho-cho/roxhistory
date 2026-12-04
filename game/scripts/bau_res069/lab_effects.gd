@@ -86,7 +86,6 @@ func begin(action: String, skeleton: Skeleton3D) -> void:
 			tiger = Tiger.new()
 			add_child(tiger)
 			tiger.bind_totem(actor,rig)
-			tiger.bind_background(background)
 			tiger.bind_depth(under)
 		"Bau_12_3SP_Totem_Quake":
 			quake = Quake.new()
