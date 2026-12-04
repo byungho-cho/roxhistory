@@ -107,6 +107,9 @@ var tutorial_choice_made := false
 var skip_tutorial := false
 var opening: VideoStreamPlayer
 var opening_skip: DemoButton
+var opening_skip_content: HBoxContainer
+var opening_skip_label: Label
+var opening_skip_arrow: TextureRect
 var opening_finished := false
 var opening_stall := 0.0
 var opening_position := 0.0
@@ -607,20 +610,24 @@ func title_screen() -> void:
 	opening.finished.connect(finish_opening)
 	opening_skip = DemoButton.new()
 	opening_skip.name = "OpeningSkip"
-	opening_skip.text = "스킵 >>"
+	opening_skip.accessibility_name = "스킵"
 	opening_skip.focus_mode = Control.FOCUS_NONE
 	for state in ["normal","hover","pressed","focus"]:
 		opening_skip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	var bold := FontVariation.new()
-	bold.base_font = FigmaArt.NOTO
-	bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700.0}
-	opening_skip.add_theme_font_override("font", bold)
-	for state in ["font_color","font_hover_color","font_pressed_color"]:
-		opening_skip.add_theme_color_override(state, Color("ede3cc"))
-	opening_skip.add_theme_constant_override("outline_size", 2)
-	opening_skip.add_theme_color_override("font_outline_color", Color.BLACK)
 	opening_skip.pressed.connect(finish_opening)
 	stage.add_child(opening_skip)
+	var skip_center := CenterContainer.new()
+	skip_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	opening_skip.add_child(skip_center)
+	skip_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	opening_skip_content = HBoxContainer.new()
+	opening_skip_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skip_center.add_child(opening_skip_content)
+	opening_skip_label = FigmaArt.text(opening_skip_content, "스킵", Rect2(), 33, FigmaArt.BODY, Color("fff1d2"))
+	opening_skip_label.add_theme_constant_override("outline_size", 3)
+	opening_skip_label.add_theme_color_override("font_outline_color", Color("21170c"))
+	opening_skip_arrow = picture(opening_skip_content, preload("res://assets/ui/village-guidance/guide-next.svg"), Rect2())
+	opening_skip_arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	fit_opening_skip()
 	opening.hide()
 	opening_skip.hide()
@@ -645,7 +652,9 @@ func fit_opening_skip() -> void:
 	if not is_instance_valid(opening_skip): return
 	var bounds := ViewportLayout.startup_controls_rect(Vector2(w,h))
 	var ratio := minf(bounds.size.x / 1280.0, bounds.size.y / 720.0)
-	opening_skip.add_theme_font_size_override("font_size", maxi(21, roundi(33.0 * ratio)))
+	opening_skip_label.add_theme_font_size_override("font_size", maxi(21, roundi(33.0 * ratio)))
+	opening_skip_content.add_theme_constant_override("separation", maxi(6, roundi(9.0 * ratio)))
+	opening_skip_arrow.custom_minimum_size = Vector2.ONE * maxf(18.0, roundf(28.0 * ratio))
 	opening_skip.size = Vector2(141, 93) * ratio
 	opening_skip.position = bounds.end - (opening_skip.size + Vector2(18, 10) * ratio)
 
@@ -2094,7 +2103,6 @@ func show_danger_move_hint() -> void:
 	var focus_tween := player.tutorial_camera_tween
 	var bubble := PanelContainer.new()
 	bubble.name = "DangerMoveSpeech"
-	bubble.custom_minimum_size.y = FamilyArrival.BUBBLE_HEIGHT
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bubble.z_index = 24
 	var skin := StyleBoxFlat.new()
@@ -2102,19 +2110,18 @@ func show_danger_move_hint() -> void:
 	skin.border_color = Color("a0784e")
 	skin.set_border_width_all(2)
 	skin.set_corner_radius_all(12)
-	var side_padding := (FamilyArrival.BUBBLE_TEXT_LEFT + FamilyArrival.BUBBLE_TEXT_RIGHT) * .5
-	skin.content_margin_left = side_padding
-	skin.content_margin_right = side_padding
-	skin.content_margin_top = FamilyArrival.BUBBLE_TEXT_RIGHT
-	skin.content_margin_bottom = FamilyArrival.BUBBLE_TEXT_RIGHT
-	bubble.add_theme_stylebox_override("panel", skin)
 	var speech := label(bubble, "저쪽은 위험해. 다른 길로 가자.", FamilyArrival.BUBBLE_FONT_SIZE, Color("49321e"))
-	speech.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	speech.theme = DemoArt.theme()
 	speech.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	speech.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var text_width := speech.get_theme_font("font").get_string_size(speech.text, HORIZONTAL_ALIGNMENT_LEFT, -1, FamilyArrival.BUBBLE_FONT_SIZE).x
-	bubble.custom_minimum_size.x = ceilf(text_width) + side_padding * 2.0
 	stage.add_child(bubble)
+	var vertical_padding := maxf(0.0, (FamilyArrival.BUBBLE_BODY_HEIGHT - speech.get_minimum_size().y) * 0.5)
+	skin.content_margin_left = FamilyArrival.BUBBLE_TEXT_PADDING
+	skin.content_margin_right = FamilyArrival.BUBBLE_TEXT_PADDING
+	skin.content_margin_top = vertical_padding
+	skin.content_margin_bottom = vertical_padding
+	bubble.add_theme_stylebox_override("panel", skin)
+	bubble.reset_size()
 	danger_move_bubble = bubble
 	position_danger_move_bubble()
 	await get_tree().create_timer(1.8).timeout

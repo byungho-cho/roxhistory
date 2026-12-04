@@ -45,6 +45,10 @@ func _init(owner_app:Node,title:String,body:String,full_body:Texture2D=null)->vo
 func picture(parent:Node,texture:Texture2D,rect:Rect2)->TextureRect:
 	var image:=TextureRect.new();image.texture=texture;image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.position=rect.position;image.size=rect.size;image.mouse_filter=Control.MOUSE_FILTER_IGNORE;parent.add_child(image);return image
+
+static func advance_hint_offset(age: float) -> float:
+	return sin(age * 3.0) * 3.0
+
 func _ready()->void:
 	name="CharacterGuide";set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);mouse_filter=Control.MOUSE_FILTER_STOP
 	layout=Control.new();layout.name="GuideLayout";layout.size=DESIGN_SIZE;layout.clip_contents=true;layout.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(layout)
@@ -251,4 +255,4 @@ func _process(delta:float)->void:
 		else:text_labels[1].visible_characters = int(revealed)
 	else:
 		next_hint.show()
-		next_hint.position.x = 1075 + sin(age*3)*3
+		next_hint.position.x = 1075 + advance_hint_offset(age)

@@ -11,10 +11,11 @@ const BUBBLE_FRONT:=11.0
 const ORIGINAL_HEIGHT:=44.0
 const BUBBLE_HEIGHT:=ORIGINAL_HEIGHT*1.2
 const BUBBLE_FONT_SIZE := 14
-const BUBBLE_TEXT_LEFT := 50.0
-const BUBBLE_TEXT_RIGHT := 10.0
-# The atlas crop includes the tail and transparent padding below the paper.
+const BUBBLE_TEXT_PADDING := 10.0
+const BUBBLE_TEXT_LEFT := 40.0 + BUBBLE_TEXT_PADDING
+# The paper body spans y=12 to y=76 in the 105px crop, excluding the tail.
 const BUBBLE_BODY_CENTER := 44.0 / 105.0
+const BUBBLE_BODY_HEIGHT := BUBBLE_HEIGHT * 64.0 / 105.0
 var progress:ProgressBar
 var talking:=false
 var elapsed:=0.0
@@ -77,7 +78,7 @@ func _process(delta:float)->void:
 	bubble.visible=app.model.family_available() and not app.modal and not app.world_map_open
 	if not bubble.visible:return
 	headline.text="함께 마을을 가꾸어요…" if talking else "함께 머물 곳을 찾고 있어요"
-	var padding := BUBBLE_TEXT_LEFT + BUBBLE_TEXT_RIGHT
+	var padding := BUBBLE_TEXT_LEFT + BUBBLE_TEXT_PADDING
 	var width:float=headline.get_theme_font("font").get_string_size(headline.text,HORIZONTAL_ALIGNMENT_LEFT,-1,BUBBLE_FONT_SIZE).x+padding
 	bubble.size=Vector2(minf(width,app.w-app.safe.x*2),BUBBLE_HEIGHT);background.position.x=BUBBLE_FRONT;background.size=Vector2(bubble.size.x-background.position.x,bubble.size.y)
 	headline.size.x=bubble.size.x-padding;progress.size.x=bubble.size.x-20

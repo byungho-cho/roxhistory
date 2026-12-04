@@ -199,7 +199,7 @@ func _animate_controls(delta: float) -> void:
 		if pressed_time >= HOLD_SECONDS and video.speed_scale == 1.0:
 			_set_speed(2.0)
 	visual_age += delta
-	fast.arrows.position.y = sin(TAU * visual_age / 1.25) * 2.5 if motion_enabled else 0.0
+	fast.arrows.position.x = CharacterGuide.advance_hint_offset(visual_age) if motion_enabled else 0.0
 	fast.arrows.modulate.a = 1.0 if video.speed_scale == 2.0 else .76
 
 
