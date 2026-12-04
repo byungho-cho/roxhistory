@@ -3491,11 +3491,12 @@ static func _hunt_cutin_art(path: String) -> Texture2D:
 
 func _make_story_cutin(slot: int) -> void:
 	var character_art := _hunt_cutin_art("res://assets/ui/village-guidance/hunt-uram-approved-front.png" if slot==1 else "res://assets/ui/village-guidance/hunt-saebom-approved-front.png")
-	story_cutin=CharacterGuide.new(app,"우람" if slot==1 else "새봄","한결아, 내가 적을 끌어낼게! 도발이 성공하면 5초 동안 받는 피해가 줄어." if slot==1 else "한결아, 우람아! 뒤는 내가 맡을게!",character_art)
+	story_cutin=CharacterGuide.new(app,"우람" if slot==1 else "새봄","한결아, 적이 기절했어. 지금이야!" if slot==1 else "한결아, 우람아! 뒤는 내가 맡을게!",character_art)
 	story_cutin.z_index=2000
 	story_cutin.hide()
 	add_child(story_cutin)
 	if slot == 1:
+		story_cutin.set_process(false)
 		story_cutin.attach_timed_motion(preload("res://assets/ui/village-guidance/hunt-uram-entrance.ogv"))
 	elif slot == 2:
 		story_cutin.attach_timed_motion(preload("res://assets/ui/village-guidance/hunt-saebom-entrance.ogv"))
@@ -3510,9 +3511,14 @@ func _update_story_cutin() -> void:
 			for hud in chapter_story_battle.huds: hud.cancel_touch()
 			auto_button.clear()
 		update_toggles()
-	var active:bool=chapter_story_battle.story_entry_active()
+	var uram: bool = chapter_story_battle.story_join_slot == 1
+	var uram_age: float = chapter_story_battle.story_uram_cutin_age() if uram else -1.0
+	var active: bool = uram_age >= 0.0 if uram else chapter_story_battle.story_entry_active()
 	story_cutin.visible=active
-	if active:story_cutin.present_timed(chapter_story_battle.story_entry_fraction(),chapter_story_battle.STORY_CUTIN_SECONDS)
+	if active:
+		var duration: float = chapter_story_battle.STORY_CUTIN_SECONDS
+		story_cutin.present_timed(uram_age / duration if uram else chapter_story_battle.story_entry_fraction(),duration)
+		if uram: story_cutin.next_hint.hide()
 	else: story_cutin.stop_timed_motion()
 
 func _handle_story_cutin_pointer(event:InputEvent)->bool:
@@ -3537,6 +3543,8 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	# A guide tap must not consume the fixed HUD controls, or vice versa.
 	if pause_button.visible and ((down and pause_button.get_global_rect().has_point(event.position)) or (pointer>=0 and pause_button.finger==pointer) or (pointer==-1 and pause_button.is_pressed())):
 		return false
+	if chapter_story_battle.story_join_slot == 1:
+		return true
 	var card:=story_cutin.panel_group.get_node("CreamPanel") as TextureRect
 	var in_card:=card.get_global_rect().has_point(event.position)
 	if motion:

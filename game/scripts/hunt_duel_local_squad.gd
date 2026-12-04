@@ -1352,6 +1352,13 @@ func battle_elapsed() -> float:
 func story_entry_fraction()->float:
 	return clampf((story_entry_clock-STORY_JOIN_SECONDS)/STORY_CUTIN_SECONDS,0.0,1.0)
 
+func story_uram_cutin_age() -> float:
+	if story_join_slot == 1 and join_cast in [JoinCast.URAM, JoinCast.HAN_WAIT]:
+		var age := elapsed - story_uram_opening_hit_at
+		if age < STORY_CUTIN_SECONDS:
+			return age
+	return -1.0
+
 func _story_position_clear(spot:Vector2)->bool:
 	for unit in units:
 		if unit.hp>0 and spot.distance_squared_to(unit.feet)<36.0*36.0:return false
@@ -1528,6 +1535,8 @@ func _tick_story_entry(real_delta:float)->bool:
 	var was_before_guide := story_entry_clock < STORY_JOIN_SECONDS
 	story_entry_clock=minf(story_entry_clock+maxf(0.0,real_delta),STORY_JOIN_SECONDS+STORY_CUTIN_SECONDS)
 	if int(story_encounter.number)==3 and story_entry_clock>=STORY_JOIN_SECONDS and not story_deer_shove_done and _start_story_deer_shove():return true
+	if story_join_slot == 1 and story_entry_active():
+		return dismiss_story_entry()
 	if was_before_guide and story_entry_active():
 		for i in range(3):
 			if units[i].hp > 0:
@@ -1587,12 +1596,7 @@ func _story_reform_uram_frontline()->void:
 		var deer:=units[i]
 		if deer.hp<=0:continue
 		story_uram_opening_targets[i]=true
-		# A pre-join wind-up aimed at Han cannot execute from the new line.
-		# Only a living enemy's unlanded basic is cleared; accepted allied
-		# moves, HP/SP, ready clocks and persistence are not recreated.
-		if deer.move=="attack" and deer.contact>=0.0:
-			_play(deer,"idle")
-			deer.victim=-1
+		deer.victim=1
 
 func _start_story_uram_entrance()->void:
 	story_uram_entrance_clock=0.0
@@ -1604,7 +1608,8 @@ func _start_story_uram_entrance()->void:
 	var standoff := _campaign_standoff()
 	for i in story_uram_opening_targets:
 		var deer := units[i]
-		story_uram_old_headings[i] = deer.actor.preview.pivot.rotation.y
+		if story_join_slot != 1:
+			story_uram_old_headings[i] = deer.actor.preview.pivot.rotation.y
 		var feet: Vector2 = deer.feet
 		var distance := story_uram_approach_start.distance_to(feet)
 		if distance < nearest:
@@ -1679,6 +1684,8 @@ func _tick_story_uram_entrance(wall_delta:float)->bool:
 
 func dismiss_story_entry()->bool:
 	if not story_entry_active() or not story_outcome.is_empty():return false
+	if story_join_slot == 1:
+		_clear_story_entry_casts()
 	var u:=units[story_join_slot]
 	var chosen: Vector2 = _story_assigned_join_spot(u.home) if story_allied_placement.size() == 3 else _story_entry_spot()
 	u.feet = _campaign_entry_clear(chosen, true)
@@ -2804,7 +2811,9 @@ func _draw_pose(dt:float)->void:
 				var d:Vector2=units[j].feet-u.feet
 				var heading:=_ground_heading(actor.preview.camera,d)
 				var facing:=heading-float(spear_forward_bias.get(u.move,0.0)) if i==0 else heading
-				if i >= 3 and j == 1 and float(u.get("uram_taunted_until", 0.0)) > elapsed:
+				if i >= 3 and j == 1 and story_join_slot == 1 and story_uram_opening_targets.has(i):
+					actor.preview.pivot.rotation.y = facing
+				elif i >= 3 and j == 1 and float(u.get("uram_taunted_until", 0.0)) > elapsed:
 					actor.preview.pivot.rotation.y = rotate_toward(actor.preview.pivot.rotation.y, facing, TAU * maxf(0., dt))
 				elif not story_encounter.is_empty() and u.move in ["idle","walk","run","attack","hit"]:
 					# Keep team-forward while the target is already in front, and progressively aim outside the cone.

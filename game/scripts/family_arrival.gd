@@ -10,6 +10,9 @@ const PORTRAIT_REGION:=Rect2(143,52,961,1165)
 const BUBBLE_FRONT:=11.0
 const ORIGINAL_HEIGHT:=44.0
 const BUBBLE_HEIGHT:=ORIGINAL_HEIGHT*1.2
+const BUBBLE_FONT_SIZE := 14
+const BUBBLE_TEXT_LEFT := 50.0
+const BUBBLE_TEXT_RIGHT := 10.0
 # The atlas crop includes the tail and transparent padding below the paper.
 const BUBBLE_BODY_CENTER := 44.0 / 105.0
 var progress:ProgressBar
@@ -21,7 +24,7 @@ func _init(owner_app:Node)->void:app=owner_app
 func _ready()->void:
 	app.model.resident_party_arrived.connect(_on_resident_party_arrived)
 	bubble=DemoButton.new();bubble.name="FamilyConversation";bubble.z_index=22;bubble.text="";bubble.custom_minimum_size=Vector2(0,44);bubble.focus_mode=Control.FOCUS_NONE
-	bubble.add_theme_font_size_override("font_size",14)
+	bubble.add_theme_font_size_override("font_size",BUBBLE_FONT_SIZE)
 	# The shared button theme has pale hover text for dark buttons, unlike this bubble.
 	for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color","font_disabled_color"]:
 		bubble.add_theme_color_override(state,Color("49321e"))
@@ -31,7 +34,7 @@ func _ready()->void:
 	background=app.picture(bubble,atlas,Rect2(0,0,270,44));background.stretch_mode=TextureRect.STRETCH_SCALE
 	var icon:=AtlasTexture.new();icon.atlas=PlayChrome.RESIDENT_ICON;icon.region=PORTRAIT_REGION;icon.filter_clip=true
 	portrait=app.picture(bubble,icon,Rect2(-4,-20,44,60));portrait.name="ResidentPortrait"
-	headline=Label.new();headline.theme=DemoArt.theme();headline.position=Vector2(50,BUBBLE_HEIGHT*(BUBBLE_BODY_CENTER-.5));headline.size=Vector2(210,BUBBLE_HEIGHT);headline.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;headline.add_theme_font_size_override("font_size",14);headline.add_theme_color_override("font_color",Color("49321e"));headline.mouse_filter=Control.MOUSE_FILTER_IGNORE;bubble.add_child(headline)
+	headline=Label.new();headline.theme=DemoArt.theme();headline.position=Vector2(BUBBLE_TEXT_LEFT,BUBBLE_HEIGHT*(BUBBLE_BODY_CENTER-.5));headline.size=Vector2(210,BUBBLE_HEIGHT);headline.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;headline.add_theme_font_size_override("font_size",BUBBLE_FONT_SIZE);headline.add_theme_color_override("font_color",Color("49321e"));headline.mouse_filter=Control.MOUSE_FILTER_IGNORE;bubble.add_child(headline)
 	progress=ProgressBar.new();progress.show_percentage=false;progress.size=Vector2(250,3);progress.mouse_filter=Control.MOUSE_FILTER_IGNORE;bubble.add_child(progress);progress.position=Vector2(10,BUBBLE_HEIGHT-4);progress.hide()
 func request()->void:
 	if talking or app.modal or app.world_map_open or not app.application_active or not app.model.family_available():return
@@ -74,9 +77,10 @@ func _process(delta:float)->void:
 	bubble.visible=app.model.family_available() and not app.modal and not app.world_map_open
 	if not bubble.visible:return
 	headline.text="함께 마을을 가꾸어요…" if talking else "함께 머물 곳을 찾고 있어요"
-	var width:float=headline.get_theme_font("font").get_string_size(headline.text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+60
+	var padding := BUBBLE_TEXT_LEFT + BUBBLE_TEXT_RIGHT
+	var width:float=headline.get_theme_font("font").get_string_size(headline.text,HORIZONTAL_ALIGNMENT_LEFT,-1,BUBBLE_FONT_SIZE).x+padding
 	bubble.size=Vector2(minf(width,app.w-app.safe.x*2),BUBBLE_HEIGHT);background.position.x=BUBBLE_FRONT;background.size=Vector2(bubble.size.x-background.position.x,bubble.size.y)
-	headline.size.x=bubble.size.x-60;progress.size.x=bubble.size.x-20
+	headline.size.x=bubble.size.x-padding;progress.size.x=bubble.size.x-20
 	var viewport:=Rect2(0,0,app.w,app.h).grow(4)
 	var party_bounds:=Rect2()
 	var transform_to_screen:Transform2D=app.world.get_global_transform_with_canvas()

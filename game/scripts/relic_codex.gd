@@ -24,7 +24,9 @@ const CHAPTER_ONE_RELICS := [
 const CHAPTER_NAMES := ["첫 터전과 사냥", "돌도구와 이동 생활", "토기와 정착", "농경 마을과 청동기"]
 const CHAPTER_RELICS := {0: CHAPTER_ONE_RELICS}
 const BOOK_BOUNDS := STUDY.BOOK
-const STUDY_CLOSE_RECT := Rect2(1426,834,181,55)
+const STUDY_CLOSE_RECT := Rect2(1495,879,152,47)
+const BOOK_PREVIOUS := preload(ART + "book-nav-previous.svg")
+const BOOK_NEXT := preload(ART + "book-nav-next.svg")
 const NO_POINTER := -2
 const MONO := """
 shader_type canvas_item;
@@ -94,6 +96,7 @@ var text_gradient_shader := Shader.new()
 var study: STUDY
 var study_shade: ColorRect
 var study_controls: Control
+var book_navigation: Control
 var current_book := -1
 var animating := false
 enum PageStyle { TURN, FADE }
@@ -177,10 +180,15 @@ func _cropped(parent: Control, tex: Texture2D, region: Rect2, rect: Rect2) -> Te
 	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return item
 
-func _open_study_book(index: int, from_cover := Rect2()) -> void:
+func _open_study_book(index: int, direction := 0) -> void:
 	if animating or is_instance_valid(player) or index == current_book: return
 	_cancel_book_pointer()
 	animating = true
+	var previous := current_book
+	var outgoing: Control
+	if previous >= 0 and not app.reduced_ui_motion():
+		outgoing = canvas
+		remove_child(outgoing)
 	current_book = index
 	study.set_book_open(index)
 	chapter = book_chapters[index] if index < book_chapters.size() else 0
@@ -188,11 +196,46 @@ func _open_study_book(index: int, from_cover := Rect2()) -> void:
 	_render()
 	if app.reduced_ui_motion():
 		study_shade.color.a = .50
+	elif outgoing != null:
+		await _slide_open_book(outgoing, direction if direction != 0 else (-1 if index < previous else 1))
 	else:
-		await study.open_motion(self,canvas,index,study_shade,from_cover)
+		await study.open_motion(self,canvas,index,study_shade)
 	move_child(study_controls, -1)
 	_fit()
 	animating = false
+
+
+func _slide_open_book(outgoing: Control, direction: int) -> void:
+	var incoming := Control.new()
+	incoming.size = DESIGN
+	for item in canvas.get_children():
+		item.reparent(incoming, false)
+	var transition := Control.new()
+	transition.name = "HaedongOpenBookSlide"
+	transition.size = DESIGN
+	transition.clip_contents = true
+	canvas.add_child(transition)
+	outgoing.position = Vector2.ZERO
+	outgoing.scale = Vector2.ONE
+	transition.add_child(outgoing)
+	transition.add_child(incoming)
+	var blocker := Control.new()
+	blocker.size = DESIGN
+	blocker.mouse_filter = MOUSE_FILTER_STOP
+	transition.add_child(blocker)
+	var travel := 96.0 * direction
+	incoming.position.x = travel
+	incoming.modulate.a = 0.0
+	var slide := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	slide.tween_property(incoming, "position:x", 0.0, .26)
+	slide.tween_property(incoming, "modulate:a", 1.0, .20)
+	slide.tween_property(outgoing, "position:x", -travel, .26)
+	slide.tween_property(outgoing, "modulate:a", 0.0, .20)
+	await slide.finished
+	for item in incoming.get_children():
+		item.reparent(canvas, false)
+	transition.hide()
+	transition.queue_free()
 
 
 func _page_buffer(sheet: Control, stage: Control) -> SubViewport:
@@ -287,11 +330,16 @@ func _ready() -> void:
 	study_controls = Control.new()
 	study_controls.size = DESIGN
 	study_controls.mouse_filter = MOUSE_FILTER_IGNORE
+	study_controls.z_index = 20
 	add_child(study_controls)
 	var back := _hit(study_controls,"HaedongStudyBack","뒤로",Rect2(44,42,74,67),back_from_page)
 	study.art(back,STUDY.BACK_ARROW,Rect2(18,14,40,38))
+	book_navigation = Control.new()
+	book_navigation.size = DESIGN
+	book_navigation.mouse_filter = MOUSE_FILTER_IGNORE
+	study_controls.add_child(book_navigation)
 	var close := QuestRewards.gold_button(app,study_controls,"HaedongStudyClose",STUDY_CLOSE_RECT,_leave_study)
-	QuestRewards.caption(app,close,"닫기",Rect2(Vector2.ZERO,STUDY_CLOSE_RECT.size),24,QuestRewards.INK)
+	QuestRewards.caption(app,close,"닫기",Rect2(Vector2.ZERO,STUDY_CLOSE_RECT.size),21,Color("4e321a"))
 	resized.connect(_fit)
 	_fit()
 
@@ -316,7 +364,7 @@ func _render() -> void:
 	_fit()
 	var bounds := STUDY.book_bounds(current_book)
 	study.art(canvas,STUDY.PAPER,bounds)
-	_neighbor_books(bounds)
+	_neighbor_books()
 	if current_book >= 2:
 		_book_close(Rect2(bounds.end.x-112,bounds.position.y+26,60,60))
 		_paper(STUDY.NAMES[current_book],Rect2(bounds.position+Vector2(92,27),Vector2(480,58)),42)
@@ -347,6 +395,7 @@ func _close_book() -> void:
 	current_book = -1
 	study_shade.color.a = 0.0
 	study.set_book_open(-1)
+	app.clear_children(book_navigation)
 
 func _leave_study() -> void:
 	if not animating:
@@ -356,26 +405,18 @@ func _book_close(rect: Rect2) -> void:
 	var close := _hit(canvas,"RelicCodexClose","책 닫기",rect,_close_book)
 	_glyph(close,"icon-close.svg",Rect2(18,18,24,24))
 
-func _neighbor_books(bounds: Rect2) -> void:
+func _neighbor_books() -> void:
+	app.clear_children(book_navigation)
 	for direction in [-1, 1]:
-		var index: int = current_book + direction
-		if index < 0 or index >= STUDY.NAMES.size(): continue
-		var gap := 10.0
-		var outer_space := bounds.position.x if direction < 0 else DESIGN.x - bounds.end.x
-		var width := minf(162.0, outer_space - 50.0)
-		var x := bounds.position.x - width - gap if direction < 0 else bounds.end.x + gap
-		var cover := Rect2(x,bounds.get_center().y - width*.43,width,width)
-		var hit := cover.grow(7.0)
-		if direction < 0: hit.position.x -= 33.0
-		hit.size.x += 33.0
+		var index := posmod(current_book + direction, STUDY.NAMES.size())
+		var hit := Rect2(7 if direction < 0 else 1511,450,130,86)
 		var side := "Previous" if direction < 0 else "Next"
-		var button := _hit(canvas,"HaedongBook" + side,STUDY.NAMES[index] + " 열기",hit,_open_study_book.bind(index,cover))
-		var art := study.art(button,study.cover_texture(index),Rect2(cover.position-hit.position,cover.size))
-		art.pivot_offset = art.size * .5
-		art.rotation = direction * -.11
-		var arrow_x := 3.0 if direction < 0 else hit.size.x - 29.0
-		var arrow := _image(button,"icon-chevron-gold.svg",Rect2(arrow_x,(hit.size.y-26.0)*.5,26,26))
-		arrow.flip_h = direction < 0
+		var title: String = STUDY.NAMES[index]
+		var button := _hit(book_navigation,"HaedongBook" + side,title + " 열기",hit,_open_study_book.bind(index,direction))
+		var arrow := study.art(button,BOOK_PREVIOUS if direction < 0 else BOOK_NEXT,Rect2(51.5,18,27,27))
+		arrow.rotation = PI if direction < 0 else 0.0
+		arrow.pivot_offset = arrow.size * .5
+		_text(button,title,Rect2(0,52,130,30),18,Color("dec7a8"),true,CENTER)
 
 func _glyph(parent: Control, file: String, rect: Rect2, tint := Color.WHITE) -> void:
 	_image(parent, file, rect).modulate = tint
@@ -621,7 +662,7 @@ func _relic_pager(count: int) -> void:
 		arrow.flip_h = direction < 0
 		if not enabled: arrow.modulate.a = .38
 	if not app.settings.get_value(PREFS,"page_swipe_hint_seen",false):
-		var hint := _paper("좌우로 밀어 페이지 넘기기",Rect2(BOOK_BOUNDS.end.x-352,STUDY_CLOSE_RECT.end.y+4,352,30),21,IVORY,RIGHT)
+		var hint := _paper("좌우로 밀어 페이지 넘기기",Rect2(BOOK_BOUNDS.end.x-352,STUDY_CLOSE_RECT.position.y+8,352,30),21,IVORY,RIGHT)
 		hint.modulate.a = .50
 		app.settings.set_value(PREFS,"page_swipe_hint_seen",true)
 		app.settings.save(app.prefs_path)
@@ -757,9 +798,9 @@ func _enter_player(stream: VideoStream) -> void:
 	replay_pause = _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(366,867,43,46),_toggle_playback)
 	playback_icon = _image(replay_pause,"player-play.svg",Rect2(5,11,29,29))
 	pause_mark = _text(replay_pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
-	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi(CHAPTER_RECORD_PLAYBACK.DURATION)),Rect2(419,866,270,48),24)
+	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi(CHAPTER_RECORD_PLAYBACK.DURATION)),Rect2(701,866,270,48),24,MUTED,false,CENTER)
 	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app)
-	chapter_record.add_controls(canvas, app, _request_record_skip, Rect2(212, 862, 136, 55), Rect2(1350, 862, 110, 55))
+	chapter_record.add_controls(canvas, app, _request_record_skip, Rect2(212, 862, 136, 55), Rect2(1350, 862, 110, 55), BOOK_NEXT)
 	chapter_record.completed.connect(_close_record)
 	user_paused = false
 	player.play()

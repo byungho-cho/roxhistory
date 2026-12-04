@@ -2096,7 +2096,7 @@ func show_danger_move_hint() -> void:
 	var focus_tween := player.tutorial_camera_tween
 	var bubble := PanelContainer.new()
 	bubble.name = "DangerMoveSpeech"
-	bubble.custom_minimum_size = Vector2(minf(260.0, w - safe.x * 2.0), FamilyArrival.BUBBLE_HEIGHT)
+	bubble.custom_minimum_size.y = FamilyArrival.BUBBLE_HEIGHT
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bubble.z_index = 24
 	var skin := StyleBoxFlat.new()
@@ -2104,11 +2104,18 @@ func show_danger_move_hint() -> void:
 	skin.border_color = Color("a0784e")
 	skin.set_border_width_all(2)
 	skin.set_corner_radius_all(12)
+	var side_padding := (FamilyArrival.BUBBLE_TEXT_LEFT + FamilyArrival.BUBBLE_TEXT_RIGHT) * .5
+	skin.content_margin_left = side_padding
+	skin.content_margin_right = side_padding
+	skin.content_margin_top = FamilyArrival.BUBBLE_TEXT_RIGHT
+	skin.content_margin_bottom = FamilyArrival.BUBBLE_TEXT_RIGHT
 	bubble.add_theme_stylebox_override("panel", skin)
-	var speech := label(bubble, "저쪽은 위험해. 다른 길로 가자.", 14, Color("49321e"))
+	var speech := label(bubble, "저쪽은 위험해. 다른 길로 가자.", FamilyArrival.BUBBLE_FONT_SIZE, Color("49321e"))
 	speech.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	speech.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	speech.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var text_width := speech.get_theme_font("font").get_string_size(speech.text, HORIZONTAL_ALIGNMENT_LEFT, -1, FamilyArrival.BUBBLE_FONT_SIZE).x
+	bubble.custom_minimum_size.x = ceilf(text_width) + side_padding * 2.0
 	stage.add_child(bubble)
 	danger_move_bubble = bubble
 	position_danger_move_bubble()

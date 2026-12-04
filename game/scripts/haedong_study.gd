@@ -120,16 +120,17 @@ class Opening extends Control:
 			draw_line(Vector2(SPINE, bounds.position.y),Vector2(SPINE, bounds.end.y),Color(0.30,0.17,0.10,depth*.45),2.0,true)
 
 
-func open_motion(owner: Control, target_canvas: Control, index: int, shade: ColorRect, from_cover: Rect2) -> void:
+func open_motion(owner: Control, target_canvas: Control, index: int, shade: ColorRect) -> void:
 	var opening := Opening.new()
 	opening.name = "HaedongBookOpening"
 	opening.size = DESIGN
 	opening.mouse_filter = MOUSE_FILTER_STOP
 	opening.shelved = books[index].texture
 	opening.cover = SILLOK_LIFT if index == 0 else books[index].texture
-	opening.rect = from_cover if from_cover.has_area() else Rect2(books[index].position, books[index].size)
+	opening.rect = Rect2(books[index].position, books[index].size)
 	opening.bounds = book_bounds(index)
 	owner.add_child(opening)
+	owner.move_child(owner.study_controls, -1)
 	opening.position = position
 	opening.scale = scale
 	owner.remove_child(target_canvas)

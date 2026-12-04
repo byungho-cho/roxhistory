@@ -31,9 +31,9 @@ func check_stage(number:int)->void:
   var moved:Dictionary={}
   for frame in range(900):
    b.tick(1./60.,false)
-   if frame==300:ck(b.story_entry_active() and b.dismiss_story_entry() and not b.dismiss_story_entry(),"squad waits without timeout and accepts one dismissal")
    for i in 3:
     if b.units[i].move=="attack":moved[i]=true
+  ck(b.story_entry_done and not b.dismiss_story_entry(),"Uram joins automatically and cannot be introduced twice")
   print("1-3 battle elapsed ",b.elapsed," attack slots ",moved," prey HP ",b.units[3].hp," ",b.units[4].hp)
   ck(moved.has(0) and moved.has(1) and not moved.has(2),"Han and delayed Uram perform native attacks; Saebom never attacks in 1-3")
   ck(b.units[3].hp<b.units[3].max_hp and b.units[4].hp<b.units[4].max_hp,"1-3 attacks reduce both independent prey health pools")
@@ -85,17 +85,22 @@ func run()->void:
  var before:float=reform.elapsed
  var before_hp:int=reform.units[0].hp
  reform.story_entry_clock=2.5
- ck(reform.dismiss_story_entry(),"manual guide dismissal reforms chapter 1-3")
+ reform.story_deer_shove_done=true
+ ck(reform._tick_story_entry(0.0) and reform.story_entry_done,"chapter 1-3 begins the join without tapping a guide")
  ck(reform.units[0].move=="idle" and reform.units[0].contact<0.0 and reform.units[0].sp==0.0 and reform.units[0].hp==before_hp and reform.elapsed==before,"the scripted sequence starts from idle and preserves Han's HP, SP and battle clock")
- ck(reform.units[3].victim==-1 and reform.units[3].contact<0.0 and reform.units[3].hp==79 and reform._target(3)==1,"clears only pending old basic, preserves deer HP and redirects living prey")
+ ck(reform.units[3].victim==1 and reform.units[3].contact<0.0 and reform.units[3].hp==79 and reform._target(3)==1,"clears pending old basic, preserves deer HP and immediately redirects living prey")
+ var view = reform.units[3].actor.preview
+ var direction: Vector2 = reform.units[1].feet - reform.units[3].feet
+ ck(absf(angle_difference(view.pivot.rotation.y,reform._ground_heading(view.camera,direction)))<.001,"living deer immediately faces Uram on entry")
  ck(reform.units[4].hp==0 and reform.units[4].feet==dead_feet and not reform.story_uram_opening_targets.has(4),"dead prey neither moves nor returns")
  for frame in 34:reform.tick(1./60.,false)
- ck(impacts.is_empty() and not reform.units[3].has("uram_splash_stun_until") and reform.elapsed==before and reform.story_uram_entrance_controls_locked() and not reform._free_to_cast(0),"approach freezes combat and input without stunning or playing the cue early")
+ ck(impacts.is_empty() and reform.story_uram_cutin_age()<0.0 and not reform.units[3].has("uram_splash_stun_until") and reform.elapsed==before and reform.story_uram_entrance_controls_locked() and not reform._free_to_cast(0),"approach freezes combat and input before the stun and dialogue")
  for frame in 320:
   if reform.story_uram_entrance_clock<0.0:break
   reform.tick(1./60.,false)
  ck(impacts.size()==1 and impacts[0]==before and is_equal_approx(impact_gaps[0],reform._campaign_standoff()),"one shield cue at the shared standoff distance")
  ck(reform.story_uram_entrance_clock < 0.0 and reform.join_cast == reform.JoinCast.HAN_WAIT,"the shield cast enters the one-second hold")
+ ck(reform.story_uram_cutin_age()>=0.0 and not reform.units[3].has("uram_taunted_until") and reform.units[1].sp==reform._story_opening_charge(1),"stun dialogue begins without a 2SP cast or SP cost")
  for frame in 59:reform.tick(1./60.,false)
  ck(reform.join_cast == reform.JoinCast.HAN_WAIT and is_equal_approx(reform.battle_elapsed(),before),"the hold keeps the countdown and controls frozen")
  reform.tick(1./60.,false)

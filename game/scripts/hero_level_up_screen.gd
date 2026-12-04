@@ -722,7 +722,7 @@ func refresh() -> void:
 		return
 	skill_art[0].texture = preload("res://assets/ui/d0071-hud/uram-taunt.png") if id == "uram" else load(ART + str(hero[1]) + "-2sp.png")
 	skill_art[1].texture = load(ART + str(hero[4]))
-	skill_value[0].text = "도발 · 피해 없음" if id == "uram" else ("피해 %d" % int(stats.skill))
+	skill_value[0].text = "도발 · 피해 %d" % int(stats.attack) if id == "uram" else "피해 %d" % int(stats.skill)
 	match selected:
 		0: skill_value[1].text = "피해 %d" % int(stats.chain)
 		1: skill_value[1].text = "반격 피해 %d" % int(stats.chain)

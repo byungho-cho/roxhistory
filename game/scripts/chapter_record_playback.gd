@@ -39,7 +39,7 @@ class HoldArea extends Control:
 	const MOUSE := -1
 	var pointer := NONE
 	var enabled := false
-	var arrows: Label
+	var arrows: Control
 
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventScreenTouch:
@@ -85,7 +85,8 @@ func _init(video_player: VideoStreamPlayer, app: Node) -> void:
 	video.finished.connect(_on_video_finished)
 
 
-func add_controls(parent: Control, app: Node, skip_action: Callable, left: Rect2, right: Rect2) -> void:
+func add_controls(parent: Control, app: Node, skip_action: Callable, left: Rect2, right: Rect2,
+		forward_icon: Texture2D = null) -> void:
 	skip = app.button(parent, "건너뛰기", skip_action)
 	skip.name = "ChapterRecordSkip"
 	skip.custom_minimum_size = Vector2.ZERO
@@ -104,10 +105,22 @@ func add_controls(parent: Control, app: Node, skip_action: Callable, left: Rect2
 	parent.add_child(fast)
 	fast.position = right.position
 	fast.size = right.size
-	fast.arrows = app.label(fast, ">>", 35, Color("ecd09b"))
-	fast.arrows.size = right.size
-	fast.arrows.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	fast.arrows.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if forward_icon != null:
+		fast.arrows = Control.new()
+		fast.arrows.name = "FastForwardIcon"
+		fast.arrows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fast.add_child(fast.arrows)
+		var icon_size := forward_icon.get_size()
+		var step := icon_size.x * .62
+		var origin := (right.size - Vector2(icon_size.x + step, icon_size.y)) * .5
+		for i in 2:
+			app.picture(fast.arrows, forward_icon, Rect2(origin + Vector2(step * i, 0), icon_size))
+	else:
+		var label: Label = app.label(fast, ">>", 35, Color("ecd09b"))
+		label.size = right.size
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		fast.arrows = label
 	fast.arrows.modulate.a = .76
 	fast.released.connect(_release_fast)
 	hint = app.label(parent, "길게 눌러 2배속", 16, Color("ecd09b"))
