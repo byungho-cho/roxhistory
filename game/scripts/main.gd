@@ -964,7 +964,8 @@ func intro_screen() -> void:
 	if hunt_intro_pending:
 		hunt_record = CHAPTER_RECORD_PLAYBACK.new(intro_player, self)
 		var footer := CHAPTER_RECORD_PLAYBACK.FIRST_FOOTER_HEIGHT
-		hunt_record.add_controls(stage, self, request_hunt_intro_skip, Rect2(0, 0, 140, footer), Rect2(0, 0, 112, footer))
+		hunt_record.add_skip_control(stage, self, request_hunt_intro_skip, Vector2(140, footer))
+		hunt_record.add_fast_forward(stage, self, Rect2(0, 0, 112, footer))
 		hunt_record.layout_first(stage, safe)
 		stage.resized.connect(hunt_record.layout_first.bind(stage, safe))
 		hunt_record.completed.connect(finish_intro.bind(false, true))

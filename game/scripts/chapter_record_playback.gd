@@ -141,19 +141,20 @@ func _init(video_player: VideoStreamPlayer, app: Node) -> void:
 	pause_target.resized.connect(pause_target.queue_redraw)
 
 
-func add_controls(parent: Control, app: Node, skip_action: Callable, left: Rect2, right: Rect2,
-		forward_icon: Texture2D = null) -> void:
+func add_skip_control(parent: Control, app: Node, skip_action: Callable, button_size: Vector2) -> void:
 	skip = app.button(parent, "건너뛰기", skip_action)
 	skip.name = "ChapterRecordSkip"
 	skip.custom_minimum_size = Vector2.ZERO
-	skip.position = left.position
-	skip.size = left.size
+	skip.size = button_size
 	skip.set_process(false)
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		skip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		skip.add_theme_color_override(state, Color(1.0, 1.0, 1.0, .78))
 	skip.add_theme_font_size_override("font_size", 23)
+
+
+func add_fast_forward(parent: Control, app: Node, right: Rect2, forward_icon: Texture2D = null) -> void:
 	fast = HoldArea.new()
 	fast.name = "ChapterRecordFastForward"
 	fast.accessibility_name = "길게 눌러 2배속"
