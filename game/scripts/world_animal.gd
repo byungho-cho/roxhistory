@@ -106,18 +106,21 @@ func update_geometry() -> void:
 		display.scale = Vector2.ONE*world_height/maxf(1,projected_height)
 	display.position = -camera.unproject_position(Vector3.ZERO)*display.scale
 
+func update_render_resolution() -> void:
+	var desired_size := 512 if get_canvas_transform().get_scale().x > 0.8 else 256
+	if desired_size != render_size:
+		render_size = desired_size
+		viewport.size = Vector2i(render_size,render_size)
+		update_geometry()
+
+
 func _process(delta: float) -> void:
 	var bounds := Rect2(get_global_transform_with_canvas()*Vector2.ZERO,Vector2.ZERO).grow(world_height*3)
 	var on_screen := bounds.intersects(get_viewport_rect()) and is_visible_in_tree()
 	if not on_screen:
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
-	var zoom := get_canvas_transform().get_scale().x
-	var desired_size := 512 if zoom > 0.8 else 256
-	if desired_size != render_size:
-		render_size = desired_size
-		viewport.size = Vector2i(render_size,render_size)
-		update_geometry()
+	update_render_resolution()
 	if effects_enabled and not presentation_paused:
 		clock += delta
 		animate_rig(delta)

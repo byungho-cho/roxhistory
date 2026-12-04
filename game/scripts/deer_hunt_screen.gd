@@ -2133,9 +2133,12 @@ func start_combat() -> void:
 			_sync_chapter_preparation_foes()
 			placement_grid.hide()
 		finish_battle_transition()
-		# The cut opens on the settled combat composition.
+		# Synchronize the newly visible deer texture before drawing the held combat frame.
 		battle_recenter_age = VS_RECENTER_SECONDS
 		update_camera(0.0)
+		deer.update_render_resolution()
+		_sync_first_hunt_visual_origin(deer.display)
+		update_actors(0.0)
 		return
 	if formation_vs != null:
 		header_left.hide()
