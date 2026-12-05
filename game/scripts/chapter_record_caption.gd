@@ -2,6 +2,7 @@ extends Control
 
 const REFERENCE_SIZE := Vector2(1280, 720)
 const LOWER_BASELINE := 657.0
+const LINE_GAP := 10.0
 const FACE := preload("res://assets/fonts/NanumBrushScript-Regular.ttf")
 const STROKE := preload("res://assets/ui/haedong-study/chapter-brush-stroke.svg")
 const INK := Color("20170e")
@@ -81,7 +82,7 @@ func show_cue(cue: Dictionary) -> void:
 		var line_width := line.shaped.get_line_width()
 		widest_line = maxf(widest_line, line_width)
 		line.origin = Vector2((REFERENCE_SIZE.x - line_width) * 0.5,
-			baseline - (text_lines.size() - 1 - i) * roundf(font_size * 0.91))
+			baseline - (text_lines.size() - 1 - i) * (roundf(font_size * 0.91) + LINE_GAP))
 		if not lines.is_empty():
 			var previous := lines[-1]
 			line.character_offset = previous.character_offset + previous.text.length() + 1
