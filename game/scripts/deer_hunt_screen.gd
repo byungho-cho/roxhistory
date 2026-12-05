@@ -1547,12 +1547,11 @@ func _fit_party_skill_controls() -> void:
 	var visible_cards := cards.filter(func(hud: Control) -> bool: return hud.visible)
 	if visible_cards.is_empty():
 		return
-	const ROW_PITCH := 94.0
-	const ROW_HEIGHT := 87.0
-	var top := combat_safe.get_center().y - (ROW_HEIGHT + (visible_cards.size() - 1) * ROW_PITCH) * .5
+	var height := SkillHUD.RIGHT_ROW_HEIGHT + (visible_cards.size() - 1) * SkillHUD.RIGHT_ROW_PITCH
+	var top := combat_safe.get_center().y - height * .5
 	for i in visible_cards.size():
 		var hud = visible_cards[i]
-		hud.place_right_combat_hud(Vector2(combat_safe.end.x, top + i * ROW_PITCH) - combat_controls.position)
+		hud.place_right_combat_hud(Vector2(combat_safe.end.x, top + i * SkillHUD.RIGHT_ROW_PITCH) - combat_controls.position)
 
 
 func _fit_pause_chrome(safe_area: Rect2, chrome: Rect2, fit: float) -> void:

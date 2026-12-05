@@ -4,6 +4,10 @@ signal requested(action:String)
 const Art=preload("res://scripts/hunt_match_art.gd")
 const ROOT="res://assets/ui/d0071-hud/"
 const PORTRAIT_SIZE:=66.0
+const RIGHT_HUD_SCALE := 1.04
+const RIGHT_BADGE_POSITION := Vector2(51.0, -4.0)
+const RIGHT_ROW_HEIGHT := (PORTRAIT_SIZE - RIGHT_BADGE_POSITION.y) * RIGHT_HUD_SCALE
+const RIGHT_ROW_PITCH := RIGHT_ROW_HEIGHT + 8.0
 const SKILL_BOX_LIGHT_ALPHA:=.50
 const FACTOR:=.66
 const PORTRAITS={"hangyeol":preload(ROOT+"han.png"),"uram":preload(ROOT+"uram.png"),"saebom":preload(ROOT+"saebom.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-portrait-original.png")}
@@ -36,6 +40,7 @@ var duel_ready_feedback:=false
 var normal_flash:TextureRect
 var badge_flash:TextureRect
 var linked_flash:TextureRect
+var right_combat_layout := false
 var normal_border_arc:Control
 var badge_border_arc:Control
 var linked_outer_glow:Control
@@ -61,11 +66,36 @@ func place_local_combat_hud(center_x:float)->void:
 	position=Vector2(center_x-PORTRAIT_SIZE*HUD_SCALE*.5,406.)
 
 func place_right_combat_hud(right_top: Vector2) -> void:
-	const HUD_SCALE := 1.04
-	scale = Vector2.ONE * HUD_SCALE
-	position = right_top - Vector2((PORTRAIT_SIZE - 1.32) * HUD_SCALE, 0.0)
-	chain_button.position = Vector2(-63.0, 6.6)
-	(chain_button as SkillInputButton).hit_extension = Rect2(-4, -4, 60, 61)
+	if not right_combat_layout:
+		right_combat_layout = true
+		_apply_right_combat_layout()
+	scale = Vector2.ONE * RIGHT_HUD_SCALE
+	# Keep the stack fixed when the 2SP badge becomes ready.
+	position = right_top - Vector2(badge.position.x + badge.size.x * badge.scale.x, badge.position.y) * RIGHT_HUD_SCALE
+
+
+func _apply_right_combat_layout() -> void:
+	badge.position = RIGHT_BADGE_POSITION
+	badge.scale = Vector2.ONE * .90
+	(portrait_button as SkillInputButton).hit_extension = Rect2(badge.position, badge.size * badge.scale).grow(4.0)
+
+	const CHAIN_SCALE := .88
+	var chain_size := chain_button.size * CHAIN_SCALE
+	chain_button.scale = Vector2.ONE * CHAIN_SCALE
+	chain_button.position = Vector2(-chain_size.x - 10.0, (PORTRAIT_SIZE - chain_size.y) * .5)
+	# Shrink the art, keeping the existing touch target centered on it.
+	var touch_size := Vector2(60, 61) / CHAIN_SCALE
+	(chain_button as SkillInputButton).hit_extension = Rect2((chain_button.size - touch_size) * .5, touch_size)
+
+	const ORB_SCALE := .55
+	for i in orbs.size():
+		var orb := orbs[i]
+		var orb_size := orb.size * ORB_SCALE
+		orb.scale = Vector2.ONE * ORB_SCALE
+		orb.position = Vector2((PORTRAIT_SIZE - orb_size.x) * .5 + (i - 1) * 16.0, PORTRAIT_SIZE - orb_size.y - 1.32)
+		if i < orb_lights.size():
+			orb_lights[i].position = orb.position
+			orb_lights[i].scale = orb.scale
 
 func _ready()->void:
 	mouse_filter=MOUSE_FILTER_IGNORE;size=Vector2(66,84)
