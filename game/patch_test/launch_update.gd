@@ -38,6 +38,8 @@ var download_text: Label
 var instruction: Label
 var percent: Label
 var primary: Button
+var restart_prompt: Label
+var restart_action := false
 var secondary: Button
 var notes: Button
 var sound_control: Button
@@ -124,6 +126,12 @@ func _ready() -> void:
 	primary = action("", Rect2(LANE.get_center().x - action_width * .5, 486, action_width, SharedPopupArt.WOOD_ACTION_HEIGHT), func(): primary_requested.emit())
 	SharedPopupArt.button_style(primary, "wood", "gold")
 	primary.name = "LaunchUpdatePrimary"
+	restart_prompt = make_label("RestartPrompt", Rect2(0, 0, LANE.size.x, SharedPopupArt.WOOD_ACTION_HEIGHT), 26)
+	restart_prompt.text = "터치하여 게임 재실행하기"
+	restart_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	restart_prompt.mouse_filter = MOUSE_FILTER_IGNORE
+	restart_prompt.reparent(primary, false)
+	restart_prompt.hide()
 	secondary.name = "LaunchUpdateSecondary"
 	resized.connect(fit)
 	fit()
@@ -159,7 +167,23 @@ func present(message: String, detail: String, primary_text: String, secondary_te
 	status.text = message
 	status.tooltip_text = detail
 	status.mouse_filter = MOUSE_FILTER_PASS if not detail.is_empty() else MOUSE_FILTER_IGNORE
-	primary.text = primary_text
+	var restarting := primary_text == "게임 재실행"
+	if restarting != restart_action:
+		restart_action = restarting
+		if restarting:
+			for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+				primary.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+			primary.position.x = LANE.position.x
+			primary.size.x = LANE.size.x
+			restart_prompt.modulate.a = 1.0
+		else:
+			SharedPopupArt.button_style(primary, "wood", "gold")
+			primary.size.x = 260.0
+			primary.position.x = LANE.get_center().x - primary.size.x * .5
+	restart_prompt.visible = restarting
+	primary.text = "" if restarting else primary_text
+	primary.accessibility_name = restart_prompt.text if restarting else primary_text
+	primary.tooltip_text = ""
 	primary.visible = not primary_text.is_empty()
 	primary.disabled = not can_act
 	# The installed updater can still request this action after loading a newer view.
@@ -222,6 +246,8 @@ func reset_animation() -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
 	elapsed += delta
+	if restart_action:
+		restart_prompt.modulate.a = .55 + .45 * (.5 + .5 * cos(elapsed * TAU / 1.8))
 	var moving := not complete and last_advance >= 0.0 and elapsed - last_advance < 0.18
 	run_time = run_time + delta if moving else 0.0
 	var pose: Texture2D = HAN_CELEBRATE if complete else HAN_RUN[floori(run_time * 12.0) % HAN_RUN.size()] if moving else HAN_IDLE
