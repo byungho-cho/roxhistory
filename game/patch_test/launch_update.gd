@@ -274,6 +274,18 @@ func draw_ambience() -> void:
 	var ratio := maxf(size.x / DESIGN_SIZE.x, size.y / DESIGN_SIZE.y)
 	var offset := (size - DESIGN_SIZE * ratio) * .5
 	ambience.draw_set_transform(offset, 0.0, Vector2.ONE * ratio)
+	const STARS := [Vector2(245, 78), Vector2(340, 150), Vector2(420, 95),
+		Vector2(870, 70), Vector2(950, 165), Vector2(1040, 100),
+		Vector2(900, 225), Vector2(375, 215)]
+	for index in STARS.size():
+		var phase := elapsed * (.8 + index * .035) + index * 1.73
+		var alpha := .15 + .7 * pow(.5 + .5 * sin(phase), 2.0)
+		var at: Vector2 = STARS[index]
+		ambience.draw_circle(at, 3.0, Color(.72, .83, 1.0, alpha * .1))
+		ambience.draw_circle(at, .85, Color(.9, .94, 1.0, alpha))
+		if index % 3 == 0:
+			ambience.draw_line(at - Vector2(1.8, 0), at + Vector2(1.8, 0), Color(.88, .92, 1.0, alpha * .35), .6, true)
+			ambience.draw_line(at - Vector2(0, 1.8), at + Vector2(0, 1.8), Color(.88, .92, 1.0, alpha * .35), .6, true)
 	const STARTS := [Vector2(1100, 70), Vector2(390, 65)]
 	const FLIGHTS := [Vector2(-160, 105), Vector2(-120, 80)]
 	for index in STARTS.size():
