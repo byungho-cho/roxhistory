@@ -3834,6 +3834,8 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	return true
 
 func _process(delta: float) -> void:
+	if is_instance_valid(exit_popup):
+		exit_popup.visible = not app.modal
 	# Preserve deterministic contact steps on both 30 and 60 fps displays.
 	if running and _uses_independent_first_hunt() and delta>.018:
 		var steps:=ceili(delta*60.)

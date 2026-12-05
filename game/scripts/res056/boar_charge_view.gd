@@ -73,6 +73,12 @@ func advance_tail(clock: float) -> void:
 	_trim()
 	_glow.queue_redraw()
 
+func set_effect_level(level: int) -> void:
+	_ground.visible = level < 2
+	_glow.visible = level < 2
+	fx.eye_fire.visible = fx.eye_fire.visible and level < 2
+	fx.shell.visible = fx.shell.visible and level == 0
+
 func _trim() -> void:
 	while not history.is_empty() and _clock-float(history.front().at)>.59:
 		history.pop_front()

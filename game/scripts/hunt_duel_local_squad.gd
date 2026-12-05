@@ -2978,7 +2978,7 @@ func _draw_pose(dt:float)->void:
 				han_cinema.offset_body(view.display, self)
 		if u.has("charge_fx"):
 			_sample_chapter_charge(u, actor.preview)
-			u.charge_fx.modulate.a = 0.0 if hide_effects else 1.0
+			u.charge_fx.set_effect_level(effect_level)
 		elif silver_draw.is_valid() and i>=3 and not u.has("pearl_fx"):
 			var wake:Array=deer_wakes[i-3]
 			while not wake.is_empty() and elapsed-float(wake[0].at)>.53:wake.pop_front()

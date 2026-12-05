@@ -135,8 +135,9 @@ static func icon_button(app: Node, header: Control, texture: Texture2D, id: Stri
 static func open_combat_effects(app: Node, return_action: Callable) -> void:
 	const LEVELS := ["ON", "최소", "OFF"]
 	var done := return_action if return_action.is_valid() else app.show_game_settings as Callable
-	var scroll: ScrollContainer = app.show_modal("게임 설정", "", [{"text": "확인", "primary": true, "action": done}], false, true, false, Vector2(510, 225))
+	var scroll: ScrollContainer = app.show_modal("게임 설정", "", [{"text": "확인", "primary": true, "action": done}], false, true, false, Vector2(510, 287))
 	detail_header(app, scroll, "CombatEffectsBack", done)
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 0)
