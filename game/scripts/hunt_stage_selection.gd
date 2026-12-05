@@ -557,13 +557,14 @@ func draw_page() -> void:
 	prepare_button.name="PrepareHunt"
 	prepare_button.accessibility_name="사냥 준비"
 	art(prepare_button,"prepare-shadow.png",Rect2(6,75,263,17))
-	art(prepare_button,"prepare-stone.png",Rect2(0,0,286,90))
-	title(prepare_button,"사냥 준비",Rect2(91,19,164,50),30,Color("572d14"),SERIF)
+	art(prepare_button,"prepare-stone.png",Rect2(0,0,286,90)).name = "FooterPlate"
+	title(prepare_button,"사냥 준비",Rect2(91,19,164,50),30,Color("572d14"),SERIF).name = "FooterText"
 	auto_hunt_button = action(footer, Rect2(846, PREPARE_ORIGINAL_Y, 286, 94), app.open_hunt_power_settings)
 	auto_hunt_button.name = "ConfigureAutoHunt"
 	auto_hunt_button.accessibility_name = "자동사냥"
-	art(auto_hunt_button, "prepare-stone.png", Rect2(0, 0, 286, 90))
-	title(auto_hunt_button, "자동사냥", Rect2(30, 19, 226, 50), 30, Color("572d14"), SERIF)
+	art(auto_hunt_button, "prepare-shadow.png", Rect2(6, 75, 263, 17))
+	art(auto_hunt_button, "prepare-stone.png", Rect2(0, 0, 286, 90)).name = "FooterPlate"
+	title(auto_hunt_button, "자동사냥", Rect2(91, 19, 164, 50), 30, Color("572d14"), SERIF).name = "FooterText"
 	update_prepare_button()
 	update_groups()
 
@@ -576,9 +577,11 @@ func update_prepare_button() -> void:
 	else:
 		chapter_title.text = "제%d장 %s" % [chapter + 1, CHAPTERS[chapter]]
 	prepare_button.disabled = selected_chapter != chapter or not app.hunt_stage_is_unlocked(stage)
-	prepare_button.modulate.a = .62 if prepare_button.disabled else 1.0
+
 	auto_hunt_button.disabled = prepare_button.disabled or not bool(app.chapter_one_story_completions().get(app._hunt_auto_stage_key(stage), false))
-	auto_hunt_button.modulate.a = .62 if auto_hunt_button.disabled else 1.0
+	for button in [prepare_button, auto_hunt_button]:
+		button.get_node("FooterPlate").self_modulate = Color(.5, .5, .5) if button.disabled else Color.WHITE
+		button.get_node("FooterText").add_theme_color_override("font_color", Color("fff1d1") if button.disabled else Color("572d14"))
 
 static func stage_title(stage: int, story_number: int) -> String:
 	var chapter_index := 0 if story_number > 0 else stage / STAGES_PER_CHAPTER
