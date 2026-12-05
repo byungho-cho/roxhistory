@@ -167,6 +167,7 @@ var footer: Control
 var chapter_title: Label
 var stage_appearances: Dictionary[int, StageAppearance] = {}
 var prepare_button: DemoButton
+var auto_hunt_button: DemoButton
 var orbit_shader := Shader.new()
 var selection_halo: GradientTexture2D
 var stone_blend_shader := Shader.new()
@@ -552,12 +553,17 @@ func draw_page() -> void:
 	title(rules,"규칙",Rect2(47,2,87,50),28,Color("fff1d1"))
 	for slot in 10:
 		add_stage(slot)
-	prepare_button = action(footer,Rect2(693,PREPARE_ORIGINAL_Y,286,94),app.prepare_selected_hunt)
+	prepare_button = action(footer,Rect2(540,PREPARE_ORIGINAL_Y,286,94),app.prepare_selected_hunt)
 	prepare_button.name="PrepareHunt"
 	prepare_button.accessibility_name="사냥 준비"
 	art(prepare_button,"prepare-shadow.png",Rect2(6,75,263,17))
 	art(prepare_button,"prepare-stone.png",Rect2(0,0,286,90))
 	title(prepare_button,"사냥 준비",Rect2(91,19,164,50),30,Color("572d14"),SERIF)
+	auto_hunt_button = action(footer, Rect2(846, PREPARE_ORIGINAL_Y, 286, 94), app.open_hunt_power_settings)
+	auto_hunt_button.name = "ConfigureAutoHunt"
+	auto_hunt_button.accessibility_name = "자동사냥"
+	art(auto_hunt_button, "prepare-stone.png", Rect2(0, 0, 286, 90))
+	title(auto_hunt_button, "자동사냥", Rect2(30, 19, 226, 50), 30, Color("572d14"), SERIF)
 	update_prepare_button()
 	update_groups()
 
@@ -571,6 +577,8 @@ func update_prepare_button() -> void:
 		chapter_title.text = "제%d장 %s" % [chapter + 1, CHAPTERS[chapter]]
 	prepare_button.disabled = selected_chapter != chapter or not app.hunt_stage_is_unlocked(stage)
 	prepare_button.modulate.a = .62 if prepare_button.disabled else 1.0
+	auto_hunt_button.disabled = prepare_button.disabled or not bool(app.chapter_one_story_completions().get(app._hunt_auto_stage_key(stage), false))
+	auto_hunt_button.modulate.a = .62 if auto_hunt_button.disabled else 1.0
 
 static func stage_title(stage: int, story_number: int) -> String:
 	var chapter_index := 0 if story_number > 0 else stage / STAGES_PER_CHAPTER

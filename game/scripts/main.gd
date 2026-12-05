@@ -2873,21 +2873,43 @@ func hunt_power_input_covered() -> bool:
 
 
 func open_hunt_power_settings() -> void:
+	var key := _hunt_auto_stage_key(hunt_stage)
+	if screen != "hunt_select" or modal or hunt_power_input_covered() or not bool(chapter_one_story_completions().get(key, false)):
+		return
+	_ensure_hunt_power_ui()
+	hunt_power_ui.open_settings(key)
+
+
+func begin_hunt_power_lock(mode: int, count: int) -> void:
+	if screen != "hunt_select" or not is_instance_valid(hunt_power_ui) or not hunt_power_ui.configuring:
+		return
+	var key := _hunt_auto_stage_key(hunt_stage)
+	if key != hunt_power_ui.stage_key or not bool(chapter_one_story_completions().get(key, false)):
+		return
+	if mode not in [HUNT_AUTOMATION.Mode.ADVANCE, HUNT_AUTOMATION.Mode.REPEAT]:
+		return
+	if count < 1 or count > mini(HUNT_AUTOMATION.remaining_today(model.state, key), mini(HUNT_AUTOMATION.MAX_RUNS, int(model.state.get("grain", 0)) / HUNT_AUTOMATION.ENTRY_GRAIN)):
+		return
+	var next: Dictionary = model.state.duplicate(true)
+	var plans: Dictionary = next.get("hunt_auto_settings", {}).duplicate(true)
+	plans[key] = {"mode": mode, "count": count}
+	next["hunt_auto_settings"] = plans
+	if model.commit(next):
+		hunt_power_ui.close_settings()
+
+
+func lock_hunt_screen() -> void:
 	if not is_instance_valid(hunt) or not hunt.can_open_hunt_power_settings() or hunt_power_input_covered():
 		return
 	_ensure_hunt_power_ui()
 	hunt.clear_hunt_power_input()
-	hunt_power_ui.open_settings(_hunt_auto_stage_key(hunt_stage))
-
-
-func begin_hunt_power_lock(mode: int, count: int) -> void:
-	if not is_instance_valid(hunt) or not hunt.can_open_hunt_power_settings() or not is_instance_valid(hunt_power_ui) or not hunt_power_ui.configuring:
-		return
-	if int(model.state.get("grain", 0)) < count * HUNT_AUTOMATION.ENTRY_GRAIN:
-		return
-	hunt.clear_hunt_power_input()
-	hunt_auto.begin(mode, count)
-	hunt.enable_hunt_power_auto()
+	var plans: Dictionary = model.state.get("hunt_auto_settings", {})
+	var plan: Dictionary = plans.get(_hunt_auto_stage_key(hunt_stage), {})
+	if not plan.is_empty() and hunt_auto.remaining <= 0:
+		hunt_auto.begin(int(plan.get("mode", 0)), int(plan.get("count", 1)))
+	if hunt_auto.remaining > 0:
+		hunt.enable_hunt_power_auto()
+	hunt_auto.locked = true
 	hunt_power_ui.show_lock()
 	_present_hunt_power_status()
 
@@ -2905,7 +2927,7 @@ func unlock_hunt_power_lock() -> void:
 
 func _present_hunt_power_status() -> void:
 	var story := chapter_one_story_number(hunt_stage)
-	var status := "절전 자동사냥 중" if hunt_auto.status.is_empty() else hunt_auto.status
+	var status := ("절전 자동사냥 중" if hunt_auto.remaining > 0 else "화면 잠금 중") if hunt_auto.status.is_empty() else hunt_auto.status
 	var phase := "사냥 중" if is_instance_valid(hunt) and hunt.running else "사냥 준비 중"
 	if not hunt_auto.status.is_empty():
 		phase = "자동사냥 종료"
@@ -2934,6 +2956,8 @@ func _hunt_auto_entry_issue(target: int) -> String:
 		return "자동 입장 가능한 사냥터가 없습니다."
 	if _hunt_auto_is_uncleared_boss(target):
 		return "첫 보스전은 직접 시작해 주세요."
+	if hunt_auto.mode == HUNT_AUTOMATION.Mode.ADVANCE and not bool(chapter_one_story_completions().get(_hunt_auto_stage_key(target), false)):
+		return "첫 도전은 직접 시작해 주세요."
 	return HUNT_AUTOMATION.admission_issue(model.state, _hunt_auto_stage_key(target))
 
 

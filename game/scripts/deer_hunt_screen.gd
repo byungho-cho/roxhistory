@@ -625,10 +625,10 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 		power_header.position = Vector2(combat_safe.get_center().x - 1673.0 * .5 * PREP_02E_SCALE, combat_safe.position.y - 4.0 * PREP_02E_SCALE)
 		exit_button.position = -_combat_art_bounds(combat_back_art).position
 		var speed_art := _combat_art_bounds(speed_indicator)
-		speed_indicator.position = Vector2(DESIGN.x - speed_art.size.x, 0) - (speed_art.position - speed_indicator.position)
+		speed_indicator.position = Vector2(DESIGN.x - speed_art.size.x - 64.0, 0) - (speed_art.position - speed_indicator.position)
 		var auto_icon: TextureRect = auto_button.get_meta("toggle_icon")
 		var auto_art := _combat_art_bounds(auto_icon)
-		auto_button.position = Vector2(DESIGN.x - speed_art.size.x - 16.0 - auto_art.end.x, -auto_art.position.y)
+		auto_button.position = Vector2(DESIGN.x - speed_art.size.x - 80.0 - auto_art.end.x, -auto_art.position.y)
 	# The safe area belongs to interactive chrome, not scenery.
 	var full_start := -canvas.position/fit
 	var full_size := size/fit
@@ -656,7 +656,7 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 		art.position = Vector2(5, 5) * fit
 		art.size = Vector2(48, 48) * fit
 		power_lock_button.size = Vector2(58, 58) * fit
-		power_lock_button.position = chrome.end - _combat_art_bounds(art).end
+		power_lock_button.position = Vector2(chrome.end.x - _combat_art_bounds(art).end.x, chrome.position.y - _combat_art_bounds(art).position.y)
 	_fit_pause_chrome(safe_area, chrome, fit)
 
 
@@ -1319,7 +1319,7 @@ func build_duel_header() -> void:
 	power_lock_button.hide()
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		power_lock_button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	power_lock_button.pressed.connect(app.open_hunt_power_settings)
+	power_lock_button.pressed.connect(app.lock_hunt_screen)
 	add_child(power_lock_button)
 	app.picture(power_lock_button, PowerEntryArt, Rect2(5, 5, 48, 48))
 	update_toggles()
@@ -2452,7 +2452,7 @@ func finish_battle_transition() -> void:
 	combat_back_art.show()
 	exit_button.size = Vector2(48,48)
 	power_header.show()
-	if app.hunt_auto.locked: enable_hunt_power_auto()
+	if app.hunt_auto.locked and app.hunt_auto.remaining > 0: enable_hunt_power_auto()
 	update_toggles()
 	fit_layout()
 	if solo:

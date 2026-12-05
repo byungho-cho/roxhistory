@@ -74,6 +74,10 @@ func _ready() -> void:
 
 func open_settings(key: String) -> void:
 	stage_key = key
+	var plans: Dictionary = app.model.state.get("hunt_auto_settings", {})
+	var plan: Dictionary = plans.get(key, {})
+	selected_mode = int(plan.get("mode", Automation.Mode.ADVANCE))
+	count = clampi(int(plan.get("count", 3)), 1, Automation.MAX_RUNS)
 	configuring = true
 	_shade.color = Color(0.03, 0.035, 0.045, 0.38)
 	_settings.show()
@@ -134,7 +138,8 @@ func _build_settings() -> void:
 	var plate := _panel(_settings, Rect2(Vector2.ZERO, PanelSize), Color("141519ed"), Color("919aa7c7"), 17)
 	# A single inner rule is part of the shared black panel, with no corner art.
 	_panel(plate, Rect2(5, 5, 398, 334), Color.TRANSPARENT, Color("80879470"), 14)
-	_art(plate, _texture("lock-dialog-seal"), Rect2(175.5, 18.5, 57, 57))
+	_art(plate, preload("res://assets/ui/hunt-readiness/AUTO-0.png"), Rect2(175.5, 18.5, 57, 57))
+	_label(plate, "자동사냥 설정", Rect2(54, 75, 300, 22), 16, Gold, true)
 	var close := _button(plate, "CloseHuntPowerSettings", Rect2(356, 2, 56, 48), close_settings)
 	close.accessibility_name = "닫기"
 	var close_picture := _art(close, CloseArt, Rect2(15, 13, 21, 21))
@@ -181,7 +186,7 @@ func _build_settings() -> void:
 	_grain_label = _label(meter, "", Rect2(196, 0, 142, 29), 12, Gold)
 	_grain_label.name = "HuntExpectedGrain"
 	_confirm = _button(plate, "ConfirmHuntPowerLock", Rect2(19, 292, 370, 33), _confirm_settings)
-	_confirm.text = "절전 화면 잠금"
+	_confirm.text = "설정 완료"
 	_confirm.add_theme_font_size_override("font_size", 16)
 	_confirm.add_theme_color_override("font_color", Color("13171e"))
 	_confirm.add_theme_color_override("font_hover_color", Color("13171e"))
@@ -242,10 +247,10 @@ func _refresh_settings() -> void:
 	_grain_label.text = "예상 곡식 %d/%d" % [required, available]
 	_grain_label.add_theme_color_override("font_color", Red if shortage else Gold)
 	_minus.disabled = count == 1
-	_plus.disabled = count == Automation.MAX_RUNS
+	_plus.disabled = count >= mini(daily, mini(Automation.MAX_RUNS, available / Automation.ENTRY_GRAIN))
 	_minus_icon.texture = _texture("minus-disabled" if _minus.disabled else "minus-active")
 	_plus_icon.texture = _texture("plus-disabled" if _plus.disabled else "plus-active")
-	_confirm.disabled = shortage
+	_confirm.disabled = shortage or count > daily
 
 
 func _confirm_settings() -> void:

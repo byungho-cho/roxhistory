@@ -5,9 +5,9 @@ const Art=preload("res://scripts/hunt_match_art.gd")
 const ROOT="res://assets/ui/d0071-hud/"
 const PORTRAIT_SIZE:=66.0
 const RIGHT_HUD_SCALE := 1.04
-const RIGHT_BADGE_POSITION := Vector2(51.0, -4.0)
+const RIGHT_BADGE_POSITION := Vector2(52.6, -4.0)
 const RIGHT_ROW_HEIGHT := (PORTRAIT_SIZE - RIGHT_BADGE_POSITION.y) * RIGHT_HUD_SCALE
-const RIGHT_ROW_PITCH := RIGHT_ROW_HEIGHT + 8.0
+const RIGHT_ROW_PITCH := 77.0 * RIGHT_HUD_SCALE
 const SKILL_BOX_LIGHT_ALPHA:=.50
 const FACTOR:=.66
 const PORTRAITS={"hangyeol":preload(ROOT+"han.png"),"uram":preload(ROOT+"uram.png"),"saebom":preload(ROOT+"saebom.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-portrait-original.png")}
@@ -76,7 +76,7 @@ func place_right_combat_hud(right_top: Vector2) -> void:
 
 func _apply_right_combat_layout() -> void:
 	badge.position = RIGHT_BADGE_POSITION
-	badge.scale = Vector2.ONE * .90
+	badge.scale = Vector2.ONE * 1.05
 	(portrait_button as SkillInputButton).hit_extension = Rect2(badge.position, badge.size * badge.scale).grow(4.0)
 
 	const CHAIN_SCALE := .88
