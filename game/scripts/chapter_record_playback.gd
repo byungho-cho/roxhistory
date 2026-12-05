@@ -47,6 +47,7 @@ var user_paused := false
 var ended := false
 var cues: Array = []
 var music_cues: Array = []
+var title_full_reveal := 0.0
 var title_ends := 0.0
 var caption_index := -1
 var revealed_caption := -1
@@ -136,6 +137,7 @@ func _init(video_player: VideoStreamPlayer, app: Node) -> void:
 	var timeline: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CUE_PATH))
 	cues = timeline.cues
 	music_cues = timeline.music
+	title_full_reveal = float(timeline.title_full_reveal)
 	title_ends = float(timeline.title_ends)
 	caption = Caption.new()
 	video.add_child(caption)
@@ -452,6 +454,11 @@ func _release_fast(tap: bool) -> void:
 func _tap_forward() -> void:
 	var seconds := video.stream_position
 	if seconds < title_ends:
+		if seconds < title_full_reveal:
+			# Start at the completed calligraphy within the same title sequence.
+			video.stream_position = title_full_reveal
+			_stop_audio()
+			_sync_audio(title_full_reveal, true)
 		return
 	_update_caption(seconds)
 	var next := caption_index + 1

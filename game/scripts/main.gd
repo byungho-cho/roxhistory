@@ -109,6 +109,8 @@ var title_update_at := -60000
 var tutorial_choice_made := false
 var skip_tutorial := false
 var opening: VideoStreamPlayer
+const OPENING_TITLE_COMPLETE := 4.0
+var opening_reveal: DemoButton
 var opening_skip: DemoButton
 var opening_skip_content: HBoxContainer
 var opening_skip_label: Label
@@ -620,6 +622,17 @@ func title_screen() -> void:
 	opening.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	opening.stream = load("res://assets/ui/haedongrok-launch/opening.ogv") as VideoStream
 	opening.finished.connect(finish_opening)
+	opening_reveal = DemoButton.new()
+	opening_reveal.name = "OpeningReveal"
+	opening_reveal.accessibility_name = "제목 글자 모두 표시"
+	opening_reveal.focus_mode = Control.FOCUS_NONE
+	opening_reveal.set_process(false)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		opening_reveal.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	stage.add_child(opening_reveal)
+	opening_reveal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	opening_reveal.pressed.connect(reveal_opening_title)
+	opening_reveal.hide()
 	opening_skip = DemoButton.new()
 	opening_skip.name = "OpeningSkip"
 	opening_skip.accessibility_name = "스킵"
@@ -671,12 +684,23 @@ func fit_opening_skip() -> void:
 	opening_skip.position = bounds.end - (opening_skip.size + Vector2(18, 10) * ratio)
 
 
+func reveal_opening_title() -> void:
+	if (screen != "title" or opening_finished or modal or not application_active
+			or not opening.is_playing() or opening.paused or opening.stream_position >= OPENING_TITLE_COMPLETE):
+		return
+	# The calligraphy is part of the video. Resume from the complete title, before the paper burns away.
+	opening.stream_position = OPENING_TITLE_COMPLETE
+	opening_stall = 0.0
+	opening_reveal.hide()
+
+
 func finish_opening() -> void:
 	if opening_finished or screen != "title": return
 	opening_finished = true
 	if is_instance_valid(opening):
 		opening.stop()
 		opening.hide()
+	if is_instance_valid(opening_reveal): opening_reveal.hide()
 	if is_instance_valid(opening_skip): opening_skip.hide()
 
 
@@ -732,6 +756,7 @@ func advance_opening(delta: float) -> void:
 		opening.paused = not application_active or blocked
 		opening.visible = not updating
 		opening_skip.visible = not blocked
+		opening_reveal.visible = not opening.paused and opening.stream_position < OPENING_TITLE_COMPLETE
 		if not opening.paused:
 			if not opening.is_playing():
 				opening.play()

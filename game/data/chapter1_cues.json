@@ -296,6 +296,7 @@
   "end_behavior": "Preserve existing game runtime destinations and first-view reward. Graphic ends in a short fade.",
   "picture_frame_count": 3411,
   "picture_fps": 24,
+  "title_full_reveal": 4.55,
   "title_ends": 5.291667,
   "hunt_game_style_begins": 109.046667
 }
