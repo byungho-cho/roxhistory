@@ -24,6 +24,7 @@ const CampaignSaebomPrep := preload("res://scripts/saebom_approved/field_rig.gd"
 var prep_club_visible := false
 const HanModel = preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const DuelWorld := preload("res://scripts/duel_shared_world.gd")
+const BattleToon := preload("res://scripts/battle_toon.gd")
 var prep_han_view: HanModel
 var battle_han_view: HanModel
 var prep_saebom_view: CampaignSaebomPrep
@@ -3813,6 +3814,11 @@ func _process(delta: float) -> void:
 		for i in steps:
 			_tick_hunt_frame(delta/float(steps))
 	else:_tick_hunt_frame(delta)
+	if _uses_forest_duel_spacing():
+		BattleToon.apply(deer.camera, 0.72)
+		if not hunters.is_empty() and is_instance_valid(hunters[0]) and hunters[0].visible:
+			var casting := is_instance_valid(first_hunt_res070) and first_hunt_res070.active
+			BattleToon.apply(hunters[0].camera, 1.15 if casting else 0.62)
 	_update_hunt_power_presentation(delta)
 
 
