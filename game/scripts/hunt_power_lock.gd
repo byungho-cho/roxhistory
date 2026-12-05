@@ -9,7 +9,7 @@ const Gold := Color("edc27a")
 const White := Color("edf0f2")
 const Gray := Color("a8adb5")
 const Red := Color("ff7068")
-const PanelSize := Vector2(408, 344)
+const PanelSize := Vector2(408, 383)
 const TrackSize := Vector2(286, 47)
 const HandleSize := 37.0
 const HandleInset := 5.0
@@ -44,6 +44,7 @@ var _grain_label: Label
 var _minus: Button
 var _plus: Button
 var _confirm: Button
+var _confirm_plate: Panel
 var _minus_icon: TextureRect
 var _plus_icon: TextureRect
 var _stage_label: Label
@@ -135,16 +136,21 @@ func _layout() -> void:
 
 func _build_settings() -> void:
 	_settings = _group(_surface, -PanelSize * 0.5)
-	var plate := _panel(_settings, Rect2(Vector2.ZERO, PanelSize), Color("141519ed"), Color("919aa7c7"), 17)
-	# A single inner rule is part of the shared black panel, with no corner art.
-	_panel(plate, Rect2(5, 5, 398, 334), Color.TRANSPARENT, Color("80879470"), 14)
-	_art(plate, preload("res://assets/ui/hunt-readiness/AUTO-0.png"), Rect2(175.5, 18.5, 57, 57))
-	_label(plate, "자동사냥 설정", Rect2(54, 75, 300, 22), 16, Gold, true)
-	var close := _button(plate, "CloseHuntPowerSettings", Rect2(356, 2, 56, 48), close_settings)
+	var font := FontVariation.new()
+	font.base_font = preload("res://assets/fonts/NotoSansKR.ttf")
+	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700.0}
+	_settings.theme = Theme.new()
+	_settings.theme.default_font = font
+	var plate := _gradient_panel(_settings, Rect2(Vector2.ZERO, PanelSize),
+		PackedColorArray([Color("24262be0"), Color("111216e6"), Color("060708f2")]),
+		PackedFloat32Array([0, .44, 1]), Color("9ea6b2c7"), 18)
+	_panel(plate, Rect2(5, 5, 398, 373), Color.TRANSPARENT, Color("8087947d"), 14)
+	_label(plate, "자동사냥", Rect2(0, 25.5, 408, 26), 22, Color("f2c987"), true)
+	var close := _button(plate, "CloseHuntPowerSettings", Rect2(365, 5, 38, 38), close_settings)
 	close.accessibility_name = "닫기"
-	var close_picture := _art(close, CloseArt, Rect2(15, 13, 21, 21))
+	var close_picture := _art(close, CloseArt, Rect2(9.75, 6.125, 20, 21.25))
 	var shader := Shader.new()
-	shader.code = "shader_type canvas_item; void fragment() { COLOR = vec4(vec3(0.85), texture(TEXTURE, UV).a); }"
+	shader.code = "shader_type canvas_item; void fragment() { COLOR = vec4(vec3(0.68), texture(TEXTURE, UV).a); }"
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	close_picture.material = material
@@ -153,28 +159,28 @@ func _build_settings() -> void:
 		var panel := _panel(plate, Rect2(19, 0, 370, 42), Color.TRANSPARENT, Color.TRANSPARENT, 6)
 		var header := _button(panel, ["HuntAutoAdvance", "HuntAutoRepeat"][i], Rect2(0, 0, 370, 42), _select.bind(i))
 		header.accessibility_name = names[i]
-		_headings.append(_label(header, names[i], Rect2(12, 0, 307, 42), 14, Gold))
-		_mode_icons.append(_art(header, null, Rect2(328, 6.5, 29, 29)))
+		_headings.append(_label(header, names[i], Rect2(11.5, 0, 300, 42), 14, Gold))
+		_mode_icons.append(_art(header, null, Rect2(327.25, 6.5, 29, 29)))
 		_panels.append(panel)
 	_detail = _group(plate, Vector2.ZERO)
 	var line := ColorRect.new()
 	line.color = Color("a3855966")
-	line.position = Vector2(12, 0)
-	line.size = Vector2(346, 1)
+	line.position = Vector2(11.5, 0)
+	line.size = Vector2(347, .5)
 	line.mouse_filter = MOUSE_FILTER_IGNORE
 	_detail.add_child(line)
-	_label(_detail, "사냥 횟수", Rect2(12, 5, 150, 31), 13, White)
-	_minus = _button(_detail, "HuntCountMinus", Rect2(235, 1, 45, 39), _change_count.bind(-1))
+	_label(_detail, "사냥 횟수", Rect2(11.5, 9.5, 124, 21.5), 13, White)
+	_minus = _button(_detail, "HuntCountMinus", Rect2(235, 2, 43, 39), _change_count.bind(-1))
 	_minus.accessibility_name = "사냥 횟수 줄이기"
 	_minus_icon = _art(_minus, null, Rect2(11.5, 9, 20.5, 20.5))
-	_plus = _button(_detail, "HuntCountPlus", Rect2(322, 1, 43, 39), _change_count.bind(1))
+	_plus = _button(_detail, "HuntCountPlus", Rect2(321, 2, 43, 39), _change_count.bind(1))
 	_plus.accessibility_name = "사냥 횟수 늘리기"
 	_plus_icon = _art(_plus, null, Rect2(10, 9, 20.5, 20.5))
-	var count_frame := _panel(_detail, Rect2(277, 8, 46, 25), Color.TRANSPARENT, Color("a385596e"), 5)
-	_count_label = _label(count_frame, "", Rect2(0, 0, 46, 25), 14, White, true)
+	var count_frame := _panel(_detail, Rect2(275.5, 8.5, 47, 25.5), Color.TRANSPARENT, Color("a385596e"), 5)
+	_count_label = _label(count_frame, "", Rect2(0, 0, 47, 25.5), 13, White, true)
 	_count_label.name = "HuntRequestedCount"
-	var meter := _panel(_detail, Rect2(12, 40, 346, 29), Color("1a1c2175"), Color("c2a17066"), 5)
-	_daily_label = _label(meter, "", Rect2(8, 0, 153, 29), 12, White)
+	var meter := _panel(_detail, Rect2(11.5, 40.5, 346, 30), Color("1a1c2175"), Color("c2a17066"), 5)
+	_daily_label = _label(meter, "", Rect2(8.5, 5, 146.5, 20), 12, White)
 	_daily_label.name = "HuntDailyCount"
 	var divider := ColorRect.new()
 	divider.color = Color("a3855980")
@@ -182,20 +188,21 @@ func _build_settings() -> void:
 	divider.position = Vector2(166, 6)
 	divider.size = Vector2(1, 17)
 	meter.add_child(divider)
-	_art(meter, GrainArt, Rect2(171, 6, 16, 16))
-	_grain_label = _label(meter, "", Rect2(196, 0, 142, 29), 12, Gold)
+	_art(meter, GrainArt, Rect2(170, 5.5, 18.5, 18.5))
+	_grain_label = _label(meter, "", Rect2(196, 5, 141.5, 20), 12, Gold)
 	_grain_label.name = "HuntExpectedGrain"
-	_confirm = _button(plate, "ConfirmHuntPowerLock", Rect2(19, 292, 370, 33), _confirm_settings)
-	_confirm.text = "설정 완료"
+	_confirm = _button(plate, "ConfirmHuntPowerLock", Rect2(19, 322.5, 370, 33), _confirm_settings)
+	_confirm.text = "확인"
 	_confirm.add_theme_font_size_override("font_size", 16)
 	_confirm.add_theme_color_override("font_color", Color("13171e"))
 	_confirm.add_theme_color_override("font_hover_color", Color("13171e"))
 	_confirm.add_theme_color_override("font_pressed_color", Color("13171e"))
 	_confirm.add_theme_color_override("font_disabled_color", Color("bbbfc7"))
-	_confirm.add_theme_stylebox_override("normal", _style(Color("c0c5ce"), Color("edf0f8"), 8))
-	_confirm.add_theme_stylebox_override("hover", _style(Color("d1d5de"), Color("edf0f8"), 8))
-	_confirm.add_theme_stylebox_override("pressed", _style(Color("a3abb8"), Color("edf0f8"), 8))
-	_confirm.add_theme_stylebox_override("disabled", _style(Color("555b65"), Color("7a828f"), 8))
+	_confirm_plate = _gradient_panel(plate, Rect2(19, 322.5, 370, 33),
+		PackedColorArray([Color("e3e5eb"), Color("adb5bf"), Color("757d8c")]),
+		PackedFloat32Array([0, .46, 1]), Color("f5f7faa3"), 8)
+	plate.move_child(_confirm_plate, _confirm.get_index())
+
 
 
 func _build_sleep() -> void:
@@ -223,7 +230,7 @@ func _change_count(change: int) -> void:
 
 
 func _refresh_settings() -> void:
-	var y := 96.5
+	var y := 101.5
 	for i in _panels.size():
 		var active: bool = i == selected_mode
 		_panels[i].position.y = y
@@ -235,7 +242,7 @@ func _refresh_settings() -> void:
 		var prefix := "advance" if i == Automation.Mode.ADVANCE else "repeat"
 		_mode_icons[i].texture = _texture(prefix + ("-active" if active else "-inactive"))
 		if active:
-			_detail.position = Vector2(19, y + 42)
+			_detail.position = Vector2(19, y + 42.5)
 		y += _panels[i].size.y + 10
 	_detail.get_parent().move_child(_detail, -1)
 	var available := int(app.model.state.get("grain", 0))
@@ -251,6 +258,8 @@ func _refresh_settings() -> void:
 	_minus_icon.texture = _texture("minus-disabled" if _minus.disabled else "minus-active")
 	_plus_icon.texture = _texture("plus-disabled" if _plus.disabled else "plus-active")
 	_confirm.disabled = shortage or count > daily
+	_confirm.modulate.a = .45 if _confirm.disabled else 1.0
+	_confirm_plate.modulate.a = _confirm.modulate.a
 
 
 func _confirm_settings() -> void:
@@ -383,3 +392,18 @@ func _panel(parent: Control, rect: Rect2, fill: Color, edge: Color, radius: int)
 	node.position = rect.position
 	node.size = rect.size
 	return node
+
+func _gradient_panel(parent: Control, rect: Rect2, colors: PackedColorArray, offsets: PackedFloat32Array, edge: Color, radius: int) -> Panel:
+	var wrapper := _panel(parent, rect, Color.TRANSPARENT, Color.TRANSPARENT, radius)
+	var mask := _panel(wrapper, Rect2(Vector2.ZERO, rect.size), Color.WHITE, Color.TRANSPARENT, radius)
+	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	var texture := GradientTexture2D.new()
+	texture.gradient = Gradient.new()
+	texture.gradient.colors = colors
+	texture.gradient.offsets = offsets
+	texture.fill_from = Vector2(.5, 0)
+	texture.fill_to = Vector2(.5, 1)
+	var fill := _art(mask, texture, Rect2(Vector2.ZERO, rect.size))
+	fill.stretch_mode = TextureRect.STRETCH_SCALE
+	_panel(wrapper, Rect2(Vector2.ZERO, rect.size), Color.TRANSPARENT, edge, radius)
+	return wrapper
