@@ -257,9 +257,10 @@ func _ready() -> void:
 
 func install_patch_overlay() -> void:
 	var old := get_node("/root/PatchBootstrap/Overlay")
-	if old.has_method("consume_launch_update_resume"): return
+	var required := "_poll_system_patch" if OS.has_feature("android") else "consume_launch_update_resume"
+	if old.has_method(required): return
 	var script := ResourceLoader.load("res://patch_test/bootstrap.gd","GDScript",ResourceLoader.CACHE_MODE_IGNORE)
-	if not script or not script.get_script_method_list().any(func(method): return method.name == "consume_launch_update_resume"): return
+	if not script or not script.get_script_method_list().any(func(method): return method.name == required): return
 	var updated: Control = script.new(false)
 	updated.cached = old.cached
 	updated.embedded_version = old.embedded_version

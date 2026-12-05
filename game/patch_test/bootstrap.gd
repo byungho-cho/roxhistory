@@ -66,6 +66,11 @@ var patch_received := 0
 var patch_last_progress_ms := 0
 
 const DELTA := preload("res://patch_test/pack_delta.gd")
+const ANDROID_PATCH := preload("res://patch_test/android_patch_download.gd")
+var system_patch: ANDROID_PATCH
+var system_patch_job := -1
+var system_patch_poll := 0.0
+var system_patch_hash := ""
 func _init(mount_on_start := true) -> void:
 	if not mount_on_start or not bool(ProjectSettings.get_setting("roxhistory/distribution/reset_patch_channel_enabled",false)): return
 	# Autoload _ready runs after the main scene is loaded. Mount before that load.
@@ -103,6 +108,9 @@ func _ready() -> void:
 	add_child(request)
 	request.request_completed.connect(request_completed)
 	setup_apk_bridge()
+	if OS.has_feature("android"):
+		system_patch = ANDROID_PATCH.new()
+		_restore_system_patch()
 	ProjectSettings.set_setting("roxhistory/native/diagnostic_zip",true)
 	shade.hide()
 	popup.hide()
@@ -129,6 +137,8 @@ func configure_launch(app: Node) -> bool:
 	launch_view.secondary_requested.connect(close_popup)
 	launch_view.notes_requested.connect(show_installed_version_notes)
 	sync_launch_sound()
+	if system_patch_job >= 0:
+		show_popup.call_deferred()
 
 	return consume_launch_update_resume()
 
@@ -188,6 +198,7 @@ func leave_title() -> void:
 func close_popup()->void:
 	if restart_pending:return
 	if apk_selected and downloading:apk_bridge.cancel()
+	_clear_system_patch()
 	verification_generation += 1
 	if popup.visible:
 		request.cancel_request()
@@ -201,10 +212,13 @@ func close_popup()->void:
 	shade.hide()
 	if is_instance_valid(launch_view): launch_view.hide()
 
-func _process(_delta: float) -> void:
+func _process(elapsed: float) -> void:
 	if apk_bridge and apk_selected:
 		poll_apk()
 	if phase==Phase.DOWNLOADING and not apk_selected:
+		if system_patch_job >= 0:
+			_poll_system_patch(elapsed)
+			return
 		var received:=request.get_downloaded_bytes()
 		update_download_progress(received, transfer_size())
 		if patch_download_stalled(received,Time.get_ticks_msec()):
@@ -347,6 +361,10 @@ func request_completed(result: int, code: int, _headers: PackedStringArray, body
 			else:checked_title = false
 		render_phase()
 		return
+	_finish_patch_download()
+
+
+func _finish_patch_download() -> void:
 	phase = Phase.VERIFYING
 	update_download_progress(transfer_size(),transfer_size())
 	render_phase()
@@ -355,17 +373,25 @@ func request_completed(result: int, code: int, _headers: PackedStringArray, body
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if generation!=verification_generation or phase!=Phase.VERIFYING:return
-	var incoming := cache+"incoming.part"
+	var incoming := cache + "incoming.part"
+	if system_patch_job >= 0:
+		var external := system_patch.path_for(system_patch_hash)
+		if not delta.is_empty():
+			incoming = external
+		elif DirAccess.copy_absolute(external, incoming) != OK:
+			show_failure("내려받은 업데이트를 게임 저장공간으로 옮기지 못했습니다.")
+			return
 	if not delta.is_empty():
 		var reconstructed := cache+"incoming.full"
 		if not valid_pack(incoming,delta) or not DELTA.reconstruct(incoming,pack_path(cached),reconstructed,int(candidate.size)):
 			show_failure("차이 패치를 적용하지 못했습니다.")
 			return
-		discard(incoming)
+		if system_patch_job < 0: discard(incoming)
 		incoming = reconstructed
 	if not valid_pack(incoming,candidate):
 		show_failure("다운로드한 파일의 크기 또는 해시가 일치하지 않습니다.")
 		return
+	_clear_system_patch()
 	if DirAccess.rename_absolute(incoming,pack_path(candidate))!=OK or not save_index():
 		show_failure("업데이트 파일을 저장하지 못했습니다.")
 		return
@@ -418,10 +444,84 @@ func download_patch() -> void:
 	request.timeout = 0.0
 	patch_received=0
 	patch_last_progress_ms=Time.get_ticks_msec()
+	var item := candidate if delta.is_empty() else delta
+	var url := channel_root + str(item.file)
+	if _start_system_patch(url, str(item.sha256)):
+		return
 	request.download_file = cache+"incoming.part"
 	request.body_size_limit = transfer_size()
-	var filename: String = candidate.file if delta.is_empty() else delta.file
-	if request.request(channel_root+filename)!=OK:show_failure()
+	if request.request(url)!=OK:show_failure()
+
+
+func _start_system_patch(url: String, file_hash: String) -> bool:
+	if system_patch == null:
+		return false
+	var job := system_patch.enqueue(url, file_hash)
+	if job < 0:
+		return false
+	system_patch_job = job
+	system_patch_hash = file_hash
+	system_patch_poll = 0.0
+	var ticket := ConfigFile.new()
+	ticket.set_value("download", "job", job)
+	ticket.set_value("download", "sha256", file_hash)
+	ticket.set_value("download", "manifest", envelope)
+	if ticket.save(cache + "system-download.cfg") != OK:
+		_clear_system_patch()
+		return false
+	return true
+
+
+func _restore_system_patch() -> void:
+	var ticket := ConfigFile.new()
+	if ticket.load(cache + "system-download.cfg") != OK:
+		return
+	system_patch_job = int(ticket.get_value("download", "job", -1))
+	system_patch_hash = str(ticket.get_value("download", "sha256", ""))
+	var saved_envelope: Variant = ticket.get_value("download", "manifest", PackedByteArray())
+	if not saved_envelope is PackedByteArray:
+		_clear_system_patch()
+		return
+	var saved := verified_manifest(saved_envelope)
+	if system_patch_job < 0 or saved.is_empty() or version_number(saved.version) <= version_number(cached.get("version", embedded_version)):
+		_clear_system_patch()
+		return
+	var saved_delta := select_delta(saved)
+	if system_patch_hash != saved.sha256 and system_patch_hash != saved_delta.get("sha256", ""):
+		_clear_system_patch()
+		return
+	candidate = saved
+	delta = saved_delta if system_patch_hash == saved_delta.get("sha256", "") else {}
+	envelope = saved_envelope
+	downloading = true
+	phase = Phase.DOWNLOADING
+	_poll_system_patch(0.0)
+	render_phase()
+
+
+func _poll_system_patch(elapsed: float) -> void:
+	system_patch_poll -= elapsed
+	if system_patch_poll > 0.0:
+		return
+	system_patch_poll = .25
+	var info := system_patch.snapshot(system_patch_job)
+	patch_received = maxi(patch_received, info.y)
+	update_download_progress(patch_received, transfer_size())
+	match info.x:
+		ANDROID_PATCH.SUCCESSFUL:
+			_finish_patch_download()
+		ANDROID_PATCH.PENDING, ANDROID_PATCH.RUNNING, ANDROID_PATCH.PAUSED:
+			pass
+		_:
+			show_failure("Android에서 업데이트 파일을 내려받지 못했습니다.")
+
+
+func _clear_system_patch() -> void:
+	if system_patch_job >= 0:
+		system_patch.remove(system_patch_job)
+		system_patch_job = -1
+		system_patch_hash = ""
+	discard(cache + "system-download.cfg")
 
 
 func setup_apk_bridge() -> void:
@@ -594,6 +694,7 @@ func mount_cached() -> bool:
 	return true
 
 func show_failure(message := "") -> void:
+	_clear_system_patch()
 	discard(cache+"incoming.full")
 	if downloading and not delta.is_empty() and not delta_fallback:
 		delta_fallback = true

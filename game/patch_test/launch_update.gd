@@ -196,7 +196,7 @@ func _sync_transfer_labels() -> void:
 	if amounts.size() != 2:
 		return
 	var received := amounts[0].strip_edges()
-	var total := "/" + amounts[1].strip_edges().replace(".0 ", " ")
+	var total := "/" + amounts[1].strip_edges()
 	if transfer_total.text != total:
 		transfer_total.text = total
 	if transfer_received.text != received:
