@@ -340,7 +340,7 @@ func refresh_viewport_metrics() -> void:
 	safe = Vector2(maxf(24.0, maxf(bounds.position.x, w - bounds.end.x)),
 		maxf(18.0, maxf(bounds.position.y, h - bounds.end.y)))
 
-func show_screen(next: String,spread_hud:=false,from_chapter_record:=false) -> void:
+func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapter_record_reward:=false) -> void:
 	if screen in ["hunt","hunt_select"] and next not in ["hunt","hunt_select"] and not (next == "intro" and hunt_intro_pending):
 		hunt_preloader.set_paths(PackedStringArray())
 	if is_instance_valid(world) and is_instance_valid(world.player):
@@ -414,7 +414,7 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false) -> v
 				hunt.app = self
 				stage.add_child(hunt)
 			hunt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			if from_chapter_record: hunt.prepare_chapter_record_battle()
+			if from_chapter_record: hunt.begin_chapter_record_entry(chapter_record_reward)
 	toast_panel=PanelContainer.new();toast_panel.z_index=45;stage.add_child(toast_panel)
 	toast_panel.position=Vector2(w*.5-120,safe.y+(190 if w<h else 118) if screen=="play" else safe.y+8);toast_panel.size=Vector2(240,38)
 	var toast_style:=StyleBoxFlat.new();toast_style.bg_color=Color(.13,.10,.07,.87);toast_style.set_corner_radius_all(19);toast_style.set_content_margin_all(8)
@@ -970,8 +970,9 @@ func intro_screen() -> void:
 	if hunt_intro_pending:
 		hunt_record = CHAPTER_RECORD_PLAYBACK.new(intro_player, self)
 		var footer := CHAPTER_RECORD_PLAYBACK.FIRST_FOOTER_HEIGHT
-		hunt_record.add_skip_control(stage, self, request_hunt_intro_skip, Vector2(140, footer))
-		hunt_record.add_fast_forward(stage, self, Rect2(0, 0, 112, footer))
+		hunt_record.add_skip_control(stage, self, request_hunt_intro_skip, Vector2(CHAPTER_RECORD_PLAYBACK.FIRST_SKIP_WIDTH, footer))
+		hunt_record.add_fast_forward(stage, self, Rect2(0, 0, CHAPTER_RECORD_PLAYBACK.FIRST_FAST_WIDTH, footer),
+			CHAPTER_RECORD_PLAYBACK.FIRST_EDGE_PADDING)
 		hunt_record.add_first_view_overlay(stage)
 		hunt_record.complete_at = RECORD_HUNT_CUT_AT
 		hunt_record.completed.connect(_finish_chapter_record_hunt)
@@ -1089,8 +1090,7 @@ func _finish_chapter_record_hunt() -> void:
 	hunt_record = null
 	intro_player = null
 	intro_stream = null
-	show_screen("hunt", false, true)
-	hunt.begin_chapter_record_entry(awarded and not reduced_ui_motion())
+	show_screen("hunt", false, true, awarded and not reduced_ui_motion())
 	if awarded: toast("유물 획득 · 주먹도끼")
 	intro_leaving = false
 

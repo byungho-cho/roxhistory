@@ -83,6 +83,10 @@ var player: VideoStreamPlayer
 var chapter_record: CHAPTER_RECORD_PLAYBACK
 var replay_pause: DemoButton
 var playback_bar: ColorRect
+var replay_backdrop: TextureRect
+var seek_area: Control
+var seek_pointer := NO_POINTER
+var seek_fraction := 0.0
 var playback_time: Label
 var playback_icon: TextureRect
 var pause_mark: Label
@@ -156,6 +160,8 @@ class TurningLeaf extends Node2D:
 
 const VIDEO_THUMB := Rect2(904,235,484,270)
 const VIDEO_FRAME := Rect2(212,125,1248,702)
+const REPLAY_BOUNDS := Rect2(208, 53, 1256, 864)
+const REPLAY_MARGIN := 46.0
 const CINEMA_SHADER := """
 shader_type canvas_item;
 void fragment() {
@@ -350,6 +356,25 @@ func _fit() -> void:
 		if is_instance_valid(layer) and layer.get_parent() == self:
 			layer.scale = Vector2.ONE * fit
 			layer.position = origin
+	if is_instance_valid(player):
+		var layout := _replay_layout()
+		canvas.scale = Vector2.ONE * layout.x.x
+		canvas.position = layout.origin
+		_fit_cinema_backdrop(replay_backdrop)
+
+
+func _replay_layout() -> Transform2D:
+	var area := ViewportLayout.startup_controls_rect(size)
+	var inset := minf(REPLAY_MARGIN, minf(area.size.x, area.size.y) * .20)
+	var available := area.size - Vector2.ONE * inset * 2.0
+	var fit := maxf(.01, minf(available.x / REPLAY_BOUNDS.size.x, available.y / REPLAY_BOUNDS.size.y))
+	return Transform2D(0.0, Vector2.ONE * fit, 0.0, area.get_center() - REPLAY_BOUNDS.get_center() * fit)
+
+
+func _fit_cinema_backdrop(backdrop: Control) -> void:
+	backdrop.position = -canvas.position / canvas.scale
+	backdrop.size = size / canvas.scale
+
 
 func _render() -> void:
 	if is_instance_valid(canvas) and canvas.get_parent() == self:
@@ -474,7 +499,10 @@ func _change_chapter(index: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if current_book < 0 or animating or app.modal or is_instance_valid(player):
+	if is_instance_valid(player):
+		_handle_replay_seek_input(event)
+		return
+	if current_book < 0 or animating or app.modal:
 		_cancel_book_pointer()
 		return
 	if event is InputEventScreenDrag and event.index == pointer:
@@ -730,10 +758,13 @@ func _focus_record(entering: bool) -> void:
 	var poster := _image(canvas,"chapter-01-intro-poster-crop.png",VIDEO_THUMB,TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	var block := _line(canvas,Rect2(Vector2.ZERO,DESIGN),Color.TRANSPARENT)
 	block.mouse_filter = Control.MOUSE_FILTER_STOP
-	var magnification := VIDEO_FRAME.size / VIDEO_THUMB.size
 	var frame_view := func(t: float):
+		_fit_cinema_backdrop(backdrop)
+		var layout := _replay_layout()
+		var destination := (layout * VIDEO_FRAME.position - canvas.position) / canvas.scale
+		var magnification := VIDEO_FRAME.size * layout.x.x / (VIDEO_THUMB.size * canvas.scale)
 		var factor := Vector2.ONE.lerp(magnification,t)
-		var corner := VIDEO_THUMB.position.lerp(VIDEO_FRAME.position,t)
+		var corner := VIDEO_THUMB.position.lerp(destination,t)
 		book.scale = factor
 		book.position = corner - VIDEO_THUMB.position*factor
 		poster.position = corner
@@ -766,7 +797,7 @@ func _cinema_backdrop(parent: Control) -> TextureRect:
 func _enter_player(stream: VideoStream) -> void:
 	study_controls.hide()
 	app.clear_children(canvas)
-	_cinema_backdrop(canvas)
+	replay_backdrop = _cinema_backdrop(canvas)
 	var close := _hit(canvas,"RelicReplayClose","재생 닫기",Rect2(1395,53,64,64),_request_record_skip)
 	_text(close,"×",Rect2(0,0,64,64),43,IVORY,true,CENTER)
 	_paper(RECORD_TITLE,Rect2(212,53,900,64),40,IVORY)
@@ -776,6 +807,7 @@ func _enter_player(stream: VideoStream) -> void:
 	frame.position = VIDEO_FRAME.position
 	frame.size = VIDEO_FRAME.size
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.clip_contents = true
 	canvas.add_child(frame)
 	player = VideoStreamPlayer.new()
 	player.name = "RelicIntroVideo"
@@ -783,7 +815,7 @@ func _enter_player(stream: VideoStream) -> void:
 	player.expand = true
 	player.bus = &"SFX"
 	player.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	player.size = Vector2(frame.size.y * 16.0 / 9.0,frame.size.y)
+	player.size = CHAPTER_RECORD_PLAYBACK.fitted_picture_size(frame.size, Vector2(16, 9))
 	player.position = (frame.size-player.size) * .5
 	frame.add_child(player)
 	var poster := _image(frame,"chapter-01-intro-poster-crop.png",Rect2(Vector2.ZERO,frame.size),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
@@ -794,13 +826,22 @@ func _enter_player(stream: VideoStream) -> void:
 		_mark_read(CHAPTER_ONE_RECORD_ID), CONNECT_ONE_SHOT)
 	_surface(canvas,Rect2(212,850,1248,5),"705637","705637",Color.TRANSPARENT,2)
 	playback_bar = _line(canvas,Rect2(212,850,0,5),GOLD)
+	seek_area = Control.new()
+	seek_area.name = "RelicReplaySeek"
+	seek_area.accessibility_name = "재생 위치 이동"
+	seek_area.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	seek_area.mouse_filter = Control.MOUSE_FILTER_STOP
+	seek_area.position = Vector2(VIDEO_FRAME.position.x, 814)
+	seek_area.size = Vector2(VIDEO_FRAME.size.x, 48)
+	canvas.add_child(seek_area)
 	replay_pause = _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(212,867,43,46),_toggle_playback)
 	playback_icon = _image(replay_pause,"player-play.svg",Rect2(5,11,29,29))
 	pause_mark = _text(replay_pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
 	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi(CHAPTER_RECORD_PLAYBACK.DURATION)),Rect2(701,866,270,48),24,MUTED,false,CENTER)
 	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app)
-	chapter_record.add_fast_forward(canvas, app, Rect2(1350, 862, 110, 55))
+	chapter_record.add_fast_forward(canvas, app, Rect2(1308, 862, 152, 55), 25.0)
 	chapter_record.completed.connect(_close_record)
+	_fit()
 	player.play()
 	sync_record_playback()
 
@@ -808,6 +849,8 @@ func sync_record_playback() -> void:
 	if chapter_record == null or not is_instance_valid(player):
 		return
 	chapter_record.set_suspended(animating or app.modal or not app.application_active)
+	if chapter_record.suspended and seek_pointer != NO_POINTER:
+		_finish_replay_seek(false)
 	playback_icon.visible = chapter_record.user_paused
 	pause_mark.visible = not chapter_record.user_paused
 
@@ -815,10 +858,54 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
 	sync_record_playback()
 	chapter_record.tick(delta, not animating)
+	if not is_instance_valid(player): return
 	var duration := chapter_record.duration()
-	var position := clampf(player.stream_position, 0.0, duration)
-	playback_bar.size.x = 1248.0 * (position / duration)
+	var position := duration * seek_fraction if seek_pointer != NO_POINTER else clampf(player.stream_position, 0.0, duration)
+	playback_bar.size.x = VIDEO_FRAME.size.x * (position / duration)
 	playback_time.text = _timestamp(int(position)) + " / " + _timestamp(roundi(duration))
+
+func _handle_replay_seek_input(event: InputEvent) -> void:
+	if animating or app.modal or not app.application_active or chapter_record.suspended or chapter_record.ended:
+		return
+	if event is InputEventScreenTouch:
+		_replay_seek_press(event.index, event.position, event.pressed, event.canceled)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_replay_seek_press(-1, event.position, event.pressed)
+	elif event is InputEventScreenDrag and event.index == seek_pointer:
+		_update_seek_fraction(event.position)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and seek_pointer == -1:
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_update_seek_fraction(event.position)
+			get_viewport().set_input_as_handled()
+		else:
+			_finish_replay_seek(false)
+
+
+func _replay_seek_press(id: int, point: Vector2, pressed: bool, canceled := false) -> void:
+	if pressed and not canceled and seek_pointer == NO_POINTER and seek_area.get_global_rect().has_point(point):
+		seek_pointer = id
+		_update_seek_fraction(point)
+		chapter_record.set_scrubbing(true)
+	elif seek_pointer == id and (canceled or not pressed):
+		_update_seek_fraction(point)
+		_finish_replay_seek(not canceled)
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _update_seek_fraction(point: Vector2) -> void:
+	var local := seek_area.get_global_transform_with_canvas().affine_inverse() * point
+	seek_fraction = clampf(local.x / seek_area.size.x, 0.0, 1.0)
+
+
+func _finish_replay_seek(commit: bool) -> void:
+	seek_pointer = NO_POINTER
+	if commit:
+		chapter_record.seek_replay(seek_fraction * chapter_record.duration())
+	chapter_record.set_scrubbing(false)
+
 
 func _timestamp(seconds: int) -> String:
 	return "%d:%02d" % [seconds / 60, seconds % 60]

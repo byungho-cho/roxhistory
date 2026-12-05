@@ -1101,14 +1101,9 @@ func _preparation_power_ratings() -> Array[int]:
 	return [rules.hunter_hp*int(RULES.SKILLS.thrust.damage),prey_power]
 
 
-func prepare_chapter_record_battle() -> void:
+func begin_chapter_record_entry(show_reward: bool) -> void:
 	chapter_record_entry = true
 	advance_arrival(arrival_duration)
-	settle_age = 1.0
-	start_combat()
-
-
-func begin_chapter_record_entry(show_reward: bool) -> void:
 	chapter_record_entry_duration = CHAPTER_RECORD_RIVER_DURATION
 	chapter_record_river = AudioStreamPlayer.new()
 	chapter_record_river.stream = preload("res://assets/audio/d0004-approved/river-flow.wav")
@@ -1118,9 +1113,6 @@ func begin_chapter_record_entry(show_reward: bool) -> void:
 	chapter_record_river.play()
 	sync_chapter_record_audio()
 	if show_reward:
-		prep_bag_button.reparent(canvas)
-		prep_bag_button.disabled = true
-		prep_bag_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var reward := preload("res://scripts/intro_hand_axe_reward.gd").new()
 		add_child(reward)
 		reward.play(prep_bag_button)
@@ -1144,10 +1136,8 @@ func _advance_chapter_record_entry(delta: float) -> void:
 			chapter_record_river = null
 	if chapter_record_entry_age < chapter_record_entry_duration:
 		return
-	prep_bag_button.hide()
 	mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
 	chapter_record_entry = false
-	battle_music_started = true
 	update_toggles()
 	app.sync_audio()
 
@@ -2077,7 +2067,7 @@ func start_combat() -> void:
 		start_pending=false
 		start_combat()
 		return
-	if not arrival_finished or combat_layout or running or transition_elapsed>=0 or not app.application_active or app.modal:return
+	if not arrival_finished or chapter_record_entry or combat_layout or running or transition_elapsed>=0 or not app.application_active or app.modal:return
 	if not _persist_hunt_formation():return
 	clear_formation_drag()
 	pan_pointer = -2

@@ -15,9 +15,11 @@ const DURATION := 142.125
 const HOLD_SECONDS := .35
 const AUDIO_CHECK_INTERVAL := .70
 const AUDIO_DRIFT_LIMIT := .13
-const FIRST_FOOTER_HEIGHT := 60.0
+const FIRST_FOOTER_HEIGHT := 76.0
+const FIRST_SKIP_WIDTH := 176.0
+const FIRST_FAST_WIDTH := 152.0
+const FIRST_EDGE_PADDING := 8.0
 const FIRST_MAX_CROP_PER_EDGE := .06
-const FIRST_CONTROL_INSET := Vector2(24, 12)
 const FIRST_CONTROL_SHADE := """
 shader_type canvas_item;
 void fragment() {
@@ -40,6 +42,7 @@ var motion_enabled: bool
 var visual_age := 0.0
 var pressed_time := 0.0
 var suspended := false
+var scrubbing := false
 var user_paused := false
 var ended := false
 var cues: Array = []
@@ -170,14 +173,17 @@ func add_skip_control(parent: Control, app: Node, skip_action: Callable, button_
 	skip.custom_minimum_size = Vector2.ZERO
 	skip.size = button_size
 	skip.set_process(false)
+	skip.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var style := StyleBoxEmpty.new()
+	style.content_margin_left = FIRST_EDGE_PADDING
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		skip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		skip.add_theme_stylebox_override(state, style)
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		skip.add_theme_color_override(state, Color(1.0, 1.0, 1.0, .78))
 	skip.add_theme_font_size_override("font_size", 23)
 
 
-func add_fast_forward(parent: Control, app: Node, right: Rect2) -> void:
+func add_fast_forward(parent: Control, app: Node, right: Rect2, edge_inset := -1.0) -> void:
 	fast = HoldArea.new()
 	fast.name = "ChapterRecordFastForward"
 	fast.accessibility_name = "길게 눌러 2배속"
@@ -189,8 +195,11 @@ func add_fast_forward(parent: Control, app: Node, right: Rect2) -> void:
 	fast.arrows.name = "FastForwardIcon"
 	fast.arrows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fast.add_child(fast.arrows)
-	var icon_size := Vector2.ONE * roundf(right.size.y * .62)
-	app.picture(fast.arrows, GUIDE_FORWARD, Rect2((right.size - icon_size) * .5, icon_size))
+	var icon_size := Vector2.ONE * minf(40.0, roundf(right.size.y * .62))
+	var icon_position := (right.size - icon_size) * .5
+	if edge_inset >= 0.0:
+		icon_position.x = right.size.x - icon_size.x - edge_inset
+	app.picture(fast.arrows, GUIDE_FORWARD, Rect2(icon_position, icon_size))
 	fast.arrows.modulate.a = .76
 	fast.released.connect(_release_fast)
 	hint = app.label(parent, "길게 눌러 2배속", 16, Color("ecd09b"))
@@ -221,23 +230,29 @@ func add_first_view_overlay(parent: Control) -> void:
 func layout_first(view_size: Vector2, source_size: Vector2) -> void:
 	if view_size.x <= 0.0 or view_size.y <= 0.0:
 		return
-	var fit := minf(view_size.x / source_size.x, view_size.y / source_size.y)
-	var fill := maxf(view_size.x / source_size.x, view_size.y / source_size.y)
-	var crop_per_edge := (1.0 - fit / fill) * .5
-	video.size = source_size * (fill if crop_per_edge <= FIRST_MAX_CROP_PER_EDGE else fit)
+	video.size = fitted_picture_size(view_size, source_size)
 	video.position = (view_size - video.size) * .5
 	var picture := Rect2(video.position, video.size).intersection(Rect2(Vector2.ZERO, view_size))
 	var safe := picture.intersection(ViewportLayout.startup_controls_rect(view_size))
 	if not safe.has_area():
 		safe = picture
-	var footer := safe.end.y - FIRST_CONTROL_INSET.y - FIRST_FOOTER_HEIGHT
-	skip.position = Vector2(safe.position.x + FIRST_CONTROL_INSET.x, footer)
-	fast.position = Vector2(safe.end.x - FIRST_CONTROL_INSET.x - fast.size.x, footer)
-	hint.position = fast.position - Vector2(hint.size.x, 0)
+	var footer := safe.end.y - FIRST_FOOTER_HEIGHT - FIRST_EDGE_PADDING
+	skip.position = Vector2(safe.position.x, footer)
+	fast.position = Vector2(safe.end.x - fast.size.x, footer)
+	hint.position = Vector2(safe.end.x - hint.size.x - FIRST_EDGE_PADDING, footer - hint.size.y * .65)
 	var shade_height := minf(picture.size.y, FIRST_FOOTER_HEIGHT + 60.0)
 	first_control_shade.position = Vector2(picture.position.x, picture.end.y - shade_height)
 	first_control_shade.size = Vector2(picture.size.x, shade_height)
-	caption.layout_on_screen(safe, footer)
+	var caption_guard := skip.get_theme_font("font").get_string_size(skip.text, HORIZONTAL_ALIGNMENT_LEFT,
+		-1, skip.get_theme_font_size("font_size")).x + FIRST_EDGE_PADDING * 3.0
+	caption.layout_on_screen(safe, footer + FIRST_FOOTER_HEIGHT * .5, caption_guard)
+
+
+static func fitted_picture_size(bounds: Vector2, source: Vector2) -> Vector2:
+	var fit := minf(bounds.x / source.x, bounds.y / source.y)
+	var fill := maxf(bounds.x / source.x, bounds.y / source.y)
+	var crop_per_edge := (1.0 - fit / fill) * .5
+	return source * (fill if crop_per_edge <= FIRST_MAX_CROP_PER_EDGE else fit)
 
 
 func set_suspended(blocked: bool) -> void:
@@ -249,8 +264,43 @@ func set_suspended(blocked: bool) -> void:
 	_sync_player()
 
 
+func set_scrubbing(active: bool) -> void:
+	if scrubbing == active:
+		return
+	scrubbing = active
+	if active:
+		fast.clear_hold()
+	_sync_player()
+
+
+func seek_replay(seconds: float) -> void:
+	if ended or suspended or not video.is_playing():
+		return
+	# Theora only accepts positions before the end of the stream.
+	var target := clampf(seconds, 0.0, maxf(0.0, duration() - .05))
+	video.stream_position = target
+	caption_index = cues.size() - 1
+	while caption_index >= 0 and float(cues[caption_index].reveal_start) > target:
+		caption_index -= 1
+	if caption_index >= 0:
+		var cue: Dictionary = cues[caption_index]
+		_show_cue(cue)
+		if target >= _underline_start(cue):
+			brush_progress = float(caption.highlight_words.size())
+	else:
+		_end_brush()
+		revealed_caption = -1
+		brush_progress = 0.0
+	_update_caption(target)
+	suppressed_music = -1
+	music_reading_extra = 0.0
+	_stop_audio()
+	_sync_audio(target, true)
+	_sync_player()
+
+
 func toggle_user_pause() -> void:
-	if suspended or ended or pause_target.disabled or not video.is_playing():
+	if suspended or scrubbing or ended or pause_target.disabled or not video.is_playing():
 		return
 	user_paused = not user_paused
 	pause_target.show_play = user_paused
@@ -269,7 +319,7 @@ var reached_complete_at := false
 
 
 func tick(delta: float, presentable := true) -> void:
-	var available := not suspended and not ended and video.is_playing()
+	var available := not suspended and not scrubbing and not ended and video.is_playing()
 	pause_target.disabled = not (presentable and available)
 	var playing := available and not user_paused
 	fast.enabled = presentable and playing
@@ -339,6 +389,12 @@ func _show_cue(cue: Dictionary) -> void:
 	caption.show_cue(cue)
 
 
+func _underline_start(cue: Dictionary) -> float:
+	var quiet_start := maxf(float(cue.voice_end), float(cue.full_reveal))
+	var quiet_gap := maxf(0.0, float(cue.hold_until) - quiet_start)
+	return float(cue.get("underline_start", quiet_start + minf(.135, quiet_gap * .40)))
+
+
 func _advance_brush(seconds: float, delta: float) -> bool:
 	if caption_index < 0 or caption.highlight_words.is_empty():
 		return false
@@ -346,10 +402,7 @@ func _advance_brush(seconds: float, delta: float) -> bool:
 	if brush_progress >= count and brush_index < 0:
 		return false
 	var cue: Dictionary = cues[caption_index]
-	var quiet_start := maxf(float(cue.voice_end), float(cue.full_reveal))
-	var quiet_gap := maxf(0.0, float(cue.hold_until) - quiet_start)
-	var underline_start := float(cue.get("underline_start", quiet_start + minf(.135, quiet_gap * .40)))
-	if seconds < underline_start or seconds > float(cue.hold_until):
+	if seconds < _underline_start(cue) or seconds > float(cue.hold_until):
 		return false
 	if video.speed_scale > 1.0:
 		brush_progress = float(count)
@@ -443,7 +496,7 @@ func _set_speed(rate: float) -> void:
 
 
 func _sync_player() -> void:
-	var externally_paused := suspended or user_paused or ended
+	var externally_paused := suspended or scrubbing or user_paused or ended
 	video.paused = externally_paused or brush_index >= 0
 	if externally_paused and is_instance_valid(fast):
 		fast.enabled = false

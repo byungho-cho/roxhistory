@@ -35,7 +35,9 @@ var content_height := 0.0
 var stroke_progress := 0.0
 var lower_caption := true
 var screen_frame := Rect2()
-var screen_footer_top := 0.0
+var screen_footer_center := 0.0
+var screen_caption_guard := 0.0
+var widest_line := 0.0
 
 
 func _ready() -> void:
@@ -68,6 +70,7 @@ func show_cue(cue: Dictionary) -> void:
 			highlight_words.append(word)
 	highlight_words.sort_custom(func(a: String, b: String): return body.find(a) < body.find(b))
 
+	widest_line = 0.0
 	var text_lines := (prefix + str(cue.text)).split("\n")
 	lower_caption = id not in ["ch1-11", "ch1-12"]
 	var baseline := 390.0 if id == "ch1-11" else 401.0 if id == "ch1-12" else LOWER_BASELINE
@@ -75,7 +78,9 @@ func show_cue(cue: Dictionary) -> void:
 		var line := CaptionLine.new()
 		line.text = text_lines[i]
 		line.shaped.add_string(line.text, brush_font, font_size, "ko")
-		line.origin = Vector2((REFERENCE_SIZE.x - line.shaped.get_line_width()) * 0.5,
+		var line_width := line.shaped.get_line_width()
+		widest_line = maxf(widest_line, line_width)
+		line.origin = Vector2((REFERENCE_SIZE.x - line_width) * 0.5,
 			baseline - (text_lines.size() - 1 - i) * roundf(font_size * 0.91))
 		if not lines.is_empty():
 			var previous := lines[-1]
@@ -175,9 +180,10 @@ func move_to_screen(parent: Control) -> void:
 	reparent(parent, false)
 
 
-func layout_on_screen(frame: Rect2, footer_top: float) -> void:
+func layout_on_screen(frame: Rect2, footer_center: float, caption_guard: float) -> void:
 	screen_frame = frame
-	screen_footer_top = footer_top
+	screen_footer_center = footer_center
+	screen_caption_guard = caption_guard
 	_fit_screen()
 
 
@@ -185,11 +191,15 @@ func _fit_screen() -> void:
 	if not screen_frame.has_area():
 		return
 	var ratio := minf(screen_frame.size.x / REFERENCE_SIZE.x, screen_frame.size.y / REFERENCE_SIZE.y)
+	if lower_caption and widest_line > 0.0:
+		var available_width := maxf(screen_frame.size.x * .5, screen_frame.size.x - screen_caption_guard * 2.0)
+		ratio = minf(ratio, available_width / widest_line)
 	scale = Vector2.ONE * ratio
 	position = screen_frame.get_center() - REFERENCE_SIZE * ratio * .5
-	if lower_caption:
-		# Reserve room for descenders and a brush underline above the controls.
-		position.y = screen_footer_top - 8.0 - (LOWER_BASELINE + 28.0) * ratio
+	if lower_caption and not lines.is_empty():
+		var last_line := lines[-1]
+		var center := last_line.origin.y + (last_line.shaped.get_line_descent() - last_line.shaped.get_line_ascent()) * .5
+		position.y = screen_footer_center - center * ratio
 
 
 func get_content_height() -> float:
