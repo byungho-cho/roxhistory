@@ -11,7 +11,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $repository = 'byungho-cho/roxhistory'
-$channel = 'android-apk-channel'
+$bootstrap = Get-Content -Raw (Join-Path $repo 'game/patch_test/bootstrap.gd')
+$channel = [regex]::Match($bootstrap, 'const APK_CHANNEL := "https://github.com/[^/]+/[^/]+/releases/download/([^/]+)/apk-latest.json"').Groups[1].Value
+if (-not $channel) { throw 'The active Android APK channel is missing from the bootstrap.' }
 $build = if ($OutputDirectory) { $OutputDirectory } else { Join-Path $repo 'build' }
 $dir = (New-Item -ItemType Directory -Force (Join-Path $build 'android-apk-channel')).FullName
 if ($RequireNativeUpdate) {
