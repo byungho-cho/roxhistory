@@ -971,8 +971,7 @@ func intro_screen() -> void:
 		var footer := CHAPTER_RECORD_PLAYBACK.FIRST_FOOTER_HEIGHT
 		hunt_record.add_skip_control(stage, self, request_hunt_intro_skip, Vector2(140, footer))
 		hunt_record.add_fast_forward(stage, self, Rect2(0, 0, 112, footer))
-		hunt_record.layout_first(stage, safe)
-		stage.resized.connect(hunt_record.layout_first.bind(stage, safe))
+		hunt_record.add_first_view_overlay(stage)
 		hunt_record.complete_at = RECORD_HUNT_CUT_AT
 		hunt_record.completed.connect(_finish_chapter_record_hunt)
 	else:
@@ -1025,8 +1024,9 @@ func fit_intro_video() -> void:
 	var source_size := texture.get_size() if texture else Vector2.ZERO
 	if source_size.x <= 0 or source_size.y <= 0:source_size = Vector2(16,9)
 	var available := stage.size
-	if hunt_intro_pending:
-		available.y = maxf(1.0, available.y - CHAPTER_RECORD_PLAYBACK.FIRST_FOOTER_HEIGHT - safe.y)
+	if hunt_intro_pending and hunt_record != null:
+		hunt_record.layout_first(available, source_size)
+		return
 	intro_player.size = source_size * minf(available.x/source_size.x,available.y/source_size.y)
 	intro_player.position = (available-intro_player.size)*0.5
 

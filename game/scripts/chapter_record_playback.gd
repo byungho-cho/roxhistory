@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Caption := preload("res://scripts/chapter_record_caption.gd")
+const ViewportLayout := preload("res://scripts/viewport_layout.gd")
 const CUE_PATH := "res://data/chapter1_cues.json"
 const TRACKS := [
 	preload("res://assets/video/chapter-one/chapter1_voice.ogg"),
@@ -15,6 +16,14 @@ const HOLD_SECONDS := .35
 const AUDIO_CHECK_INTERVAL := .70
 const AUDIO_DRIFT_LIMIT := .13
 const FIRST_FOOTER_HEIGHT := 60.0
+const FIRST_MAX_CROP_PER_EDGE := .06
+const FIRST_CONTROL_INSET := Vector2(24, 12)
+const FIRST_CONTROL_SHADE := """
+shader_type canvas_item;
+void fragment() {
+	COLOR = vec4(0.0, 0.0, 0.0, 0.54 * smoothstep(0.0, 1.0, UV.y));
+}
+"""
 const GUIDE_FORWARD := preload("res://assets/ui/village-guidance/guide-next.svg")
 
 signal completed
@@ -23,6 +32,7 @@ var video: VideoStreamPlayer
 var skip: DemoButton
 var fast: HoldArea
 var pause_target: PauseTarget
+var first_control_shade: ColorRect
 var hint: Label
 var hint_claim: Callable
 var hint_time := 0.0
@@ -191,11 +201,43 @@ func add_fast_forward(parent: Control, app: Node, right: Rect2) -> void:
 	hint.hide()
 
 
-func layout_first(parent: Control, safe: Vector2) -> void:
-	var footer := parent.size.y - safe.y - FIRST_FOOTER_HEIGHT
-	skip.position = Vector2(safe.x, footer)
-	fast.position = Vector2(parent.size.x - safe.x - fast.size.x, footer)
+func add_first_view_overlay(parent: Control) -> void:
+	first_control_shade = ColorRect.new()
+	first_control_shade.name = "ChapterRecordControlsShade"
+	first_control_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shader := Shader.new()
+	shader.code = FIRST_CONTROL_SHADE
+	var shade_material := ShaderMaterial.new()
+	shade_material.shader = shader
+	first_control_shade.material = shade_material
+	parent.add_child(first_control_shade)
+	parent.move_child(first_control_shade, video.get_index() + 1)
+	caption.move_to_screen(parent)
+	parent.move_child(caption, first_control_shade.get_index() + 1)
+	skip.add_theme_constant_override("outline_size", 3)
+	skip.add_theme_color_override("font_outline_color", Color("21170c"))
+
+
+func layout_first(view_size: Vector2, source_size: Vector2) -> void:
+	if view_size.x <= 0.0 or view_size.y <= 0.0:
+		return
+	var fit := minf(view_size.x / source_size.x, view_size.y / source_size.y)
+	var fill := maxf(view_size.x / source_size.x, view_size.y / source_size.y)
+	var crop_per_edge := (1.0 - fit / fill) * .5
+	video.size = source_size * (fill if crop_per_edge <= FIRST_MAX_CROP_PER_EDGE else fit)
+	video.position = (view_size - video.size) * .5
+	var picture := Rect2(video.position, video.size).intersection(Rect2(Vector2.ZERO, view_size))
+	var safe := picture.intersection(ViewportLayout.startup_controls_rect(view_size))
+	if not safe.has_area():
+		safe = picture
+	var footer := safe.end.y - FIRST_CONTROL_INSET.y - FIRST_FOOTER_HEIGHT
+	skip.position = Vector2(safe.position.x + FIRST_CONTROL_INSET.x, footer)
+	fast.position = Vector2(safe.end.x - FIRST_CONTROL_INSET.x - fast.size.x, footer)
 	hint.position = fast.position - Vector2(hint.size.x, 0)
+	var shade_height := minf(picture.size.y, FIRST_FOOTER_HEIGHT + 60.0)
+	first_control_shade.position = Vector2(picture.position.x, picture.end.y - shade_height)
+	first_control_shade.size = Vector2(picture.size.x, shade_height)
+	caption.layout_on_screen(safe, footer)
 
 
 func set_suspended(blocked: bool) -> void:

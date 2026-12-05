@@ -1,6 +1,7 @@
 extends Control
 
 const REFERENCE_SIZE := Vector2(1280, 720)
+const LOWER_BASELINE := 657.0
 const FACE := preload("res://assets/fonts/NanumBrushScript-Regular.ttf")
 const STROKE := preload("res://assets/ui/haedong-study/chapter-brush-stroke.svg")
 const INK := Color("20170e")
@@ -32,6 +33,9 @@ var text_length := 0
 var visible_characters := 0
 var content_height := 0.0
 var stroke_progress := 0.0
+var lower_caption := true
+var screen_frame := Rect2()
+var screen_footer_top := 0.0
 
 
 func _ready() -> void:
@@ -65,7 +69,8 @@ func show_cue(cue: Dictionary) -> void:
 	highlight_words.sort_custom(func(a: String, b: String): return body.find(a) < body.find(b))
 
 	var text_lines := (prefix + str(cue.text)).split("\n")
-	var baseline := 390.0 if id == "ch1-11" else 401.0 if id == "ch1-12" else 657.0
+	lower_caption = id not in ["ch1-11", "ch1-12"]
+	var baseline := 390.0 if id == "ch1-11" else 401.0 if id == "ch1-12" else LOWER_BASELINE
 	for i in text_lines.size():
 		var line := CaptionLine.new()
 		line.text = text_lines[i]
@@ -81,6 +86,7 @@ func show_cue(cue: Dictionary) -> void:
 
 	var top := lines[0].origin.y - lines[0].shaped.get_line_ascent()
 	content_height = baseline + lines[-1].shaped.get_line_descent() - top
+	_fit_screen()
 	queue_redraw()
 
 
@@ -162,6 +168,28 @@ func _fit_video() -> void:
 	var video := get_parent() as VideoStreamPlayer
 	size = REFERENCE_SIZE
 	scale = video.size / REFERENCE_SIZE
+
+
+func move_to_screen(parent: Control) -> void:
+	get_parent().resized.disconnect(_fit_video)
+	reparent(parent, false)
+
+
+func layout_on_screen(frame: Rect2, footer_top: float) -> void:
+	screen_frame = frame
+	screen_footer_top = footer_top
+	_fit_screen()
+
+
+func _fit_screen() -> void:
+	if not screen_frame.has_area():
+		return
+	var ratio := minf(screen_frame.size.x / REFERENCE_SIZE.x, screen_frame.size.y / REFERENCE_SIZE.y)
+	scale = Vector2.ONE * ratio
+	position = screen_frame.get_center() - REFERENCE_SIZE * ratio * .5
+	if lower_caption:
+		# Reserve room for descenders and a brush underline above the controls.
+		position.y = screen_footer_top - 8.0 - (LOWER_BASELINE + 28.0) * ratio
 
 
 func get_content_height() -> float:
