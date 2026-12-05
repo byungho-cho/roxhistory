@@ -264,6 +264,7 @@ const HanGround = preload("res://scripts/hunt_han_3sp_ground.gd")
 var han_ground := HanGround.new()
 var han_ground_layer: Node2D
 var han_ground_events: Array[Dictionary] = []
+var effect_level := 0
 var paint:Node2D
 var bars_paint:Node2D
 var cast_notice_paint:Node2D
@@ -2758,7 +2759,8 @@ func _draw_uram_spirit() -> void:
 		var joint := sk.find_bone("Hips")
 		if joint >= 0:
 			belt = _project_actor_point(view, sk.to_global(sk.get_bone_global_pose(joint).origin))
-	uram_res072.draw(paint, elapsed, _uram_spirit_shield(), belt, unit.feet)
+	if effect_level == 0:
+		uram_res072.draw(paint, elapsed, _uram_spirit_shield(), belt, unit.feet)
 	for i in range(3, units.size()):
 		var enemy := units[i]
 		if enemy.hp <= 0 or unit.hp <= 0 or not enemy.has("uram_spirit_taunt_hit") or elapsed >= float(enemy.uram_taunted_until):
@@ -2789,6 +2791,8 @@ func _campaign_cast_caster() -> Dictionary:
 
 
 func campaign_cast_dim() -> float:
+	if effect_level == 2:
+		return 0.0
 	var caster := _campaign_cast_caster()
 	if caster.is_empty(): return 0.0
 	var age := float(caster.age)
@@ -2808,7 +2812,19 @@ func _campaign_cast_lights(index: int, caster: Dictionary) -> bool:
 
 
 func _draw_pose(dt:float)->void:
-	if han_cinema_active(): han_cinema.clear_offset()
+	if han_cinema_active():
+		han_cinema.show_effects = effect_level < 2
+		han_cinema.clear_offset()
+	var hide_effects := effect_level == 2
+	for effect in [story_han_blade, story_han_crescents, story_han_hit_strokes,
+			story_uram_dust_layer, launch_dust_layer, uram_ground_layer, parry_ground, parry_front]:
+		if is_instance_valid(effect):
+			effect.modulate.a = 0.0 if hide_effects else 1.0
+	if is_instance_valid(story_han_res070):
+		story_han_res070.effect_level = effect_level
+	if is_instance_valid(story_han_crescents):
+		for spirit in story_han_crescents.basic.get_children():
+			spirit.visible = effect_level == 0
 	if story_han_crescents != null: story_han_crescents.advance(_effect_clock())
 	_update_saebom_range()
 	if parry_drill: _update_drill_focus()
@@ -2962,6 +2978,7 @@ func _draw_pose(dt:float)->void:
 				han_cinema.offset_body(view.display, self)
 		if u.has("charge_fx"):
 			_sample_chapter_charge(u, actor.preview)
+			u.charge_fx.modulate.a = 0.0 if hide_effects else 1.0
 		elif silver_draw.is_valid() and i>=3 and not u.has("pearl_fx"):
 			var wake:Array=deer_wakes[i-3]
 			while not wake.is_empty() and elapsed-float(wake[0].at)>.53:wake.pop_front()
@@ -2970,6 +2987,9 @@ func _draw_pose(dt:float)->void:
 				if wake.is_empty() or tip.distance_squared_to(wake[-1].tip)>2.0:
 					wake.append({"at":elapsed,"foot":u.feet,"tip":tip})
 				if wake.size()>20:wake.pop_front()
+		if u.has("pearl_fx"):
+			u.pearl_fx.modulate.a = 0.0 if hide_effects else 1.0
+		actor.death_effect.modulate.a = 0.0 if hide_effects else 1.0
 
 	_sync_ranged_held_stone(units[2])
 	for i in huds.size():
@@ -2990,7 +3010,9 @@ func _draw_pose(dt:float)->void:
 		uram_ground_layer.queue_redraw()
 	paint.self_modulate=ambient if story_encounter.is_empty() else Color.WHITE
 	if uram_res072 != null:
+		_track_uram_spirit_targets()
 		uram_res072.sync_wave(elapsed)
+		uram_res072.wave.visible = uram_res072.wave.visible and not hide_effects
 	han_ground_layer.queue_redraw()
 	# Keep foreground wing feathers ahead of foes and behind HP/skill HUD.
 	rally_silver_back.z_index=int(units[2].feet.y)-1 if story_encounter.is_empty() else 599
@@ -3018,6 +3040,8 @@ func _draw_launch_dust()->void:
 		launch_dust_draw.call(event.origin,_effect_clock()-float(event.at),launch_dust_layer)
 
 func _paint_cast_notices()->void:
+	if effect_level == 2:
+		return
 	for i in cast_notices:
 		var u:=units[i]
 		if u.hp<=0:continue
@@ -3070,20 +3094,22 @@ func _paint_campaign_wing(layer: Node2D, near: bool) -> void:
 		if ally.hp<=0 or ally.get("story_dormant",false):continue
 		targets.append(ally.feet)
 		chests.append(aim.bone_point(ally.actor,"chest"))
-	if caster.hp>0 and pose_age>=0.0 and pose_age<campaign_saebom.span("chain"):
+	if effect_level == 0 and caster.hp>0 and pose_age>=0.0 and pose_age<campaign_saebom.span("chain"):
 		if near:gold_rally.draw_front(layer,story_ground_art.soft,2,pose_age,chest,chest,feet,targets,chests,head)
 		else:gold_rally.draw_under(layer,story_ground_art.soft,2,pose_age,chest,feet,targets,chests,head)
-	if near:
+	if near and effect_level < 2:
 		for i in 3:
 			var ally:Dictionary=units[i]
 			var remaining:float=float(ally.rally)-now
 			if ally.hp<=0 or remaining<=0. or ally.get("story_dormant",false):continue
 			var marker:=head if i==2 else aim.bone_point(ally.actor,"head")-Vector2(0,14)
 			gold_rally.draw_strength_mark(layer,story_ground_art.soft,marker,5.-remaining)
-		if caster.hp > 0:
+		if effect_level == 0 and caster.hp > 0:
 			SaebomRes071.draw_rally(layer, age, feet, neutral_actor_frame, campaign_rally_facing)
 
 func _paint()->void:
+	if effect_level == 2:
+		return
 	if not story_encounter.is_empty():
 		for hit in glints:
 			if hit.get("rope",false):continue # The existing rope-impact chips own this hit.
@@ -3138,7 +3164,8 @@ func _paint()->void:
 		if m.get("campaign_throw", false):
 			if m.has("spirit_palm"):
 				var frame := SaebomRes071.frame_at(_effect_clock() - float(m.launched_at) + SaebomRes073.RELEASE)
-				SaebomRes073.draw_blade(paint, frame, m.spirit_palm, m.spirit_floor, neutral_actor_frame)
+				if effect_level == 0:
+					SaebomRes073.draw_blade(paint, frame, m.spirit_palm, m.spirit_floor, neutral_actor_frame)
 			else:
 				var finish: Vector2 = m.get("visual_end", m.destination)
 				gold_shots.flight(paint,m.release,finish,float(m.get("visual_progress",0.)),false)
@@ -3207,7 +3234,6 @@ func _paint()->void:
 		if approved_parry_event.is_empty() or not is_equal_approx(float(gong.at), float(approved_parry_event.at)):
 			gong_draw.call(gong.point,gong.forward,_effect_clock()-float(gong.at),paint)
 	if uram_res072 != null:
-		_track_uram_spirit_targets()
 		_draw_uram_spirit()
 	if not approved_bash_event.is_empty():
 		var bash := approved_bash_event
@@ -3377,8 +3403,9 @@ func _paint_campaign_saebom() -> void:
 		var hip := campaign_saebom.point("Hips")
 		var facing := _campaign_saebom_facing(caster)
 		var frame := SaebomRes071.frame_at(age)
-		SaebomRes073.draw_spirit(paint, frame, hip, neutral_actor_frame, facing)
-		if frame >= 48 and frame < SaebomRes073.RELEASE_FRAME and int(caster.victim) >= 3:
+		if effect_level == 0:
+			SaebomRes073.draw_spirit(paint, frame, hip, neutral_actor_frame, facing)
+		if effect_level == 0 and frame >= 48 and frame < SaebomRes073.RELEASE_FRAME and int(caster.victim) >= 3:
 			SaebomRes073.draw_blade(paint, frame, SaebomRes073.palm(hip, frame, neutral_actor_frame, facing),
 				units[int(caster.victim)].feet, neutral_actor_frame)
 	for shot in campaign_bolts:
@@ -3393,6 +3420,8 @@ func _paint_campaign_saebom() -> void:
 		if shot.landed:gold_shots.impact(paint,shot.from,shot.to,age,false)
 
 func _draw_han_ground() -> void:
+	if effect_level == 2:
+		return
 	for event in han_ground_events:
 		han_ground.draw(han_ground_layer, event.floor, _effect_clock() - float(event.at), float(event.get("scale", 1.0)))
 

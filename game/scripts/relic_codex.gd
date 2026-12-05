@@ -219,27 +219,26 @@ func _slide_open_book(outgoing: Control, direction: int) -> void:
 	transition.name = "HaedongOpenBookSlide"
 	transition.size = DESIGN
 	transition.clip_contents = true
+	transition.mouse_filter = MOUSE_FILTER_STOP
 	canvas.add_child(transition)
-	outgoing.position = Vector2.ZERO
-	outgoing.scale = Vector2.ONE
-	transition.add_child(outgoing)
-	transition.add_child(incoming)
-	var blocker := Control.new()
-	blocker.size = DESIGN
-	blocker.mouse_filter = MOUSE_FILTER_STOP
-	transition.add_child(blocker)
+	# Composite each book once so custom card shaders fade with the entire sheet.
+	var old_buffer := _page_buffer(outgoing, transition)
+	var new_buffer := _page_buffer(incoming, transition)
+	var area := Rect2(Vector2.ZERO, DESIGN)
+	var old_art := _cropped(transition, old_buffer.get_texture(), area, area)
+	var new_art := _cropped(transition, new_buffer.get_texture(), area, area)
 	var travel := 96.0 * direction
-	incoming.position.x = travel
-	incoming.modulate.a = 0.0
+	new_art.position.x = travel
+	new_art.modulate.a = 0.0
 	var slide := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	slide.tween_property(incoming, "position:x", 0.0, .26)
-	slide.tween_property(incoming, "modulate:a", 1.0, .20)
-	slide.tween_property(outgoing, "position:x", -travel, .26)
-	slide.tween_property(outgoing, "modulate:a", 0.0, .20)
+	slide.tween_property(new_art, "position:x", 0.0, .26)
+	slide.tween_property(new_art, "modulate:a", 1.0, .20)
+	slide.tween_property(old_art, "position:x", -travel, .26)
+	slide.tween_property(old_art, "modulate:a", 0.0, .20)
 	await slide.finished
 	for item in incoming.get_children():
 		item.reparent(canvas, false)
-	transition.hide()
+	canvas.remove_child(transition)
 	transition.queue_free()
 
 

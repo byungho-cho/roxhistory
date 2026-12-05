@@ -60,6 +60,13 @@ func place_local_combat_hud(center_x:float)->void:
 	scale=Vector2.ONE*HUD_SCALE
 	position=Vector2(center_x-PORTRAIT_SIZE*HUD_SCALE*.5,406.)
 
+func place_right_combat_hud(right_top: Vector2) -> void:
+	const HUD_SCALE := 1.04
+	scale = Vector2.ONE * HUD_SCALE
+	position = right_top - Vector2((PORTRAIT_SIZE - 1.32) * HUD_SCALE, 0.0)
+	chain_button.position = Vector2(-63.0, 6.6)
+	(chain_button as SkillInputButton).hit_extension = Rect2(-4, -4, 60, 61)
+
 func _ready()->void:
 	mouse_filter=MOUSE_FILTER_IGNORE;size=Vector2(66,84)
 	portrait_button=_button(self,Rect2(0,0,66,66),"skill")

@@ -1,5 +1,6 @@
 extends Node2D
 var body:=Node2D.new()
+var show_spirit := true
 var drawing
 var smoke:MeshInstance2D
 var floor_target:=Vector2.ZERO
@@ -60,7 +61,7 @@ func sample(t:float,back:Vector2,tip:Vector2,strength:float,_release:float):
 	elif t<1.68:shot=5
 	elif t<1.78:shot=6
 	else:shot=7
-	body.visible=opacity>.002
+	body.visible=show_spirit and opacity>.002
 	body.scale=Vector2.ONE*(.026+.345*grow)*1.50*unit/size_factor
 	var wind:=smoothstep(.66,1.04,t)
 	var down:=smoothstep(1.045,1.245,t)
@@ -77,6 +78,7 @@ func sample(t:float,back:Vector2,tip:Vector2,strength:float,_release:float):
 	var smoke_source:=back+Vector2(-2.,5.)*unit
 	var smoke_top:=waist+Vector2((body.position.x-waist.x)*.31,-15.*grow*unit)
 	smoke.sample(smoke_source,smoke_top,unit,rise,grow,fade,t)
+	smoke.visible = show_spirit
 	record_tip(t)
 	queue_redraw()
 

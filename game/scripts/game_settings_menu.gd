@@ -18,6 +18,7 @@ static func open(app: Node) -> void:
 	list.add_theme_constant_override("separation", 6)
 	scroll.add_child(list)
 	for item in [
+		["게임 설정", "전투 이펙트 표시", app.show_combat_effect_settings],
 		["사운드 설정", "배경음 · 효과음 · 전투음의 음량과 켜짐 설정", app.show_sound_settings],
 		["알림 설정", "받고 싶은 게임 알림을 설정합니다.", app.show_notification_settings],
 		["게임 안내", "게임 이용 방법과 도움말을 확인합니다.", app.show_about],
@@ -129,3 +130,105 @@ static func icon_button(app: Node, header: Control, texture: Texture2D, id: Stri
 	var icon: TextureRect = app.picture(control,texture,Rect2())
 	icon.name = "Icon"
 	SharedPopupArt.align_header_icon(control,texture,20.0)
+
+
+static func open_combat_effects(app: Node, return_action: Callable) -> void:
+	const LEVELS := ["ON", "최소", "OFF"]
+	var done := return_action if return_action.is_valid() else app.show_game_settings as Callable
+	var scroll: ScrollContainer = app.show_modal("게임 설정", "", [{"text": "확인", "primary": true, "action": done}], false, true, false, Vector2(510, 225))
+	detail_header(app, scroll, "CombatEffectsBack", done)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 0)
+	scroll.add_child(rows)
+	app.label(rows, "전투 이펙트", 17, Color("49321e"))
+	var slider := EffectSlider.new()
+	slider.name = "CombatEffectSlider"
+	slider.selected = app.battle_effect_level()
+	slider.picked.connect(func(level: int):
+		app.set_battle_effect_level(level)
+		slider.selected = app.battle_effect_level()
+		slider.queue_redraw())
+	rows.add_child(slider)
+	var labels := Control.new()
+	labels.custom_minimum_size.y = 20.0
+	rows.add_child(labels)
+	for i in LEVELS.size():
+		var label: Label = app.label(labels, LEVELS[i], 13, Color("49321e"))
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.anchor_left = i * .5
+		label.anchor_right = i * .5
+		var offset := (1 - i) * EffectSlider.INSET
+		label.offset_left = offset - 20.0
+		label.offset_right = offset + 20.0
+	app.label(rows, "최소는 변신체 이펙트만 끄고, OFF는 전투 이펙트를 모두 끕니다.", 12, Color("725637"))
+
+
+class EffectSlider extends Control:
+	signal picked(level: int)
+	const INSET := 16.0
+	const NO_POINTER := -2
+	var selected := 0
+	var pointer := NO_POINTER
+	var drag_x := 0.0
+
+	func _ready() -> void:
+		accessibility_name = "전투 이펙트 ON, 최소, OFF"
+		custom_minimum_size.y = 38.0
+		mouse_filter = MOUSE_FILTER_STOP
+		focus_mode = FOCUS_ALL
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		var y := size.y * .5
+		var length := size.x - INSET * 2.0
+		draw_line(Vector2(INSET, y), Vector2(size.x - INSET, y), Color("533a28"), 5, true)
+		for i in 3:
+			draw_circle(Vector2(INSET + length * i * .5, y), 2.0, Color("d0b78d"), true, -1.0, true)
+		var x := INSET + length * selected * .5 if pointer == NO_POINTER else drag_x
+		draw_circle(Vector2(x, y), 8.0, Color("795021"), true, -1.0, true)
+		draw_circle(Vector2(x, y), 6.5, Color("edb650"), true, -1.0, true)
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventScreenTouch and event.pressed and not event.canceled:
+			_begin(event.index, event.position.x)
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			_begin(-1, event.position.x)
+		elif event is InputEventKey and event.pressed and event.keycode in [KEY_LEFT, KEY_RIGHT]:
+			picked.emit(clampi(selected + (1 if event.keycode == KEY_RIGHT else -1), 0, 2))
+			accept_event()
+
+	func _begin(id: int, x: float) -> void:
+		if pointer == NO_POINTER:
+			pointer = id
+			_drag(x)
+		accept_event()
+
+	func _input(event: InputEvent) -> void:
+		if pointer == NO_POINTER:
+			return
+		if event is InputEventScreenTouch and event.index == pointer and (not event.pressed or event.canceled):
+			_finish(event.position, not event.canceled)
+		elif event is InputEventMouseButton and pointer == -1 and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			_finish(event.position, true)
+		elif (event is InputEventScreenDrag and event.index == pointer) or (event is InputEventMouseMotion and pointer == -1):
+			_drag((get_global_transform_with_canvas().affine_inverse() * event.position).x)
+			get_viewport().set_input_as_handled()
+
+	func _drag(x: float) -> void:
+		drag_x = clampf(x, INSET, size.x - INSET)
+		queue_redraw()
+
+	func _finish(screen_point: Vector2, commit: bool) -> void:
+		var local := get_global_transform_with_canvas().affine_inverse() * screen_point
+		pointer = NO_POINTER
+		if commit and Rect2(Vector2.ZERO, size).grow(12.0).has_point(local):
+			picked.emit(clampi(roundi(inverse_lerp(INSET, size.x - INSET, local.x) * 2.0), 0, 2))
+		queue_redraw()
+		get_viewport().set_input_as_handled()
+
+	func _notification(what: int) -> void:
+		if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_VISIBILITY_CHANGED]:
+			pointer = NO_POINTER
+			queue_redraw()

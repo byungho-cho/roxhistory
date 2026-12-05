@@ -306,7 +306,11 @@ var _power_viewports: Array[SubViewport] = []
 var _power_render_wait := 0.0
 var _power_previewing := false
 var exit_popup: Control
-var pause_button: DemoButton
+var battle_settings_button: DemoButton
+var pause_settings_button: DemoButton
+var speed_indicator: TextureRect
+var combat_safe := Rect2()
+const COMBAT_EDGE := 46.0
 var battle_countdown: Label
 var pause_actions: Control
 var pause_continue: DemoButton
@@ -633,8 +637,9 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 	footer_left.position = footer_left_home
 	footer_right.position = footer_right_home
 	combat_controls.position = Vector2(0,end.y-DESIGN.y)
+	combat_safe = Rect2(start, end - start)
 	if combat_layout:
-		header_right.position = end-DESIGN
+		_fit_party_skill_controls()
 	if is_instance_valid(power_lock_button):
 		var corner := ViewportLayout.startup_controls_rect(size).end
 		var art := power_lock_button.get_child(0) as TextureRect
@@ -1258,7 +1263,11 @@ func build_duel_header() -> void:
 		var brush: TextureRect = app.picture(badge[0],NAME_BRUSH,Rect2(badge[1]-28,57,56,16))
 		brush.modulate.a = .8
 		caption(brush,"Lv %d"%(HeroGrowth.read(app.model.state, ChapterOneCatalog.ALLY_HAN).level if badge[0]==ally_hud else ChapterOneCatalog.prey_level(chapter_story_number)),Rect2(0,0,56,16),11)
-	auto_button = toggle_control(header_right,Rect2(857,3,48,48),"AUTO","auto",toggle_auto)
+	auto_button = toggle_control(header_right, Rect2(806, 10, 46, 46), "AUTO", "auto", toggle_auto)
+	speed_indicator = app.picture(header_right, preload("res://assets/ui/hunt-readiness/X2-0.png"), Rect2(868, 10, 46, 46))
+	speed_indicator.name = "HuntSpeed"
+	speed_indicator.accessibility_name = "전투 속도 1배"
+	speed_indicator.hide()
 	_build_pause_chrome()
 	power_lock_button = HuntPowerUI.LockButton.new()
 	power_lock_button.name = "HuntPowerLockEntry"
@@ -1281,7 +1290,7 @@ func clear_hunt_power_input() -> void:
 	touch_points.clear()
 	clear_formation_drag()
 	power_lock_button.clear()
-	for button in [pause_button, exit_button, auto_button]:
+	for button in [battle_settings_button, exit_button, auto_button]:
 		button.clear()
 	for card in party_cards:
 		card.hud.cancel_touch()
@@ -1319,7 +1328,7 @@ func _update_hunt_power_presentation(delta: float) -> void:
 		_power_viewports.clear()
 		return
 
-	var layers: Array = [header_left, header_right, power_header, battle_header, battle_countdown, pause_button, combat_controls, preparation, battle_vfx_under, battle_vfx_front, damage_numbers, power_result]
+	var layers: Array = [header_left, header_right, power_header, battle_header, battle_countdown, battle_settings_button, combat_controls, preparation, battle_vfx_under, battle_vfx_front, damage_numbers, power_result]
 	for bar in hunter_field_bars:
 		layers.append(bar.get_parent())
 	if is_instance_valid(prey_hp):
@@ -1383,6 +1392,7 @@ func update_toggles() -> void:
 		rules.set_auto(false)
 	auto_button.visible=battle_toggles_unlocked and combat_layout and running and not chapter_record_entry and not _story_bottom_controls_locked()
 	auto_button.disabled=not auto_button.visible
+	speed_indicator.visible = auto_button.visible
 	var active:bool=rules.auto_enabled
 	var icon:TextureRect=auto_button.get_meta("toggle_icon")
 	icon.texture=load("res://assets/ui/hunt-readiness/AUTO-%d.png"%int(active))
@@ -1456,14 +1466,9 @@ func open_preparation_sound() -> void:
 
 
 func _build_pause_chrome() -> void:
-	pause_button = make_button(self,"",Rect2(0,0,44,44),pause_battle)
-	pause_button.name = "HuntPause"
-	pause_button.accessibility_name = "일시정지"
-	clear_button_art(pause_button)
-	pause_button.z_index = 2100
-	pause_button.draw.connect(_draw_pause_icon)
-	pause_button.hide()
-	battle_countdown = caption(self,"",Rect2(0,0,120,44),19,Color("fff0ca"))
+	battle_settings_button = _make_battle_settings_button(self)
+	battle_settings_button.hide()
+	battle_countdown = caption(self,"",Rect2(0,0,120,29),23,Color("fff0ca"))
 	battle_countdown.name = "HuntRemainingTime"
 	battle_countdown.accessibility_name = "남은 전투 시간"
 	battle_countdown.add_theme_constant_override("outline_size",5)
@@ -1472,52 +1477,56 @@ func _build_pause_chrome() -> void:
 	battle_countdown.hide()
 
 
-func _draw_pause_icon() -> void:
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("311d15e8") if pause_button.is_pressed() else Color("2c2016bd")
-	fill.border_color = Color("c79753")
-	fill.set_border_width_all(2)
-	fill.set_corner_radius_all(8)
-	pause_button.draw_style_box(fill,Rect2(2,2,40,40))
-	for x in [15.,25.]:
-		pause_button.draw_rect(Rect2(x,13,4,18),Color("ffdf9b"))
+func _make_battle_settings_button(parent: Control) -> DemoButton:
+	var button := make_button(parent, "", Rect2(0, 0, 48, 48), open_battle_effect_settings)
+	button.name = "HuntEffectSettings"
+	button.accessibility_name = "게임 설정"
+	clear_button_art(button)
+	app.picture(button, preload(PREP_02E_DIR+"settings.png"), Rect2(0, 0, 48, 48))
+	return button
 
 
-func _pause_bottom_hud_bounds() -> Rect2:
-	var cards:Array=[]
+func open_battle_effect_settings() -> void:
+	if not running or result_shown or chapter_record_entry or app.modal or not app.application_active:
+		return
+	clear_hunt_power_input()
+	app.show_combat_effect_settings(app.close_modal)
+	app.overlay.z_index = 3100
+
+
+func _fit_party_skill_controls() -> void:
+	var cards: Array = []
 	if is_instance_valid(chapter_story_battle):
 		cards.assign(chapter_story_battle.huds)
 	else:
-		for card in party_cards:
-			cards.append(card.hud)
-	var bounds := Rect2()
-	for hud in cards:
-		if not is_instance_valid(hud) or not hud.is_visible_in_tree():continue
-		for button:Control in [hud.portrait_button,hud.chain_button]:
-			if not is_instance_valid(button) or not button.is_visible_in_tree():continue
-			var area := button.get_global_rect()
-			if not area.has_area():continue
-			bounds = bounds.merge(area) if bounds.has_area() else area
-	return bounds
+		for i in prep_ally_indices:
+			cards.append(party_cards[i].hud)
+	var visible_cards := cards.filter(func(hud: Control) -> bool: return hud.visible)
+	if visible_cards.is_empty():
+		return
+	const ROW_PITCH := 94.0
+	const ROW_HEIGHT := 87.0
+	var top := combat_safe.get_center().y - (ROW_HEIGHT + (visible_cards.size() - 1) * ROW_PITCH) * .5
+	for i in visible_cards.size():
+		var hud = visible_cards[i]
+		hud.place_right_combat_hud(Vector2(combat_safe.end.x - COMBAT_EDGE, top + i * ROW_PITCH) - combat_controls.position)
 
 
-func _fit_pause_chrome(safe_area:Rect2, fit:float) -> void:
-	if is_instance_valid(pause_button):
-		var top_right := Vector2(safe_area.end.x,safe_area.position.y)
-		pause_button.position = top_right + Vector2(-54,10)*fit
-		pause_button.scale = Vector2.ONE*fit
-		battle_countdown.position = top_right + Vector2(-179,10)*fit
-		battle_countdown.scale = Vector2.ONE*fit
+func _fit_pause_chrome(safe_area: Rect2, fit: float) -> void:
+	if is_instance_valid(battle_settings_button):
+		var bottom_left := Vector2(safe_area.position.x, safe_area.end.y)
+		battle_settings_button.position = bottom_left + Vector2(COMBAT_EDGE, -COMBAT_EDGE - 48.0) * fit
+		battle_settings_button.scale = Vector2.ONE * fit
+		battle_countdown.position = Vector2(safe_area.get_center().x - 60.0 * fit, safe_area.position.y)
+		battle_countdown.scale = Vector2.ONE * fit
 	if is_instance_valid(pause_actions):
-		pause_actions.scale = Vector2.ONE*fit
-		var hud := _pause_bottom_hud_bounds()
-		var center_x := hud.get_center().x if hud.has_area() else safe_area.get_center().x
-		var top := hud.position.y if hud.has_area() else safe_area.end.y-88.0*fit
-		pause_actions.position = Vector2(clampf(center_x,safe_area.position.x+140.0*fit,safe_area.end.x-140.0*fit),maxf(safe_area.position.y+8.0*fit,top-52.0*fit))
-		if is_instance_valid(pause_back):
-			var back_rect := exit_button.get_global_rect()
-			pause_back.position = back_rect.position
-			pause_back.scale = back_rect.size / 48.0
+		pause_actions.scale = Vector2.ONE * fit
+		pause_actions.position = safe_area.get_center()
+		var back_rect := exit_button.get_global_rect()
+		pause_back.position = back_rect.position
+		pause_back.scale = back_rect.size / 48.0
+		pause_settings_button.position = battle_settings_button.position
+		pause_settings_button.scale = battle_settings_button.scale
 	if is_instance_valid(exit_shade):
 		exit_shade.size = size
 
@@ -1542,14 +1551,17 @@ func request_exit() -> void:
 	if not result_shown and rules.outcome == "win":return
 	pan_pointer = -2
 	clear_formation_drag()
-	if not app.application_active or exit_popup or result_shown:return
+	if not app.application_active or result_shown:return
+	if app.modal:
+		app.close_modal()
+		return
+	if is_instance_valid(exit_popup):
+		resume_battle()
+		return
 	if not arrival_finished:
 		app.close_hunt()
 		return
 	if transition_elapsed>=0:return
-	if app.modal:
-		app.close_modal()
-		return
 	if not running:
 		if is_instance_valid(prep_camera_guide) and prep_camera_guide.ui.visible:
 			prep_camera_guide.toggle_guide()
@@ -1565,6 +1577,7 @@ func pause_for_background() -> void:
 		pause_continue.clear()
 		pause_end.clear()
 		pause_back.clear()
+		pause_settings_button.clear()
 
 
 func pause_battle() -> void:
@@ -1580,10 +1593,13 @@ func _open_battle_pause(with_cue:bool) -> void:
 	clear_formation_drag()
 	story_cutin_pointer = -2
 	story_cutin_touch = Vector2.INF
-	for control in [pause_button,exit_button,auto_button]:
+	for control in [battle_settings_button,exit_button,auto_button]:
 		control.clear()
 	# A touch begun before the overlay must not activate an underlying skill.
-	for card in party_cards:card.hud.reset(card.hud.character)
+	for card in party_cards:card.hud.cancel_touch()
+	if is_instance_valid(chapter_story_battle):
+		for hud in chapter_story_battle.huds:
+			hud.cancel_touch()
 	if is_instance_valid(story_cutin): story_cutin.hide()
 	if with_cue:hunt_audio.cue("S07")
 	exit_popup = Control.new()
@@ -1603,18 +1619,26 @@ func _open_battle_pause(with_cue:bool) -> void:
 	pause_actions.position = size*.5
 	pause_actions.scale = canvas.scale
 	exit_shade.size = size
-	pause_continue = artwork_button(pause_actions,Rect2(6,0,134,44),"계속하기","png/popup/continue-button-background.png",resume_battle,Color("49321e"))
+	var panel := Panel.new()
+	panel.position = Vector2(-218, -84)
+	panel.size = Vector2(436, 168)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", SharedPopupArt.panel_style("wood", "s"))
+	pause_actions.add_child(panel)
+	caption(panel, "전투 일시정지", Rect2(0, 21, 436, 49), 25, Color("49321e"))
+	pause_continue = artwork_button(pause_actions,Rect2(8,2,170,52),"계속하기","png/popup/continue-button-background.png",resume_battle,Color("49321e"))
 	pause_continue.name = "ContinueBattle"
 	pause_continue.accessibility_name = "계속하기"
 	(pause_continue.get_child(1) as Label).add_theme_font_size_override("font_size",19)
-	pause_end = artwork_button(pause_actions,Rect2(-140,0,134,44),"전투 종료","png/popup/exit-button-background.png",_request_battle_end)
+	pause_end = artwork_button(pause_actions,Rect2(-178,2,170,52),"전투 종료","png/popup/exit-button-background.png",_request_battle_end)
 	pause_end.name = "ExitBattle"
-	pause_back = make_button(exit_popup,"",Rect2(0,0,48,48),_request_battle_end)
-	pause_back.name = "PauseBackToHuntSelect"
-	pause_back.accessibility_name = "전투 종료"
+	pause_back = make_button(exit_popup,"",Rect2(0,0,48,48),resume_battle)
+	pause_back.name = "PauseBackToBattle"
+	pause_back.accessibility_name = "계속하기"
 	clear_button_art(pause_back)
 	app.picture(pause_back,preload(PREP_ART+"back-arrow-alpha.svg"),Rect2(0,0,48,48))
-	_fit_pause_chrome(Rect2(Vector2.ZERO,size),canvas.scale.x)
+	pause_settings_button = _make_battle_settings_button(exit_popup)
+	_fit_pause_chrome(ViewportLayout.content_rect(size),canvas.scale.x)
 	var exit_label := pause_end.get_child(1) as Label
 	exit_label.add_theme_font_size_override("font_size",19)
 	pause_end.accessibility_name=exit_label.text
@@ -1638,6 +1662,7 @@ func resume_battle() -> void:
 	pause_continue = null
 	pause_end = null
 	pause_back = null
+	pause_settings_button = null
 	hunt_audio.update(app.settings.get_value("app","sound",true),false)
 	hunt_audio.cue("S08")
 	app.sync_audio()
@@ -1770,7 +1795,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch and event.canceled:
-		for control in [prep_camera_button,prep_sound_button,pause_button,pause_continue,pause_end,pause_back]:
+		for control in [prep_camera_button,prep_sound_button,battle_settings_button,pause_continue,pause_end,pause_back,pause_settings_button]:
 			if is_instance_valid(control) and control.finger == event.index:
 				control.clear()
 				get_viewport().set_input_as_handled()
@@ -2379,8 +2404,7 @@ func finish_battle_transition() -> void:
 		first_hunt_deer_hit_pending = false
 	if chapter_story_preview:
 		_start_chapter_story_preview()
-	move_child(pause_button,-1)
-	pause_button.show()
+	battle_settings_button.show()
 	battle_countdown.show()
 	_refresh_battle_countdown()
 	location_brush.hide()
@@ -2389,10 +2413,6 @@ func finish_battle_transition() -> void:
 	exit_button.position = Vector2(3,4)
 	exit_button.size = Vector2(48,48)
 	power_header.show()
-	auto_button.position = Vector2(890,406)
-	auto_button.size = Vector2(50,50)
-	var auto_icon := auto_button.get_meta("toggle_icon") as TextureRect
-	auto_icon.size = auto_button.size
 	if app.hunt_auto.locked: enable_hunt_power_auto()
 	update_toggles()
 	fit_layout()
@@ -2699,7 +2719,8 @@ func _draw_normal_hunt_art(front:bool) -> void:
 		return
 	var dest := battle_vfx_front if front else battle_vfx_under
 	if not front:
-		RallyCloud.draw(dest,rally_cloud_origin,manual_combat_clock-rally_cloud_at)
+		if app.battle_effect_level() < 2:
+			RallyCloud.draw(dest,rally_cloud_origin,manual_combat_clock-rally_cloud_at)
 		for i in hunters.size():
 			if rules.party_hp[i] > 0:
 				var floor_rect := _field_ring(hunters[i],i)
@@ -2708,6 +2729,9 @@ func _draw_normal_hunt_art(front:bool) -> void:
 				native_hud.draw_ready_ring(dest,floor_rect,3 if _can_submit_manual_chain(i) else 2 if ready else 0,ready_phase[i])
 		if rules.deer_hp > 0:
 			prey_art.draw_ground_ring(dest,_field_ring(deer,3),false)
+	if app.battle_effect_level() == 2:
+		return
+	if not front:
 		for puff in prey_dust:
 			prey_art.draw_dust(puff.at,puff.age,dest)
 	if front:
@@ -3537,6 +3561,7 @@ func _sample_first_hunt_res070(clock: float) -> void:
 		hunt_audio.cue("res070_han_cancel")
 		return
 	first_hunt_res070.follow_target(deer.position)
+	first_hunt_res070.effect_level = app.battle_effect_level()
 	first_hunt_res070.sample(clock, not _uses_approved_han_hunt())
 	hunters[0].viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -3785,8 +3810,9 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	else:
 		return event is InputEventMouse or event is InputEventGesture
 	# A guide tap must not consume the fixed HUD controls, or vice versa.
-	if pause_button.visible and ((down and pause_button.get_global_rect().has_point(event.position)) or (pointer>=0 and pause_button.finger==pointer) or (pointer==-1 and pause_button.is_pressed())):
-		return false
+	for button in [exit_button, battle_settings_button]:
+		if button.visible and ((down and button.get_global_rect().has_point(event.position)) or (pointer>=0 and button.finger==pointer) or (pointer==-1 and button.is_pressed())):
+			return false
 	if chapter_story_battle.story_join_slot == 1:
 		return true
 	var card:=story_cutin.panel_group.get_node("CreamPanel") as TextureRect
@@ -3819,7 +3845,23 @@ func _process(delta: float) -> void:
 		if not hunters.is_empty() and is_instance_valid(hunters[0]) and hunters[0].visible:
 			var casting := is_instance_valid(first_hunt_res070) and first_hunt_res070.active
 			BattleToon.apply(hunters[0].camera, 1.15 if casting else 0.62)
+	_apply_solo_effect_visibility()
 	_update_hunt_power_presentation(delta)
+
+
+func _apply_solo_effect_visibility() -> void:
+	if not running or is_instance_valid(chapter_story_battle):
+		return
+	var off: bool = app.battle_effect_level() == 2
+	for effect in [han_hunt_contact, han_hunt_trace, han_hunt_echo, first_hunt_blade,
+			first_hunt_crescents, first_hunt_hit_strokes, stone_overlay]:
+		if is_instance_valid(effect):
+			effect.modulate.a = 0.0 if off else 1.0
+	if is_instance_valid(rally_art.back_layer):
+		rally_art.back_layer.visible = app.battle_effect_level() == 0
+		rally_art.front_layer.visible = not off
+	if is_instance_valid(first_hunt_drop):
+		first_hunt_drop.visible = not off
 
 
 func _story_bottom_controls_locked() -> bool:
@@ -3858,6 +3900,7 @@ func _tick_hunt_frame(delta: float) -> void:
 		_tick_first_hunt_drop(delta)
 		return
 	if solo_han_cinema != null and solo_han_cinema.active():
+		solo_han_cinema.show_effects = app.battle_effect_level() < 2
 		solo_han_cinema.clear_offset()
 		_advance_hunt_frame(solo_han_cinema.step(delta))
 		if result_shown: return
@@ -3876,7 +3919,7 @@ func _tick_hunt_frame(delta: float) -> void:
 			var rise := .12 if _uses_approved_han_hunt() else .30
 			var fade := .18 if _uses_approved_han_hunt() else .45
 			dim = (.60 if first_hunt_res070.ultimate else .15) * smoothstep(0.0, rise, age) * (1.0 - smoothstep(duration - fade, duration, age))
-		ground.self_modulate = Color.WHITE.lerp(Color.BLACK, dim)
+		ground.self_modulate = Color.WHITE.lerp(Color.BLACK, dim) if app.battle_effect_level() < 2 else Color.WHITE
 	if first_hunt_crescents != null:
 		var basic_finished := first_hunt_crescents.action == "basic" and (
 			not _han_hunt_ultimate_pose_active() if _uses_approved_han_hunt() else pose_clock >= RULES.POSE_SECONDS)
@@ -3893,6 +3936,7 @@ func _advance_hunt_frame(delta: float) -> void:
 	if running and is_instance_valid(chapter_story_battle):
 		var had_cinema: bool = chapter_story_battle.han_cinema_active()
 		if chapter_story_battle.story_outcome.is_empty() or had_cinema:
+			chapter_story_battle.effect_level = app.battle_effect_level()
 			chapter_story_battle.tick(delta, false, delta)
 		ground.self_modulate = Color.WHITE.lerp(Color.BLACK, chapter_story_battle.campaign_cast_dim())
 		if had_cinema:
@@ -3901,6 +3945,7 @@ func _advance_hunt_frame(delta: float) -> void:
 			update_camera(chapter_story_battle.han_cinema_pose_delta)
 		_refresh_battle_countdown()
 		_update_story_cutin()
+		_fit_party_skill_controls()
 		var outcome: String = chapter_story_battle.story_outcome
 		if not outcome.is_empty() and not chapter_story_battle.han_cinema_active():
 			for i in 3:
@@ -3909,8 +3954,8 @@ func _advance_hunt_frame(delta: float) -> void:
 			var death_outro_done: bool = chapter_story_battle.tick_ally_death_outro(delta)
 			if outcome == "win":
 				if chapter_story_battle.victory_age < 0.0:
-					pause_button.clear()
-					pause_button.hide()
+					battle_settings_button.clear()
+					battle_settings_button.hide()
 				chapter_story_battle.present_victory(delta)
 				if death_outro_done and chapter_story_battle.victory_age >= VICTORY_RESULT_HOLD:
 					show_result()
@@ -5217,7 +5262,7 @@ func draw_stage() -> void:
 		battlefield.draw_colored_polygon(corners,Color(.1,.55,1,.35))
 		corners.append(corners[0])
 		battlefield.draw_polyline(corners,Color(.32,.78,1),2,true)
-	if not combat_layout:return
+	if not combat_layout or app.battle_effect_level() == 2:return
 	if hit_on_hunter or hit_damage <= 0 or hit_kind in ["sling_contact","native_manual",URAM_FIELD_CAST]: return
 	if hit_kind == "auto_thrust" and _uses_forest_duel_spacing() and is_instance_valid(first_hunt_blade):
 		return
@@ -5251,8 +5296,8 @@ func _tick_first_hunt_drop(delta: float) -> void:
 		touch_points.clear()
 		impact_pending=false
 		prey_hud.hide()
-		pause_button.clear()
-		pause_button.hide()
+		battle_settings_button.clear()
+		battle_settings_button.hide()
 		first_hunt_drop = FirstHuntDrop.new(false)
 		battlefield.add_child(first_hunt_drop)
 		first_hunt_drop.position = deer.position
@@ -5345,7 +5390,7 @@ func show_result() -> void:
 	rules.set_auto(false)
 	update_toggles()
 	running = false
-	pause_button.hide()
+	battle_settings_button.hide()
 	battle_countdown.hide()
 	# The result is composed over the same ground node and camera crop.
 	canvas.hide()

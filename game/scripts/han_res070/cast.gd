@@ -16,6 +16,7 @@ const ULTIMATE_SOUND := "res070_han_chain"
 var active := false
 var ultimate: bool
 var approved_hunt_motion := false
+var effect_level := 0
 var started: float
 var contact_at := -1.0
 var target: Vector2
@@ -94,12 +95,19 @@ func sample(clock: float, pose_actor := true) -> void:
 		var hip: Vector2 = project.call(model.bone_world(model.rig.find_bone("Hips")).origin)
 		var screen := get_global_transform_with_canvas()
 		var lowered := screen.affine_inverse()*(screen*hip+Vector2.DOWN*50.0*get_viewport_rect().size.y/720.0)
+		avatar.set("show_spirit", effect_level == 0)
 		avatar.sample(time,lowered,lowered,0.0,1.70)
+		avatar.visible = effect_level < 2
 		impact.sample(time)
-	elif approved_hunt_motion:
-		avatar.sample_pose(age, pose_actor)
+		impact.visible = effect_level < 2
 	else:
-		avatar.sample_pose(age)
+		avatar.set("show_spirit", effect_level == 0)
+		if approved_hunt_motion:
+			avatar.set("show_effects", effect_level < 2)
+			avatar.sample_pose(age, pose_actor)
+		else:
+			avatar.visible = effect_level < 2
+			avatar.sample_pose(age)
 
 func cancel() -> void:
 	active = false

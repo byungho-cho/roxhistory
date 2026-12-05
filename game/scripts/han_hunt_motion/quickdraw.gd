@@ -12,6 +12,8 @@ var skill_stance
 var armed
 var case3d
 var residue := Sprite2D.new()
+var show_spirit := true
+var show_effects := true
 var past_positions: Array[Vector2] = []
 var launched := false
 var origin := Vector2.ZERO
@@ -119,6 +121,7 @@ func sample_pose(age:float,pose_actor:=true):
 	armed.skew=-.045*lean
 	armed.modulate=Color(.77,.95,1.,show*(.40+.55*materialize)*clear)
 	armed.sample(frame)
+	armed.visible = show_spirit
 	past_positions.append(spirit_at)
 	if past_positions.size()>3:past_positions.pop_front()
 	residue.texture=art[2]
@@ -128,7 +131,7 @@ func sample_pose(age:float,pose_actor:=true):
 	residue.rotation=armed.rotation
 	residue.skew=armed.skew
 	residue.modulate=Color(.39,.80,1.,.08*smoothstep(31.,36.,frame)*(1.-smoothstep(38.,46.,frame)))
-	residue.visible=frame>31 and frame<46
+	residue.visible=show_spirit and frame>31 and frame<46
 	queue_redraw()
 
 func streak(a:Vector2,b:Vector2,half:float,color:Color):
@@ -138,6 +141,11 @@ func streak(a:Vector2,b:Vector2,half:float,color:Color):
 	draw_colored_polygon(PackedVector2Array([a,a+d*.57+n,b,a+d*.45-n]),color)
 
 func _draw():
+	if show_effects:
+		_draw_effects()
+	draw_cut_damage()
+
+func _draw_effects() -> void:
 	var t=frame
 	if show_input_glint and t < 7 and is_instance_valid(case3d):
 		var mouth: Vector2 = project.call(model.approved_weapon.to_global(HipSheath.HANDLE.lerp(model.APPROVED_BLADE_TIP, .24)))
@@ -147,7 +155,7 @@ func _draw():
 		for axis in [Vector2(.94,-.34), Vector2(.34,.94)*.50]:
 			var ray: Vector2 = axis * unit * (6.+10.*light)
 			streak(mouth-ray, mouth+ray, 2.*unit*light, Color(.82,.97,1.,light))
-	if t>=31 and t<47:
+	if show_spirit and t>=31 and t<47:
 		var age=clampf((t-30.)/12.,0.,1.)
 		var alpha=(1.-smoothstep(39.,47.,t))*minf(1.,age*3.)
 		var lead=spirit_at+Vector2(7,-11)*unit
@@ -179,8 +187,6 @@ func _draw():
 			var v=Vector2.from_angle(aa)
 			var p=center+v*(5.+age*(2.3+fmod(j*.87,2.1)))*unit
 			streak(p-v*8.*unit,p,1.7*unit*a,Color(.55,.91,1.,a))
-
-	draw_cut_damage()
 
 func _exit_tree():
 	if is_instance_valid(case3d):case3d.queue_free()

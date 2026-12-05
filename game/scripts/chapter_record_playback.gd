@@ -199,7 +199,8 @@ func add_fast_forward(parent: Control, app: Node, right: Rect2, edge_inset := -1
 	var icon_size := Vector2.ONE * minf(40.0, roundf(right.size.y * .62))
 	var icon_position := (right.size - icon_size) * .5
 	if edge_inset >= 0.0:
-		icon_position.x = right.size.x - icon_size.x - edge_inset
+		# The last stroke in the original SVG ends at 29.5 of 32 units.
+		icon_position.x = right.size.x - icon_size.x * (29.5 / 32.0) - edge_inset
 	if align_bottom:
 		icon_position.y = right.size.y - icon_size.y
 	app.picture(fast.arrows, GUIDE_FORWARD, Rect2(icon_position, icon_size))
@@ -238,7 +239,8 @@ func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) ->
 	var picture := Rect2(video.position, video.size).intersection(Rect2(Vector2.ZERO, view_size))
 	var screen_safe := ViewportLayout.startup_controls_rect(view_size)
 	var controls := screen_safe.grow(-FIRST_CONTROL_MARGIN)
-	speaker.position = controls.position
+	var speaker_icon := speaker.get_meta("speaker_icon") as TextureRect
+	speaker.position = controls.position - speaker_icon.position
 	skip.position = Vector2(controls.end.x - skip.size.x, controls.position.y)
 	fast.position = controls.end - fast.size
 	hint.position = Vector2(controls.end.x - hint.size.x, fast.position.y - hint.size.y * .35)
@@ -326,6 +328,9 @@ func tick(delta: float, presentable := true) -> void:
 	pause_target.disabled = not (presentable and available)
 	var playing := available and not user_paused
 	fast.enabled = presentable and available
+	if presentable and available:
+		_update_caption(maxf(0.0, video.stream_position))
+	_update_first_forward()
 	if not playing:
 		if fast.enabled and fast.pointer != HoldArea.NONE:
 			pressed_time += delta
@@ -338,7 +343,6 @@ func tick(delta: float, presentable := true) -> void:
 		return
 	if fast.enabled:
 		_animate_controls(delta)
-	_update_caption(seconds)
 	if not _advance_brush(seconds, delta):
 		_sync_audio(seconds)
 
@@ -349,13 +353,14 @@ func _animate_controls(delta: float) -> void:
 			hint_time = 3.5
 		hint_claim = Callable()
 	hint_time = maxf(0.0, hint_time - delta)
-	hint.visible = hint_time > 0.0
+	hint.visible = hint_time > 0.0 and fast.arrows.visible
 	if fast.pointer != HoldArea.NONE:
 		pressed_time += delta
 		if pressed_time >= HOLD_SECONDS and video.speed_scale == 1.0:
 			_set_speed(2.0)
 	visual_age += delta
-	fast.arrows.position.x = CharacterGuide.advance_hint_offset(visual_age) if motion_enabled else 0.0
+	var sway := CharacterGuide.advance_hint_offset(visual_age) if motion_enabled else 0.0
+	fast.arrows.position.x = sway - 3.0 if motion_enabled and is_instance_valid(first_control_shade) else sway
 	fast.arrows.modulate.a = 1.0 if video.speed_scale == 2.0 else .76
 
 
@@ -464,6 +469,12 @@ func _tap_forward() -> void:
 			_sync_audio(title_full_reveal, true)
 			_sync_player()
 		return
+	if is_instance_valid(first_control_shade):
+		_update_caption(seconds)
+		if caption.visible and caption.visible_characters < caption.text_length + caption.speaker_length:
+			_reveal_current_caption()
+			_update_first_forward()
+		return
 	if user_paused:
 		if caption.visible and caption.visible_characters < caption.text_length + caption.speaker_length:
 			_reveal_current_caption()
@@ -498,6 +509,17 @@ func _tap_forward() -> void:
 func _reveal_current_caption() -> void:
 	revealed_caption = caption_index
 	caption.set_reveal(1.0, brush_progress)
+
+
+func _update_first_forward() -> void:
+	if not is_instance_valid(first_control_shade):
+		return
+	# Keep the input shield in place so a tap on a hidden arrow cannot pause the picture.
+	var available := caption_index < 0 or revealed_caption != caption_index
+	fast.arrows.visible = available
+	fast.enabled = fast.enabled and available
+	if not available:
+		hint.hide()
 
 
 func _set_speed(rate: float) -> void:

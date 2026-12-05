@@ -20,6 +20,7 @@ var aura: RisingAura
 var aura_foot := Vector2.ZERO
 var aura_tip := Vector2.ZERO
 var aura_phase := -1.0
+var show_effects := true
 var sprite: Sprite2D
 var last_offset := Vector2.ZERO
 
@@ -76,6 +77,8 @@ func zoom_factor() -> float:
 	return 1. + .085 * envelope
 
 func foreground_tint() -> Color:
+	if not show_effects:
+		return Color.WHITE
 	var dim := .60 * smoothstep(.16, 1.04, wall) * (1. - smoothstep(1.88, 2.77, wall))
 	return Color.WHITE.lerp(Color.BLACK, dim)
 
@@ -91,7 +94,7 @@ func sample_aura(foot: Vector2, tip: Vector2, phase: float) -> void:
 	aura_phase = phase
 
 func _draw_aura() -> void:
-	if aura_phase >= 0.0:
+	if show_effects and aura_phase >= 0.0:
 		aura.draw(aura_layer, aura_foot, aura_tip, aura_phase)
 
 func clear_offset() -> void:
@@ -117,6 +120,8 @@ func present(tip: Vector2) -> void:
 	crest.queue_redraw()
 	if aura_layer != null: aura_layer.queue_redraw()
 	earth.sample(target_floor, crest.since)
+	crest.visible = show_effects
+	earth.visible = earth.visible and show_effects
 	if wall >= maxf(3.36, HanModel.cinematic_duration(RawMotion.length) + .12):
 		finish()
 

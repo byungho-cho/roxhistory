@@ -2289,6 +2289,21 @@ func show_game_settings() -> void:
 	preload("res://scripts/game_settings_menu.gd").open(self)
 	enable_settings_backdrop()
 
+func show_combat_effect_settings(return_action := Callable()) -> void:
+	preload("res://scripts/game_settings_menu.gd").open_combat_effects(self, return_action)
+
+func battle_effect_level() -> int:
+	return clampi(int(settings.get_value("app", "battle_effects", 0)), 0, 2)
+
+func set_battle_effect_level(level: int) -> void:
+	var previous := battle_effect_level()
+	if level == previous:
+		return
+	settings.set_value("app", "battle_effects", level)
+	if settings.save(prefs_path) != OK:
+		settings.set_value("app", "battle_effects", previous)
+		toast("이펙트 설정을 저장하지 못했어요.")
+
 func show_development_settings()->void:
 	DevelopmentSettings.open(self)
 	enable_settings_backdrop()
