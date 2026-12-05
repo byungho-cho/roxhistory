@@ -31,6 +31,7 @@ void fragment() {
 }
 """
 
+var readable_basic := false
 var times: Array[float] = []
 var edges: Array[Vector3] = []
 var tips: Array[Vector3] = []
@@ -67,14 +68,14 @@ func clear_history() -> void:
 	ribbon.clear_surfaces()
 	hide()
 
-func sample(now: float, action_id: int, phase: float, blade: PackedVector3Array, is_skill: bool, from_impact: float) -> void:
+func sample(now: float, action_id: int, phase: float, blade: PackedVector3Array, is_skill: bool, from_impact: float, sweep_age := -1.0) -> void:
 	if now < clock or action_id != action or is_skill != skill:
 		clear_history()
 	var elapsed := now - clock
 	skill = is_skill
 	action = action_id
 	clock = now
-	var lifetime := SKILL_FADE_SECONDS if skill else FADE_SECONDS
+	var lifetime := SKILL_FADE_SECONDS if skill else (.17 if readable_basic else FADE_SECONDS)
 	while not times.is_empty() and now - times[0] > lifetime:
 		times.pop_front()
 		edges.pop_front()
@@ -92,6 +93,11 @@ func sample(now: float, action_id: int, phase: float, blade: PackedVector3Array,
 				var speed := previous_tip.distance_to(blade[1]) / (elapsed * edge_length)
 				var gate := smoothstep(-0.34,-0.16,from_impact) * (1.0-smoothstep(1.15,1.32,from_impact))
 				strength = gate * smoothstep(41.0,132.0,speed)
+		elif sweep_age >= 0.0:
+			if sweep_age >= .157 and sweep_age <= .38:
+				strength = smoothstep(.157,.193,sweep_age)*(1.0-smoothstep(.327,.38,sweep_age))
+		elif readable_basic and phase >= .025 and phase <= .47:
+			strength = smoothstep(.025, .13, phase) * (1.0 - .12*smoothstep(.38, .47, phase))
 		elif phase >= STROKE_OPEN and phase <= STROKE_CLOSE:
 			strength = smoothstep(STROKE_OPEN, 0.14, phase)
 		previous_tip = blade[1]
@@ -121,7 +127,7 @@ func _rebuild() -> void:
 	visible = times.size() > 1
 	if not visible:
 		return
-	var lifetime := SKILL_FADE_SECONDS if skill else FADE_SECONDS
+	var lifetime := SKILL_FADE_SECONDS if skill else (.17 if readable_basic else FADE_SECONDS)
 	var first := 0
 	while first < times.size():
 		var last := first
@@ -146,6 +152,9 @@ func _draw_stroke(first: int, last: int, lifetime: float) -> void:
 			var opacity := lerpf(energy[i], energy[i+1], t)
 			var width := point - root
 			var center := root + 0.66 * width
+			if readable_basic and not skill:
+				center += width * .38
+				width *= 1.63
 			var distance := lerpf(distances[i], distances[i+1], t)
 			var spread := StrokeWidth.multiplier(distance, distances[last], duration, ended)
 			var half_width := width * lerpf(0.45, 0.92, fresh) * WIDTH_SCALE * spread

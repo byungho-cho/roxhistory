@@ -19,7 +19,41 @@ func _init():
 	soft.width=64
 	soft.height=64
 
+var show_approved_projectile := false
+
+# A tapered piece of the same blue edge detaches and reaches the contact point.
+func draw_wave() -> void:
+	var forward := normal.normalized()
+	var across := forward.orthogonal()
+	var size := lerpf(.78,1.0,travel)
+	var tint := lerpf(.68,1.0,travel)
+	for layer in 3:
+		var strip := PackedVector2Array()
+		var inner := PackedVector2Array()
+		var colors := PackedColorArray()
+		var inner_colors := PackedColorArray()
+		var half_width: float = [11.0,6.5,2.3][layer]
+		var color: Color = [Color(.08,.50,1,.22),Color(.12,.76,1,.71),Color(.78,.98,1,.91)][layer]
+		for i in 23:
+			var u := float(i+1)/24.0
+			var v := 2.0*u-1.0
+			var envelope := pow(sin(PI*u),.82)
+			var middle := pos + (across*(v*33.0) + forward*(4.0-22.0*v*v+6.0*v))*size
+			var radius := forward*(half_width*envelope*size)
+			strip.append(middle+radius)
+			inner.append(middle-radius)
+			var c := color
+			c.a *= envelope*tint
+			colors.append(c)
+			inner_colors.append(c)
+		inner.reverse()
+		inner_colors.reverse()
+		strip.append_array(inner)
+		colors.append_array(inner_colors)
+		draw_polygon(strip,colors)
+
 func _draw():
+	if show_approved_projectile and travel >= 0.0: draw_wave()
 	if impact<0. or impact>=.31:return
 	var t:=impact/.31
 	var fwd:=normal.normalized()

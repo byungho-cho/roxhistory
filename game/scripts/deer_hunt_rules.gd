@@ -85,7 +85,7 @@ func queue_attack(damage: int, index: int) -> void:
 	attacker = index
 	pending_damage = damage
 
-func resolve_attack(ordered_han_finisher := false, contact_into_frame := 0.0) -> void:
+func resolve_attack(ordered_han_finisher := false, contact_into_frame := 0.0, split_damage := false) -> int:
 	var damage := pending_damage
 	pending_damage = 0
 	if damage > 0:
@@ -105,10 +105,12 @@ func resolve_attack(ordered_han_finisher := false, contact_into_frame := 0.0) ->
 				damage = floori(float(scaled) / 100.0)
 		else:
 			damage = _rally_damage(damage, attacker)
-		damage_deer(damage)
+		if not split_damage:
+			damage_deer(damage)
 	if pending_counter:
 		pending_counter = false
 		_resolve_prey_damage(attacker)
+	return damage
 
 
 # Stage 1-1 prey owns an independent action, not the shared pending Han action.

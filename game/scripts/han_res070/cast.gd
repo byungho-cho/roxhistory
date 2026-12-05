@@ -2,6 +2,7 @@ extends Node2D
 
 const Han := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const Quickdraw := preload("res://scripts/field_quickdraw/quickdraw.gd")
+const HuntQuickdraw := preload("res://scripts/han_hunt_motion/quickdraw.gd")
 const UltimateAvatar := preload("ultimate/summon.gd")
 const Rain := preload("ultimate/rain.gd")
 const SKILL_HIT := Quickdraw.CONTACT / 30.0
@@ -14,6 +15,7 @@ const ULTIMATE_SOUND := "res070_han_chain"
 
 var active := false
 var ultimate: bool
+var approved_hunt_motion := false
 var started: float
 var contact_at := -1.0
 var target: Vector2
@@ -47,7 +49,7 @@ func begin(chain: bool, started_at: float, ready_clock: float, source: Han, lens
 		impact.z_index = front_depth-2
 		impact.setup(field,goal)
 	else:
-		avatar = Quickdraw.new()
+		avatar = HuntQuickdraw.new() if approved_hunt_motion else Quickdraw.new()
 		add_child(avatar)
 		avatar.setup(model,camera,project,goal,ready_at,front_depth)
 	model.show_battle_ready(ready_at)
@@ -94,6 +96,8 @@ func sample(clock: float, pose_actor := true) -> void:
 		var lowered := screen.affine_inverse()*(screen*hip+Vector2.DOWN*50.0*get_viewport_rect().size.y/720.0)
 		avatar.sample(time,lowered,lowered,0.0,1.70)
 		impact.sample(time)
+	elif approved_hunt_motion:
+		avatar.sample_pose(age, pose_actor)
 	else:
 		avatar.sample_pose(age)
 

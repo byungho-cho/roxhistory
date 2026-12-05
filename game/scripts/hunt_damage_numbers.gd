@@ -13,7 +13,7 @@ var protected_top := -INF
 func _ready() -> void:
 	set_process(false)
 
-func show_loss(victim: int, before: int, after: int, anchor: Vector2, ally: bool) -> void:
+func show_loss(victim: int, before: int, after: int, anchor: Vector2, ally: bool, from_ring := false) -> void:
 	var lost := before - after
 	if lost <= 0 or not anchor.is_finite():
 		return
@@ -21,7 +21,7 @@ func show_loss(victim: int, before: int, after: int, anchor: Vector2, ally: bool
 	for ev in entries:
 		if ev.victim == victim and clock - float(ev.born) < .29:
 			lane = maxi(lane, int(ev.lane)+1)
-	entries.append({"victim":victim, "loss":lost, "anchor":anchor, "ally":ally, "born":clock, "lane":lane})
+	entries.append({"victim":victim, "loss":lost, "anchor":anchor, "ally":ally, "born":clock, "lane":lane, "from_ring":from_ring})
 	queue_redraw()
 	set_process(true)
 
@@ -48,6 +48,12 @@ func _draw() -> void:
 		var dx := (20.0 + 6.0 * floori(float(lane)/2.0)) * (1.0 if lane%2==1 else -1.0) if lane>0 else 0.0
 		var base: Vector2 = ev.anchor
 		var at := base + Vector2(dx - width*.5, -3.0 - 31.0 * smoothstep(0.0, LIFETIME, age) - 7.0*lane)
+		if ev.from_ring:
+			var side := -1.0 if ev.ally else 1.0
+			var t := clampf(age / LIFETIME, 0.0, 1.0)
+			var rise := 1.0 - (1.0 - t) * (1.0 - t)
+			at = base + Vector2(side * (4.0 + 8.0 * rise + 10.0 * lane), -38.0 * rise)
+			if ev.ally: at.x -= width
 		at.y = maxf(at.y, protected_top + font.get_ascent(FONT_SIZE) + 3.0)
 		var fill := TeamPalette.duel_team_color(bool(ev.ally))
 		fill.a = FILL_OPACITY * alpha

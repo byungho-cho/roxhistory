@@ -27,14 +27,16 @@ var scale_factor := 1.0
 var planted_pose: Dictionary[int, Transform3D] = {}
 var planted_hips := Transform3D.IDENTITY
 
-func configure(project: Callable, frame_zoom: float, wave_z: int, trail_z: int, res066 := false) -> void:
+func configure(project: Callable, frame_zoom: float, wave_z: int, trail_z: int, res066 := false, approved_hunt := false) -> void:
 	projection = project
 	scale_factor = APPROVED_FRAME_ZOOM / frame_zoom
 	basic = BasicWave.new()
 	basic.scale = Vector2.ONE * scale_factor
 	basic.z_index = wave_z
 	add_child(basic)
-	basic.add_child(preload("res://scripts/han_res070/basic/spirit_face.gd").new())
+	basic.show_approved_projectile = approved_hunt
+	if not approved_hunt:
+		basic.add_child(preload("res://scripts/han_res070/basic/spirit_face.gd").new())
 	skill = SkillWave.new()
 	skill.scale = Vector2.ONE * scale_factor
 	skill.z_index = wave_z
