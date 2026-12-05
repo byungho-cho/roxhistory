@@ -2,6 +2,7 @@ extends Control
 
 const ViewportLayout := preload("res://scripts/viewport_layout.gd")
 const DESIGN_SIZE := Vector2(1280, 720)
+const TITLE_SIZE := Vector2(400, 198) * 1.4
 const LANE := Rect2(302, 600, 677, 36)
 const START_X := 327.0
 const END_X := 952.0
@@ -28,6 +29,8 @@ var design := Control.new()
 var fill := Control.new()
 var runner: TextureRect
 var title_art: TextureRect
+var title_material := ShaderMaterial.new()
+var title_sparkles := Control.new()
 var speaker: TextureRect
 var status: Label
 var transfer: Control
@@ -76,7 +79,12 @@ func _ready() -> void:
 	title_frame.atlas = preload("res://assets/ui/haedongrok-launch/update-title-animation-24fps.png")
 	title_frame.region = Rect2(2800, 990, 400, 198)
 	title_frame.filter_clip = true
-	title_art = art(design, title_frame, Rect2(440, 0, 400, 198))
+	title_art = art(design, title_frame, Rect2((DESIGN_SIZE - TITLE_SIZE) * .5, TITLE_SIZE))
+	title_material.shader = preload("res://patch_test/title_shine.gdshader")
+	title_art.material = title_material
+	title_sparkles.mouse_filter = MOUSE_FILTER_IGNORE
+	title_art.add_child(title_sparkles)
+	title_sparkles.draw.connect(draw_title_sparkles)
 	art(design, preload("res://assets/ui/haedongrok-launch/update-lane-empty.png"), LANE)
 	fill.position = LANE.position
 	fill.size = Vector2(0, LANE.size.y)
@@ -155,7 +163,7 @@ func fit() -> void:
 	if ratio <= 0.0: return
 	var centered := bounds.get_center() - DESIGN_SIZE * ratio * 0.5
 	design.position = Vector2(centered.x, bounds.end.y - DESIGN_SIZE.y * ratio)
-	title_art.position.y = (centered.y - design.position.y) / ratio
+	title_art.position = (bounds.get_center() - design.position) / ratio - title_art.size * .5
 	var touch_bounds := ViewportLayout.startup_controls_rect(size)
 	var design_end := (touch_bounds.end - design.position) / ratio
 	sound_control.position = Vector2(design_end.x - 88.0, (touch_bounds.position.y - design.position.y) / ratio + 16.0)
@@ -255,6 +263,8 @@ func reset_animation() -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
 	elapsed += delta
+	title_material.set_shader_parameter("shine_time", elapsed)
+	title_sparkles.queue_redraw()
 	if restart_action:
 		restart_prompt.modulate.a = .55 + .45 * (.5 + .5 * cos(elapsed * TAU / 1.8))
 	var moving := not complete and last_advance >= 0.0 and elapsed - last_advance < 0.18
@@ -267,6 +277,20 @@ func _process(delta: float) -> void:
 	if ambience.visible:
 		ambience_material.set_shader_parameter("animation_time", elapsed)
 		ambience.queue_redraw()
+
+
+func draw_title_sparkles() -> void:
+	const SPOTS := [Vector2(92, 43), Vector2(205, 55), Vector2(329, 47)]
+	for index in SPOTS.size():
+		var phase := (fposmod(elapsed, 7.5) - .8 - index * .65) / .85
+		if phase < 0.0 or phase > 1.0:
+			continue
+		var alpha := pow(sin(phase * PI), 3.0)
+		var at: Vector2 = SPOTS[index] * 1.4
+		var radius := 3.0 + alpha * 2.5
+		title_sparkles.draw_circle(at, radius * 1.6, Color(1.0, .85, .45, alpha * .12))
+		title_sparkles.draw_line(at - Vector2(radius, 0), at + Vector2(radius, 0), Color(1.0, .94, .70, alpha * .85), 1.0, true)
+		title_sparkles.draw_line(at - Vector2(0, radius), at + Vector2(0, radius), Color(1.0, .98, .83, alpha), 1.0, true)
 
 
 func draw_ambience() -> void:
