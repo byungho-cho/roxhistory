@@ -295,6 +295,15 @@ var speed := BATTLE_SPEED:
 	set(_value):
 		speed=BATTLE_SPEED
 var auto_button: DemoButton
+const HuntPowerUI := preload("res://scripts/hunt_power_lock.gd")
+const PowerEntryArt := preload("res://assets/ui/hunt-lock/lock-entry.png")
+var power_lock_button: DemoButton
+var power_result: Control
+var _power_saved_colors := {}
+var _power_render_always := {}
+var _power_viewports: Array[SubViewport] = []
+var _power_render_wait := 0.0
+var _power_previewing := false
 var exit_popup: Control
 var pause_button: DemoButton
 var battle_countdown: Label
@@ -625,6 +634,13 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 	combat_controls.position = Vector2(0,end.y-DESIGN.y)
 	if combat_layout:
 		header_right.position = end-DESIGN
+	if is_instance_valid(power_lock_button):
+		var corner := ViewportLayout.startup_controls_rect(size).end
+		var art := power_lock_button.get_child(0) as TextureRect
+		art.position = Vector2(5, 5) * fit
+		art.size = Vector2(48, 48) * fit
+		power_lock_button.size = Vector2(58, 58) * fit
+		power_lock_button.position = corner - Vector2(82, 79) * fit
 	_fit_pause_chrome(safe_area,fit)
 
 
@@ -1243,7 +1259,101 @@ func build_duel_header() -> void:
 		caption(brush,"Lv %d"%(HeroGrowth.read(app.model.state, ChapterOneCatalog.ALLY_HAN).level if badge[0]==ally_hud else ChapterOneCatalog.prey_level(chapter_story_number)),Rect2(0,0,56,16),11)
 	auto_button = toggle_control(header_right,Rect2(857,3,48,48),"AUTO","auto",toggle_auto)
 	_build_pause_chrome()
+	power_lock_button = HuntPowerUI.LockButton.new()
+	power_lock_button.name = "HuntPowerLockEntry"
+	power_lock_button.accessibility_name = "절전 화면 잠금"
+	power_lock_button.z_index = 2100
+	power_lock_button.hide()
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		power_lock_button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	power_lock_button.pressed.connect(app.open_hunt_power_settings)
+	add_child(power_lock_button)
+	app.picture(power_lock_button, PowerEntryArt, Rect2(5, 5, 48, 48))
 	update_toggles()
+
+func can_open_hunt_power_settings() -> bool:
+	return battle_toggles_unlocked and running and not chapter_record_entry and not result_shown and not exit_popup and not app.modal and app.application_active and rules.outcome.is_empty() and not _story_bottom_controls_locked()
+
+
+func clear_hunt_power_input() -> void:
+	pan_pointer = -2
+	touch_points.clear()
+	clear_formation_drag()
+	power_lock_button.clear()
+	for button in [pause_button, exit_button, auto_button]:
+		button.clear()
+	for card in party_cards:
+		card.hud.cancel_touch()
+	if is_instance_valid(chapter_story_battle):
+		for hud in chapter_story_battle.huds:
+			hud.cancel_touch()
+	get_viewport().gui_release_focus()
+
+
+func enable_hunt_power_auto() -> void:
+	if battle_toggles_unlocked and not _story_bottom_controls_locked():
+		rules.set_auto(true)
+		update_toggles()
+
+
+func hunt_power_requires_guide_input() -> bool:
+	# The first Saebom introduction needs a real tap. The Uram cut-in is timed.
+	return is_instance_valid(chapter_story_battle) and chapter_story_battle.story_join_slot != 1 and is_instance_valid(story_cutin) and story_cutin.visible
+
+
+func _update_hunt_power_presentation(delta: float) -> void:
+	var locked: bool = app.hunt_auto.locked
+	power_lock_button.visible = not locked and can_open_hunt_power_settings()
+	if not locked:
+		if _power_saved_colors.is_empty():
+			return
+		for item in _power_saved_colors:
+			if is_instance_valid(item):
+				item.modulate = _power_saved_colors[item]
+		for viewport in _power_render_always:
+			if is_instance_valid(viewport) and not result_shown:
+				viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		_power_saved_colors.clear()
+		_power_render_always.clear()
+		_power_viewports.clear()
+		return
+
+	var layers: Array = [header_left, header_right, power_header, battle_header, battle_countdown, pause_button, combat_controls, preparation, battle_vfx_under, battle_vfx_front, damage_numbers, power_result]
+	for bar in hunter_field_bars:
+		layers.append(bar.get_parent())
+	if is_instance_valid(prey_hp):
+		layers.append(prey_hp.get_parent())
+	if is_instance_valid(chapter_story_battle):
+		layers.append(chapter_story_battle.hud_parent)
+		layers.append(chapter_story_battle.bars_paint)
+	for item in layers:
+		if not is_instance_valid(item):
+			continue
+		if not _power_saved_colors.has(item):
+			_power_saved_colors[item] = item.modulate
+		item.modulate.a = 0.0
+
+	# Pose sampling and the simulation still run normally. Only the actor
+	# subviewports are throttled, since the lock does not need 60 rendered frames.
+	if _power_viewports.is_empty() or (_power_previewing and running):
+		_power_viewports.assign(find_children("*", "SubViewport", true, false))
+		_power_previewing = not running
+	_power_render_wait -= delta
+	var render_frame: bool = _power_render_wait <= 0.0 and app.application_active and not result_shown
+	if render_frame:
+		_power_render_wait = 1.0 / 12.0
+	for viewport: SubViewport in _power_viewports:
+		if not is_instance_valid(viewport):
+			continue
+		var mode := viewport.render_target_update_mode
+		if mode == SubViewport.UPDATE_ALWAYS:
+			_power_render_always[viewport] = true
+		if render_frame:
+			if mode != SubViewport.UPDATE_DISABLED or _power_render_always.has(viewport):
+				viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		else:
+			viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
 
 func _toggle_prep_camera_guide() -> void:
 	if is_instance_valid(prep_camera_guide) and arrival_finished and not running and not app.modal:
@@ -1654,7 +1764,7 @@ func handle_vs_skip(event: InputEvent) -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	if chapter_record_entry:return
+	if chapter_record_entry or app.hunt_power_input_covered():return
 	if not result_shown and rules.outcome == "win":
 		get_viewport().set_input_as_handled()
 		return
@@ -2005,17 +2115,21 @@ func _choose_hunt_cell(hero:int,reserved:Array[int]) -> void:
 	reserved.append(assigned_cells[hero])
 
 
-func _persist_hunt_formation() -> bool:
-	if not formation_changed:
+func _persist_hunt_formation(automatic := false) -> bool:
+	if not formation_changed and not automatic:
 		return true
 	var next:Dictionary = app.model.state.duplicate(true)
-	var raw:Variant = next.get(FORMATION_SAVE_KEY,{})
-	var saved:Dictionary = raw if raw is Dictionary else {}
-	for i in prep_ally_indices:
-		saved[FORMATION_HERO_IDS[i]]=assigned_cells[i]
-	next[FORMATION_SAVE_KEY]=saved
-	if not app.model.commit(next):
+	if automatic and not app.stage_hunt_auto_debit(next, self):
 		return false
+	if formation_changed:
+		var raw: Variant = next.get(FORMATION_SAVE_KEY, {})
+		var saved: Dictionary = raw if raw is Dictionary else {}
+		for i in prep_ally_indices:
+			saved[FORMATION_HERO_IDS[i]] = assigned_cells[i]
+		next[FORMATION_SAVE_KEY] = saved
+	var committed: bool = app.model.commit(next)
+	if automatic: app.finish_hunt_auto_debit(committed)
+	if not committed: return false
 	formation_changed=false
 	return true
 
@@ -2059,16 +2173,16 @@ static func projected_body_height(view: Node2D, rig_override: Skeleton3D = null)
 	var stride := absf(cam.unproject_position(Vector3.UP).y-cam.unproject_position(Vector3.ZERO).y)
 	return (high-low)*stride*view.display.scale.y*view.scale.y
 
-func start_combat() -> void:
-	if start_pending:return
+func start_combat(automatic := false) -> void:
+	if start_pending or (not automatic and app.hunt_auto.locked): return
 	if settle_age<.18:
 		start_pending=true
 		await get_tree().create_timer(.18-settle_age).timeout
 		start_pending=false
-		start_combat()
+		start_combat(automatic)
 		return
 	if not arrival_finished or chapter_record_entry or combat_layout or running or transition_elapsed>=0 or not app.application_active or app.modal:return
-	if not _persist_hunt_formation():return
+	if not _persist_hunt_formation(automatic):return
 	clear_formation_drag()
 	pan_pointer = -2
 	touch_points.clear()
@@ -2250,10 +2364,11 @@ func finish_battle_transition() -> void:
 	exit_button.position = Vector2(3,4)
 	exit_button.size = Vector2(48,48)
 	power_header.show()
-	auto_button.position = Vector2(890,420)
+	auto_button.position = Vector2(890,406)
 	auto_button.size = Vector2(50,50)
 	var auto_icon := auto_button.get_meta("toggle_icon") as TextureRect
 	auto_icon.size = auto_button.size
+	if app.hunt_auto.locked: enable_hunt_power_auto()
 	update_toggles()
 	fit_layout()
 	if solo:
@@ -2523,6 +2638,7 @@ func _update_native_hunt_art(elapsed:float,previous_pose_clock:float) -> void:
 
 
 func _draw_normal_hunt_art(front:bool) -> void:
+	if app.hunt_auto.locked: return
 	if not combat_layout:
 		if not front:
 			for i in prep_ally_indices:
@@ -3623,6 +3739,7 @@ func _process(delta: float) -> void:
 		for i in steps:
 			_tick_hunt_frame(delta/float(steps))
 	else:_tick_hunt_frame(delta)
+	_update_hunt_power_presentation(delta)
 
 
 func _story_bottom_controls_locked() -> bool:
@@ -3646,7 +3763,7 @@ func _tick_hunt_frame(delta: float) -> void:
 		# A finger held through the cinematic must start a new gesture afterward.
 		pan_pointer = -2
 		touch_points.clear()
-	if not app.application_active or exit_popup or app.modal:
+	if not app.application_active or exit_popup or app.modal or (is_instance_valid(app.hunt_power_ui) and app.hunt_power_ui.configuring):
 		story_cutin_pointer=-2
 		clear_formation_drag()
 		return
@@ -4943,6 +5060,7 @@ func show_result() -> void:
 		result.stars=earned_stars
 		result.reward=reward
 	result.progression_advanced=app.chapter_one_story_completions()!=previous_story if chapter_story_preview else int(app.model.state.get("hunt_cleared",0))>previous_progress
+	power_result = result
 	add_child(result)
 	result.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 

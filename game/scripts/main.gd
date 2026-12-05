@@ -43,6 +43,10 @@ const HUNT_STAGE5_ADULT_CANDIDATE := true
 const HUNT_PREY_PROFILE := preload("res://scripts/hunt_production_prey_profile.gd")
 var hunt_prey_id := "forest"
 const HUNT_SCREEN := preload("res://scripts/deer_hunt_screen.gd")
+const HUNT_AUTOMATION := preload("res://scripts/hunt_automation.gd")
+const HUNT_POWER_LOCK := preload("res://scripts/hunt_power_lock.gd")
+var hunt_auto := HUNT_AUTOMATION.new()
+var hunt_power_ui: HUNT_POWER_LOCK
 const INTRO_VIDEO_PATH := "res://assets/video/d0070/intro-visual.ogv"
 const IntroStems := preload("res://scripts/intro_audio_timeline.gd")
 const INTRO_BGM_PATHS := ["res://assets/audio/d0070/intro-bgm-01.wav","res://assets/audio/d0070/intro-bgm-02.wav"]
@@ -343,6 +347,7 @@ func refresh_viewport_metrics() -> void:
 		maxf(18.0, maxf(bounds.position.y, h - bounds.end.y)))
 
 func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapter_record_reward:=false) -> void:
+	if next != "hunt" and hunt_power_input_covered(): unlock_hunt_power_lock()
 	if screen in ["hunt","hunt_select"] and next not in ["hunt","hunt_select"] and not (next == "intro" and hunt_intro_pending):
 		hunt_preloader.set_paths(PackedStringArray())
 	if is_instance_valid(world) and is_instance_valid(world.player):
@@ -1759,6 +1764,7 @@ func _process(delta: float) -> void:
 		update_windows_idle(Time.get_ticks_msec())
 	if is_instance_valid(parry_lab): return
 	performance_diagnostics.tick(self,delta)
+	_tick_hunt_power_auto()
 	hunt_preloader.pump()
 	if screen=="intro":
 		if hunt_record != null:
@@ -2834,11 +2840,152 @@ func _hunt_lead_species(stage_id: int) -> String:
 		return HUNT_CHAPTER_ONE.encounter(story).prey[0]
 	return HUNT_PREY_PROFILE.encounter_species(stage_id, int(model.state.get("hunt_cleared", 0)), HUNT_STAGE5_ADULT_CANDIDATE)
 
-func _prepare_hunt_stage(selected_stage: int) -> void:
+func _ensure_hunt_power_ui() -> void:
+	if is_instance_valid(hunt_power_ui):
+		return
+	var power_layer := CanvasLayer.new()
+	power_layer.layer = canvas.layer + 1
+	add_child(power_layer)
+	hunt_power_ui = HUNT_POWER_LOCK.new()
+	hunt_power_ui.app = self
+	hunt_power_ui.theme = ui.theme
+	power_layer.add_child(hunt_power_ui)
+	hunt_power_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func hunt_power_input_covered() -> bool:
+	return hunt_auto.locked or (is_instance_valid(hunt_power_ui) and hunt_power_ui.configuring)
+
+
+func open_hunt_power_settings() -> void:
+	if not is_instance_valid(hunt) or not hunt.can_open_hunt_power_settings() or hunt_power_input_covered():
+		return
+	_ensure_hunt_power_ui()
+	hunt.clear_hunt_power_input()
+	hunt_power_ui.open_settings(_hunt_auto_stage_key(hunt_stage))
+
+
+func begin_hunt_power_lock(mode: int, count: int) -> void:
+	if not is_instance_valid(hunt) or not hunt.can_open_hunt_power_settings() or not is_instance_valid(hunt_power_ui) or not hunt_power_ui.configuring:
+		return
+	if int(model.state.get("grain", 0)) < count * HUNT_AUTOMATION.ENTRY_GRAIN:
+		return
+	hunt.clear_hunt_power_input()
+	hunt_auto.begin(mode, count)
+	hunt.enable_hunt_power_auto()
+	hunt_power_ui.show_lock()
+	_present_hunt_power_status()
+
+
+func unlock_hunt_power_lock() -> void:
+	if hunt_preparing and hunt_auto.pending_stage >= 0:
+		hunt_preparation_cancelled = true
+	hunt_auto.stop()
+	hunt_auto.locked = false
+	if is_instance_valid(hunt_power_ui):
+		hunt_power_ui.hide_lock()
+	if is_instance_valid(hunt):
+		hunt.clear_hunt_power_input()
+
+
+func _present_hunt_power_status() -> void:
+	var story := chapter_one_story_number(hunt_stage)
+	var status := "절전 자동사냥 중" if hunt_auto.status.is_empty() else hunt_auto.status
+	var phase := "사냥 중" if is_instance_valid(hunt) and hunt.running else "사냥 준비 중"
+	if not hunt_auto.status.is_empty():
+		phase = "자동사냥 종료"
+	elif is_instance_valid(hunt) and hunt.result_shown:
+		phase = "사냥 결과"
+	if hunt_preparing and hunt_auto.pending_stage >= 0:
+		story = chapter_one_story_number(hunt_auto.pending_stage)
+		phase = "사냥 준비 중"
+	hunt_power_ui.present_status(status, "1-%d %s" % [story, phase])
+
+
+func _hunt_auto_stage_key(stage_id: int) -> String:
+	var story := chapter_one_story_number(stage_id)
+	return HUNT_CHAPTER_ONE.STAGE_KEYS[story - 1] if story > 0 else ""
+
+
+func _hunt_auto_is_uncleared_boss(target: int) -> bool:
+	if hunt_auto.mode != HUNT_AUTOMATION.Mode.ADVANCE:
+		return false
+	var encounter := HUNT_CHAPTER_ONE.encounter(chapter_one_story_number(target))
+	return encounter.get("rank", "") in ["midboss", "finalboss"] and not bool(chapter_one_story_completions().get(_hunt_auto_stage_key(target), false))
+
+
+func _hunt_auto_entry_issue(target: int) -> String:
+	if not hunt_stage_is_unlocked(target):
+		return "자동 입장 가능한 사냥터가 없습니다."
+	if _hunt_auto_is_uncleared_boss(target):
+		return "첫 보스전은 직접 시작해 주세요."
+	return HUNT_AUTOMATION.admission_issue(model.state, _hunt_auto_stage_key(target))
+
+
+func stage_hunt_auto_debit(next: Dictionary, battle: Control) -> bool:
+	if not hunt_auto.locked or hunt_auto.remaining <= 0 or screen != "hunt" or battle != hunt or hunt_auto.pending_stage != hunt_stage:
+		return false
+	var issue := _hunt_auto_entry_issue(hunt_stage)
+	if not issue.is_empty():
+		hunt_auto.stop(issue)
+		return false
+	HUNT_AUTOMATION.debit_entry(next, _hunt_auto_stage_key(hunt_stage))
+	return true
+
+
+func finish_hunt_auto_debit(saved: bool) -> void:
+	if saved:
+		hunt_auto.pending_stage = -1
+		hunt_auto.remaining -= 1
+	else:
+		hunt_auto.stop("자동 입장을 저장하지 못했습니다.")
+
+
+func _tick_hunt_power_auto() -> void:
+	if not hunt_auto.locked or not application_active or screen != "hunt" or not is_instance_valid(hunt):
+		return
+	_present_hunt_power_status()
+	if hunt.running and hunt.hunt_power_requires_guide_input():
+		unlock_hunt_power_lock()
+		return
+	if not hunt_auto.status.is_empty() or hunt_preparing:
+		return
+	var battle_id := hunt.get_instance_id()
+	if hunt_auto.pending_stage >= 0:
+		if battle_id != hunt_auto.handled_battle and hunt.arrival_finished and hunt.settle_age >= .18:
+			hunt.start_combat(true)
+		return
+	if not hunt.result_shown or battle_id == hunt_auto.handled_battle:
+		return
+	hunt_auto.handled_battle = battle_id
+	var won: bool = hunt.rules.outcome == "win"
+	if won and recorded_hunt_win_id != battle_id:
+		hunt_auto.stop("사냥 결과를 저장하지 못했습니다.")
+		return
+	if not won and (hunt_auto.mode == HUNT_AUTOMATION.Mode.ADVANCE or not HUNT_AUTOMATION.REPEAT_AFTER_LOSS):
+		hunt_auto.stop("사냥에 실패해 자동사냥을 종료했습니다.")
+		return
+	var target := next_hunt_stage_id() if hunt_auto.mode == HUNT_AUTOMATION.Mode.ADVANCE else hunt_stage
+	if target < 0:
+		hunt_auto.stop("마지막 사냥터에 도착했습니다.")
+		return
+	if hunt_auto.remaining <= 0 and not _hunt_auto_is_uncleared_boss(target):
+		hunt_auto.stop("설정한 자동사냥을 완료했습니다.")
+		return
+	var issue := _hunt_auto_entry_issue(target)
+	if not issue.is_empty():
+		hunt_auto.stop(issue)
+		return
+	hunt_auto.pending_stage = target
+	_prepare_hunt_stage(target, true)
+
+
+func _prepare_hunt_stage(selected_stage: int, automatic := false) -> void:
 	var origin_view := stage
 	var origin_screen := screen
 	var origin_stage := hunt_stage
 	if hunt_preparing or modal or not hunt_stage_is_unlocked(selected_stage):
+		if automatic: hunt_auto.stop("자동 입장을 시작하지 못했습니다.")
 		return
 	hunt_preparing = true
 	hunt_preparation_cancelled = false
@@ -2876,8 +3023,11 @@ func _prepare_hunt_stage(selected_stage: int) -> void:
 		if application_active:wait_age += minf(.25,float(Time.get_ticks_msec()-frame_start)*.001)
 	close_hunt_loading()
 	hunt_preparing = false
-	if not _hunt_request_current(origin_view,origin_screen,origin_stage,selected_stage):return
+	if not _hunt_request_current(origin_view,origin_screen,origin_stage,selected_stage):
+		if automatic and hunt_auto.locked: hunt_auto.stop("자동 입장이 취소되었습니다.")
+		return
 	if not succeeded:
+		if automatic: hunt_auto.stop("사냥터를 불러오지 못했습니다.")
 		toast("사냥터를 불러오지 못했어요. 다시 시도해 주세요.",4.0)
 		return
 	hunt_stage = selected_stage
@@ -2944,6 +3094,12 @@ func close_hunt() -> void:
 	show_screen("hunt_select")
 
 func go_back() -> void:
+	if hunt_auto.locked:
+		hunt_power_ui.cancel_drag()
+		return
+	if is_instance_valid(hunt_power_ui) and hunt_power_ui.configuring:
+		hunt_power_ui.close_settings()
+		return
 	if is_instance_valid(parry_lab):
 		if parry_lab.has_method("close_results") and parry_lab.get("showing_result"): parry_lab.close_results()
 		else: exit_parry_lab()
@@ -3126,6 +3282,7 @@ func _notification(what: int) -> void:
 		if gestures: gestures.clear()
 		if is_instance_valid(chrome): chrome.clear_effects()
 		application_active = false
+		if is_instance_valid(hunt_power_ui): hunt_power_ui.cancel_drag()
 		if screen=="hunt" and is_instance_valid(hunt):
 			hunt.pause_for_background()
 		if screen == "title" and is_instance_valid(opening): opening.paused = true
