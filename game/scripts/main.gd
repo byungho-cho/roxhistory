@@ -993,11 +993,13 @@ func intro_screen() -> void:
 		intro_music_choice.offset_left=-130;intro_music_choice.offset_right=-22
 		intro_music_choice.alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	if hunt_intro_pending:
+		intro_sound.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		intro_sound.size = Vector2(56, 56)
 		hunt_record = CHAPTER_RECORD_PLAYBACK.new(intro_player, self)
 		var footer := CHAPTER_RECORD_PLAYBACK.FIRST_FOOTER_HEIGHT
 		hunt_record.add_skip_control(stage, self, request_hunt_intro_skip, Vector2(CHAPTER_RECORD_PLAYBACK.FIRST_SKIP_WIDTH, footer))
 		hunt_record.add_fast_forward(stage, self, Rect2(0, 0, CHAPTER_RECORD_PLAYBACK.FIRST_FAST_WIDTH, footer),
-			CHAPTER_RECORD_PLAYBACK.FIRST_EDGE_PADDING)
+			0.0, true)
 		hunt_record.add_first_view_overlay(stage)
 		hunt_record.complete_at = RECORD_HUNT_CUT_AT
 		hunt_record.completed.connect(_finish_chapter_record_hunt)
@@ -1052,7 +1054,7 @@ func fit_intro_video() -> void:
 	if source_size.x <= 0 or source_size.y <= 0:source_size = Vector2(16,9)
 	var available := stage.size
 	if hunt_intro_pending and hunt_record != null:
-		hunt_record.layout_first(available, source_size)
+		hunt_record.layout_first(available, source_size, intro_sound)
 		return
 	intro_player.size = source_size * minf(available.x/source_size.x,available.y/source_size.y)
 	intro_player.position = (available-intro_player.size)*0.5

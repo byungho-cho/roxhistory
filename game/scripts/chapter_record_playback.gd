@@ -18,7 +18,7 @@ const AUDIO_DRIFT_LIMIT := .13
 const FIRST_FOOTER_HEIGHT := 76.0
 const FIRST_SKIP_WIDTH := 176.0
 const FIRST_FAST_WIDTH := 152.0
-const FIRST_EDGE_PADDING := 8.0
+const FIRST_CONTROL_MARGIN := 46.0
 const FIRST_MAX_CROP_PER_EDGE := .06
 const FIRST_CONTROL_SHADE := """
 shader_type canvas_item;
@@ -175,9 +175,8 @@ func add_skip_control(parent: Control, app: Node, skip_action: Callable, button_
 	skip.custom_minimum_size = Vector2.ZERO
 	skip.size = button_size
 	skip.set_process(false)
-	skip.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	skip.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var style := StyleBoxEmpty.new()
-	style.content_margin_left = FIRST_EDGE_PADDING
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		skip.add_theme_stylebox_override(state, style)
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
@@ -185,7 +184,7 @@ func add_skip_control(parent: Control, app: Node, skip_action: Callable, button_
 	skip.add_theme_font_size_override("font_size", 23)
 
 
-func add_fast_forward(parent: Control, app: Node, right: Rect2, edge_inset := -1.0) -> void:
+func add_fast_forward(parent: Control, app: Node, right: Rect2, edge_inset := -1.0, align_bottom := false) -> void:
 	fast = HoldArea.new()
 	fast.name = "ChapterRecordFastForward"
 	fast.accessibility_name = "길게 눌러 2배속"
@@ -201,6 +200,8 @@ func add_fast_forward(parent: Control, app: Node, right: Rect2, edge_inset := -1
 	var icon_position := (right.size - icon_size) * .5
 	if edge_inset >= 0.0:
 		icon_position.x = right.size.x - icon_size.x - edge_inset
+	if align_bottom:
+		icon_position.y = right.size.y - icon_size.y
 	app.picture(fast.arrows, GUIDE_FORWARD, Rect2(icon_position, icon_size))
 	fast.arrows.modulate.a = .76
 	fast.released.connect(_release_fast)
@@ -229,25 +230,25 @@ func add_first_view_overlay(parent: Control) -> void:
 	skip.add_theme_color_override("font_outline_color", Color("21170c"))
 
 
-func layout_first(view_size: Vector2, source_size: Vector2) -> void:
+func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) -> void:
 	if view_size.x <= 0.0 or view_size.y <= 0.0:
 		return
 	video.size = fitted_picture_size(view_size, source_size)
 	video.position = (view_size - video.size) * .5
 	var picture := Rect2(video.position, video.size).intersection(Rect2(Vector2.ZERO, view_size))
-	var safe := picture.intersection(ViewportLayout.startup_controls_rect(view_size))
-	if not safe.has_area():
-		safe = picture
-	var footer := safe.end.y - FIRST_FOOTER_HEIGHT - FIRST_EDGE_PADDING
-	skip.position = Vector2(safe.position.x, footer)
-	fast.position = Vector2(safe.end.x - fast.size.x, footer)
-	hint.position = Vector2(safe.end.x - hint.size.x - FIRST_EDGE_PADDING, footer - hint.size.y * .65)
+	var screen_safe := ViewportLayout.startup_controls_rect(view_size)
+	var controls := screen_safe.grow(-FIRST_CONTROL_MARGIN)
+	speaker.position = controls.position
+	skip.position = Vector2(controls.end.x - skip.size.x, controls.position.y)
+	fast.position = controls.end - fast.size
+	hint.position = Vector2(controls.end.x - hint.size.x, fast.position.y - hint.size.y * .35)
+	var caption_bounds := picture.intersection(screen_safe)
+	if not caption_bounds.has_area():
+		caption_bounds = picture
 	var shade_height := minf(picture.size.y, FIRST_FOOTER_HEIGHT + 60.0)
 	first_control_shade.position = Vector2(picture.position.x, picture.end.y - shade_height)
 	first_control_shade.size = Vector2(picture.size.x, shade_height)
-	var caption_guard := skip.get_theme_font("font").get_string_size(skip.text, HORIZONTAL_ALIGNMENT_LEFT,
-		-1, skip.get_theme_font_size("font_size")).x + FIRST_EDGE_PADDING * 3.0
-	caption.layout_on_screen(safe, footer + FIRST_FOOTER_HEIGHT * .5, caption_guard)
+	caption.layout_on_screen(caption_bounds, caption_bounds.end.y - FIRST_CONTROL_MARGIN, 0.0)
 
 
 static func fitted_picture_size(bounds: Vector2, source: Vector2) -> Vector2:
