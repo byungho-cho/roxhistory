@@ -126,6 +126,7 @@ func _layout() -> void:
 	var fit := maxf(0.1, minf(safe.size.x / 960.0, safe.size.y / 540.0))
 	_surface.position = safe.get_center()
 	_surface.scale = Vector2.ONE * fit
+	if locked: cancel_drag()
 
 
 func _build_settings() -> void:
