@@ -46,6 +46,7 @@ var sound_control: Button
 var settings_control: Button
 var dust := Control.new()
 var ambience := Control.new()
+var ambience_material := ShaderMaterial.new()
 var elapsed := 0.0
 var run_time := 0.0
 var last_advance := -1.0
@@ -61,14 +62,16 @@ func _ready() -> void:
 	var backdrop := art(self, preload("res://assets/ui/haedongrok-launch/update-village-dusk.jpg"), Rect2())
 	backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	ambience_material.shader = preload("res://patch_test/download_ambience.gdshader")
+	backdrop.material = ambience_material
+	ambience.name = "DownloadMeteors"
+	ambience.mouse_filter = MOUSE_FILTER_IGNORE
+	ambience.hide()
+	add_child(ambience)
+	ambience.draw.connect(draw_ambience)
 	design.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(design)
 	design.size = DESIGN_SIZE
-	ambience.name = "DownloadFireflies"
-	ambience.mouse_filter = MOUSE_FILTER_IGNORE
-	ambience.hide()
-	design.add_child(ambience)
-	ambience.draw.connect(draw_ambience)
 	var title_frame := AtlasTexture.new()
 	title_frame.atlas = preload("res://assets/ui/haedongrok-launch/update-title-animation-24fps.png")
 	title_frame.region = Rect2(2800, 990, 400, 198)
@@ -260,23 +263,35 @@ func _process(delta: float) -> void:
 	place_at_feet(runner, pose, Vector2(955 if complete else lerpf(START_X, END_X, progress), 610))
 	dust.queue_redraw()
 	ambience.visible = download_bar.visible and not complete
+	ambience_material.set_shader_parameter("animating", ambience.visible)
 	if ambience.visible:
+		ambience_material.set_shader_parameter("animation_time", elapsed)
 		ambience.queue_redraw()
 
 
 func draw_ambience() -> void:
-	const ANCHORS := [Vector2(425, 370), Vector2(570, 335), Vector2(690, 410),
-		Vector2(795, 355), Vector2(890, 425), Vector2(510, 460)]
-	for index in ANCHORS.size():
-		var phase := fposmod(elapsed / 8.0 + index * .173, 1.0)
-		if phase >= .58:
+	# Match the background's covered aspect ratio on cover, Fold and tablet screens.
+	var ratio := maxf(size.x / DESIGN_SIZE.x, size.y / DESIGN_SIZE.y)
+	var offset := (size - DESIGN_SIZE * ratio) * .5
+	ambience.draw_set_transform(offset, 0.0, Vector2.ONE * ratio)
+	const STARTS := [Vector2(1100, 70), Vector2(390, 65)]
+	const FLIGHTS := [Vector2(-160, 105), Vector2(-120, 80)]
+	for index in STARTS.size():
+		var age := fposmod(elapsed, 18.0) - 2.0 - index * 1.35
+		if age < 0.0 or age > .95:
 			continue
-		var life := phase / .58
-		var alpha := pow(sin(life * PI), 2.0)
-		var at: Vector2 = ANCHORS[index] + Vector2(sin(life * PI + index) * 12.0, -life * 20.0)
-		ambience.draw_circle(at, 6.0, Color(1.0, .84, .48, alpha * .045))
-		ambience.draw_circle(at, 3.0, Color(1.0, .88, .58, alpha * .13))
-		ambience.draw_circle(at, 1.3, Color(1.0, .95, .73, alpha * .72))
+		var phase := age / .95
+		var alpha := sin(phase * PI)
+		var head: Vector2 = STARTS[index] + FLIGHTS[index] * phase
+		var direction: Vector2 = FLIGHTS[index].normalized()
+		for segment in range(10):
+			var tip := head - direction * segment * 6.0
+			var tail := tip - direction * 6.0
+			var strength := alpha * pow(1.0 - segment / 10.0, 2.0)
+			ambience.draw_line(tip, tail, Color(.65, .82, 1.0, strength * .10), 5.0, true)
+			ambience.draw_line(tip, tail, Color(.87, .93, 1.0, strength * .8), 1.2, true)
+		ambience.draw_circle(head, 1.6, Color(1.0, .97, .87, alpha * .9))
+	ambience.draw_set_transform(Vector2.ZERO)
 
 
 func draw_dust(layer: Control) -> void:
