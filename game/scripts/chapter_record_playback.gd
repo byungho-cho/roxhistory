@@ -324,8 +324,10 @@ func tick(delta: float, presentable := true) -> void:
 	var available := not suspended and not scrubbing and not ended and video.is_playing()
 	pause_target.disabled = not (presentable and available)
 	var playing := available and not user_paused
-	fast.enabled = presentable and playing
+	fast.enabled = presentable and available
 	if not playing:
+		if fast.enabled and fast.pointer != HoldArea.NONE:
+			pressed_time += delta
 		return
 	var seconds := maxf(0.0, video.stream_position)
 	# Leave the first viewing on the last bright pose, before the decoder advances to black.
@@ -444,10 +446,10 @@ func _end_brush() -> void:
 
 
 func _release_fast(tap: bool) -> void:
-	var was_fast := video.speed_scale == 2.0
+	var was_held := pressed_time >= HOLD_SECONDS or video.speed_scale == 2.0
 	pressed_time = 0.0
 	_set_speed(1.0)
-	if tap and not was_fast and fast.enabled and not suspended and not ended:
+	if tap and not was_held and fast.enabled and not suspended and not ended:
 		_tap_forward()
 
 
@@ -459,6 +461,11 @@ func _tap_forward() -> void:
 			video.stream_position = title_full_reveal
 			_stop_audio()
 			_sync_audio(title_full_reveal, true)
+			_sync_player()
+		return
+	if user_paused:
+		if caption.visible and caption.visible_characters < caption.text_length + caption.speaker_length:
+			_reveal_current_caption()
 		return
 	_update_caption(seconds)
 	var next := caption_index + 1
@@ -468,8 +475,7 @@ func _tap_forward() -> void:
 		_show_cue(cues[next])
 		next += 1
 	if caption_index >= 0 and revealed_caption != caption_index and seconds < _caption_reveal_end(cues[caption_index]):
-		revealed_caption = caption_index
-		caption.set_reveal(1.0, brush_progress)
+		_reveal_current_caption()
 		return
 	if next >= cues.size():
 		return
@@ -486,6 +492,11 @@ func _tap_forward() -> void:
 	music_reading_extra = 0.0
 	_stop_audio()
 	_sync_audio(target, true)
+
+
+func _reveal_current_caption() -> void:
+	revealed_caption = caption_index
+	caption.set_reveal(1.0, brush_progress)
 
 
 func _set_speed(rate: float) -> void:
@@ -505,7 +516,7 @@ func _set_speed(rate: float) -> void:
 func _sync_player() -> void:
 	var externally_paused := suspended or scrubbing or user_paused or ended
 	video.paused = externally_paused or brush_index >= 0
-	if externally_paused and is_instance_valid(fast):
+	if (suspended or scrubbing or ended) and is_instance_valid(fast):
 		fast.enabled = false
 	for i in stems.size():
 		stems[i].stream_paused = externally_paused or (i != MUSIC and brush_index >= 0)
