@@ -311,7 +311,10 @@ var pause_settings_button: DemoButton
 var speed_indicator: TextureRect
 var combat_safe := Rect2()
 const COMBAT_EDGE := 46.0
+const COMBAT_TIMER_SIZE := Vector2(120, 29)
+var combat_icon_coverage: Dictionary[Texture2D, Rect2] = {}
 var battle_countdown: Label
+var battle_vs_art: TextureRect
 var pause_actions: Control
 var pause_continue: DemoButton
 var pause_end: DemoButton
@@ -612,11 +615,20 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 	canvas.position = safe_start+(safe_size-DESIGN*fit)*.5
 	var start := (safe_start-canvas.position)/fit
 	var end := (safe_end-canvas.position)/fit
-	var margin := Vector2(10.0 if combat_layout else PREP_HUD_SIDE_MARGIN, 10.0)
-	header_left.position = start + (margin-Vector2(3,0) if combat_layout else Vector2.ZERO)
-	header_right.position = Vector2(end.x-DESIGN.x,start.y)
-	preparation_power.position = Vector2(480-1673.0*.5*PREP_02E_SCALE,start.y)
+	var chrome := _combat_chrome_rect()
+	combat_safe = Rect2((chrome.position - canvas.position) / fit, chrome.size / fit)
+	header_left.position = combat_safe.position if combat_layout else start
+	header_right.position = Vector2(combat_safe.end.x - DESIGN.x, combat_safe.position.y) if combat_layout else Vector2(end.x - DESIGN.x, start.y)
+	preparation_power.position = Vector2(480 - 1673.0 * .5 * PREP_02E_SCALE, start.y)
 	power_header.position = preparation_power.position
+	if combat_layout:
+		power_header.position = Vector2(combat_safe.get_center().x - 1673.0 * .5 * PREP_02E_SCALE, combat_safe.position.y - 4.0 * PREP_02E_SCALE)
+		exit_button.position = -_combat_art_bounds(combat_back_art).position
+		var speed_art := _combat_art_bounds(speed_indicator)
+		speed_indicator.position = Vector2(DESIGN.x - speed_art.size.x, 0) - (speed_art.position - speed_indicator.position)
+		var auto_icon: TextureRect = auto_button.get_meta("toggle_icon")
+		var auto_art := _combat_art_bounds(auto_icon)
+		auto_button.position = Vector2(DESIGN.x - speed_art.size.x - 16.0 - auto_art.end.x, -auto_art.position.y)
 	# The safe area belongs to interactive chrome, not scenery.
 	var full_start := -canvas.position/fit
 	var full_size := size/fit
@@ -629,7 +641,7 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 		branch_video.position = full_start + full_size * .5 - branch_video.pivot_offset
 	elif is_instance_valid(branch_video):
 		branch_video.fit_background(Rect2(full_start,full_size))
-	battle_header.position = Vector2(-45,start.y+margin.y-4)
+	battle_header.position = Vector2(-45, start.y + 6.0)
 	roster_home = Vector2(start.x,end.y-940.0*PREP_02E_SCALE)
 	footer_left_home = roster_home
 	footer_right_home = Vector2(end.x-DESIGN.x,roster_home.y)
@@ -637,17 +649,41 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 	footer_left.position = footer_left_home
 	footer_right.position = footer_right_home
 	combat_controls.position = Vector2(0,end.y-DESIGN.y)
-	combat_safe = Rect2(start, end - start)
 	if combat_layout:
 		_fit_party_skill_controls()
 	if is_instance_valid(power_lock_button):
-		var corner := ViewportLayout.startup_controls_rect(size).end
 		var art := power_lock_button.get_child(0) as TextureRect
 		art.position = Vector2(5, 5) * fit
 		art.size = Vector2(48, 48) * fit
 		power_lock_button.size = Vector2(58, 58) * fit
-		power_lock_button.position = corner - Vector2(82, 79) * fit
-	_fit_pause_chrome(safe_area,fit)
+		power_lock_button.position = chrome.end - _combat_art_bounds(art).end
+	_fit_pause_chrome(safe_area, chrome, fit)
+
+
+func _combat_chrome_rect() -> Rect2:
+	var safe := ViewportLayout.startup_controls_rect(size)
+	# The same on-screen gap at every window scale and available display shape.
+	var display_scale := (get_viewport().get_final_transform() * get_global_transform_with_canvas()).get_scale().abs()
+	var inset := Vector2.ONE * COMBAT_EDGE / display_scale
+	return safe.grow_individual(-inset.x, -inset.y, -inset.x, -inset.y)
+
+
+func _combat_art_bounds(icon: TextureRect) -> Rect2:
+	var texture := icon.texture
+	if not combat_icon_coverage.has(texture):
+		var image := texture.get_image()
+		var coverage := Rect2(Vector2.ZERO, Vector2.ONE)
+		if image != null and not image.is_empty():
+			if image.is_compressed():
+				image.decompress()
+			var image_size := Vector2(image.get_size())
+			var bounds := Rect2(image.get_used_rect())
+			coverage = Rect2(bounds.position / image_size, bounds.size / image_size)
+		combat_icon_coverage[texture] = coverage
+	var used: Rect2 = combat_icon_coverage[texture]
+	var art_size := texture.get_size()
+	art_size *= minf(icon.size.x / art_size.x, icon.size.y / art_size.y)
+	return Rect2(icon.position + (icon.size - art_size) * .5 + used.position * art_size, used.size * art_size)
 
 
 func _build_chapter_preparation_foes(parent: Node2D) -> void:
@@ -1001,6 +1037,9 @@ func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
 	var enemy := prep_image(parent,enemy_art,Rect2(963,4,120,104),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 	enemy.name = "HuntBattleEnemyPortrait" if in_battle else "HuntEnemyReadinessPortrait"
 	var vs := prep_image(parent,preload(PREP_02E_DIR+"vs-stone.png"),Rect2(784,15,136,145))
+	if in_battle:
+		battle_vs_art = vs
+		vs.position.x = (1673.0 * PREP_02E_SCALE - vs.size.x) * .5
 	vs.name = "HuntBattleStoneVS" if in_battle else "HuntPreparationStoneVS"
 	var ratings := _preparation_power_ratings()
 	var stones := [preload(PREP_02E_DIR+"power-ally.png"),preload(PREP_02E_DIR+"power-enemy.png")]
@@ -1472,7 +1511,7 @@ func open_preparation_sound() -> void:
 func _build_pause_chrome() -> void:
 	battle_settings_button = _make_battle_settings_button(self)
 	battle_settings_button.hide()
-	battle_countdown = caption(self,"",Rect2(0,0,120,29),23,Color("fff0ca"))
+	battle_countdown = caption(self, "", Rect2(Vector2.ZERO, COMBAT_TIMER_SIZE), 23, Color("fff0ca"))
 	battle_countdown.name = "HuntRemainingTime"
 	battle_countdown.accessibility_name = "남은 전투 시간"
 	battle_countdown.add_theme_constant_override("outline_size",5)
@@ -1513,22 +1552,24 @@ func _fit_party_skill_controls() -> void:
 	var top := combat_safe.get_center().y - (ROW_HEIGHT + (visible_cards.size() - 1) * ROW_PITCH) * .5
 	for i in visible_cards.size():
 		var hud = visible_cards[i]
-		hud.place_right_combat_hud(Vector2(combat_safe.end.x - COMBAT_EDGE, top + i * ROW_PITCH) - combat_controls.position)
+		hud.place_right_combat_hud(Vector2(combat_safe.end.x, top + i * ROW_PITCH) - combat_controls.position)
 
 
-func _fit_pause_chrome(safe_area: Rect2, fit: float) -> void:
+func _fit_pause_chrome(safe_area: Rect2, chrome: Rect2, fit: float) -> void:
 	if is_instance_valid(battle_settings_button):
-		var bottom_left := Vector2(safe_area.position.x, safe_area.end.y)
-		battle_settings_button.position = bottom_left + Vector2(COMBAT_EDGE, -COMBAT_EDGE - 48.0) * fit
+		var bottom_left := Vector2(chrome.position.x, chrome.end.y)
+		var art := _combat_art_bounds(battle_settings_button.get_child(0))
+		battle_settings_button.position = bottom_left - Vector2(art.position.x, art.end.y) * fit
 		battle_settings_button.scale = Vector2.ONE * fit
-		battle_countdown.position = Vector2(safe_area.get_center().x - 60.0 * fit, safe_area.position.y)
+		battle_countdown.size = COMBAT_TIMER_SIZE.max(battle_countdown.get_combined_minimum_size())
+		battle_countdown.position = Vector2(chrome.get_center().x - battle_countdown.size.x * .5 * fit, chrome.position.y)
 		battle_countdown.scale = Vector2.ONE * fit
+		battle_vs_art.position.y = battle_countdown.size.y + 6.0 * PREP_02E_SCALE
 	if is_instance_valid(pause_actions):
 		pause_actions.scale = Vector2.ONE * fit
 		pause_actions.position = safe_area.get_center()
-		var back_rect := exit_button.get_global_rect()
-		pause_back.position = back_rect.position
-		pause_back.scale = back_rect.size / 48.0
+		pause_back.position = chrome.position - _combat_art_bounds(pause_back.get_child(0)).position * fit
+		pause_back.scale = Vector2.ONE * fit
 		pause_settings_button.position = battle_settings_button.position
 		pause_settings_button.scale = battle_settings_button.scale
 	if is_instance_valid(exit_shade):
@@ -1642,7 +1683,7 @@ func _open_battle_pause(with_cue:bool) -> void:
 	clear_button_art(pause_back)
 	app.picture(pause_back,preload(PREP_ART+"back-arrow-alpha.svg"),Rect2(0,0,48,48))
 	pause_settings_button = _make_battle_settings_button(exit_popup)
-	_fit_pause_chrome(ViewportLayout.content_rect(size),canvas.scale.x)
+	_fit_pause_chrome(ViewportLayout.content_rect(size), _combat_chrome_rect(), canvas.scale.x)
 	var exit_label := pause_end.get_child(1) as Label
 	exit_label.add_theme_font_size_override("font_size",19)
 	pause_end.accessibility_name=exit_label.text
@@ -2410,7 +2451,6 @@ func finish_battle_transition() -> void:
 	location_brush.hide()
 	prep_back_art.hide()
 	combat_back_art.show()
-	exit_button.position = Vector2(3,4)
 	exit_button.size = Vector2(48,48)
 	power_header.show()
 	if app.hunt_auto.locked: enable_hunt_power_auto()
