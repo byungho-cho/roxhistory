@@ -203,6 +203,13 @@ func split_damage(amount: int, anchor: Vector2) -> void:
 	number_origin = anchor
 	queue_redraw()
 
+func show_cut_damage(index: int, loss: int, anchor: Vector2) -> void:
+	cut_damage.resize(CUTS.size())
+	cut_damage[index] = loss
+	number_origin = anchor
+	queue_redraw()
+
+
 func draw_cut_damage() -> void:
 	var font := ThemeDB.fallback_font
 	for i in cut_damage.size():

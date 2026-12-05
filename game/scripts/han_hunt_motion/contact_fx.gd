@@ -13,6 +13,11 @@ func sweep(a:Vector2,b:Vector2,t:float)->void:
 func mark(at:Vector2,ally:bool)->void:
 	marks.append([at,ally,0.])
 	queue_redraw()
+func clear() -> void:
+	fraction = -1.0
+	marks.clear()
+	queue_redraw()
+
 func _process(delta:float)->void:
 	trail_age+=delta
 	for m in marks:m[2]+=delta

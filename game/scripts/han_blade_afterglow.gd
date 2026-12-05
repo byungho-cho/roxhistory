@@ -123,6 +123,8 @@ func sample(now: float, action_id: int, phase: float, blade: PackedVector3Array,
 
 func _rebuild() -> void:
 	dirty = false
+	if not is_inside_tree():
+		return
 	ribbon.clear_surfaces()
 	visible = times.size() > 1
 	if not visible:

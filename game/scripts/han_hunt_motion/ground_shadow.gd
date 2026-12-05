@@ -1,5 +1,7 @@
 extends Polygon2D
 
+const HanHuntCastMotion := preload("res://scripts/han_hunt_motion/cast_motion.gd")
+
 const MAP_SIZE := 192
 var owner_screen
 var subject: Node2D
@@ -53,6 +55,6 @@ func _process(_delta: float) -> void:
 		var floor_at: Vector2 = owner_screen._project_first_hunt_han(hit) if is_han else owner_screen._project_first_hunt_actor(subject,hit)
 		if not is_han:
 			floor_at = subject.position + (floor_at - subject.position) * owner_screen.ally_display_correction(subject.display)
-		if is_han and owner_screen._han_hunt_skill_pose_active(): floor_at.y += owner_screen._han_hunt_dash_lift(owner_screen._han_hunt_dash_age())
+		if is_han and owner_screen._han_hunt_skill_pose_active(): floor_at.y += HanHuntCastMotion.dash_lift(owner_screen._han_hunt_dash_age())
 		points.append(floor_at)
 	polygon = points

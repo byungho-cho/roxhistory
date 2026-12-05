@@ -1,5 +1,10 @@
 extends Node2D
 
+const Han := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
+
+const AUTHORED_SPAN := 1.56
+const CONTACT := .51
+const SOUND := .29
 const TRACE_BEGIN := .245
 const TRACE_END := .50
 const TRACE_FINISH := .99
@@ -11,7 +16,6 @@ var ribbons: Array[Line2D] = []
 
 
 func _ready() -> void:
-	z_index = 5
 	var taper := Curve.new()
 	taper.add_point(Vector2(0., .12))
 	taper.add_point(Vector2(.42, .70))
@@ -30,6 +34,20 @@ func _ready() -> void:
 		ribbon.gradient = fade
 		add_child(ribbon)
 		ribbons.append(ribbon)
+
+
+static func span(attack_period: float) -> float:
+	return minf(AUTHORED_SPAN, attack_period - .11)
+
+
+static func phase(age: float, duration: float) -> float:
+	return age * AUTHORED_SPAN / maxf(.001, duration)
+
+
+func sample_weapon(age: float, model: Han, project: Callable) -> void:
+	var weapon_tip := model.approved_weapon.to_global(Han.APPROVED_BLADE_TIP)
+	var spine := model.bone_world(model.rig.find_bone("Spine")).origin
+	sample(age, project.call(weapon_tip), project.call(spine))
 
 
 func sample(age: float, tip: Vector2, torso: Vector2) -> void:
