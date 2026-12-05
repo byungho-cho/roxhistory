@@ -53,6 +53,34 @@ static func carry(m) -> void:
 	var spin := Basis(axis.cross(z),axis,z)
 	strap.global_transform=Transform3D(spin.scaled_local(Vector3(.95,1.,.77)),at*HANDLE.lerp(m.APPROVED_BLADE_TIP,.21))
 
+static func ordinary_idle(m,clock:float)->void:
+	var clip:Animation=m.ap.get_animation(&"idle_02_11")
+	m.sample_han_clip(&"idle_02_11",fposmod(clock,clip.length))
+	var left:Vector3=m.bone_world(m.rig.find_bone("LeftUpLeg")).origin
+	var right:Vector3=m.bone_world(m.rig.find_bone("RightUpLeg")).origin
+	var side:=right.direction_to(left).slide(Vector3.UP).normalized()
+	var toe:Vector3=m.bone_world(m.rig.find_bone("LeftToeBase")).origin
+	var foot:Vector3=m.bone_world(m.rig.find_bone("LeftFoot")).origin
+	var forward:=foot.direction_to(toe).slide(Vector3.UP).normalized()
+	for arm_side in ["Right","Left"]:
+		var arm:int=m.rig.find_bone(arm_side+"Arm")
+		var elbow:int=m.rig.find_bone(arm_side+"ForeArm")
+		var hand:int=m.rig.find_bone(arm_side+"Hand")
+		var shoulder:Vector3=m.bone_world(arm).origin
+		var joint:Vector3=m.bone_world(elbow).origin
+		var wrist:Vector3=m.bone_world(hand).origin
+		var outward:=side*(1. if arm_side=="Left" else -1.)
+		var breath:=sin(clock*2.0+(.35 if arm_side=="Left" else 0.))
+		var upper_axis:=(Vector3.DOWN+outward*.22-forward*.09).normalized()
+		var lower_axis:=(Vector3.DOWN+forward*(.28+.025*breath)-outward*.04).normalized()
+		m.aim_bone(arm,elbow,shoulder+upper_axis*shoulder.distance_to(joint))
+		var new_joint:Vector3=m.bone_world(elbow).origin
+		m.aim_bone(elbow,hand,new_joint+lower_axis*joint.distance_to(wrist))
+		m.rig.set_bone_pose_rotation(hand,m.rig.get_bone_rest(hand).basis.get_rotation_quaternion())
+	m.rig.force_update_all_bone_transforms()
+	carry(m)
+
+
 const Slash := preload("res://scripts/han_hunt_motion/shoulder_slash.gd")
 
 var left_arm:int
