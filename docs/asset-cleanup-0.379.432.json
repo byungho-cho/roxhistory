@@ -1,0 +1,2313 @@
+{
+  "baseline_commit": "dccbe77788dec236af779a4cb13bb28aa6698e7d",
+  "method": "Static names, formatted/dynamic resource paths, imported binary dependencies, gameplay/UI resource probes. Binary animation resources retained.",
+  "bytes": 106465252.0,
+  "version": "0.379.432",
+  "files": [
+    {
+      "bytes": 432044,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\audio\\han-res070\\02-Han-Skill-Guardian.wav",
+      "sha256": "e96d6b395aa718df6de510aa0f6e07dd16d6234a27a46ec1b5acec587050972a",
+      "path": "game/assets/audio/han-res070/02-Han-Skill-Guardian.wav"
+    },
+    {
+      "bytes": 545,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\audio\\han-res070\\02-Han-Skill-Guardian.wav.import",
+      "sha256": "9587aed7d801efa8931d3b097a8da18b605f3dcd2b3724b6b41dbd56ec1ff066",
+      "path": "game/assets/audio/han-res070/02-Han-Skill-Guardian.wav.import"
+    },
+    {
+      "bytes": 25747,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\audio\\lab-uram-res009\\hurt-a.mp3",
+      "sha256": "5f318aa7b29affbd0806400efe74fb0bcd2780b5f478fe7272502b0e9936c2d1",
+      "path": "game/assets/audio/lab-uram-res009/hurt-a.mp3"
+    },
+    {
+      "bytes": 376,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\audio\\lab-uram-res009\\hurt-a.mp3.import",
+      "sha256": "356c4b9b1d24ff515ffd15a2ffab7f522511ac0ffe59a94eb3812d0412e8aac7",
+      "path": "game/assets/audio/lab-uram-res009/hurt-a.mp3.import"
+    },
+    {
+      "bytes": 25747,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\audio\\lab-uram-res009\\strike-c.mp3",
+      "sha256": "c813df4da567fcf2108cc0720f23aa245f3e57d97b8203a53c4b2fd65f00a720",
+      "path": "game/assets/audio/lab-uram-res009/strike-c.mp3"
+    },
+    {
+      "bytes": 382,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\audio\\lab-uram-res009\\strike-c.mp3.import",
+      "sha256": "8670cdab8a1f78434b80304648410bd15bdf556f643ae82de3632a769be9d5b3",
+      "path": "game/assets/audio/lab-uram-res009/strike-c.mp3.import"
+    },
+    {
+      "bytes": 11944428,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\bau-lab\\bau-back-carry.glb",
+      "sha256": "de3b42f4062a0e2ecadb1477b5adb7a804dc0cb1fb2dff4ece51e5863518c1ce",
+      "path": "game/assets/characters/bau-lab/bau-back-carry.glb"
+    },
+    {
+      "bytes": 1073,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\bau-lab\\bau-back-carry.glb.import",
+      "sha256": "dfa9cdbac6dd047dc6c9a499fe5ee18d708d05d89d77df28c1329c01c9cc8359",
+      "path": "game/assets/characters/bau-lab/bau-back-carry.glb.import"
+    },
+    {
+      "bytes": 61607,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\campaign\\uram-ember-shield_Edge_core_and_exterior_halo.png",
+      "sha256": "9944064b9ac501d462e6dc1a846058c4577adff64d3b3ceba0db6d548606cfa9",
+      "path": "game/assets/characters/campaign/uram-ember-shield_Edge_core_and_exterior_halo.png"
+    },
+    {
+      "bytes": 1131,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\campaign\\uram-ember-shield_Edge_core_and_exterior_halo.png.import",
+      "sha256": "68e1c331a13d4b5ca8f3f656f5eb2e2f8e9b334f4fd38b3952cd942383901de9",
+      "path": "game/assets/characters/campaign/uram-ember-shield_Edge_core_and_exterior_halo.png.import"
+    },
+    {
+      "bytes": 78787,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\res060\\uram-shield-echo.png",
+      "sha256": "2d43baf88bf6798de0c2265bd8dc01b85924879ec8d235f2c9be643743b06812",
+      "path": "game/assets/characters/res060/uram-shield-echo.png"
+    },
+    {
+      "bytes": 976,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\res060\\uram-shield-echo.png.import",
+      "sha256": "9a476dbd56c53d760a84e45cf698b63781261a59af0648608fec01490c4b9393",
+      "path": "game/assets/characters/res060/uram-shield-echo.png.import"
+    },
+    {
+      "bytes": 13952000,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\res072\\uram-guard.glb",
+      "sha256": "58398edab36af3a0a38b1dcf3f239d08628fe915502a6984368dc3edd0c885c7",
+      "path": "game/assets/characters/res072/uram-guard.glb"
+    },
+    {
+      "bytes": 1061,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\res072\\uram-guard.glb.import",
+      "sha256": "bf7aa284f5dc6265ecff7fda01e57de2c1258702873b6b0a0cbd52fc4918f407",
+      "path": "game/assets/characters/res072/uram-guard.glb.import"
+    },
+    {
+      "bytes": 1867730,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\residents\\female-retarget-atlas.png",
+      "sha256": "0b7145d024b48f108d63161dfb19fcd155ef37797f24d27b3691e5b38e3e9353",
+      "path": "game/assets/characters/residents/female-retarget-atlas.png"
+    },
+    {
+      "bytes": 994,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\residents\\female-retarget-atlas.png.import",
+      "sha256": "5e8fce1ede4da894d3e08babb00af5ccb2d30e6a9e30eb517df72fa3d819d3f2",
+      "path": "game/assets/characters/residents/female-retarget-atlas.png.import"
+    },
+    {
+      "bytes": 527830,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\saebom-approved\\saebom_3.png",
+      "sha256": "1194047720f11bbb1be68d0c16b98d34d8eb1f8aa43cb5e99484373fc476d222",
+      "path": "game/assets/characters/saebom-approved/saebom_3.png"
+    },
+    {
+      "bytes": 1028,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\saebom-approved\\saebom_3.png.import",
+      "sha256": "aa053702c37e9398aabd5d1427e572c742a62a80f80d40fb9ea7b6193a1bb6be",
+      "path": "game/assets/characters/saebom-approved/saebom_3.png.import"
+    },
+    {
+      "bytes": 47928,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\village_han\\village_han_axe.glb",
+      "sha256": "cacee512fd76288b168722d67ad3cc64256aaac9d8a9fbdb302e71bc309ceefb",
+      "path": "game/assets/characters/village_han/village_han_axe.glb"
+    },
+    {
+      "bytes": 1081,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\characters\\village_han\\village_han_axe.glb.import",
+      "sha256": "01aaf266bfc3c10d0b0a329fad5f74191bb6ab04dc1adb483382012c14f0f9d5",
+      "path": "game/assets/characters/village_han/village_han_axe.glb.import"
+    },
+    {
+      "bytes": 12760,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\building-menu-v005\\gold-connector.png",
+      "sha256": "16ed1c9a01a653bd76383ed40042e01ea45841ea805fa96721680314ff2eceed",
+      "path": "game/assets/ui/building-menu-v005/gold-connector.png"
+    },
+    {
+      "bytes": 975,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\building-menu-v005\\gold-connector.png.import",
+      "sha256": "71c66b71141fdd9468e39158d6d9743eaaf8ffeeb96a440b7c1f1170a34dd9f7",
+      "path": "game/assets/ui/building-menu-v005/gold-connector.png.import"
+    },
+    {
+      "bytes": 35610,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\building-menu-v005\\gold-connector.svg",
+      "sha256": "4297141e1e58820fcab51fbb3769b49dc6c0fa81e240e0eeccd82514e762a5f0",
+      "path": "game/assets/ui/building-menu-v005/gold-connector.svg"
+    },
+    {
+      "bytes": 1071,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\building-menu-v005\\gold-connector.svg.import",
+      "sha256": "9bd2f9b5e1e39fb8b1b89e1ac67f80d45ae4c4a386e757c76879db21f964cc30",
+      "path": "game/assets/ui/building-menu-v005/gold-connector.svg.import"
+    },
+    {
+      "bytes": 221,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\construction-side-v006\\chevron.svg",
+      "sha256": "2db5f287f2b7ee1e45e2495ba320cdf24392f53c93e8332e2e1179c37144b0d4",
+      "path": "game/assets/ui/construction-side-v006/chevron.svg"
+    },
+    {
+      "bytes": 1054,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\construction-side-v006\\chevron.svg.import",
+      "sha256": "65edd4dea4dacd6a15c74950cefbbe1e0d68fbe1485fff465c030699da4b7b07",
+      "path": "game/assets/ui/construction-side-v006/chevron.svg.import"
+    },
+    {
+      "bytes": 1224760,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0009\\hunt_boss_boar_crest.png",
+      "sha256": "0ca082f031d37c4d7965081125cb4a2248625533eff6dffdea6e2e19e8892388",
+      "path": "game/assets/ui/d0009/hunt_boss_boar_crest.png"
+    },
+    {
+      "bytes": 980,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0009\\hunt_boss_boar_crest.png.import",
+      "sha256": "08f1dd02952ba30311fd19f2f2a1cc3c42767f4e47dd551c9c17f9b94ab68fb7",
+      "path": "game/assets/ui/d0009/hunt_boss_boar_crest.png.import"
+    },
+    {
+      "bytes": 6401,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0009\\hunt_common_back.png",
+      "sha256": "3de3ac17264ca10126832d9e178207ac25264f61d56a132ef2d720c08414054a",
+      "path": "game/assets/ui/d0009/hunt_common_back.png"
+    },
+    {
+      "bytes": 967,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0009\\hunt_common_back.png.import",
+      "sha256": "8b6ad727adeb43e2021eeac24d3dc661a9745ced731120458dd4db4812d97696",
+      "path": "game/assets/ui/d0009/hunt_common_back.png.import"
+    },
+    {
+      "bytes": 2300364,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0009\\hunt_grassland_bg.png",
+      "sha256": "4ed0af47054314c95236e9ef0c3cb183c2828da1c4a3a540d71a908dc2e64d2f",
+      "path": "game/assets/ui/d0009/hunt_grassland_bg.png"
+    },
+    {
+      "bytes": 970,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0009\\hunt_grassland_bg.png.import",
+      "sha256": "7b4af702a4fcb9494d39fab896a1bd57e46165b1bbb8937efa451b8b445bde93",
+      "path": "game/assets/ui/d0009/hunt_grassland_bg.png.import"
+    },
+    {
+      "bytes": 1711186,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0009\\hunt_title_stone_crest.png",
+      "sha256": "5f517bd7e73e71aa5a359580540829a8a8c956714f619932af266d554b94d487",
+      "path": "game/assets/ui/d0009/hunt_title_stone_crest.png"
+    },
+    {
+      "bytes": 986,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0009\\hunt_title_stone_crest.png.import",
+      "sha256": "1f163df343d9ec9b9f470a68c319de0ffdf0897cf267614b63ab60eb57ff69bb",
+      "path": "game/assets/ui/d0009/hunt_title_stone_crest.png.import"
+    },
+    {
+      "bytes": 2138081,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0009\\parchment-panel-9slice.png",
+      "sha256": "23b6c122e4908c035322204514676318c9601d6ecc1fd2371f45a4d058ee3175",
+      "path": "game/assets/ui/d0009/parchment-panel-9slice.png"
+    },
+    {
+      "bytes": 986,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0009\\parchment-panel-9slice.png.import",
+      "sha256": "d3e2eb95f6b8efd95eba3c424b37cfaf99588f1fdf6ec4169be6b29f7e8f996d",
+      "path": "game/assets/ui/d0009/parchment-panel-9slice.png.import"
+    },
+    {
+      "bytes": 255,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0009\\slot-add.png",
+      "sha256": "784287803f74791e750da188f4b975d1f43b23871bf8df155e2cdfa1730e9ba4",
+      "path": "game/assets/ui/d0009/slot-add.png"
+    },
+    {
+      "bytes": 944,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0009\\slot-add.png.import",
+      "sha256": "6af250fe33e6de04c30aa0b763fd27540dd7387376a56a0b5e7b75e374431ce4",
+      "path": "game/assets/ui/d0009/slot-add.png.import"
+    },
+    {
+      "bytes": 31319,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0010\\action-unassign-silver.png",
+      "sha256": "c5741b3d4d80a722e67606da196fe03ee2442a05a78cad329edb6321b800bdda",
+      "path": "game/assets/ui/d0010/action-unassign-silver.png"
+    },
+    {
+      "bytes": 986,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0010\\action-unassign-silver.png.import",
+      "sha256": "8527b97bd993a48ea98ea74092bfea05238c40c450dbbd68c6bacdcccbf7a799",
+      "path": "game/assets/ui/d0010/action-unassign-silver.png.import"
+    },
+    {
+      "bytes": 141503,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0010\\dark-metal-face.png",
+      "sha256": "9c3c4a6dbd08f66130fca7647b0ead1b6f194cc1b2406ba2cbdf6c4f70e98a66",
+      "path": "game/assets/ui/d0010/dark-metal-face.png"
+    },
+    {
+      "bytes": 965,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0010\\dark-metal-face.png.import",
+      "sha256": "1da20d06a1c582d84ab04dce427069c2b1f12ceb806fcb6e5996d1897af85be2",
+      "path": "game/assets/ui/d0010/dark-metal-face.png.import"
+    },
+    {
+      "bytes": 204,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0019\\arrow-right-warm.svg",
+      "sha256": "efee3a2d159d90b6cbb27989cb9604f58760be3f65d86037421b1d5cb1535d33",
+      "path": "game/assets/ui/d0019/arrow-right-warm.svg"
+    },
+    {
+      "bytes": 1065,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0019\\arrow-right-warm.svg.import",
+      "sha256": "2c374984426dde0604f82fe3b90a9e794b40d7dfaa9cba990301a9f2c81bbd81",
+      "path": "game/assets/ui/d0019/arrow-right-warm.svg.import"
+    },
+    {
+      "bytes": 31796,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0019\\building-placement-impact.wav",
+      "sha256": "7a523a631348fb06edf8881de421af8f4ef02d844d89283dffcf420a44bd910d",
+      "path": "game/assets/ui/d0019/building-placement-impact.wav"
+    },
+    {
+      "bytes": 549,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0019\\building-placement-impact.wav.import",
+      "sha256": "5823ba3c24ce9abd0b3dba2919d9db48f994570ad7de2ed943ceac5115607baa",
+      "path": "game/assets/ui/d0019/building-placement-impact.wav.import"
+    },
+    {
+      "bytes": 670,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0019\\diamond-premium.svg",
+      "sha256": "e1f438629eeb988cbd652442bf064c7d1ff7650813d9bb7a40481dbb4bc27c5e",
+      "path": "game/assets/ui/d0019/diamond-premium.svg"
+    },
+    {
+      "bytes": 1061,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0019\\diamond-premium.svg.import",
+      "sha256": "db23f29a8c27a7b4468cecee793d707896870e7f0117cb3aecef02421c3d7178",
+      "path": "game/assets/ui/d0019/diamond-premium.svg.import"
+    },
+    {
+      "bytes": 497,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0019\\hourglass-teal-amber.svg",
+      "sha256": "88654a9b996131271a2a77b2cd7b7f6b1bf8128e48d3aacb6423383c4719eee3",
+      "path": "game/assets/ui/d0019/hourglass-teal-amber.svg"
+    },
+    {
+      "bytes": 1077,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0019\\hourglass-teal-amber.svg.import",
+      "sha256": "46ee36de92e92bbee94652a1d4e1971646f66a0a937a85486ce695c199838a44",
+      "path": "game/assets/ui/d0019/hourglass-teal-amber.svg.import"
+    },
+    {
+      "bytes": 35564,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\06-sfx-boar-hoof.wav",
+      "sha256": "0793f9220e59e0e7a3f386db0a9c9be048e0210252652bbd778f92878951f925",
+      "path": "game/assets/ui/d0024/06-sfx-boar-hoof.wav"
+    },
+    {
+      "bytes": 522,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\06-sfx-boar-hoof.wav.import",
+      "sha256": "fbe626cdf15db9ce4a651fd177dd3253d6008fc43dfcb501e9a7dd64fa8a34d1",
+      "path": "game/assets/ui/d0024/06-sfx-boar-hoof.wav.import"
+    },
+    {
+      "bytes": 1237,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-arrow-gold-worn-right.svg",
+      "sha256": "05422fe8b83e689060af830bb3d7753cf40b4d82cdf6d70f298cf6da8d73dda0",
+      "path": "game/assets/ui/d0024/08-ui-arrow-gold-worn-right.svg"
+    },
+    {
+      "bytes": 1098,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-arrow-gold-worn-right.svg.import",
+      "sha256": "9295cb9e383893677a54ee1b117d4ade577a12efbe1f7592425cd2c9be1e7775",
+      "path": "game/assets/ui/d0024/08-ui-arrow-gold-worn-right.svg.import"
+    },
+    {
+      "bytes": 1456,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-prepare-gold-body.svg",
+      "sha256": "c20de7f7a732dd588ccc6f013445098d08b514b0458099491fea1e7000ea4359",
+      "path": "game/assets/ui/d0024/08-ui-prepare-gold-body.svg"
+    },
+    {
+      "bytes": 1086,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-prepare-gold-body.svg.import",
+      "sha256": "dd5ca48dbe4dc768d0acc778ccc3fc39af2855363e7f65bc11f2d8961147e8da",
+      "path": "game/assets/ui/d0024/08-ui-prepare-gold-body.svg.import"
+    },
+    {
+      "bytes": 1257,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-rules-body.svg",
+      "sha256": "1d4f3dc0895cbeba48fa2de47f6f5292adf61895c33a933a25b041d94b3335dd",
+      "path": "game/assets/ui/d0024/08-ui-rules-body.svg"
+    },
+    {
+      "bytes": 1065,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-rules-body.svg.import",
+      "sha256": "9689fb692a955dba571c7c37ddad35a905b0a39256611e37ed90758b0562a8ee",
+      "path": "game/assets/ui/d0024/08-ui-rules-body.svg.import"
+    },
+    {
+      "bytes": 425,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-rules-book.svg",
+      "sha256": "06daf8dbd2d686a83f619651b56207e26f0be70a813c382030daaaf5ed4ccda9",
+      "path": "game/assets/ui/d0024/08-ui-rules-book.svg"
+    },
+    {
+      "bytes": 1065,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-rules-book.svg.import",
+      "sha256": "439d9929d547543785e2398cfcf0d6b2da3b48555010957edff813ae847dcd79",
+      "path": "game/assets/ui/d0024/08-ui-rules-book.svg.import"
+    },
+    {
+      "bytes": 1672,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-active-body.svg",
+      "sha256": "ad550cc033587e57e49769a9914a26262af325f42c6fee09d1d77f3be916c7c6",
+      "path": "game/assets/ui/d0024/08-ui-stage-active-body.svg"
+    },
+    {
+      "bytes": 1086,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-active-body.svg.import",
+      "sha256": "b613be6ea585213c41c85073f72444c7f88df5b439821cdb4e5872d4186290fc",
+      "path": "game/assets/ui/d0024/08-ui-stage-active-body.svg.import"
+    },
+    {
+      "bytes": 355,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-check.svg",
+      "sha256": "727d5bbfd089f3a8565c9316b07ace1bb43683d442a2e6a671c14036891fc5fd",
+      "path": "game/assets/ui/d0024/08-ui-stage-check.svg"
+    },
+    {
+      "bytes": 1068,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-check.svg.import",
+      "sha256": "7b0a3f445ee5b4d461567b42354d951b32a871ea930d647bb042cb4bd028e4df",
+      "path": "game/assets/ui/d0024/08-ui-stage-check.svg.import"
+    },
+    {
+      "bytes": 1671,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-complete-body.svg",
+      "sha256": "bdd214be70ac1be766788b326f185e2af7ed4e2fccd8533776ca505a2438fb79",
+      "path": "game/assets/ui/d0024/08-ui-stage-complete-body.svg"
+    },
+    {
+      "bytes": 1092,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-complete-body.svg.import",
+      "sha256": "2105fa6d186ba77b74eb9d79051ac7521656a785c982c1706881f3594372cc08",
+      "path": "game/assets/ui/d0024/08-ui-stage-complete-body.svg.import"
+    },
+    {
+      "bytes": 622,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-connector.svg",
+      "sha256": "5b5eb3e18d9e2b1f0b60adb27f06ce84ab60ca53aaf532de8c14686084c47fb7",
+      "path": "game/assets/ui/d0024/08-ui-stage-connector.svg"
+    },
+    {
+      "bytes": 1078,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-connector.svg.import",
+      "sha256": "0d214425638f1a2c8aed4b9852a3185f058a69c319436f1261a27a1897485a19",
+      "path": "game/assets/ui/d0024/08-ui-stage-connector.svg.import"
+    },
+    {
+      "bytes": 36642,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-finalboss-crest.png",
+      "sha256": "c4be10b829dfa63baee899220fa95ed44ed4dde9b3a71e589b3f488e12f02a91",
+      "path": "game/assets/ui/d0024/08-ui-stage-finalboss-crest.png"
+    },
+    {
+      "bytes": 999,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-finalboss-crest.png.import",
+      "sha256": "5ea267791a963678e35bbf4bf0b0e498ee60117c580c939fb03b8b51fb1f5471",
+      "path": "game/assets/ui/d0024/08-ui-stage-finalboss-crest.png.import"
+    },
+    {
+      "bytes": 1673,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-locked-body.svg",
+      "sha256": "690ffa987d25bc29131162b8fa95be483b81d33750421cd26ab8412267c4f847",
+      "path": "game/assets/ui/d0024/08-ui-stage-locked-body.svg"
+    },
+    {
+      "bytes": 1086,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-locked-body.svg.import",
+      "sha256": "93266e2f8228a23697b977d0680919fd2c4516f06092e9ad8935336f8773604d",
+      "path": "game/assets/ui/d0024/08-ui-stage-locked-body.svg.import"
+    },
+    {
+      "bytes": 1680,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-midboss-body.svg",
+      "sha256": "d3e68e9722056488d5dfd43caa5f85ee80db7106be13e0c53594a1e0600d2e67",
+      "path": "game/assets/ui/d0024/08-ui-stage-midboss-body.svg"
+    },
+    {
+      "bytes": 1089,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-stage-midboss-body.svg.import",
+      "sha256": "39a0c0c29d440490cee8c070032817b422fa48c922678699b39f2ada07d93fca",
+      "path": "game/assets/ui/d0024/08-ui-stage-midboss-body.svg.import"
+    },
+    {
+      "bytes": 93439,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-title-plaque-660.png",
+      "sha256": "58be69bb0769c713d0b89bc18f3f62764b1320a8646a7c79da11ba9575f65151",
+      "path": "game/assets/ui/d0024/08-ui-title-plaque-660.png"
+    },
+    {
+      "bytes": 986,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\08-ui-title-plaque-660.png.import",
+      "sha256": "5dd01aad081a62fd8bf6e920429b53ab40a3452fb19a7be8b904b908e932d20c",
+      "path": "game/assets/ui/d0024/08-ui-title-plaque-660.png.import"
+    },
+    {
+      "bytes": 223,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\09-bag-close-charcoal.svg",
+      "sha256": "2858208d5a6dd78674c56b4a15e4395924a911646842499b745dc5b9d70e6ce0",
+      "path": "game/assets/ui/d0024/09-bag-close-charcoal.svg"
+    },
+    {
+      "bytes": 1080,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0024\\09-bag-close-charcoal.svg.import",
+      "sha256": "a6c93ee2dcac11567a2bcefc532e9345100a2ca79458aefb95290bba34412504",
+      "path": "game/assets/ui/d0024/09-bag-close-charcoal.svg.import"
+    },
+    {
+      "bytes": 1256,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0025\\filter-selected-sapphire-source.svg",
+      "sha256": "8c06c925e92ace696bd8c1f96eea59b36e647aa52d3f88a68084986918af0011",
+      "path": "game/assets/ui/d0025/filter-selected-sapphire-source.svg"
+    },
+    {
+      "bytes": 1110,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0025\\filter-selected-sapphire-source.svg.import",
+      "sha256": "d89da5ae752e66a6e6e24a0272d740f870032ba5bdd78c26d38789487692cb53",
+      "path": "game/assets/ui/d0025/filter-selected-sapphire-source.svg.import"
+    },
+    {
+      "bytes": 47408,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0025\\stage-active-body@2x.png",
+      "sha256": "ad30599961b3ec7f32acf6cabfb63758242ebe0461a6e0f62dfab87a0d006bec",
+      "path": "game/assets/ui/d0025/stage-active-body@2x.png"
+    },
+    {
+      "bytes": 980,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0025\\stage-active-body@2x.png.import",
+      "sha256": "a7f778ee56cae2b0422ff7f3a198d569cae389327a6ceccabe1ad3b42befa2e0",
+      "path": "game/assets/ui/d0025/stage-active-body@2x.png.import"
+    },
+    {
+      "bytes": 46223,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0025\\stage-complete-body@2x.png",
+      "sha256": "93207242a85cf7b7558bab6bd6e57a117ead97eb6d92d514b5f22253e90fa770",
+      "path": "game/assets/ui/d0025/stage-complete-body@2x.png"
+    },
+    {
+      "bytes": 985,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0025\\stage-complete-body@2x.png.import",
+      "sha256": "4116cc77d577df3e5ae8904103ab889f68f1d51bc67d98b9a9379c399f168565",
+      "path": "game/assets/ui/d0025/stage-complete-body@2x.png.import"
+    },
+    {
+      "bytes": 6328,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0025\\stage-connector@2x.png",
+      "sha256": "b3be0f6cebd287a0f1d2dc573519eb1d5f4287c20f42d7639d830a8b83fad446",
+      "path": "game/assets/ui/d0025/stage-connector@2x.png"
+    },
+    {
+      "bytes": 974,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0025\\stage-connector@2x.png.import",
+      "sha256": "67ef78455e1fcffad6697ef25d68c5b307d6fac818b184f7b249f7b2d66ca1fd",
+      "path": "game/assets/ui/d0025/stage-connector@2x.png.import"
+    },
+    {
+      "bytes": 44582,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0025\\stage-locked-body@2x.png",
+      "sha256": "3a2ec0f870dcbf5c93046635d86ea801dd4ae09a91df32ebd8d80f3a5768094c",
+      "path": "game/assets/ui/d0025/stage-locked-body@2x.png"
+    },
+    {
+      "bytes": 979,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0025\\stage-locked-body@2x.png.import",
+      "sha256": "7824f18abe622ede66cd8b2e506fc887fa2555459d8b5d2ac52ef809850af258",
+      "path": "game/assets/ui/d0025/stage-locked-body@2x.png.import"
+    },
+    {
+      "bytes": 60643,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0025\\stage-midboss-body@2x.png",
+      "sha256": "a76812990ce70c979be6b2e0ed0e170e89b0f7ba510d73cb5caace3bc802fd2e",
+      "path": "game/assets/ui/d0025/stage-midboss-body@2x.png"
+    },
+    {
+      "bytes": 983,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0025\\stage-midboss-body@2x.png.import",
+      "sha256": "47aae9df1af9e21fd6375a414495277b4a73a7f7ab4fdce186a5c6cc7b8fb95d",
+      "path": "game/assets/ui/d0025/stage-midboss-body@2x.png.import"
+    },
+    {
+      "bytes": 2572,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0026\\header-crossed-spears.png",
+      "sha256": "d63b4701fc11fe830f6ebdb5fe5b663ae60225766b8e3008fd57fe2e58df415c",
+      "path": "game/assets/ui/d0026/header-crossed-spears.png"
+    },
+    {
+      "bytes": 983,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0026\\header-crossed-spears.png.import",
+      "sha256": "933e4568341789be3859618d1ab2a828bf20c7181f61a73578242e893c2638a9",
+      "path": "game/assets/ui/d0026/header-crossed-spears.png.import"
+    },
+    {
+      "bytes": 830,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0026\\power-comparison-background.svg",
+      "sha256": "4d3e75ba09d3d677059d99c49ee277191296ef41d7d4fabc340f22ad156047ad",
+      "path": "game/assets/ui/d0026/power-comparison-background.svg"
+    },
+    {
+      "bytes": 1098,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0026\\power-comparison-background.svg.import",
+      "sha256": "4394608462bf845ac55ec336ff6ff5022f42bdb39cf7e53c717603f5940096da",
+      "path": "game/assets/ui/d0026/power-comparison-background.svg.import"
+    },
+    {
+      "bytes": 2169811,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0030\\bag-background-stone-age.png",
+      "sha256": "ea36f5982a49ca9f43bed8091a17ee30e1a93363040744aa2ea9d1a77945199e",
+      "path": "game/assets/ui/d0030/bag-background-stone-age.png"
+    },
+    {
+      "bytes": 992,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0030\\bag-background-stone-age.png.import",
+      "sha256": "5de6be498de13c73115e3e0772dcb00ea7d5406aeffe85f9b8fa19345fa6ff5d",
+      "path": "game/assets/ui/d0030/bag-background-stone-age.png.import"
+    },
+    {
+      "bytes": 2560632,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0036\\uram-parry.png",
+      "sha256": "c0257fcc272913408ea90966670c7f171488dc07c84f0e0c53fe937c761145c6",
+      "path": "game/assets/ui/d0036/uram-parry.png"
+    },
+    {
+      "bytes": 949,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0036\\uram-parry.png.import",
+      "sha256": "b80a41eaccceca4ab7da89f258facc1b819b14236913c6386524ca43fbe761af",
+      "path": "game/assets/ui/d0036/uram-parry.png.import"
+    },
+    {
+      "bytes": 948,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0037\\quest-chevron-collapsed.png",
+      "sha256": "b286d4259755c93c0f10a043ab8bb061cd73f3ea03bce37fcf7660bda794fc4a",
+      "path": "game/assets/ui/d0037/quest-chevron-collapsed.png"
+    },
+    {
+      "bytes": 989,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0037\\quest-chevron-collapsed.png.import",
+      "sha256": "f2d3b215997759c0816e39794bb4c00f0ccfff72884f3dd33807f88634d75dad",
+      "path": "game/assets/ui/d0037/quest-chevron-collapsed.png.import"
+    },
+    {
+      "bytes": 942,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0037\\quest-chevron-expanded.png",
+      "sha256": "eefea0eb636c95488c585114f79b73d9623d0f36bd0d693c83d80c9416f50efe",
+      "path": "game/assets/ui/d0037/quest-chevron-expanded.png"
+    },
+    {
+      "bytes": 986,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0037\\quest-chevron-expanded.png.import",
+      "sha256": "3573c712eeca1cd0dbc99d5ce30f8ce6842aa69b71a55bcfc4e633b3ea80be12",
+      "path": "game/assets/ui/d0037/quest-chevron-expanded.png.import"
+    },
+    {
+      "bytes": 2157,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0047\\hud-backing-and-empty-rails.png",
+      "sha256": "b7e6e048603ebeca83968b5be6f03d2adb38f73ef8e3b2e913ba0674fdaa3f8d",
+      "path": "game/assets/ui/d0047/hud-backing-and-empty-rails.png"
+    },
+    {
+      "bytes": 1000,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0047\\hud-backing-and-empty-rails.png.import",
+      "sha256": "286712c0c04e30bca4b6f91b48eca555e354515b69899dfd1fdb0694bf7c3959",
+      "path": "game/assets/ui/d0047/hud-backing-and-empty-rails.png.import"
+    },
+    {
+      "bytes": 1613,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0060\\round-gold.svg",
+      "sha256": "854cc272a145b86ff3dc3a869ce23a84bfac95b26cca66c8c324f3489f6c7084",
+      "path": "game/assets/ui/d0060/round-gold.svg"
+    },
+    {
+      "bytes": 1047,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0060\\round-gold.svg.import",
+      "sha256": "e4af3c475b11b6ce1345b51233e5847025207d2cf2210c7836f6609da89f7b37",
+      "path": "game/assets/ui/d0060/round-gold.svg.import"
+    },
+    {
+      "bytes": 1179504,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0061\\meadow-clean.png",
+      "sha256": "3b71b9359bdcb9c2cede66871d5e5a0499d6c219d05d071d86d870923f27e9d4",
+      "path": "game/assets/ui/d0061/meadow-clean.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0061\\meadow-clean.png.import",
+      "sha256": "77fbdc60daf2bbaf3da1f000a9e81a64b4bf5d9186d6abc9ab273a256828ef02",
+      "path": "game/assets/ui/d0061/meadow-clean.png.import"
+    },
+    {
+      "bytes": 1649,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0063\\round-ruby.svg",
+      "sha256": "4b4e7725b07fc9c1454380836830ab432a80ebe5be401e52aaa5c736ca08d063",
+      "path": "game/assets/ui/d0063/round-ruby.svg"
+    },
+    {
+      "bytes": 1046,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0063\\round-ruby.svg.import",
+      "sha256": "416351543fe8f480ca53caba7af5bb449c897d5aa672c1e287d9e3d13c5e20aa",
+      "path": "game/assets/ui/d0063/round-ruby.svg.import"
+    },
+    {
+      "bytes": 39951,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0090\\auto_hunt_plate.png",
+      "sha256": "0addafa6d6cd6c59c1d6897f6edb66e389b310ffb219916361a73173315495ee",
+      "path": "game/assets/ui/d0090/auto_hunt_plate.png"
+    },
+    {
+      "bytes": 965,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0090\\auto_hunt_plate.png.import",
+      "sha256": "0d7d80174a56723572ab72562343662ec6eec552dbcadfae911a3d0d5cb5d6d1",
+      "path": "game/assets/ui/d0090/auto_hunt_plate.png.import"
+    },
+    {
+      "bytes": 838,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0090\\lab_button_all.svg",
+      "sha256": "35b733f112faaa395c46243cefec75cd8316b746b01e2b95e8ef8f9c7fa1090e",
+      "path": "game/assets/ui/d0090/lab_button_all.svg"
+    },
+    {
+      "bytes": 1058,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0090\\lab_button_all.svg.import",
+      "sha256": "ea252b4293a4d9e3587026c0f09bc5d426b860f21b4d1b68dbd30b0429b18be1",
+      "path": "game/assets/ui/d0090/lab_button_all.svg.import"
+    },
+    {
+      "bytes": 27175,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0090\\target_head.svg",
+      "sha256": "a39986e4a7c277164458dfcb6346dd7350f1ce13922e8b52810e044fe4fe29af",
+      "path": "game/assets/ui/d0090/target_head.svg"
+    },
+    {
+      "bytes": 1050,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\d0090\\target_head.svg.import",
+      "sha256": "11b8b2a73471237534bfbf81e934dd9e82ba14a30793878cec5fe8af623d23c6",
+      "path": "game/assets/ui/d0090/target_head.svg.import"
+    },
+    {
+      "bytes": 1109,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\chain-border-electric.svg",
+      "sha256": "5d6f2094766ad779d0aa5fdf3e4e5f8d3bd8e7936e852b65d3596aaef5adc4d5",
+      "path": "game/assets/ui/duel-hud/chain-border-electric.svg"
+    },
+    {
+      "bytes": 1083,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\chain-border-electric.svg.import",
+      "sha256": "0c2b21b774df5748fa97c2015a8a4a6653cc4321928af3ed27e5c6a77880fb1c",
+      "path": "game/assets/ui/duel-hud/chain-border-electric.svg.import"
+    },
+    {
+      "bytes": 951,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\chain-border-sparks.svg",
+      "sha256": "50ab6a35e5cf6717bc46c5021dacca1eb5c943057847a6469a01c444ad0d01e4",
+      "path": "game/assets/ui/duel-hud/chain-border-sparks.svg"
+    },
+    {
+      "bytes": 1077,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\chain-border-sparks.svg.import",
+      "sha256": "962efd9e0bdbca13d891a51b932cd5a2f9d736f056bd507827e3e43e0df98284",
+      "path": "game/assets/ui/duel-hud/chain-border-sparks.svg.import"
+    },
+    {
+      "bytes": 1157,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\chain-bright-glow.svg",
+      "sha256": "cb9bd5febbaa5ec5cf953247d5c4604a63a48028c9cefb4a84c0b59f6a61a448",
+      "path": "game/assets/ui/duel-hud/chain-bright-glow.svg"
+    },
+    {
+      "bytes": 1071,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\chain-bright-glow.svg.import",
+      "sha256": "36daa36320b050391c8290b6ded6706e7f9c97339842f2e8ebba01551c08841c",
+      "path": "game/assets/ui/duel-hud/chain-bright-glow.svg.import"
+    },
+    {
+      "bytes": 20756,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\hangyeol-chain.jpg",
+      "sha256": "276074bad752b1bcb944cb8b9b8fc958ec014addca3450d5b4a6ba8252bb50d2",
+      "path": "game/assets/ui/duel-hud/hangyeol-chain.jpg"
+    },
+    {
+      "bytes": 965,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\hangyeol-chain.jpg.import",
+      "sha256": "7148986145525d9af40366b3fab78f806551c136e0c1c27517ed856fdcd85a7a",
+      "path": "game/assets/ui/duel-hud/hangyeol-chain.jpg.import"
+    },
+    {
+      "bytes": 1248,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\normal-warm-glow.svg",
+      "sha256": "e7eaaa29ad53b56d1d5bcc0e69e843660839fd9c12e88424c0e0589995fc491a",
+      "path": "game/assets/ui/duel-hud/normal-warm-glow.svg"
+    },
+    {
+      "bytes": 1068,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\normal-warm-glow.svg.import",
+      "sha256": "92088277bcac3822c8608980ba7507ba4e34aed635a0322cbdbcc5c09aa3e7fd",
+      "path": "game/assets/ui/duel-hud/normal-warm-glow.svg.import"
+    },
+    {
+      "bytes": 27958,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\saebom-chain.jpg",
+      "sha256": "89c60f15f148266d4e2ab9dd103793d460248f9f5aea464f6bb3ce122fd5c6b7",
+      "path": "game/assets/ui/duel-hud/saebom-chain.jpg"
+    },
+    {
+      "bytes": 959,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\saebom-chain.jpg.import",
+      "sha256": "b430a360fcea5b78315bf7c882143e744d4fabe52b52133eb2ddd877ea050860",
+      "path": "game/assets/ui/duel-hud/saebom-chain.jpg.import"
+    },
+    {
+      "bytes": 1881169,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\saebom-skill.png",
+      "sha256": "eb4dcf04602b93e466d5871e57e075b3961ae4614e9469b0eb9f16edc43d4fe7",
+      "path": "game/assets/ui/duel-hud/saebom-skill.png"
+    },
+    {
+      "bytes": 959,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\saebom-skill.png.import",
+      "sha256": "f83c73873cab2352b0f380745c3a64ed14861e065d1cca8327c2347878187efb",
+      "path": "game/assets/ui/duel-hud/saebom-skill.png.import"
+    },
+    {
+      "bytes": 2080,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\selector-round-gold.svg",
+      "sha256": "f61a24582e432cf719ec44238320e7c677e86785e86e7d5ed027fef08b5c39de",
+      "path": "game/assets/ui/duel-hud/selector-round-gold.svg"
+    },
+    {
+      "bytes": 1077,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\duel-hud\\selector-round-gold.svg.import",
+      "sha256": "95308928deaeab38306ae0bde56068f125bf7bbd5b2683cb34d735f6759c628c",
+      "path": "game/assets/ui/duel-hud/selector-round-gold.svg.import"
+    },
+    {
+      "bytes": 536,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\allied-heading.svg",
+      "sha256": "c72ee2c57e2fd54f1e7f8a736f3972f6be82e6d257a5ccccb7be917ee92586cc",
+      "path": "game/assets/ui/hero-level-up/allied-heading.svg"
+    },
+    {
+      "bytes": 1067,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\allied-heading.svg.import",
+      "sha256": "6f22a6bb41778ee065f2f77b8811a5604c7f297d070fbaf119e6e0a42cc5929b",
+      "path": "game/assets/ui/hero-level-up/allied-heading.svg.import"
+    },
+    {
+      "bytes": 701254,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\bau-action-start.webp",
+      "sha256": "7eac9ac5a14475aae4dbdfdb50f734927f781555e6ecd15b75b3958283cf2a0a",
+      "path": "game/assets/ui/hero-level-up/bau-action-start.webp"
+    },
+    {
+      "bytes": 978,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\bau-action-start.webp.import",
+      "sha256": "0c9383732837b4570a4427ba4b9ea7a01e458ea8deb200405f3fae1cea516bb7",
+      "path": "game/assets/ui/hero-level-up/bau-action-start.webp.import"
+    },
+    {
+      "bytes": 771921,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\bau-idle.ogv",
+      "sha256": "fcfb732bf44c159f382e2a227de6ef99f26341e833631752c540cac79a610a14",
+      "path": "game/assets/ui/hero-level-up/bau-idle.ogv"
+    },
+    {
+      "bytes": 20,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\bau-idle.ogv.uid",
+      "sha256": "388adde112fa8890bdf59b5e5974ee649005aaebddbe53f9390b174a4f1536dc",
+      "path": "game/assets/ui/hero-level-up/bau-idle.ogv.uid"
+    },
+    {
+      "bytes": 867612,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\gahui-action-start.webp",
+      "sha256": "04b21e11bff593b53a0c7f9fa0fe3d7f58725c0898e7ad0c47be2129f4f11976",
+      "path": "game/assets/ui/hero-level-up/gahui-action-start.webp"
+    },
+    {
+      "bytes": 985,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\gahui-action-start.webp.import",
+      "sha256": "fae0c929f6e1e6009dc0ea1c12cfaf6a1e2c05327a5610b987800d39d081359a",
+      "path": "game/assets/ui/hero-level-up/gahui-action-start.webp.import"
+    },
+    {
+      "bytes": 863853,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\gahui-idle.ogv",
+      "sha256": "f107ece09a21be6d6a52b1cbe78998d38d2f5f74d7ef8e701d727499227d5309",
+      "path": "game/assets/ui/hero-level-up/gahui-idle.ogv"
+    },
+    {
+      "bytes": 20,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\gahui-idle.ogv.uid",
+      "sha256": "31fc8e1a1ab2cc2a0b07ada0c4797d9634eb257d63e8af4acecc8663fe6dacc5",
+      "path": "game/assets/ui/hero-level-up/gahui-idle.ogv.uid"
+    },
+    {
+      "bytes": 313849,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\han-spear-pose-reconstructed.png",
+      "sha256": "e9fbabb5dd28cebde5b98a1d94786c969cd2178094ec995010fbe308464681c2",
+      "path": "game/assets/ui/hero-level-up/han-spear-pose-reconstructed.png"
+    },
+    {
+      "bytes": 1012,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\han-spear-pose-reconstructed.png.import",
+      "sha256": "e58c790157e1fcee1cd719cda85d5c1baa801e8f6719bdbd5cce7469f316ec93",
+      "path": "game/assets/ui/hero-level-up/han-spear-pose-reconstructed.png.import"
+    },
+    {
+      "bytes": 797,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\hero-shadow.svg",
+      "sha256": "4b693d37223beb73a22d47d942138219d920362cf65fe2da12ec267fd56fd244",
+      "path": "game/assets/ui/hero-level-up/hero-shadow.svg"
+    },
+    {
+      "bytes": 1058,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\hero-shadow.svg.import",
+      "sha256": "dff3c8d1c912c77dbde2a1f2f0a546731c57326d84871f92a65502f92875a64d",
+      "path": "game/assets/ui/hero-level-up/hero-shadow.svg.import"
+    },
+    {
+      "bytes": 963,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\name-divider.svg",
+      "sha256": "8327e7ab972da2bf8cb0cffe8feb4b3b8f82a24058d16c0b89d3cb6bbf21be02",
+      "path": "game/assets/ui/hero-level-up/name-divider.svg"
+    },
+    {
+      "bytes": 1061,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\name-divider.svg.import",
+      "sha256": "3148c5f490569fb07411615caa08dd804743be7990be9416edd60dbb55420622",
+      "path": "game/assets/ui/hero-level-up/name-divider.svg.import"
+    },
+    {
+      "bytes": 1042736,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\uram-action-start.webp",
+      "sha256": "e7684624134678dfdc190ca2e0a09f121ee6d66e4622861d6fefdec69c998a1d",
+      "path": "game/assets/ui/hero-level-up/uram-action-start.webp"
+    },
+    {
+      "bytes": 982,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\uram-action-start.webp.import",
+      "sha256": "5289f050d25f48779e45ea38e34421783209848abdddcbfa231b27c896e776e6",
+      "path": "game/assets/ui/hero-level-up/uram-action-start.webp.import"
+    },
+    {
+      "bytes": 2382075,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\uram-full-fold-action.ogv",
+      "sha256": "212a334ff3c968b05babdc0d2092348bee8cab92cfe83564fbb208a26dfa25c4",
+      "path": "game/assets/ui/hero-level-up/uram-full-fold-action.ogv"
+    },
+    {
+      "bytes": 20,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\uram-full-fold-action.ogv.uid",
+      "sha256": "050f054507ec41c4e89ff0be5860b31c232bafd31c7da1004f5f6fef9719e171",
+      "path": "game/assets/ui/hero-level-up/uram-full-fold-action.ogv.uid"
+    },
+    {
+      "bytes": 600914,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\uram-idle.ogv",
+      "sha256": "7634086f6406e0be7f06ed4fe086fef5e3a247ab6e2ec295be04f3d60ebfa643",
+      "path": "game/assets/ui/hero-level-up/uram-idle.ogv"
+    },
+    {
+      "bytes": 20,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\uram-idle.ogv.uid",
+      "sha256": "f21d0893380b9ca435df0e5781348d5d63e4accb4466db3eb99c299dfd483db3",
+      "path": "game/assets/ui/hero-level-up/uram-idle.ogv.uid"
+    },
+    {
+      "bytes": 1361172,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\uram-tap.ogv",
+      "sha256": "60c1ba8490db9b0a6be24541462caa46c520f39f758337a1788daf3c3cab51a7",
+      "path": "game/assets/ui/hero-level-up/uram-tap.ogv"
+    },
+    {
+      "bytes": 20,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\uram-tap.ogv.uid",
+      "sha256": "f60511c62c551f9a406b02d62c048b6009f8815a9bc143f891e5c1f0e849294f",
+      "path": "game/assets/ui/hero-level-up/uram-tap.ogv.uid"
+    },
+    {
+      "bytes": 229642,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\valley\\gahui-start.png",
+      "sha256": "9c6dff3272940a1d0408c543c91b43f7eb6e21585fe8f89bfd2096431ff550d8",
+      "path": "game/assets/ui/hero-level-up/valley/gahui-start.png"
+    },
+    {
+      "bytes": 968,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\valley\\gahui-start.png.import",
+      "sha256": "492163bd38095c76c705e2b2bf6fdd45e83185619c163b4306bbb6ff38e37890",
+      "path": "game/assets/ui/hero-level-up/valley/gahui-start.png.import"
+    },
+    {
+      "bytes": 459195,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\valley\\uram-start.png",
+      "sha256": "fb12abe79b6564328485e4ce2a1fc7b694b793e4a210630613a5a35a4f2a85f6",
+      "path": "game/assets/ui/hero-level-up/valley/uram-start.png"
+    },
+    {
+      "bytes": 965,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hero-level-up\\valley\\uram-start.png.import",
+      "sha256": "d67ddf6737a2a6918772ba0cdbb32c4fdb2f85d63c586e8ebf1bdaf6a6408ac9",
+      "path": "game/assets/ui/hero-level-up/valley/uram-start.png.import"
+    },
+    {
+      "bytes": 7305,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-lock\\advance-active.png",
+      "sha256": "bd336a906d8bc7fb9375bc51d8be9052c6e31f701c8721ab6a9edef1906f867c",
+      "path": "game/assets/ui/hunt-lock/advance-active.png"
+    },
+    {
+      "bytes": 965,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-lock\\advance-active.png.import",
+      "sha256": "a35ad0a0abe46794f93a8b1f8c908313b826c617d52a45f8c3cc2e7e12def4c0",
+      "path": "game/assets/ui/hunt-lock/advance-active.png.import"
+    },
+    {
+      "bytes": 7293,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-lock\\advance-inactive.png",
+      "sha256": "bbd262d728912d21e63b2e538fda8cc339857bca6f0e3eab232a2fcda994513a",
+      "path": "game/assets/ui/hunt-lock/advance-inactive.png"
+    },
+    {
+      "bytes": 972,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-lock\\advance-inactive.png.import",
+      "sha256": "7d549b5f61d924674daa8bfe6b282a832ae70c03a6821ab63e833221f511be9d",
+      "path": "game/assets/ui/hunt-lock/advance-inactive.png.import"
+    },
+    {
+      "bytes": 38500,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-lock\\lock-dialog-seal.png",
+      "sha256": "756118070a14502bf1dc88001ad7b76f7b0e1a800b9c7dad9361e4e69eaf6b67",
+      "path": "game/assets/ui/hunt-lock/lock-dialog-seal.png"
+    },
+    {
+      "bytes": 972,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-lock\\lock-dialog-seal.png.import",
+      "sha256": "13b0874dc53da07083604dc5d1b0225b18caa1084dfa37f284742110e71481b7",
+      "path": "game/assets/ui/hunt-lock/lock-dialog-seal.png.import"
+    },
+    {
+      "bytes": 7946,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-lock\\repeat-active.png",
+      "sha256": "312f028d0cc8ccb9d984fcabf8b1f3644711910ca6c9e8841d10b58443d00557",
+      "path": "game/assets/ui/hunt-lock/repeat-active.png"
+    },
+    {
+      "bytes": 963,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-lock\\repeat-active.png.import",
+      "sha256": "ea570adbc24f8a02d4cbe537d1b626bdb160f6f5a5aad2d8c73f76f7db01357a",
+      "path": "game/assets/ui/hunt-lock/repeat-active.png.import"
+    },
+    {
+      "bytes": 7830,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-lock\\repeat-inactive.png",
+      "sha256": "dc9cd3ba7b728c9852c938c9af8ef7fb506d508f808102376992c6570e650795",
+      "path": "game/assets/ui/hunt-lock/repeat-inactive.png"
+    },
+    {
+      "bytes": 969,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-lock\\repeat-inactive.png.import",
+      "sha256": "5e0d894a184597711de0a39069b72d476fe6caee543cf7cbe1197c08c23b47eb",
+      "path": "game/assets/ui/hunt-lock/repeat-inactive.png.import"
+    },
+    {
+      "bytes": 31153,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\07_nameplate_rock.png",
+      "sha256": "c6d9967e7c72f57bcb4678d956427dfec47b5a207f5930694542db341e36bf18",
+      "path": "game/assets/ui/hunt-party-02f/07_nameplate_rock.png"
+    },
+    {
+      "bytes": 979,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\07_nameplate_rock.png.import",
+      "sha256": "1405d6b2cb21cd6d6a6281c22b0d083a8cb5b4ecbb3e647364ba6e620819c066",
+      "path": "game/assets/ui/hunt-party-02f/07_nameplate_rock.png.import"
+    },
+    {
+      "bytes": 9516,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\09_roster_han.png",
+      "sha256": "c47c7276456f3d9dae6a82bc68c6efe3d6ec60bd565621d64e4787535da5d23a",
+      "path": "game/assets/ui/hunt-party-02f/09_roster_han.png"
+    },
+    {
+      "bytes": 968,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\09_roster_han.png.import",
+      "sha256": "021da4ab355d7ba8fd45878d52b1e423cadcce9f9678b59eb765491b32e0f9ad",
+      "path": "game/assets/ui/hunt-party-02f/09_roster_han.png.import"
+    },
+    {
+      "bytes": 6292,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\10_roster_uram.png",
+      "sha256": "ca063b9a140d5c167ada3edfe73012099dd7e9df8c96d3d68481f204a3cfdaa8",
+      "path": "game/assets/ui/hunt-party-02f/10_roster_uram.png"
+    },
+    {
+      "bytes": 970,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\10_roster_uram.png.import",
+      "sha256": "7d1b6b8ef3efd5216dcdcc030f606d25a65f024c0be464845ce5d57184eb1a69",
+      "path": "game/assets/ui/hunt-party-02f/10_roster_uram.png.import"
+    },
+    {
+      "bytes": 8741,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\11_roster_saebom.png",
+      "sha256": "b297fa484d5c11568ea0584690a5d327429e4489d56df48599bf6a513b4ab7ba",
+      "path": "game/assets/ui/hunt-party-02f/11_roster_saebom.png"
+    },
+    {
+      "bytes": 977,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\11_roster_saebom.png.import",
+      "sha256": "4877c39b7196470e8999ebcb4409066f4380358a355eb26d83f4bcbbad64b718",
+      "path": "game/assets/ui/hunt-party-02f/11_roster_saebom.png.import"
+    },
+    {
+      "bytes": 1809,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\14_check_selected.png",
+      "sha256": "0f7fe9230517befd129562ca73b138c123d1705c08a5e47496a9b8d66bd25566",
+      "path": "game/assets/ui/hunt-party-02f/14_check_selected.png"
+    },
+    {
+      "bytes": 980,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\14_check_selected.png.import",
+      "sha256": "7b0fff49bbde5cedd12b83d09e7c1dcddf40d8c97db983ff58f2ef464b8ce630",
+      "path": "game/assets/ui/hunt-party-02f/14_check_selected.png.import"
+    },
+    {
+      "bytes": 621,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\15_check_empty.png",
+      "sha256": "868c41b5bf7e9194dd7273e81ca219e3339de4fa86171a1803c2a2f7c153c684",
+      "path": "game/assets/ui/hunt-party-02f/15_check_empty.png"
+    },
+    {
+      "bytes": 971,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\15_check_empty.png.import",
+      "sha256": "c0e6841a9e9fa5d5a7150283fbebd470e900e01f99fa10e6ede6ff3bb63385a4",
+      "path": "game/assets/ui/hunt-party-02f/15_check_empty.png.import"
+    },
+    {
+      "bytes": 3099,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\17_recruit_gold.png",
+      "sha256": "8450bf294620ef7a750fe76c14d1971667493e133751621e71097734397bbc48",
+      "path": "game/assets/ui/hunt-party-02f/17_recruit_gold.png"
+    },
+    {
+      "bytes": 974,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-party-02f\\17_recruit_gold.png.import",
+      "sha256": "e8ed30c9f36450b16aaeb3c9374a0c1f43873d76029a65d65bf245a31fd0d187",
+      "path": "game/assets/ui/hunt-party-02f/17_recruit_gold.png.import"
+    },
+    {
+      "bytes": 13250,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-prep-02e\\power-ally.png",
+      "sha256": "211811d9cca68baecae416585a1d726469992052b9b48eddeeaa023d42118a45",
+      "path": "game/assets/ui/hunt-prep-02e/power-ally.png"
+    },
+    {
+      "bytes": 958,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-prep-02e\\power-ally.png.import",
+      "sha256": "cdaee452e6bb0a58682e76225ec44564c5d2d3e95a5dd792203d10b8c6e7b9ab",
+      "path": "game/assets/ui/hunt-prep-02e/power-ally.png.import"
+    },
+    {
+      "bytes": 9136,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-prep-02e\\power-enemy.png",
+      "sha256": "9c3c63ecb53d202f78feba7cd29038d79a5b06734b1d274434f922cc51e74037",
+      "path": "game/assets/ui/hunt-prep-02e/power-enemy.png"
+    },
+    {
+      "bytes": 961,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-prep-02e\\power-enemy.png.import",
+      "sha256": "0c6e6e5212d7e3c56ea3b0cbcc4600d5529e81d69be78e89078e3e8445f6675a",
+      "path": "game/assets/ui/hunt-prep-02e/power-enemy.png.import"
+    },
+    {
+      "bytes": 1489,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-selection\\boss-lock.svg",
+      "sha256": "4f89c7699112031210f194ba0903744bb36f36d891a5e786fbafafa9a5690261",
+      "path": "game/assets/ui/hunt-selection/boss-lock.svg"
+    },
+    {
+      "bytes": 1053,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-selection\\boss-lock.svg.import",
+      "sha256": "1e7a48a73f391592ec826bf0d45fb45c9fd9c1f778e6dc8f289d37e094e6aa96",
+      "path": "game/assets/ui/hunt-selection/boss-lock.svg.import"
+    },
+    {
+      "bytes": 159,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-selection\\gold-face.png",
+      "sha256": "338a795f06e30f0216c162fb0e188db9595cb2cbc90557524e4dc28c670b6531",
+      "path": "game/assets/ui/hunt-selection/gold-face.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-selection\\gold-face.png.import",
+      "sha256": "98e1264acef50987de3d4da30ecbbec884a80adb15baac6e98e540735c849b7e",
+      "path": "game/assets/ui/hunt-selection/gold-face.png.import"
+    },
+    {
+      "bytes": 851,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-selection\\gold-rim.svg",
+      "sha256": "c63c5e00efbf77e3c40ee78ad77d406ef7a88cd8a92407948709aa3be9f66d04",
+      "path": "game/assets/ui/hunt-selection/gold-rim.svg"
+    },
+    {
+      "bytes": 1049,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-selection\\gold-rim.svg.import",
+      "sha256": "31d65ee378cab55054a74835e101eed6a4c96586d7697aa9bf17265a31b586b7",
+      "path": "game/assets/ui/hunt-selection/gold-rim.svg.import"
+    },
+    {
+      "bytes": 1877040,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-selection\\hunt-meadow-fallback.png",
+      "sha256": "80ab2a6eb660a581bc63894489c64029c712421cb067a39b7435a92934405bf3",
+      "path": "game/assets/ui/hunt-selection/hunt-meadow-fallback.png"
+    },
+    {
+      "bytes": 988,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunt-selection\\hunt-meadow-fallback.png.import",
+      "sha256": "6a786c80ee470f054efc08ad7356d422578ee0ff04a3eaecebf263c4ec26b636",
+      "path": "game/assets/ui/hunt-selection/hunt-meadow-fallback.png.import"
+    },
+    {
+      "bytes": 49743,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-combat\\png\\popup\\continue-button-background.png",
+      "sha256": "2485272ccd5f02fe0d35dd66e9b041dc7fad47c61412c61a900fc74ee28b06e4",
+      "path": "game/assets/ui/hunting-combat/png/popup/continue-button-background.png"
+    },
+    {
+      "bytes": 1017,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-combat\\png\\popup\\continue-button-background.png.import",
+      "sha256": "50ceafca8d03ef77eae8a9d2aee05cb513b245de38ad1860b87886226b356d4c",
+      "path": "game/assets/ui/hunting-combat/png/popup/continue-button-background.png.import"
+    },
+    {
+      "bytes": 43947,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-combat\\png\\popup\\exit-button-background.png",
+      "sha256": "2aea7c6739a4580cb2ff5f0c0beee5d1f562797d7f4da77641ce0e1d15371c81",
+      "path": "game/assets/ui/hunting-combat/png/popup/exit-button-background.png"
+    },
+    {
+      "bytes": 1005,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-combat\\png\\popup\\exit-button-background.png.import",
+      "sha256": "943726cad676e8a23ef29271c86f88d630c01d1c51c6e4f65a90d19580e9d60c",
+      "path": "game/assets/ui/hunting-combat/png/popup/exit-button-background.png.import"
+    },
+    {
+      "bytes": 390,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\boar-boss.svg",
+      "sha256": "e42fa13cf2fa137c6fc91247917cf2f9562e6bd820dbc352cd804711e404b98c",
+      "path": "game/assets/ui/hunting-formation/boar-boss.svg"
+    },
+    {
+      "bytes": 1056,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\boar-boss.svg.import",
+      "sha256": "f284c627604ea1e1c3bea3a6e6ed4c7b1457a4948a521c7d4b847d10694e055e",
+      "path": "game/assets/ui/hunting-formation/boar-boss.svg.import"
+    },
+    {
+      "bytes": 1399,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\portrait-frame.svg",
+      "sha256": "36524ea47cc61b0cff43b5264dad5ed940786d80a78cb704f705cb63b5ce5906",
+      "path": "game/assets/ui/hunting-formation/portrait-frame.svg"
+    },
+    {
+      "bytes": 1071,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\portrait-frame.svg.import",
+      "sha256": "f5b7bd764f8600c2a2eb1f78ead5922fdf4788528162d5b54cc211bdf45a7872",
+      "path": "game/assets/ui/hunting-formation/portrait-frame.svg.import"
+    },
+    {
+      "bytes": 1401,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\portrait-selected.svg",
+      "sha256": "dacd456376cc113fac6c8a6f0e768c22c286704cdf2143868cfd4ce9534def1b",
+      "path": "game/assets/ui/hunting-formation/portrait-selected.svg"
+    },
+    {
+      "bytes": 1079,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\portrait-selected.svg.import",
+      "sha256": "87195fe313905cc4a75059992f4ba3411de93373ca7ab22f9922da0babeb7519",
+      "path": "game/assets/ui/hunting-formation/portrait-selected.svg.import"
+    },
+    {
+      "bytes": 4748,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\power-0.svg",
+      "sha256": "59fb14ddb75c5f10b24ec6fc1e3726e5073c8c200757d1816b1742de2e58f1d1",
+      "path": "game/assets/ui/hunting-formation/power-0.svg"
+    },
+    {
+      "bytes": 1049,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\power-0.svg.import",
+      "sha256": "68982e616db0797ba3beae861863893e9e093ed3f0cd01e01f027ed53d25f319",
+      "path": "game/assets/ui/hunting-formation/power-0.svg.import"
+    },
+    {
+      "bytes": 2834,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\power-1.svg",
+      "sha256": "08b8c0afd51de20b87652150320256148c1a1f07ef858223d1eb6bcf180be83c",
+      "path": "game/assets/ui/hunting-formation/power-1.svg"
+    },
+    {
+      "bytes": 1050,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\power-1.svg.import",
+      "sha256": "5732843a71d0363117377c759d0092d1e9ead698099847879a430956c992020e",
+      "path": "game/assets/ui/hunting-formation/power-1.svg.import"
+    },
+    {
+      "bytes": 4276,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\power-2.svg",
+      "sha256": "fd0b94145f0abebe8dd48cba104cbf45a10eb132e3f1ab858b98bd55a8c0dc46",
+      "path": "game/assets/ui/hunting-formation/power-2.svg"
+    },
+    {
+      "bytes": 1050,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\power-2.svg.import",
+      "sha256": "ae12daea78549d9e10446e009260b43ccedd2beabe3aa54369508b7ba5885aac",
+      "path": "game/assets/ui/hunting-formation/power-2.svg.import"
+    },
+    {
+      "bytes": 5495,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\power-3.svg",
+      "sha256": "d0ac00901975cc0ec3f69bd1cb2d4eaaf546254b8f31fca4e8967f8477cbd43f",
+      "path": "game/assets/ui/hunting-formation/power-3.svg"
+    },
+    {
+      "bytes": 1049,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\power-3.svg.import",
+      "sha256": "03682637fd8e3f03c5cd7bcc507be1552b3be283adeb5e07fb5570b56a5b5aab",
+      "path": "game/assets/ui/hunting-formation/power-3.svg.import"
+    },
+    {
+      "bytes": 6828,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\power-8.svg",
+      "sha256": "7328d883103c25f32c932f182e1058d5581347d833e0c19a97e299b681afc870",
+      "path": "game/assets/ui/hunting-formation/power-8.svg"
+    },
+    {
+      "bytes": 1050,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\power-8.svg.import",
+      "sha256": "d5fce8cdf9ef00d3613c8661d88404f30bd05187481206b7d56a63bb0676b314",
+      "path": "game/assets/ui/hunting-formation/power-8.svg.import"
+    },
+    {
+      "bytes": 3710,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\power-comma.svg",
+      "sha256": "e6a9a0275f299562f6bc9caab91840ceaf69766dfb184e9b8eb67aecd437210a",
+      "path": "game/assets/ui/hunting-formation/power-comma.svg"
+    },
+    {
+      "bytes": 1062,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\power-comma.svg.import",
+      "sha256": "7eeec4dbfe91b990822543cad0b17d9458fd45965e270c72f6a575739c8b331a",
+      "path": "game/assets/ui/hunting-formation/power-comma.svg.import"
+    },
+    {
+      "bytes": 2452115,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\preparation-plaque-atlas.png",
+      "sha256": "8e44d29c2c01ed3eb5e3ba5263ae896802b4c0d86df700d4477606286e904674",
+      "path": "game/assets/ui/hunting-formation/preparation-plaque-atlas.png"
+    },
+    {
+      "bytes": 1004,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\preparation-plaque-atlas.png.import",
+      "sha256": "f9acbf45912eb00eaf72f56b09edcdf362bb39ffef391460694768fae6ff3418",
+      "path": "game/assets/ui/hunting-formation/preparation-plaque-atlas.png.import"
+    },
+    {
+      "bytes": 2919,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\vs-backdrop.svg",
+      "sha256": "316559510f5930a59f6864897bb1f27ed437fec793f5abb6d02241e01c725408",
+      "path": "game/assets/ui/hunting-formation/vs-backdrop.svg"
+    },
+    {
+      "bytes": 1062,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\vs-backdrop.svg.import",
+      "sha256": "ada2c294f2de62a0e139a277f3fabc186f46bba314566efcc368dbe440146b3c",
+      "path": "game/assets/ui/hunting-formation/vs-backdrop.svg.import"
+    },
+    {
+      "bytes": 4730,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\vs-s.svg",
+      "sha256": "7e0dda7ff47933431eb10db8413ffea6eb5b46c2310a939806103bf189e5185b",
+      "path": "game/assets/ui/hunting-formation/vs-s.svg"
+    },
+    {
+      "bytes": 1041,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\vs-s.svg.import",
+      "sha256": "ef060733c60e9a4dcdc734ea51ed1a53a3dad3f05f81a5a6c9306e4ca99a324b",
+      "path": "game/assets/ui/hunting-formation/vs-s.svg.import"
+    },
+    {
+      "bytes": 2341,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\vs-v.svg",
+      "sha256": "4027ebe32cebe16d61a687ea74b44a12aa4c3a14769bf02b85e74fdce73d0a53",
+      "path": "game/assets/ui/hunting-formation/vs-v.svg"
+    },
+    {
+      "bytes": 1041,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-formation\\vs-v.svg.import",
+      "sha256": "41f7b3c2c29ba77c1d58fe6853cdb20a7476a3bc7bdd7a9386a7a962396784ce",
+      "path": "game/assets/ui/hunting-formation/vs-v.svg.import"
+    },
+    {
+      "bytes": 142741,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-match\\effects\\impact_medium.png",
+      "sha256": "4dfd751d7c958d4c9675fc8c825053d7959ae3082b8a8fdce42fd4f759ef7ede",
+      "path": "game/assets/ui/hunting-match/effects/impact_medium.png"
+    },
+    {
+      "bytes": 974,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-match\\effects\\impact_medium.png.import",
+      "sha256": "aa7c613dd5935f4a95d1a81152a64d85f2ffb1ff37d406a42e5c946cb34dd56b",
+      "path": "game/assets/ui/hunting-match/effects/impact_medium.png.import"
+    },
+    {
+      "bytes": 137784,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-match\\effects\\impact_soft.png",
+      "sha256": "a505b59c57c5448ee31be115d3f91a0d7eaf322918374669009542ae4972a77f",
+      "path": "game/assets/ui/hunting-match/effects/impact_soft.png"
+    },
+    {
+      "bytes": 969,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-match\\effects\\impact_soft.png.import",
+      "sha256": "5e7efcab00798979af4c58f524875a5f9cefceafab599d0e4eff25408e5c0911",
+      "path": "game/assets/ui/hunting-match/effects/impact_soft.png.import"
+    },
+    {
+      "bytes": 142911,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-match\\effects\\impact_strong.png",
+      "sha256": "d6339b4361649e31dd72762eacc02fcb8a85720f1af1d90833a687a79d60b7eb",
+      "path": "game/assets/ui/hunting-match/effects/impact_strong.png"
+    },
+    {
+      "bytes": 974,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-match\\effects\\impact_strong.png.import",
+      "sha256": "14e01dae0469a2ecfd6de13ffb14add53fd7f2f8b8e22963ac6e638f0405da08",
+      "path": "game/assets/ui/hunting-match/effects/impact_strong.png.import"
+    },
+    {
+      "bytes": 2855768,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v001\\battle-clean-v001.png",
+      "sha256": "a393af19d94e9292df7fe64d4227c64acd6aa1ac3d1c5ba6f0e5e669b46b8581",
+      "path": "game/assets/ui/hunting-v001/battle-clean-v001.png"
+    },
+    {
+      "bytes": 978,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v001\\battle-clean-v001.png.import",
+      "sha256": "35556f648f028eb6c54ca92d0e0114a317562f4e53449435267a4808df9995fb",
+      "path": "game/assets/ui/hunting-v001/battle-clean-v001.png.import"
+    },
+    {
+      "bytes": 1305,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\charge-value-plate.svg",
+      "sha256": "dd2aa3aff85ee2a034d704fbf10f6a36b73d74ad7794c6b6cc87217c3b6b6c32",
+      "path": "game/assets/ui/hunting-v006/charge-value-plate.svg"
+    },
+    {
+      "bytes": 1078,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\charge-value-plate.svg.import",
+      "sha256": "f5030e3222b00eba7ee0ee663fc8baec932ddcc766674de58a4981ed6432dfbd",
+      "path": "game/assets/ui/hunting-v006/charge-value-plate.svg.import"
+    },
+    {
+      "bytes": 169616,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\cooperative-disabled.png",
+      "sha256": "ca24ed99b79d67a52602fa168442baf5b336a2d72ec2b97a9bb751d5f9a99dc3",
+      "path": "game/assets/ui/hunting-v006/cooperative-disabled.png"
+    },
+    {
+      "bytes": 987,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\cooperative-disabled.png.import",
+      "sha256": "6ee9f1d19dbbd5be53e539a98b97f8fbe186e4e281caedb2a802d9feb81e7d67",
+      "path": "game/assets/ui/hunting-v006/cooperative-disabled.png.import"
+    },
+    {
+      "bytes": 215051,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\forest-title-wood.png",
+      "sha256": "e86525f21a06a5f4df3ce9f6512fc77a448ffa49547f4ddfa661bd3f57e57497",
+      "path": "game/assets/ui/hunting-v006/forest-title-wood.png"
+    },
+    {
+      "bytes": 977,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\forest-title-wood.png.import",
+      "sha256": "e5e3400d0c365227fbcd88af479e84af0c1ed791e010c0f53461399b53d85266",
+      "path": "game/assets/ui/hunting-v006/forest-title-wood.png.import"
+    },
+    {
+      "bytes": 2128310,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\hunters-foliage-group-v001.png",
+      "sha256": "b7fdc857437c1d828d32e98eb11876d8a301f36c5b27813ccfb990898c4cb970",
+      "path": "game/assets/ui/hunting-v006/hunters-foliage-group-v001.png"
+    },
+    {
+      "bytes": 1005,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\hunters-foliage-group-v001.png.import",
+      "sha256": "1a76518a41c3b8d84438e077e86ff3aadb08e1f1e9d63cf2ad017f33e7d5899f",
+      "path": "game/assets/ui/hunting-v006/hunters-foliage-group-v001.png.import"
+    },
+    {
+      "bytes": 505884,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\objective-parchment.png",
+      "sha256": "85a6937ed22b9bf69987405bcbe2d14a2b2b5b2f6f37e6d8df632145200f82fc",
+      "path": "game/assets/ui/hunting-v006/objective-parchment.png"
+    },
+    {
+      "bytes": 983,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\objective-parchment.png.import",
+      "sha256": "7463f25957db7af281088a149df738d55eb35118efc9acc32dba286f57ccc9d6",
+      "path": "game/assets/ui/hunting-v006/objective-parchment.png.import"
+    },
+    {
+      "bytes": 264976,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\party-hp-plate.png",
+      "sha256": "d6a48fddeec1b0ef7ea106b699848ba04944259252144d980d164278ad884b87",
+      "path": "game/assets/ui/hunting-v006/party-hp-plate.png"
+    },
+    {
+      "bytes": 969,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\party-hp-plate.png.import",
+      "sha256": "5c4de3b484207d4f808e62988cbe073e95f4eceb942928a843fbb9d451022723",
+      "path": "game/assets/ui/hunting-v006/party-hp-plate.png.import"
+    },
+    {
+      "bytes": 327776,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\primary-spear.png",
+      "sha256": "86f2924d767bb15112d7d8e50ed8f2321c8bbd6e968836e73ff302ee2ff5a818",
+      "path": "game/assets/ui/hunting-v006/primary-spear.png"
+    },
+    {
+      "bytes": 966,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\primary-spear.png.import",
+      "sha256": "74d46b584869822f823e967206b971d1e7d42056d92d8b839764c7d9022fc181",
+      "path": "game/assets/ui/hunting-v006/primary-spear.png.import"
+    },
+    {
+      "bytes": 2234561,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\right-panel.png",
+      "sha256": "6a0b915a30e35999c52183e5455022d3ccc8d3d63430f5b4aa40492305e7c409",
+      "path": "game/assets/ui/hunting-v006/right-panel.png"
+    },
+    {
+      "bytes": 959,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\right-panel.png.import",
+      "sha256": "671c19aefead61f8c832935ae3eebbee8d63f303b19e3a04159fbd3eb2195725",
+      "path": "game/assets/ui/hunting-v006/right-panel.png.import"
+    },
+    {
+      "bytes": 211296,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\strong-attack.png",
+      "sha256": "783efd2f95785e49086261df38fd66920c8e5b64b18549258ad9c4e7f0d7ca56",
+      "path": "game/assets/ui/hunting-v006/strong-attack.png"
+    },
+    {
+      "bytes": 966,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\hunting-v006\\strong-attack.png.import",
+      "sha256": "1edc4858fb5cd0acde3e3ebe6be63eed9a178acb60c6699cbfe40094506e4ee4",
+      "path": "game/assets/ui/hunting-v006/strong-attack.png.import"
+    },
+    {
+      "bytes": 1807,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\motion-lab-02\\back-gold.svg",
+      "sha256": "b253b7a37311cb7790e2dcb6ed81234da6055d40b63e9bd52a8afbd5e3946079",
+      "path": "game/assets/ui/motion-lab-02/back-gold.svg"
+    },
+    {
+      "bytes": 1051,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\motion-lab-02\\back-gold.svg.import",
+      "sha256": "b37e41b55c72be64d1d865daf4bcd56f1afd3eae8755348606d93815762b6460",
+      "path": "game/assets/ui/motion-lab-02/back-gold.svg.import"
+    },
+    {
+      "bytes": 1820,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\motion-lab-02\\motion-gold.svg",
+      "sha256": "a700bd3e00350268a41a00e2807443e8acec7719d2c8c7f9cb82a8e2d54de42a",
+      "path": "game/assets/ui/motion-lab-02/motion-gold.svg"
+    },
+    {
+      "bytes": 1057,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\motion-lab-02\\motion-gold.svg.import",
+      "sha256": "4ed136e9c4b7b3cf6641d0e23808fbe950c523db56eef2fdf13d696201adab8b",
+      "path": "game/assets/ui/motion-lab-02/motion-gold.svg.import"
+    },
+    {
+      "bytes": 1820,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\motion-lab-02\\motion-selected.svg",
+      "sha256": "476f614d5d8c22fa81c2ce8b1de4522f8ce8407aa7baa4c6a263d805b66ff25f",
+      "path": "game/assets/ui/motion-lab-02/motion-selected.svg"
+    },
+    {
+      "bytes": 1069,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\motion-lab-02\\motion-selected.svg.import",
+      "sha256": "3abb4aa13b34d3644c9056a332d8d2147407e7b2ae9cfb349fc8a230e9108b65",
+      "path": "game/assets/ui/motion-lab-02/motion-selected.svg.import"
+    },
+    {
+      "bytes": 813,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\motion-lab-02\\motion-silver.svg",
+      "sha256": "6c65043dc36d1c21cdd8abf12c4d70dbb6cad41e14c4851dbd0f114b7a7e54b3",
+      "path": "game/assets/ui/motion-lab-02/motion-silver.svg"
+    },
+    {
+      "bytes": 1064,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\motion-lab-02\\motion-silver.svg.import",
+      "sha256": "2096886114ec5ba03e7c199fc02abf3ca69dcf497fc625cea8b2dc4859143f6c",
+      "path": "game/assets/ui/motion-lab-02/motion-silver.svg.import"
+    },
+    {
+      "bytes": 1534,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\motion-lab-02\\toggle-off.svg",
+      "sha256": "e3a843e80b7ee7f14eda231283a13a01385b8a316210080aa4898df5a1dc38d5",
+      "path": "game/assets/ui/motion-lab-02/toggle-off.svg"
+    },
+    {
+      "bytes": 1055,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\motion-lab-02\\toggle-off.svg.import",
+      "sha256": "0b0fa6b3ce035f139c88b681ae3355d016e4f3aea1cb18225b51e272fbca8656",
+      "path": "game/assets/ui/motion-lab-02/toggle-off.svg.import"
+    },
+    {
+      "bytes": 1556,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\motion-lab-02\\toggle-on.svg",
+      "sha256": "dd9e19a8d782b0bb6a7d1861ca0f481d62de2083d39ced684849f54655466b9c",
+      "path": "game/assets/ui/motion-lab-02/toggle-on.svg"
+    },
+    {
+      "bytes": 1052,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\motion-lab-02\\toggle-on.svg.import",
+      "sha256": "edfdcb0f9fd380f328753c08a77264c218fd1dcf71262d3b5e95162c7f78642c",
+      "path": "game/assets/ui/motion-lab-02/toggle-on.svg.import"
+    },
+    {
+      "bytes": 16935,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\back-button.png",
+      "sha256": "af6fed47dc748a8dc0c32460717e94888309b566d3a94bf7e2a98e22c7bf4862",
+      "path": "game/assets/ui/s40800-relic-codex/back-button.png"
+    },
+    {
+      "bytes": 966,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\back-button.png.import",
+      "sha256": "f04a26ffc41e4409b7683a36879acd6bb061108c59b55f363386165b14642574",
+      "path": "game/assets/ui/s40800-relic-codex/back-button.png.import"
+    },
+    {
+      "bytes": 891,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\badge-required-gold.png",
+      "sha256": "3c3234e9601b438abf6fc4461e1d5b0623c500944c02d75cc2d5221b0ca7c556",
+      "path": "game/assets/ui/s40800-relic-codex/badge-required-gold.png"
+    },
+    {
+      "bytes": 989,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\badge-required-gold.png.import",
+      "sha256": "c2a3db313c2fe71861042fd4688962cf12e4884638f86911e8d7a61bcda3a53e",
+      "path": "game/assets/ui/s40800-relic-codex/badge-required-gold.png.import"
+    },
+    {
+      "bytes": 2589420,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\book-and-village-empty.png",
+      "sha256": "7ce3365cd5e19fa22ccf753ec439d01a5e94b929e3f925866135ebb76b9c428b",
+      "path": "game/assets/ui/s40800-relic-codex/book-and-village-empty.png"
+    },
+    {
+      "bytes": 997,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\book-and-village-empty.png.import",
+      "sha256": "f118f953111a938d2931b25b124ff8764c2deffecce6938fb19ef4c62d0a12ef",
+      "path": "game/assets/ui/s40800-relic-codex/book-and-village-empty.png.import"
+    },
+    {
+      "bytes": 346,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\card-arrow.svg",
+      "sha256": "9e6281c6e472264fcab3641a997c1d81c45f8b3612bc52047818885b3790ec6a",
+      "path": "game/assets/ui/s40800-relic-codex/card-arrow.svg"
+    },
+    {
+      "bytes": 1060,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\card-arrow.svg.import",
+      "sha256": "3f9934d49e0daf4718a81af20c4b79879cea9971ee7e38351b9cf03a05d7af52",
+      "path": "game/assets/ui/s40800-relic-codex/card-arrow.svg.import"
+    },
+    {
+      "bytes": 2757901,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\codex-cover.png",
+      "sha256": "a32c42c559d8112099c252f460d22d58493345ea1c268ee1901e25fc15b2cb95",
+      "path": "game/assets/ui/s40800-relic-codex/codex-cover.png"
+    },
+    {
+      "bytes": 966,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\codex-cover.png.import",
+      "sha256": "acc4da1194976c96b2115b918dc3a96b21f333aad0cf686a69abcb6ccf0fa5b6",
+      "path": "game/assets/ui/s40800-relic-codex/codex-cover.png.import"
+    },
+    {
+      "bytes": 524827,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\intro-cover.png",
+      "sha256": "a1e7e25c91a67996b4f7707d483acf017a38b87c8ea62c8dae07221a55018807",
+      "path": "game/assets/ui/s40800-relic-codex/intro-cover.png"
+    },
+    {
+      "bytes": 966,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\intro-cover.png.import",
+      "sha256": "8ecdd845e0d65a9f679a9b76589673c990e0e99be1684a83d23738002012b245",
+      "path": "game/assets/ui/s40800-relic-codex/intro-cover.png.import"
+    },
+    {
+      "bytes": 314,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\museum-arrow.svg",
+      "sha256": "247271ee75c9644906d7f14e76b80bbc9ba796a9a60e44bef5fdbfa86c1c5765",
+      "path": "game/assets/ui/s40800-relic-codex/museum-arrow.svg"
+    },
+    {
+      "bytes": 1066,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\museum-arrow.svg.import",
+      "sha256": "cf35bcdb710fdd86462fe81663436a9a63189f12df12a093f25cacfc583169af",
+      "path": "game/assets/ui/s40800-relic-codex/museum-arrow.svg.import"
+    },
+    {
+      "bytes": 331,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\record-play.svg",
+      "sha256": "408a55c29ab69f67d703d8c5e65f9cdcc79671c40285ab7fb44df0fd348176cd",
+      "path": "game/assets/ui/s40800-relic-codex/record-play.svg"
+    },
+    {
+      "bytes": 1063,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\record-play.svg.import",
+      "sha256": "a143331d27d034f7f554f87783ddc3c855627195ea35841464318918382a99aa",
+      "path": "game/assets/ui/s40800-relic-codex/record-play.svg.import"
+    },
+    {
+      "bytes": 4114,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\tab-record-active.png",
+      "sha256": "25ee2ac190c18cf4d2bc56ae8187e6b7513de072039df2235361dc0de752e907",
+      "path": "game/assets/ui/s40800-relic-codex/tab-record-active.png"
+    },
+    {
+      "bytes": 984,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\tab-record-active.png.import",
+      "sha256": "0301adaa487f3b001a1e7cb2e4d684e4c36e743791087fa32adb1976bd6b1008",
+      "path": "game/assets/ui/s40800-relic-codex/tab-record-active.png.import"
+    },
+    {
+      "bytes": 4037,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\tab-record-idle.png",
+      "sha256": "e30b85f55243d0d52c2d9cba51c8ab7b7eb728f57c81391ba3e44b25f6ac6e05",
+      "path": "game/assets/ui/s40800-relic-codex/tab-record-idle.png"
+    },
+    {
+      "bytes": 978,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\tab-record-idle.png.import",
+      "sha256": "72d21e9d990eae239785cb5257505cdcffc8d6d31336167b2990ec68eb00d833",
+      "path": "game/assets/ui/s40800-relic-codex/tab-record-idle.png.import"
+    },
+    {
+      "bytes": 3767,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\tab-relic-active.png",
+      "sha256": "89879372cc003770b4894579fe43ea346a0f8e69b5b7605ca53e8f45398d26c2",
+      "path": "game/assets/ui/s40800-relic-codex/tab-relic-active.png"
+    },
+    {
+      "bytes": 981,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\tab-relic-active.png.import",
+      "sha256": "7949363e2602e33b07d36e325b23175058e6ae1ba13a31fa8396f81d18f65ec5",
+      "path": "game/assets/ui/s40800-relic-codex/tab-relic-active.png.import"
+    },
+    {
+      "bytes": 3750,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\tab-relic-idle.png",
+      "sha256": "48c1a88c227bfc6af62121683ecbdc5d5d31727efa39561faa67a3a530bc4a05",
+      "path": "game/assets/ui/s40800-relic-codex/tab-relic-idle.png"
+    },
+    {
+      "bytes": 974,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\s40800-relic-codex\\tab-relic-idle.png.import",
+      "sha256": "e092d79f9324482654b3482a3fc015585ddd3dcbdd915f3035af806a040e8643",
+      "path": "game/assets/ui/s40800-relic-codex/tab-relic-idle.png.import"
+    },
+    {
+      "bytes": 1330351,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\saebom-melee-test47\\near-2sp.png",
+      "sha256": "efb912b496a6bc57e2841e768f99bf20f3ebeda1de1569559b89486cbf0f9883",
+      "path": "game/assets/ui/saebom-melee-test47/near-2sp.png"
+    },
+    {
+      "bytes": 958,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\saebom-melee-test47\\near-2sp.png.import",
+      "sha256": "3b353ccd2ad5d9dbede898020313f443cbbfa8c7b97218dbd3f474d7bfee7e79",
+      "path": "game/assets/ui/saebom-melee-test47/near-2sp.png.import"
+    },
+    {
+      "bytes": 105192,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\test55-portraits\\hangyeol-hurt.png",
+      "sha256": "6869a18adb90534887e95665661237821b86dd29ea6b3d4d293de9c9181d32ab",
+      "path": "game/assets/ui/test55-portraits/hangyeol-hurt.png"
+    },
+    {
+      "bytes": 970,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\test55-portraits\\hangyeol-hurt.png.import",
+      "sha256": "5794dedf4c8998f61b2c19d304ddfbe7afda0254ff9291560eeccdc35e0754f6",
+      "path": "game/assets/ui/test55-portraits/hangyeol-hurt.png.import"
+    },
+    {
+      "bytes": 98363,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\test55-portraits\\saebom-hurt.png",
+      "sha256": "45129ed1e476507ce089ab43ad9bc6300c0089456bf617edbdfe7c70fdeb6d80",
+      "path": "game/assets/ui/test55-portraits/saebom-hurt.png"
+    },
+    {
+      "bytes": 964,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\test55-portraits\\saebom-hurt.png.import",
+      "sha256": "6d3e314d1820a7bc8b974cd7adfa11eb79d3c9f4f829bee9d05224f9014616bb",
+      "path": "game/assets/ui/test55-portraits/saebom-hurt.png.import"
+    },
+    {
+      "bytes": 95153,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\test55-portraits\\uram-hurt.png",
+      "sha256": "28b41df6ec83ea429d54391f7966a480b2be9996de01463517e87f88ff899513",
+      "path": "game/assets/ui/test55-portraits/uram-hurt.png"
+    },
+    {
+      "bytes": 957,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\test55-portraits\\uram-hurt.png.import",
+      "sha256": "b0c862d4855d1ff524b8a912bab4b8a25721249657dbb85aa2858bc193a98273",
+      "path": "game/assets/ui/test55-portraits/uram-hurt.png.import"
+    },
+    {
+      "bytes": 2925321,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\title-hanbando\\hanbando-start-background-v1.png",
+      "sha256": "45cf68414cd78caf68a51c397f19e2832be4e4c662e96a080155c9fde25abe78",
+      "path": "game/assets/ui/title-hanbando/hanbando-start-background-v1.png"
+    },
+    {
+      "bytes": 1013,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\title-hanbando\\hanbando-start-background-v1.png.import",
+      "sha256": "8dff491da1ca8a43d9d7cb301797e158ea0332a2a0a7555843863dcd8f0844b8",
+      "path": "game/assets/ui/title-hanbando/hanbando-start-background-v1.png.import"
+    },
+    {
+      "bytes": 2206200,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\title-hanbando\\hanbando-upheaval-logo-v1.png",
+      "sha256": "916e9fb6bd60f61cd9992345b63c8e236089e8199da1d458598da7bab8aa9f73",
+      "path": "game/assets/ui/title-hanbando/hanbando-upheaval-logo-v1.png"
+    },
+    {
+      "bytes": 1004,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\title-hanbando\\hanbando-upheaval-logo-v1.png.import",
+      "sha256": "15d466e9a9f8b06159a217148164883437902aaa42dbbd2c6032b1e00ec059dc",
+      "path": "game/assets/ui/title-hanbando/hanbando-upheaval-logo-v1.png.import"
+    },
+    {
+      "bytes": 3001981,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\title-hanbando\\start-background-clean-v1.png",
+      "sha256": "98230308a656c526ba00751531c0f15abaf0cb195e3ce48b096499f1ef14996b",
+      "path": "game/assets/ui/title-hanbando/start-background-clean-v1.png"
+    },
+    {
+      "bytes": 1004,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\title-hanbando\\start-background-clean-v1.png.import",
+      "sha256": "6ff986918e6a30fdf98701076b4cb8200d83d4dff0f90603535b3cf21a1b52af",
+      "path": "game/assets/ui/title-hanbando/start-background-clean-v1.png.import"
+    },
+    {
+      "bytes": 224109,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\chapter-map-bg.png",
+      "sha256": "455052532aa08cdd0310b8eaac4abe74f431bc0102a78f53473f1c185b26e09c",
+      "path": "game/assets/ui/v0158/chapter-map-bg.png"
+    },
+    {
+      "bytes": 962,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\chapter-map-bg.png.import",
+      "sha256": "5b5dae3f81794896c5d006445e1d75a8c3bb316a14c94e126de52c1f12c7cb4e",
+      "path": "game/assets/ui/v0158/chapter-map-bg.png.import"
+    },
+    {
+      "bytes": 151637,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\quest-common-bg.png",
+      "sha256": "4755bb9f606265ccedac70a3172b974bda6231cc60064ba62ef0517a7d81e0b6",
+      "path": "game/assets/ui/v0158/quest-common-bg.png"
+    },
+    {
+      "bytes": 964,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\quest-common-bg.png.import",
+      "sha256": "bfc01019f18e549cf0bf9c29527fbaed6606b3b7f9a745ca60c6ffd4b49c9db5",
+      "path": "game/assets/ui/v0158/quest-common-bg.png.import"
+    },
+    {
+      "bytes": 9366,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\quest-hud-fold.png",
+      "sha256": "f3ee908267bddf80873f57c24a79db83de296fd94c964afec57ceeeb85b38095",
+      "path": "game/assets/ui/v0158/quest-hud-fold.png"
+    },
+    {
+      "bytes": 961,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\quest-hud-fold.png.import",
+      "sha256": "6c930ffbf992d60d95d17f0fae8f4090b3d21987bad8df170aeaaef6c7894a9e",
+      "path": "game/assets/ui/v0158/quest-hud-fold.png.import"
+    },
+    {
+      "bytes": 174682,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\quest-hud-paper.png",
+      "sha256": "7a1d10fdc7a8a4242466996d426b45741e4ee2be4d6d52d0a8319aeef50db937",
+      "path": "game/assets/ui/v0158/quest-hud-paper.png"
+    },
+    {
+      "bytes": 965,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\quest-hud-paper.png.import",
+      "sha256": "0dac64f71792d72d6cbad20de0df99d0ed5ac4046c8db5b8adb660806472f4a6",
+      "path": "game/assets/ui/v0158/quest-hud-paper.png.import"
+    },
+    {
+      "bytes": 163848,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\quest-panel-bg.png",
+      "sha256": "6780fac8f2735cdb5cfebee40fd0482b74b28d464d9330f557f2f33ef31a2f5e",
+      "path": "game/assets/ui/v0158/quest-panel-bg.png"
+    },
+    {
+      "bytes": 962,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\quest-panel-bg.png.import",
+      "sha256": "127d4acda56914372f7e5303c9f4ee4882f1b35bfe720b3ebaa45fc2691ff5dc",
+      "path": "game/assets/ui/v0158/quest-panel-bg.png.import"
+    },
+    {
+      "bytes": 166593,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\quest-selected-bg.png",
+      "sha256": "7bc527b8ed796e1de37fda33f3bf1c89b389f95f8f671a61f0fd907a802674d6",
+      "path": "game/assets/ui/v0158/quest-selected-bg.png"
+    },
+    {
+      "bytes": 971,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\quest-selected-bg.png.import",
+      "sha256": "f836bb020bfdf14f5c5a418743a4d62dd580ea0cf215e993e9d79c3a9bfc608a",
+      "path": "game/assets/ui/v0158/quest-selected-bg.png.import"
+    },
+    {
+      "bytes": 186981,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\quest-track-bg.png",
+      "sha256": "5b52c0b7000cfb035c484b6073114cf867f66fcd93f2baa7a05ea3487fccc796",
+      "path": "game/assets/ui/v0158/quest-track-bg.png"
+    },
+    {
+      "bytes": 961,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\quest-track-bg.png.import",
+      "sha256": "ab8de9e6a969bfbf1c31a76e0529ae7beed19d68c9c3777198d47f17f0f6f059",
+      "path": "game/assets/ui/v0158/quest-track-bg.png.import"
+    },
+    {
+      "bytes": 300,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\road_ribbon.gdshader",
+      "sha256": "1b93800b4286e7d572ab63bbefb2cbfb3d267dbd6aac6ab47f4e498dc6a25335",
+      "path": "game/assets/ui/v0158/road_ribbon.gdshader"
+    },
+    {
+      "bytes": 19,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\road_ribbon.gdshader.uid",
+      "sha256": "a7b6e4af0b46d15e279b0376a076dafeb34c6de63c14a661bf57999e5ca0bb88",
+      "path": "game/assets/ui/v0158/road_ribbon.gdshader.uid"
+    },
+    {
+      "bytes": 296,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\sound-off.svg",
+      "sha256": "621915e81e1ae6222fdb38d3e5ab2e7b78d49dcd0117e91196f9921a3b206247",
+      "path": "game/assets/ui/v0158/sound-off.svg"
+    },
+    {
+      "bytes": 1043,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\sound-off.svg.import",
+      "sha256": "d96f1cdcd613caaf5aac1ad7b817265aeb42eed683abba20aa182ba3ea5be050",
+      "path": "game/assets/ui/v0158/sound-off.svg.import"
+    },
+    {
+      "bytes": 274,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\sound-on.svg",
+      "sha256": "b6ee7ae947fb91b86811d4124d4bd7c9b0139c12e60723acc45cc820d261bd90",
+      "path": "game/assets/ui/v0158/sound-on.svg"
+    },
+    {
+      "bytes": 1041,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\sound-on.svg.import",
+      "sha256": "1060aaa6ff9b848eccce61fa3f28df2c7f704b89bc8f512bfe8d5b28ceb8cd57",
+      "path": "game/assets/ui/v0158/sound-on.svg.import"
+    },
+    {
+      "bytes": 93077,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\upgrade-curve.png",
+      "sha256": "fb98c04d9e9710fef8548e36d2a149365459be301355ea1207d85beec3c52ef7",
+      "path": "game/assets/ui/v0158/upgrade-curve.png"
+    },
+    {
+      "bytes": 959,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0158\\upgrade-curve.png.import",
+      "sha256": "010ac26a137727bc0deb8d87861e2287b87001947d4d72072fe8e1aadf1b2b28",
+      "path": "game/assets/ui/v0158/upgrade-curve.png.import"
+    },
+    {
+      "bytes": 1143750,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0159\\guide-character.png",
+      "sha256": "f82906774293b8834d7487d888ce22430522e6a4815394f9cfa32083f6dc2654",
+      "path": "game/assets/ui/v0159/guide-character.png"
+    },
+    {
+      "bytes": 965,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0159\\guide-character.png.import",
+      "sha256": "6315f611c91690c1a8877e3084adb894eace060d63f628902ce1175620b4107f",
+      "path": "game/assets/ui/v0159/guide-character.png.import"
+    },
+    {
+      "bytes": 126439,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0159\\guide-close.png",
+      "sha256": "356008e2d5b786686a4007a20b8dba977c44b62113448d79048619df5eca00c3",
+      "path": "game/assets/ui/v0159/guide-close.png"
+    },
+    {
+      "bytes": 953,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0159\\guide-close.png.import",
+      "sha256": "2673c746aa8fe037381f803f6103beb2bc36df2f9a13f9b98488082d3091639a",
+      "path": "game/assets/ui/v0159/guide-close.png.import"
+    },
+    {
+      "bytes": 1431602,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0159\\guide-panel.png",
+      "sha256": "4f1fb6d795ff07ba6734dff7163e2151bbdefe00aa45e7475d6cf3dd6ff74013",
+      "path": "game/assets/ui/v0159/guide-panel.png"
+    },
+    {
+      "bytes": 952,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0159\\guide-panel.png.import",
+      "sha256": "2904118b95feb6a0a3352361b2e148082ed10275dd9c98f4c6363527522791d2",
+      "path": "game/assets/ui/v0159/guide-panel.png.import"
+    },
+    {
+      "bytes": 1497498,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-common-bg.png",
+      "sha256": "d0f61eb28abf315b7dd79ca0083c8d29d090a8229a9022bc10bae707207111e4",
+      "path": "game/assets/ui/v0160/quest-common-bg.png"
+    },
+    {
+      "bytes": 965,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-common-bg.png.import",
+      "sha256": "bdb8a27c569b62d879cb748383030edd624b08f790cf0ae38e123e50ce0f0ba5",
+      "path": "game/assets/ui/v0160/quest-common-bg.png.import"
+    },
+    {
+      "bytes": 1136725,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-huts-atlas.png",
+      "sha256": "02a93a4e37cd99f7d103b550e1261d737a4b31a778519e5473ed26f92f41d5bc",
+      "path": "game/assets/ui/v0160/quest-huts-atlas.png"
+    },
+    {
+      "bytes": 967,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-huts-atlas.png.import",
+      "sha256": "d92947976dc5cc42d1425eae3d48d81398e6a8100fd629026c4b6b1a810a4856",
+      "path": "game/assets/ui/v0160/quest-huts-atlas.png.import"
+    },
+    {
+      "bytes": 2163362,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-icons-atlas.png",
+      "sha256": "c587de9aef68488b9cc9efa1825ada57ee0860a710bb3ed03cc392afc6037c87",
+      "path": "game/assets/ui/v0160/quest-icons-atlas.png"
+    },
+    {
+      "bytes": 971,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-icons-atlas.png.import",
+      "sha256": "25bcea79a47fda6ac43a5eebaab9ab385fbcfefab2fe16fac91f26cf0bb93793",
+      "path": "game/assets/ui/v0160/quest-icons-atlas.png.import"
+    },
+    {
+      "bytes": 964960,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-leather.png",
+      "sha256": "2c699fb1c8ac424959d028972ef8615a08cb0d4586d907f7aba1663e5995aab0",
+      "path": "game/assets/ui/v0160/quest-leather.png"
+    },
+    {
+      "bytes": 958,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-leather.png.import",
+      "sha256": "b88e47cdf2555a6ab13f235c489f05dcfc7db4ce0a12ac9e2d5f64a4b4438043",
+      "path": "game/assets/ui/v0160/quest-leather.png.import"
+    },
+    {
+      "bytes": 1571582,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-selected-bg.png",
+      "sha256": "13aa35ec04e5fcfd7dd2c97184d76bc59799ce8b5bcddafc2bc6aa47a6bdbc94",
+      "path": "game/assets/ui/v0160/quest-selected-bg.png"
+    },
+    {
+      "bytes": 971,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-selected-bg.png.import",
+      "sha256": "13d06038b5d26512931746374636c710c93c506196bfd84c5f4f9214197842ed",
+      "path": "game/assets/ui/v0160/quest-selected-bg.png.import"
+    },
+    {
+      "bytes": 2091923,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-story-glow.png",
+      "sha256": "257f3993b455cf6d9faae45b8ec146eaaf4d00c20a43341569bbeedcd1f6530a",
+      "path": "game/assets/ui/v0160/quest-story-glow.png"
+    },
+    {
+      "bytes": 967,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-story-glow.png.import",
+      "sha256": "ffffef3fd600655eb96c6951702fb4de8c4fe3d5fb32f477e9db833749342f78",
+      "path": "game/assets/ui/v0160/quest-story-glow.png.import"
+    },
+    {
+      "bytes": 1890584,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-track-bg.png",
+      "sha256": "56943605d1371983b5290ff79b322bfe2b7b2874e8009e415d6a670ef36d3aff",
+      "path": "game/assets/ui/v0160/quest-track-bg.png"
+    },
+    {
+      "bytes": 962,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\v0160\\quest-track-bg.png.import",
+      "sha256": "0f6f341ecc82966108d47e0eb154ff02a14a5681bee7a959a4ccc2cfdb7034df",
+      "path": "game/assets/ui/v0160/quest-track-bg.png.import"
+    },
+    {
+      "bytes": 321357,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\village-guidance\\guide-saebom.png",
+      "sha256": "68a88e6beb7decbfca84ce8e9a41c6547ebab915061f059677ab302d12697ec9",
+      "path": "game/assets/ui/village-guidance/guide-saebom.png"
+    },
+    {
+      "bytes": 967,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\village-guidance\\guide-saebom.png.import",
+      "sha256": "53ab11bbf7d70d53d8985dd2e7033a7577de9903d42cef32e26b73e7b4d5df92",
+      "path": "game/assets/ui/village-guidance/guide-saebom.png.import"
+    },
+    {
+      "bytes": 377544,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\village-guidance\\guide-uram.png",
+      "sha256": "9fe0eb1adc6b9ecf441ac9aba115af4e36f988c471545da5b10218f72e6aaa09",
+      "path": "game/assets/ui/village-guidance/guide-uram.png"
+    },
+    {
+      "bytes": 960,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\ui\\village-guidance\\guide-uram.png.import",
+      "sha256": "a92e0bb98148b33ebe3cd8876777ac19086fc75b6878bd5f1f03d9b138da1f4a",
+      "path": "game/assets/ui/village-guidance/guide-uram.png.import"
+    },
+    {
+      "bytes": 118091,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-00.png",
+      "sha256": "38bd52ee8772533e7357ef8ada58fb75b2d8281c7bc62b86505b03085fb4d13f",
+      "path": "game/assets/video/chapter-one/captions/cue-00.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-00.png.import",
+      "sha256": "73f891e73db0babd484d82e0b94f5c0aaba755a1cd590f68d5429df6b9ac7428",
+      "path": "game/assets/video/chapter-one/captions/cue-00.png.import"
+    },
+    {
+      "bytes": 455540,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-01.png",
+      "sha256": "904480a70e29a2a0b3acce4f307cbf622dcf860749024d65e867dcb246463ade",
+      "path": "game/assets/video/chapter-one/captions/cue-01.png"
+    },
+    {
+      "bytes": 955,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-01.png.import",
+      "sha256": "f59db477028a1de63c2a9f025fbf6b8d4ed51cf4752b531c6f0fa01289349ed0",
+      "path": "game/assets/video/chapter-one/captions/cue-01.png.import"
+    },
+    {
+      "bytes": 236670,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-02.png",
+      "sha256": "89fc4763f6a3ed6127a7506a022b0f4a98e86c11ed1ad8e583ec644cc51b4819",
+      "path": "game/assets/video/chapter-one/captions/cue-02.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-02.png.import",
+      "sha256": "71ecfe5563080cff00f73ff305937b5890e269d54eb297b34b234d5e039b094d",
+      "path": "game/assets/video/chapter-one/captions/cue-02.png.import"
+    },
+    {
+      "bytes": 398565,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-03.png",
+      "sha256": "9e4da9d0e0f86051e6cd49a63727d314622f5dc6282922fdb72e9529ed442b9c",
+      "path": "game/assets/video/chapter-one/captions/cue-03.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-03.png.import",
+      "sha256": "bbd4059bb081a73ca5c6707b5f99999422d1f3684c588415628e923edc07ed11",
+      "path": "game/assets/video/chapter-one/captions/cue-03.png.import"
+    },
+    {
+      "bytes": 306702,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-04.png",
+      "sha256": "e432b2ec85803b74b287803a5227f15a98c2241dd79456b105189fdcf93f950f",
+      "path": "game/assets/video/chapter-one/captions/cue-04.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-04.png.import",
+      "sha256": "e91900d3aa79c2d75b225f6b7490f262d49e3c0c9ec0018fa493e3676a5bfae4",
+      "path": "game/assets/video/chapter-one/captions/cue-04.png.import"
+    },
+    {
+      "bytes": 433441,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-05.png",
+      "sha256": "d546eebb50cca833ac3cdd0a454f4a85493af69472aa58c9031f0f8af5cc0d9b",
+      "path": "game/assets/video/chapter-one/captions/cue-05.png"
+    },
+    {
+      "bytes": 955,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-05.png.import",
+      "sha256": "d506a1cca19821a02ccefce38027125f3007ec8df0707b52cdb5c87d1fbdf718",
+      "path": "game/assets/video/chapter-one/captions/cue-05.png.import"
+    },
+    {
+      "bytes": 286401,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-06.png",
+      "sha256": "09d6adc6c805cbdc370db973572884c1fa283d2620b1abc161ca91c7afbbcf0e",
+      "path": "game/assets/video/chapter-one/captions/cue-06.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-06.png.import",
+      "sha256": "355f95fab52190322fe90f6dfe74d7d6b13e8f6800cc40dafe822a7aa7b0bcd5",
+      "path": "game/assets/video/chapter-one/captions/cue-06.png.import"
+    },
+    {
+      "bytes": 388908,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-07.png",
+      "sha256": "0765f6e2b699818a287e07433ae7b85a9459ae1349516d11121dc20c9ca80e08",
+      "path": "game/assets/video/chapter-one/captions/cue-07.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-07.png.import",
+      "sha256": "7a16c96216a6afa1769dfb789190068ca7f0b430dc8c7c812f990a0e609a9875",
+      "path": "game/assets/video/chapter-one/captions/cue-07.png.import"
+    },
+    {
+      "bytes": 392198,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-08.png",
+      "sha256": "7ca8949bd2dd50bf63163ef9dc88c29dcc2d864efdaf02964661ded495856301",
+      "path": "game/assets/video/chapter-one/captions/cue-08.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-08.png.import",
+      "sha256": "4b2ee78371b528311f0c2bbcac73b38f3f143fb453709d9c752a7e852bcfc1dd",
+      "path": "game/assets/video/chapter-one/captions/cue-08.png.import"
+    },
+    {
+      "bytes": 427436,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-09.png",
+      "sha256": "85c1e7200aa3d099f3829c1517a5dce9085e9a6f1ab60018d2bab329de2a769c",
+      "path": "game/assets/video/chapter-one/captions/cue-09.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-09.png.import",
+      "sha256": "647e2ae0fd433b69bbe327858c27308d7c74da87f3284f1f3a0651e5a7eaa461",
+      "path": "game/assets/video/chapter-one/captions/cue-09.png.import"
+    },
+    {
+      "bytes": 275374,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-10.png",
+      "sha256": "d8a03fe919d2eab716cbe0f56a4266d32bce32ddaebb77d80c1ccb7145a13d86",
+      "path": "game/assets/video/chapter-one/captions/cue-10.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-10.png.import",
+      "sha256": "009e0a8f9e219131103788ef4bde3f81564367b23fd1a9297496a56acf2d32b1",
+      "path": "game/assets/video/chapter-one/captions/cue-10.png.import"
+    },
+    {
+      "bytes": 278100,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-11.png",
+      "sha256": "b2113dddd83e3769c0d8c0d0880f585805bcc43b25f76a711b01c48fdb3bcf15",
+      "path": "game/assets/video/chapter-one/captions/cue-11.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-11.png.import",
+      "sha256": "08973ea0bfedba67b9730779655bc11fd3a50667a308d4b062019fb23b99a4db",
+      "path": "game/assets/video/chapter-one/captions/cue-11.png.import"
+    },
+    {
+      "bytes": 437756,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-12.png",
+      "sha256": "d270f45d36b1f6d7a6ad9c9d19c22fa67a2dd2de58150599f26ee7d50b47c837",
+      "path": "game/assets/video/chapter-one/captions/cue-12.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-12.png.import",
+      "sha256": "6cf4e84f0aa9f1f8fd514dd2b05828d2eeccd4ce24b585c865b6b8ce816f0d16",
+      "path": "game/assets/video/chapter-one/captions/cue-12.png.import"
+    },
+    {
+      "bytes": 435768,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-13.png",
+      "sha256": "7b64bd7d68e0a58db36a093bd8a4b994e13e9eebab9ab36782f220ce643e9f71",
+      "path": "game/assets/video/chapter-one/captions/cue-13.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-13.png.import",
+      "sha256": "2af4353c9696914d642dda011462c879b04f2e73c263e77a5378fa4e4f72b97e",
+      "path": "game/assets/video/chapter-one/captions/cue-13.png.import"
+    },
+    {
+      "bytes": 350828,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-14.png",
+      "sha256": "70198e5c1fca44a712c9cccd19b7ffe9890cadb3d820881ff843880648c6274d",
+      "path": "game/assets/video/chapter-one/captions/cue-14.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-14.png.import",
+      "sha256": "d8d2fb7688cd77b5f480508aa43333c5794b1ac7ca06cbab106579d27151d5c5",
+      "path": "game/assets/video/chapter-one/captions/cue-14.png.import"
+    },
+    {
+      "bytes": 282779,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-15.png",
+      "sha256": "189555cb5e827e66f05f3ab56c0aa7f0272796110ffa3b6a992c87b5786f8ae4",
+      "path": "game/assets/video/chapter-one/captions/cue-15.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-15.png.import",
+      "sha256": "49adbae2fa5c4a4d6ad300edfdc1927cf5357be7aa6c033cbd989b7cfb375ef0",
+      "path": "game/assets/video/chapter-one/captions/cue-15.png.import"
+    },
+    {
+      "bytes": 380008,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-16.png",
+      "sha256": "27696dd040fd252ad225b44332dedfd49e37c5ff2d3d177e1c264f4a82168ea3",
+      "path": "game/assets/video/chapter-one/captions/cue-16.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-16.png.import",
+      "sha256": "07dfcbfab5cc24e6fe5742aca19ac827a2f5e55c3b02edaa0b5bab1401779593",
+      "path": "game/assets/video/chapter-one/captions/cue-16.png.import"
+    },
+    {
+      "bytes": 367245,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-17.png",
+      "sha256": "10aeee9d0ce3b6014bf217c32b2c78bc7d78ec177e0bfd022ac231762c222a4f",
+      "path": "game/assets/video/chapter-one/captions/cue-17.png"
+    },
+    {
+      "bytes": 956,
+      "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432\\game\\assets\\video\\chapter-one\\captions\\cue-17.png.import",
+      "sha256": "80c8aa74fe134ed81a7c37a215925af818235d829b5b21b74abe66c6e8fda040",
+      "path": "game/assets/video/chapter-one/captions/cue-17.png.import"
+    }
+  ],
+  "archive": "E:\\RoxHistory\\Asset-Backup\\Unused-Game-Assets-0.379.432"
+}
