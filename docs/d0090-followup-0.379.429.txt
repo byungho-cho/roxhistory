@@ -1,0 +1,34 @@
+Android 0.379.429 / versionCode 430 — D0090 six-item review follow-up
+
+Scope
+1. The separate 1-5 parry laboratory has no countdown label or deadline.
+   Its encounter is a copy; campaign 1-5 remains 60 seconds.
+2. Stage information is absent during entrance, after normal entrance completion,
+   and after skipping until the player explicitly selects an unlocked stage.
+3. Selection changes immediately; one replaceable 160ms information fade keeps
+   only the final stage. The landscape is not reconstructed by selection.
+4. A locked stone shakes briefly and plays the existing warning cue once when
+   SFX is enabled. Selection/information remain intact; no unavailable toast.
+5. Preparation and battle reuse the same approved D0090 blue/red lacquer assets.
+   VS and numeric rectangles are unchanged.
+6. On Android, the 1-5 laboratory obtains camera/formation geometry without
+   creating a hidden full preparation screen. Desktop uses its existing capture.
+   The duplicate hidden deer viewport in 1v1 is suspended. Gahui/Bau laboratory
+   viewports render sampled poses once and stop when the application is inactive.
+   Parry input windows, production rules, animation speed and resolution are unchanged.
+
+Automated verification before Android build
+- d0090_parry_review.gd: 28 checks pass; both living sides continue beyond 61s;
+  campaign deadline, actual parry boundary and counter/stun behavior are preserved.
+- d0090_ui_review.gd: 34 checks pass, including explicit selection, rapid changes,
+  entrance/skip suppression, locked-stone feedback/SFX gating and shared bar assets.
+- d0090_followup_resources.gd: 39 checks pass. Renderless Android geometry matches
+  production for default, moved, duplicate and invalid saved formation cells.
+  Three full 1v1 -> Gahui -> Bau -> 1-5 -> restart -> exit cycles leave zero lab
+  SubViewports; post-exit nodes 95/95/95 and objects 4093/4093/4093 are stable.
+- Existing ObjectDB shutdown warning still occurs; it is not presented as fixed.
+  No physical-device heat or latency improvement is inferred from headless results.
+
+Device verification and APK/hash records are maintained separately under
+E:/RoxHistory/Renders/D0090-Followup and D:/workspace/roxhistory/build.
+This is an Android review build; no Windows release or public update-channel change.

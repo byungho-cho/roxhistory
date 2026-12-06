@@ -1,5 +1,7 @@
 extends Control
 
+var render_viewport: SubViewport
+
 signal exited
 
 const HuntAudio := preload("res://scripts/hunt_audio.gd")
@@ -135,11 +137,12 @@ func _ready() -> void:
 
 func _setup_scene() -> void:
 	var viewport := SubViewport.new()
+	render_viewport = viewport
 	viewport.size = Vector2i(VIEW)
 	viewport.transparent_bg = true
 	viewport.own_world_3d = true
 	viewport.msaa_3d = Viewport.MSAA_2X
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(viewport)
 	viewport.add_child(scene)
 	var model_layer := _texture(viewport.get_texture(), TextureRect.STRETCH_SCALE)
@@ -289,7 +292,10 @@ func _process(delta: float) -> void:
 	var enabled: bool = app != null and app.application_active and bool(app.settings.get_value("app", "sound", true))
 	preview_audio.update(enabled, false)
 	if not enabled: approved_audio.stop()
-	if app != null and not app.application_active: return
+	if app != null and not app.application_active:
+		render_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return
+	render_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	delta *= view.speed
 	clock += delta
 	age += delta

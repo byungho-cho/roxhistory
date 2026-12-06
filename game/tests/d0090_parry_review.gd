@@ -30,7 +30,9 @@ func run():
 	for i in 3:
 		var level = Growth.read(app.model.state,Growth.HEROES[i]).level
 		check(b.units[i].hp==Growth.stats_at(Growth.HEROES[i],level).hp*10,"grown hero HP x10 "+str(i))
-	check(b.story_encounter.seconds==60,"same 60s limit")
+	check(is_inf(b.story_encounter.seconds),"laboratory has no deadline")
+	check(Catalog.encounter(5).seconds==60,"campaign 1-5 keeps 60s deadline")
+	check(lab.get("timer")==null,"laboratory has no timer label")
 	var stats := Catalog.prey_stats(5,"juvenile")
 	check(b.units[3].basic_damage==stats.attack and b.units[3].skill_damage==stats.skill,"boss attack and skill damage unchanged")
 	for i in 3: check(b.units[i].home.is_equal_approx(b.story_allied_placement[i]),"production preparation placement "+str(i))
@@ -70,7 +72,7 @@ func run():
 		b._draw_pose(0)
 		await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("E:/RoxHistory/Renders/D0090/parry-lab.png")
+		root.get_texture().get_image().save_png("E:/RoxHistory/Renders/D0090-Followup/parry-lab.png")
 	lab.restart_battle()
 	check(lab.battle.units[3].hp==original,"restart restores only fixture")
 	b=lab.battle
@@ -84,6 +86,13 @@ func run():
 	check(b.units[3].hp==original-expected,"ordinary 3SP keeps existing damage")
 	check(b.units[3].has("uram_splash_stun_until") and b.units[3].uram_splash_stun_until<=b.elapsed+3.00001,"ordinary 3SP stun remains 3s")
 	check(app.model.state==saved,"entry combat restart do not write campaign save")
+	# Exercise the actual end resolver after 61 seconds, not merely the config.
+	lab.restart_battle()
+	b = lab.battle
+	for unit in b.units: unit.next = INF
+	for frame in 610: b.tick(.1,false)
+	check(b.battle_elapsed()>60.9 and not b.ended,"both living sides continue beyond 61 seconds")
+	check(b._target(3)>=0 and b._target(0)>=0,"61s fixture still has two living sides")
 	lab._return_to_duel()
 	await process_frame
 	check(app.motion_lab_character=="hangyeol","return to 1v1")

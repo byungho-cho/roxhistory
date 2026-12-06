@@ -11,7 +11,6 @@ var battle: Battle
 var view := View.new()
 var field := Control.new()
 var audio: Audio
-var timer: Label
 var production_layout := {}
 
 func _ready() -> void:
@@ -30,7 +29,6 @@ func _ready() -> void:
 	view.background.texture = preload("res://assets/ui/hunting-formation/clearing-meadow-wide.png")
 	var restart := view._art_button(view._canvas,"RestartParryLab","다시 시작",View.BACK,Vector2(190,56),22,View.WHITE,restart_battle)
 	restart.position = Vector2(1170,30)
-	timer = view._label(view._canvas,"",Rect2(650,30,500,56),22,View.PAPER)
 	production_layout = _capture_production_layout()
 	restart_battle()
 
@@ -50,6 +48,8 @@ func restart_battle() -> void:
 	row.first_visit = false
 	row.opening_party = row.party.duplicate()
 	row.story_join = []
+	# This disposable fixture has no deadline. The catalog/campaign stays at 60s.
+	row.seconds = INF
 	battle.configure_story_encounter(row)
 	battle.battlefield_angles = production_layout.angles
 	battle.story_team_forward = production_layout.forward
@@ -71,7 +71,6 @@ func restart_battle() -> void:
 	battle.add_child(audio)
 	battle.wildlife_audio = audio.wildlife
 	battle.story_contact_audio.connect(audio.cue)
-	_update_timer()
 
 func _process(delta: float) -> void:
 	if battle == null: return
@@ -79,17 +78,13 @@ func _process(delta: float) -> void:
 	audio.update(active and bool(app.settings.get_value("app","sound",true)),false)
 	if not active: return
 	if not battle.ended: battle.tick(delta,false)
-	_update_timer()
-
-func _update_timer() -> void:
-	var seconds := maxi(0,ceili(60.0-battle.battle_elapsed()))
-	timer.text = "양측 체력 ×10 · %02d:%02d" % [seconds/60,seconds%60]
-	if battle.ended: timer.text += " · 종료"
 
 func _return_to_duel() -> void:
 	app.select_motion_lab("hangyeol")
 
 func _capture_production_layout() -> Dictionary:
+	if not OS.has_feature("windows"):
+		return preload("res://scripts/d0090_mobile_layout.gd").capture(app.model.state)
 	# Read the actual preparation camera/placement without starting a battle or
 	# persisting a formation. Cache this read-only snapshot for laboratory restarts.
 	var previous_stage: int = app.hunt_stage

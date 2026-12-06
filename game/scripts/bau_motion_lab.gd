@@ -43,6 +43,7 @@ var view := MotionView.new()
 var field := Control.new()
 var actor := Node3D.new()
 var camera := Camera3D.new()
+var render_viewport: SubViewport
 var shadow := Node2D.new()
 var animator: AnimationPlayer
 var rig: Skeleton3D
@@ -95,12 +96,13 @@ func _ready() -> void:
 
 func _setup_actor() -> void:
 	var viewport := SubViewport.new()
+	render_viewport = viewport
 	effects = CombatEffects.new()
 	viewport.size = Vector2i(VIEW)
 	viewport.own_world_3d = true
 	viewport.transparent_bg = true
 	viewport.msaa_3d = Viewport.MSAA_2X
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(viewport)
 	field.add_child(shadow)
 	field.add_child(effects.under)
@@ -181,7 +183,9 @@ func _set_pose(clip: String, phase: float) -> void:
 func _process(delta: float) -> void:
 	preview_audio.update(app != null and app.application_active and bool(app.settings.get_value("app", "sound", true)), false)
 	if motion.is_empty() or (app != null and not app.application_active):
+		render_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
+	render_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	elapsed += delta * view.speed
 	var spec: Array = MOTIONS[motion]
 	var duration := float(durations[motion])

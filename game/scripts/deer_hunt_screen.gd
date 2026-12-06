@@ -1054,7 +1054,7 @@ func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
 		vs.position.x = (1673.0 * PREP_02E_SCALE - vs.size.x) * .5
 	vs.name = "HuntBattleStoneVS" if in_battle else "HuntPreparationStoneVS"
 	var ratings := _preparation_power_ratings()
-	var stones := [preload("res://assets/ui/d0090/power_ally.svg"),preload("res://assets/ui/d0090/power_enemy.svg")] if in_battle else [preload(PREP_02E_DIR+"power-ally.png"),preload(PREP_02E_DIR+"power-enemy.png")]
+	var stones := [preload("res://assets/ui/d0090/power_ally.svg"),preload("res://assets/ui/d0090/power_enemy.svg")]
 	var colors := [Color("72c8ff"),Color("ff7568")]
 	var plate_names := ["HuntBattleAllyPowerPlate","HuntBattleEnemyPowerPlate"] if in_battle else ["HuntAllyPowerPlate","HuntEnemyPowerPlate"]
 	for index in stones.size():

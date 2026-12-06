@@ -203,6 +203,8 @@ var idle_fps := 24.0
 var regular_font := FontVariation.new()
 var bold_font := FontVariation.new()
 var enemy_info: Panel
+var information_stage := -1
+var information_fade: Tween
 
 func _ready() -> void:
 	orbit_shader.code = ORBIT_GLOW
@@ -626,6 +628,10 @@ func add_stage(slot: int) -> void:
 	var tile := action(footer,stone.grow(7),choose.bind(stage_id) if real else Callable())
 	tile.name="HuntStage%d"%stage_id if real else "UnavailableSlot%d"%(slot+1)
 	tile.disabled=not unlocked
+	if not unlocked:
+		for connection in tile.unavailable.get_connections():
+			tile.unavailable.disconnect(connection.callable)
+		tile.unavailable.connect(func(_reason): _locked_stage_feedback(tile))
 	tile.accessibility_name="%d단계%s"%[slot+1," 잠김" if not unlocked else ""]
 	if boss or midboss:
 		var halo := Rect2(1376,538,199.95,163) if boss else Rect2(690.7,576.8,190.7,128.2)
@@ -688,15 +694,34 @@ func add_stage(slot: int) -> void:
 
 func choose(stage_id: int) -> void:
 	var upcoming: StageAppearance = stage_appearances.get(stage_id)
-	if upcoming == null or not app.hunt_stage_is_unlocked(stage_id) or stage_id == int(app.hunt_stage): return
+	if not entry_finished or upcoming == null or not app.hunt_stage_is_unlocked(stage_id): return
 	var previous: StageAppearance = stage_appearances.get(int(app.hunt_stage))
+	var changed := stage_id != int(app.hunt_stage)
 	app.hunt_stage=stage_id
-	app.warm_hunt_resources(stage_id)
-	if previous != null: previous.show_selection(false, not static_motion)
-	upcoming.show_selection(true, not static_motion)
+	if previous != null: previous.show_selection(false, false)
+	upcoming.show_selection(true, false)
+	information_stage = stage_id
 	update_prepare_button()
+	if changed: app.warm_hunt_resources(stage_id)
+
+func _locked_stage_feedback(tile: Control) -> void:
+	var now := Time.get_ticks_msec()
+	if now-int(tile.get_meta("warning_at",-1000)) < 200: return
+	tile.set_meta("warning_at",now)
+	var origin: Vector2 = tile.get_meta("stone_origin",tile.position)
+	tile.set_meta("stone_origin",origin)
+	var previous: Tween = tile.get_meta("stone_shake") if tile.has_meta("stone_shake") else null
+	if previous != null and previous.is_valid(): previous.kill()
+	tile.position = origin
+	var shake := tile.create_tween()
+	tile.set_meta("stone_shake",shake)
+	for offset in [7.0,-7.0,4.0,-4.0,0.0]:
+		shake.tween_property(tile,"position:x",origin.x+offset,.045)
+	if bool(app.settings.get_value("app","sound",true)):
+		app.audio.cue("upgrade_insufficient")
 
 func change_chapter(direction: int) -> void:
+	information_stage = -1
 	chapter=clampi(chapter+direction,0,CHAPTERS.size()-1)
 	draw_page()
 	sync_camp_idle()
@@ -792,9 +817,12 @@ func action(parent: Control, rect: Rect2, callback: Callable) -> DemoButton:
 	return button
 
 func _update_enemy_info() -> void:
+	if information_fade != null and information_fade.is_valid(): information_fade.kill()
 	if is_instance_valid(enemy_info):
 		enemy_info.get_parent().remove_child(enemy_info)
 		enemy_info.queue_free()
+	enemy_info = null
+	if not entry_finished or information_stage != int(app.hunt_stage): return
 	var number := int(app.chapter_one_story_number(int(app.hunt_stage)))
 	if number < 1 or chapter != 0: return
 	var row := HUNT_CHAPTER_ONE.encounter(number)
@@ -812,6 +840,9 @@ func _update_enemy_info() -> void:
 	skin.set_corner_radius_all(12)
 	enemy_info.add_theme_stylebox_override("panel",skin)
 	page.add_child(enemy_info)
+	enemy_info.modulate.a = 0.0
+	information_fade = enemy_info.create_tween()
+	information_fade.tween_property(enemy_info,"modulate:a",1.0,.16)
 	title(enemy_info,"%d단계 전장 정보"%number,Rect2(24,18,380,40),30,Color("f8c16e")).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title(enemy_info,"출현 적 %d마리"%row.prey.size(),Rect2(420,22,156,32),21,Color("d4cfba"))
 	var portraits := {"forest":"res://assets/ui/hunt-prep-02e/deer-portrait.png","stag":"res://assets/ui/hunt-prep-02e/deer-portrait.png","juvenile":"res://assets/ui/duel-hud/boar-selector.png","adult":"res://assets/ui/duel-hud/boar-selector.png"}

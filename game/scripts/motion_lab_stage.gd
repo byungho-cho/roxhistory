@@ -47,7 +47,11 @@ func sample(age: float, head := Vector2.INF, foot := ALLY, health := 1.0, prey_h
 	enemy_hp = clampf(prey_health,0,1)
 	opponent.preview.position = ENEMY
 	opponent.preview.visible = true
-	if hidden_opponent != null: hidden_opponent.preview.hide()
+	if hidden_opponent != null:
+		hidden_opponent.preview.hide()
+		# The production pose is retained for event anchors; only the shared deer
+		# is visible. Do not render a second, hidden 3D deer every sampled frame.
+		hidden_opponent.preview.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var next := prey_motion if prey_motion in ["attack","skill","walk","run"] else "idle"
 	if opponent.motion != next: opponent.play(next)
 	opponent.sample(age if prey_age < 0 else prey_age,false)

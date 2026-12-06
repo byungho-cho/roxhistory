@@ -14,7 +14,7 @@ func capture(name: String):
 	if DisplayServer.get_name()=="headless": return
 	await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("E:/RoxHistory/Renders/D0090/"+name+".png")
+	root.get_texture().get_image().save_png("E:/RoxHistory/Renders/D0090-Followup/"+name+".png")
 func run():
 	if not OS.get_user_data_dir().replace("\\","/").contains("D0090-QA"): quit(90); return
 	app = load("res://scenes/main.tscn").instantiate()
@@ -28,6 +28,11 @@ func run():
 	app.stage.add_child(battle)
 	battle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await process_frame
+	for pair in [["HuntAllyPowerPlate","HuntBattleAllyPowerPlate"],["HuntEnemyPowerPlate","HuntBattleEnemyPowerPlate"]]:
+		var prep = battle.find_child(pair[0],true,false)
+		var combat = battle.find_child(pair[1],true,false)
+		check(prep.texture==combat.texture and prep.texture.resource_path.begins_with("res://assets/ui/d0090/"),"approved preparation/combat lacquer asset "+pair[0])
+	await capture("preparation-lacquer")
 	battle.combat_layout=true
 	battle.running=true
 	battle.battle_toggles_unlocked=true
@@ -68,6 +73,7 @@ func run():
 	battle.queue_free()
 	await process_frame
 	app.screen="hunt_select"
+	app.model.state["hunt_cleared"] = 4
 	app.hunt_stage=2
 	var select = load("res://scripts/hunt_stage_selection.gd").new()
 	select.app=app
@@ -75,13 +81,61 @@ func run():
 	app.stage.add_child(select)
 	select.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await process_frame
-	check(select.enemy_info != null,"stage enemy information")
+	check(select.enemy_info == null,"no information before explicit stage tap")
+	# Selecting the already highlighted stage must also reveal its information.
+	select.choose(app.hunt_stage)
+	check(select.enemy_info != null,"stage enemy information after tap")
 	var texts := ""
 	for label in select.enemy_info.find_children("*","Label",true,false): texts += label.text+"\n"
 	check(not texts.contains("패링 가능"),"1-3 does not advertise unsupported parry")
+	var background = select.backdrop.texture
+	for stage in [1,2,3]:
+		select.choose(stage)
+		check(select.stage_appearances[stage].selection==1.0,"selection changes immediately "+str(stage))
+	check(select.page.find_children("StageEnemyInformation","Panel",true,false).size()==1 and select.information_stage==3,"rapid taps leave one final information panel")
+	await select.information_fade.finished
+	check(select.enemy_info.modulate.a==1.0 and select.backdrop.texture==background,"information fade completes without changing background")
+	var info = select.enemy_info
+	var selected: int = app.hunt_stage
+	var locked = select.find_child("HuntStage"+str(select.HUNT_CHAPTER_ONE.route_id(6)),true,false)
+	check(locked.disabled,"locked fixture")
+	var origin: Vector2 = locked.position
+	locked.unavailable.emit("ignored")
+	await create_timer(.06).timeout
+	check(locked.position != origin,"locked stone shakes")
+	await create_timer(.3).timeout
+	check(locked.position.is_equal_approx(origin) and select.enemy_info==info and app.hunt_stage==selected,"locked tap restores stone and preserves selected information")
+	var sound_setting: bool = app.settings.get_value("app","sound",true)
+	app.settings.set_value("app","sound",true)
+	app.audio.active=true
+	app.audio.enabled=true
+	var warning_count: int = app.audio.events.count("upgrade_insufficient")
+	locked.unavailable.emit("ignored")
+	locked.unavailable.emit("ignored")
+	check(app.audio.events.count("upgrade_insufficient")==warning_count+1,"one warning for duplicate touch/mouse delivery")
+	locked.set_meta("warning_at",-1000)
+	app.settings.set_value("app","sound",false)
+	locked.unavailable.emit("ignored")
+	check(app.audio.events.count("upgrade_insufficient")==warning_count+1,"sound setting suppresses warning")
+	app.settings.set_value("app","sound",sound_setting)
 	check(select.auto_hunt_button.get_node("FooterPlate").stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"auto button original aspect preserved")
 	await capture("stage-information")
 	select.queue_free()
+	await process_frame
+	var entrance = load("res://scripts/hunt_stage_selection.gd").new()
+	entrance.app=app
+	app.stage.add_child(entrance)
+	entrance.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await process_frame
+	entrance.set_process(false)
+	check(entrance.enemy_info==null,"entrance information hidden")
+	entrance.choose(2)
+	check(entrance.enemy_info==null,"entrance ignores stage taps")
+	entrance.finish_entry(true)
+	check(entrance.enemy_info==null,"skip does not reveal information")
+	entrance.choose(2)
+	check(entrance.enemy_info!=null,"explicit selection after skip reveals information")
+	entrance.queue_free()
 	await process_frame
 	for won in [true,false]:
 		var result = load("res://scripts/hunt_result.gd").new()
