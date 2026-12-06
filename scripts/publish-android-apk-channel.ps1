@@ -64,14 +64,18 @@ if ($RequireNativeUpdate) {
     $bootstrap = Get-Content -Raw (Join-Path $repo 'game/patch_test/bootstrap.gd')
     $base = [regex]::Match($bootstrap,'const BASE_VERSION := "([0-9.]+)"').Groups[1].Value
     $runtime = [regex]::Match($bootstrap,'const RUNTIME := "([^"]+)"').Groups[1].Value
+    $isBaseline = $patch.version -ceq $base -and $patch.patch_available -ceq $false
+    $validArtifact = if ($isBaseline) {
+        $patch.reference_sha256 -match '^[0-9a-f]{64}$' -and $patch.reference_size -gt 0
+    } else { $patch.sha256 -match '^[0-9a-f]{64}$' -and $patch.size -gt 0 }
     if ($patch.version -ne $version -or $patch.base -ne $base -or $patch.runtime -ne $runtime -or
-        $patch.commit -notmatch '^[0-9a-f]{40}$' -or $patch.sha256 -notmatch '^[0-9a-f]{64}$') {
+        $patch.commit -notmatch '^[0-9a-f]{40}$' -or !$validArtifact) {
         throw 'Publish a compatible signed PCK before enabling patch-only updates.'
     }
     $indexPath = Join-Path $PatchDirectory 'latest.json'
     $signedIndex = Get-Content -Raw $indexPath | ConvertFrom-Json
     $indexed = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($signedIndex.payload)) | ConvertFrom-Json
-    foreach ($field in @('version','commit','base','base_commit','runtime','file','size','sha256')) {
+    foreach ($field in @('version','commit','base','base_commit','runtime','file','size','sha256','patch_available','reference_sha256','reference_size')) {
         if ($indexed.$field -cne $patch.$field) { throw 'PCK manifest and signed index disagree.' }
     }
     $payload = [ordered]@{ schema=1; kind='apk'; package='com.roxhistory.demo'; version=$version
@@ -124,7 +128,10 @@ if ($RequireNativeUpdate) {
     $pck = @($pckRelease.assets | Where-Object name -CEQ $patch.file)
     $latest = @($pckRelease.assets | Where-Object name -CEQ 'latest.json')
     $indexPath = Join-Path $PatchDirectory 'latest.json'
-    if ($pck.Count -ne 1 -or $pck[0].digest -ne "sha256:$($patch.sha256)" -or $pck[0].size -ne $patch.size -or
+    $artifactPublished = if ($isBaseline) { $true } else {
+        $pck.Count -eq 1 -and $pck[0].digest -eq "sha256:$($patch.sha256)" -and $pck[0].size -eq $patch.size
+    }
+    if (!$artifactPublished -or
         $latest.Count -ne 1 -or $latest[0].digest -ne "sha256:$((Get-FileHash $indexPath).Hash.ToLowerInvariant())") {
         throw 'The compatible PCK and signed index must be published and hash-verified first.'
     }
