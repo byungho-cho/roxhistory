@@ -127,6 +127,7 @@ var opening_position := 0.0
 var launch_resume_finished := false
 var launch_settings_open := false
 var title_initial_update_done := false
+var startup_logo: Control
 var mounted_notes_checked := false
 const PATCH_NOTES := preload("res://patch_test/patch_notes.gd")
 var title_update_in_flight := false
@@ -612,6 +613,9 @@ func title_screen() -> void:
 	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(black)
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	startup_logo = preload("res://patch_test/startup_logo.gd").new()
+	black.add_child(startup_logo)
+	startup_logo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	opening_finished = launch_resume_finished
 	launch_resume_finished = false
 	opening_stall = 0.0
@@ -758,6 +762,7 @@ func advance_opening(delta: float) -> void:
 	if launch_settings_open and not modal: restore_launch_settings()
 	if application_active: check_title_update()
 	var updating: bool = updates.popup.visible or not title_initial_update_done or title_update_in_flight
+	if is_instance_valid(startup_logo): startup_logo.visible = updating and not updates.popup.visible
 	var blocked := updating or modal
 	if not opening_finished and is_instance_valid(opening):
 		opening.paused = not application_active or blocked
