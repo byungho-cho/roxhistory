@@ -6,10 +6,50 @@ const Catalog := preload("res://scripts/hunt_chapter_one_catalog.gd")
 const MotionView := preload("res://scripts/motion_lab_view.gd")
 const HuntAudio := preload("res://scripts/hunt_audio.gd")
 const PreyArt := preload("res://scripts/hunt_production_prey_effects.gd")
+const Checkpoint := preload("res://scripts/motion_lab_checkpoint.gd")
+const HanCast := preload("res://scripts/han_res070/cast.gd")
+var checkpoint: Checkpoint
+var fixture_builds := 0
+# The approved Han atlas/meshes are also prepared once. Production casts keep
+# their normal disposable lifecycle; only this laboratory owns resident casts.
+class ResidentHanCast extends HanCast:
+	func begin(chain: bool, started_at: float, ready_clock: float, source, lens: Camera3D, projection: Callable, goal: Vector2, front_depth: int) -> void:
+		if avatar == null:
+			super.begin(chain,started_at,ready_clock,source,lens,projection,goal,front_depth)
+			return
+		started=started_at
+		ready_at=ready_clock
+		contact_at=-1.0
+		target=goal
+		active=true
+		show()
+		if not ultimate: avatar.case3d.show()
+		model.show_battle_ready(ready_at)
+		feet.clear()
+		for side in ["Left","Right"]: feet.append(model.bone_world(model.rig.find_bone(side+"Foot")))
+	func cancel() -> void:
+		active=false
+		hide()
+		if not ultimate and is_instance_valid(avatar.case3d): avatar.case3d.hide()
 # A single-target lab has no second ally to peel for. Select its declared
 # training target while retaining the production taunt timing/mark/damage resolver.
 class SoloPreview extends Squad:
 	var ordinary_only := false
+	var resident_skill: HanCast
+	var resident_chain: HanCast
+	func _start_story_han_res070(unit: Dictionary, target: int, ultimate: bool) -> void:
+		if resident_skill == null:
+			super._start_story_han_res070(unit,target,ultimate)
+			return
+		if is_instance_valid(story_han_res070) and story_han_res070.active: story_han_res070.cancel()
+		story_han_blade.clear_history()
+		story_han_crescents.finish_pose()
+		story_han_res070=resident_chain if ultimate else resident_skill
+		story_han_cast_motion.reset()
+		story_han_swish_played=false
+		var floor_point: Vector2=units[target].feet if target>=3 and target<units.size() else unit.feet
+		story_han_res070.begin(ultimate,elapsed,elapsed,story_han_view,unit.actor.preview.camera,story_han_blade.projection,floor_point,600)
+		story_contact_audio.emit(HanRes070.ULTIMATE_SOUND if ultimate else HanRes070.SKILL_SOUND,3)
 	func _taunt_target_for_uram() -> int:
 		return 3 if units.size() > 3 and units[3].hp > 0 else -1
 	func _begin_uram_spirit_parry(fallback: int) -> void:
@@ -57,12 +97,18 @@ func stop_preview_audio() -> void:
 		sound.han_attack.stop()
 
 func _reset() -> void:
+	if checkpoint != null:
+		stop_preview_audio()
+		battle._clear_story_entry_casts()
+		if battle.han_cinema != null: battle.han_cinema.finish()
+		checkpoint.restore()
+		sound.update(not is_instance_valid(app) or (app.application_active and bool(app.settings.get_value("app","sound",true))),false)
+		view.background.self_modulate=Color.WHITE
+		return
 	var reset_started := Time.get_ticks_usec()
 	stop_preview_audio()
-	if is_instance_valid(battle):
-		field.remove_child(battle)
-		battle.free()
 	battle = SoloPreview.new()
+	fixture_builds += 1
 	battle.set_meta("laboratory_reuse_grip",true)
 	var previous_freed := Time.get_ticks_usec()
 	var row := Catalog.encounter(10)
@@ -104,6 +150,26 @@ func _reset() -> void:
 	stage.setup(battle,battle.units[3].actor)
 	var stage_built := Time.get_ticks_usec()
 	battle._draw_pose(0.0)
+	if hero == "hangyeol":
+		for ultimate in [false,true]:
+			var cast := ResidentHanCast.new()
+			cast.approved_hunt_motion=true
+			battle.han_ground_layer.add_child(cast)
+			cast.begin(ultimate,0.0,0.0,battle.story_han_view,battle.units[0].actor.preview.camera,battle.story_han_blade.projection,battle.units[3].feet,600)
+			cast.cancel()
+			if ultimate: battle.resident_chain=cast
+			else: battle.resident_skill=cast
+	# Prepare the alternate Uram rigs once, before retaining the idle fixture.
+	if hero == "uram":
+		var art = battle.units[1].actor.preview.combat_art
+		art._rig_for_clip("10_SingleBash")
+		art._get_spirit_guard()
+	for index in battle.units.size(): sound.wildlife._track(index)
+	common_motion=true
+	motion="idle"
+	_process(0.0)
+	checkpoint=Checkpoint.new()
+	checkpoint.capture(battle)
 	print("LAB_RESET ",JSON.stringify({"free_ms":(previous_freed-reset_started)/1000.0,"setup_ms":(battle_built-previous_freed)/1000.0,"stage_ms":(stage_built-battle_built)/1000.0,"pose_ms":(Time.get_ticks_usec()-stage_built)/1000.0}))
 
 func _play(key: String) -> void:
@@ -141,6 +207,7 @@ func _play(key: String) -> void:
 	battle._draw_pose(0.0)
 	_refresh_durations()
 	view.update_nameplate(caster.feet)
+	_process(0.0)
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(battle): return

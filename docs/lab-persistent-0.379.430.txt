@@ -1,0 +1,16 @@
+Android 0.379.430 / versionCode 431 — persistent 1v1 laboratory
+
+Scope
+- Hangyeol, Uram and Saebom construct their production-derived laboratory fixture once per laboratory entry. Buttons rewind the prepared fixture instead of deleting and recreating all models, viewports, cameras, HUDs and sound players.
+- A laboratory-only checkpoint restores initialized script state, poses, visibility, shader uniforms, metadata and animation state. Transient cast nodes are discarded; previous voices and pending contacts are cancelled before rewinding.
+- Both approved Hangyeol skill effect graphs and Uram alternate rigs are prepared during entry. Their production lifecycle and campaign combat behavior are untouched. Gahui/Bau already retain their fixtures and continue using the existing adapters.
+- Immediate sampling presents the selected pose on the button frame. Walk-to-ready continuity remains supported. Exiting or changing character still releases the old laboratory.
+
+Verification
+- lab_persistent_replay.gd: 992 checks; three characters, repeated interrupted skill/ultimate/death/attack/common actions, stable fixture/model/audio/viewport identities, restored HP, cleared contacts/dim/taunt/buffs, no delayed damage or retained cast nodes, unchanged save, released viewports on exit.
+- Old 0.379.429 adapter comparison (external QA fixture): 792 checks; identical selected skeleton poses, HP/SP/move/target/buff values and active Han effect graph state after interruptions. No approved timing, atlas, geometry, damage or sound is redesigned.
+- d0090_lab_review.gd: 92 checks, all five characters and common deer presentation.
+- d0090_ready_transition.gd: all five walk-to-ready continuity cases pass.
+- Headless worst action handlers across 30 interrupted actions per character: Han 22.561ms, Uram 11.106ms, Saebom 10.383ms. Initial construction/loading is still required; these measurements do not represent Android touch-to-display latency.
+
+Further Android device, signed update-channel and release records are maintained in build/deployment-0.379.430.json and E:/RoxHistory/Renders/Lab-Persistent-430. Build success is separate from physical gameplay verification. Existing legacy regression failures and ObjectDB shutdown warning are not declared fixed by this patch.
