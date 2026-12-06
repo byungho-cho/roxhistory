@@ -21,6 +21,8 @@ const HuntParty := preload("res://scripts/hunt_party_picker.gd")
 const PREP_ALLY_FORWARD := Vector2(900, -634)
 const PREP_PREY_IDLE_RATE := .5
 const CampaignSaebomPrep := preload("res://scripts/saebom_approved/field_rig.gd")
+# Match the final screen silhouette, including the actor presentation shader, to battle idle.
+const SAEBOM_PREP_BATTLE_MATCH := 0.870709778
 var prep_club_visible := false
 const HanModel = preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const DuelWorld := preload("res://scripts/duel_shared_world.gd")
@@ -434,7 +436,7 @@ func _ready() -> void:
 		prep_ally_count = chosen.size()
 		chapter_story_encounter.party = chosen
 		chapter_story_encounter.opening_party = chosen.duplicate()
-		if stage_one_one and prep_ally_count == 1:
+		if stage_one_one and prep_ally_count == 1 and chosen.has("han"):
 			chapter_one_solo = true
 			chapter_story_preview = false
 	for i in 3:
@@ -754,7 +756,7 @@ func _setup_prep_equipment() -> void:
 		var view := hunters[RULES.SAEBOM]
 		for mesh: MeshInstance3D in view.pivot.find_children("*", "MeshInstance3D", true, false):
 			prep_saebom_donor_layers[mesh] = mesh.layers
-		prep_saebom_view = CampaignSaebomPrep.new(view, 1.5 * .80)
+		prep_saebom_view = CampaignSaebomPrep.new(view, 1.5 * .80 * SAEBOM_PREP_BATTLE_MATCH)
 	prep_saebom_knife = Node2D.new()
 	battlefield.add_child(prep_saebom_knife)
 	prep_saebom_knife.z_index = 2
@@ -2294,7 +2296,9 @@ func start_combat(automatic := false) -> void:
 		for i in hunters.size():
 			pc_prepared_actor_scales.append(hunters[i].scale.x * (1.20 if i==RULES.SAEBOM else 1.0))
 			var rig: Skeleton3D = prep_saebom_view.rig if i==RULES.SAEBOM and prep_saebom_view!=null else null
-			pc_prepared_body_heights.append(projected_body_height(hunters[i],rig))
+			# Preparation matching must not feed back into the already approved combat size.
+			var body_height:=projected_body_height(hunters[i],rig)
+			pc_prepared_body_heights.append(body_height / SAEBOM_PREP_BATTLE_MATCH if i==RULES.SAEBOM else body_height)
 		if chapter_prep_foes.is_empty():
 			pc_prepared_actor_scales.append(deer.scale.x)
 			pc_prepared_body_heights.append(projected_body_height(deer))
@@ -3891,6 +3895,11 @@ func _process(delta: float) -> void:
 			BattleToon.apply(hunters[0].camera, 1.15 if casting else 0.62)
 	_apply_solo_effect_visibility()
 	_update_hunt_power_presentation(delta)
+	if is_instance_valid(chapter_story_battle):
+		for bar in hunter_field_bars: bar.get_parent().hide()
+		prey_hud.hide()
+		if is_instance_valid(hunter_bar): hunter_bar.hide()
+		if is_instance_valid(deer_bar): deer_bar.hide()
 
 
 func _apply_solo_effect_visibility() -> void:
@@ -4726,6 +4735,11 @@ func _hunter_contact_canvas(actor:HybridCharacter) -> Vector2:
 	return battlefield.get_global_transform().affine_inverse()*world
 
 func update_actors(delta: float) -> void:
+	if is_instance_valid(chapter_story_battle):
+		for actor in hunters: actor.hide()
+		for head in head_headers: head.panel.hide()
+		deer.hide()
+		return
 	var movement_beat := sin(clampf(pose_clock/RULES.POSE_SECONDS,0,1)*PI)
 	var smooth_ordinary := running and ((rules.first_hunt and pose in ["auto_thrust","counter"]) or (_uses_independent_first_hunt() and pose=="auto_thrust"))
 	if smooth_ordinary:movement_beat*=movement_beat

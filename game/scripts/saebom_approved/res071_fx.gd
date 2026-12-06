@@ -3,7 +3,7 @@ extends RefCounted
 
 const FPS := 30.0
 const RALLY_MOTION_START := 11.0 / FPS
-const RALLY_CONTACT := 71.0 / FPS
+const RALLY_CONTACT := 77.0 / FPS
 const SKILL_SECONDS := 90.0 / FPS
 const SKILL_RELEASE := 66.0 / FPS
 const SKILL_GROUND_FRAME := 72
@@ -63,19 +63,96 @@ static func draw_ground_hit(layer: Node2D, age: float, floor_point: Vector2, sca
 
 static func draw_rally(layer: Node2D, age: float, feet: Vector2, scale: float, facing: float) -> void:
 	var frame := frame_at(age)
-	if frame >= 62 and frame < 89:
-		_atlas(layer, RALLY_GUST, frame - 62, Vector2i(1344, 672), Vector2i(3, 3),
+	if frame < 20 or frame >= 124:
+		return
+	# Pose time is local to the skeletal clip; the 11 frame lead-in belongs to the cast.
+	var pose_frame := (age - RALLY_MOTION_START) * FPS
+	draw_charge_lines(layer,pose_frame,feet,scale)
+	var open := smoothstep(60., 66., pose_frame)
+	var crest_frame := roundi(RALLY_CONTACT * FPS)
+	var gust := frame - crest_frame
+	if gust >= 0 and gust < 27:
+		_atlas(layer, RALLY_GUST, gust, Vector2i(1344, 672), Vector2i(3, 3),
 			feet, Vector2(672, 336), scale)
-	if frame >= 20 and frame < 124:
-		_atlas(layer, RALLY_SPIRIT, frame - 20, Vector2i(424, 240), Vector2i(4, 8),
-			feet, Vector2(266, 261), scale, facing)
+	var lift := smoothstep(20., 47., frame)
+	var anchor := feet + Vector2(-17. * facing, -28. - 108. * smoothstep(35., 60., pose_frame)) * lift * scale
+	var cell := mini(frame - 20, 41)
+	if pose_frame >= 60. and pose_frame <= 66.:
+		cell = roundi(lerpf(41., 48., open))
+	elif pose_frame > 66.:
+		cell = mini(103, 48 + roundi((frame - crest_frame) * 55. / (123. - crest_frame)))
+	var opacity := .80 + .20 * open
+	_atlas(layer, RALLY_SPIRIT, cell, Vector2i(424, 240), Vector2i(4, 8),
+		anchor, Vector2(266, 261), scale, facing, opacity)
+	# Feather glints sweep out from the unfolding tips; the field wave is born at full extension.
+	if pose_frame >= 60. and pose_frame < 83.:
+		layer.draw_set_transform(anchor, 0., Vector2(facing, 1.) * scale)
+		var release := clampf((pose_frame - 66.) / 15., 0., 1.)
+		var lift_glow := smoothstep(60.,66.,pose_frame) * (1. - smoothstep(66.,82.,pose_frame))
+		for side in [-1., 1.]:
+			var rail := float(side)
+			var root := Vector2(rail*27., -136.)
+			var tip := Vector2(rail*(113. if side<0. else 104.), -215.)
+			var leading := root.lerp(tip,open) + Vector2(rail*44.,-13.)*release
+			for i in 6:
+				var u := float(i)/5.
+				var center := leading + Vector2(rail*(-14.+u*26.), 7.*sin(u*PI)+12.*u)
+				var drift := Vector2(rail*(16.+18.*u), -8.-16.*u)
+				var p := center+drift*release
+				var axis := drift.normalized()
+				var width := 1.2+1.9*sin(u*PI)
+				var n := axis.orthogonal()*width*lift_glow
+				var l := axis*(4.+6.*sin(PI*u))*lift_glow
+				if lift_glow>.02:
+					layer.draw_colored_polygon(PackedVector2Array([p-l, p+n, p+l*1.8, p-n*.58]), Color(1.,.91,.62,.83*lift_glow))
+			if gust>=0 and gust<8:
+				var k:=1.-smoothstep(0.,8.,gust)
+				for angle in [0.10,1.67]:
+					var ray:=Vector2.from_angle(angle)*k
+					layer.draw_line(leading-ray*11.,leading+ray*11.,Color(1.,.97,.82,k*.93),maxf(.65,1.9*k),true)
+		layer.draw_set_transform_matrix(Transform2D.IDENTITY)
+
 
 static func _atlas(layer: Node2D, pages: Array, frame: int, cell: Vector2i, grid: Vector2i,
-		anchor: Vector2, origin: Vector2, scale: float, facing := 1.0) -> void:
+		anchor: Vector2, origin: Vector2, scale: float, facing := 1.0, opacity:=1.0) -> void:
 	var per_page := grid.x * grid.y
 	var slot := frame % per_page
 	var source := Vector2(slot % grid.x, floori(float(slot) / grid.x)) * Vector2(cell)
 	layer.draw_set_transform(anchor, 0.0, Vector2(facing, 1.0) * scale)
 	layer.draw_texture_rect_region(pages[floori(float(frame) / per_page)],
-		Rect2(-origin, Vector2(cell)), Rect2(source, Vector2(cell)))
+		Rect2(-origin, Vector2(cell)), Rect2(source, Vector2(cell)),Color(1.,1.,1.,opacity))
+	layer.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+static func draw_charge_lines(layer:Node2D, pose_frame:float, feet:Vector2, scale:float) -> void:
+	if pose_frame<5. or pose_frame>=54.:return
+	var body:=smoothstep(5.,26.,pose_frame)*(1.-smoothstep(42.,51.,pose_frame))
+	var squeeze:=smoothstep(19.,42.,pose_frame)
+	layer.draw_set_transform(feet,0.,Vector2.ONE*scale)
+	for i in 14:
+		var seed:=fposmod(float(i)*.618034,1.)
+		var phase:=fposmod(pose_frame/(14.+float(i%4)*1.8)+seed,1.)
+		var spread:=float(i%7)/6.
+		var sign_x:=-1. if i%2==0 else 1.
+		var x:=sign_x*(31.+spread*43.)*(1.-.25*squeeze)
+		var y0:=3.+sin(float(i)*2.4)*6.
+		var rise:=56.+seed*79.
+		var head:=Vector2(x*(1.-phase*.27),y0-phase*rise)
+		var extent:=(12.+26.*squeeze+seed*13.)*sin(phase*PI)
+		var tail:=head+Vector2(sign_x*extent*.10,extent)
+		var brightness:=body*pow(sin(PI*phase),.75)*(.71+.28*seed)
+		var bend:=Vector2(sign_x*.8,0)
+		var pts:=PackedVector2Array([tail,tail.lerp(head,.52)+bend,head])
+		layer.draw_polyline(pts,Color(1.,.64,.06,brightness*.44),4.4,true)
+		layer.draw_polyline(pts,Color(1.,.88,.22,brightness),2.15,true)
+		layer.draw_line(head,head.lerp(tail,.20),Color(1.,.99,.73,brightness),1.25,true)
+	var flare:=smoothstep(41.,45.,pose_frame)*(1.-smoothstep(46.,54.,pose_frame))
+	if flare>.001:
+		for i in 5:
+			var x:=float([-45,24,-15,47,-28][i])
+			var h:=float([78,98,114,81,62][i])
+			var travel:=smoothstep(41.,54.,pose_frame)
+			var tail:=Vector2(x*(1.-.13*travel),-6.-travel*h*.83)
+			var tip:=tail+Vector2(-x*.13,-(12.+.46*h)*flare)
+			layer.draw_line(tail,tip,Color(1.,.71,.12,flare*.45),3.,true)
+			layer.draw_line(tail,tip,Color(1.,.97,.51,flare*.94),1.35,true)
 	layer.draw_set_transform_matrix(Transform2D.IDENTITY)

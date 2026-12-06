@@ -149,7 +149,7 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	var party: Array = row.get("party", [])
 	var prey: Array = row.get("prey", [])
 	var free_replay := bool(row.get("free_replay", false))
-	var valid_party := party in [["han"], ["han","uram"], ["han","uram","saebom"]] or (free_replay and party == ["han","saebom"])
+	var valid_party := party in [["han"], ["han","uram"], ["han","uram","saebom"]] or (free_replay and party in [["han","saebom"],["saebom"]])
 	if stage_number < 1 or (stage_number == 1 and not free_replay) or stage_number > 10 or not valid_party or prey.is_empty() or prey.size() > 3:
 		return false
 	for species: String in prey:
@@ -180,6 +180,9 @@ var knife_events:Array[Dictionary]=[]
 const HAN_DRILL_3SP_DAMAGE := 38
 const HAN_3SP_SPLASH_FRACTION:=.60
 const CampaignSaebom := preload("res://scripts/saebom_approved/field_rig.gd")
+var arc_echo:Texture2D
+var arc_origin:=Vector2.INF
+const ArcReview := preload("res://scripts/saebom_approved/arc_review.gd")
 const CampaignSaebomFx := preload("res://scripts/hunt_campaign_saebom_fx.gd")
 const SaebomRes071 := preload("res://scripts/saebom_approved/res071_fx.gd")
 const SaebomRes073 := preload("res://scripts/saebom_approved/res073_fx.gd")
@@ -191,6 +194,10 @@ var campaign_far_wing: Node2D
 var campaign_cast_slot := -1
 var campaign_cast_move := ""
 var campaign_rally_facing := 1.0
+var warp_departures:Array[Dictionary]=[]
+var crane_rest_at:float=-INF
+var crane_rest_feet:=Vector2.ZERO
+var crane_rest_target:=Vector2.ZERO
 var campaign_bolts: Array[Dictionary] = []
 var campaign_echoes: Array[Dictionary] = []
 const NEAR_SAE_2SP=preload("res://assets/ui/saebom-melee/stone-knife-2sp.png")
@@ -273,6 +280,7 @@ var effect_level := 0
 var paint:Node2D
 var bars_paint:Node2D
 var cast_notice_paint:Node2D
+var duel_started := false
 var damage_numbers := preload("res://scripts/hunt_damage_numbers.gd").new()
 var cast_notice_style:RefCounted
 var cast_notices:Dictionary={}
@@ -650,6 +658,14 @@ func grant_sp()->void:
 	_draw_pose(0.0)
 
 func _play(u:Dictionary,key:String)->void:
+	if campaign_saebom!=null and u.id=="saebom":
+		if key=="idle" and u.move=="skill" and u.age>=u.actor.duration and int(u.get("warp_hit",0))==5:
+			crane_rest_at=_effect_clock()
+			crane_rest_feet=u.feet
+			crane_rest_target=units[int(u.victim)].feet
+		elif key in ["skill","chain","hit","death"]:
+			crane_rest_at=-INF
+			warp_departures.clear()
 	if uram_res072 != null and int(u.slot) == 1 and key in ["hit", "death"]:
 		if not uram_res072.basic.is_empty() and elapsed < float(uram_res072.basic.at) + UramRes072.BASIC_RELEASE:
 			uram_res072.basic.clear()
@@ -1022,8 +1038,10 @@ func _begin(i:int,key:String,target:int)->void:
 		match key:
 			"attack": u.contact=13./30.
 			"skill":
-				u.contact = SaebomRes073.RELEASE
-				u.actor.duration = SaebomRes071.SKILL_SECONDS
+				u.contact = ArcReview.HITS[0]/ArcReview.ACTION_FPS
+				u.warp_hit=0
+				u.erase("warp_damage")
+				u.actor.duration = SaebomRes071.SKILL_SECONDS/ArcReview.SPEED
 			"chain":
 				u.contact = SaebomRes071.RALLY_CONTACT
 				u.actor.duration += SaebomRes071.RALLY_MOTION_START
@@ -1040,6 +1058,7 @@ func _begin(i:int,key:String,target:int)->void:
 		u.basic_rope_windup=key=="attack" and not bool(u.get("bom_shove",false))
 		if key in ["skill","chain"]:u.basic_rope_empty=false
 	u.next = elapsed + (dur if i == 0 and key == "attack" and story_han_view != null else FrontlineActions.recurring_attack_period(dur))
+	if key=="attack" and (i==2 or (i==3 and story_encounter.get("party",[])==["saebom"] and units.size()==4)):u.next=elapsed+float(u.actor.duration)+(.40 if i==2 else .44)
 	if wildlife_audio != null and i >= 3:
 		wildlife_audio.begin(i, u.id, key)
 
@@ -1855,9 +1874,11 @@ func _step(dt:float)->void:
 					launch_dust_events.append({"at":elapsed,"origin":u.feet,"unit":i})
 			if i == 2 and campaign_saebom != null and u.move == "skill" and not bool(u.get("bom_near_skill", false)):
 				_advance_campaign_throw(u, dt)
-			if u.contact>=0 and u.age>=u.contact:
+			while u.contact>=0 and u.age>=u.contact:
 				u.contact=-1.0
 				_resolve(i)
+				if i != 2 or campaign_saebom == null or u.move != "skill" or bool(u.get("bom_near_skill", false)):
+					break
 			var extra:=SaebomMelee.URAM_FLOOR_HOLD if i==1 and u.move=="skill" and float(u.get("floor_cast_at",-1.))>=0. else 0.
 			if u.age>=(Knife.DURATION if i==2 and u.move=="skill" and bool(u.get("bom_near_skill",false)) else float(u.actor.duration))+extra and not (i==1 and u.move=="counter" and not uram_ordinary_wave.is_empty()):_play(u,"idle")
 			continue
@@ -1907,6 +1928,12 @@ func _step(dt:float)->void:
 			if u.move!="idle":_play(u,"idle")
 			if not u.has("draw_started"):u.draw_started=elapsed
 			if elapsed-float(u.draw_started)>=campaign_saebom.span("draw"):u.approved_drawn=true
+		elif not duel_started and story_encounter.get("party",[])==["saebom"] and units.size()==4:
+			if i==3 and units[2].get("approved_drawn",false) and ours.distance_to(theirs)<=_gap(3)+8.:
+				duel_started=true
+				_begin(2,"attack",3)
+				_begin(3,"attack",2)
+			elif u.move!="idle":_play(u,"idle")
 		elif elapsed>=u.next:
 			var teaching := _story_teaching_first_charge()
 			var first_charge := teaching and i == 3
@@ -1959,6 +1986,16 @@ func _check_battle_end() -> void:
 			for u in units:
 				var charge := u.get("charge_fx") as BoarChargeView
 				if charge != null: charge.clear()
+	if ended and campaign_saebom != null:
+		var saebom := units[2]
+		if saebom.hp > 0 and saebom.move in ["skill", "chain"]:
+			_play(saebom, "idle")
+		warp_departures.clear()
+		crane_rest_at = -INF
+		saebom.actor.preview.display.visible = true
+		saebom.actor.preview.display.self_modulate = Color.WHITE
+		saebom.actor.preview.position = saebom.feet
+		campaign_saebom.sync("idle" if saebom.hp > 0 else "death", float(saebom.age))
 	if ended and wildlife_audio != null:
 		for i in range(3, units.size()): wildlife_audio.cancel(i)
 
@@ -2081,6 +2118,18 @@ func _resolve(i:int)->void:
 	var power := float(damage) * growth
 	if u.rally > elapsed: power *= 1.20 if local_melee_polish else 1.25
 	damage = roundi(power)
+	if i==2 and campaign_saebom!=null and u.move=="skill" and not bool(u.get("bom_near_skill",false)):
+		if not u.has("warp_damage"):
+			u.warp_damage = damage
+		damage = int(u.warp_damage)
+		var beat:int=u.warp_hit
+		var share: Array[float]=[.12,.28,.47,.70,1.]
+		var part:=roundi(damage*share[beat])-(roundi(damage*share[beat-1]) if beat>0 else 0)
+		if beat<4:u.contact=ArcReview.HITS[beat+1]/ArcReview.ACTION_FPS
+		u.warp_hit=beat+1
+		var mark_at:Vector2=units[j].feet+ArcReview.OFFSETS[beat]*neutral_actor_frame
+		if part>0:_damage(i,j,part,"warp_cut" if beat<4 else "skill",mark_at)
+		return
 	var start:Vector2=u.feet-Vector2(0,30)
 	var finish:Vector2=units[j].feet-Vector2(0,25)
 	if i==2 and not (u.move=="attack" and bool(u.get("bom_shove",false))):
@@ -2497,6 +2546,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 				target[HanStrongHitVisual.START]=elapsed
 
 func _update_projectiles(dt:float)->void:
+	while not warp_departures.is_empty() and elapsed-float(warp_departures[0].at)>=.5:warp_departures.pop_front()
 	for index in range(missiles.size()-1,-1,-1):
 		var m:=missiles[index]
 		if m.get("campaign_throw",false):
@@ -2909,12 +2959,17 @@ func _draw_pose(dt:float)->void:
 		if i == 1 and approved_shield_mesh != null:
 			approved_shield_mesh.modulate = tint
 		actor.preview.position=u.feet
+		if i==2:actor.preview.display.visible=u.move!="skill" or ArcReview.present(float(u.age)*ArcReview.ACTION_FPS)
+		if i==2:actor.preview.display.self_modulate=Color(1.,1.,1.,1.-ArcReview.avatar_alpha(float(u.age)*ArcReview.ACTION_FPS) if u.move=="skill" else 1.)
+		if i==2 and u.move=="skill" and int(u.victim)>=3:
+			var frame:=float(u.age)*ArcReview.ACTION_FPS
+			actor.preview.position=ArcReview.path(frame,u.feet,units[int(u.victim)].feet)
 		var silhouette := float(Hunt.ActorSize.SQUAD_PREY_IDLE.get(u.id, 0.0))
 		Hunt.ActorSize.apply(actor.preview, u.id, neutral_actor_frame, silhouette)
 		if parry_drill:
 			var visual := actor.preview.display.material as ShaderMaterial
 			visual.set_shader_parameter("focus_scale", DRILL_SCALE if isolated and focused else 1.0)
-		actor.preview.z_index=int(u.feet.y)
+		actor.preview.z_index=int(actor.preview.position.y)
 		u.ring.position=u.feet;u.ring.visible=u.hp>0
 		if ring_project.is_valid() and u.ring is Line2D and u.hp>0 and i!=1:
 			u.ring.position=Vector2.ZERO
@@ -2944,6 +2999,8 @@ func _draw_pose(dt:float)->void:
 					actor.preview.pivot.rotation.y=rotate_toward(actor.preview.pivot.rotation.y,facing,TAU*maxf(0.,dt))
 				else:
 					actor.preview.pivot.rotation.y=facing
+		if i==2 and u.move=="skill" and int(u.victim)>=3:
+			actor.preview.pivot.rotation.y=_ground_heading(actor.preview.camera,ArcReview.direction(float(u.age)*ArcReview.ACTION_FPS,u.feet,units[int(u.victim)].feet))
 		var show_basic:=i==2 and _uses_close_basic_pose(u,int(u.victim))
 		if i < 3 and u.move == "death" and not story_encounter.is_empty():
 			_present_story_ally_death(u)
@@ -3026,6 +3083,7 @@ func _draw_pose(dt:float)->void:
 		if not story_encounter.is_empty() and u.hp>0:
 			var view: HybridCharacter = actor.preview
 			u.ring.position = view.position
+			if i==2 and u.move=="skill":u.ring.visible=float(u.age)*ArcReview.ACTION_FPS<7. or float(u.age)*ArcReview.ACTION_FPS>=56.
 		OrdinaryHitAccent.display(actor.preview.skeleton,elapsed,u.hp>0,bool(u.get("ordinary_resting_hit",false)) and u.move=="hit",elapsed-float(u.age))
 		if i == 2 and campaign_saebom != null:
 			_sync_campaign_saebom(u)
@@ -3107,6 +3165,7 @@ func _paint_cast_notices()->void:
 	for i in cast_notices:
 		var u:=units[i]
 		if u.hp<=0:continue
+		if i==2 and u.move=="skill" and not ArcReview.present(float(u.age)*ArcReview.ACTION_FPS):continue
 		var notice:Dictionary=cast_notices[i]
 		var point:=aim.bone_point(u.actor,"head")
 		# Squad health bars are painted; keep the notice above both the projected head and the bar.
@@ -3125,6 +3184,7 @@ func _paint_bars()->void:
 	for i in units.size():
 		var u := units[i]
 		if u.hp<=0:continue
+		if i==2 and (u.move=="skill" and not ArcReview.present(float(u.age)*ArcReview.ACTION_FPS)):continue
 		var at:Vector2=u.feet-Vector2(23,76) if story_encounter.is_empty() else _squad_hp_anchor(u) - Vector2(23,0)
 		var back:=Rect2(at,Vector2(46,5))
 		bars_paint.draw_rect(back,Color("211f23"))
@@ -3434,7 +3494,7 @@ func _sync_campaign_saebom(u: Dictionary) -> void:
 		if draw_age<campaign_saebom.span("draw"):
 			campaign_saebom.sync("draw",draw_age)
 			return
-	campaign_saebom.sync(move,u.age)
+	campaign_saebom.sync(move,u.age*ArcReview.SPEED if move=="skill" else u.age)
 
 func _campaign_saebom_facing(u: Dictionary) -> float:
 	var victim := int(u.victim)
@@ -3446,37 +3506,57 @@ func _advance_campaign_throw(u: Dictionary, dt: float) -> void:
 	var target_index: int = u.victim
 	if target_index < 3 or units[target_index].hp <= 0 or float(u.contact) < 0.0:
 		return
-	# The three wind-up knives are visual. Only the existing post-spin release hits.
-	for beat in SaebomRes073.BOLT_FRAMES.size():
-		var frame: int = SaebomRes073.BOLT_FRAMES[beat]
-		var at := float(frame)/30.
-		if float(u.age) - dt < at and float(u.age) >= at:
-			_pose_ranged_release(u)
-			campaign_saebom.sync("skill", at - 1.0 / 30.0)
-			var target := units[target_index]
-			campaign_bolts.append({"at": elapsed - (float(u.age)-at), "from": campaign_saebom.palm(),
-				"to": aim.bone_point(target.actor, "head"), "beat": beat})
-
+	var home:Vector2=u.feet
+	var prey:Vector2=units[target_index].feet
+	for step in 6:
+		var at:float=(ArcReview.START[step] if step<5 else 52.)/ArcReview.ACTION_FPS
+		if float(u.age)-dt < at and float(u.age)>=at:
+			var foot:Vector2=home if step==0 else ArcReview.endpoint(home,prey,step-1)
+			var aim:Vector2=prey if step<5 else home
+			warp_departures.append({"at":elapsed-(float(u.age)-at),"feet":foot,"axis":foot.direction_to(aim),"step":step})
 
 func _paint_campaign_saebom() -> void:
 	var caster := units[2]
+	if ended or caster.hp <= 0:
+		warp_departures.clear()
+		crane_rest_at = -INF
+		return
+	var now:=_effect_clock()
+	var rest_age:=now-crane_rest_at
+	if effect_level == 0 and rest_age>=0. and rest_age<ArcReview.LINGER and caster.hp>0 and caster.move!="skill":
+		ArcReview.crane_cast(paint,ArcReview.BODY_END+rest_age*ArcReview.ACTION_FPS,crane_rest_feet,crane_rest_target,neutral_actor_frame)
+	if effect_level < 2:
+		for gust in warp_departures:
+			ArcReview.departure(paint,gust.feet,gust.axis,(now-float(gust.at))*30.,int(gust.step),neutral_actor_frame)
 	if caster.hp > 0 and caster.move == "skill":
 		var age := float(caster.age)
-		var hip := campaign_saebom.point("Hips")
-		var facing := _campaign_saebom_facing(caster)
-		var frame := SaebomRes071.frame_at(age)
-		if effect_level == 0:
-			SaebomRes073.draw_spirit(paint, frame, hip, neutral_actor_frame, facing)
-		if effect_level == 0 and frame >= 48 and frame < SaebomRes073.RELEASE_FRAME and int(caster.victim) >= 3:
-			SaebomRes073.draw_blade(paint, frame, SaebomRes073.palm(hip, frame, neutral_actor_frame, facing),
-				units[int(caster.victim)].feet, neutral_actor_frame)
+		if int(caster.victim)>=3:
+			var frame:=age*ArcReview.ACTION_FPS
+			var prey:Vector2=units[int(caster.victim)].feet
+			if effect_level == 0:
+				ArcReview.crane_cast(paint,frame,caster.feet,prey,neutral_actor_frame)
+			if effect_level < 2:
+				ArcReview.paint_cuts(paint,frame,caster.feet,prey,neutral_actor_frame)
+			if hybrid_avatar_height<=0.:
+				hybrid_avatar_height=campaign_saebom.point("Head").distance_to(campaign_saebom.point("LeftFoot"))*1.20
+			var silhouette_height:float=hybrid_avatar_height
+			ArcReview.avatar(paint,frame,caster.feet,prey,silhouette_height)
 	for shot in campaign_bolts:
 		var age := _effect_clock() - float(shot.at)
 		SaebomRes073.draw_bolt(paint, shot.beat, age, shot.from, shot.to, neutral_actor_frame)
 	for shot in campaign_echoes:
 		var age := _effect_clock()-float(shot.at)
 		if shot.strong:
-			if shot.landed: SaebomRes073.draw_ground(paint, age, shot.floor, neutral_actor_frame)
+			if shot.landed:
+				SaebomRes073.draw_ground(paint, age, shot.floor, neutral_actor_frame)
+				SaebomRes073.burst(paint,age,shot.floor,Vector2(shot.floor)-Vector2(shot.from),neutral_actor_frame)
+				var tail_age:=clampf(age/.22,0.,1.)
+				SaebomRes073.silk(paint,Vector2(shot.from).lerp(shot.floor,.70*tail_age),shot.floor,1.+tail_age,1.-smoothstep(0.,1.,tail_age),neutral_actor_frame)
+				if age<.12:
+					var spark:=1.-smoothstep(.0,.12,age)
+					for k in 4:
+						var ray:=Vector2.from_angle(.35+k*PI*.5)
+						paint.draw_line(shot.floor,Vector2(shot.floor)+ray*(8.+9.*(1.-spark))*neutral_actor_frame,Color(1.,.93,.63,spark),1.8*neutral_actor_frame,true)
 			continue
 		if age<.08:gold_shots.flight(paint,shot.from,shot.to,1.+age*7.5,false)
 		if shot.landed:gold_shots.impact(paint,shot.from,shot.to,age,false)
@@ -3508,3 +3588,5 @@ func _draw_uram_shout(fan:Dictionary) -> void:
 			var stroke := 1.3 + 1.9 * spread
 			paint.draw_line(curve[segment - 1], curve[segment], Color("#ffe8c1", opacity * feather * .11), stroke * 4.7, true)
 			paint.draw_line(curve[segment - 1], curve[segment], Color("#fff2db", opacity * feather * .53), stroke, true)
+
+var hybrid_avatar_height:=0.0
