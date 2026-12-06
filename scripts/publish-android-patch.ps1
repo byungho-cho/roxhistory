@@ -42,7 +42,7 @@ if ($Windows) {
         throw 'Provide the exact embedded Windows reference and its baseline pin.'
     }
     $expectedHash = $pin.reference_sha256
-} elseif ($base -eq '0.379.379') {
+} elseif ($base -eq '0.379.379' -or !$expectedHash) {
     if (!$pin -or !$pin.apk_reference_every_payload_exact -or $pin.base -cne $base -or
         $pin.base_commit -cne $baseCommit -or $pin.runtime -cne $runtime -or
         $pin.reference_size -ne $referenceBytes -or $pin.build_commit -notmatch '^[a-f0-9]{40}$') {

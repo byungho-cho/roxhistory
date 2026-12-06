@@ -1,6 +1,6 @@
-# 0.379.433 first-play review — HOLD
+# 0.379.433 first-play review and Android baseline
 
-Base: published 0.379.432, including the startup logo and asset cleanup. The handoff was reproduced against 0.379.431. This review must not update public releases or either signed channel until the user approves.
+Base: published 0.379.432, including the startup logo and asset cleanup. The handoff was reproduced against 0.379.431. The user subsequently authorized publication without waiting for the disconnected Fold, and requested the new full APK become the Android patch baseline. Android 0.379.433 uses an exact APK-derived reference; the 0.379.379 channel remains available for compatible existing installations. Windows baseline is unchanged. Install the APK over the existing app; do not uninstall or erase saved progress.
 
 Changes:
 - First uncleared 1-1: click-through instructions explain automatic basics, Han's portrait, and two charged orbs. The lesson is saved only after a real 2SP spend. No SP, damage, automatic cast, or pause is granted by the guide.
@@ -21,4 +21,4 @@ Verification:
 
 Windows captures/video: `E:/RoxHistory/Renders/First-Play-433`.
 Detailed logs and Android physical-device results: `E:/RoxHistory/Scratch/First-Play-433` and `build/qa-0.379.433.json`.
-Review installers belong only in `D:/workspace/roxhistory/build`. No public publication is authorized.
+Review installers belong only in `D:/workspace/roxhistory/build`. Android physical-device verification remains pending because the wireless debugging address stopped accepting connections. Publication was explicitly authorized with that limitation.

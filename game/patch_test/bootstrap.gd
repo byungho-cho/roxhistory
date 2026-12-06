@@ -1,9 +1,9 @@
 extends Control
 
-const BASE_VERSION := "0.379.379"
-const BASE_COMMIT := "931eaace10e2067824d7b8a707780c2c5fc7dc63"
-const RUNTIME := "godot-4.5.1-android-379"
-const RELEASE_ROOT := "https://github.com/byungho-cho/roxhistory/releases/download/android-patches-0.379.379/"
+const BASE_VERSION := "0.379.433"
+const BASE_COMMIT := "4aa1c3fef6aed51cbae89c9632ee5b9e38c5d18f"
+const RUNTIME := "godot-4.5.1-android-433"
+const RELEASE_ROOT := "https://github.com/byungho-cho/roxhistory/releases/download/android-patches-0.379.433/"
 const WINDOWS_BASE_VERSION := "0.379.379"
 const WINDOWS_BASE_COMMIT := "931eaace10e2067824d7b8a707780c2c5fc7dc63"
 const WINDOWS_RUNTIME := "godot-4.5.1-windows-379"
@@ -32,7 +32,7 @@ var shade:ColorRect
 var popup:CenterContainer
 enum Phase { IDLE, CHECKING, AVAILABLE, CURRENT, DOWNLOADING, VERIFYING, READY, CHECK_FAILED, DOWNLOAD_FAILED,
 	APK_READY, APK_PERMISSION, APK_INSTALLING, APK_INSTALL_FAILED }
-const APK_CHANNEL := "https://github.com/byungho-cho/roxhistory/releases/download/android-apk-channel-0.379.379/apk-latest.json"
+const APK_CHANNEL := "https://github.com/byungho-cho/roxhistory/releases/download/android-apk-channel-0.379.433/apk-latest.json"
 var apk_bridge: Object
 var android_activity: Object
 var installed_apk := {}
