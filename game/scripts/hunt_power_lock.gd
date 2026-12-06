@@ -1,6 +1,6 @@
 extends Control
 
-const ViewportLayout := preload("res://scripts/viewport_layout.gd")
+const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
 const Automation := preload("res://scripts/hunt_automation.gd")
 const AssetPath := "res://assets/ui/hunt-lock/"
 const CloseArt := preload("res://assets/ui/d0020/popup-close-charcoal.svg")

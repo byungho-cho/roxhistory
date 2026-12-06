@@ -1,6 +1,6 @@
 extends Control
 
-const ViewportLayout = preload("res://scripts/viewport_layout.gd")
+const ViewportLayout = preload("res://scripts/runtime_viewport_layout.gd")
 
 const NOTES := preload("res://patch_test/patch_notes.gd")
 const HISTORY_SCROLL := preload("res://patch_test/history_scroll.gd")

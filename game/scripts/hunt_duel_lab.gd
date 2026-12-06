@@ -1,6 +1,6 @@
 extends Control
 
-const ViewportLayout = preload("res://scripts/viewport_layout.gd")
+const ViewportLayout = preload("res://scripts/runtime_viewport_layout.gd")
 signal exited
 
 const SkillHUD = preload("res://scripts/duel_skill_hud.gd")

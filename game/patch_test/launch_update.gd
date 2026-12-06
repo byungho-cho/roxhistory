@@ -1,6 +1,6 @@
 extends Control
 
-const ViewportLayout := preload("res://scripts/viewport_layout.gd")
+const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
 const DESIGN_SIZE := Vector2(1280, 720)
 const TITLE_SIZE := Vector2(400, 198) * 1.4
 const LANE := Rect2(302, 600, 677, 36)

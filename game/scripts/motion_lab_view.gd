@@ -1,7 +1,7 @@
 extends Control
 
 const Art := preload("res://scripts/hunt_match_art.gd")
-const Layout := preload("res://scripts/viewport_layout.gd")
+const Layout := preload("res://scripts/runtime_viewport_layout.gd")
 const Roster := preload("res://scripts/motion_lab_roster.gd")
 const ROOT := "res://assets/ui/motion-lab-02/"
 const GROUND := preload("res://assets/ui/hunting-formation/clearing-dirt.png")

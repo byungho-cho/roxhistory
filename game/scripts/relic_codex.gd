@@ -3,7 +3,7 @@ extends Control
 const STUDY := preload("res://scripts/haedong_study.gd")
 const CHAPTER_RECORD_PLAYBACK := preload("res://scripts/chapter_record_playback.gd")
 const ART := "res://assets/ui/s40800-relic-codex/"
-const ViewportLayout := preload("res://scripts/viewport_layout.gd")
+const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
 const DESIGN := Vector2(1672,941)
 const IVORY := Color("f8ead2")
 const MUTED := Color("c8b99f")

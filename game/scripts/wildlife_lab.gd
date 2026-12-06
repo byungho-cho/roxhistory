@@ -1,6 +1,6 @@
 extends Control
 
-const ViewportLayout = preload("res://scripts/viewport_layout.gd")
+const ViewportLayout = preload("res://scripts/runtime_viewport_layout.gd")
 signal exited
 const Preview:=preload("res://scripts/wildlife_lab_preview.gd")
 const Profile:=preload("res://scripts/model_motion_profile.gd")

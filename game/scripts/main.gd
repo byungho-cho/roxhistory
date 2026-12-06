@@ -1,6 +1,6 @@
 extends Node
 
-const ViewportLayout = preload("res://scripts/viewport_layout.gd")
+const ViewportLayout = preload("res://scripts/runtime_viewport_layout.gd")
 const MOTION_LABS := {
 	"hangyeol": "res://scripts/campaign_motion_lab.gd",
 	"saebom": "res://scripts/campaign_motion_lab.gd",

@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Caption := preload("res://scripts/chapter_record_caption.gd")
-const ViewportLayout := preload("res://scripts/viewport_layout.gd")
+const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
 const CUE_PATH := "res://data/chapter1_cues.json"
 const TRACKS := [
 	preload("res://assets/video/chapter-one/chapter1_voice.ogg"),

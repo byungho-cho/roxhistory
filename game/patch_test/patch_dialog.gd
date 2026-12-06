@@ -1,6 +1,6 @@
 extends Control
 
-const ViewportLayout = preload("res://scripts/viewport_layout.gd")
+const ViewportLayout = preload("res://scripts/runtime_viewport_layout.gd")
 
 const INK := Color("49321e")
 const MUTED := Color("917957")
