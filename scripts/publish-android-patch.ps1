@@ -12,6 +12,7 @@ param(
     [string]$PreviousManifest,
     [string]$PythonPath = 'python',
     [switch]$Windows,
+    [switch]$LegacyAndroid379,
     [string]$EditorSettingsPath
 )
 $ErrorActionPreference = 'Stop'
@@ -21,6 +22,14 @@ $prefix = if ($Windows) { 'WINDOWS_' } else { '' }
 $base = [regex]::Match($bootstrap,'const '+$prefix+'BASE_VERSION := "([0-9.]+)"').Groups[1].Value
 $baseCommit = [regex]::Match($bootstrap,'const '+$prefix+'BASE_COMMIT := "([0-9a-f]{40})"').Groups[1].Value
 $runtime = [regex]::Match($bootstrap,'const '+$prefix+'RUNTIME := "([^"]+)"').Groups[1].Value
+if ($LegacyAndroid379) {
+    if ($Windows -or $InitializeChannel) { throw 'Legacy compatibility patches cannot initialize or change native baselines.' }
+    # Preserve the already published native client's immutable contract.
+    # The exact signed APK reference/pin is still mandatory below.
+    $base = '0.379.379'
+    $baseCommit = '931eaace10e2067824d7b8a707780c2c5fc7dc63'
+    $runtime = 'godot-4.5.1-android-379'
+}
 $platform = if ($Windows) { 'Windows Desktop' } else { 'Android' }
 $tag = if ($Windows) { "windows-patches-$base" } else { "android-patches-$base" }
 $referenceHashes = @{

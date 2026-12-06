@@ -67,6 +67,7 @@ func _ready() -> void:
 	for cue_name: String in CAMPAIGN_CUES:
 		var cue_path := CAMPAIGN_SOUND_ROOT + cue_name + ".wav"
 		if ResourceLoader.exists(cue_path): streams["campaign_" + cue_name] = load(cue_path)
+	streams["campaign_bom_skill"] = preload("res://scripts/saebom_approved/spin-four.wav")
 	streams["campaign_uram_ground"] = preload("res://assets/audio/uram-2sp-weight/uram-ground-thump.wav")
 	for index in 6:
 		var player := AudioStreamPlayer.new()
@@ -95,6 +96,9 @@ func update(audible: bool, held: bool) -> void:
 
 
 func cue(id: String, priority := 1) -> void:
+	if id=="campaign_bom_cancel":
+		stop_cue("campaign_bom_skill")
+		return
 	if id == "res070_han_cancel":
 		han_attack.stop()
 		return

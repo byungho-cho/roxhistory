@@ -24,13 +24,7 @@ func _process(delta:float)->void:
 	while marks.size() and marks[0][2]>.16:marks.pop_front()
 	queue_redraw()
 func _draw()->void:
-	if fraction>=0. and trail_age<.09 and start.distance_to(end)>1.:
-		var head:=start.lerp(end,fraction)
-		var tail:=start.lerp(end,maxf(0.,fraction-.46))
-		var n:=start.direction_to(end).orthogonal()
-		var mid:=head.lerp(tail,.58)
-		if head.distance_to(tail)>1.:
-			draw_colored_polygon(PackedVector2Array([tail,mid+n*2.5,head,mid-n*1.2]),Color(.61,.91,1.,.82*(1.-trail_age/.09)))
+	# The travelling needle is removed; weapon arcs and contact marks remain.
 	for m in marks:
 		var age:float=m[2]/.16
 		var color:=Color(.96,.80,.64) if m[1] else Color(.78,.94,1.)

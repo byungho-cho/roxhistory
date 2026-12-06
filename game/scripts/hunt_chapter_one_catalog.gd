@@ -193,3 +193,11 @@ static func legacy_prefix(completed: Dictionary) -> int:
 			break
 		done += 1
 	return done
+
+## Display rank follows the actual encounter's boss variant, not its ability
+## to charge: ordinary juvenile boars also permit parries.
+static func prey_grade(number:int,species:String)->String:
+	var row:=encounter(number)
+	if row.get("rank")=="finalboss" and species==ADULT:return "boss"
+	if row.get("rank")=="midboss" and species==JUVENILE:return "strong"
+	return "normal"

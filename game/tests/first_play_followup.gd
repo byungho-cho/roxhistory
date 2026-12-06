@@ -95,7 +95,9 @@ func run():
 	var selection=app.stage.get_node("HuntStageSelection")
 	check(selection.enemy_info==null,"stage information hidden during entrance")
 	selection.finish_entry(true);await frames(10)
-	check(selection.enemy_info!=null and selection.information_stage==app.hunt_stage,"default selected stage information appears without reselect")
+	check(selection.enemy_info==null,"information remains hidden until an explicit selection")
+	selection.choose(app.hunt_stage);await frames(2)
+	check(selection.enemy_info!=null and selection.information_stage==app.hunt_stage,"explicit first selection displays matching information")
 	check(selection.enemy_info.find_children("*","Label",true,false).any(func(l):return l.text.contains("꽃사슴") and l.text.contains("×1")),"default stage says flower deer x1")
 	await screenshot("04-default-enemy")
 	for cycle in 2:

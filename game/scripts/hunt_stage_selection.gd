@@ -265,7 +265,7 @@ func _ready() -> void:
 	if static_motion or skip_entrance:
 		entry_finished = true
 		elapsed = ENTRY_END
-		information_stage = int(app.hunt_stage)
+		information_stage = -1
 	if static_motion:
 		set_process(false)
 	resized.connect(draw_page)
@@ -348,7 +348,6 @@ func finish_entry(skipped := false) -> void:
 	update_groups()
 	sync_camp_idle()
 	play_reveal()
-	information_stage = int(app.hunt_stage)
 	_update_enemy_info()
 
 
@@ -822,52 +821,18 @@ func action(parent: Control, rect: Rect2, callback: Callable) -> DemoButton:
 		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	return button
 
+const StageInformation := preload("res://scripts/hunt_stage_information.gd")
+
 func _update_enemy_info() -> void:
-	if information_fade != null and information_fade.is_valid(): information_fade.kill()
-	if is_instance_valid(enemy_info):
-		enemy_info.get_parent().remove_child(enemy_info)
-		enemy_info.queue_free()
-	enemy_info = null
-	if not entry_finished or information_stage != int(app.hunt_stage): return
-	var number := int(app.chapter_one_story_number(int(app.hunt_stage)))
-	if number < 1 or chapter != 0: return
-	var row := HUNT_CHAPTER_ONE.encounter(number)
-	var counts := {}
-	for species in row.prey: counts[species] = int(counts.get(species,0))+1
-	enemy_info = Panel.new()
-	enemy_info.name = "StageEnemyInformation"
-	enemy_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	enemy_info.position = Vector2(985,130)
-	enemy_info.size = Vector2(600,90+counts.size()*112)
-	var skin := StyleBoxFlat.new()
-	skin.bg_color = Color("211d16",.94)
-	skin.border_color = Color("96743f")
-	skin.set_border_width_all(2)
-	skin.set_corner_radius_all(12)
-	enemy_info.add_theme_stylebox_override("panel",skin)
-	page.add_child(enemy_info)
-	enemy_info.modulate.a = 0.0
-	information_fade = enemy_info.create_tween()
-	information_fade.tween_property(enemy_info,"modulate:a",1.0,.16)
-	title(enemy_info,"%d단계 전장 정보"%number,Rect2(24,18,380,40),30,Color("f8c16e")).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title(enemy_info,"출현 적 %d마리"%row.prey.size(),Rect2(420,22,156,32),21,Color("d4cfba"))
-	var portraits := {"forest":"res://assets/ui/hunt-prep-02e/deer-portrait.png","stag":"res://assets/ui/hunt-prep-02e/deer-portrait.png","juvenile":"res://assets/ui/duel-hud/boar-selector.png","adult":"res://assets/ui/duel-hud/boar-selector.png"}
-	var names := {"forest":"꽃사슴","stag":"숫사슴","juvenile":"어린 수퇘지","adult":"큰 멧돼지"}
-	var index := 0
-	for species: String in counts:
-		var y := 78+112*index
-		var resource: String = portraits[species]
-		if ResourceLoader.exists(resource):
-			var texture: Texture2D = load(resource)
-			if species in ["juvenile","adult"]:
-				var cropped := AtlasTexture.new()
-				cropped.atlas = texture
-				cropped.region = Rect2(274,55,690,437)
-				texture = cropped
-			var image: TextureRect = app.picture(enemy_info,texture,Rect2(28,y+10,68,78))
-			image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		title(enemy_info,"%s   ×%d"%[names[species],counts[species]],Rect2(116,y+4,320,38),29,Color("faf2de")).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var special: bool = (row.enemy_skill=="juvenile_charge" and species=="juvenile") or (row.enemy_skill=="adult_successive_charge" and species=="adult")
-		title(enemy_info,"평타 · 돌진 스킬" if special else "평타",Rect2(116,y+48,310,32),23,Color("d4cfba")).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if special: title(enemy_info,"패링 가능",Rect2(434,y+20,144,40),22,Color("fac775"))
-		index += 1
+	if not entry_finished or information_stage != int(app.hunt_stage) or chapter != 0:
+		if is_instance_valid(enemy_info):enemy_info.hide()
+		return
+	var number:=int(app.chapter_one_story_number(information_stage))
+	if number<1:return
+	if is_instance_valid(enemy_info) and enemy_info.get_parent()!=page:enemy_info=null
+	if not is_instance_valid(enemy_info):
+		enemy_info=StageInformation.new()
+		enemy_info.position=Vector2(985,130)
+		page.add_child(enemy_info)
+	enemy_info.show()
+	enemy_info.present(number)

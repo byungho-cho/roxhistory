@@ -364,6 +364,9 @@ var location_caption: Label
 var deer_health_text: Label
 var hunter_health_text: Label
 var transition_elapsed := -1.0
+var keep_prepared_combat_frame := false
+var prepared_combat_transform := Transform2D.IDENTITY
+var preparation_exit_tween:Tween
 var combat_layout := false
 var chapter_record_entry := false
 var chapter_record_entry_age := 0.0
@@ -2051,7 +2054,7 @@ func _finish_prep_camera() -> void:
 	if is_instance_valid(prep_camera_guide):
 		prep_camera_guide.flush_save()
 		prep_camera_guide.ui.hide()
-	if not stage_one_one:
+	if not stage_one_one and not keep_prepared_combat_frame:
 		prep_global_projection = Transform2D.IDENTITY
 	for foe: Node in [deer]+chapter_prep_foes:
 		if foe.has_meta("prep_fixed_pixel_density"): foe.remove_meta("prep_fixed_pixel_density")
@@ -2287,6 +2290,8 @@ func start_combat(automatic := false) -> void:
 	clear_formation_drag()
 	pan_pointer = -2
 	touch_points.clear()
+	keep_prepared_combat_frame=chapter_story_number>0
+	prepared_combat_transform=battlefield.get_transform()
 	if stage_one_one:
 		# Recenter from the visible frame even if a drag is still easing.
 		var frame_zoom := PREP_VIEW_ZOOM * (PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0)
@@ -2309,7 +2314,7 @@ func start_combat(automatic := false) -> void:
 		battle_music_started = true
 		app.audio.begin_hunt_vs()
 		app.sync_audio()
-	if pc_hunt_frame_locked:
+	if pc_hunt_frame_locked or keep_prepared_combat_frame:
 		pc_prepared_actor_scales.clear()
 		pc_prepared_body_heights.clear()
 		for i in hunters.size():
@@ -2331,8 +2336,14 @@ func start_combat(automatic := false) -> void:
 		deer.display.material = null
 	transition_elapsed = 0.0
 	preparation.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
-	preparation.hide()
+	if keep_prepared_combat_frame:
+		preparation_exit_tween=create_tween().set_parallel(true)
+		preparation_exit_tween.tween_property(preparation,"position:y",preparation.position.y+70.,.24)
+		preparation_exit_tween.tween_property(preparation,"modulate:a",0.,.24)
+		preparation_exit_tween.chain().tween_callback(preparation.hide)
+	else:preparation.hide()
 	prep_sound_button.hide()
+	if keep_prepared_combat_frame and chapter_story_preview:_start_chapter_story_preview()
 	if chapter_record_entry:
 		if formation_vs == null:
 			_end_prep_equipment()
@@ -2367,6 +2378,10 @@ func start_combat(automatic := false) -> void:
 	update_toggles()
 
 func advance_transition(delta: float) -> void:
+	if keep_prepared_combat_frame and _uses_independent_first_hunt():
+		var remaining:=first_hunt_han_ground.distance_to(first_hunt_attack_ground)
+		first_hunt_han_ground=first_hunt_han_ground.move_toward(first_hunt_attack_ground,HanApproach.speed(remaining,FIRST_HUNT_WALK_SPEED)*delta)
+	if is_instance_valid(chapter_story_battle):chapter_story_battle.advance_entry_visual(delta)
 	var before := transition_elapsed
 	transition_elapsed += delta
 	var effect_seconds := FORMATION_VS_SECONDS if formation_vs != null else VS_SECONDS
@@ -3630,6 +3645,7 @@ func _sample_first_hunt_res070(clock: float) -> void:
 	hunters[0].viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _start_chapter_story_preview() -> void:
+	if is_instance_valid(chapter_story_battle):return
 	# The legacy squad shares this script's layout constants. Late load avoids
 	# introducing a parse-time dependency cycle in the original Hunt scene.
 	var backend: GDScript = load("res://scripts/hunt_duel_local_squad.gd")
@@ -3650,7 +3666,7 @@ func _start_chapter_story_preview() -> void:
 	battle.story_party_stats = story_party_stats
 	battle.pc_prepared_actor_scales = pc_prepared_actor_scales
 	battle.pc_prepared_body_heights = pc_prepared_body_heights
-	battle.neutral_actor_frame = _resting_battlefield_zoom() if pc_hunt_frame_locked or stage_one_one else 1.0
+	battle.neutral_actor_frame = battlefield.scale.x if keep_prepared_combat_frame else _resting_battlefield_zoom() if pc_hunt_frame_locked or stage_one_one else 1.0
 	var first_hunt_zoom := PREP_VIEW_ZOOM * (PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0)
 	battle.campaign_walk_speed = FIRST_HUNT_WALK_SPEED * first_hunt_zoom / battle.neutral_actor_frame
 	canvas.add_child(battle)
@@ -4531,6 +4547,11 @@ func _resting_battlefield_zoom() -> float:
 
 
 func update_camera(delta: float) -> void:
+	if keep_prepared_combat_frame and not _cinematic_owns_camera():
+		battlefield.position=prepared_combat_transform.origin
+		battlefield.scale=prepared_combat_transform.get_scale()
+		battlefield.rotation=prepared_combat_transform.get_rotation()
+		return
 	var camera_center := _battlefield_camera_center()
 	var keep_preparation_frame := use_common_meadow and stage_one_one
 	# In 1-1 the approach moves the actors through the same prepared view.
@@ -4766,8 +4787,9 @@ func update_actors(delta: float) -> void:
 	# Heads track the sustained approach path; transient combat animation offsets never feed HUD positions.
 	var independent_first_hunt := _uses_independent_first_hunt()
 	var steady_first_hunt_heads := independent_first_hunt and (running or transition_elapsed>=0.0)
-	var waiting_for_melee := independent_first_hunt and running and not _first_hunt_has_melee_range()
-	var han_walking := waiting_for_melee and manual_combat_clock > first_hunt_han_ready
+	var entry_walking:=keep_prepared_combat_frame and transition_elapsed>=0.0
+	var waiting_for_melee := independent_first_hunt and (running or entry_walking) and not _first_hunt_has_melee_range()
+	var han_walking := waiting_for_melee and (entry_walking or manual_combat_clock > first_hunt_han_ready)
 	var forest_duel := _uses_forest_duel_spacing()
 	var han_head_ground := Vector2.INF
 	for i in hunters.size():
@@ -4788,7 +4810,7 @@ func update_actors(delta: float) -> void:
 		var placed: Vector2 = prep_cell_center(assigned_cells[i], true) if keep_formation_pose else ALLY_CELLS[assigned_cells[i]]
 		var battle_target := HUNTER_BATTLE_CENTER+(placed-FORMATION_CENTER)*.62
 		var base := placed.lerp(battle_target,approach)
-		if stage_han and running:
+		if stage_han and (running or entry_walking):
 			base = first_hunt_han_ground
 		if i==0 and steady_first_hunt_heads: han_head_ground=base
 		var preview_scale := PREP_HAN_SCALE if i == 0 and (chapter_story_number > 0 or chapter_one_solo) else .60
@@ -4964,7 +4986,9 @@ func update_actors(delta: float) -> void:
 		hunter_markers[i].visible = arrival_finished and hunter.visible
 		hunter_field_bars[i].get_parent().visible = approach>=1.0
 	if prep_han_view != null:
-		if chapter_story_number > 0 or _uses_forest_duel_spacing():
+		if entry_walking and han_walking:
+			han_approach.sample(prep_han_view,first_hunt_han_ground,first_hunt_han_ground.distance_to(first_hunt_attack_ground),FIRST_HUNT_WALK_SPEED,_project_first_hunt_han)
+		elif chapter_story_number > 0 or _uses_forest_duel_spacing():
 			HanHuntGrip.ordinary_idle(prep_han_view, pose_clock)
 		else:
 			prep_han_view.show_duel_motion("idle", pose_clock, 1.0, true)

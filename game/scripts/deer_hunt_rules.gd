@@ -33,7 +33,7 @@ var manual_only := false
 var han_ordinary_damage := RallyCloud.ORDINARY_BASE
 var han_story_stats: Dictionary = {}
 
-var charges: Array[float] = [0.0, 0.0, 0.0]
+var charges: Array[float] = [1.0, 1.0, 1.0]
 var party_hp: Array[int] = [34, 33, 33]
 var party_max_hp: Array[int] = [34, 33, 33]
 var party_growth: Array[float] = [1.0, 1.0, 1.0]

@@ -52,6 +52,7 @@ var chain_allowed:=true
 var normal_age:=0.0
 var chain_age:=0.0
 var phase:=0.0
+var charge_transfer:Control
 var normal_entries:=0
 var chain_entries:=0
 var character:="hangyeol"
@@ -294,6 +295,7 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 		light.visible=orb_light_progress[i]>.001
 		light.material.set_shader_parameter("fill_amount",orb_light_progress[i])
 	_draw_duel_ready_state()
+	if is_instance_valid(charge_transfer):charge_transfer.queue_redraw()
 
 func set_saebom_distance_icon(close_mode:bool,skill:Texture2D)->void:
 	if character!="saebom":return
@@ -302,6 +304,9 @@ func set_saebom_distance_icon(close_mode:bool,skill:Texture2D)->void:
 		badge_art.texture=skill if close_mode else ORDINARY.saebom
 
 func enable_duel_ready_feedback()->void:
+	if not is_instance_valid(charge_transfer):
+		charge_transfer=Control.new();charge_transfer.mouse_filter=MOUSE_FILTER_IGNORE;charge_transfer.name="OrbToSkillElectricity";charge_transfer.z_index=20;add_child(charge_transfer)
+		charge_transfer.draw.connect(_draw_charge_transfer)
 	duel_ready_feedback=true
 	names.add_theme_font_size_override("font_size",9)
 	var strip_height:=maxf(14,ceilf(names.get_minimum_size().y)+2)
@@ -510,7 +515,7 @@ func _draw_duel_ready_state()->void:
 	linked_flash.visible=false # Do not wash or pulse the skill art.
 	normal_border_arc.visible=false
 	if normal_border_arc.visible:normal_border_arc.queue_redraw()
-	badge_border_arc.visible=normal_ready
+	badge_border_arc.visible=normal_ready and normal_age>=.55
 	if badge_border_arc.visible:badge_border_arc.queue_redraw()
 	linked_outer_glow.visible=chain_ready
 	linked_outer_glow.material.set_shader_parameter("spread_scale",.70)
@@ -546,3 +551,26 @@ func _draw_duel_ready_state()->void:
 		linked_flash.material.set_shader_parameter("gather_phase",_ready_gather_phase(chain_age))
 		chain_glow.modulate.a=.62*SKILL_BOX_LIGHT_ALPHA/.90
 		linked_frame.border_color=Color("e8b95e")
+
+## One pass per readiness transition; this never gates input or SP affordability.
+func _draw_charge_transfer()->void:
+	if not normal_ready or normal_age>=.58:return
+	var start:=orbs[1].position+orbs[1].size*orbs[1].scale*.5
+	var end:=badge.position+badge.size*badge.scale*.5
+	var path:=PackedVector2Array([start,Vector2(start.x,66),Vector2(0,66),Vector2(0,0),Vector2(66,0),Vector2(66,end.y),end])
+	var length:=0.
+	for i in range(1,path.size()):length+=path[i-1].distance_to(path[i])
+	var head:=length*clampf(normal_age/.55,0.,1.)
+	var drawn:=PackedVector2Array()
+	var traveled:=0.
+	for i in range(1,path.size()):
+		var segment:=path[i-1].distance_to(path[i])
+		var low:=maxf(traveled,head-30.);var high:=minf(traveled+segment,head)
+		if high>low and segment>.001:
+			drawn.append(path[i-1].lerp(path[i],(low-traveled)/segment))
+			drawn.append(path[i-1].lerp(path[i],(high-traveled)/segment))
+		traveled+=segment
+	if drawn.size()<2:return
+	charge_transfer.draw_polyline(drawn,Color(1.,.78,.20,.24),6.,true)
+	charge_transfer.draw_polyline(drawn,Color(1.,.94,.58,.92),2.4,true)
+	charge_transfer.draw_polyline(drawn,Color(1.,1.,.94),.8,true)

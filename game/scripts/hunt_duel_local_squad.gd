@@ -136,13 +136,7 @@ func _story_teaching_first_charge() -> bool:
 	return int(story_encounter.number) in [5, 6] and bool(story_encounter.get("first_visit", true)) and units[1].hp > 0 and units[3].hp > 0
 
 func _story_opening_charge(i: int) -> float:
-	if not story_encounter.get("first_visit", true): return 0.0
-	match int(story_encounter.number):
-		2: return 2.0 if i == 0 else 0.0
-		3: return 2.0 if i == 1 else 0.0
-		4: return 2.0 if i == 2 else 0.0
-		5, 6: return 3.0 if i == 1 and bool(story_encounter.get("first_visit", true)) else 0.0
-	return 0.0
+	return 1.0
 
 func configure_story_encounter(row: Dictionary) -> bool:
 	if not units.is_empty() or not story_encounter.is_empty():
@@ -171,6 +165,7 @@ func story_allows(i: int, move: String) -> bool:
 func _story_enemy_can_use_skill(unit: Dictionary) -> bool:
 	if story_encounter.is_empty():
 		return true
+	if int(story_encounter.get("number",0))==5 and elapsed<float(unit.get("next_charge_at",-INF)):return false
 	return (story_encounter.enemy_skill == "juvenile_charge" and unit.id == "juvenile") or (story_encounter.enemy_skill == "adult_successive_charge" and unit.id == "adult")
 const HERO_SLOTS := [0,5,3]
 const DEER_SLOTS := [4,2,3]
@@ -664,6 +659,8 @@ func grant_sp()->void:
 	_draw_pose(0.0)
 
 func _play(u:Dictionary,key:String)->void:
+	if u.id=="saebom" and campaign_saebom!=null and u.move=="skill" and key!="skill" and u.age<u.actor.duration:
+		story_contact_audio.emit("campaign_bom_cancel",2)
 	if int(u.slot)==1 and key=="idle" and u.move in ["walk","run"]:
 		u.uram_ready_at=elapsed
 	if campaign_saebom!=null and u.id=="saebom":
@@ -1161,6 +1158,8 @@ func _begin(i:int,key:String,target:int)->void:
 	u.next = elapsed + (dur if i == 0 and key == "attack" and story_han_view != null else FrontlineActions.recurring_attack_period(dur))
 	if key=="attack" and (i==2 or (i==3 and story_encounter.get("party",[])==["saebom"] and units.size()==4)):u.next=elapsed+float(u.actor.duration)+(.40 if i==2 else .44)
 	if i==1 and key=="attack" and uram_res072!=null: u.next=elapsed+float(u.actor.duration)+.40
+	if i==3 and key=="skill" and int(story_encounter.get("number",0))==5:
+		u.next_charge_at=elapsed+float(u.actor.duration)+3.0
 	if wildlife_audio != null and i >= 3:
 		wildlife_audio.begin(i, u.id, key)
 
@@ -1206,7 +1205,7 @@ const AGGRO_CLEARANCE := 34.0
 func _enemy_slot(i:int,target:int)->Vector2:
 	# Hold three fixed lanes on the enemy-facing side. The upper and lower
 	# spawn lanes approach each flank without crossing the middle route.
-	var angle:float=[.96,0.,-.96][i-3]
+	var angle:float=0.0 if int(story_encounter.get("number",0))==5 and i==3 else [.96,0.,-.96][i-3]
 	var gap := AGGRO_SLOT_GAP if story_encounter.is_empty() else _campaign_standoff()
 	return (units[target].feet as Vector2)+Vector2.RIGHT.rotated(angle)*gap
 
@@ -2045,6 +2044,9 @@ func _step(dt:float)->void:
 		elif elapsed>=u.next:
 			var teaching := _story_teaching_first_charge()
 			var first_charge := teaching and i == 3
+			if first_charge and int(story_encounter.get("number",0))==5 and units[1].sp+.000001<3.0:
+				if u.move!="idle":_play(u,"idle")
+				continue
 			_begin(i,"skill" if first_charge or (i>=3 and _story_enemy_can_use_skill(u) and int(elapsed*1.45+i)%4==0) else "attack",target)
 		elif u.move!="idle":_play(u,"idle")
 	_update_projectiles(dt)
@@ -2244,12 +2246,10 @@ func _resolve(i:int)->void:
 			u.warp_damage = damage
 		damage = int(u.warp_damage)
 		var beat:int=u.warp_hit
-		var share: Array[float]=[.12,.28,.47,.70,1.]
-		var part:=roundi(damage*share[beat])-(roundi(damage*share[beat-1]) if beat>0 else 0)
+		# Visual cuts precede a single existing-damage hit at frame 64.
 		if beat<4:u.contact=ArcReview.HITS[beat+1]/ArcReview.ACTION_FPS
 		u.warp_hit=beat+1
-		var mark_at:Vector2=units[j].feet+ArcReview.OFFSETS[beat]*neutral_actor_frame
-		if part>0:_damage(i,j,part,"warp_cut" if beat<4 else "skill",mark_at)
+		if beat==4 and damage>0:_damage(i,j,damage,"skill")
 		return
 	var start:Vector2=u.feet-Vector2(0,30)
 	var finish:Vector2=units[j].feet-Vector2(0,25)
@@ -2455,7 +2455,7 @@ func _miss(i:int,j:int,key:String)->void:
 	if wildlife_audio != null and i >= 3: wildlife_audio.cancel(i)
 	hits.append({"from":i,"target":j,"type":key,"result":"miss"})
 
-func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1) -> void:
+func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false) -> void:
 	var target:=units[j]
 	var hp_before := int(target.hp)
 	target.hp=maxi(0,hp_before-amount)
@@ -2477,7 +2477,7 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1) -> void:
 	if han_cut_index >= 0 and is_instance_valid(story_han_res070) and story_han_res070.avatar is HanCastMotion.Quickdraw:
 		story_han_res070.avatar.show_cut_damage(han_cut_index, hp_before - int(target.hp), anchor)
 	else:
-		damage_numbers.show_loss(j, hp_before, int(target.hp), anchor, j < 3, not story_encounter.is_empty())
+		damage_numbers.show_loss(j, hp_before, int(target.hp), anchor, j < 3, not story_encounter.is_empty(),large)
 
 const OrdinaryHitAccent = preload("res://scripts/hunt_ordinary_hit_accent.gd")
 const HanStrongHitVisual = preload("res://scripts/hunt_han_strong_hit_visual.gd")
@@ -2564,7 +2564,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if _story_uram_tank() and j==1 and amount<=0:return
 	var hp_before := int(target.hp)
 	var han_cut_index := int(units[i].get("han_cast_hit", -1)) if i == 0 and key == "skill" else -1
-	_subtract_hp_and_show(j, amount, han_cut_index)
+	_subtract_hp_and_show(j, amount, han_cut_index, i==2 and campaign_saebom!=null and key=="skill" and not bool(units[i].get("bom_near_skill",false)))
 	if uram_res072 != null and i == 1 and key == "attack" and not uram_res072.basic.is_empty() and target.hp < hp_before:
 		uram_res072.basic.hit_at = elapsed
 		if not uram_res072.basic.has("origin"):
@@ -3701,3 +3701,19 @@ func _draw_uram_shout(fan:Dictionary) -> void:
 			paint.draw_line(curve[segment - 1], curve[segment], Color("#fff2db", opacity * feather * .53), stroke, true)
 
 var hybrid_avatar_height:=0.0
+
+## Visual travel during the retained VS/start gate. No HP, SP, timer or hits advance.
+func advance_entry_visual(delta:float)->void:
+	if elapsed>0. or ended:return
+	for i in units.size():
+		var u:=units[i]
+		if u.hp<=0 or bool(u.get("story_dormant",false)):continue
+		var target:=_target(i)
+		if target<0:continue
+		var destination:Vector2=units[target].feet
+		if u.feet.distance_to(destination)>_gap(i)+2.:
+			if u.move!="walk":_play(u,"walk")
+			_approach(i,destination,delta)
+			u.age+=delta
+		elif u.move!="idle":_play(u,"idle")
+	_draw_pose(delta)
