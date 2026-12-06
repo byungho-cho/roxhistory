@@ -163,7 +163,8 @@ func fit() -> void:
 	if ratio <= 0.0: return
 	var centered := bounds.get_center() - DESIGN_SIZE * ratio * 0.5
 	design.position = Vector2(centered.x, bounds.end.y - DESIGN_SIZE.y * ratio)
-	title_art.position = (bounds.get_center() - design.position) / ratio - title_art.size * .5
+	var title_center := Vector2(bounds.get_center().x, bounds.position.y + bounds.size.y / 3.0)
+	title_art.position = (title_center - design.position) / ratio - title_art.size * .5
 	var touch_bounds := ViewportLayout.startup_controls_rect(size)
 	var design_end := (touch_bounds.end - design.position) / ratio
 	sound_control.position = Vector2(design_end.x - 88.0, (touch_bounds.position.y - design.position.y) / ratio + 16.0)
