@@ -9,9 +9,11 @@ const GOLD := Color("#e6bc70")
 const CYAN := Color("#00c5ef")
 const SIZE := 88.4
 const PORTRAITS := {
-	"gahui": [ "가희", preload("res://assets/ui/hero-level-up/gahui-portrait-original.png") ],
-	"uram": [ "우람", preload("res://assets/ui/d0060/uram.png") ],
-	"bau": [ "바우", preload("res://assets/ui/hero-level-up/bau-portrait-original.png") ],
+	"hangyeol": ["한결", preload("res://assets/ui/d0071-hud/han.png")],
+	"uram": ["우람", preload("res://assets/ui/d0060/uram.png")],
+	"saebom": ["새봄", preload("res://assets/ui/d0071-hud/saebom.png")],
+	"gahui": ["가희", preload("res://assets/ui/hero-level-up/gahui-portrait-original.png")],
+	"bau": ["바우", preload("res://assets/ui/hero-level-up/bau-portrait-original.png")],
 }
 
 var _category := {}
@@ -115,6 +117,7 @@ func _button(id: String, accessible_name: String, at: Vector2, callback: Callabl
 	var item := DemoButton.new()
 	item.name = id
 	item.set_meta("semantic_text", accessible_name)
+	item.accessibility_name = accessible_name
 	item.position = at
 	item.size = Vector2.ONE * SIZE
 	for state in ["normal", "pressed", "hover"]:

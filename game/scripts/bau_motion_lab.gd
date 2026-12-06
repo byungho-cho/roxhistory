@@ -34,6 +34,7 @@ const MOTIONS := {
 }
 const COMBAT_IDLE := "Bau_Planted_Idle_loop"
 
+var one_on_one := false
 var app: Node
 var view := MotionView.new()
 var field := Control.new()
@@ -68,6 +69,7 @@ func _ready() -> void:
 			durations[clip] = duration if duration > 0.0 else players[clip].get_animation(clip_names[clip]).length
 	add_child(view)
 	view.setup(app, "bau", field, actions, durations, _play, func(): exited.emit())
+	effects.one_on_one = one_on_one
 	effects.configure(actor, camera, field, view.background)
 	add_child(preview_audio)
 	effects.contact_audio.connect(preview_audio.cue)
@@ -206,6 +208,11 @@ func _position_actor(phase: float, speed: float, duration: float) -> Vector3:
 		Camera.orbit(camera,CAMERA_AIM+floor_point,10.0)
 	return floor_point
 
+
+func stop_preview_audio() -> void:
+	preview_audio.update(false,false)
+	for player in preview_audio.pool: player.stop()
+	preview_audio.han_attack.stop()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):

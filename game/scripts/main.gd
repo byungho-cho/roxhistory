@@ -2,8 +2,10 @@ extends Node
 
 const ViewportLayout = preload("res://scripts/viewport_layout.gd")
 const MOTION_LABS := {
+	"hangyeol": "res://scripts/campaign_motion_lab.gd",
+	"saebom": "res://scripts/campaign_motion_lab.gd",
 	"gahui": "res://gahui_trial/combat_retouch/combat_lab.gd",
-	"uram": "res://scripts/uram_squad_parry_lab.gd",
+	"uram": "res://scripts/campaign_motion_lab.gd",
 	"bau": "res://scripts/bau_motion_lab.gd",
 }
 
@@ -2310,20 +2312,29 @@ func show_development_settings()->void:
 
 func start_motion_lab() -> void:
 	if can_open_lab():
-		motion_lab_character = "gahui"
-		begin_lab(load(MOTION_LABS[motion_lab_character]).new())
+		motion_lab_character = "hangyeol"
+		begin_lab(_make_motion_lab(motion_lab_character))
 
 func select_motion_lab(character: String) -> void:
 	if not is_instance_valid(parry_lab) or character == motion_lab_character or not MOTION_LABS.has(character):
 		return
-	var lab: Control = load(MOTION_LABS[character]).new()
+	var lab: Control = _make_motion_lab(character)
 	var previous := parry_lab
+	if previous.has_method("stop_preview_audio"): previous.stop_preview_audio()
 	previous.hide()
 	previous.process_mode = Node.PROCESS_MODE_DISABLED
 	previous.queue_free()
 	motion_lab_character = character
 	mount_motion_lab(lab)
 
+
+func _make_motion_lab(character: String) -> Control:
+	var lab: Control = load(MOTION_LABS[character]).new()
+	if character in ["hangyeol", "uram", "saebom"]:
+		lab.hero = character
+	else:
+		lab.one_on_one = true
+	return lab
 
 func can_open_lab() -> bool:
 	return screen == "play" and not modal and application_active
@@ -2353,6 +2364,7 @@ func mount_motion_lab(lab: Control) -> void:
 	ui.add_child(parry_lab)
 
 func exit_parry_lab() -> void:
+	if parry_lab.has_method("stop_preview_audio"): parry_lab.stop_preview_audio()
 	parry_lab.queue_free()
 	parry_lab = null
 	motion_lab_character = ""
@@ -2956,8 +2968,6 @@ func _hunt_auto_entry_issue(target: int) -> String:
 		return "자동 입장 가능한 사냥터가 없습니다."
 	if _hunt_auto_is_uncleared_boss(target):
 		return "첫 보스전은 직접 시작해 주세요."
-	if hunt_auto.mode == HUNT_AUTOMATION.Mode.ADVANCE and not bool(chapter_one_story_completions().get(_hunt_auto_stage_key(target), false)):
-		return "첫 도전은 직접 시작해 주세요."
 	return HUNT_AUTOMATION.admission_issue(model.state, _hunt_auto_stage_key(target))
 
 

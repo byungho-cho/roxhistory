@@ -48,6 +48,7 @@ const TRAVEL_FRAMES := {
 	"stop": Vector2i(399, 529), "draw": Vector2i(529, 578),
 }
 
+var one_on_one := false
 var app: Node
 var view := MotionView.new()
 var preview_audio := HuntAudio.new()
@@ -97,6 +98,9 @@ var charge_complete := true
 
 
 func _ready() -> void:
+	if one_on_one:
+		prey.free()
+		prey = preload("res://assets/animals/res050/forest-deer-latest.glb").instantiate()
 	name = "GahuiCombatRetouchLab"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -105,7 +109,7 @@ func _ready() -> void:
 	approved_audio.bus = &"Combat"
 	add_child(approved_audio)
 	add_child(view)
-	view.setup(app, "gahui", field, ACTIONS, PREVIEW_DURATIONS, _start, _exit, true)
+	view.setup(app, "gahui", field, ACTIONS, PREVIEW_DURATIONS, _start, _exit, not one_on_one)
 	cast_dim.size = VIEW
 	cast_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cast_dim.hide()
@@ -269,7 +273,7 @@ func _start(key: String) -> void:
 	guard.hide()
 	pressure.hide()
 	charge.clear()
-	if key == "heal": _ensure_healing_allies()
+	if key == "heal" and not one_on_one: _ensure_healing_allies()
 	for ally in allies: ally.visible = key == "heal"
 	if key == "death": hp[0] = 0
 	_present(0.0)
@@ -371,7 +375,7 @@ func _present(delta: float) -> void:
 		prey_time = clock - prey_hit_at
 	prey_foot = enemy_slot + forward * retreat
 	_sample_prey(prey_key, prey_time, prey_foot, true)
-	prey.visible = view.preview_focus in ["all", "wild"] or (view.preview_focus == "auto" and active in ENCOUNTER_PREVIEWS)
+	prey.visible = one_on_one or view.preview_focus in ["all", "wild"] or (view.preview_focus == "auto" and active in ENCOUNTER_PREVIEWS)
 	rig.visible = view.preview_focus != "wild"
 	rig.position = hero_foot
 	rig.sample(clip, t, belt, delta, clock)
@@ -384,6 +388,9 @@ func _present(delta: float) -> void:
 
 
 func _sample_prey(clip: String, t: float, at: Vector3, correct_drift: bool) -> void:
+	if one_on_one and clip == "req046_hit": clip = "req046_idle"
+	if not prey_player.has_animation(clip):
+		clip = "req046_idle"
 	if clip != prey_clip:
 		prey_player.play(clip)
 		prey_player.pause()
@@ -465,6 +472,7 @@ func _sample_charge(clip: String, t: float) -> void:
 	var guarded_pose := t if clip == "19_ParryBrace" else -1.0
 	guard.sample_guard(guarded_pose, hero_foot, rig.staff_tip(), forward, camera)
 	pressure.sample_flow(guarded_pose, head, guard.to_global(guard.CONTACT), -forward)
+	if one_on_one: return
 	if active in ["charge", "parry"] and age >= CHARGE_WINDUP and age < CHARGE_VISUAL_END:
 		if not charge_started:
 			charge_started = true
@@ -484,6 +492,7 @@ func _sample_heal() -> void:
 		landed = true
 		_play_approved_audio(HEAL_SOUND)
 		hp[0] = mini(MAX_HP,hp[0]+HEAL_HP)
+		if one_on_one: view.set_action_status("자신 회복 · %d/%d" % [hp[0], MAX_HP])
 		for i in ally_hp.size(): ally_hp[i] = mini(MAX_HP, ally_hp[i]+HEAL_HP)
 		view.set_action_status("가희와 아군 3명 치유")
 
@@ -531,5 +540,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func stop_preview_audio() -> void:
+	approved_audio.stop()
+	preview_audio.update(false, false)
+	for player in preview_audio.pool: player.stop()
+	preview_audio.han_attack.stop()
+
+
 func _exit() -> void:
+	stop_preview_audio()
 	exited.emit()

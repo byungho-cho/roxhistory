@@ -70,7 +70,7 @@ func setup(app: Node, hero: String, scene: Control, actions: Dictionary, duratio
 		play: Callable, close: Callable, focus_on_enemy := false) -> void:
 	_app = app
 	_hero_name = Roster.portrait_name(hero)
-	_squad = hero == "uram"
+	_squad = hero == "uram" and actions.has("ChargeUram")
 	_actions = actions
 	_durations = durations
 	_play = play
@@ -143,6 +143,8 @@ func setup(app: Node, hero: String, scene: Control, actions: Dictionary, duratio
 		_sequence_button.move_child(_sequence_grain, 0)
 	_replay = _art_button(_board, "ReplayMotion", "↻", RESTART, Vector2(96,96), 50, PAPER, _replay_motion)
 	_replay.modulate.a = .8
+	for control in _board.get_children():
+		if control != field and control != background: control.z_index = 1000
 	_select_speed(1.0)
 	resized.connect(_layout)
 	_layout()

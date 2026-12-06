@@ -18,6 +18,7 @@ const PREY_ACTIONS := [
 const PREY_TRAIL := "res://data/bau-res069-charge.json"
 const RINGS := preload("res://scripts/hunt_production_prey_effects.gd")
 
+var one_on_one := false
 var under := Node2D.new()
 var actor: Node3D
 var camera: Camera3D
@@ -48,8 +49,8 @@ func configure(source: Node3D, lens: Camera3D, field: Control, terrain: TextureR
 	ground_image.texture = terrain.texture
 	ground_image.size = field.size
 	route = JSON.parse_string(FileAccess.get_file_as_string(PREY_TRAIL))
-	for i in 3: targets.append(_prey(Boar))
-	charge = _prey(Charger)
+	for i in (1 if one_on_one else 3): targets.append(_prey(preload("res://assets/animals/res050/forest-deer-latest.glb") if one_on_one else Boar))
+	charge = _prey(preload("res://assets/animals/res050/forest-deer-latest.glb") if one_on_one else Charger)
 	under.draw.connect(_draw_rings)
 
 func _prey(scene: PackedScene) -> Node3D:
@@ -66,6 +67,10 @@ func _player(unit: Node3D) -> AnimationPlayer:
 
 func _pose(unit: Node3D, clip: String, clock: float) -> void:
 	var player := _player(unit)
+	if one_on_one:
+		if clip == "req046_hit": clip = "req046_idle"
+		if clip == "FourStepCharge": clip = "req046_skill_execute"
+	if not player.has_animation(clip): clip = "req046_idle"
 	if player.assigned_animation != clip:
 		player.play(clip,0.0)
 		player.pause()
@@ -74,7 +79,7 @@ func _pose(unit: Node3D, clip: String, clock: float) -> void:
 func begin(action: String, skeleton: Skeleton3D) -> void:
 	clear()
 	rig = skeleton
-	if action not in PREY_ACTIONS: return
+	if action not in PREY_ACTIONS and not one_on_one: return
 	_place_targets()
 	targets.front().show()
 	match action:
@@ -134,7 +139,7 @@ func _place_targets() -> void:
 	targets[0].position = direction * (160.0/pixels)
 	var right := camera.global_basis.x
 	var forward := Vector3(-right.z,0.0,right.x)
-	for i in 2:
+	for i in targets.size() - 1:
 		var offset: Vector2 = [Vector2(-125.0,43.0),Vector2(93.0,-70.0)][i]
 		var position := right*(offset.x*9.5/960.0) + forward*(offset.y*9.5/(960.0*sin(deg_to_rad(35.0))))
 		targets[i+1].position = position
@@ -156,7 +161,12 @@ func _aim_shot() -> void:
 	shot_end = camera.unproject_position(head)+Vector2(-6.0,2.0)
 
 func sample(action: String, age: float) -> void:
-	if action not in PREY_ACTIONS: return
+	if action not in PREY_ACTIONS:
+		if one_on_one:
+			_place_targets()
+			targets[0].show()
+			_pose(targets[0],"req046_idle",fposmod(age,1.6))
+		return
 	var unit := targets[0]
 	if orb != null:
 		var hit_age := age-.60-Orb.CHARGE-Orb.FLIGHT

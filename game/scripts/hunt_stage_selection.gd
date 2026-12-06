@@ -553,18 +553,18 @@ func draw_page() -> void:
 	title(rules,"규칙",Rect2(47,2,87,50),28,Color("fff1d1"))
 	for slot in 10:
 		add_stage(slot)
-	prepare_button = action(footer,Rect2(540,PREPARE_ORIGINAL_Y,286,94),app.prepare_selected_hunt)
+	prepare_button = action(footer,Rect2(830.5,PREPARE_ORIGINAL_Y,286,94),app.prepare_selected_hunt)
 	prepare_button.name="PrepareHunt"
 	prepare_button.accessibility_name="사냥 준비"
 	art(prepare_button,"prepare-shadow.png",Rect2(6,75,263,17))
 	art(prepare_button,"prepare-stone.png",Rect2(0,0,286,90)).name = "FooterPlate"
 	title(prepare_button,"사냥 준비",Rect2(91,19,164,50),30,Color("572d14"),SERIF).name = "FooterText"
-	auto_hunt_button = action(footer, Rect2(846, PREPARE_ORIGINAL_Y, 286, 94), app.open_hunt_power_settings)
+	auto_hunt_button = action(footer, Rect2(555.5, PREPARE_ORIGINAL_Y, 247, 94), app.open_hunt_power_settings)
 	auto_hunt_button.name = "ConfigureAutoHunt"
 	auto_hunt_button.accessibility_name = "자동사냥"
-	art(auto_hunt_button, "prepare-shadow.png", Rect2(6, 75, 263, 17))
-	art(auto_hunt_button, "prepare-stone.png", Rect2(0, 0, 286, 90)).name = "FooterPlate"
-	title(auto_hunt_button, "자동사냥", Rect2(91, 19, 164, 50), 30, Color("572d14"), SERIF).name = "FooterText"
+	app.picture(auto_hunt_button, preload("res://assets/ui/hunt-prep-02e/quick-shadow.svg"), Rect2(3, 75, 241, 17))
+	app.picture(auto_hunt_button, preload("res://assets/ui/hunt-prep-02e/quick-stone.png"), Rect2(0, 0, 247, 90)).name = "FooterPlate"
+	title(auto_hunt_button, "자동사냥", Rect2(64, 19, 145, 50), 30, Color("fff1d1"), SERIF).name = "FooterText"
 	update_prepare_button()
 	update_groups()
 
@@ -581,7 +581,7 @@ func update_prepare_button() -> void:
 	auto_hunt_button.disabled = prepare_button.disabled or not bool(app.chapter_one_story_completions().get(app._hunt_auto_stage_key(stage), false))
 	for button in [prepare_button, auto_hunt_button]:
 		button.get_node("FooterPlate").self_modulate = Color(.5, .5, .5) if button.disabled else Color.WHITE
-		button.get_node("FooterText").add_theme_color_override("font_color", Color("fff1d1") if button.disabled else Color("572d14"))
+		button.get_node("FooterText").add_theme_color_override("font_color", Color("9a9b99") if button.disabled else (Color("fff1d1") if button == auto_hunt_button else Color("572d14")))
 
 static func stage_title(stage: int, story_number: int) -> String:
 	var chapter_index := 0 if story_number > 0 else stage / STAGES_PER_CHAPTER
