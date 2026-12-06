@@ -28,7 +28,9 @@ func tick(app: Node, _delta: float) -> void:
 		return
 	var playing:bool=app.screen=="play" and is_instance_valid(app.world)
 	var next_scene:String=app.screen
-	if is_instance_valid(app.intro_cloud):
+	if is_instance_valid(app.parry_lab):
+		next_scene = "laboratory_"+app.motion_lab_character
+	elif is_instance_valid(app.intro_cloud):
 		next_scene="first_village_transition" if app.first_village_loading else "intro_transition"
 	elif playing:
 		if app.village_entry_active():next_scene="village_entry"

@@ -14,6 +14,7 @@ var audio: Audio
 var production_layout := {}
 
 func _ready() -> void:
+	var entry_started := Time.get_ticks_usec()
 	name = "D0090ParryLab"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(view)
@@ -30,7 +31,9 @@ func _ready() -> void:
 	var restart := view._art_button(view._canvas,"RestartParryLab","다시 시작",View.BACK,Vector2(190,56),22,View.WHITE,restart_battle)
 	restart.position = Vector2(1170,30)
 	production_layout = _capture_production_layout()
+	var layout_done := Time.get_ticks_usec()
 	restart_battle()
+	print("LAB_ENTRY ",JSON.stringify({"layout_ms":(layout_done-entry_started)/1000.0,"total_ms":(Time.get_ticks_usec()-entry_started)/1000.0}))
 
 func stop_preview_audio() -> void:
 	if audio == null: return

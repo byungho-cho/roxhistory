@@ -283,7 +283,9 @@ func install_patch_overlay() -> void:
 	updated.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func queue_layout() -> void:
-	if is_instance_valid(parry_lab): return
+	if is_instance_valid(parry_lab):
+		performance_diagnostics.tick(self,delta)
+		return
 	if rebuilding or screen in ["hunt","intro"] or intro_leaving or village_entry_active():
 		return
 	rebuilding = true

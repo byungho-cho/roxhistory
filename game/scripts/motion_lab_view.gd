@@ -173,6 +173,7 @@ func _select_motion(key: String) -> void:
 
 
 func _show_motion(key: String) -> void:
+	var action_started := Time.get_ticks_usec()
 	current = key
 	for id: String in _buttons:
 		var selected := id == current
@@ -180,6 +181,8 @@ func _show_motion(key: String) -> void:
 	_state_at = _actions.get(key, "대기")
 	_play.call(key)
 	_refresh_detail()
+	if is_instance_valid(app) and app.performance_diagnostics.enabled(app.settings):
+		print("LAB_ACTION ",JSON.stringify({"motion":key,"hero":app.motion_lab_character,"handler_ms":(Time.get_ticks_usec()-action_started)/1000.0}))
 
 
 func _replay_motion() -> void:
