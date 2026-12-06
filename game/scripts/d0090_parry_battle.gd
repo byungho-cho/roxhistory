@@ -24,8 +24,8 @@ func install_lab_rules() -> void:
 	_draw_pose(0.0)
 
 func _begin_uram_spirit_parry(fallback: int) -> void:
-	if _squad_guard_candidate() < 0:
-		_begin(1,"counter",fallback)
+	if _squad_guard_candidate() < 0 and _pending_uram_skill()<0:
+		_begin_uram_slam(fallback)
 		return
 	super._begin_uram_spirit_parry(fallback)
 

@@ -61,6 +61,8 @@ var approved_shield_mesh: RES060ShieldMesh
 var approved_bash_event := {}
 const UramRes072 := preload("res://scripts/uram_res072.gd")
 var uram_res072: UramRes072
+const UramCombatEffects := preload("res://scripts/uram_combat_effects.gd")
+var uram_combat_effects: UramCombatEffects
 var approved_parry: RES060Parry
 var approved_parry_event := {}
 var approved_taunt_event := {}
@@ -384,6 +386,9 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			if _story_uram_tank():
 				uram_res072 = UramRes072.new()
 				uram_res072.install(paint)
+				uram_combat_effects=UramCombatEffects.new()
+				uram_combat_effects.b=self
+				add_child(uram_combat_effects)
 		if id=="hangyeol" and not story_encounter.is_empty() and actor.preview.has_method("install_han_production_motion"):
 			actor.preview.call("install_han_production_motion")
 			var presentation := StoryHan.new()
@@ -659,6 +664,8 @@ func grant_sp()->void:
 	_draw_pose(0.0)
 
 func _play(u:Dictionary,key:String)->void:
+	if int(u.slot)==1 and key=="idle" and u.move in ["walk","run"]:
+		u.uram_ready_at=elapsed
 	if campaign_saebom!=null and u.id=="saebom":
 		if key=="idle" and u.move=="skill" and u.age>=u.actor.duration and int(u.get("warp_hit",0))==5:
 			crane_rest_at=_effect_clock()
@@ -672,6 +679,19 @@ func _play(u:Dictionary,key:String)->void:
 			uram_res072.basic.clear()
 		if not uram_res072.taunt.has("hit_at"):
 			uram_res072.taunt.clear()
+		uram_res072.slam.clear()
+		uram_res072.parry.clear()
+		if key=="death":
+			uram_res072.parry_hint.clear()
+			u.erase("uram_parry_ready_at")
+			u.erase("uram_parry_attempted")
+		elif not uram_res072.parry_hint.is_empty():
+			uram_res072.parry_hint.expected_contact=elapsed
+			uram_res072.parry_hint.cancelled=true
+		if uram_combat_effects != null: uram_combat_effects.clear()
+	if int(u.slot)==1 and key!="chain":
+		u.uram_ultimate_active=false
+		if uram_res072 != null: uram_res072.slam.clear()
 	if wildlife_audio != null and int(u.slot) >= 3:
 		wildlife_audio.cancel(int(u.slot))
 	if story_han_trail != null and int(u.slot) == 0:
@@ -888,6 +908,10 @@ func _begin_uram_spirit_parry(fallback: int) -> void:
 	var committed := _squad_guard_candidate()
 	# A late or early input can still show the pre-contact ghost for an incoming attack.
 	var incoming := committed if committed >= 3 else _squad_guard_candidate(1.05)
+	if incoming < 3: incoming=_pending_uram_skill()
+	if incoming < 3:
+		_begin_uram_slam(fallback)
+		return
 	var expected: float = INF
 	if incoming >= 3:
 		expected = elapsed + float(units[incoming].contact) - float(units[incoming].age)
@@ -898,6 +922,76 @@ func _begin_uram_spirit_parry(fallback: int) -> void:
 	uram.contact = -1.0
 	uram.actor.duration = maxf(1.57, expected - elapsed + .28) if is_finite(expected) else 1.57
 	uram_res072.parry = {"at": elapsed, "expected_contact": expected, "source": incoming, "sign_x": _uram_spirit_direction(target), "scale": _uram_spirit_scale()}
+	if not uram.has("uram_parry_ready_at"): uram.uram_parry_ready_at=elapsed
+	uram.uram_parry_attempted=true
+	if uram_res072.parry_hint.is_empty():
+		uram_res072.parry_hint={"at":float(uram.uram_parry_ready_at),"expected_contact":expected,"origin":uram.feet,"scale":_uram_spirit_scale(),"sign_x":_uram_spirit_direction(target)}
+
+func _pending_uram_skill() -> int:
+	var selected := -1
+	var first := INF
+	for index in range(3,units.size()):
+		var unit: Dictionary=units[index]
+		var remaining:=float(unit.contact)-float(unit.age)
+		if unit.hp>0 and unit.move=="skill" and unit.victim==1 and unit.contact>=0.0 and remaining>0.0 and float(unit.get("uram_splash_stun_until",0.0))<=elapsed and remaining<first:
+			selected=index
+			first=remaining
+	return selected
+
+func _sync_uram_anticipation() -> void:
+	if uram_res072==null or units[1].hp<=0: return
+	var unit: Dictionary=units[1]
+	if unit.move=="chain": return
+	var source:=_pending_uram_skill()
+	if source>=3:
+		var enemy: Dictionary=units[source]
+		var started:=float(enemy.get("uram_threat_at",elapsed-float(enemy.age)))
+		var hint:=uram_res072.parry_hint
+		if hint.is_empty() or int(hint.get("source",-1))!=source or absf(float(hint.at)-started)>.001:
+			unit.uram_parry_ready_at=started
+			unit.uram_parry_attempted=false
+			uram_res072.parry_hint={"at":started,"source":source,"expected_contact":started+float(enemy.contact),"origin":unit.feet,"scale":_uram_spirit_scale(),"sign_x":_uram_spirit_direction(source)}
+		else:
+			hint.origin=unit.feet
+	elif not uram_res072.parry_hint.is_empty():
+		var hint:=uram_res072.parry_hint
+		if not hint.get("cancelled",false):
+			hint.expected_contact=minf(float(hint.expected_contact),elapsed)
+			hint.cancelled=true
+		if elapsed>float(hint.expected_contact)+.56:
+			uram_res072.parry_hint.clear()
+			unit.erase("uram_parry_ready_at")
+			unit.erase("uram_parry_attempted")
+
+func _begin_uram_slam(target: int) -> void:
+	_begin(1,"chain",target)
+	var unit: Dictionary=units[1]
+	unit.contact=-1.0
+	unit.actor.duration=2.95
+	unit.next=elapsed+2.95+.4
+	unit.uram_ultimate_active=true
+	unit.uram_slam_at=elapsed
+	unit.guard_source=-1
+	unit.erase("uram_parry_ready_at")
+	uram_res072.parry.clear()
+	uram_res072.parry_hint.clear()
+	uram_res072.slam={"at":elapsed,"expected_contact":elapsed+1.62,"origin":unit.feet,"scale":_uram_spirit_scale(),"sign_x":_uram_spirit_direction(target),"target":target}
+
+func _advance_uram_slam() -> void:
+	if uram_res072==null or uram_res072.slam.is_empty(): return
+	var unit: Dictionary=units[1]
+	var cast:=uram_res072.slam
+	if ended or unit.hp<=0 or unit.move!="chain" or not unit.get("uram_ultimate_active",false):
+		cast.clear()
+		return
+	if elapsed<float(cast.at)+1.62 or cast.has("hit_at"): return
+	cast.hit_at=elapsed
+	unit.actor.preview.combat_art.sample_review_slam(1.62)
+	var plate: Node3D=unit.actor.preview.combat_art.shield
+	if plate.has_meta("review_ground_point"): cast.wave_origin=_project_actor_point(unit.actor.preview,plate.get_meta("review_ground_point"))
+	_apply_uram_story_counter(int(cast.target))
+	uram_ordinary_impact.emit()
+	story_contact_audio.emit("campaign_uram_counter",3)
 
 
 func _uram_spirit_direction(target: int) -> float:
@@ -943,6 +1037,9 @@ func _target(i:int)->int:
 	return best
 
 func _begin(i:int,key:String,target:int)->void:
+	if i==1 and key=="counter" and uram_res072!=null:
+		_begin_uram_slam(target)
+		return
 	var u:=units[i]
 	if i < 3 and not story_encounter.is_empty() and key in ["skill", "chain"]:
 		campaign_cast_slot = i
@@ -972,6 +1069,7 @@ func _begin(i:int,key:String,target:int)->void:
 			u.actor.play("chain")
 			u.actor.duration = committed_duration
 	u.victim=target
+	if i>=3 and key=="skill":u.uram_threat_at=elapsed
 	if key=="attack" and target==1:story_uram_opening_targets.erase(i)
 	var dur:float=u.actor.duration
 	u.contact=dur*.54
@@ -995,6 +1093,8 @@ func _begin(i:int,key:String,target:int)->void:
 	if i == 1 and uram_res072 != null:
 		if key == "attack":
 			u.contact = UramRes072.BASIC_CONTACT
+			u.uram_combo_hit=0
+			u.erase("uram_combo_total")
 			u.actor.duration = UramRes072.BASIC_END
 			uram_res072.basic = {"at": elapsed, "target": target, "point": units[target].feet - Vector2(0, 25), "sign_x": _uram_spirit_direction(target), "scale": _uram_spirit_scale()}
 		elif key == "skill":
@@ -1060,6 +1160,7 @@ func _begin(i:int,key:String,target:int)->void:
 		if key in ["skill","chain"]:u.basic_rope_empty=false
 	u.next = elapsed + (dur if i == 0 and key == "attack" and story_han_view != null else FrontlineActions.recurring_attack_period(dur))
 	if key=="attack" and (i==2 or (i==3 and story_encounter.get("party",[])==["saebom"] and units.size()==4)):u.next=elapsed+float(u.actor.duration)+(.40 if i==2 else .44)
+	if i==1 and key=="attack" and uram_res072!=null: u.next=elapsed+float(u.actor.duration)+.40
 	if wildlife_audio != null and i >= 3:
 		wildlife_audio.begin(i, u.id, key)
 
@@ -1608,6 +1709,10 @@ func _clear_story_entry_casts() -> void:
 	approved_parry_event.clear()
 	if uram_res072 != null:
 		uram_res072.clear()
+		units[1].uram_ultimate_active=false
+		units[1].erase("uram_parry_ready_at")
+		units[1].erase("uram_parry_attempted")
+		if uram_combat_effects!=null:uram_combat_effects.clear()
 	if approved_parry != null: approved_parry.set_impact(Vector2.ZERO, Vector2.ZERO, -1.0)
 	gong_events.clear()
 	cast_notices.clear()
@@ -1843,6 +1948,8 @@ func _step(dt:float)->void:
 	if not story_outcome.is_empty():return
 	elapsed+=dt
 	if uram_res072 != null:
+		_advance_uram_slam()
+		_sync_uram_anticipation()
 		_advance_uram_spirit_parry()
 	_update_saebom_range()
 	for i in units.size():
@@ -2119,6 +2226,19 @@ func _resolve(i:int)->void:
 	var power := float(damage) * growth
 	if u.rally > elapsed: power *= 1.20 if local_melee_polish else 1.25
 	damage = roundi(power)
+	if i==1 and u.move=="attack" and uram_res072!=null:
+		var beat:=int(u.get("uram_combo_hit",0))
+		if not u.has("uram_combo_total"): u.uram_combo_total=damage
+		var total:=int(u.uram_combo_total)
+		var first:=floori(total*.5)
+		var part:=first if beat==0 else total-first
+		if beat==0: u.contact=.66/1.15
+		u.uram_combo_hit=beat+1
+		if u.feet.distance_to(units[j].feet)>_gap(i)+8.0:
+			_miss(i,j,"attack")
+			return
+		if part>0: _damage(i,j,part,"attack")
+		return
 	if i==2 and campaign_saebom!=null and u.move=="skill" and not bool(u.get("bom_near_skill",false)):
 		if not u.has("warp_damage"):
 			u.warp_damage = damage
@@ -2374,7 +2494,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if _story_uram_tank() and j==1 and amount<=0:return
 	if i == 1 and key == "attack" and approved_shield_mesh != null and uram_res072 == null:
 		approved_bash_event = {"point": _deer_tip(target), "forward": (units[i].feet as Vector2).direction_to(target.feet), "at": elapsed}
-	if j==1 and target.move=="chain" and target.age>URAM_GUARD_LATEST and target.age<minf(URAM_GUARD_EARLIEST,target.actor.duration) and (not local_melee_polish or (not bool(target.get("guarded",false)) and int(target.get("guard_source",-1))==i)):
+	if j==1 and target.move=="chain" and not bool(target.get("uram_ultimate_active",false)) and target.age>URAM_GUARD_LATEST and target.age<minf(URAM_GUARD_EARLIEST,target.actor.duration) and (not local_melee_polish or (not bool(target.get("guarded",false)) and int(target.get("guard_source",-1))==i)):
 		if wildlife_audio != null and i >= 3: wildlife_audio.cancel(i)
 		if key == "skill" and units[i].has("charge_fx"):
 			units[i].charge_fx.clear()
@@ -2393,7 +2513,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 			_play(units[i], "idle")
 			units[i].contact = -1.0
 			units[i].next = maxf(float(units[i].next), elapsed + UramRes072.PARRY_SHOVE)
-			target.actor.duration = float(target.age) + 38.0 / 30.0
+			target.actor.duration = float(target.age) + 1.72
 			story_contact_audio.emit("campaign_uram_parry", 3)
 			return
 		var cast_at:=elapsed-float(target.age)
@@ -2816,37 +2936,25 @@ func _sample_approved_uram(u: Dictionary) -> void:
 
 
 func _sample_uram_spirit(unit: Dictionary, view: HybridCharacter, age: float) -> bool:
-	match unit.move:
-		"attack":
-			view.combat_art.sample_spirit_bash(age, view.camera)
-			var cast := uram_res072.basic
-			if not cast.is_empty() and age >= UramRes072.BASIC_RELEASE and not cast.has("origin"):
-				cast.scale = _uram_spirit_scale()
-				cast.origin = _uram_spirit_shield()
-				var enemy: Dictionary = units[int(cast.target)]
-				var origin: Vector2 = cast.origin
-				var previous_ray := _ranged_impact_anchor(enemy, enemy.feet - Vector2(0, 25)) - origin
-				var previous_end := previous_ray + Vector2(previous_ray.x, previous_ray.y * .43) * 1.1352
-				cast.range_px = 1.2 * previous_end.length()
-				cast.point = _combat_shoulder(enemy, .65)
-		"skill":
-			view.combat_art.sample_spirit_taunt(age)
+	var art=view.combat_art
+	match String(unit.move):
+		"attack":art.sample_spirit_bash(age,view.camera)
+		"skill":art.sample_spirit_taunt(age)
 		"chain":
-			var cast := uram_res072.parry
-			if cast.is_empty():
-				return false
-			var impact_age := elapsed - float(cast.get("hit_at", INF))
-			if impact_age >= 0.0:
-				if impact_age < 8.0 / 30.0:
-					view.combat_art.sample_spirit_parry(36.0, 42.0, smoothstep(0.0, .10, impact_age))
-				else:
-					view.combat_art.sample_spirit_parry(42.0, 0.0, smoothstep(20.0 / 30.0, 38.0 / 30.0, impact_age))
-			elif int(unit.get("guard_source", -1)) >= 3 or age < 32.0 / 30.0:
-				view.combat_art.sample_spirit_parry(0.0, 36.0, smoothstep(0.0, .60, age))
+			if bool(unit.get("uram_ultimate_active",false)):
+				art.sample_review_slam(age)
 			else:
-				view.combat_art.sample_spirit_parry(36.0, 0.0, smoothstep(32.0 / 30.0, 47.0 / 30.0, age))
-		_:
-			return false
+				var cast:=uram_res072.parry
+				if cast.is_empty():return false
+				var ready_age:=elapsed-float(unit.get("uram_parry_ready_at",elapsed-age))
+				art.sample_review_parry(ready_age,elapsed-float(cast.get("hit_at",INF)),cast.has("hit_at"),unit.has("uram_parry_ready_at"))
+		"idle":
+			if unit.has("uram_parry_ready_at") and not bool(unit.get("uram_parry_attempted",false)) and not uram_res072.parry_hint.is_empty():
+				art.sample_review_parry(elapsed-float(unit.uram_parry_ready_at),-INF,false,true)
+			elif elapsed-float(unit.get("uram_ready_at",-INF))<.44:art.sample_review_ready(elapsed-float(unit.uram_ready_at))
+			else:art.sample_review_idle(age)
+		"walk","run":art.sample_review_walk(age,unit.move=="run")
+		_:return false
 	return true
 
 
@@ -2919,6 +3027,7 @@ func _campaign_cast_lights(index: int, caster: Dictionary) -> bool:
 	if caster.is_empty(): return false
 	if index == campaign_cast_slot: return true
 	if campaign_cast_move == "chain":
+		if campaign_cast_slot==1 and bool(units[1].get("uram_ultimate_active",false)):return index>=3 and units[index].hp>0
 		if campaign_cast_slot == 2: return index < 3 and units[index].hp > 0
 		if campaign_cast_slot == 0: return index >= 3 and units[index].hp > 0
 		if uram_res072 != null and uram_res072.parry.has("hit_at"):
@@ -3133,6 +3242,7 @@ func _draw_pose(dt:float)->void:
 	if uram_res072 != null:
 		_track_uram_spirit_targets()
 		uram_res072.sync_wave(elapsed)
+		if uram_combat_effects!=null:uram_combat_effects.sync()
 		uram_res072.wave.visible = uram_res072.wave.visible and not hide_effects
 	han_ground_layer.queue_redraw()
 	# Keep foreground wing feathers ahead of foes and behind HP/skill HUD.

@@ -1,0 +1,24 @@
+Android 0.379.431 / versionCode 432 — Uram hunting motion 1.0, approved v25
+
+Evidence
+- Drive folder 1nSV6W3KnRb6khG16i_HULGsbvkR4-jw7 listed latest v25 movie, three independent source ZIPs and patch instructions. Instructions fetched from Drive. ZIP transport closed; the corresponding complete local combined handoff was used after validating all 720 SHA256SUMS entries with zero mismatches.
+- Local handoff: D:/workspace/shared-handoff/_00087_20261206_우람_사냥모션1.0_최종확정.
+- Visual-only function-level changes were merged from uram_combat_presentation.gd and uram_res072.gd. Shared combat changes were integrated individually; the reference gameplay snapshot was not copied over the current game.
+
+Integration
+- Closed fists and fitted back shield for travel/idle/basic/taunt. Approved right/left fist poses at 1.15x, contacts .36/1.15 and .66/1.15 seconds, duration 1.2/1.15 and .4s recovery. Native total basic damage is split floor(total/2), remainder, with range/target checks on each contact. HP and contact sound use the normal resolver; ordinary basics still do not trigger separate hit poses.
+- Taunt retains native target selection and 2SP; 2.06s contact, .5s hesitation, 20s target lock and separate existing 5s defensive buff. No forced target from the recording driver was copied to production.
+- Ordinary 3SP uses the independent 2.95s shield slam when no incoming parry threat is selected. The native chain/parry path remains available for actual incoming attacks; the guard window constants and committed-attacker validation are unchanged. Successful/failed anticipation has no gameplay guard until the actual input succeeds. Unrelated allies' incoming skills never arm the hint.
+- Ordinary slam resolves once at 1.62s and uses current Uram skill/chain stats, existing shared damage and 3s campaign stun. Uram is damageable during this ordinary ultimate. The separate D0090 laboratory retains its existing successful-parry remaining-HP percentage and 5s stun; no campaign balance table was changed.
+- The approved overlay's fist trails, shield contact dust/sound and v24 earthbreak are now live-state effects. No recording phase, fixed HP, stationary flag, scripted SP grant, automatic sequence, environment variant or fixed source slot is used as a production recording shortcut. The normal Uram actor slot is the existing campaign contract.
+- Approved earthbreak side polygon crossed itself at some rotations. Its two original edge faces are submitted separately, preserving all authored vertices, depth, color, size and timing; this prevents triangulation errors. No motion or artistic timing was redesigned.
+- Effects share live positions/camera, obey existing effect settings, remain above skill dim and below UI. Death/interruption clears pending effects. Ordinary slam, taunt, parry failure and success are distinct states; earthbreak only reads a real slam hit_at.
+- The existing persistent 1v1 fixture is retained. Its Uram origin is 4px closer to the common deer anchor to remain inside native melee reach; no production reach was increased. Its parry preview uses a real deer skill and enough duration for the full success tail. Common deer anchor/camera/scale are unchanged.
+
+Verification before Android export
+- uram_v25_integration.gd: 47 checks pass, including two contact shares/sounds, live melee range, SP remainder, native taunt selection/settling/expiry, multi-enemy shared ultimate damage/stun, no pre-contact/duplicate damage, auto-basic resumption, death cancellation, actual .30s success / .90s failure, other-ally threat exclusion and fixed 1v1 native hits.
+- Approved-source pose comparison: 1,600 joint/shield-transform checks pass across walk, ready, idle, basic, taunt, slam and parry success/failure ages.
+- lab_persistent_replay.gd 992 checks pass; d0090_parry_review.gd 28; d0090_ready_transition.gd all five cases; d0090_followup_resources.gd 42 with stable post-exit node/object counts. d0090_lab_review.gd 92 passes after the Uram preview changes.
+- Renderer capture with actual production battle code: 35/25 camera, 1x, normal SP charging, one Uram and one flower deer, HUD and game audio. Final capture covers preparation/travel/idle, three basics, taunt, recharge, ordinary slam/earthbreak, basics, successful and failed parry. Runtime script/shader/triangulation errors absent in final capture. Temporary QA composition/recording orchestration remains outside the game source.
+- Review movie: E:/RoxHistory/Renders/Uram-v25-431/Uram-v25-0.379.431-Review.mp4. Full artifact hashes, signed channel checks and physical Android observations are recorded separately in build/deployment-0.379.431.json.
+- Existing legacy regression failures and shutdown ObjectDB warnings are not declared fixed by this patch. Build/signature success is separate from scoped gameplay verification.

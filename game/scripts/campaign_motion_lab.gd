@@ -53,7 +53,7 @@ class SoloPreview extends Squad:
 	func _taunt_target_for_uram() -> int:
 		return 3 if units.size() > 3 and units[3].hp > 0 else -1
 	func _begin_uram_spirit_parry(fallback: int) -> void:
-		if ordinary_only: _begin(1,"counter",fallback)
+		if ordinary_only: _begin_uram_slam(fallback)
 		else: super._begin_uram_spirit_parry(fallback)
 
 const Stage := preload("res://scripts/motion_lab_stage.gd")
@@ -74,6 +74,11 @@ var motion := "idle"
 var age := 0.0
 var parry_at := INF
 var durations := {}
+
+func _ally_origin() -> Vector2:
+	# Keep the common deer anchor; the fist caster must be inside native melee
+	# reach rather than bypassing the production contact/range resolver.
+	return Stage.ALLY+Vector2(4,0) if hero=="uram" else Stage.ALLY
 
 func _ready() -> void:
 	name = "CampaignMotionLab"
@@ -140,7 +145,7 @@ func _reset() -> void:
 		unit.actor.preview.visible = i in [slot,3]
 		if i not in [slot,3]: unit.actor.preview.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		unit.ring.visible = i in [slot,3]
-	battle.units[slot].feet = Vector2(392,310)
+	battle.units[slot].feet = _ally_origin()
 	battle.units[slot].approved_drawn = true
 	battle.units[3].feet = Stage.ENEMY
 	# Disposable target survives the demonstration; damage still uses production rules.
@@ -174,7 +179,7 @@ func _reset() -> void:
 
 func _play(key: String) -> void:
 	ready_from_moving = key == "ready" and motion in ["walk","run"]
-	var anchor := Stage.ALLY
+	var anchor := _ally_origin()
 	if ready_from_moving and is_instance_valid(battle): anchor = battle.units[slot].feet
 	_reset()
 	motion = key
@@ -185,7 +190,7 @@ func _play(key: String) -> void:
 	caster.sp = 3.0
 	common_motion = key in ["idle","walk","run","ready","stop","hit","heavy","down","flight"]
 	if hero == "uram" and key == "parry":
-		battle._begin(3,"attack",slot)
+		battle._begin(3,"skill",slot)
 		parry_at = maxf(0.0, float(battle.units[3].contact) - .20)
 	elif hero == "uram" and key == "chain":
 		battle.ordinary_only = true
@@ -220,7 +225,7 @@ func _process(delta: float) -> void:
 	age += dt
 	if common_motion and motion in ["walk","run"]:
 		var travel := minf(age,2.0)*(22.0 if motion=="walk" else 35.0)
-		battle.units[slot].feet = Stage.ALLY+(Vector2.ZERO if view.fixed_path else Vector2(travel,-travel*.12))
+		battle.units[slot].feet = _ally_origin()+(Vector2.ZERO if view.fixed_path else Vector2(travel,-travel*.12))
 	if motion == "death":
 		battle.elapsed += dt
 		battle.units[slot].age += dt
@@ -279,6 +284,11 @@ func _sample_common() -> void:
 		han.sample_han_clip(clip,minf(t,han.ap.get_animation(clip).length))
 	elif hero == "uram":
 		var art = battle.units[1].actor.preview.combat_art
+		if motion in ["idle","walk","run","ready"]:
+			if motion=="ready":art.sample_review_ready(t)
+			elif motion=="idle":art.sample_review_idle(t)
+			else:art.sample_review_walk(t,motion=="run")
+			return
 		clip = {"idle":"01_Approach","walk":"06_Approach","run":"07_Approach","stop":"08_Approach","ready":"09_EquipGuard","hit":"13_Hit","heavy":"14_HeavyHit","down":"15_Knockdown"}.get(motion,"")
 		if motion == "ready":
 			clip = "08_Approach" if t < ready_lead else "09_EquipGuard"
@@ -315,9 +325,12 @@ func _refresh_durations() -> void:
 		durations.ready = player.get_animation("retouch_ready").length+.5
 	elif hero == "uram":
 		var art = battle.units[1].actor.preview.combat_art
-		ready_lead = art.authored_length("08_Approach") if ready_from_moving else 0.0
+		ready_lead = 0.0
 		durations.down = art.authored_length("15_Knockdown")+art.authored_length("16_Stand")
-		durations.ready = ready_lead+art.authored_length("09_EquipGuard")+.5
+		durations.ready = .94
+		durations.chain = 3.45
+		durations.attack = 1.2/1.15+.40
+		if motion=="parry":durations.parry=parry_at+.20+1.82
 		durations.stop = art.authored_length("08_Approach")
 	else:
 		var art = battle.campaign_saebom
