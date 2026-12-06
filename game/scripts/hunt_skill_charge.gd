@@ -3,8 +3,8 @@ extends RefCounted
 ## orb count so spending a skill preserves the remainder and HUD fill.
 
 const MAX_SP := 3.0
-const FIRST_TWO_SECONDS_PER_SP := 2.5
-const LAST_SP_SECONDS := 2.0
+const FIRST_TWO_SECONDS_PER_SP := 4.0
+const LAST_SP_SECONDS := 3.0
 const TWO_SP_SECONDS := 2.0 * FIRST_TWO_SECONDS_PER_SP
 
 

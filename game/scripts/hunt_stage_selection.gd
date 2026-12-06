@@ -265,6 +265,7 @@ func _ready() -> void:
 	if static_motion or skip_entrance:
 		entry_finished = true
 		elapsed = ENTRY_END
+		information_stage = int(app.hunt_stage)
 	if static_motion:
 		set_process(false)
 	resized.connect(draw_page)
@@ -347,6 +348,8 @@ func finish_entry(skipped := false) -> void:
 	update_groups()
 	sync_camp_idle()
 	play_reveal()
+	information_stage = int(app.hunt_stage)
+	_update_enemy_info()
 
 
 func play_reveal() -> void:
@@ -771,7 +774,7 @@ func open_rules() -> void:
 		"한 스테이지를 완료하면 다음 스테이지가 열립니다. [color=#a32918][b]1-5[/b][/color]는 중간 보스, [color=#a32918][b]1-10[/b][/color]은 최종 보스입니다.",
 	]
 	for index in statements.size():
-		var y := 150.0+index*78.0
+		var y := 150.0+index*112.0
 		var badge := Panel.new()
 		panel.add_child(badge)
 		badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -785,9 +788,12 @@ func open_rules() -> void:
 		badge.add_theme_stylebox_override("panel",style)
 		title(badge,"%02d"%(index+1),Rect2(Vector2.ZERO,badge.size),24,Color("683b19"))
 		var sentence := RichTextLabel.new()
+		sentence.name = "HuntRule%d"%(index+1)
 		panel.add_child(sentence)
 		sentence.position=Vector2(106,y)
-		sentence.size=Vector2(1144,50)
+		sentence.size=Vector2(1144,150 if index==2 else 100)
+		sentence.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		sentence.fit_content=true
 		sentence.bbcode_enabled=true
 		sentence.scroll_active=false
 		sentence.mouse_filter=Control.MOUSE_FILTER_IGNORE

@@ -22,6 +22,7 @@ func valid(s: Variant) -> bool:
 	for k in ["built","reward_claimed","intro_seen",HuntChapterOneCatalog.INTRO_SEEN_KEY,HuntChapterOneCatalog.INTRO_HAND_AXE_KEY,HuntChapterOneCatalog.FIRST_BATTLE_STARTED_KEY,"family_joined","family_unlocked","tutorial_skipped","hq_can_be_absent","debug_fast_build","debug_show_boundary","debug_resource_refill","debug_unlimited_builders","debug_unlimited_buildings"]:
 		if s.has(k) and not s[k] is bool:return false
 	var codex_read: Variant = s.get(HuntChapterOneCatalog.CODEX_READ_KEY, {})
+	if s.has("first_combat_controls_learned") and not s.first_combat_controls_learned is bool:return false
 	if not codex_read is Dictionary: return false
 	for key in codex_read:
 		if not key is String or not codex_read[key] is bool: return false

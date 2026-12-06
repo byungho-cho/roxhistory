@@ -10,12 +10,12 @@ const RIGHT_ROW_HEIGHT := (PORTRAIT_SIZE - RIGHT_BADGE_POSITION.y) * RIGHT_HUD_S
 const RIGHT_ROW_PITCH := 77.0 * RIGHT_HUD_SCALE
 const SKILL_BOX_LIGHT_ALPHA:=.50
 const FACTOR:=.66
-const PORTRAITS={"hangyeol":preload("res://assets/ui/d0090/han_portrait.png"),"uram":preload("res://assets/ui/d0090/uram_portrait.png"),"saebom":preload("res://assets/ui/d0090/saebom_portrait.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-portrait-original.png")}
+const PORTRAITS={"hangyeol":preload("res://assets/ui/d0090/han_portrait.png"),"uram":preload("res://assets/ui/d0090/uram_portrait.png"),"saebom":preload("res://assets/ui/d0090/saebom_portrait.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-portrait-original.png"),"bau":preload("res://assets/ui/hero-level-up/bau-portrait-original.png")}
 const HUNT_HAN_IDLE := preload("res://assets/ui/d0090/han_portrait.png")
 const HUNT_HAN_HIT := preload("res://assets/ui/hunt-combat-portraits/han-hit.png")
 const HUNT_HAN_DEFEATED := preload("res://assets/ui/hunt-combat-portraits/han-defeated.png")
-const ORDINARY={"hangyeol":preload(ROOT+"han-2sp.png"),"uram":preload(ROOT+"uram-2sp.png"),"saebom":preload(ROOT+"saebom-2sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-2sp.svg")}
-const LINKED={"hangyeol":preload(ROOT+"han-3sp-A.png"),"uram":preload(ROOT+"uram-3sp.png"),"saebom":preload(ROOT+"saebom-3sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-3sp.svg")}
+const ORDINARY={"hangyeol":preload(ROOT+"han-2sp.png"),"uram":preload(ROOT+"uram-2sp.png"),"saebom":preload(ROOT+"saebom-2sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-2sp.svg"),"bau":preload("res://assets/ui/hero-level-up/bau-preview-2sp.svg")}
+const LINKED={"hangyeol":preload(ROOT+"han-3sp-A.png"),"uram":preload(ROOT+"uram-3sp.png"),"saebom":preload(ROOT+"saebom-3sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-3sp.svg"),"bau":preload("res://assets/ui/hero-level-up/bau-preview-3sp.svg")}
 const ORB_FULL=preload(ROOT+"orb-active.svg")
 const ORB_EMPTY=preload(ROOT+"orb-inactive.svg")
 var portrait_button:Button
@@ -256,7 +256,7 @@ func reset(id:String)->void:
 	orb_light_progress.assign([1.0,0.0,0.0])
 	_load_portrait_hurt_art(id)
 	portrait.texture = HUNT_HAN_IDLE if hunt_han_portraits and id == "hangyeol" else PORTRAITS[id]
-	badge_art.texture=ORDINARY[id];chain_art.texture=LINKED[id];names.text={"hangyeol":"한결","uram":"우람","saebom":"새봄","gahui":"가희"}[id]
+	badge_art.texture=ORDINARY[id];chain_art.texture=LINKED[id];names.text={"hangyeol":"한결","uram":"우람","saebom":"새봄","gahui":"가희","bau":"바우"}[id]
 	# Figma's88% figure width enlarged20%, with its real aspect and lower edge pinned.
 	portrait.size=Vector2(69.696,69.696*portrait.texture.get_height()/portrait.texture.get_width())
 	portrait.position=Vector2((62.04-portrait.size.x)*.5,62.04-portrait.size.y)

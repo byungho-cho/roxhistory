@@ -834,9 +834,9 @@ func show_tutorial_choice() -> void:
 	dialog.native_touch_buttons = true
 	dialog.center_actions = false
 	center.add_child(dialog)
-	dialog.render("튜토리얼을 건너뛰시겠습니까?","튜토리얼 진행 여부를 선택해 주세요.","","","",false,"튜토리얼 진행","건너뛰기")
-	dialog.close_button.pressed.connect(choose_tutorial.bind(false))
-	dialog.update_button.pressed.connect(choose_tutorial.bind(true))
+	dialog.render("튜토리얼을 진행하시겠습니까?","튜토리얼 진행 여부를 선택해 주세요.","","","",false,"건너뛰기","튜토리얼 진행")
+	dialog.close_button.pressed.connect(choose_tutorial.bind(true))
+	dialog.update_button.pressed.connect(choose_tutorial.bind(false))
 
 func choose_tutorial(skip: bool) -> void:
 	if tutorial_choice_made: return

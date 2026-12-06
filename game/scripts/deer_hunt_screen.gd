@@ -1465,6 +1465,8 @@ func build_combat() -> void:
 	combat_controls = layer(combat)
 	party_skill_controls = layer(combat_controls)
 	party_skill_controls.name = "HuntPartySkillControls"
+	if stage_one_one and rules.first_hunt and not app.model.state.get("first_combat_controls_learned",false):
+		add_child(preload("res://scripts/first_combat_guide.gd").new(self))
 	# Keep the interactive cards above depth-sorted actors and battlefield effects,
 	# with story cut-ins and pause chrome still in front.
 	party_skill_controls.z_index = 1000

@@ -69,6 +69,8 @@ func _ready()->void:
 	for item in [[heading,32],[message,27]]:
 		var text:=Label.new();text.theme=DemoArt.theme();text.text=item[0];
 		var font:=FontVariation.new();font.base_font=FigmaArt.NOTO;font.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):700.0 if item[1]==32 else 400.0};text.add_theme_font_override("font",font);text.add_theme_font_size_override("font_size",item[1]);text.add_theme_color_override("font_color",Color("3d230f"));text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;text.size_flags_horizontal=Control.SIZE_EXPAND_FILL;text.add_theme_constant_override("line_spacing",0);text_column.add_child(text);text_labels.append(text);text_fonts.append(font)
+	for text in text_labels:
+		if not timed_art:text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if timed_art:
 		var tex_size:=timed_art.get_size()
 		var factor:=minf(185.0/tex_size.x,402.0/tex_size.y)
@@ -109,7 +111,7 @@ func update_layout()->void:
 		if text_fonts[i].spacing_bottom!=bottom:text_fonts[i].spacing_bottom=bottom
 	var height:=minf(content.size.y,maxf(1,text_column.get_combined_minimum_size().y))
 	text_scroll.size=Vector2(text_width,height)
-	text_scroll.position=Vector2(TEXT_X,content.position.y)
+	text_scroll.position=Vector2(TEXT_X,content.position.y+(0.0 if timed_art else (content.size.y-height)*.5))
 func enqueue(title:String,body:String,after:Callable)->void:
 	pages.append({"title":title,"body":body})
 	if after.is_valid():completions.append(after)

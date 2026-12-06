@@ -31,6 +31,7 @@ func _ready()->void:
 		bubble.add_theme_color_override(state,Color("49321e"))
 	for state in ["normal","hover","pressed","focus"]:bubble.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	bubble.pressed.connect(request);app.stage.add_child(bubble)
+	bubble.z_index=32
 	background=make_paper(bubble)
 	var icon:=AtlasTexture.new();icon.atlas=PlayChrome.RESIDENT_ICON;icon.region=PORTRAIT_REGION;icon.filter_clip=true
 	portrait=app.picture(bubble,icon,Rect2(-4,-20,44,60));portrait.name="ResidentPortrait"
@@ -97,7 +98,7 @@ func _process(delta:float)->void:
 	if not is_instance_valid(app.world):return
 	if app.model.family_available() and not app.model.state.get("resident_guide_seen",false) and not app.modal and not app.choosing_plot and not app.world_map_open and app.application_active:
 		var next:Dictionary=app.model.state.duplicate(true);next.resident_guide_seen=true
-		if app.model.commit(next):app.show_character_guide("새 주민이 찾아왔어요","함께 머물 곳을 찾고 있어요.\n주민이나 말풍선을 눌러 마을로 맞이해 주세요.")
+		if app.model.commit(next):app.show_character_guide("새 주민이 찾아왔어요","함께 머물 곳을 찾고 있어요.\n주민이나 말풍선을 눌러 마을로 맞이해 주세요.",focus_visitors)
 	if app.application_active and app.screen=="play":
 		visit_check_elapsed+=delta
 		if visit_check_elapsed>=1.0:
@@ -121,9 +122,24 @@ func _process(delta:float)->void:
 		party_bounds=party_bounds.merge(bounds) if party_bounds.has_area() else bounds
 	var anchor:=Vector2(party_bounds.get_center().x,party_bounds.position.y)
 	bubble.position=anchor-Vector2(bubble.size.x*.5,ORIGINAL_HEIGHT+5)
+	# Keep the whole portrait and paper above the toolbar, even after a pan.
+	var bottom:float = app.h-46.0
+	if is_instance_valid(app.action_row) and app.action_row.visible:
+		bottom = minf(bottom,app.action_row.get_global_rect().position.y-12.0)
+	bubble.position.x=clampf(bubble.position.x,app.safe.x+8.0,maxf(app.safe.x+8.0,app.w-app.safe.x-bubble.size.x-8.0))
+	bubble.position.y=minf(bubble.position.y,bottom-bubble.size.y)
 	bubble.visible=party_bounds.has_area() and viewport.intersects(bubble.get_global_rect())
 	if talking and app.task!="family":talking=false;progress.hide()
 	bubble.set_meta("semantic_text",headline.text)
 	progress.value=100*(1-app.task_remaining/1.5) if talking else 0
+func focus_visitors()->void:
+	if app.screen!="play" or app.world_map_open:return
+	if not app.model.family_available() or not is_instance_valid(app.world) or app.world.visitors.is_empty():return
+	var bounds:=Rect2()
+	for resident in app.world.visitors:
+		var rect:Rect2=app.world.visitor_bounds(resident)
+		bounds=bounds.merge(rect) if bounds.has_area() else rect
+	if bounds.has_area():app.world.player.hold_tutorial_camera(bounds.get_center())
+
 func _exit_tree()->void:
 	if is_instance_valid(bubble):bubble.queue_free()
