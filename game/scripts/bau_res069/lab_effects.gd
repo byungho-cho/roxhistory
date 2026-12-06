@@ -19,6 +19,7 @@ const PREY_TRAIL := "res://data/bau-res069-charge.json"
 const RINGS := preload("res://scripts/hunt_production_prey_effects.gd")
 
 var one_on_one := false
+var common_stage := false
 var under := Node2D.new()
 var actor: Node3D
 var camera: Camera3D
@@ -136,7 +137,7 @@ func clear() -> void:
 func _place_targets() -> void:
 	var direction := actor.basis.z.normalized()
 	var pixels := camera.unproject_position(direction).distance_to(camera.unproject_position(Vector3.ZERO))
-	targets[0].position = direction * (160.0/pixels)
+	targets[0].position = preload("res://scripts/motion_lab_stage.gd").floor_point(camera,Vector2(522,292)) if common_stage else direction * (160.0/pixels)
 	var right := camera.global_basis.x
 	var forward := Vector3(-right.z,0.0,right.x)
 	for i in targets.size() - 1:
@@ -251,6 +252,7 @@ func _guard_sample(age: float, counter: bool) -> void:
 	_pose(charge,"FourStepCharge",frame/30.0)
 
 func _draw_rings() -> void:
+	if common_stage: return
 	var size := Vector2(81,46)
 	var ally := camera.unproject_position(actor.position)
 	rings.draw_ground_ring(under,Rect2(ally-size*.5,size),true)

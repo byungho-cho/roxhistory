@@ -312,14 +312,14 @@ var battle_settings_button: DemoButton
 var pause_settings_button: DemoButton
 var speed_indicator: TextureRect
 var combat_safe := Rect2()
-const COMBAT_EDGE := 46.0
+const COMBAT_EDGE := 24.0 # 48px on the 1920×1080 design (960×540 canvas).
 const COMBAT_TIMER_SIZE := Vector2(120, 29)
 var combat_icon_coverage: Dictionary[Texture2D, Rect2] = {}
 var battle_countdown: Label
 var battle_vs_art: TextureRect
 var pause_actions: Control
 var pause_continue: DemoButton
-var pause_end: DemoButton
+var pause_end: Control
 var pause_back: DemoButton
 var exit_shade: ColorRect
 var prey_hud: Control
@@ -620,17 +620,21 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 	var chrome := _combat_chrome_rect()
 	combat_safe = Rect2((chrome.position - canvas.position) / fit, chrome.size / fit)
 	header_left.position = combat_safe.position if combat_layout else start
+	if combat_layout:
+		header_left.position.x = (_combat_left_edge() - canvas.position.x) / fit
 	header_right.position = Vector2(combat_safe.end.x - DESIGN.x, combat_safe.position.y) if combat_layout else Vector2(end.x - DESIGN.x, start.y)
 	preparation_power.position = Vector2(480 - 1673.0 * .5 * PREP_02E_SCALE, start.y)
 	power_header.position = preparation_power.position
 	if combat_layout:
-		power_header.position = Vector2(combat_safe.get_center().x - 1673.0 * .5 * PREP_02E_SCALE, combat_safe.position.y - 4.0 * PREP_02E_SCALE)
+		var center_chrome := _combat_center_header_rect()
+		var center_in_canvas := Rect2((center_chrome.position-canvas.position)/fit,center_chrome.size/fit)
+		power_header.position = Vector2(center_in_canvas.get_center().x - 1673.0 * .5 * PREP_02E_SCALE, center_in_canvas.position.y - 4.0 * PREP_02E_SCALE)
 		exit_button.position = -_combat_art_bounds(combat_back_art).position
 		var speed_art := _combat_art_bounds(speed_indicator)
-		speed_indicator.position = Vector2(DESIGN.x - speed_art.size.x - 64.0, 0) - (speed_art.position - speed_indicator.position)
+		speed_indicator.position = Vector2(DESIGN.x - 60.0 - speed_art.size.x, 0) - (speed_art.position - speed_indicator.position)
 		var auto_icon: TextureRect = auto_button.get_meta("toggle_icon")
 		var auto_art := _combat_art_bounds(auto_icon)
-		auto_button.position = Vector2(DESIGN.x - speed_art.size.x - 80.0 - auto_art.end.x, -auto_art.position.y)
+		auto_button.position = Vector2(DESIGN.x - 60.0 - speed_art.size.x - 12.0 - auto_art.end.x, -auto_art.position.y)
 	# The safe area belongs to interactive chrome, not scenery.
 	var full_start := -canvas.position/fit
 	var full_size := size/fit
@@ -658,17 +662,23 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 		art.position = Vector2(5, 5) * fit
 		art.size = Vector2(48, 48) * fit
 		power_lock_button.size = Vector2(58, 58) * fit
-		power_lock_button.position = Vector2(chrome.end.x - _combat_art_bounds(art).end.x, chrome.position.y - _combat_art_bounds(art).position.y)
+		power_lock_button.position = Vector2(chrome.end.x - _combat_art_bounds(art).end.x, chrome.end.y - _combat_art_bounds(art).end.y)
 	_fit_pause_chrome(safe_area, chrome, fit)
 
 
 func _combat_chrome_rect() -> Rect2:
-	var safe := ViewportLayout.startup_controls_rect(size)
-	# The same on-screen gap at every window scale and available display shape.
-	var display_scale := (get_viewport().get_final_transform() * get_global_transform_with_canvas()).get_scale().abs()
-	var inset := Vector2.ONE * COMBAT_EDGE / display_scale
-	return safe.grow_individual(-inset.x, -inset.y, -inset.x, -inset.y)
+	var fit := maxf(.1,minf(size.x/DESIGN.x,size.y/DESIGN.y))
+	return Rect2(Vector2.ZERO,size).grow(-COMBAT_EDGE*fit)
 
+func _combat_left_edge() -> float:
+	return _combat_chrome_rect().position.x
+
+func _combat_center_header_rect() -> Rect2:
+	# D0090 changes side controls, but explicitly retains the shipped VS/timer.
+	var safe := ViewportLayout.startup_controls_rect(size)
+	var display_scale := (get_viewport().get_final_transform()*get_global_transform_with_canvas()).get_scale().abs()
+	var inset := Vector2.ONE*46.0/display_scale
+	return safe.grow_individual(-inset.x,-inset.y,-inset.x,-inset.y)
 
 func _combat_art_bounds(icon: TextureRect) -> Rect2:
 	var texture := icon.texture
@@ -1044,7 +1054,7 @@ func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
 		vs.position.x = (1673.0 * PREP_02E_SCALE - vs.size.x) * .5
 	vs.name = "HuntBattleStoneVS" if in_battle else "HuntPreparationStoneVS"
 	var ratings := _preparation_power_ratings()
-	var stones := [preload(PREP_02E_DIR+"power-ally.png"),preload(PREP_02E_DIR+"power-enemy.png")]
+	var stones := [preload("res://assets/ui/d0090/power_ally.svg"),preload("res://assets/ui/d0090/power_enemy.svg")] if in_battle else [preload(PREP_02E_DIR+"power-ally.png"),preload(PREP_02E_DIR+"power-enemy.png")]
 	var colors := [Color("72c8ff"),Color("ff7568")]
 	var plate_names := ["HuntBattleAllyPowerPlate","HuntBattleEnemyPowerPlate"] if in_battle else ["HuntAllyPowerPlate","HuntEnemyPowerPlate"]
 	for index in stones.size():
@@ -1326,8 +1336,12 @@ func build_duel_header() -> void:
 	app.picture(power_lock_button, PowerEntryArt, Rect2(5, 5, 48, 48))
 	update_toggles()
 
+func _can_show_hunt_power_entry() -> bool:
+	return battle_toggles_unlocked and running and not chapter_record_entry and not result_shown and not app.modal and app.application_active and rules.outcome.is_empty() and not _story_bottom_controls_locked()
+
+
 func can_open_hunt_power_settings() -> bool:
-	return battle_toggles_unlocked and running and not chapter_record_entry and not result_shown and not exit_popup and not app.modal and app.application_active and rules.outcome.is_empty() and not _story_bottom_controls_locked()
+	return _can_show_hunt_power_entry() and not exit_popup
 
 
 func clear_hunt_power_input() -> void:
@@ -1358,7 +1372,7 @@ func hunt_power_requires_guide_input() -> bool:
 
 func _update_hunt_power_presentation(delta: float) -> void:
 	var locked: bool = app.hunt_auto.locked
-	power_lock_button.visible = not locked and can_open_hunt_power_settings()
+	power_lock_button.visible = not locked and _can_show_hunt_power_entry()
 	if not locked:
 		if _power_saved_colors.is_empty():
 			return
@@ -1558,18 +1572,19 @@ func _fit_party_skill_controls() -> void:
 
 func _fit_pause_chrome(safe_area: Rect2, chrome: Rect2, fit: float) -> void:
 	if is_instance_valid(battle_settings_button):
-		var bottom_left := Vector2(chrome.position.x, chrome.end.y)
+		var top_right := Vector2(chrome.end.x,chrome.position.y)
 		var art := _combat_art_bounds(battle_settings_button.get_child(0))
-		battle_settings_button.position = bottom_left - Vector2(art.position.x, art.end.y) * fit
+		battle_settings_button.position = top_right - Vector2(art.end.x,art.position.y) * fit
 		battle_settings_button.scale = Vector2.ONE * fit
 		battle_countdown.size = COMBAT_TIMER_SIZE.max(battle_countdown.get_combined_minimum_size())
-		battle_countdown.position = Vector2(chrome.get_center().x - battle_countdown.size.x * .5 * fit, chrome.position.y)
+		var center_chrome := _combat_center_header_rect()
+		battle_countdown.position = Vector2(center_chrome.get_center().x - battle_countdown.size.x * .5 * fit, center_chrome.position.y)
 		battle_countdown.scale = Vector2.ONE * fit
 		battle_vs_art.position.y = battle_countdown.size.y + 6.0 * PREP_02E_SCALE
 	if is_instance_valid(pause_actions):
 		pause_actions.scale = Vector2.ONE * fit
 		pause_actions.position = safe_area.get_center()
-		pause_back.position = chrome.position - _combat_art_bounds(pause_back.get_child(0)).position * fit
+		pause_back.position = Vector2(_combat_left_edge(), chrome.position.y) - _combat_art_bounds(pause_back.get_child(0)).position * fit
 		pause_back.scale = Vector2.ONE * fit
 		pause_settings_button.position = battle_settings_button.position
 		pause_settings_button.scale = battle_settings_button.scale
@@ -1639,7 +1654,7 @@ func _open_battle_pause(with_cue:bool) -> void:
 	clear_formation_drag()
 	story_cutin_pointer = -2
 	story_cutin_touch = Vector2.INF
-	for control in [battle_settings_button,exit_button,auto_button]:
+	for control in [battle_settings_button,exit_button,auto_button,power_lock_button]:
 		control.clear()
 	# A touch begun before the overlay must not activate an underlying skill.
 	for card in party_cards:card.hud.cancel_touch()
@@ -1656,7 +1671,7 @@ func _open_battle_pause(with_cue:bool) -> void:
 	exit_popup.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	exit_shade = ColorRect.new()
 	exit_shade.name = "BattlePauseDim"
-	exit_shade.color = Color(0,0,0,.33)
+	exit_shade.color = Color(0,0,0,.78)
 	exit_shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	exit_popup.add_child(exit_shade)
 	pause_actions = Control.new()
@@ -1665,19 +1680,20 @@ func _open_battle_pause(with_cue:bool) -> void:
 	pause_actions.position = size*.5
 	pause_actions.scale = canvas.scale
 	exit_shade.size = size
-	var panel := Panel.new()
-	panel.position = Vector2(-218, -84)
-	panel.size = Vector2(436, 168)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", SharedPopupArt.panel_style("wood", "s"))
-	pause_actions.add_child(panel)
-	caption(panel, "전투 일시정지", Rect2(0, 21, 436, 49), 25, Color("49321e"))
-	pause_continue = artwork_button(pause_actions,Rect2(8,2,170,52),"계속하기","png/popup/continue-button-background.png",resume_battle,Color("49321e"))
+	app.picture(pause_actions,preload("res://assets/ui/d0090/pause_emblem.svg"),Rect2(-45,-160,90,90))
+	caption(pause_actions,"전투 일시정지",Rect2(-220,-58,440,42),32,Color("f5deb2"))
+	pause_continue = make_button(pause_actions,"",Rect2(-143,6,286,45.5),resume_battle)
 	pause_continue.name = "ContinueBattle"
-	pause_continue.accessibility_name = "계속하기"
-	(pause_continue.get_child(1) as Label).add_theme_font_size_override("font_size",19)
-	pause_end = artwork_button(pause_actions,Rect2(-178,2,170,52),"전투 종료","png/popup/exit-button-background.png",_request_battle_end)
-	pause_end.name = "ExitBattle"
+	pause_continue.accessibility_name = "전투 재개"
+	clear_button_art(pause_continue)
+	app.picture(pause_continue,preload("res://assets/ui/d0090/pause_resume_plate.svg"),Rect2(0,0,286,45.5))
+	caption(pause_continue,"전투 재개",Rect2(0,0,286,45.5),22,Color("382719"))
+	pause_end = preload("res://scripts/battle_exit_slider.gd").new()
+	pause_end.name = "ExitBattleSlider"
+	pause_end.position = Vector2(-143,69)
+	pause_end.size = Vector2(286,47)
+	pause_actions.add_child(pause_end)
+	pause_end.completed.connect(_request_battle_end)
 	pause_back = make_button(exit_popup,"",Rect2(0,0,48,48),resume_battle)
 	pause_back.name = "PauseBackToBattle"
 	pause_back.accessibility_name = "계속하기"
@@ -1685,9 +1701,6 @@ func _open_battle_pause(with_cue:bool) -> void:
 	app.picture(pause_back,preload(PREP_ART+"back-arrow-alpha.svg"),Rect2(0,0,48,48))
 	pause_settings_button = _make_battle_settings_button(exit_popup)
 	_fit_pause_chrome(ViewportLayout.content_rect(size), _combat_chrome_rect(), canvas.scale.x)
-	var exit_label := pause_end.get_child(1) as Label
-	exit_label.add_theme_font_size_override("font_size",19)
-	pause_end.accessibility_name=exit_label.text
 	_refresh_battle_countdown()
 	hunt_audio.update(app.application_active and app.settings.get_value("app","sound",true),true)
 	app.sync_audio()
@@ -1695,7 +1708,11 @@ func _open_battle_pause(with_cue:bool) -> void:
 
 func _request_battle_end() -> void:
 	if not is_instance_valid(exit_popup) or not app.application_active:return
-	app.close_hunt()
+	app.show_modal("전투를 종료할까요?","진행 중인 전투와 이번 보상은 포기합니다.",[
+		{"text":"취소","action":app.close_modal},
+		{"text":"전투 종료","action":func(): app.close_modal(); app.close_hunt(),"primary":true}
+	],false,true,false,Vector2(540,270))
+	app.overlay.z_index = 3100
 
 
 func resume_battle() -> void:

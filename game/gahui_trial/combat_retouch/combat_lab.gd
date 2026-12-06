@@ -5,6 +5,10 @@ signal exited
 const HuntAudio := preload("res://scripts/hunt_audio.gd")
 const BASIC_SOUND := preload("res://assets/audio/gahui-res073/01-Basic-v3.wav")
 const HEAL_SOUND := preload("res://assets/audio/gahui-res073/03-Healing-Bubbles-v3.wav")
+const Stage := preload("res://scripts/motion_lab_stage.gd")
+var stage: Stage
+var ready_lead := 0.0
+var ready_origin := Vector3.ZERO
 const Rig := preload("combat_rig.gd")
 const Res073 := preload("res073_fx.gd")
 const Basic := preload("res073_basic.gd")
@@ -30,22 +34,13 @@ const DUEL_DAMAGE := 9
 const HEAL_HP := 38
 const MAX_HP := 100
 const BAR_WIDTH := 43.0
-const ACTIONS := {
-	"idle": "대기", "walk": "걷기", "run": "달리기", "basic": "기본 공격",
-	"hit": "피격", "barrage": "물화살 2SP", "heal": "치유 3SP", "stop": "정지",
-	"draw": "발도", "ready": "전투 대기", "charge": "돌진 피격", "parry": "물방패 패링",
-	"fall": "넉다운", "stand": "일어서기", "death": "사망",
-}
-const PREVIEW_DURATIONS := {
-	"idle": 2.0, "walk": 2.2, "run": 2.0, "stop": 4.4, "draw": 1.65, "ready": 1.7,
-	"basic": 1.75, "barrage": 3.0, "heal": 4.8, "hit": 1.7, "charge": 6.0,
-	"parry": 6.0, "fall": 3.1, "stand": 3.5, "death": 3.6,
-}
+const ACTIONS := {"idle":"대기","walk":"걷기","run":"달리기","stop":"감속·정지","ready":"전투 준비","hit":"일반 피격","heavy":"큰 피격","fall":"넉다운(일어서기)","death":"사망","basic":"평타","barrage":"일반스킬","heal":"궁극기"}
+const PREVIEW_DURATIONS := {"idle":2.0,"walk":2.2,"run":2.0,"stop":4.4,"ready":3.35,"hit":1.7,"heavy":3.2,"fall":6.5,"death":3.6,"basic":1.75,"barrage":3.0,"heal":4.8}
 const ENCOUNTER_PREVIEWS := ["basic", "barrage", "heal", "hit", "charge", "parry"]
 # Half-open frame ranges from the approved travel sequence in gahui-combat-retouch.json.
 const TRAVEL_FRAMES := {
 	"walk": Vector2i(49, 115), "run": Vector2i(227, 287),
-	"stop": Vector2i(399, 529), "draw": Vector2i(529, 578),
+	"stop": Vector2i(422, 529), "draw": Vector2i(529, 578),
 }
 
 var one_on_one := false
@@ -126,6 +121,15 @@ func _ready() -> void:
 	bars.draw.connect(_draw_bars)
 	add_child(charge)
 	charge.setup(front, under, front, false, art.ring_band)
+	if one_on_one:
+		Stage.align_camera(camera)
+		enemy_slot = Stage.floor_point(camera,Stage.ENEMY)
+		Stage.hide_meshes(prey)
+		under.hide()
+		prey_ring.hide()
+		bars.hide()
+		stage = Stage.new()
+		stage.setup(field)
 	view.select_initial("idle")
 
 
@@ -253,6 +257,8 @@ func _texture(image: Texture2D, stretch: TextureRect.StretchMode) -> TextureRect
 
 
 func _start(key: String) -> void:
+	ready_lead = 107.0/FRAME_RATE if key=="ready" and active in ["walk","run"] else 0.0
+	ready_origin = hero_foot if key=="ready" else Vector3.ZERO
 	approved_audio.stop()
 	active = key
 	age = 0.0
@@ -291,7 +297,7 @@ func _process(delta: float) -> void:
 
 
 func _present(delta: float) -> void:
-	hero_foot = Vector3.ZERO
+	hero_foot = ready_origin if active=="ready" else Vector3.ZERO
 	var clip := "09_CombatReady"
 	var t := fposmod(age, rig.duration(clip))
 	var belt := false
@@ -309,7 +315,7 @@ func _present(delta: float) -> void:
 			var frame := span.x + floori(age * FRAME_RATE)
 			var row: Array = frames[mini(frame, span.y - 1)]
 			if not view.fixed_path:
-				hero_foot = Basis(Vector3.UP, HEADING) * Vector3(0,0,row[2])
+				hero_foot = Basis(Vector3.UP, HEADING) * Vector3(0,0,float(row[2])-(float(frames[422][2]) if active=="stop" else 0.0))
 			if frame < span.y:
 				clip = row[0]
 				t = row[1]
@@ -318,6 +324,23 @@ func _present(delta: float) -> void:
 				clip = "01_Idle"
 				t = fposmod(age - (span.y - span.x) / FRAME_RATE, rig.duration(clip))
 				belt = true
+		"ready":
+			if age < ready_lead:
+				var frames: Array = motion_data.walk
+				var row: Array = frames[mini(422+floori(age*FRAME_RATE),528)]
+				if not view.fixed_path: hero_foot += Basis(Vector3.UP,HEADING)*Vector3(0,0,float(row[2])-float(frames[422][2]))
+				clip = row[0]
+				t = row[1]
+				belt = row[3]
+			else:
+				if ready_lead > 0 and not view.fixed_path:
+					var frames: Array = motion_data.walk
+					hero_foot += Basis(Vector3.UP,HEADING)*Vector3(0,0,float(frames[528][2])-float(frames[422][2]))
+				clip = "09a_Draw" if age-ready_lead < rig.duration("09a_Draw") else "09_CombatReady"
+				t = age-ready_lead if clip == "09a_Draw" else age-ready_lead-rig.duration("09a_Draw")
+		"heavy":
+			clip = "14_HeavyHit"
+			t = minf(age,rig.duration(clip))
 		"basic":
 			clip = "10_WaterBasic" if age < 1.45 else clip
 			if clip == "10_WaterBasic": t = age
@@ -362,7 +385,10 @@ func _present(delta: float) -> void:
 				t = age - CHARGE_IMPACT
 		"fall":
 			clip = "15_Knockdown"
-			t = minf(age, 90.0 / FRAME_RATE)
+			t = minf(age,90.0/FRAME_RATE)
+			if age >= 90.0/FRAME_RATE:
+				clip = "16_Stand"
+				t = minf(age-90.0/FRAME_RATE,rig.duration(clip))
 		"stand":
 			if age < 102.0 / FRAME_RATE:
 				clip = "16_Stand"
@@ -385,6 +411,8 @@ func _present(delta: float) -> void:
 	_sample_heal()
 	under.queue_redraw()
 	bars.queue_redraw()
+	if stage != null:
+		stage.sample(clock,camera.unproject_position(_bone(rig.sk,"Head")),camera.unproject_position(hero_foot),float(hp[0])/MAX_HP,float(hp[1])/MAX_HP)
 
 
 func _sample_prey(clip: String, t: float, at: Vector3, correct_drift: bool) -> void:

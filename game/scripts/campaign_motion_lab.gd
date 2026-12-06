@@ -9,10 +9,20 @@ const PreyArt := preload("res://scripts/hunt_production_prey_effects.gd")
 # A single-target lab has no second ally to peel for. Select its declared
 # training target while retaining the production taunt timing/mark/damage resolver.
 class SoloPreview extends Squad:
+	var ordinary_only := false
 	func _taunt_target_for_uram() -> int:
 		return 3 if units.size() > 3 and units[3].hp > 0 else -1
+	func _begin_uram_spirit_parry(fallback: int) -> void:
+		if ordinary_only: _begin(1,"counter",fallback)
+		else: super._begin_uram_spirit_parry(fallback)
 
-const ACTIONS := {"idle":"대기", "walk":"걷기", "run":"달리기", "attack":"기본 공격", "hit":"피격", "skill":"일반 스킬", "chain":"궁극기", "death":"사망"}
+const Stage := preload("res://scripts/motion_lab_stage.gd")
+const ACTIONS := {"idle":"대기","walk":"걷기","run":"달리기","ready":"전투 준비","hit":"일반 피격","heavy":"큰 피격","down":"넉다운(일어서기)","death":"사망","attack":"평타","skill":"일반스킬","chain":"궁극기"}
+var stage: Stage
+var common_motion := false
+var ready_lead := 0.0
+var ready_from_moving := false
+
 var app: Node
 var hero := "hangyeol"
 var view := MotionView.new()
@@ -32,8 +42,9 @@ func _ready() -> void:
 	slot = Squad.HEROES.find(hero)
 	var actions := ACTIONS.duplicate()
 	if hero == "uram":
-		actions.chain = "패링 성공"
-		actions.parry_fail = "패링 실패"
+		actions.parry = "패링"
+	if hero != "hangyeol": actions.stop = "감속·정지"
+	else: actions.flight = "날아가기"
 	for key in actions: durations[key] = 3.0 if key not in ["skill","chain"] else (21.0 if hero == "uram" and key == "skill" else 7.0)
 	add_child(view)
 	view.setup(app, hero, field, actions, durations, _play, _exit)
@@ -80,26 +91,36 @@ func _reset() -> void:
 		unit.ring.visible = i in [slot,3]
 	battle.units[slot].feet = Vector2(392,310)
 	battle.units[slot].approved_drawn = true
-	battle.units[3].feet = Vector2(392 + battle._gap(slot),292)
+	battle.units[3].feet = Stage.ENEMY
 	# Disposable target survives the demonstration; damage still uses production rules.
 	battle.units[3].hp = 10000
 	battle.units[3].max_hp = 10000
+	stage = Stage.new()
+	stage.setup(battle,battle.units[3].actor)
 	battle._draw_pose(0.0)
 
 func _play(key: String) -> void:
+	ready_from_moving = key == "ready" and motion in ["walk","run"]
+	var anchor := Stage.ALLY
+	if ready_from_moving and is_instance_valid(battle): anchor = battle.units[slot].feet
 	_reset()
 	motion = key
 	age = 0.0
 	parry_at = INF
 	var caster: Dictionary = battle.units[slot]
+	caster.feet = anchor
 	caster.sp = 3.0
-	if hero == "uram" and key == "chain":
+	common_motion = key in ["idle","walk","run","ready","stop","hit","heavy","down","flight"]
+	if hero == "uram" and key == "parry":
 		battle._begin(3,"attack",slot)
 		parry_at = maxf(0.0, float(battle.units[3].contact) - .20)
-	elif hero == "uram" and key == "parry_fail":
+	elif hero == "uram" and key == "chain":
+		battle.ordinary_only = true
 		battle._request("chain",slot)
 	elif key in ["skill","chain"]:
 		battle._request(key,slot)
+	elif common_motion:
+		battle._play(caster,"idle")
 	elif key == "heavy":
 		if hero == "saebom":
 			caster.charge_recoil_at = battle.elapsed
@@ -111,6 +132,7 @@ func _play(key: String) -> void:
 		if key == "attack": battle._begin(slot,key,3)
 		else: battle._play(caster,key)
 	battle._draw_pose(0.0)
+	_refresh_durations()
 	view.update_nameplate(caster.feet)
 
 func _process(delta: float) -> void:
@@ -122,19 +144,31 @@ func _process(delta: float) -> void:
 	var held: Vector2 = battle.units[slot].feet
 	var dt := delta * view.speed
 	age += dt
+	if common_motion and motion in ["walk","run"]:
+		var travel := minf(age,2.0)*(22.0 if motion=="walk" else 35.0)
+		battle.units[slot].feet = Stage.ALLY+(Vector2.ZERO if view.fixed_path else Vector2(travel,-travel*.12))
 	if motion == "death":
 		battle.elapsed += dt
 		battle.units[slot].age += dt
 		battle._draw_pose(dt)
 	else:
-		battle.tick(dt,false)
+		if common_motion:
+			battle.elapsed += dt
+			battle.units[slot].age += dt
+			battle._draw_pose(dt)
+		else: battle.tick(dt,false)
 	if age >= parry_at:
 		parry_at = INF
 		battle._request("chain",slot)
 	if view.fixed_path and motion in ["walk","run"]:
 		battle.units[slot].feet = held
 		battle._draw_pose(0.0)
-	for unit in battle.units: unit.next = INF
+	for unit in battle.units:
+		unit.next = INF
+		unit.ring.hide()
+	battle.bars_paint.hide()
+	if common_motion: _sample_common()
+	stage.sample(age,battle._squad_hp_anchor(battle.units[slot])+Vector2(0,16),battle.units[slot].feet,float(battle.units[slot].hp)/battle.units[slot].max_hp,float(battle.units[3].hp)/battle.units[3].max_hp,battle.units[3].move,battle.units[3].age)
 	battle.hud_parent.hide()
 	var caster: Dictionary = battle.units[slot]
 	view.update_nameplate(caster.feet)
@@ -143,7 +177,7 @@ func _process(delta: float) -> void:
 	elif hero == "uram" and motion == "skill":
 		var left := maxf(0.0,float(battle.units[3].get("uram_taunted_until",0.0))-battle.elapsed)
 		view.set_action_status("도발 · %.1f초" % left if left > 0.0 else "도발 대기/종료")
-	elif hero == "uram" and motion in ["chain","parry_fail"]:
+	elif hero == "uram" and motion == "parry":
 		for hit in battle.hits:
 			if hit.get("result") == "parried": view.set_action_status("패링 성공")
 	view.background.self_modulate = Color.WHITE.lerp(Color.BLACK,battle.campaign_cast_dim())
@@ -156,3 +190,64 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _exit() -> void:
 	stop_preview_audio()
 	exited.emit()
+
+func _sample_common() -> void:
+	var clip := ""
+	var t := age
+	if hero == "hangyeol":
+		var han = battle.story_han_view
+		clip = {"idle":"retouch_idle","walk":"retouch_travel_walk","run":"retouch_travel_run","ready":"retouch_ready","hit":"retouch_hit","heavy":"retouch_heavy","down":"retouch_knockdown","flight":"retouch_flight"}.get(motion,"")
+		if motion == "down" and t >= han.ap.get_animation(clip).length:
+			t -= han.ap.get_animation(clip).length
+			clip = "retouch_stand"
+		if motion in ["idle","walk","run"]: t = fposmod(t,han.ap.get_animation(clip).length)
+		if motion == "ready" and t >= han.ap.get_animation(clip).length: han.show_battle_ready(t); return
+		han.sample_han_clip(clip,minf(t,han.ap.get_animation(clip).length))
+	elif hero == "uram":
+		var art = battle.units[1].actor.preview.combat_art
+		clip = {"idle":"01_Approach","walk":"06_Approach","run":"07_Approach","stop":"08_Approach","ready":"09_EquipGuard","hit":"13_Hit","heavy":"14_HeavyHit","down":"15_Knockdown"}.get(motion,"")
+		if motion == "ready":
+			clip = "08_Approach" if t < ready_lead else "09_EquipGuard"
+			if t >= ready_lead: t -= ready_lead
+		if motion == "down" and t >= art.authored_length(clip):
+			t -= art.authored_length(clip)
+			clip = "16_Stand"
+		if motion in ["idle","walk","run"]: t = fposmod(t,art.authored_length(clip))
+		art.sample_authored(clip,minf(t,art.authored_length(clip)))
+	else:
+		var art = battle.campaign_saebom
+		if motion != "down":
+			if motion == "ready":
+				var move := "stop" if age < ready_lead else "draw" if age < ready_lead+art.span("draw") else "idle"
+				art.sync(move,age if move == "stop" else age-ready_lead if move == "draw" else age-ready_lead-art.span("draw"))
+			else: art.sync("rest" if motion=="idle" else motion,age)
+		else:
+			clip = "15_Knockdown"
+			if t >= art.player.get_animation(clip).length:
+				t -= art.player.get_animation(clip).length
+				clip = "16_Stand"
+			art.player.play(clip,0.0)
+			art.player.pause()
+			art.player.seek(minf(t,art.player.get_animation(clip).length),true)
+			art.rig.force_update_all_bone_transforms()
+			art.view.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+func _refresh_durations() -> void:
+	ready_lead = 0.0
+	if hero == "hangyeol":
+		var player: AnimationPlayer = battle.story_han_view.ap
+		durations.down = player.get_animation("retouch_knockdown").length+player.get_animation("retouch_stand").length
+		durations.flight = player.get_animation("retouch_flight").length
+		durations.ready = player.get_animation("retouch_ready").length+.5
+	elif hero == "uram":
+		var art = battle.units[1].actor.preview.combat_art
+		ready_lead = art.authored_length("08_Approach") if ready_from_moving else 0.0
+		durations.down = art.authored_length("15_Knockdown")+art.authored_length("16_Stand")
+		durations.ready = ready_lead+art.authored_length("09_EquipGuard")+.5
+		durations.stop = art.authored_length("08_Approach")
+	else:
+		var art = battle.campaign_saebom
+		ready_lead = art.span("stop") if ready_from_moving else 0.0
+		durations.down = art.player.get_animation("15_Knockdown").length+art.player.get_animation("16_Stand").length
+		durations.ready = ready_lead+art.span("draw")+.5
+		durations.stop = art.span("stop")

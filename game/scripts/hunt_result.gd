@@ -132,16 +132,21 @@ func _ready() -> void:
 	set_process(true)
 
 func fit(layout: Control) -> void:
-	var inset: Vector2 = app.safe
-	var factor := maxf(.01,minf((size.x-inset.x*2)/960.0,(size.y-inset.y*2)/540.0))
-	layout.scale = Vector2.ONE * factor
+	var factor := maxf(.01,minf(size.x/960.0,size.y/540.0))
+	layout.scale = Vector2.ONE*factor
 	layout.position = (size-layout.size*factor)*.5
+	var bounds := Rect2(-layout.position/factor,size/factor)
+	if is_instance_valid(header):
+		header.position = bounds.position+Vector2(24,24)
+	if is_instance_valid(result_actions):
+		var width := 326.0 if result_actions.get_child(1).visible else 154.0
+		result_actions.position = bounds.end-Vector2(24+width,24+45)
 	if not won:
 		grade_layer.position = -layout.position / factor
 		grade_layer.size = size / factor
-		var bounds := size.max(Vector2.ONE)
-		grade.set_shader_parameter("presentation_size", layout.size * factor / bounds)
-		grade.set_shader_parameter("presentation_offset", layout.position / bounds)
+		var viewport_size := size.max(Vector2.ONE)
+		grade.set_shader_parameter("presentation_size", layout.size * factor / viewport_size)
+		grade.set_shader_parameter("presentation_offset", layout.position / viewport_size)
 
 func build_header() -> void:
 	header = section(plate,"Res065StageHeader")
@@ -154,11 +159,11 @@ func build_header() -> void:
 	var region := "초원" if chapter == 0 else "숲"
 	var boss := story == 10 if story > 0 else step == 5
 	var detail := "두목" if boss else "%d단계" % (step+1)
-	write(header,"%d장 · %s / %s" % [chapter+1,region,detail],Rect2(101,36,360,38),28,Color("fff0d0"))
+	write(header,"%d장 · %s / %s" % [chapter+1,region,detail],Rect2(61,1.5,360,38),28,Color("fff0d0"))
 	header.get_child(0).name = "ResultStageContext"
 	village_back=app.button(header,"",func(): _leave(app.leave_hunt_result_to_village))
 	village_back.name="ResultBackToVillage"
-	village_back.position=Vector2(36,27)
+	village_back.position=Vector2(-5,-5)
 	village_back.size=Vector2(51,52)
 	for state in ["normal","hover","pressed","focus"]:
 		village_back.add_theme_stylebox_override(state,StyleBoxEmpty.new())

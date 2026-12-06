@@ -2336,6 +2336,16 @@ func _make_motion_lab(character: String) -> Control:
 		lab.one_on_one = true
 	return lab
 
+func open_parry_lab() -> void:
+	if not is_instance_valid(parry_lab): return
+	var previous := parry_lab
+	if previous.has_method("stop_preview_audio"): previous.stop_preview_audio()
+	previous.hide()
+	previous.process_mode = Node.PROCESS_MODE_DISABLED
+	previous.queue_free()
+	motion_lab_character = "d0090-parry"
+	mount_motion_lab(load("res://scripts/d0090_parry_lab.gd").new())
+
 func can_open_lab() -> bool:
 	return screen == "play" and not modal and application_active
 

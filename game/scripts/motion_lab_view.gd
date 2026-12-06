@@ -6,17 +6,17 @@ const Roster := preload("res://scripts/motion_lab_roster.gd")
 const ROOT := "res://assets/ui/motion-lab-02/"
 const GROUND := preload("res://assets/ui/hunting-formation/clearing-dirt.png")
 const BRUSH := preload("res://assets/ui/brush/resource-slot-brush@2x.png")
-const BACK := preload(ROOT + "back-gold.svg")
-const GOLD := preload(ROOT + "motion-gold.svg")
-const BLUE := preload(ROOT + "motion-selected.svg")
-const SILVER := preload(ROOT + "motion-silver.svg")
+const BACK := preload("res://assets/ui/d0090/lab_parry_entry_plate.svg")
+const GOLD := preload("res://assets/ui/d0090/lab_button_gold.svg")
+const BLUE := preload("res://assets/ui/d0090/lab_button_selected.svg")
+const SILVER := preload("res://assets/ui/d0090/lab_button_gray.svg")
 const SILVER_GRAIN := preload(ROOT + "motion-silver-grain.svg")
 const SILVER_MASK := preload(ROOT + "motion-silver-mask.svg")
 const ROUND_SILVER := preload(ROOT + "speed-silver.svg")
 const ROUND_GOLD := preload(ROOT + "speed-gold.svg")
 const RESTART := preload(ROOT + "restart-ruby.svg")
-const TOGGLE_OFF := preload(ROOT + "toggle-off.svg")
-const TOGGLE_ON := preload(ROOT + "toggle-on.svg")
+const TOGGLE_OFF := preload("res://assets/ui/d0090/lab_toggle_off.svg")
+const TOGGLE_ON := preload("res://assets/ui/d0090/lab_toggle_on.svg")
 const FONT := preload("res://assets/fonts/NotoSansKR.ttf")
 const INK := Color("#162e2a")
 const WHITE := Color("#fff9ec")
@@ -25,8 +25,8 @@ const PAPER := Color("#f4ecdc")
 const MOTION_INK := Color("#352519")
 const PLAYBACK_SPEEDS := [3.0, 2.5, 2.0, 1.75, 1.5, 1.0, .5]
 const SCENE_SIZE := Vector2(960, 540)
-const MOTION_SIZE := Vector2(132.6, 72.8)
-const DESIGN_SIZE := Vector2(1600, 1204)
+const MOTION_SIZE := Vector2(133,61)
+const DESIGN_SIZE := Vector2(1600,1012)
 
 var speed := 1.0
 var fixed_path := false
@@ -64,6 +64,8 @@ var _squad := false
 var _hero_name := ""
 var _state_at := ""
 var _bold_font := FontVariation.new()
+var _common_label: Label
+var _skills_label: Label
 
 
 func setup(app: Node, hero: String, scene: Control, actions: Dictionary, durations: Dictionary,
@@ -88,7 +90,7 @@ func setup(app: Node, hero: String, scene: Control, actions: Dictionary, duratio
 	_bold_font.variation_opentype = { TextServerManager.get_primary_interface().name_to_tag("wght"): 700.0 }
 	_title = _label(_canvas, "모델 테스트", Rect2(30, 30, 450, 41), 34, WHITE, HORIZONTAL_ALIGNMENT_LEFT)
 	_subtitle = _label(_canvas, "캐릭터의 움직임을 한눈에", Rect2(30, 76, 480, 22), 18, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
-	_return = _art_button(_canvas, "MotionLabBack", "실험실로", BACK, Vector2(190,56), 22, MOTION_INK, close)
+	_return = _art_button(_canvas, "MotionLabBack", "패링 테스트", BACK, Vector2(190,56), 22, WHITE, _enter_parry)
 	_board.add_theme_stylebox_override("panel", _panel_style(INK, 18))
 	_board.clip_contents = true
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -134,13 +136,9 @@ func setup(app: Node, hero: String, scene: Control, actions: Dictionary, duratio
 	for key: String in _actions:
 		_buttons[key] = _art_button(_board, key, _actions[key], GOLD, MOTION_SIZE, 22, MOTION_INK, _select_motion.bind(key))
 	if not _durations.is_empty():
-		_sequence_button = _art_button(_board, "AllMotions", "전체 모션", SILVER, MOTION_SIZE, 22, Color("#20251f"), _start_sequence)
-		_sequence_grain = Art.picture(_sequence_button, SILVER_GRAIN, Rect2(1.9,5.87,128.8,63.26))
-		var material := ShaderMaterial.new()
-		material.shader = preload("res://shaders/motion_lab_silver_mask.gdshader")
-		material.set_shader_parameter("mask_tex", SILVER_MASK)
-		_sequence_grain.material = material
-		_sequence_button.move_child(_sequence_grain, 0)
+		_sequence_button = _art_button(_board, "AllMotions", "전체 모션", SILVER, MOTION_SIZE, 22, Color.BLACK, _start_sequence)
+	_common_label = _label(_board,"공통 모션",Rect2(),18,PAPER,HORIZONTAL_ALIGNMENT_LEFT)
+	_skills_label = _label(_board,"전용 기술",Rect2(),18,PAPER,HORIZONTAL_ALIGNMENT_LEFT)
 	_replay = _art_button(_board, "ReplayMotion", "↻", RESTART, Vector2(96,96), 50, PAPER, _replay_motion)
 	_replay.modulate.a = .8
 	for control in _board.get_children():
@@ -178,7 +176,7 @@ func _show_motion(key: String) -> void:
 	current = key
 	for id: String in _buttons:
 		var selected := id == current
-		_skin(_buttons[id], BLUE if selected else GOLD, WHITE if selected else MOTION_INK)
+		_skin(_buttons[id], SILVER if _actions[id] in ["일반 피격","큰 피격"] else BLUE if selected else GOLD, Color.BLACK)
 	_state_at = _actions.get(key, "대기")
 	_play.call(key)
 	_refresh_detail()
@@ -194,7 +192,7 @@ func _replay_motion() -> void:
 func _start_sequence() -> void:
 	_sequence_index = 0
 	_sequence_elapsed = 0.0
-	_show_motion(_durations.keys()[0])
+	_show_motion(_motion_sequence()[0])
 
 
 func _process(delta: float) -> void:
@@ -205,11 +203,18 @@ func _process(delta: float) -> void:
 		return
 	_sequence_index += 1
 	_sequence_elapsed = 0.0
-	var sequence := _durations.keys()
+	var sequence := _motion_sequence()
 	if _sequence_index == sequence.size():
 		_select_motion(sequence[0])
 	else:
 		_show_motion(sequence[_sequence_index])
+
+func _motion_sequence() -> Array:
+	var keys: Array = []
+	for caption in ["대기","걷기","달리기","감속·정지","전투 준비","일반 피격","큰 피격","넉다운(일어서기)","사망","평타","일반스킬","궁극기","날아가기","패링"]:
+		for key in _durations:
+			if _actions.get(key)==caption: keys.append(key)
+	return keys
 
 
 func _select_speed(rate: float) -> void:
@@ -229,23 +234,13 @@ func _refresh_detail() -> void:
 func _switch(key: String, caption: String, enabled: bool) -> void:
 	var group := Control.new()
 	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	group.size = Vector2(170,80)
+	group.size = Vector2(170,83)
 	_board.add_child(group)
-	var wash := Art.picture(group, BRUSH, Rect2(43, -3, 84, 30))
-	wash.modulate.a = .1
-	wash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_label(group, caption, Rect2(0, 0, 170,24), 20, PAPER)
-	var press := _art_button(group, "Toggle_" + key, "", null, Vector2(170,50), 24, PAPER, _toggle.bind(key))
-	press.position.y = 30
-	var track := Art.picture(press, null, Rect2(Vector2.ZERO, press.size))
-	var finish := ShaderMaterial.new()
-	finish.shader = preload("res://shaders/motion_lab_toggle_track.gdshader")
-	track.material = finish
-	press.move_child(track, 0)
-	var thumb := Art.picture(press, TOGGLE_OFF, Rect2(9, 4.5, 40, 40))
-	_switches[key] = {"group":group, "button":press, "track":track, "thumb":thumb, "enabled":enabled}
+	var press := _art_button(group,"Toggle_"+key,"",null,Vector2(170,83),24,PAPER,_toggle.bind(key))
+	press.accessibility_name = caption
+	var track := Art.picture(press,TOGGLE_ON if enabled else TOGGLE_OFF,Rect2(0,0,170,83))
+	_switches[key] = {"group":group,"button":press,"track":track,"enabled":enabled}
 	_draw_switch(key)
-
 
 func _toggle(key: String) -> void:
 	_switches[key].enabled = not _switches[key].enabled
@@ -259,103 +254,63 @@ func _toggle(key: String) -> void:
 
 func _draw_switch(key: String) -> void:
 	var entry: Dictionary = _switches[key]
-	var enabled: bool = entry.enabled
-	var border := Color("#217047") if enabled else Color("#6b7580")
-	var track: TextureRect = entry.track
-	var gradient := Gradient.new()
-	if enabled:
-		gradient.offsets = PackedFloat32Array([0,.5,1])
-		gradient.colors = PackedColorArray([Color("#51cf7f"),Color("#228d4f"),Color("#0e5331")])
-	else:
-		gradient.offsets = PackedFloat32Array([0,.07,.17,.30,.46,.62,.76,.88,.93,.98,1])
-		gradient.colors = PackedColorArray([Color("#8f969c"),Color("#969ca2"),Color("#93999e"),Color("#8f959b"),Color("#899198"),Color("#828b93"),Color("#79838c"),Color("#737d88"),Color("#606c77"),Color("#525f6c"),Color("#475461")])
-	var finish := GradientTexture2D.new()
-	finish.width = 170
-	finish.height = 50
-	finish.fill_to = Vector2.DOWN
-	finish.gradient = gradient
-	track.texture = finish
-	(track.material as ShaderMaterial).set_shader_parameter("edge_color", border)
-	var thumb: TextureRect = entry.thumb
-	thumb.texture = TOGGLE_ON if enabled else TOGGLE_OFF
-	thumb.position.x = 118 if enabled else 9
-	var caption: Label = entry.button.get_node("Caption")
-	caption.text = "ON" if enabled else "OFF"
-	caption.position.x = -28 if enabled else 26
-	caption.add_theme_color_override("font_color", WHITE if enabled else Color("#1f2a34"))
-	(entry.button as Button).set_meta("semantic_text", caption.text)
-
+	entry.track.texture = TOGGLE_ON if entry.enabled else TOGGLE_OFF
+	entry.button.accessibility_description = "ON" if entry.enabled else "OFF"
 
 func _layout() -> void:
 	var safe := Layout.content_rect(size)
-	var scale_factor := safe.size.x / DESIGN_SIZE.x
-	if scale_factor <= 0.0:
-		return
-	_canvas.scale = Vector2.ONE * scale_factor
-	_canvas.position = safe.position
-	_canvas.size = safe.size / scale_factor
-	var ratio := _canvas.size.y / DESIGN_SIZE.y
-	var header_y := maxf(100, 120.0 * ratio)
-	_title.position.y = 30.0 * ratio
-	_subtitle.position.y = maxf(76.0 * ratio, _title.position.y + _title.size.y)
-	_return.position = Vector2(1380, 36 * ratio)
-	_board.position = Vector2(30, header_y)
-	_board.size = Vector2(1540, _canvas.size.y - header_y - 30.0 * ratio)
+	var fit := minf(safe.size.x/DESIGN_SIZE.x,safe.size.y/DESIGN_SIZE.y)
+	if fit <= 0.0: return
+	_canvas.scale = Vector2.ONE*fit
+	_canvas.position = safe.position+(safe.size-DESIGN_SIZE*fit)*.5
+	_canvas.size = DESIGN_SIZE
+	_title.position = Vector2(30,25)
+	_subtitle.position = Vector2(30,70)
+	_return.position = Vector2(1380,30)
+	_board.position = Vector2(30,101)
+	_board.size = Vector2(1540,886)
 	background.size = _board.size
-	(background.material as ShaderMaterial).set_shader_parameter("extent", _board.size)
-	var bar_height := maxf(98.0, 120 * ratio)
-	_top.size = Vector2(1540, bar_height)
-	var top_offset := (bar_height - 120.0) * .5
-	_roster.position.y = top_offset
-	_state_brush.position = Vector2(742, 37 + top_offset)
+	(background.material as ShaderMaterial).set_shader_parameter("extent",_board.size)
+	_top.size = Vector2(1540,115)
+	_roster.position = Vector2(0,-9)
+	_state_brush.position = Vector2(712,22)
 	_state_brush.size = Vector2(330,44)
-	_status.position = Vector2(760, 35 + top_offset)
+	_status.position = Vector2(712,22)
 	_status.size = Vector2(330,24)
-	detail.position = Vector2(760, 61 + top_offset)
+	detail.position = Vector2(712,48)
 	detail.size = Vector2(330,24)
-	_switches.battlefield.group.position = Vector2(1162 if not _squad else 1342, 20 + top_offset)
-	if not _squad: _switches.path.group.position = Vector2(1342, 20 + top_offset)
-	var motion_count := _buttons.size() + (1 if is_instance_valid(_sequence_button) else 0)
-	var row_count := ceili(motion_count / 8.0)
-	var motion_height := minf(MOTION_SIZE.y, 72.8 * ratio + 8)
-	var motion_y := _board.size.y - 24 - row_count * motion_height - (row_count - 1) * 8
-	var index := 0
+	_switches.battlefield.group.position = Vector2(1158,7)
+	if _switches.has("path"): _switches.path.group.position = Vector2(1341,7)
+	_common_label.position = Vector2(24,609)
+	_common_label.size = Vector2(200,26)
+	_skills_label.position = Vector2(24,704)
+	_skills_label.size = Vector2(200,26)
+	var common := ["대기","걷기","달리기","감속·정지","전투 준비","일반 피격","큰 피격","넉다운(일어서기)","사망"]
+	var special := ["평타","일반스킬","궁극기","날아가기","패링"]
 	for key: String in _buttons:
-		if index == 7 and is_instance_valid(_sequence_button):
-			_layout_motion(_sequence_button, index, motion_y, motion_height)
-			index += 1
-		_layout_motion(_buttons[key], index, motion_y, motion_height)
-		index += 1
-	if index <= 7 and is_instance_valid(_sequence_button):
-		_layout_motion(_sequence_button, index, motion_y, motion_height)
-	var stage_top := bar_height if _squad else 0.0
-	var stage_bottom := motion_y - 16 if _squad else _board.size.y
-	var play_size := Vector2(1540, stage_bottom - stage_top)
-	var play_scale := minf(play_size.x / SCENE_SIZE.x, play_size.y / SCENE_SIZE.y)
-	field.scale = Vector2.ONE * play_scale
-	field.position = (play_size - SCENE_SIZE * play_scale) * .5 + Vector2(0,stage_top)
+		var label: String = _actions[key]
+		var index := common.find(label)
+		if index >= 0:
+			_fit_button(_buttons[key],Rect2(24+145*index,644,133,61))
+		else:
+			index = special.find(label)
+			if label == "패링": index = 3
+			_fit_button(_buttons[key],Rect2(24+161*maxi(0,index),739,149,61))
+		_buttons[key].get_node("Caption").add_theme_font_size_override("font_size",17 if label == "넉다운(일어서기)" else 21)
+	if is_instance_valid(_sequence_button): _fit_button(_sequence_button,Rect2(1184,739,133,61))
+	field.scale = Vector2.ONE*(1540.0/960.0)
+	field.position = Vector2(0,-10)
 	update_nameplate(_scene_at)
-	var speed_y := bar_height + 16
-	var restart_y := _board.size.y - 22
-	var rail_top := speed_y + 36.0
-	var spacing := 7.0
-	var spare := 14.0
-	var count := _speed_buttons.size()
-	var diameter := minf(96, (restart_y - rail_top - (count - 1) * spacing - spare) / (count + 1))
-	_speed_title.position = Vector2(1414, speed_y)
-	_speed_title.size = Vector2(96,26)
-	for i in count:
-		var button := _speed_buttons[i]
-		_fit_button(button, Rect2(1462 - diameter * .5, rail_top + i * (diameter + spacing), diameter, diameter))
-		button.get_node("Caption").add_theme_font_size_override("font_size", mini(28, roundi(diameter * .36)))
-	_fit_button(_replay, Rect2(1462 - diameter * .5, restart_y - diameter, diameter, diameter))
+	_speed_title.position = Vector2(1465,124)
+	_speed_title.size = Vector2(50,26)
+	for i in _speed_buttons.size():
+		_fit_button(_speed_buttons[i],Rect2(1465,164+i*77,50,50))
+		_speed_buttons[i].get_node("Caption").add_theme_font_size_override("font_size",20)
+	_fit_button(_replay,Rect2(1462,774,54,54))
 
-
-func _layout_motion(button: Button, index: int, top: float, height: float) -> void:
-	_fit_button(button, Rect2(24 + (index % 8) * 144.6, top + floori(index / 8.0) * (height + 8), MOTION_SIZE.x, height))
-	if button == _sequence_button:
-		_sequence_grain.position.y = height * .08
-		_sequence_grain.size.y = height * .869
+func _enter_parry() -> void:
+	if is_instance_valid(_app) and _app.has_method("open_parry_lab"):
+		_app.open_parry_lab()
 
 
 func _fit_button(button: Button, rect: Rect2) -> void:

@@ -9,11 +9,11 @@ const GOLD := Color("#e6bc70")
 const CYAN := Color("#00c5ef")
 const SIZE := 88.4
 const PORTRAITS := {
-	"hangyeol": ["한결", preload("res://assets/ui/d0071-hud/han.png")],
-	"uram": ["우람", preload("res://assets/ui/d0060/uram.png")],
-	"saebom": ["새봄", preload("res://assets/ui/d0071-hud/saebom.png")],
-	"gahui": ["가희", preload("res://assets/ui/hero-level-up/gahui-portrait-original.png")],
-	"bau": ["바우", preload("res://assets/ui/hero-level-up/bau-portrait-original.png")],
+	"hangyeol": ["한결", preload("res://assets/ui/d0090/han_lab_icon.png")],
+	"uram": ["우람", preload("res://assets/ui/d0090/uram_lab_icon.png")],
+	"saebom": ["새봄", preload("res://assets/ui/d0090/saebom_lab_icon.png")],
+	"gahui": ["가희", preload("res://assets/ui/d0090/gahui_lab_icon.png")],
+	"bau": ["바우", preload("res://assets/ui/d0090/bau_lab_icon.png")],
 }
 
 var _category := {}
@@ -69,8 +69,6 @@ func _focus(mode: String) -> void:
 
 func _texture(hero: String) -> Texture2D:
 	var portrait: Texture2D = PORTRAITS[hero][1]
-	if hero == "uram":
-		return _crop(portrait, Rect2(.375,.37,.25,.20))
 	return portrait
 
 

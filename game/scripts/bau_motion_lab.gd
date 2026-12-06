@@ -2,6 +2,8 @@ extends Control
 
 signal exited
 
+const Stage := preload("res://scripts/motion_lab_stage.gd")
+var stage: Stage
 const HuntAudio := preload("res://scripts/hunt_audio.gd")
 const CombatModel := preload("res://assets/characters/bau-res069/Bau-Step-Brace-Parry.glb")
 const TravelModel := preload("res://assets/characters/bau-res069/Bau-Basic-Stop.glb")
@@ -13,22 +15,23 @@ const HuntArt := preload("res://scripts/hunt_match_art.gd")
 const VIEW := Vector2(960, 540)
 const CAMERA_AIM := Vector3(.53,.48,-.26)
 const ACTOR_SCALE := .79
+const STOP_START := 90.0/30.0 # First deceleration frame; preceding 3s is filming-only running.
 const MOTIONS := {
 	"Bau_Idle": ["대기", 84.0 / 30.0, 0.0],
 	"Bau_Walk": ["걷기", 0.0, 1.4102*.93*.79],
 	"Bau_Run": ["달리기", 0.0, 2.4759*1.39*.79],
-	"Bau_08_Stop": ["감속 정지", 0.0, 0.0],
+	"Bau_08_Stop": ["감속·정지", 0.0, 0.0],
 	"Bau_02_Listen": ["듣기", 0.0, 0.0],
 	"Bau_09_Ready": ["전투 준비", 6.0, 0.0],
 	"Bau_Planted_Idle_loop": ["전투 대기", 0.0, 0.0],
-	"Bau_10_Basic_Ember": ["평타 · 불공", 2.74, 0.0],
-	"Bau_11_2SP_Crimson_Tiger": ["불호랑이", 3.50, 0.0],
-	"Bau_12_3SP_Totem_Quake": ["토템 지진", 6.20, 0.0],
-	"Bau_13_Hit": ["피격", 1.23333+.56, 0.0],
-	"Bau_14_Heavy": ["강한 피격", 2.60+.69, 0.0],
+	"Bau_10_Basic_Ember": ["평타", 2.74, 0.0],
+	"Bau_11_2SP_Crimson_Tiger": ["일반스킬", 3.50, 0.0],
+	"Bau_12_3SP_Totem_Quake": ["궁극기", 6.20, 0.0],
+	"Bau_13_Hit": ["일반 피격", 1.23333+.56, 0.0],
+	"Bau_14_Heavy": ["큰 피격", 2.60+.69, 0.0],
 	"Bau_Totem_Guard": ["방어", 2.10, 0.0],
 	"Bau_Totem_Parry": ["불 오로라", 2.50, 0.0],
-	"Bau_15_Knockdown": ["넉다운", 0.0, 0.0],
+	"Bau_15_Knockdown": ["넉다운(일어서기)", 0.0, 0.0],
 	"Bau_16_Stand": ["기상", 0.0, 0.0],
 	"Bau_17_Death": ["사망", 0.0, 0.0],
 }
@@ -53,6 +56,9 @@ var durations := {}
 var stop_route: Array
 var motion := ""
 var elapsed := 0.0
+var ready_lead := 0.0
+var ready_origin := Vector3.ZERO
+var stance_origin := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -63,16 +69,27 @@ func _ready() -> void:
 	stop_route = JSON.parse_string(FileAccess.get_file_as_string("res://data/bau-res069-stop.json")).travel
 	var actions := {}
 	for clip: String in MOTIONS:
-		if players.has(clip):
+		if players.has(clip) and clip not in ["Bau_02_Listen",COMBAT_IDLE,"Bau_Totem_Guard","Bau_Totem_Parry","Bau_16_Stand"]:
 			actions[clip] = MOTIONS[clip][0]
 			var duration := float(MOTIONS[clip][1])
 			durations[clip] = duration if duration > 0.0 else players[clip].get_animation(clip_names[clip]).length
+	var sequence := durations.duplicate()
+	for clip in players:
+		if not durations.has(clip): durations[clip] = players[clip].get_animation(clip_names[clip]).length
+	durations["Bau_08_Stop"] = maxf(.01,float(durations["Bau_08_Stop"])-STOP_START)
+	sequence["Bau_08_Stop"] = durations["Bau_08_Stop"]
 	add_child(view)
-	view.setup(app, "bau", field, actions, durations, _play, func(): exited.emit())
+	view.setup(app, "bau", field, actions, sequence, _play, func(): exited.emit())
 	effects.one_on_one = one_on_one
 	effects.configure(actor, camera, field, view.background)
 	add_child(preview_audio)
 	effects.contact_audio.connect(preview_audio.cue)
+	if one_on_one:
+		Stage.align_camera(camera)
+		effects.common_stage = true
+		stage = Stage.new()
+		stage.setup(field)
+		for prey in effects.targets: Stage.hide_meshes(prey)
 	view.select_initial("Bau_Idle")
 
 
@@ -126,8 +143,11 @@ func _setup_actor() -> void:
 
 
 func _play(clip: String) -> void:
-	actor.position = Vector3.ZERO
-	Camera.orbit(camera,CAMERA_AIM,10.0)
+	ready_lead = float(durations.get("Bau_08_Stop",0.0)) if clip=="Bau_09_Ready" and motion in ["Bau_Walk","Bau_Run"] else 0.0
+	ready_origin = actor.position if clip=="Bau_09_Ready" else Vector3.ZERO
+	stance_origin = Vector3.ZERO
+	actor.position = ready_origin
+	(Stage.align_camera(camera) if one_on_one else Camera.orbit(camera,CAMERA_AIM,10.0))
 	shadow.position = camera.unproject_position(actor.position)
 	view.update_nameplate(shadow.position)
 	_start_clip(clip)
@@ -153,6 +173,7 @@ func _set_pose(clip: String, phase: float) -> void:
 		animator.play(imported)
 		animator.pause()
 	if clip == "Bau_09_Ready": phase += 3.10
+	if clip == "Bau_08_Stop": phase += STOP_START
 	animator.seek(minf(phase,animator.current_animation_length),true)
 	rig.force_update_all_bone_transforms()
 
@@ -169,6 +190,9 @@ func _process(delta: float) -> void:
 	match motion:
 		"Bau_Idle", COMBAT_IDLE:
 			phase = fposmod(elapsed,duration)
+		"Bau_09_Ready":
+			if elapsed < ready_lead: clip = "Bau_08_Stop"; phase = elapsed
+			else: phase = elapsed-ready_lead
 		"Bau_10_Basic_Ember":
 			if elapsed >= 1.40: clip = COMBAT_IDLE; phase = elapsed-1.40
 		"Bau_11_2SP_Crimson_Tiger":
@@ -186,12 +210,21 @@ func _process(delta: float) -> void:
 	_set_pose(clip,phase)
 	var floor_point := _position_actor(phase, float(spec[2]),duration)
 	effects.sample(motion,elapsed)
+	if stage != null:
+		var head_index := rig.find_bone("Head")
+		var head := camera.unproject_position(rig.to_global(rig.get_bone_global_pose(head_index).origin)) if head_index >= 0 else Stage.ALLY-Vector2(0,70)
+		stage.sample(elapsed,head,camera.unproject_position(floor_point))
 	shadow.position = camera.unproject_position(floor_point)
 	view.update_nameplate(shadow.position)
 	if motion in ["Bau_Idle", COMBAT_IDLE, "Bau_17_Death"]: return
-	var end := duration + float(durations["Bau_16_Stand"]) if motion == "Bau_15_Knockdown" else duration
+	var end: float = duration + players["Bau_16_Stand"].get_animation(clip_names["Bau_16_Stand"]).length if motion == "Bau_15_Knockdown" else duration
 	if elapsed >= end:
-		_play("Bau_Idle" if models[motion] == models["Bau_Idle"] or motion == "Bau_02_Listen" else COMBAT_IDLE)
+		if one_on_one and motion in ["Bau_09_Ready","Bau_08_Stop"]:
+			stance_origin = floor_point
+			_start_clip(COMBAT_IDLE)
+			effects.begin(COMBAT_IDLE,rig)
+		else:
+			_play("Bau_Idle" if models[motion] == models["Bau_Idle"] or motion == "Bau_02_Listen" else COMBAT_IDLE)
 
 
 func _position_actor(phase: float, speed: float, duration: float) -> Vector3:
@@ -199,12 +232,20 @@ func _position_actor(phase: float, speed: float, duration: float) -> Vector3:
 	var distance := 0.0 if view.fixed_path else speed*minf(elapsed,duration)
 	var baked := 0.0
 	if motion == "Bau_08_Stop":
-		var cursor := minf(phase*30.0,stop_route.size()-1)
+		var cursor := minf((phase+STOP_START)*30.0,stop_route.size()-1)
 		baked = lerpf(stop_route[floori(cursor)],stop_route[mini(floori(cursor)+1,stop_route.size()-1)],fposmod(cursor,1.0))*ACTOR_SCALE
-		distance = 0.0 if view.fixed_path else baked
+		distance = 0.0 if view.fixed_path else baked-float(stop_route[90])*ACTOR_SCALE
 	var floor_point := direction*distance
+	if motion == COMBAT_IDLE: floor_point += stance_origin
+	if motion == "Bau_09_Ready":
+		if ready_lead > 0:
+			var cursor := minf((minf(elapsed,ready_lead)+STOP_START)*30.0,stop_route.size()-1)
+			var root_travel: float = lerpf(stop_route[floori(cursor)],stop_route[mini(floori(cursor)+1,stop_route.size()-1)],fposmod(cursor,1.0))*ACTOR_SCALE
+			floor_point = direction*(0.0 if view.fixed_path else root_travel-float(stop_route[90])*ACTOR_SCALE)
+			baked = root_travel if elapsed < ready_lead else 0.0
+		floor_point += ready_origin
 	actor.position = floor_point-direction*baked
-	if motion in ["Bau_Walk","Bau_Run","Bau_08_Stop"]:
+	if not one_on_one and motion in ["Bau_Walk","Bau_Run","Bau_08_Stop"]:
 		Camera.orbit(camera,CAMERA_AIM+floor_point,10.0)
 	return floor_point
 
