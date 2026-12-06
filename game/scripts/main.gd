@@ -283,9 +283,7 @@ func install_patch_overlay() -> void:
 	updated.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func queue_layout() -> void:
-	if is_instance_valid(parry_lab):
-		performance_diagnostics.tick(self,delta)
-		return
+	if is_instance_valid(parry_lab): return
 	if rebuilding or screen in ["hunt","intro"] or intro_leaving or village_entry_active():
 		return
 	rebuilding = true
@@ -1766,7 +1764,9 @@ func first_construction_locked()->bool:
 func _process(delta: float) -> void:
 	if windows_unfocused_since >= 0:
 		update_windows_idle(Time.get_ticks_msec())
-	if is_instance_valid(parry_lab): return
+	if is_instance_valid(parry_lab):
+		performance_diagnostics.tick(self,delta)
+		return
 	performance_diagnostics.tick(self,delta)
 	_tick_hunt_power_auto()
 	hunt_preloader.pump()
