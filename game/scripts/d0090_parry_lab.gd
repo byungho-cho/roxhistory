@@ -47,6 +47,7 @@ func restart_battle() -> void:
 		field.remove_child(battle)
 		battle.free()
 	battle = Battle.new()
+	battle.set_meta("laboratory_reuse_grip",true)
 	var row := Catalog.encounter(5)
 	row.first_visit = false
 	row.opening_party = row.party.duplicate()

@@ -57,11 +57,14 @@ func stop_preview_audio() -> void:
 		sound.han_attack.stop()
 
 func _reset() -> void:
+	var reset_started := Time.get_ticks_usec()
 	stop_preview_audio()
 	if is_instance_valid(battle):
 		field.remove_child(battle)
 		battle.free()
 	battle = SoloPreview.new()
+	battle.set_meta("laboratory_reuse_grip",true)
+	var previous_freed := Time.get_ticks_usec()
 	var row := Catalog.encounter(10)
 	row.party = ["han","uram","saebom"]
 	row.opening_party = row.party.duplicate()
@@ -77,6 +80,7 @@ func _reset() -> void:
 	battle.wildlife_audio = sound.wildlife
 	battle.story_contact_audio.connect(sound.cue)
 	battle.setup(Callable(),Callable(),Callable(),Callable(),Callable(),Callable(),Callable(),Callable(),Callable(),1.15,Callable(),Callable(),Callable(),Callable(),Callable(),true)
+	var battle_built := Time.get_ticks_usec()
 	battle.setup_chapter_charge_fx(PreyArt.new().ring_band)
 	battle.story_entry_done = true
 	battle.story_first_charge_resolved = true
@@ -88,6 +92,7 @@ func _reset() -> void:
 		unit.hp = int(unit.max_hp) if i in [slot,3] else 0
 		unit.story_dormant = i not in [slot,3]
 		unit.actor.preview.visible = i in [slot,3]
+		if i not in [slot,3]: unit.actor.preview.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		unit.ring.visible = i in [slot,3]
 	battle.units[slot].feet = Vector2(392,310)
 	battle.units[slot].approved_drawn = true
@@ -97,7 +102,9 @@ func _reset() -> void:
 	battle.units[3].max_hp = 10000
 	stage = Stage.new()
 	stage.setup(battle,battle.units[3].actor)
+	var stage_built := Time.get_ticks_usec()
 	battle._draw_pose(0.0)
+	print("LAB_RESET ",JSON.stringify({"free_ms":(previous_freed-reset_started)/1000.0,"setup_ms":(battle_built-previous_freed)/1000.0,"stage_ms":(stage_built-battle_built)/1000.0,"pose_ms":(Time.get_ticks_usec()-stage_built)/1000.0}))
 
 func _play(key: String) -> void:
 	ready_from_moving = key == "ready" and motion in ["walk","run"]

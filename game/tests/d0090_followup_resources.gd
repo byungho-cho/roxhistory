@@ -46,6 +46,17 @@ func run():
 		app.start_motion_lab()
 		await process_frame
 		var lab = app.parry_lab
+		if cycle == 0:
+			var viewer = lab.battle.story_han_view
+			var reference = load("res://battlefield_reset/han_motion/Han-Battle-Ultra-Rigged-12k.glb").instantiate()
+			root.add_child(reference)
+			var original = load("res://battlefield_reset/han_motion/han_motion_viewer.gd").new()
+			original.rig = original.skeleton(reference)
+			check(original.install_grip_shape(reference),"uncached reference grip generated")
+			check(original.grip_mesh.mesh.surface_get_arrays(0)==viewer.grip_mesh.mesh.surface_get_arrays(0),"cached grip base geometry matches uncached reference exactly")
+			check(original.grip_mesh.mesh.surface_get_blend_shape_arrays(0)==viewer.grip_mesh.mesh.surface_get_blend_shape_arrays(0),"cached grip deformation matches uncached reference exactly")
+			original.free()
+			reference.free()
 		lab._process(.016)
 		check(lab.stage.hidden_opponent.preview.viewport.render_target_update_mode==SubViewport.UPDATE_DISABLED,"duplicate hidden deer render disabled "+str(cycle))
 		for hero in ["gahui","bau"]:

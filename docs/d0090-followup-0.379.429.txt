@@ -16,16 +16,22 @@ Scope
    The duplicate hidden deer viewport in 1v1 is suspended. Gahui/Bau laboratory
    viewports render sampled poses once and stop when the application is inactive.
    Parry input windows, production rules, animation speed and resolution are unchanged.
+   Laboratory-only repeated Hangyeol grip mesh generation reuses one exact result
+   keyed by original mesh, skin and hand rest transform. Per-instance deformation
+   weights are independent. Production does not enable this cache.
 
 Automated verification before Android build
 - d0090_parry_review.gd: 28 checks pass; both living sides continue beyond 61s;
   campaign deadline, actual parry boundary and counter/stun behavior are preserved.
 - d0090_ui_review.gd: 34 checks pass, including explicit selection, rapid changes,
   entrance/skip suppression, locked-stone feedback/SFX gating and shared bar assets.
-- d0090_followup_resources.gd: 39 checks pass. Renderless Android geometry matches
+- d0090_followup_resources.gd: 42 checks pass. Renderless Android geometry matches
   production for default, moved, duplicate and invalid saved formation cells.
   Three full 1v1 -> Gahui -> Bau -> 1-5 -> restart -> exit cycles leave zero lab
-  SubViewports; post-exit nodes 95/95/95 and objects 4093/4093/4093 are stable.
+  SubViewports; post-exit nodes 95/95/95 and objects 4103/4103/4103 are stable.
+  Cached grip base arrays and deformation arrays equal the uncached calculation.
+- Before/after desktop headless profile: repeated 1v1 action setup 1916ms -> 1045ms.
+  This is not an Android touch-to-display latency measurement.
 - Existing ObjectDB shutdown warning still occurs; it is not presented as fixed.
   No physical-device heat or latency improvement is inferred from headless results.
 

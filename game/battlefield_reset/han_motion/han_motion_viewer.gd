@@ -737,10 +737,20 @@ func palm_clearance(axis: Vector3) -> Vector3:
 	return across.normalized()*.042 if across.length_squared()>.001 else Vector3.ZERO
 
 var grip_mesh: MeshInstance3D
+var laboratory_reuse_grip := false
+static var laboratory_grip_source: ArrayMesh
+static var laboratory_grip_skin: Skin
+static var laboratory_grip_rest: Transform3D
+static var laboratory_grip_corrected: ArrayMesh
 func install_grip_shape(actor: Node3D) -> bool:
 	grip_mesh=actor.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
 	var src_mesh := grip_mesh.mesh as ArrayMesh
 	if src_mesh == null or src_mesh.get_surface_count()!=1: return false
+	var hand := rig.find_bone("RightHand")
+	var frame := rig.get_bone_global_rest(hand)
+	if laboratory_reuse_grip and src_mesh == laboratory_grip_source and grip_mesh.skin == laboratory_grip_skin and frame.is_equal_approx(laboratory_grip_rest) and laboratory_grip_corrected != null:
+		grip_mesh.mesh = laboratory_grip_corrected
+		return true
 	var geo:=src_mesh.surface_get_arrays(0)
 	var verts:PackedVector3Array=geo[Mesh.ARRAY_VERTEX]
 	var norms:PackedVector3Array=geo[Mesh.ARRAY_NORMAL]
@@ -753,14 +763,12 @@ func install_grip_shape(actor: Node3D) -> bool:
 	deltas.resize(verts.size())
 	nd.resize(norms.size())
 	td.resize(tangents.size())
-	var hand:=rig.find_bone("RightHand")
 	var bind_id:=-1
 	for j in range(grip_mesh.skin.get_bind_count()):
 		if grip_mesh.skin.get_bind_name(j)==&"RightHand" or grip_mesh.skin.get_bind_bone(j)==hand:
 			bind_id=j
 			break
 	if bind_id<0: return false
-	var frame:=rig.get_bone_global_rest(hand)
 	var inv:=frame.affine_inverse()
 	var stride:=int(joints.size()/verts.size())
 	var points:=0
@@ -807,6 +815,13 @@ func install_grip_shape(actor: Node3D) -> bool:
 	corrected.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,geo,[shape])
 	corrected.surface_set_material(0,src_mesh.surface_get_material(0))
 	grip_mesh.mesh=corrected
+	# A bounded, laboratory-only cache of the exact generated geometry. Blend
+	# weights remain per MeshInstance3D; source assets and skeletons stay intact.
+	if laboratory_reuse_grip:
+		laboratory_grip_source = src_mesh
+		laboratory_grip_skin = grip_mesh.skin
+		laboratory_grip_rest = frame
+		laboratory_grip_corrected = corrected
 	print("PASS right hand only grip shape; original skeleton unchanged")
 	return true
 

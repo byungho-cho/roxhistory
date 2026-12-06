@@ -387,6 +387,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		if id=="hangyeol" and not story_encounter.is_empty() and actor.preview.has_method("install_han_production_motion"):
 			actor.preview.call("install_han_production_motion")
 			var presentation := StoryHan.new()
+			presentation.laboratory_reuse_grip = bool(get_meta("laboratory_reuse_grip",false))
 			presentation.duel_binding = true
 			presentation.tune_duel_attacks = true
 			actor.preview.add_child(presentation)
