@@ -243,6 +243,12 @@ func _process(elapsed: float) -> void:
 			request.cancel_request()
 			show_failure("30초 동안 게임 파일을 받지 못했습니다. 다시 시도해 주세요.")
 
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED] and downloading:
+		# Android may suspend this process while DownloadManager keeps running.
+		# Give it a fresh foreground idle window rather than timing background time.
+		patch_last_progress_ms = Time.get_ticks_msec()
+
 func advance_restart_countdown(seconds: float) -> void:
 	if phase != Phase.READY or not restart_pending or apk_selected or restart_dispatched or restart_remaining < 0.0:return
 	if is_instance_valid(launch_app) and not launch_app.application_active:return
@@ -506,6 +512,11 @@ func download_patch() -> void:
 	var url := channel_root + str(item.file)
 	if _start_system_patch(url, str(item.sha256)):
 		return
+	_download_direct_patch()
+
+func _download_direct_patch() -> void:
+	var item := candidate if delta.is_empty() else delta
+	var url := channel_root + str(item.file)
 	request.download_file = cache+"incoming.part"
 	request.body_size_limit = transfer_size()
 	if request.request(url)!=OK:show_failure()
@@ -553,6 +564,8 @@ func _restore_system_patch() -> void:
 	envelope = saved_envelope
 	downloading = true
 	phase = Phase.DOWNLOADING
+	patch_received = 0
+	patch_last_progress_ms = Time.get_ticks_msec()
 	_poll_system_patch(0.0)
 	render_phase()
 
@@ -563,15 +576,32 @@ func _poll_system_patch(elapsed: float) -> void:
 		return
 	system_patch_poll = .25
 	var info := system_patch.snapshot(system_patch_job)
-	patch_received = maxi(patch_received, info.y)
+	var stalled := patch_download_stalled(maxi(0,info.y),Time.get_ticks_msec())
 	update_download_progress(patch_received, transfer_size())
+	var foreground := not is_instance_valid(launch_app) or bool(launch_app.application_active)
+	if not foreground: patch_last_progress_ms = Time.get_ticks_msec()
 	match info.x:
 		ANDROID_PATCH.SUCCESSFUL:
 			_finish_patch_download()
 		ANDROID_PATCH.PENDING, ANDROID_PATCH.RUNNING, ANDROID_PATCH.PAUSED:
-			pass
+			if stalled and foreground: _fallback_system_patch()
 		_:
-			show_failure("Android에서 업데이트 파일을 내려받지 못했습니다.")
+			if foreground: _fallback_system_patch()
+
+func _fallback_system_patch() -> void:
+	if system_patch_job < 0 or not downloading or phase != Phase.DOWNLOADING: return
+	# Keep the same signed manifest/hash. A failed native job must never leave
+	# the launch screen waiting forever; the existing HTTP timeout/failure and
+	# delta-to-cumulative recovery policies still bound this fallback.
+	_clear_system_patch()
+	request.cancel_request()
+	discard(cache+"incoming.part")
+	patch_received = 0
+	patch_last_progress_ms = Time.get_ticks_msec()
+	request.timeout = 0.0
+	update_download_progress(0,transfer_size())
+	check_status = "다운로드 연결을 다시 시도하고 있습니다."
+	_download_direct_patch()
 
 
 func _clear_system_patch() -> void:

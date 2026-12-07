@@ -59,6 +59,7 @@ var bold := FontVariation.new()
 
 
 func _ready() -> void:
+	add_child(preload("res://patch_test/native_download_recovery.gd").new(get_parent()))
 	mouse_filter = MOUSE_FILTER_STOP
 	bold.base_font = FigmaArt.NOTO
 	bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700.0}
