@@ -1,24 +1,25 @@
 extends Panel
-## Corrected separated artwork; all labels and grades use actual encounter data.
+## Final separated UI and face-centered portraits; encounter data remains authoritative.
 const Catalog := preload("res://scripts/hunt_chapter_one_catalog.gd")
 const ART := {
-	"panel":preload("res://assets/ui/hunt-stage-information/corrected/panel_gold_black.png"),
-	"stone":preload("res://assets/ui/hunt-stage-information/corrected/stage_stone.png"),
-	"normal":preload("res://assets/ui/hunt-stage-information/corrected/chip_normal.png"),
-	"strong":preload("res://assets/ui/hunt-stage-information/corrected/chip_strong.png"),
-	"boss":preload("res://assets/ui/hunt-stage-information/corrected/chip_boss.png"),
-	"tag_strong":preload("res://assets/ui/hunt-stage-information/corrected/tag_strong.png"),
-	"tag_boss":preload("res://assets/ui/hunt-stage-information/corrected/tag_boss.png"),
-	"parry":preload("res://assets/ui/hunt-stage-information/corrected/chip_parry.png"),
-	"sword":preload("res://assets/ui/hunt-stage-information/corrected/parry_sword.png"),
-	"silver":preload("res://assets/ui/hunt-stage-information/corrected/portrait_rim_silver.png"),
-	"gold":preload("res://assets/ui/hunt-stage-information/corrected/portrait_rim_gold.png")}
+	"background":preload("res://assets/ui/hunt-stage-information/final/panel_black_80.png"),
+	"panel":preload("res://assets/ui/hunt-stage-information/final/panel_gold_frame.png"),
+	"title":preload("res://assets/ui/hunt-stage-information/final/title_battlefield_info.png"),
+	"stone":preload("res://assets/ui/hunt-stage-information/final/stage_stone.png"),
+	"normal":preload("res://assets/ui/hunt-stage-information/final/chip_normal.png"),
+	"strong":preload("res://assets/ui/hunt-stage-information/final/chip_strong.png"),
+	"boss":preload("res://assets/ui/hunt-stage-information/final/chip_boss.png"),
+	"tag_strong":preload("res://assets/ui/hunt-stage-information/final/tag_strong.png"),
+	"tag_boss":preload("res://assets/ui/hunt-stage-information/final/tag_boss.png"),
+	"parry":preload("res://assets/ui/hunt-stage-information/final/chip_parry.png"),
+	"sword":preload("res://assets/ui/hunt-stage-information/final/parry_sword.png"),
+	"silver":preload("res://assets/ui/hunt-stage-information/final/portrait_rim_silver.png"),
+	"gold":preload("res://assets/ui/hunt-stage-information/final/portrait_rim_gold.png")}
 const PORTRAITS := {
-	"forest":preload("res://assets/ui/hunt-stage-information/corrected/forest.png"),
-	"stag":preload("res://assets/ui/hunt-stage-information/corrected/stag.png"),
-	"juvenile":preload("res://assets/ui/hunt-stage-information/corrected/juvenile.png"),
-	"adult":preload("res://assets/ui/hunt-stage-information/corrected/adult.png")}
-const CROPS := {"forest":Rect2(139,18,301,422),"stag":Rect2(110,27,330,413),"juvenile":Rect2(77,51,363,389),"adult":Rect2(110,0,330,440)}
+	"forest":preload("res://assets/ui/hunt-stage-information/final/flower_deer.png"),
+	"stag":preload("res://assets/ui/hunt-stage-information/final/stag.png"),
+	"juvenile":preload("res://assets/ui/hunt-stage-information/final/young_boar.png"),
+	"adult":preload("res://assets/ui/hunt-stage-information/final/boss_boar.png")}
 const DISPLAY_ORDER := ["stag","forest","juvenile","adult"]
 const FONT := preload("res://assets/ui/hunt-prep-02e/NotoSerifKR-Bold.ttf")
 const LV_FONT := preload("res://assets/fonts/NotoSansKR.ttf")
@@ -48,7 +49,8 @@ func _ready()->void:
 	add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	shell=Control.new();shell.mouse_filter=MOUSE_FILTER_IGNORE;shell.size=SOURCE_SIZE
 	shell.scale=PANEL_SIZE/SOURCE_SIZE;add_child(shell)
-	_picture(shell,ART.panel,Rect2(Vector2.ZERO,SOURCE_SIZE),true).name="CorrectedPanelShell"
+	_picture(shell,ART.background,Rect2(Vector2.ZERO,SOURCE_SIZE),true).name="PanelBlack80"
+	_picture(shell,ART.panel,Rect2(Vector2.ZERO,SOURCE_SIZE),true).name="PanelGoldFrame"
 
 func _label(parent:Node,text:String,rect:Rect2,px:int,center:=false,level:=false)->Label:
 	var l:=Label.new();parent.add_child(l);l.text=text;l.position=rect.position;l.size=rect.size;l.mouse_filter=MOUSE_FILTER_IGNORE
@@ -73,15 +75,15 @@ func _chip(parent:Node,texture:Texture2D,rect:Rect2)->NinePatchRect:
 	image.position=rect.position;image.size=rect.size;image.mouse_filter=MOUSE_FILTER_IGNORE;return image
 
 func _portrait(parent:Node,species:String,w:float,h:float)->void:
-	var crop:Rect2=CROPS[species]
-	var fit:=minf(1.0,minf((w-23.0)/crop.size.x,(h-51.0)/crop.size.y))
-	var drawn:Vector2=(crop.size*fit).floor()
-	var atlas:=AtlasTexture.new();atlas.atlas=PORTRAITS[species];atlas.region=crop;atlas.filter_clip=true
-	var image:=_picture(parent,atlas,Rect2(Vector2(9+(w-18-drawn.x)*.5,h-45-drawn.y),drawn))
+	# The approved PNG already defines its face crop. Do not crop its atlas again.
+	var mask:=Panel.new();parent.add_child(mask);mask.name="PortraitMask"
+	mask.size=Vector2(w,h);mask.mouse_filter=MOUSE_FILTER_IGNORE
+	var black:=StyleBoxFlat.new();black.bg_color=Color.BLACK;black.set_corner_radius_all(30)
+	mask.add_theme_stylebox_override("panel",black)
+	mask.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
+	var image:=_picture(mask,PORTRAITS[species],Rect2(0,0,w,h))
+	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	image.name="Portrait_"+species
-	var material:=ShaderMaterial.new();material.shader=preload("res://scripts/hunt_stage_portrait.gdshader")
-	material.set_shader_parameter("crop",Vector4(crop.position.x,crop.position.y,crop.size.x,crop.size.y))
-	material.set_shader_parameter("draw_size",drawn);image.material=material
 
 func present(number:int,animate:=false)->void:
 	if shown_number==number:return
@@ -92,7 +94,8 @@ func present(number:int,animate:=false)->void:
 	var next:=Control.new();next.mouse_filter=MOUSE_FILTER_IGNORE;next.name="StageInformationContent";shell.add_child(next)
 	_picture(next,ART.stone,Rect2(50,14,104,65))
 	_label(next,str(number),Rect2(50,9,104,66),45,true).name="StageNumber"
-	_label(next,"전장정보",Rect2(172,12,400,60),39)
+	var title:=_picture(next,ART.title,Rect2(172,12,192,60))
+	title.name="StageInformationTitle";title.accessibility_name="전장정보"
 	var counts:={"normal":0,"strong":0,"boss":0}
 	for entry in entries:counts[entry.rank]+=entry.count
 	var ranks:=["normal","strong","boss"];var labels:=["일반","강적","보스"];var widths:=[163.,176.,183.]
@@ -135,6 +138,6 @@ func present(number:int,animate:=false)->void:
 			var chip:=_chip(card,ART.parry,Rect2((width-203.)*.5,top,203,53));chip.name="ParryChip"
 			_picture(chip,ART.sword,Rect2(30,4,50,44));_label(chip,"패링",Rect2(88,2,90,48),30,true)
 		left+=width+25.
-	# The shell stays opaque; replace number/counts/cards in the same frame.
+	# Keep shell/header stable; replace number/counts/cards in the same frame.
 	if is_instance_valid(content):shell.remove_child(content);content.queue_free()
 	content=next;shown_number=number

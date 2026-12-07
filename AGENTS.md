@@ -12,3 +12,19 @@
 - Report build success separately from gameplay verification. Do not describe known failing legacy regression tests as passing.
 - Do not modify game functionality as part of environment or release maintenance.
 - Do not assign hover tooltips to game buttons or button-like controls. Give icon-only controls an `accessibility_name`, and show any essential instructions in the interface.
+
+## 아수스 개발 내부 공유 최신 기준 (2026-12-07 사용자 변경)
+
+- 앞으로 아수스의 패치 지시서·개발 빌드·검수 결과를 공유하는 기준 위치는 `E:/shared-handoff/dev`이다. 내부 인계에 Google Drive를 사용하지 않는다. 기존 원본·공유 폴더·출시 기록은 별도 요청 없이 이동하거나 삭제하지 않는다.
+- 하위 작업 폴더는 `5자리 순번-YYYYMMDDHHmm-작업명` 형식이며 시간은 한국 시간(Asia/Seoul)이다. 새 폴더 생성 전에 실제 공유 폴더 목록을 확인하여 순번·이름 충돌을 피한다.
+- 디자인 확정 에셋은 `E:/shared-handoff/design`, 기획 기준은 `E:/shared-handoff/plan`에서 확인한다. 디자인·기획 원본을 개발 폴더로 다시 복제하지 말고 정확한 원본 경로와 적용 버전을 기록한다.
+- 같은 산출물을 다시 올리지 않는다. 이미 공유된 파일은 기존 작업 폴더의 전체 경로로 참조하고, 새 파일 여부는 필요한 경우 해시로 확인한다. 새 확정 산출물은 해당 dev 작업 폴더에 한 번만 공유한다.
+- 공식 빌드 생성·공개 배포는 기존 `scripts/build-release.ps1`, `scripts/publish-release.ps1` 및 저장소 `build/` 경로를 계속 사용한다. 사용자 지정 dev 공유는 내부 인계용이며, 이 범위에서는 이번 지시가 이전의 build 외 배포 사본 금지 기준에 우선한다. 동일한 내부 인계 파일을 여러 작업 폴더로 중복 배치하지 않는다.
+- 내부 전달 완료 채팅에는 참조할 작업 폴더의 전체 경로와 적용 버전만 남긴다. 미검증 항목·빌드 결과·세부 적용 목록은 해당 작업 폴더의 전달문/검수 기록에 기재한다. 파일이 없거나 사용자 결정이 필요하면 필요한 확인은 별도로 요청한다.
+
+## 검수·전달 기본값 (2026-12-07 사용자 확정)
+
+- 특별히 실기 검증을 별도로 요청하지 않는 한, 내부 검증 후 문제가 없으면 배포한다. 실기 연결을 기본 배포 조건으로 요구하지 않는다. 실기 미검수는 검수 기록에 명확히 기재한다.
+- 공유문·지시문·빌드·검수 자료는 지정된 로컬 공유 작업 폴더에 정리한다. 전달은 대표님이 직접 하므로 다른 담당자에게 도구로 메시지를 보내지 않는다. 완료 채팅에는 복사할 짧은 전달문(작업 폴더 전체 경로와 적용 버전)만 작성한다. 이전의 담당자 직접 전달 허용 지시보다 이 최신 지시가 우선한다.
+
+- Every tenth published version (final version component divisible by 10), after required releases and update verification, clean obsolete Gradle intermediates, temporary exports and hash-verified disposable duplicates once; record D: free space before/after. Preserve source work, originals, saves, backups, signing, published installers, release records, patch chains and rollback.

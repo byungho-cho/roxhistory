@@ -36,7 +36,7 @@ func run():
 	check(panel.content.has_node("Count_normal") and not panel.content.has_node("Count_strong"),"stage8 actual normal3 header is not changed to reference strong1")
 	var boar=panel.content.get_node("EnemyCard2")
 	check(boar.get_meta("entry").rank=="normal" and boar.has_node("ParryChip") and not boar.has_node("RankTag"),"normal boar parry stays separate from grade")
-	check(panel.content.get_node("EnemyCard0/Portrait_stag").texture.atlas!=panel.content.get_node("EnemyCard1/Portrait_forest").texture.atlas,"stag and flower deer have distinct source portraits")
+	check(panel.content.get_node("EnemyCard0/PortraitMask/Portrait_stag").texture!=panel.content.get_node("EnemyCard1/PortraitMask/Portrait_forest").texture,"stag and flower deer have distinct source portraits")
 	var identity=panel.get_instance_id()
 	for n in [2,3,4,10,1,8,9,3]:panel.present(n)
 	check(panel.get_instance_id()==identity and panel.shown_number==3 and panel.modulate.a==1.,"rapid last selection keeps common frame opaque")

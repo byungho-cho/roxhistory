@@ -1,0 +1,90 @@
+{
+  "design_folder": "E:\\shared-handoff\\design\\00094-202612071520-전장정보_최종원화",
+  "assets": [
+    {
+      "file": "flower_deer.png",
+      "source_zip": "전장정보_초상화4종_얼굴중심_최종.zip",
+      "sha256": "62f1f7907b0ebf2f356458443f90c0796686863afec614a406bbacd47abe8708"
+    },
+    {
+      "file": "stag.png",
+      "source_zip": "전장정보_초상화4종_얼굴중심_최종.zip",
+      "sha256": "37676ee47478584794b0328bbca7e78f43cf20cd011eedca54acec58f1a7d81c"
+    },
+    {
+      "file": "young_boar.png",
+      "source_zip": "전장정보_초상화4종_얼굴중심_최종.zip",
+      "sha256": "86bd8a6ccf319f287d81a9f75ee93f7e16c02ad1b2425560dcc4ecfda16666a6"
+    },
+    {
+      "file": "boss_boar.png",
+      "source_zip": "전장정보_초상화4종_얼굴중심_최종.zip",
+      "sha256": "8d219daff2f0c5803ef90145d6b66b284da5ed11318b34ab817a0143833fd2d0"
+    },
+    {
+      "file": "tag_strong.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "deeb3d3dd8753cc7d49743994f4396af42824e0269ab44ac54478e671548ec7e"
+    },
+    {
+      "file": "chip_parry.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "8c722c4b9cbd9d9879e638eb16dbe5bced3702157a07a3a7747b553f0f0f2ce6"
+    },
+    {
+      "file": "panel_gold_frame.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "c83a238f86158c7ffb0a6009605df8c251efacdae38c5dbede556f8847868ac1"
+    },
+    {
+      "file": "chip_strong.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "83509696ef9e5bd8b93461a72bf980553fd2eae1797e6cb5b22a4b0d487eedeb"
+    },
+    {
+      "file": "tag_boss.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "f878e380b8afb82669f539f05fba6f4e5db002530a9bf0a7afb19173fcdaa173"
+    },
+    {
+      "file": "title_battlefield_info.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "2637c99b716d3ed56edca5a37ca0d86974783070d51ca89c7d3956403e3894ee"
+    },
+    {
+      "file": "panel_black_80.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "efce0816bcaa76f9c8af08bc05c43403aa727357c02b4cdeee7e9b1b2e44c95a"
+    },
+    {
+      "file": "stage_stone.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "d95ba32598ddd96487cabeb2f8c49c3c1e3b516f026ebb76b14f9a5f20c49da1"
+    },
+    {
+      "file": "parry_sword.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "7a0db463a3f64bffb088de35e94888170613336a6e8bd41aed79c2c2ee678597"
+    },
+    {
+      "file": "portrait_rim_silver.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "55c61f4f0a3fdb7e89339cce233d74640dc6cfca5a52d3dbc4fbd9c2b8c63fc0"
+    },
+    {
+      "file": "chip_boss.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "d4f34aef14c2b7d0eaacf0a975d37c148ef75f8e4ab2cca4215bb4d23d618e1c"
+    },
+    {
+      "file": "chip_normal.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "fe44ed7e91e9b2dfec1803664e58a0470ce431baee267e0d1676d720602fa059"
+    },
+    {
+      "file": "portrait_rim_gold.png",
+      "source_zip": "전장정보_초상화4종_및_UI교정.zip",
+      "sha256": "bf21ab6f7726049a9f875c9f6545f6df6c1c6ce2bfb8f94c78d24ee7425ed7fd"
+    }
+  ]
+}
