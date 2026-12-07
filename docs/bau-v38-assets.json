@@ -1,0 +1,57 @@
+{
+  "version": "v38",
+  "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정",
+  "all_manifest_entries_verified": 38,
+  "models_reused_identically": true,
+  "ultimate_candidates_imported": false,
+  "files": [
+    {
+      "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\runtime\\Bau-General-Runway-Approved.wav",
+      "target": "game\\design_bau_v38\\Bau-General-Runway-Approved.wav",
+      "original_sha256": "bd152ff6af1ffb561a508b95762e2d7ef4853eac947f83d4af6e48a140464fa9",
+      "runtime_sha256": "bd152ff6af1ffb561a508b95762e2d7ef4853eac947f83d4af6e48a140464fa9"
+    },
+    {
+      "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\runtime\\live_skill_adapter.gd",
+      "target": "game\\design_bau_v38\\live_skill_adapter.gd",
+      "original_sha256": "0fa4cc02b69826f171f9e34c0e7b7a4f0ac0267496949a2021e6b8a07c142ee1",
+      "runtime_sha256": "da364a65fc2cc3be29fd584ba3d16be9d6977cfa283cf63d9fbbf57b7c69fd1b"
+    },
+    {
+      "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\runtime\\runway_native_vfx.gd",
+      "target": "game\\design_bau_v38\\runway_native_vfx.gd",
+      "original_sha256": "cb20f403ebca60135c1d54ce22384fb853bc9e02533816c84b622869f841c22b",
+      "runtime_sha256": "cb20f403ebca60135c1d54ce22384fb853bc9e02533816c84b622869f841c22b"
+    },
+    {
+      "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\runtime\\walk_sync.gd",
+      "target": "game\\design_bau_v38\\walk_sync.gd",
+      "original_sha256": "278452b236370f40031f58410a67439508ca57427d6ed2163acf7adf2ee4f510",
+      "runtime_sha256": "278452b236370f40031f58410a67439508ca57427d6ed2163acf7adf2ee4f510"
+    },
+    {
+      "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\approved-basic\\Bau-Fireball-A-Shot.wav",
+      "target": "game\\design_bau_v38\\basic\\Bau-Fireball-A-Shot.wav",
+      "original_sha256": "060516c9ea35d8d99eac1320e3b1a442cdc71a2dff1539c05f9fb5abd9dd7704",
+      "runtime_sha256": "060516c9ea35d8d99eac1320e3b1a442cdc71a2dff1539c05f9fb5abd9dd7704"
+    },
+    {
+      "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\approved-basic\\Bau-Orb-Impact-FX.gd",
+      "target": "game\\design_bau_v38\\basic\\Bau-Orb-Impact-FX.gd",
+      "original_sha256": "14739ef6334061ba95d4528e99930645fb1085c6a89c6f275db86265ccdde630",
+      "runtime_sha256": "14739ef6334061ba95d4528e99930645fb1085c6a89c6f275db86265ccdde630"
+    },
+    {
+      "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\approved-basic\\bau_cast_source_fx.gd",
+      "target": "game\\design_bau_v38\\basic\\bau_cast_source_fx.gd",
+      "original_sha256": "cea55d13a89f18f0ba4e0969651fcf885de7af5ef7def4a2d98e58d9c7d8296b",
+      "runtime_sha256": "b22f650149033205ed9b7b0536ff6adae2825cea2184596af42397a149d48b50"
+    },
+    {
+      "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\approved-basic\\bau_fire_palms.gd",
+      "target": "game\\design_bau_v38\\basic\\bau_fire_palms.gd",
+      "original_sha256": "4620fe906be132345128916a521e54d684d13f6caf512a47ea6c409aaee96ba7",
+      "runtime_sha256": "4620fe906be132345128916a521e54d684d13f6caf512a47ea6c409aaee96ba7"
+    }
+  ]
+}

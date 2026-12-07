@@ -9,6 +9,9 @@ const CombatModel := preload("res://assets/characters/bau-res069/Bau-Step-Brace-
 const TravelModel := preload("res://assets/characters/bau-res069/Bau-Basic-Stop.glb")
 const ListenModel := preload("res://assets/characters/bau-res069/Bau-Basic-Listen.glb")
 const CombatEffects := preload("res://scripts/bau_res069/lab_effects.gd")
+const ApprovedV38 := preload("res://design_bau_v38/presentation.gd")
+var approved: ApprovedV38
+var legacy_stop := false
 const Camera := preload("res://scripts/battlefield_camera.gd")
 const MotionView := preload("res://scripts/motion_lab_view.gd")
 const HuntArt := preload("res://scripts/hunt_match_art.gd")
@@ -92,6 +95,16 @@ func _ready() -> void:
 		stage.setup(field)
 		for prey in effects.targets: Stage.hide_meshes(prey)
 	view.select_initial("Bau_Idle")
+	approved = ApprovedV38.new()
+	field.add_child(approved)
+	approved.configure(self)
+	approved.begin(motion,"",approved.gait.snapshot(),actor.position)
+	durations["Bau_Walk"] = 1.8
+	durations["Bau_10_Basic_Ember"] = 1.8
+	durations["Bau_11_2SP_Crimson_Tiger"] = 3.0
+	view._durations["Bau_Walk"] = 1.8
+	view._durations["Bau_10_Basic_Ember"] = 1.8
+	view._durations["Bau_11_2SP_Crimson_Tiger"] = 3.0
 
 
 func _setup_actor() -> void:
@@ -145,15 +158,31 @@ func _setup_actor() -> void:
 
 
 func _play(clip: String) -> void:
+	var previous_motion := motion
+	legacy_stop = clip == "Bau_08_Stop" and previous_motion in ["Bau_Run","Bau_09_Ready"]
+	var use_approved := approved != null and approved.handles(clip) and not legacy_stop
+	var at := actor.position
+	var before := approved.gait.snapshot() if approved != null else {}
+	if approved != null: approved.cancel()
+	if use_approved:
+		for player in preview_audio.pool: player.stop()
+		preview_audio.han_attack.stop()
 	ready_lead = float(durations.get("Bau_08_Stop",0.0)) if clip=="Bau_09_Ready" and motion in ["Bau_Walk","Bau_Run"] else 0.0
 	ready_origin = actor.position if clip=="Bau_09_Ready" else Vector3.ZERO
 	stance_origin = Vector3.ZERO
 	actor.position = ready_origin
-	(Stage.align_camera(camera) if one_on_one else Camera.orbit(camera,CAMERA_AIM,10.0))
+	if use_approved:
+		actor.position = at
+		stance_origin = at
+	if not use_approved or one_on_one:
+		(Stage.align_camera(camera) if one_on_one else Camera.orbit(camera,CAMERA_AIM,10.0))
 	shadow.position = camera.unproject_position(actor.position)
 	view.update_nameplate(shadow.position)
 	_start_clip(clip)
-	effects.begin(clip, rig)
+	if use_approved:
+		effects.clear()
+		approved.begin(clip, previous_motion, before, actor.position)
+	else: effects.begin(clip, rig)
 
 
 func _start_clip(clip: String) -> void:
@@ -163,27 +192,43 @@ func _start_clip(clip: String) -> void:
 
 
 func _set_pose(clip: String, phase: float) -> void:
-	var imported: String = clip_names[clip]
+	var visual_clip := "Bau_Idle" if clip in [COMBAT_IDLE,"Bau_10_Basic_Ember","Bau_11_2SP_Crimson_Tiger"] else clip
+	var imported: String = clip_names[visual_clip]
 	if animator == null or animator.assigned_animation != imported:
 		if is_instance_valid(model): model.hide()
-		model = models[clip]
+		model = models[visual_clip]
 		model.show()
 		rig = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-		animator = players[clip]
+		animator = players[visual_clip]
 		animator.stop()
 		rig.reset_bone_poses()
 		animator.play(imported)
 		animator.pause()
 	if clip == "Bau_09_Ready": phase += 3.10
 	if clip == "Bau_08_Stop": phase += STOP_START
-	animator.seek(minf(phase,animator.current_animation_length),true)
+	# Reset unkeyed translation as well as keyed rotations before every correction.
+	if clip in ["Bau_Walk","Bau_Idle",COMBAT_IDLE,"Bau_10_Basic_Ember","Bau_11_2SP_Crimson_Tiger"]:
+		rig.reset_bone_poses()
+	var length := animator.get_animation(imported).length
+	if clip in ["Bau_Walk","Bau_Idle",COMBAT_IDLE,"Bau_10_Basic_Ember","Bau_11_2SP_Crimson_Tiger"]:
+		phase = fposmod(maxf(phase,0.0),length)
+	animator.seek(minf(phase,length),true)
 	rig.force_update_all_bone_transforms()
+	if clip in ["Bau_Idle",COMBAT_IDLE,"Bau_10_Basic_Ember","Bau_11_2SP_Crimson_Tiger"]:
+		var chest := rig.find_bone("Chest")
+		var totem := rig.find_bone("Totem")
+		rig.set_bone_global_pose(totem,rig.get_bone_global_pose(chest)*rig.get_bone_global_rest(chest).affine_inverse()*rig.get_bone_global_rest(totem))
+		rig.force_update_all_bone_transforms()
 
 
 func _process(delta: float) -> void:
 	preview_audio.update(app != null and app.application_active and bool(app.settings.get_value("app", "sound", true)), false)
 	if motion.is_empty() or (app != null and not app.application_active):
+		if approved != null: approved._sync_sound()
 		render_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return
+	if approved != null and approved.handles(motion) and not legacy_stop:
+		_sample_approved(delta)
 		return
 	render_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	elapsed += delta * view.speed
@@ -225,8 +270,8 @@ func _process(delta: float) -> void:
 	if elapsed >= end:
 		if one_on_one and motion in ["Bau_09_Ready","Bau_08_Stop"]:
 			stance_origin = floor_point
-			_start_clip(COMBAT_IDLE)
-			effects.begin(COMBAT_IDLE,rig)
+			actor.position = floor_point
+			_play(COMBAT_IDLE)
 		else:
 			_play("Bau_Idle" if models[motion] == models["Bau_Idle"] or motion == "Bau_02_Listen" else COMBAT_IDLE)
 
@@ -255,9 +300,28 @@ func _position_actor(phase: float, speed: float, duration: float) -> Vector3:
 
 
 func stop_preview_audio() -> void:
+	if approved != null: approved.cancel()
 	preview_audio.update(false,false)
 	for player in preview_audio.pool: player.stop()
 	preview_audio.han_attack.stop()
+
+
+func _sample_approved(delta: float) -> void:
+	render_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	elapsed += delta * view.speed
+	approved.sample(elapsed)
+	var foot := camera.unproject_position(actor.position)
+	if not one_on_one and motion in ["Bau_Walk","Bau_08_Stop"]:
+		Camera.orbit(camera,CAMERA_AIM+actor.position,10.0)
+	if stage != null:
+		var head := rig.find_bone("Head")
+		stage.sample(elapsed,camera.unproject_position(rig.to_global(rig.get_bone_global_pose(head).origin)),foot)
+	shadow.position = foot
+	view.update_nameplate(foot)
+	var dim := .15 * smoothstep(0.0,.12,elapsed) * (1.0-smoothstep(2.5,2.9,elapsed)) if motion == ApprovedV38.SKILL else 0.0
+	view.background.self_modulate = Color.WHITE.lerp(Color.BLACK,dim)
+	var end := 1.8 if motion == ApprovedV38.BASIC else 3.0 if motion == ApprovedV38.SKILL else .63 if motion == "Bau_08_Stop" else INF
+	if elapsed >= end: _play(COMBAT_IDLE)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
