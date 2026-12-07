@@ -116,6 +116,13 @@ var tutorial_choice_made := false
 var skip_tutorial := false
 var opening: VideoStreamPlayer
 const OPENING_TITLE_COMPLETE := 4.0
+const OPENING_UPDATE_GATE := 4.8
+var opening_poster: TextureRect
+var opening_brush_seen := false
+var opening_seen_finished := false
+var launch_opening_position := 0.0
+var title_check_attempted := false
+var title_update_released := false
 var opening_reveal: DemoButton
 var opening_skip: DemoButton
 var opening_skip_content: HBoxContainer
@@ -127,8 +134,6 @@ var opening_position := 0.0
 var launch_resume_finished := false
 var launch_settings_open := false
 var title_initial_update_done := false
-var startup_logo: Control
-var startup_logo_played := false
 var mounted_notes_checked := false
 const PATCH_NOTES := preload("res://patch_test/patch_notes.gd")
 var title_update_in_flight := false
@@ -260,14 +265,16 @@ func _ready() -> void:
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	get_viewport().size_changed.connect(queue_layout)
 	var updates := get_node("/root/PatchBootstrap/Overlay")
+	updates.defer_title_update = true
 	launch_resume_finished = updates.configure_launch(self)
+	launch_opening_position = updates.resume_opening_position
 	updates.request.request_completed.connect(update_title_patch_action)
 	updates.manifest_check_failed_to_start.connect(finish_title_update_check)
 	show_screen("title")
 
 func install_patch_overlay() -> void:
 	var old := get_node("/root/PatchBootstrap/Overlay")
-	var required := "_poll_system_patch" if OS.has_feature("android") else "consume_launch_update_resume"
+	var required := "release_title_update"
 	if old.has_method(required): return
 	var script := ResourceLoader.load("res://patch_test/bootstrap.gd","GDScript",ResourceLoader.CACHE_MODE_IGNORE)
 	if not script or not script.get_script_method_list().any(func(method): return method.name == required): return
@@ -363,9 +370,6 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 	if is_instance_valid(world) and is_instance_valid(world.player):
 		world.player.settle_pan(false)
 	if screen=="title" and next!="title":
-		if is_instance_valid(startup_logo):
-			startup_logo.finished = true
-			startup_logo.hide()
 		get_node("/root/PatchBootstrap/Overlay").leave_title()
 		restore_launch_settings()
 	finish_village_entry()
@@ -618,25 +622,17 @@ func welcome(sound: bool) -> void:
 	show_screen("title")
 
 func title_screen() -> void:
-	var black := ColorRect.new()
-	black.color = Color.BLACK
-	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.add_child(black)
-	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if not startup_logo_played:
-		startup_logo_played = true
-		var logo_layer := CanvasLayer.new()
-		logo_layer.layer = 120
-		add_child(logo_layer)
-		startup_logo = preload("res://patch_test/startup_logo.gd").new()
-		logo_layer.add_child(startup_logo)
-		startup_logo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	opening_finished = launch_resume_finished
+	opening_poster = picture(stage, preload("res://assets/ui/haedongrok-launch/opening-first.png"), Rect2())
+	opening_poster.stretch_mode = TextureRect.STRETCH_SCALE
+	opening_poster.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	opening_finished = launch_resume_finished or opening_seen_finished
+	opening_brush_seen = opening_brush_seen or opening_finished or launch_opening_position >= OPENING_UPDATE_GATE
+	if opening_brush_seen: opening_poster.texture = preload("res://assets/ui/haedongrok-launch/opening-complete.png")
 	launch_resume_finished = false
 	opening_stall = 0.0
 	opening_position = 0.0
-	title_initial_update_done = false
-	title_update_at = -60000
+	title_update_released = false
+	get_node("/root/PatchBootstrap/Overlay").defer_title_update = true
 	call_deferred("check_title_update")
 	if opening_finished: return
 	opening = VideoStreamPlayer.new()
@@ -648,6 +644,10 @@ func title_screen() -> void:
 	opening.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	opening.stream = load("res://assets/ui/haedongrok-launch/opening.ogv") as VideoStream
 	opening.finished.connect(finish_opening)
+	opening.play()
+	if opening_brush_seen:
+		opening.stream_position = maxf(OPENING_UPDATE_GATE, launch_opening_position)
+	launch_opening_position = 0.0
 	opening_reveal = DemoButton.new()
 	opening_reveal.name = "OpeningReveal"
 	opening_reveal.accessibility_name = "제목 글자 모두 표시"
@@ -680,8 +680,7 @@ func title_screen() -> void:
 	opening_skip_arrow = picture(opening_skip_content, preload("res://assets/ui/village-guidance/guide-next.svg"), Rect2())
 	opening_skip_arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	fit_opening_skip()
-	opening.hide()
-	opening_skip.hide()
+	opening_skip.show()
 
 
 func style_start_prompt(start: DemoButton) -> void:
@@ -723,6 +722,9 @@ func reveal_opening_title() -> void:
 func finish_opening() -> void:
 	if opening_finished or screen != "title": return
 	opening_finished = true
+	opening_seen_finished = true
+	opening_brush_seen = true
+	if is_instance_valid(opening_poster): opening_poster.texture = preload("res://assets/ui/haedongrok-launch/opening-complete.png")
 	if is_instance_valid(opening):
 		opening.stop()
 		opening.hide()
@@ -730,16 +732,27 @@ func finish_opening() -> void:
 	if is_instance_valid(opening_skip): opening_skip.hide()
 
 
+func opening_resume_position() -> float:
+	if not opening_brush_seen: return 0.0
+	return maxf(OPENING_UPDATE_GATE, opening.stream_position if is_instance_valid(opening) else 0.0)
+
+
 func check_title_update() -> void:
-	if screen != "title" or not application_active or title_update_in_flight: return
+	if screen != "title" or not application_active or title_update_in_flight or title_check_attempted: return
 	var updates := get_node("/root/PatchBootstrap/Overlay")
+	if updates.has_title_update():
+		title_check_attempted = true
+		title_initial_update_done = true
+		return
 	if updates.popup.visible or updates.restart_pending: return
 	if not bool(ProjectSettings.get_setting("roxhistory/distribution/reset_patch_channel_enabled",false)) or test_mode:
+		title_check_attempted = true
 		title_initial_update_done = true
 		return
 	var now := Time.get_ticks_msec()
 	if title_initial_update_done and now-title_update_at < 60000: return
 	title_update_at = now
+	title_check_attempted = true
 	title_update_in_flight = true
 	updates.title_active = true
 	updates.checked_title = true
@@ -776,20 +789,23 @@ func advance_opening(delta: float) -> void:
 	var updates := get_node("/root/PatchBootstrap/Overlay")
 	if launch_settings_open and not modal: restore_launch_settings()
 	if application_active: check_title_update()
-	var updating: bool = updates.popup.visible or not title_initial_update_done or title_update_in_flight
-	var logo_running: bool = is_instance_valid(startup_logo) and not startup_logo.finished
-	if logo_running:
-		startup_logo.advance(delta, application_active)
-		logo_running = not startup_logo.finished
-	# Network checking/downloads run underneath the approved one-shot logo.
-	# If checking is still pending at the end, show the existing update backdrop.
-	if not logo_running and is_instance_valid(updates.launch_view) and not updates.popup.visible:
-		updates.launch_view.visible = updating
-	var blocked: bool = updating or modal or logo_running
+	if is_instance_valid(opening) and opening.stream_position >= OPENING_UPDATE_GATE:
+		opening_brush_seen = true
+	var pending := not title_initial_update_done or title_update_in_flight
+	if opening_brush_seen and not pending and not title_update_released and application_active:
+		title_update_released = true
+		updates.release_title_update()
+	var updating: bool = updates.popup.visible
+	if not updating and is_instance_valid(updates.launch_view): updates.launch_view.hide()
+	var waiting: bool = opening_brush_seen and (pending or updating)
 	if not opening_finished and is_instance_valid(opening):
-		opening.paused = not application_active or blocked
-		opening.visible = not updating and not logo_running
-		opening_skip.visible = not blocked
+		opening.paused = not application_active or modal or waiting
+		opening.visible = not updating and not waiting
+		if waiting:
+			opening_poster.texture = preload("res://assets/ui/haedongrok-launch/opening-complete.png")
+			if opening.stream_position > OPENING_UPDATE_GATE: opening.stream_position = OPENING_UPDATE_GATE
+			opening_stall = 0.0
+		opening_skip.visible = application_active and not modal and not updating
 		opening_reveal.visible = not opening.paused and opening.stream_position < OPENING_TITLE_COMPLETE
 		if not opening.paused:
 			if not opening.is_playing():
@@ -798,7 +814,7 @@ func advance_opening(delta: float) -> void:
 			opening_stall = opening_stall + delta if is_equal_approx(position, opening_position) else 0.0
 			opening_position = position
 			if opening_stall >= 3.0: finish_opening()
-	if not application_active or blocked: return
+	if not application_active or modal or updating or pending: return
 	preload_intro_assets()
 	# Avoid constructing the village while the manifest response is still being processed.
 	if title_initial_update_done and intro_preload_paths.is_empty(): prepare_intro_world()

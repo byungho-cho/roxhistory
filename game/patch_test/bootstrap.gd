@@ -22,6 +22,8 @@ var check_status := "":
 		check_status_changed.emit(value)
 var checked_title := false
 var title_active := false
+var defer_title_update := false
+var resume_opening_position := 0.0
 var restart_pending := false
 const LAUNCH_RESUME := "user://launch-update-resume.cfg"
 const TRUST := preload("res://patch_test/patch_key.gd")
@@ -144,12 +146,14 @@ func configure_launch(app: Node) -> bool:
 
 
 func consume_launch_update_resume() -> bool:
+	resume_opening_position = 0.0
 	var receipt := ConfigFile.new()
 	if receipt.load(LAUNCH_RESUME) != OK: return false
 	discard(LAUNCH_RESUME)
 	if receipt.get_value("update", "expires", 0) < Time.get_unix_time_from_system(): return false
 	if receipt.get_value("update", "version", "") != ProjectSettings.get_setting("application/config/version"): return false
 	if receipt.get_value("update", "commit", "") != ProjectSettings.get_setting("roxhistory/update/source_commit", ""): return false
+	resume_opening_position = maxf(0.0, float(receipt.get_value("update", "opening_position", 0.0)))
 	return bool(receipt.get_value("update", "opening_finished", false))
 
 
@@ -171,6 +175,7 @@ func remember_launch_update() -> void:
 	receipt.set_value("update", "version", candidate.version)
 	receipt.set_value("update", "commit", candidate.commit)
 	receipt.set_value("update", "opening_finished", launch_app.opening_finished)
+	receipt.set_value("update", "opening_position", launch_app.opening_resume_position())
 	receipt.set_value("update", "expires", Time.get_unix_time_from_system() + 600)
 	if receipt.save(LAUNCH_RESUME) != OK:
 		push_warning("Unable to write launch update resume receipt.")
@@ -182,6 +187,7 @@ func sync_launch_sound() -> void:
 
 
 func show_popup() -> void:
+	if defer_title_update: return
 	if not popup.visible:previous_mouse_emulation = Input.emulate_mouse_from_touch
 	if is_instance_valid(launch_view):
 		dialog.hide()
@@ -192,6 +198,7 @@ func show_popup() -> void:
 	popup.show()
 
 func leave_title() -> void:
+	defer_title_update = false
 	title_active = false
 	close_popup()
 
@@ -355,13 +362,28 @@ func request_completed(result: int, code: int, _headers: PackedStringArray, body
 		if phase==Phase.AVAILABLE:
 			delta = select_delta(candidate)
 			envelope = body
-			if title_active:
+			if title_active and not defer_title_update:
 				show_popup()
 				call_deferred("primary_action")
-			else:checked_title = false
+			elif not title_active:checked_title = false
 		render_phase()
 		return
 	_finish_patch_download()
+
+
+func release_title_update() -> void:
+	defer_title_update = false
+	if phase == Phase.AVAILABLE:
+		show_popup()
+		call_deferred("primary_action")
+	elif phase in [Phase.DOWNLOADING, Phase.VERIFYING, Phase.READY, Phase.DOWNLOAD_FAILED,
+		Phase.APK_READY, Phase.APK_PERMISSION, Phase.APK_INSTALLING, Phase.APK_INSTALL_FAILED]:
+		show_popup()
+
+
+func has_title_update() -> bool:
+	return phase in [Phase.AVAILABLE, Phase.DOWNLOADING, Phase.VERIFYING, Phase.READY,
+		Phase.DOWNLOAD_FAILED, Phase.APK_READY, Phase.APK_PERMISSION, Phase.APK_INSTALLING, Phase.APK_INSTALL_FAILED]
 
 
 func _finish_patch_download() -> void:
