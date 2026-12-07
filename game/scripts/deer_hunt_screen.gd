@@ -1103,6 +1103,7 @@ func _quick_deploy_plan() -> Dictionary:
 func _refresh_quick_deploy() -> void:
 	if is_instance_valid(quick_deploy_button):
 		quick_deploy_button.disabled = running or transition_elapsed >= 0.0 or not _quick_deploy_plan().enabled
+		quick_deploy_button.modulate.a = .5 if quick_deploy_button.disabled else 1.0
 
 
 func quick_deploy() -> void:

@@ -97,9 +97,9 @@ func run():
  var h=await open_hunt(true)
  await capture("Replay-Preparation")
  check(h.prep_ally_indices==[0,1,2],"after 1-4 replay begins with Han Uram Saebom")
- check(h.quick_deploy_button.disabled,"three deployed disables actual quick button")
+ check(h.quick_deploy_button.disabled and h.quick_deploy_button.modulate.a < 1.0,"three deployed disables and dims actual quick button")
  var original=h.assigned_cells.duplicate();h.assigned_cells[2]=-1;h._refresh_quick_deploy()
- check(not h.quick_deploy_button.disabled,"actual button activates with one unplaced selected hero")
+ check(not h.quick_deploy_button.disabled and h.quick_deploy_button.modulate.a==1.0,"actual button activates and brightens with one unplaced selected hero")
  var replay_flags=h.chapter_story_encounter.duplicate(true)
  h.chapter_story_encounter.free_replay=false
  check(h._quick_deploy_plan().enabled,"authored selected recruits remain deployable while party picker is locked")
