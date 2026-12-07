@@ -9,6 +9,7 @@ func check(ok:bool,label:String):
  print("LAUNCH438 ","PASS " if ok else "FAIL ",label)
 func _initialize():run.call_deferred()
 func run():
+ if "--test-ui" not in OS.get_cmdline_user_args():quit(90);return
  var started=Time.get_ticks_usec()
  var packed=load("res://scenes/main.tscn")
  print("ENTRY_LOAD_MS ",(Time.get_ticks_usec()-started)/1000.)

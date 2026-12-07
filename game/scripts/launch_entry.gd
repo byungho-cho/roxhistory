@@ -50,6 +50,7 @@ func _start_loading() -> void:
 	resume_position=updates.resume_opening_position
 	if resume_finished or resume_position>=TITLE_END:
 		brush_seen=true
+		movie.stream_position=TITLE_END
 		_hold_title()
 		if resume_finished:movie.stop()
 	updates.request.request_completed.connect(_manifest_completed)
