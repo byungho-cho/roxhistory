@@ -16,4 +16,4 @@ func run():
   app.advance_opening(1./60.)
   await process_frame
  print("RESUME438 ",{"position":app.opening.stream_position,"resume":app.early_resume_position,"seen":app.opening_brush_seen})
- quit(0 if app.opening.stream_position>=4.8 else 1)
+ quit(0 if app.early_resume_position==0.0 and not app.early_resume_finished and app.opening.stream_position<4.8 else 1)

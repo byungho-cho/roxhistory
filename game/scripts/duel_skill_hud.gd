@@ -3,11 +3,11 @@ extends Control
 signal requested(action:String)
 const Art=preload("res://scripts/hunt_match_art.gd")
 const ROOT="res://assets/ui/d0071-hud/"
-const PORTRAIT_SIZE:=66.0
-const RIGHT_HUD_SCALE := 1.04
+const PORTRAIT_SIZE:=118.0
+const RIGHT_HUD_SCALE := .5
 const RIGHT_BADGE_POSITION := Vector2(52.6, -4.0)
-const RIGHT_ROW_HEIGHT := (PORTRAIT_SIZE - RIGHT_BADGE_POSITION.y) * RIGHT_HUD_SCALE
-const RIGHT_ROW_PITCH := 77.0 * RIGHT_HUD_SCALE
+const RIGHT_ROW_HEIGHT := 144.31 * RIGHT_HUD_SCALE
+const RIGHT_ROW_PITCH := 160.0 * RIGHT_HUD_SCALE
 const SKILL_BOX_LIGHT_ALPHA:=.50
 const FACTOR:=.66
 const PORTRAITS={"hangyeol":preload("res://assets/ui/d0090/han_portrait.png"),"uram":preload("res://assets/ui/d0090/uram_portrait.png"),"saebom":preload("res://assets/ui/d0090/saebom_portrait.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-portrait-original.png"),"bau":preload("res://assets/ui/hero-level-up/bau-portrait-original.png")}
@@ -67,75 +67,60 @@ func place_local_combat_hud(center_x:float)->void:
 	position=Vector2(center_x-PORTRAIT_SIZE*HUD_SCALE*.5,406.)
 
 func place_right_combat_hud(right_top: Vector2) -> void:
-	if not right_combat_layout:
-		right_combat_layout = true
-		_apply_right_combat_layout()
+	right_combat_layout = true
 	scale = Vector2.ONE * RIGHT_HUD_SCALE
-	# Keep the stack fixed when the 2SP badge becomes ready.
-	position = right_top - Vector2(badge.position.x + badge.size.x * badge.scale.x, badge.position.y) * RIGHT_HUD_SCALE
-
+	position = right_top + Vector2(-138.6,26.31) * RIGHT_HUD_SCALE
 
 func _apply_right_combat_layout() -> void:
-	badge.position = RIGHT_BADGE_POSITION
-	badge.scale = Vector2.ONE * 1.05
-	(portrait_button as SkillInputButton).hit_extension = Rect2(badge.position, badge.size * badge.scale).grow(4.0)
-
-	const CHAIN_SCALE := .88
-	var chain_size := chain_button.size * CHAIN_SCALE
-	chain_button.scale = Vector2.ONE * CHAIN_SCALE
-	chain_button.position = Vector2(-chain_size.x - 10.0, (PORTRAIT_SIZE - chain_size.y) * .5)
-	# Shrink the art, keeping the existing touch target centered on it.
-	var touch_size := Vector2(60, 61) / CHAIN_SCALE
-	(chain_button as SkillInputButton).hit_extension = Rect2((chain_button.size - touch_size) * .5, touch_size)
-
-	const ORB_SCALE := .55
-	for i in orbs.size():
-		var orb := orbs[i]
-		var orb_size := orb.size * ORB_SCALE
-		orb.scale = Vector2.ONE * ORB_SCALE
-		orb.position = Vector2((PORTRAIT_SIZE - orb_size.x) * .5 + (i - 1) * 16.0, PORTRAIT_SIZE - orb_size.y - 1.32)
-		if i < orb_lights.size():
-			orb_lights[i].position = orb.position
-			orb_lights[i].scale = orb.scale
+	pass # The shared circular layout is built once for every encounter.
 
 func _ready()->void:
-	mouse_filter=MOUSE_FILTER_IGNORE;size=Vector2(66,84)
-	portrait_button=_button(self,Rect2(0,0,66,66),"skill")
-	background=_panel(portrait_button,Rect2(0,0,66,66),Color(.165,.129,.106,0),Color("715535"),6.6,1)
-	_panel(portrait_button,Rect2(2,2,62,62),Color(.20,.161,.133,.8),Color("9e7c51"),5.3,1)
-	warm_glow=_rounded_glow(portrait_button,Rect2(2.64,2.64,60.72,60.72),[Color("ffd781"),Color("b07829"),Color("3d2a1b")],5)
-	var mask=_panel(portrait_button,Rect2(1.98,1.98,62.04,62.04),Color.WHITE,Color.TRANSPARENT,4.62,0)
-	mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY;mask.clip_contents=true
-	portrait=Art.picture(mask,PORTRAITS.hangyeol,Rect2(-3.828,-3.696,69.696,65.736));portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	name_strip=_panel(portrait_button,Rect2(3.3,3.3,59.4,10.56),Color(.129,.102,.071,.8),Color.TRANSPARENT,2.64,0)
-	names=_label(portrait_button,"한결",Rect2(3.3,3.3,59.4,10.56),8)
-	frame=_panel(portrait_button,Rect2(1.32,1.32,63.36,63.36),Color.TRANSPARENT,Color("a38760"),5.94,1)
-	badge=_panel(self,Rect2(-3.96,41.91,26.4,26.4),Color("0d2a22"),Color.TRANSPARENT,4.62,0)
-	badge_glow=_rounded_glow(badge,Rect2(0,0,26.4,26.4),[Color("8ef1be"),Color("2b7955"),Color("0d2a22")],4.62)
-	badge_art=Art.picture(badge,ORDINARY.hangyeol,Rect2(1.584,1.584,23.232,23.232))
-	var edge=Art.picture(badge,preload(ROOT+"badge-edge.svg"),Rect2(0,0,40,40));edge.scale=Vector2.ONE*FACTOR
-	badge.mouse_filter=MOUSE_FILTER_IGNORE # No second tap target or duplicate input.
-	chain_button=_button(self,Rect2(6.6,-57.42,52.8,52.8),"chain")
-	_panel(chain_button,Rect2(0,0,52.8,52.8),Color("122038"),Color.TRANSPARENT,5.28,0)
-	chain_glow=_rounded_glow(chain_button,Rect2(0,0,52.8,52.8),[Color("8ee6ff"),Color("2e75a2"),Color("122038")],5.28)
-	chain_foreground=Control.new();chain_foreground.mouse_filter=MOUSE_FILTER_IGNORE;chain_foreground.size=Vector2(52.8,52.8);chain_foreground.pivot_offset=chain_foreground.size*.5;chain_button.add_child(chain_foreground)
-	chain_art=Art.picture(chain_foreground,LINKED.hangyeol,Rect2(1.98,1.98,48.84,48.84))
-	chain_frame=_panel(chain_button,Rect2(0,0,52.8,52.8),Color.TRANSPARENT,Color("9af3ff"),4.62,1)
+	mouse_filter=MOUSE_FILTER_IGNORE;size=Vector2(138.6,144.31)
+	portrait_button=_button(self,Rect2(20.6,0,118,118),"skill")
+	(portrait_button as SkillInputButton).circle_center=Vector2(59,59)
+	(portrait_button as SkillInputButton).circle_radius=46.5
+	background=_panel(portrait_button,Rect2(0,0,118,118),Color("334550"),Color("201916"),59,5)
+	var mask=_panel(portrait_button,Rect2(4.5,4.5,109,109),Color.WHITE,Color.TRANSPARENT,54.5,0)
+	mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
+	warm_glow=Art.picture(mask,_glow([Color("526874"),Color("334550"),Color("24333c")]),Rect2(0,0,109,109))
+	portrait=Art.picture(mask,PORTRAITS.hangyeol,Rect2(-7.5,11.5,124,104));portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	frame=_panel(portrait_button,Rect2(0,0,118,118),Color.TRANSPARENT,Color("201916"),59,5)
+	name_strip=_panel(self,Rect2(53.6,-10.5,52,21),Color("251b13"),Color("b88f57"),8,1)
+	names=_label(name_strip,"한결",Rect2(0,0,52,21),13)
+	badge=_panel(self,Rect2(-29.51,47.88,47,47),Color("0d2a22"),Color("c6a45c"),23.5,2)
+	badge.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
+	badge_glow=Art.picture(badge,_glow([Color("32694f"),Color("1d4838"),Color("0d2a22")]),Rect2(2,2,43,43))
+	badge_art=Art.picture(badge,ORDINARY.hangyeol,Rect2(4,4,39,39));badge_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	chain_button=_button(self,Rect2(-43.4,-40.56,91.2,91.2),"chain")
+	(chain_button as SkillInputButton).circle_center=Vector2.ONE*45.6
+	(chain_button as SkillInputButton).circle_radius=45.6
+	chain_frame=_panel(chain_button,Rect2(14.25,14.25,62.7,62.7),Color("122038"),Color("76b4ce"),31.35,2)
+	chain_frame.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
+	chain_glow=Art.picture(chain_frame,_glow([Color("285473"),Color("1b394f"),Color("122038")]),Rect2(2,2,58.7,58.7))
+	chain_foreground=Control.new();chain_foreground.mouse_filter=MOUSE_FILTER_IGNORE;chain_foreground.position=Vector2(4,4);chain_frame.add_child(chain_foreground)
+	chain_art=Art.picture(chain_foreground,LINKED.hangyeol,Rect2(0,0,54.7,54.7));chain_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	for i in 3:
-		var orb=Art.picture(self,ORB_EMPTY,Rect2(Vector2((14+25*i)*FACTOR,104*FACTOR),Vector2(22,22)));orb.scale=Vector2.ONE*FACTOR;orbs.append(orb)
+		var orb=Art.picture(self,ORB_EMPTY,Rect2(11.97,96.49,23,23));orb.visible=i==0;orbs.append(orb)
 	hp=TextureProgressBar.new();hp.hide();add_child(hp);sp_label=Label.new();sp_label.hide();add_child(sp_label)
+	var rim:=Control.new();rim.mouse_filter=MOUSE_FILTER_IGNORE;add_child(rim)
+	rim.draw.connect(func():
+		if normal_ready:rim.draw_arc(Vector2(79.6,59),59,0,TAU,96,Color("ffe2a0",.9),3.,true);rim.draw_arc(Vector2(-6.01,71.38),23.5,0,TAU,64,Color("ffd66d",.9),3.,true)
+		if chain_ready:rim.draw_arc(Vector2(2.2,5.04),31.35,0,TAU,80,Color("8ee6ff",.95),3.,true)
+	)
+	rim.name="CircularReadyRims"
+	move_child(rim,name_strip.get_index())
 	reset("hangyeol")
 
-# This project deliberately turns off mouse emulation from a native touch.
-# Keep each finger owned by the actual button and accept only an in-bounds release.
 class SkillInputButton extends Button:
 	var finger:=-1
 	var hit_extension:=Rect2()
+	var circle_center:=Vector2.ZERO
+	var circle_radius:=0.0
 	func _has_point(at:Vector2)->bool:
-		return Rect2(Vector2.ZERO,size).has_point(at) or hit_extension.has_point(at)
+		return at.distance_squared_to(circle_center)<=circle_radius*circle_radius if circle_radius>0.0 else Rect2(Vector2.ZERO,size).has_point(at) or hit_extension.has_point(at)
 	func _gui_input(event:InputEvent)->void:
 		if event is InputEventScreenTouch:
-			if event.pressed and finger<0 and not disabled:
+			if event.pressed and finger<0 and not disabled and _has_point(event.position):
 				finger=event.index
 				set_pressed_no_signal(true)
 			elif not event.pressed and event.index==finger:
@@ -148,10 +133,6 @@ class SkillInputButton extends Button:
 
 func _button(parent:Node,rect:Rect2,action:String)->Button:
 	var b:=SkillInputButton.new()
-	if action=="skill":
-		# Lower-left tap region includes every visible pixel of the 2SP badge
-		# even where it extends outside the portrait.
-		b.hit_extension=Rect2(-12,34,48,43)
 	b.position=rect.position;b.size=rect.size;b.focus_mode=Control.FOCUS_NONE;b.mouse_filter=MOUSE_FILTER_STOP;b.action_mode=BaseButton.ACTION_MODE_BUTTON_RELEASE
 	for state in ["normal","hover","pressed","disabled","focus"]:b.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	b.pressed.connect(func():requested.emit(action));parent.add_child(b);return b
@@ -258,9 +239,10 @@ func reset(id:String)->void:
 	_load_portrait_hurt_art(id)
 	portrait.texture = HUNT_HAN_IDLE if hunt_han_portraits and id == "hangyeol" else PORTRAITS[id]
 	badge_art.texture=ORDINARY[id];chain_art.texture=LINKED[id];names.text={"hangyeol":"한결","uram":"우람","saebom":"새봄","gahui":"가희","bau":"바우"}[id]
-	# Figma's88% figure width enlarged20%, with its real aspect and lower edge pinned.
-	portrait.size=Vector2(69.696,69.696*portrait.texture.get_height()/portrait.texture.get_width())
-	portrait.position=Vector2((62.04-portrait.size.x)*.5,62.04-portrait.size.y)
+	portrait_button.accessibility_name=names.text+" 일반 스킬"
+	chain_button.accessibility_name=names.text+" 궁극기"
+	portrait.size=Vector2(108,96) if id=="uram" else Vector2(124,104)
+	portrait.position=Vector2(.5,12.5) if id=="uram" else Vector2(-7.5,11.5)
 	var colors:Array=[Color("54c0bb"),Color("1a575b"),Color("112b32")] if id=="uram" else [Color("ffad92"),Color("8c3a53"),Color("301a2b")] if id=="saebom" else [Color("8ee6ff"),Color("2e75a2"),Color("122038")]
 	chain_glow.texture=_glow(colors)
 	var ordinary_colors:Array=[Color("469d9b"),Color("1a575b"),Color("112b32")] if id=="uram" else [Color("7ed9e3"),Color("236b7b"),Color("102e37")] if id=="saebom" else [Color("8ef1be"),Color("2b7955"),Color("0d2a22")]
@@ -271,31 +253,22 @@ var chain_border_speed:=1.0
 var chain_border_age:=0.0
 
 func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,delta:float,chain_input_available:Variant=null)->void:
-	var ordinary:=living and sp+.000001>=normal_threshold;var linked:=chain_allowed and living and sp+.000001>=chain_threshold
-	if ordinary and not normal_ready:normal_age=0;normal_entries+=1
-	if linked and not chain_ready:chain_age=0;chain_border_age=0.;chain_entries+=1
-	chain_border_age=chain_border_age+delta*chain_border_speed if linked else 0.
-	normal_ready=ordinary;chain_ready=linked;normal_age=normal_age+delta if ordinary else 0;chain_age=chain_age+delta if linked else 0;phase=fposmod(chain_age,3.0) if linked else 0
-	badge.visible=ordinary;chain_button.visible=linked;portrait_button.disabled=not ordinary or not input_available;chain_button.disabled=not linked or not (input_available if chain_input_available==null else bool(chain_input_available))
-	warm_glow.visible=ordinary;warm_glow.modulate.a=smoothstep(0,.35,normal_age);frame.get_theme_stylebox("panel").border_color=Color("ffe2a0") if ordinary else Color("a38760")
-	chain_glow.modulate=Color(1,1,1,lerpf(.5,1,smoothstep(0,.3,chain_age)))
-	var t:=clampf(phase/.32,0.0,1.0)
-	var angle:=sin(t*TAU*2.0)*(1.0-t) if linked and chain_age>=3 and phase<.32 else 0.0
-	chain_foreground.rotation=deg_to_rad(7.2)*angle
-	portrait.modulate=Color.WHITE if portrait_feedback_enabled or health>0 else Color(.35,.35,.35,.85);hp.max_value=max_health;hp.value=health
+	var ordinary:=living and sp+.000001>=normal_threshold
+	var linked:=chain_allowed and living and sp+.000001>=chain_threshold
+	if ordinary and not normal_ready:normal_entries+=1
+	if linked and not chain_ready:chain_entries+=1
+	normal_ready=ordinary;chain_ready=linked
+	portrait_button.disabled=not ordinary or not input_available
+	chain_button.disabled=not linked or not (input_available if chain_input_available==null else bool(chain_input_available))
+	badge.show();chain_button.visible=chain_allowed
+	badge_art.modulate.a=1.0 if ordinary else .3
+	chain_art.modulate.a=1.0 if linked else .3
+	portrait.modulate=Color.WHITE if living else Color(.5,.5,.5,1)
+	hp.max_value=max_health;hp.value=health
 	_sync_portrait_damage_feedback(health,living,delta)
-	for i in 3:
-		var filled:=living and i<floori(sp+.000001)
-		if not duel_ready_feedback or orb_lights.size()!=3:
-			orbs[i].texture=ORB_FULL if filled else ORB_EMPTY
-			continue
-		orbs[i].texture=ORB_EMPTY
-		orb_light_progress[i]=0.0 if portrait_feedback_enabled and not living else move_toward(orb_light_progress[i],1.0 if filled else 0.0,delta/(.22 if filled else .14))
-		var light:=orb_lights[i]
-		light.visible=orb_light_progress[i]>.001
-		light.material.set_shader_parameter("fill_amount",orb_light_progress[i])
-	_draw_duel_ready_state()
-	if is_instance_valid(charge_transfer):charge_transfer.queue_redraw()
+	orbs[0].texture=ORB_FULL if living and sp>=1.0 else ORB_EMPTY
+	for i in range(1,3):orbs[i].hide()
+	get_node("CircularReadyRims").queue_redraw()
 
 func set_saebom_distance_icon(close_mode:bool,skill:Texture2D)->void:
 	if character!="saebom":return
@@ -304,32 +277,7 @@ func set_saebom_distance_icon(close_mode:bool,skill:Texture2D)->void:
 		badge_art.texture=skill if close_mode else ORDINARY.saebom
 
 func enable_duel_ready_feedback()->void:
-	if not is_instance_valid(charge_transfer):
-		charge_transfer=Control.new();charge_transfer.mouse_filter=MOUSE_FILTER_IGNORE;charge_transfer.name="OrbToSkillElectricity";charge_transfer.z_index=20;add_child(charge_transfer)
-		charge_transfer.draw.connect(_draw_charge_transfer)
-	duel_ready_feedback=true
-	names.add_theme_font_size_override("font_size",9)
-	var strip_height:=maxf(14,ceilf(names.get_minimum_size().y)+2)
-	name_strip.position=Vector2(3.3,3.3)
-	name_strip.size=Vector2(59.4,strip_height)
-	names.position=name_strip.position
-	names.size=name_strip.size
-	var gold:=[Color("fff4bf"),Color("ffca65",.73),Color("efa328",0)]
-	var blue:=[Color("f2fbff"),Color("70dbff",.75),Color("60a9ff",0)]
-	var portrait_mask:=portrait.get_parent() as Control
-	normal_flash=_ready_light(portrait_mask,Rect2(Vector2.ZERO,portrait_mask.size),gold)
-	portrait_mask.move_child(normal_flash,portrait.get_index())
-	badge_flash=_ready_light(badge,Rect2(0,0,26.4,26.4),gold)
-	badge.move_child(badge_flash,badge_art.get_index())
-	linked_flash=_ready_light(chain_button,Rect2(1,1,50.8,50.8),blue)
-	chain_button.move_child(linked_flash,chain_foreground.get_index())
-	normal_border_arc=_make_ready_arc(portrait_button,Rect2(2,2,62,62),5.8)
-	badge_border_arc=_make_ready_arc(badge,Rect2(2,2,40,40),6.2,.70)
-	badge_border_arc.name="HangyeolBadgeBorderArc"
-	badge_border_arc.scale=Vector2.ONE*.60
-	linked_outer_glow=_make_linked_outer_glow()
-	_setup_ready_convergence()
-	_setup_orb_lights()
+	duel_ready_feedback=true # Readiness is shown only on stationary circular rims.
 
 func _make_ready_arc(parent:Control, contour:Rect2, radius:float, speed:float=1.0)->Control:
 	var layer:=Control.new()

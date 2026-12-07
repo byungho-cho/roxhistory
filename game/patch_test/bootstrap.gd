@@ -159,9 +159,9 @@ func consume_launch_update_resume() -> bool:
 	if receipt.get_value("update", "expires", 0) < Time.get_unix_time_from_system(): return false
 	if receipt.get_value("update", "version", "") != ProjectSettings.get_setting("application/config/version"): return false
 	if receipt.get_value("update", "commit", "") != ProjectSettings.get_setting("roxhistory/update/source_commit", ""): return false
-	if bool(receipt.get_value("update", "replay_opening", false)): return false
-	resume_opening_position = maxf(0.0, float(receipt.get_value("update", "opening_position", 0.0)))
-	return bool(receipt.get_value("update", "opening_finished", false))
+	# Old updaters wrote a resume position. Every completed patch now starts
+	# the same logo -> intro path, including that first upgrade into this build.
+	return false
 
 
 func show_installed_version_notes() -> void:

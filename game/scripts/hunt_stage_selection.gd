@@ -70,6 +70,7 @@ const STONE_RECTS := [
 	Rect2(1008.5,619,107,74), Rect2(1148,626,104,72), Rect2(1283.5,615,109,75),
 	Rect2(1403,558,145.95,126),
 ]
+const D0097 := "res://assets/ui/d0097/"
 const NUMBER_SIZE := 42
 const NUMBER_BOX := Vector2(110, 88)
 const DIGIT_CAP_HEIGHT := .733
@@ -129,12 +130,12 @@ class StageAppearance:
 	func paint(weight: float) -> void:
 		selection = weight
 		if halo != null: halo.modulate.a = weight
-		rock.modulate = dim.lerp(Color.WHITE, weight)
-		if rock.material != null:
+		rock.modulate = dim
+		if rock.material != null and not rock.has_meta("next_sheen"):
 			rock.material.set_shader_parameter("selection", weight)
-		number.scale = Vector2.ONE * lerpf(32.0 / 42.0, 1.0, weight)
-		number.add_theme_color_override("font_color", number_color.lerp(Color.WHITE, weight))
-		number.add_theme_color_override("font_shadow_color", shadow_color.lerp(Color(.16, .10, .06, .72), weight))
+		number.scale = Vector2.ONE
+		number.add_theme_color_override("font_color", number_color)
+		number.add_theme_color_override("font_shadow_color", shadow_color)
 
 	func paint_pulse(value: float) -> void:
 		pulse = value
@@ -211,6 +212,9 @@ const INFORMATION_ENTRY_SECONDS := .24
 var information_wait := -1.0
 var information_revealed := false
 var information_entry: Tween
+var sparrow:TextureRect
+var sparrow_flight:Tween
+var next_shine_age:=0.0
 
 func _ready() -> void:
 	orbit_shader.code = ORBIT_GLOW
@@ -297,6 +301,12 @@ func reduce_motion() -> bool:
 	return settings_class!=null and activity!=null and float(settings_class.getFloat(activity.getContentResolver(),"animator_duration_scale",1.0))<=0.0
 
 func _process(delta: float) -> void:
+	if app.application_active:
+		next_shine_age+=delta
+		for appearance in stage_appearances.values():
+			if appearance.rock.has_meta("next_sheen"):
+				var scan:=fmod(next_shine_age,7.0)
+				appearance.rock.material.set_shader_parameter("scan",lerpf(-.3,1.3,scan/.45) if scan<.45 else -1.)
 	advance_information(delta)
 	if is_instance_valid(camp_idle):camp_idle.paused=not app.application_active
 	reveal_audio.stream_paused = not app.application_active
@@ -570,19 +580,23 @@ func draw_page() -> void:
 		add_stage(slot)
 	prepare_button = action(footer,Rect2(830.5,PREPARE_ORIGINAL_Y,286,94),app.prepare_selected_hunt)
 	prepare_button.name="PrepareHunt"
-	prepare_button.accessibility_name="사냥 준비"
+	prepare_button.accessibility_name="전투 준비"
 	art(prepare_button,"prepare-shadow.png",Rect2(6,75,263,17))
-	art(prepare_button,"prepare-stone.png",Rect2(0,0,286,90)).name = "FooterPlate"
-	title(prepare_button,"사냥 준비",Rect2(91,19,164,50),30,Color("572d14"),SERIF).name = "FooterText"
+	app.picture(prepare_button,preload(D0097+"buttons/prep_ready.png"),Rect2(0,0,286,90)).name = "FooterPlate"
+	title(prepare_button,"",Rect2(91,19,164,50),30,Color("572d14"),SERIF).name = "FooterText"
 	auto_hunt_button = action(footer, Rect2(555.5, PREPARE_ORIGINAL_Y, 247, 94), app.open_hunt_power_settings)
 	auto_hunt_button.name = "ConfigureAutoHunt"
-	auto_hunt_button.accessibility_name = "자동사냥"
+	auto_hunt_button.accessibility_name = "자동 전투"
 	app.picture(auto_hunt_button, preload("res://assets/ui/hunt-prep-02e/quick-shadow.svg"), Rect2(3, 75, 241, 17))
-	var auto_plate: TextureRect = app.picture(auto_hunt_button, preload("res://assets/ui/hunt-prep-02e/quick-stone.png"), Rect2(0, 0, 247, 90))
+	var auto_plate: TextureRect = app.picture(auto_hunt_button, preload(D0097+"buttons/auto_ready.png"), Rect2(0, 0, 247, 90))
 	auto_plate.name = "FooterPlate"
 	auto_plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	title(auto_hunt_button, "자동사냥", Rect2(64, 19, 145, 50), 30, Color("fff1d1"), AUTO_HUNT_FONT).name = "FooterText"
+	title(auto_hunt_button, "", Rect2(64, 19, 145, 50), 30, Color("fff1d1"), AUTO_HUNT_FONT).name = "FooterText"
+	for disabled_button in [prepare_button,auto_hunt_button]:
+		for connection in disabled_button.unavailable.get_connections():disabled_button.unavailable.disconnect(connection.callable)
+		disabled_button.unavailable.connect(func(_reason):_locked_stage_feedback(disabled_button))
 	update_prepare_button()
+	_place_sparrow(false)
 	update_groups()
 
 func update_prepare_button() -> void:
@@ -591,14 +605,15 @@ func update_prepare_button() -> void:
 	var story_number := int(app.chapter_one_story_number(stage))
 	var selected_chapter := 0 if story_number > 0 else stage / STAGES_PER_CHAPTER
 	if selected_chapter == chapter:
-		chapter_title.text = stage_title(stage, story_number)
+		chapter_title.text = "제1장 초원" if chapter==0 else "제2장 숲"
 	else:
 		chapter_title.text = "제%d장 %s" % [chapter + 1, CHAPTERS[chapter]]
 	prepare_button.disabled = selected_chapter != chapter or not app.hunt_stage_is_unlocked(stage)
 
 	auto_hunt_button.disabled = prepare_button.disabled or not bool(app.chapter_one_story_completions().get(app._hunt_auto_stage_key(stage), false))
 	for button in [prepare_button, auto_hunt_button]:
-		button.get_node("FooterPlate").self_modulate = Color(.5, .5, .5) if button.disabled else Color.WHITE
+		button.get_node("FooterPlate").texture = load(D0097+"buttons/"+("auto_" if button==auto_hunt_button else "prep_")+("disabled.png" if button.disabled else "ready.png"))
+		button.get_node("FooterPlate").self_modulate = Color.WHITE
 		button.get_node("FooterText").add_theme_color_override("font_color", Color("9a9b99") if button.disabled else (Color("fff1d1") if button == auto_hunt_button else Color("572d14")))
 
 static func stage_title(stage: int, story_number: int) -> String:
@@ -608,7 +623,11 @@ static func stage_title(stage: int, story_number: int) -> String:
 	return "%d-%d. %s" % [chapter_index + 1, number, CHAPTERS[chapter_index]]
 
 func chapter_arrow(direction: int, rect: Rect2, asset: String) -> void:
-	var button := action(top_group,rect.grow(10),change_chapter.bind(direction))
+	var button := action(top_group,rect.grow(10),Callable())
+	button.pressed.connect(func():
+		if chapter+direction==1 and not app.hunt_stage_is_unlocked(STAGES_PER_CHAPTER):_locked_stage_feedback(button)
+		else:change_chapter(direction)
+	)
 	button.disabled=chapter+direction<0 or chapter+direction>=CHAPTERS.size()
 	button.accessibility_name="이전 장" if direction<0 else "다음 장"
 	art(button,asset,Rect2(Vector2(10,10),rect.size))
@@ -644,9 +663,6 @@ func add_stage(slot: int) -> void:
 			tile.unavailable.disconnect(connection.callable)
 		tile.unavailable.connect(func(_reason): _locked_stage_feedback(tile))
 	tile.accessibility_name="%d단계%s"%[slot+1," 잠김" if not unlocked else ""]
-	if boss or midboss:
-		var halo := Rect2(1376,538,199.95,163) if boss else Rect2(690.7,576.8,190.7,128.2)
-		art(tile,"stage-10-halo.png" if boss else "stage-05-halo.png",Rect2(halo.position-tile.position,halo.size))
 	var appearance := StageAppearance.new()
 	appearance.tile = tile
 	if unlocked:
@@ -654,19 +670,23 @@ func add_stage(slot: int) -> void:
 		var halo_rect := Rect2(stone.position - tile.position - spread, stone.size + 2.0 * spread)
 		appearance.halo = app.picture(tile, selection_halo, halo_rect)
 		appearance.halo.name = "StageSelectedHalo"
-	var selected_skin: String = "stage-03-selected.png" if slot == 2 else STONE_ART[slot]
-	var idle_skin: String = STONE_ART[slot]
-	if slot == 0 and done: idle_skin = "stage-01-cleared.png"
-	if slot == 1 and not done and not current: idle_skin = "stage-09-base.png"
-	appearance.rock = art(tile,idle_skin,Rect2(stone.position-tile.position,stone.size))
-	appearance.rock.name = "StageStone"
-	if done and slot >= 2: appearance.dim = Color(.70, .68, .65)
-	if unlocked and idle_skin != selected_skin:
-		var blend := ShaderMaterial.new()
-		blend.shader = stone_blend_shader
-		blend.set_shader_parameter("selected_texture", load(FINAL_ART + selected_skin))
-		appearance.rock.material = blend
-	if unlocked:
+	if boss or midboss:
+		if appearance.halo!=null:appearance.halo.modulate=Color(1,.12,.08,1)
+	var state:="cleared" if done else "next" if current else "locked"
+	var skin:="boss_final_10.png" if boss else "boss_mid_05.png" if midboss else "%s_%02d.png"%[state,slot+1]
+	var extent:=Vector2(164,134)*stone.size.x/118.*(.82 if midboss else 1.)
+	var texture:Texture2D=load(D0097+"stages/"+skin)
+	var ink:=Rect2(texture.get_image().get_used_rect())
+	var factor:=extent/texture.get_size()
+	var at:=Vector2(stone.get_center().x-ink.get_center().x*factor.x,stone.end.y-ink.end.y*factor.y)
+	appearance.rock=app.picture(tile,load(D0097+"stages/"+skin),Rect2(at-tile.position,extent))
+	appearance.rock.name="StageStone"
+	appearance.rock.set_meta("state",state)
+	if current and not boss and not midboss:
+		var shader:=Shader.new()
+		shader.code="shader_type canvas_item; uniform float scan=-1.; void fragment(){vec4 c=texture(TEXTURE,UV);float light=exp(-pow((UV.x+UV.y*.25-scan)*28.,2.))*.20;COLOR=vec4(c.rgb+vec3(light),c.a);}"
+		var sheen:=ShaderMaterial.new();sheen.shader=shader;appearance.rock.material=sheen;appearance.rock.set_meta("next_sheen",true)
+	if unlocked and not boss and not midboss:
 		var orbit_size := Vector2(146,122)*stone.size.x/110.0
 		var orbit_position := Vector2(stone.get_center().x-orbit_size.x*.5,stone.end.y-orbit_size.y*.90)
 		appearance.orbit = art(tile,"selected-orbit.png" if static_motion else "selected-orbit.svg",Rect2(orbit_position-tile.position,orbit_size))
@@ -676,10 +696,6 @@ func add_stage(slot: int) -> void:
 			material.shader = orbit_shader
 			material.set_shader_parameter("pulse", 0.0)
 			appearance.orbit.material = material
-	if current:
-		var marker_at := Vector2(stone.get_center().x-16,stone.end.y+1)
-		appearance.marker = art(tile,"next-challenge-marker.png" if static_motion else "next-challenge-marker.svg",Rect2(marker_at-tile.position,Vector2(32,30)))
-		appearance.marker.name = "StageNextChallenge"
 	# Scale around the center of the digits' ink. The full line box includes
 	# extra space below the baseline and must not move when the font grows.
 	var ink_offset := (bold_font.get_ascent(NUMBER_SIZE) - bold_font.get_descent(NUMBER_SIZE) - NUMBER_SIZE * DIGIT_CAP_HEIGHT) * .5
@@ -687,20 +703,17 @@ func add_stage(slot: int) -> void:
 	var number_at := stone.get_center() - tile.position
 	appearance.number_color = Color("a19f9a") if done else Color("131211")
 	appearance.shadow_color = Color(.16,.10,.06,.72) if done else Color(.58,.53,.47,.55)
-	appearance.number = title(tile, str(slot+1), Rect2(number_at - number_pivot, NUMBER_BOX), NUMBER_SIZE)
+	appearance.number = title(tile, "", Rect2(number_at - number_pivot, NUMBER_BOX), NUMBER_SIZE)
 	appearance.number.name = "StageNumber"
 	appearance.number.pivot_offset = number_pivot
 	appearance.number.add_theme_constant_override("shadow_offset_y",1)
 	appearance.show_selection(selected, false)
 	if unlocked: stage_appearances[stage_id] = appearance
-	if boss or midboss:
-		var caption_y := 654.0 if boss else 658.0
-		title(tile,"최종 보스" if boss else "중간 보스",Rect2(stone.get_center().x-58.5-tile.position.x,caption_y-tile.position.y,117,25),15,Color("faf0d7"))
 	if not unlocked:
 		var lock_size := 40.3 if boss else 39.0 if midboss else 35.1
-		var lock_art := "stage-10-gold-lock.png" if boss else "stage-05-gold-lock.png" if midboss else "stage-04-gold-lock.png"
+		var lock_art := ""
 		var lock_origin := Vector2(stone.get_center().x-lock_size*.5,stone.position.y-17.5)-tile.position
-		art(tile,lock_art,Rect2(lock_origin,Vector2.ONE*lock_size)).name="StageLockedIcon"
+		app.picture(tile,preload(D0097+"selector/lock_silver.png"),Rect2(lock_origin,Vector2.ONE*lock_size)).name="StageLockedIcon"
 
 
 func choose(stage_id: int) -> void:
@@ -713,7 +726,26 @@ func choose(stage_id: int) -> void:
 	upcoming.show_selection(true, not static_motion)
 	information_stage = stage_id
 	update_prepare_button()
+	_place_sparrow(changed and not static_motion)
 	if changed: app.warm_hunt_resources(stage_id)
+
+func _place_sparrow(animate:bool)->void:
+	var selected:StageAppearance=stage_appearances.get(int(app.hunt_stage))
+	if selected==null:return
+	var rock_ink:=Rect2(selected.rock.texture.get_image().get_used_rect())
+	var rock_factor:=selected.rock.size/selected.rock.texture.get_size()
+	var bird:Texture2D=preload(D0097+"selector/sparrow_source_rgba.png")
+	var bird_ink:=Rect2(bird.get_image().get_used_rect())
+	var bird_factor:=Vector2(60,44)/bird.get_size()
+	var goal:=selected.tile.position+selected.rock.position+Vector2(rock_ink.get_center().x*rock_factor.x,rock_ink.position.y*rock_factor.y)-Vector2(bird_ink.get_center().x*bird_factor.x,bird_ink.end.y*bird_factor.y)+Vector2(0,6)
+	if not is_instance_valid(sparrow) or sparrow.get_parent()!=footer:
+		sparrow=app.picture(footer,preload(D0097+"selector/sparrow_source_rgba.png"),Rect2(goal,Vector2(60,44)))
+		sparrow.name="SelectedStageSparrow"
+	if sparrow_flight!=null:sparrow_flight.kill()
+	if not animate:sparrow.position=goal;return
+	sparrow_flight=sparrow.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	sparrow_flight.tween_property(sparrow,"position",(sparrow.position+goal)*.5-Vector2(0,24),.12)
+	sparrow_flight.tween_property(sparrow,"position",goal,.16)
 
 func _locked_stage_feedback(tile: Control) -> void:
 	var now := Time.get_ticks_msec()

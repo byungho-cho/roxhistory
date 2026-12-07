@@ -231,6 +231,29 @@ func add_first_view_overlay(parent: Control) -> void:
 	skip.add_theme_color_override("font_outline_color", Color("21170c"))
 
 
+static func texture_ink_bounds(icon:TextureRect)->Rect2:
+	var image:=icon.texture.get_image()
+	if image.is_compressed():image.decompress()
+	var ink:=Rect2(image.get_used_rect())
+	var factor:=icon.size/Vector2(image.get_size())
+	return Rect2(icon.position+ink.position*factor,ink.size*factor)
+
+static func button_text_ink_bounds(button:Button,font:Font,px:int)->Rect2:
+	var width:=font.get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	var start:=Vector2(button.size.x-width,(button.size.y-font.get_height(px))*.5+font.get_ascent(px))
+	var box:=Rect2()
+	var has_ink:=false
+	var cursor:=0.0
+	for character in button.text:
+		var rid:RID=font.get_rids()[0]
+		var ts:=TextServerManager.get_primary_interface()
+		var index:int=ts.font_get_glyph_index(rid,px,character.unicode_at(0),0)
+		ts.font_render_glyph(rid,Vector2i(px,0),index)
+		var glyph:=Rect2(start+Vector2(cursor,0)+ts.font_get_glyph_offset(rid,Vector2i(px,0),index),ts.font_get_glyph_size(rid,Vector2i(px,0),index))
+		if glyph.has_area():box=glyph if not has_ink else box.merge(glyph);has_ink=true
+		cursor+=font.get_char_size(character.unicode_at(0),px).x
+	return box if has_ink else Rect2(start-Vector2(0,font.get_ascent(px)),Vector2(width,font.get_height(px)))
+
 func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) -> void:
 	if view_size.x <= 0.0 or view_size.y <= 0.0:
 		return
@@ -238,11 +261,15 @@ func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) ->
 	video.position = (view_size - video.size) * .5
 	var picture := Rect2(video.position, video.size).intersection(Rect2(Vector2.ZERO, view_size))
 	var screen_safe := ViewportLayout.startup_controls_rect(view_size)
-	var controls := screen_safe.grow(-FIRST_CONTROL_MARGIN)
+	var design_scale:=minf(view_size.x/1280.0,view_size.y/720.0)
+	var controls := screen_safe.grow(-FIRST_CONTROL_MARGIN*design_scale)
 	var speaker_icon := speaker.get_meta("speaker_icon") as TextureRect
-	speaker.position = controls.position - speaker_icon.position
-	skip.position = Vector2(controls.end.x - skip.size.x, controls.position.y)
-	fast.position = controls.end - fast.size
+	speaker.position = controls.position - texture_ink_bounds(speaker_icon).position
+	var font:=skip.get_theme_font("font")
+	var font_size:=skip.get_theme_font_size("font_size")
+	var ink:=button_text_ink_bounds(skip,font,font_size)
+	skip.position = Vector2(controls.end.x-ink.end.x,controls.position.y-ink.position.y)
+	fast.position = controls.end - texture_ink_bounds(fast.arrows.get_child(0)).end
 	hint.position = Vector2(controls.end.x - hint.size.x, fast.position.y - hint.size.y * .35)
 	var caption_bounds := picture.intersection(screen_safe)
 	if not caption_bounds.has_area():
@@ -360,7 +387,7 @@ func _animate_controls(delta: float) -> void:
 			_set_speed(2.0)
 	visual_age += delta
 	var sway := CharacterGuide.advance_hint_offset(visual_age) if motion_enabled else 0.0
-	fast.arrows.position.x = sway - 3.0 if motion_enabled and is_instance_valid(first_control_shade) else sway
+	fast.arrows.position.x = -absf(sway) if motion_enabled and is_instance_valid(first_control_shade) else sway
 	fast.arrows.modulate.a = 1.0 if video.speed_scale == 2.0 else .76
 
 

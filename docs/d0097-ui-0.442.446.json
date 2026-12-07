@@ -1,0 +1,204 @@
+{
+  "scope": "D0097 + five-second update restart; Android and Windows authorized for publication after internal checks",
+  "version": "0.442.446",
+  "source_instruction": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\03_패치지시문.md",
+  "instruction_sha256": "5db0c6b222da3a6c7419ee2efcc29b7655d1fb6cbf6385e67183ac2476ac3558",
+  "figma_session": "7e79d2a2-a478-4300-b537-253fe865c9ae",
+  "figma_nodes": [
+    "5329:842",
+    "5329:943",
+    "5375:883",
+    "5329:1167"
+  ],
+  "assets": [
+    {
+      "file": "game/assets/ui/d0097/buttons/auto_disabled.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\buttons\\auto_disabled.png",
+      "sha256": "f2bfbc7296729c22994978e51e5f04ac9a6e7cc5c2a247ca662a9d9077c02f75"
+    },
+    {
+      "file": "game/assets/ui/d0097/buttons/auto_ready.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\buttons\\auto_ready.png",
+      "sha256": "5f63bddb4baab88b88fe4372076484fb144a1f656e9d37c69113d1d561d78de7"
+    },
+    {
+      "file": "game/assets/ui/d0097/buttons/prep_disabled.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\buttons\\prep_disabled.png",
+      "sha256": "6d10b84ea9f95f30c521cb476bdae48903fb9409e8bb6f0a4c3ac161554b2ee3"
+    },
+    {
+      "file": "game/assets/ui/d0097/buttons/prep_ready.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\buttons\\prep_ready.png",
+      "sha256": "dbbf5fd8bda92c285e0f7c773bb99f0bfd33279eb23c959751b97fb0628b9899"
+    },
+    {
+      "file": "game/assets/ui/d0097/selector/lock_silver.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\selector\\lock_silver.png",
+      "sha256": "a817d007916f50869985ce8ea58a185973ca00d1a8eac0c51a544099552009bd"
+    },
+    {
+      "file": "game/assets/ui/d0097/selector/sparrow_source_rgba.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\selector\\sparrow_source_rgba.png",
+      "sha256": "e430a06f1b6fac6eba9332c99600c32886d34b5125a1113df4707bad233a7632"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/boss_final_10.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\boss_final_10.png",
+      "sha256": "cc14359bae0b7e100cbe65ac126f1c7305a87c48d4eb2cc40984956274cccc0d"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/boss_mid_05.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\boss_mid_05.png",
+      "sha256": "0e20e33503557ef6ce6126066db92402326d0d0dcce694ee2a38880d3fbd198e"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/cleared_01.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\cleared_01.png",
+      "sha256": "0687d2f1019b3b035d292f6deeb40c6292230a785366eda97720e64b602b5fc4"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/cleared_02.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\cleared_02.png",
+      "sha256": "a19cd778fdfffbf1d620538e7c3a7a78088f2b0d0acc15b7fe9c82a353ac99ad"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/cleared_03.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\cleared_03.png",
+      "sha256": "599f61a39ab4b6b9becc77f64bc34daa2ba59d26f51ab141aeb24cf29189dd99"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/cleared_04.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\cleared_04.png",
+      "sha256": "fadfc234638780375c5155a16e265001a656886e480ce0cc55fec6df81e8a0eb"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/cleared_06.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\cleared_06.png",
+      "sha256": "f91374c1f88a9d9d30e955534a8461549dbd6db29b6589cede118c9a7bcc6e5a"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/cleared_07.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\cleared_07.png",
+      "sha256": "fc2e240e21abcde5a843dde28764076f2e5a7be5c2ed7c89cb8e53d5b64e9f5d"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/cleared_08.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\cleared_08.png",
+      "sha256": "fa47385554f1eb6924d2fd38d0e19136c7835c20e9a717b81f1ecad3efb37d0c"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/cleared_09.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\cleared_09.png",
+      "sha256": "7e4426f80a27a398a5539cdb5ae205207b6ac88c673adc1670d605038bad1a47"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/locked_01.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\locked_01.png",
+      "sha256": "c4157768f345d631c9335d7910fb0c40b696792486ea7aea27e9edfb1c17f22b"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/locked_02.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\locked_02.png",
+      "sha256": "ae042b123a1bf1661a7ebfc1f903b231faf053bae54a1613d86c501f357f756f"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/locked_03.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\locked_03.png",
+      "sha256": "d672d5a16313d19ae775ce5448ed0330b5f087eb86b32f1a00c25405fb5f67e4"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/locked_04.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\locked_04.png",
+      "sha256": "617695328e068c13a9dc744355c78e6e30ec65bdb7a6f997e6b770a58a3fc1c6"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/locked_06.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\locked_06.png",
+      "sha256": "5cd94ace266bb637139b5ee7f6c2a39f1902fedd300c58c41f326d0ec6eb3e2a"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/locked_07.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\locked_07.png",
+      "sha256": "0879def5bc39b7ccf1de129e237d3127005653187096b5a9435afc452eec59bc"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/locked_08.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\locked_08.png",
+      "sha256": "6e445cd81ab2565f009cb2e039601bc485aed1a5a075d30f75090a317c629330"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/locked_09.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\locked_09.png",
+      "sha256": "9794fa92fb32ba52caf5b9c67f75bed24837a38044bfdc8e99c7ff2218937547"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/next_01.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\next_01.png",
+      "sha256": "06d802ce3cabc978c5e06abe8068d4f00e8b8c32d41e6c3eeff2d5c68d0faa23"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/next_02.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\next_02.png",
+      "sha256": "97f33a149b8a41fe66550a415b3ce0cdb59b9de6c0274c868bfe09c27e55ee56"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/next_03.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\next_03.png",
+      "sha256": "6d2d80134ff2999c07f65420f5fa8c14bc920f1defeed6b0ce9e9123a32dd059"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/next_04.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\next_04.png",
+      "sha256": "7f38b307bc9960c6d88210cc35335c2a448a0222d17d1144762197ad07a32ee9"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/next_06.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\next_06.png",
+      "sha256": "c614ca5684e556d2a7263d81dbe25697667a46d97a47fbe8f6fbf582ff1c7aaa"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/next_07.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\next_07.png",
+      "sha256": "b517da32592bde1f1452810d5f8d7269c8f396eec72ae41627b0444b9f143875"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/next_08.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\next_08.png",
+      "sha256": "ea3a7879efd0fdc1599d7c0f176979e2be95590216252b6d6bb5a2674dd7b98a"
+    },
+    {
+      "file": "game/assets/ui/d0097/stages/next_09.png",
+      "source": "E:\\shared-handoff\\plan\\00097-202612080548-사냥터_원형HUD_검수패치\\01_assets\\stages\\next_09.png",
+      "sha256": "5f95713c68ec35ece47e769426c19e4f6ebed8352d0fb5fa397af2655250e051"
+    }
+  ],
+  "existing_battlefield_info_assets": "All 18 approved PNGs hash-identical; existing final directory reused without copying",
+  "preserved": [
+    "3-character deployment rules and first-hunt solo restrictions",
+    "SP charge/cost/remaining SP",
+    "combat data, damage, action tempo and parry",
+    "approved videos/subtitles/audio/replay controls",
+    "native baseline and signing identities"
+  ],
+  "changes": [
+    "baked state stones with separate silver lock and selection-only sparrow",
+    "quiet next-stone sheen; boss red halo only when selected",
+    "fixed information panel and actual catalog classifications",
+    "circular portrait tap 93 design px; ultimate tap 91.2 design px; display-only 2SP indicator",
+    "stationary circular readiness rims; 30 percent art opacity before readiness",
+    "first-view controls positioned by actual alpha/glyph bounds at 46px reference margin",
+    "five-second foreground restart countdown with manual immediate action and one-shot dispatch",
+    "all valid update receipts replay the logo and intro, including receipts written by older updaters"
+  ],
+  "internal_checks": {
+    "circular_touch": 272,
+    "stage_information_first_view": 33,
+    "restart_countdown": 16,
+    "battle_controls": 53
+  },
+  "captures": "E:/RoxHistory/Renders/D0097 (1920x820 cover-shaped and 1280x966 unfolded-shaped desktop renders, not physical Fold captures)",
+  "physical_device": "No device attached; user explicitly waived device testing and requested internal checks then publication",
+  "first_upgrade_limit": "Already running 445 updater cannot gain a countdown until 446 has been restarted once. New 446 runtime has the countdown for subsequent updates. Full installers include it immediately.",
+  "known_harness_warning": "Existing ObjectDB cleanup warning in headless UI tests; no final script/resource errors",
+  "sharing": "No handoff copies or messages requested/created"
+}

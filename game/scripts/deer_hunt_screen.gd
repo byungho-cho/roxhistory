@@ -1069,7 +1069,7 @@ func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
 	var colors := [Color("72c8ff"),Color("ff7568")]
 	var plate_names := ["HuntBattleAllyPowerPlate","HuntBattleEnemyPowerPlate"] if in_battle else ["HuntAllyPowerPlate","HuntEnemyPowerPlate"]
 	for index in stones.size():
-		var x := 604.0 if index==0 else 930.0
+		var x := (1673.0*.5-68.0-10.0-185.0 if index==0 else 1673.0*.5+68.0+10.0) if in_battle else (604.0 if index==0 else 930.0)
 		var plate := prep_image(parent,stones[index],Rect2(x,106,185,41))
 		plate.name = plate_names[index]
 		prep_label(plate,MATCH.format_power(ratings[index]),Rect2(0,4,185,38),30,colors[index],PREP_02E_NUMBERS)
@@ -1652,7 +1652,8 @@ func _fit_pause_chrome(safe_area: Rect2, chrome: Rect2, fit: float) -> void:
 		var center_chrome := _combat_center_header_rect()
 		battle_countdown.position = Vector2(center_chrome.get_center().x - battle_countdown.size.x * .5 * fit, center_chrome.position.y)
 		battle_countdown.scale = Vector2.ONE * fit
-		battle_vs_art.position.y = battle_countdown.size.y + 6.0 * PREP_02E_SCALE
+		battle_vs_art.position.y = battle_countdown.size.y - 2.0 * PREP_02E_SCALE
+		battle_countdown.z_index = 200
 	if is_instance_valid(pause_actions):
 		pause_actions.scale = Vector2.ONE * fit
 		pause_actions.position = safe_area.get_center()
