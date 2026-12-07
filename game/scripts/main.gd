@@ -128,6 +128,7 @@ var launch_resume_finished := false
 var launch_settings_open := false
 var title_initial_update_done := false
 var startup_logo: Control
+var startup_logo_played := false
 var mounted_notes_checked := false
 const PATCH_NOTES := preload("res://patch_test/patch_notes.gd")
 var title_update_in_flight := false
@@ -271,6 +272,12 @@ func install_patch_overlay() -> void:
 	var script := ResourceLoader.load("res://patch_test/bootstrap.gd","GDScript",ResourceLoader.CACHE_MODE_IGNORE)
 	if not script or not script.get_script_method_list().any(func(method): return method.name == required): return
 	var updated: Control = script.new(false)
+	# A newer full APK baseline must not reroute an older native updater/cache.
+	var native_properties: Array[String] = []
+	for property in old.get_property_list(): native_properties.append(str(property.name))
+	for key in ["windows_channel", "channel_base", "channel_commit", "channel_runtime", "channel_root", "cache", "index"]:
+		if key in native_properties: updated.set(key, old.get(key))
+	updated.check_url = updated.channel_root + "latest.json"
 	updated.cached = old.cached
 	updated.embedded_version = old.embedded_version
 	var original_date: Variant = old.get("embedded_build_date")
@@ -613,9 +620,14 @@ func title_screen() -> void:
 	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(black)
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	startup_logo = preload("res://patch_test/startup_logo.gd").new()
-	black.add_child(startup_logo)
-	startup_logo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not startup_logo_played:
+		startup_logo_played = true
+		var logo_layer := CanvasLayer.new()
+		logo_layer.layer = 120
+		add_child(logo_layer)
+		startup_logo = preload("res://patch_test/startup_logo.gd").new()
+		logo_layer.add_child(startup_logo)
+		startup_logo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	opening_finished = launch_resume_finished
 	launch_resume_finished = false
 	opening_stall = 0.0
@@ -762,11 +774,18 @@ func advance_opening(delta: float) -> void:
 	if launch_settings_open and not modal: restore_launch_settings()
 	if application_active: check_title_update()
 	var updating: bool = updates.popup.visible or not title_initial_update_done or title_update_in_flight
-	if is_instance_valid(startup_logo): startup_logo.visible = updating and not updates.popup.visible
-	var blocked := updating or modal
+	var logo_running: bool = is_instance_valid(startup_logo) and not startup_logo.finished
+	if logo_running:
+		startup_logo.advance(delta, application_active)
+		logo_running = not startup_logo.finished
+	# Network checking/downloads run underneath the approved one-shot logo.
+	# If checking is still pending at the end, show the existing update backdrop.
+	if not logo_running and is_instance_valid(updates.launch_view) and not updates.popup.visible:
+		updates.launch_view.visible = updating
+	var blocked: bool = updating or modal or logo_running
 	if not opening_finished and is_instance_valid(opening):
 		opening.paused = not application_active or blocked
-		opening.visible = not updating
+		opening.visible = not updating and not logo_running
 		opening_skip.visible = not blocked
 		opening_reveal.visible = not opening.paused and opening.stream_position < OPENING_TITLE_COMPLETE
 		if not opening.paused:
