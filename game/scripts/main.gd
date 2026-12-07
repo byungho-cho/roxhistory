@@ -363,6 +363,9 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 	if is_instance_valid(world) and is_instance_valid(world.player):
 		world.player.settle_pan(false)
 	if screen=="title" and next!="title":
+		if is_instance_valid(startup_logo):
+			startup_logo.finished = true
+			startup_logo.hide()
 		get_node("/root/PatchBootstrap/Overlay").leave_title()
 		restore_launch_settings()
 	finish_village_entry()
