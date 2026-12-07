@@ -54,7 +54,7 @@ func run():
  boot.launch_view=replacement;replacement.hide();boot.add_child(replacement)
  replacement.show()
  await process_frame
- check(replacement.status.text=="업데이트 준비 완료" and replacement.complete,"new view independently restores old controller ready state")
+ check(replacement.status.text=="업데이트 완료" and replacement.complete,"new view independently restores old controller ready state")
  check(replacement.percent.text=="100%" and replacement.restart_prompt.visible,"new view independently restores progress and restart")
  previous.queue_free()
  boot.restart_pending=false;boot.phase=boot.Phase.DOWNLOADING

@@ -2,7 +2,7 @@ extends RefCounted
 ## Upgrade the native overlay without loading the game or changing its channel.
 static func install(tree: SceneTree) -> void:
 	var old := tree.root.get_node("PatchBootstrap/Overlay")
-	if old.has_method("release_title_update"): return
+	if old.has_method("advance_restart_countdown"): return
 	var script := ResourceLoader.load("res://patch_test/bootstrap.gd","GDScript",ResourceLoader.CACHE_MODE_IGNORE)
 	if not script: return
 	var updated: Control = script.new(false)

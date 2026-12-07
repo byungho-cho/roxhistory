@@ -25,6 +25,10 @@ var title_active := false
 var defer_title_update := false
 var resume_opening_position := 0.0
 var restart_pending := false
+const AUTO_RESTART_SECONDS := 5.0
+var restart_remaining := -1.0
+var restart_dispatched := false
+var restart_display_second := -1
 const LAUNCH_RESUME := "user://launch-update-resume.cfg"
 const TRUST := preload("res://patch_test/patch_key.gd")
 
@@ -155,6 +159,7 @@ func consume_launch_update_resume() -> bool:
 	if receipt.get_value("update", "expires", 0) < Time.get_unix_time_from_system(): return false
 	if receipt.get_value("update", "version", "") != ProjectSettings.get_setting("application/config/version"): return false
 	if receipt.get_value("update", "commit", "") != ProjectSettings.get_setting("roxhistory/update/source_commit", ""): return false
+	if bool(receipt.get_value("update", "replay_opening", false)): return false
 	resume_opening_position = maxf(0.0, float(receipt.get_value("update", "opening_position", 0.0)))
 	return bool(receipt.get_value("update", "opening_finished", false))
 
@@ -172,12 +177,12 @@ func show_installed_version_notes() -> void:
 
 
 func remember_launch_update() -> void:
-	if not is_instance_valid(launch_app): return
 	var receipt := ConfigFile.new()
 	receipt.set_value("update", "version", candidate.version)
 	receipt.set_value("update", "commit", candidate.commit)
-	receipt.set_value("update", "opening_finished", launch_app.opening_finished)
-	receipt.set_value("update", "opening_position", launch_app.opening_resume_position())
+	receipt.set_value("update", "opening_finished", false)
+	receipt.set_value("update", "opening_position", 0.0)
+	receipt.set_value("update", "replay_opening", true)
 	receipt.set_value("update", "expires", Time.get_unix_time_from_system() + 600)
 	if receipt.save(LAUNCH_RESUME) != OK:
 		push_warning("Unable to write launch update resume receipt.")
@@ -222,6 +227,7 @@ func close_popup()->void:
 	if is_instance_valid(launch_view): launch_view.hide()
 
 func _process(elapsed: float) -> void:
+	advance_restart_countdown(elapsed)
 	if apk_bridge and apk_selected:
 		poll_apk()
 	if phase==Phase.DOWNLOADING and not apk_selected:
@@ -233,6 +239,16 @@ func _process(elapsed: float) -> void:
 		if patch_download_stalled(received,Time.get_ticks_msec()):
 			request.cancel_request()
 			show_failure("30초 동안 게임 파일을 받지 못했습니다. 다시 시도해 주세요.")
+
+func advance_restart_countdown(seconds: float) -> void:
+	if phase != Phase.READY or not restart_pending or apk_selected or restart_dispatched or restart_remaining < 0.0:return
+	if is_instance_valid(launch_app) and not launch_app.application_active:return
+	restart_remaining = maxf(0.0, restart_remaining - maxf(0.0, seconds))
+	var shown := ceili(restart_remaining)
+	if shown != restart_display_second:
+		restart_display_second = shown
+		render_phase()
+	if restart_remaining <= 0.0:_restart_after_update()
 
 func patch_download_stalled(received:int,now:int)->bool:
 	# Response headers/elapsed wall time are not progress. Only new body bytes
@@ -269,8 +285,8 @@ func render_phase() -> void:
 		Phase.VERIFYING:
 			dialog.render("파일 확인 중…","내려받은 게임 파일을 확인하고 있습니다.","","","",true,"","")
 		Phase.READY:
-			dialog.render("업데이트 준비 완료","게임 파일을 내려받고 확인했습니다.\n재실행하면 새 버전이 적용됩니다.",
-				"아래 버튼을 눌러 게임을 다시 시작해 주세요." if failure_message.is_empty() else failure_message,
+			dialog.render("업데이트 완료","새 버전을 적용한 뒤 로고와 인트로를 거쳐 게임을 시작합니다.",
+				"%d초 후 자동으로 시작합니다. 터치하면 바로 시작합니다." % ceili(maxf(0.0,restart_remaining)) if failure_message.is_empty() else failure_message,
 				"새 버전",candidate.version,false,"","게임 재실행",220.0)
 		Phase.APK_READY:
 			dialog.render("설치 준비 완료","Android 설치 화면에서 확인해 주세요.","설치 후 게임을 다시 열어 주세요.","새 앱 버전",apk_candidate.version,false,"나중에","설치하기")
@@ -296,6 +312,8 @@ func render_phase() -> void:
 		launch_view.present(message, dialog.body.text,
 			update_button.get_node("Caption").text if update_button.visible else "", secondary,
 			true, not update_button.disabled)
+		if phase == Phase.READY and launch_view.has_method("set_restart_countdown") and (restart_remaining >= 0.0 or not failure_message.is_empty()):
+			launch_view.set_restart_countdown(restart_remaining,not failure_message.is_empty())
 
 
 func check_for_patch() -> void:
@@ -421,6 +439,9 @@ func _finish_patch_download() -> void:
 		return
 	downloading = false
 	restart_pending = true
+	restart_remaining = AUTO_RESTART_SECONDS
+	restart_display_second = -1
+	restart_dispatched = false
 	failure_message = ""
 	check_status = ""
 	phase = Phase.READY
@@ -445,18 +466,28 @@ func primary_action() -> void:
 	elif phase in [Phase.AVAILABLE,Phase.DOWNLOAD_FAILED,Phase.READY]:
 		download_patch()
 
+func _restart_after_update() -> void:
+	if restart_dispatched:return
+	restart_dispatched = true
+	restart_remaining = -1.0
+	update_button.disabled = true
+	if is_instance_valid(launch_view): launch_view.primary.disabled = true
+	remember_launch_update()
+	if not _request_native_restart():
+		restart_dispatched = false
+		failure_message = "게임을 다시 열지 못했습니다. 터치하여 다시 시도해 주세요."
+		render_phase()
+
+func _request_native_restart() -> bool:
+	if OS.has_feature("android"):return OS.create_instance(PackedStringArray()) >= 0
+	OS.set_restart_on_exit(true,OS.get_cmdline_args())
+	get_tree().quit()
+	return true
+
+
 func download_patch() -> void:
 	if restart_pending:
-		update_button.disabled = true
-		if is_instance_valid(launch_view): launch_view.primary.disabled = true
-		remember_launch_update()
-		if OS.has_feature("android"):
-			if OS.create_instance(PackedStringArray())<0:
-				failure_message = "게임을 다시 열지 못했습니다. 한 번 더 눌러 주세요."
-				render_phase()
-		else:
-			OS.set_restart_on_exit(true,OS.get_cmdline_args())
-			get_tree().quit()
+		_restart_after_update()
 		return
 	if downloading or candidate.is_empty() or phase not in [Phase.AVAILABLE,Phase.DOWNLOAD_FAILED]:return
 	downloading = true

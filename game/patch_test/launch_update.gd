@@ -218,6 +218,13 @@ func present(message: String, detail: String, primary_text: String, secondary_te
 	instruction.text = "앱이 닫히면 아이콘을 눌러 다시 열어 주세요." if OS.has_feature("android") else "재실행하면 새 버전이 적용됩니다."
 
 
+func set_restart_countdown(remaining: float, failed := false) -> void:
+	restart_prompt.text = "터치하여 다시 시작하기" if failed else "업데이트 완료 · %d초 후 게임을 시작합니다" % ceili(maxf(0.0,remaining))
+	primary.accessibility_name = restart_prompt.text
+	instruction.text = "터치하여 다시 시도해 주세요." if failed else "터치하면 바로 시작합니다."
+	instruction.visible = true
+
+
 func set_progress(value: float) -> void:
 	var next := clampf(value, 0.0, 1.0)
 	if next < 1.0:
