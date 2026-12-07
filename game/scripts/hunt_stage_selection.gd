@@ -12,7 +12,7 @@ const PREPARE_ORIGINAL_Y := 769.0
 const PREPARE_VISIBLE_HEIGHT := 92.0
 const MEADOW := Vector2(1280,720)
 const FINAL_FIELD := preload(FINAL_ART + "background.png")
-const STILL_BOAR := preload(FINAL_ART + "boar-idle-still.png")
+const STILL_BOAR := preload("res://assets/ui/d0097/figma-final/boar-approved.png")
 const SERIF := preload(FINAL_ART + "NotoSerifKR-Black.ttf")
 const AUTO_HUNT_FONT := preload(FINAL_ART + "auto-hunt-NotoSerifKR-Black.ttf")
 const MEADOW_IDLE := preload("res://assets/ui/hunt-selection/hunt-meadow-idle-loop.ogv")
@@ -305,17 +305,12 @@ func _process(delta: float) -> void:
 		next_shine_age+=delta
 		for appearance in stage_appearances.values():
 			if appearance.rock.has_meta("next_sheen"):
-				var scan:=fmod(next_shine_age,7.0)
-				appearance.rock.material.set_shader_parameter("scan",lerpf(-.3,1.3,scan/.45) if scan<.45 else -1.)
+				var faces:Array=appearance.rock.get_meta("next_faces")
+				for i in faces.size():faces[i].modulate.a=next_face_alpha(next_shine_age,i)
 	advance_information(delta)
 	if is_instance_valid(camp_idle):camp_idle.paused=not app.application_active
 	reveal_audio.stream_paused = not app.application_active
 	if entry_finished:
-		if chapter == 0 and not static_motion and app.application_active and is_visible_in_tree():
-			if idle_frames.is_empty() and not load_boar_idle():
-				return
-			idle_elapsed += delta
-			layout_boar()
 		return
 	if not entry_presented:return
 	if not app.application_active:
@@ -430,7 +425,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func layout_boar() -> void:
-	if chapter == 0 and static_motion:
+	if chapter == 0 and (static_motion or entry_finished):
 		var design_cover := maxf(size.x/DESIGN.x,size.y/DESIGN.y)
 		boar.texture=STILL_BOAR
 		boar.position=(size-DESIGN*design_cover)*.5+Vector2(280,303)*design_cover
@@ -496,9 +491,11 @@ func load_boar_idle() -> bool:
 	return not idle_frames.is_empty()
 
 func update_groups() -> void:
-	var header_top := (screen_margin() - page.position.y) / page.scale.y - 50.0
+	# Preserve the approved reference coordinates; extend edge anchors for other ratios.
+	var extra := page.position / page.scale
+	var header_top := -extra.y
 	move_group(top_group,TOP_ENTRY,-18.0,header_top)
-	var footer_shift := (size.y - screen_margin() - page.position.y) / page.scale.y - PREPARE_VISIBLE_HEIGHT - PREPARE_ORIGINAL_Y
+	var footer_shift := extra.y
 	move_group(footer,FOOTER_ENTRY,20.0,footer_shift)
 	if footer.visible and chapter == 0 and information_wait < 0.0 and not information_revealed:
 		information_stage = int(app.hunt_stage)
@@ -561,16 +558,16 @@ func draw_page() -> void:
 	chapter_title.add_theme_constant_override("shadow_offset_y",2)
 	chapter_arrow(-1, Rect2(700,79,26,26), "chapter-prev.png")
 	chapter_arrow(1, Rect2(936,74,36,36), "chapter-next.png")
-	var back := action(top_group,Rect2(30,50,65,64),exit_selection)
+	var back := action(top_group,Rect2(30-margin.x,50,65,64),exit_selection)
 	back.name="HuntSelectionBack"
 	back.accessibility_name="뒤로"
 	art(back,"back.png",Rect2(Vector2.ZERO,back.size))
-	var reset := action(top_group,Rect2(1306,61,166,55),confirm_progress_reset)
+	var reset := action(page,Rect2(46-margin.x,851+margin.y,175,44),confirm_progress_reset)
 	reset.name="HuntSelectionReset"
 	reset.accessibility_name="사냥 초기화"
-	art(reset,"rules-wood.png",Rect2(Vector2.ZERO,reset.size))
-	title(reset,"사냥 초기화",Rect2(Vector2.ZERO,reset.size),24,Color("fff1d1"))
-	var rules := action(top_group,Rect2(1487,61,147,55),open_rules)
+	app.picture(reset,preload(D0097+"figma-final/reset-silver.png"),Rect2(Vector2.ZERO,reset.size)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	engraved_title(reset,"사냥 초기화",Rect2(Vector2.ZERO,reset.size),20,Color("171411"),Color("bcaA90"))
+	var rules := action(top_group,Rect2(1479+margin.x,61,147,55),open_rules)
 	rules.name="HuntSelectionRules"
 	rules.accessibility_name="사냥 규칙"
 	art(rules,"rules-wood.png",Rect2(Vector2.ZERO,rules.size))
@@ -582,16 +579,16 @@ func draw_page() -> void:
 	prepare_button.name="PrepareHunt"
 	prepare_button.accessibility_name="전투 준비"
 	art(prepare_button,"prepare-shadow.png",Rect2(6,75,263,17))
-	app.picture(prepare_button,preload(D0097+"buttons/prep_ready.png"),Rect2(0,0,286,90)).name = "FooterPlate"
-	title(prepare_button,"",Rect2(91,19,164,50),30,Color("572d14"),SERIF).name = "FooterText"
+	app.picture(prepare_button,preload(D0097+"figma-final/prepare-plate.png"),Rect2(0,0,286,90)).name = "FooterPlate"
+	engraved_title(prepare_button,"전투 준비",Rect2(91,19,164,50),32,Color("2a1408"),Color("ffd183"))
 	auto_hunt_button = action(footer, Rect2(555.5, PREPARE_ORIGINAL_Y, 247, 94), app.open_hunt_power_settings)
 	auto_hunt_button.name = "ConfigureAutoHunt"
 	auto_hunt_button.accessibility_name = "자동 전투"
 	app.picture(auto_hunt_button, preload("res://assets/ui/hunt-prep-02e/quick-shadow.svg"), Rect2(3, 75, 241, 17))
-	var auto_plate: TextureRect = app.picture(auto_hunt_button, preload(D0097+"buttons/auto_ready.png"), Rect2(0, 0, 247, 90))
+	var auto_plate: TextureRect = app.picture(auto_hunt_button, preload(D0097+"figma-final/auto-plate.png"), Rect2(0, 0, 247, 90))
 	auto_plate.name = "FooterPlate"
 	auto_plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	title(auto_hunt_button, "", Rect2(64, 19, 145, 50), 30, Color("fff1d1"), AUTO_HUNT_FONT).name = "FooterText"
+	engraved_title(auto_hunt_button,"자동 전투",Rect2(60,0,163,90),32,Color("0c1319"),Color("97afbe"))
 	for disabled_button in [prepare_button,auto_hunt_button]:
 		for connection in disabled_button.unavailable.get_connections():disabled_button.unavailable.disconnect(connection.callable)
 		disabled_button.unavailable.connect(func(_reason):_locked_stage_feedback(disabled_button))
@@ -612,9 +609,9 @@ func update_prepare_button() -> void:
 
 	auto_hunt_button.disabled = prepare_button.disabled or not bool(app.chapter_one_story_completions().get(app._hunt_auto_stage_key(stage), false))
 	for button in [prepare_button, auto_hunt_button]:
-		button.get_node("FooterPlate").texture = load(D0097+"buttons/"+("auto_" if button==auto_hunt_button else "prep_")+("disabled.png" if button.disabled else "ready.png"))
+		button.get_node("FooterPlate").texture = load(D0097+"buttons/"+("auto_" if button==auto_hunt_button else "prep_")+"disabled.png") if button.disabled else load(D0097+"figma-final/"+("auto-plate.png" if button==auto_hunt_button else "prepare-plate.png"))
 		button.get_node("FooterPlate").self_modulate = Color.WHITE
-		button.get_node("FooterText").add_theme_color_override("font_color", Color("9a9b99") if button.disabled else (Color("fff1d1") if button == auto_hunt_button else Color("572d14")))
+		for label in ["FooterText","EngravedDepth","EngravedLight"]:button.get_node(label).visible=not button.disabled
 
 static func stage_title(stage: int, story_number: int) -> String:
 	var chapter_index := 0 if story_number > 0 else stage / STAGES_PER_CHAPTER
@@ -683,9 +680,11 @@ func add_stage(slot: int) -> void:
 	appearance.rock.name="StageStone"
 	appearance.rock.set_meta("state",state)
 	if current and not boss and not midboss:
-		var shader:=Shader.new()
-		shader.code="shader_type canvas_item; uniform float scan=-1.; void fragment(){vec4 c=texture(TEXTURE,UV);float light=exp(-pow((UV.x+UV.y*.25-scan)*28.,2.))*.20;COLOR=vec4(c.rgb+vec3(light),c.a);}"
-		var sheen:=ShaderMaterial.new();sheen.shader=shader;appearance.rock.material=sheen;appearance.rock.set_meta("next_sheen",true)
+		var faces:Array=[]
+		for i in 3:
+			var face:TextureRect=app.picture(tile,load(D0097+"figma-final/next-face-%d.svg"%(i+1)),Rect2(stone.position-tile.position+Vector2(-.3,2),Vector2(110,76)))
+			face.name="NextFace%d"%i;face.scale=Vector2.ONE*stone.size.x/110.;face.modulate.a=.08;faces.append(face)
+		appearance.rock.set_meta("next_sheen",true);appearance.rock.set_meta("next_faces",faces)
 	if unlocked and not boss and not midboss:
 		var orbit_size := Vector2(146,122)*stone.size.x/110.0
 		var orbit_position := Vector2(stone.get_center().x-orbit_size.x*.5,stone.end.y-orbit_size.y*.90)
@@ -854,6 +853,23 @@ func art(parent: Control, asset: String, rect: Rect2) -> TextureRect:
 func title(parent: Control, value: String, rect: Rect2, font_size: int, color := Color("fff1cd"), font: Font = null) -> Label:
 	return FigmaArt.text(parent,value,rect,font_size,bold_font if font == null else font,color)
 
+func engraved_title(parent:Control,value:String,rect:Rect2,px:int,ink:Color,highlight:Color)->Label:
+	# Three native text layers reproduce the approved inset lettering; no baked UI text.
+	for spec in [["EngravedDepth",-.75,Color(.067,.059,.047,.77)],["EngravedLight",1.25,Color(highlight,.78)],["FooterText",0.,ink]]:
+		var label:=title(parent,value,Rect2(rect.position+Vector2(0,spec[1]),rect.size),px,spec[2])
+		label.name=spec[0];label.add_theme_constant_override("outline_size",0)
+		label.add_theme_constant_override("shadow_offset_x",0);label.add_theme_constant_override("shadow_offset_y",0)
+	return parent.get_node("FooterText")
+
+static func next_face_alpha(age:float,index:int)->float:
+	# Figma 5346:931/933/935: one shared eight-second timeline, staggered faces.
+	var offset:float=[0.,.12,.24][index]
+	var t:=fposmod(age,8.)-offset
+	for start in [1.2,6.7]:
+		if t>=start and t<=start+.15:return lerpf(.08,.83,(t-start)/.15)
+		if t>start+.15 and t<=start+.37:return lerpf(.83,.08,(t-start-.15)/.22)
+	return .08
+
 
 func action(parent: Control, rect: Rect2, callback: Callable) -> DemoButton:
 	var button: DemoButton=app.button(parent,"",callback if callback.is_valid() else func():pass)
@@ -875,8 +891,9 @@ func _update_enemy_info() -> void:
 	if is_instance_valid(enemy_info) and enemy_info.get_parent()!=page:enemy_info=null
 	if not is_instance_valid(enemy_info):
 		enemy_info=StageInformation.new()
-		# Same right edge as the Rules control (1487 + 147).
-		enemy_info.position=Vector2(1634-StageInformation.PANEL_SIZE.x,130)
+		# Figma 5329:842: right inset 46, aligned to Rules at x=1626.
+		var extra:=page.position/page.scale
+		enemy_info.position=Vector2(1626+extra.x-StageInformation.PANEL_SIZE.x,130-extra.y)
 		page.add_child(enemy_info)
 	enemy_info.show()
 	enemy_info.present(number, information_revealed and not static_motion)

@@ -3,6 +3,7 @@ extends Control
 signal requested(action:String)
 const Art=preload("res://scripts/hunt_match_art.gd")
 const ROOT="res://assets/ui/d0071-hud/"
+const FIGMA_FINAL := "res://assets/ui/d0097/figma-final/"
 const PORTRAIT_SIZE:=118.0
 const RIGHT_HUD_SCALE := .5
 const RIGHT_BADGE_POSITION := Vector2(52.6, -4.0)
@@ -80,35 +81,39 @@ func _ready()->void:
 	(portrait_button as SkillInputButton).circle_center=Vector2(59,59)
 	(portrait_button as SkillInputButton).circle_radius=46.5
 	background=_panel(portrait_button,Rect2(0,0,118,118),Color("334550"),Color("201916"),59,5)
+	background.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	var mask=_panel(portrait_button,Rect2(4.5,4.5,109,109),Color.WHITE,Color.TRANSPARENT,54.5,0)
 	mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
 	warm_glow=Art.picture(mask,_glow([Color("526874"),Color("334550"),Color("24333c")]),Rect2(0,0,109,109))
 	portrait=Art.picture(mask,PORTRAITS.hangyeol,Rect2(-7.5,11.5,124,104));portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	Art.picture(mask,preload(FIGMA_FINAL+"portrait-inner-rim.svg"),Rect2(-.8,-.8,110.6,110.6)).name="PortraitInnerRim"
 	frame=_panel(portrait_button,Rect2(0,0,118,118),Color.TRANSPARENT,Color("201916"),59,5)
+	frame.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	var portrait_rim:=Control.new();portrait_rim.mouse_filter=MOUSE_FILTER_IGNORE;frame.add_child(portrait_rim)
+	portrait_rim.draw.connect(func():portrait_rim.draw_arc(Vector2(59,59),56.75,0,TAU,128,Color("201916"),4.5,true))
 	name_strip=_panel(self,Rect2(53.6,-10.5,52,21),Color("251b13"),Color("b88f57"),8,1)
 	names=_label(name_strip,"한결",Rect2(0,0,52,21),13)
 	badge=_panel(self,Rect2(-29.51,47.88,47,47),Color("0d2a22"),Color("c6a45c"),23.5,2)
-	badge.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
-	badge_glow=Art.picture(badge,_glow([Color("32694f"),Color("1d4838"),Color("0d2a22")]),Rect2(2,2,43,43))
+	badge.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	badge_glow=Art.picture(badge,_glow([Color("32694f"),Color("1d4838"),Color("0d2a22")]),Rect2(0,0,47,47))
+	_surface(badge_glow,47.,Color("c6a45c"),2.3)
 	badge_art=Art.picture(badge,ORDINARY.hangyeol,Rect2(4,4,39,39));badge_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_mask_icon(badge_art,20.7)
 	chain_button=_button(self,Rect2(-43.4,-40.56,91.2,91.2),"chain")
 	(chain_button as SkillInputButton).circle_center=Vector2.ONE*45.6
 	(chain_button as SkillInputButton).circle_radius=45.6
 	chain_frame=_panel(chain_button,Rect2(14.25,14.25,62.7,62.7),Color("122038"),Color("76b4ce"),31.35,2)
-	chain_frame.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
-	chain_glow=Art.picture(chain_frame,_glow([Color("285473"),Color("1b394f"),Color("122038")]),Rect2(2,2,58.7,58.7))
+	chain_frame.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	chain_glow=Art.picture(chain_frame,_glow([Color("285473"),Color("1b394f"),Color("122038")]),Rect2(0,0,62.7,62.7))
+	_surface(chain_glow,62.7,Color("76b4ce"),2.3)
 	chain_foreground=Control.new();chain_foreground.mouse_filter=MOUSE_FILTER_IGNORE;chain_foreground.position=Vector2(4,4);chain_frame.add_child(chain_foreground)
 	chain_art=Art.picture(chain_foreground,LINKED.hangyeol,Rect2(0,0,54.7,54.7));chain_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_mask_icon(chain_art,28.55)
 	for i in 3:
 		var orb=Art.picture(self,ORB_EMPTY,Rect2(11.97,96.49,23,23));orb.visible=i==0;orbs.append(orb)
 	hp=TextureProgressBar.new();hp.hide();add_child(hp);sp_label=Label.new();sp_label.hide();add_child(sp_label)
-	var rim:=Control.new();rim.mouse_filter=MOUSE_FILTER_IGNORE;add_child(rim)
-	rim.draw.connect(func():
-		if normal_ready:rim.draw_arc(Vector2(79.6,59),59,0,TAU,96,Color("ffe2a0",.9),3.,true);rim.draw_arc(Vector2(-6.01,71.38),23.5,0,TAU,64,Color("ffd66d",.9),3.,true)
-		if chain_ready:rim.draw_arc(Vector2(2.2,5.04),31.35,0,TAU,80,Color("8ee6ff",.95),3.,true)
-	)
-	rim.name="CircularReadyRims"
-	move_child(rim,name_strip.get_index())
+	normal_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"normal-ready-rim.svg"),Rect2(-29.51,47.88,47,47))
+	ultimate_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"ultimate-ready-rim.svg"),Rect2(-29.15,-26.31,62.7,62.7))
 	reset("hangyeol")
 
 class SkillInputButton extends Button:
@@ -243,10 +248,8 @@ func reset(id:String)->void:
 	chain_button.accessibility_name=names.text+" 궁극기"
 	portrait.size=Vector2(108,96) if id=="uram" else Vector2(124,104)
 	portrait.position=Vector2(.5,12.5) if id=="uram" else Vector2(-7.5,11.5)
-	var colors:Array=[Color("54c0bb"),Color("1a575b"),Color("112b32")] if id=="uram" else [Color("ffad92"),Color("8c3a53"),Color("301a2b")] if id=="saebom" else [Color("8ee6ff"),Color("2e75a2"),Color("122038")]
-	chain_glow.texture=_glow(colors)
-	var ordinary_colors:Array=[Color("469d9b"),Color("1a575b"),Color("112b32")] if id=="uram" else [Color("7ed9e3"),Color("236b7b"),Color("102e37")] if id=="saebom" else [Color("8ef1be"),Color("2b7955"),Color("0d2a22")]
-	badge_glow.texture=_glow(ordinary_colors)
+	chain_glow.texture=_glow([Color("285473"),Color("1b394f"),Color("122038")])
+	badge_glow.texture=_glow([Color("32694f"),Color("1d4838"),Color("0d2a22")])
 	sync(1,100,100,true,true,0)
 	clear_portrait_damage_feedback()
 var chain_border_speed:=1.0
@@ -255,12 +258,20 @@ var chain_border_age:=0.0
 func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,delta:float,chain_input_available:Variant=null)->void:
 	var ordinary:=living and sp+.000001>=normal_threshold
 	var linked:=chain_allowed and living and sp+.000001>=chain_threshold
+	if ordinary!=normal_ready:
+		badge_glow.texture=_glow([Color("32694f") if ordinary else Color("28563f"),Color("1d4838"),Color("0d2a22")])
+	if linked!=chain_ready:
+		chain_glow.texture=_glow([Color("285473") if linked else Color("234259"),Color("1b394f"),Color("122038")])
+	badge_glow.material.set_shader_parameter("rim_opacity",.93 if ordinary else .58)
+	chain_glow.material.set_shader_parameter("rim_opacity",.93 if linked else .58)
 	if ordinary and not normal_ready:normal_entries+=1
 	if linked and not chain_ready:chain_entries+=1
 	normal_ready=ordinary;chain_ready=linked
 	portrait_button.disabled=not ordinary or not input_available
 	chain_button.disabled=not linked or not (input_available if chain_input_available==null else bool(chain_input_available))
 	badge.show();chain_button.visible=chain_allowed
+	_sync_icon_mask_size(badge_art)
+	_sync_icon_mask_size(chain_art)
 	badge_art.modulate.a=1.0 if ordinary else .3
 	chain_art.modulate.a=1.0 if linked else .3
 	portrait.modulate=Color.WHITE if living else Color(.5,.5,.5,1)
@@ -268,7 +279,12 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	_sync_portrait_damage_feedback(health,living,delta)
 	orbs[0].texture=ORB_FULL if living and sp>=1.0 else ORB_EMPTY
 	for i in range(1,3):orbs[i].hide()
-	get_node("CircularReadyRims").queue_redraw()
+	normal_age=normal_age+maxf(0.,delta) if ordinary else 0.
+	chain_age=chain_age+maxf(0.,delta) if linked else 0.
+	normal_rim_halo.visible=ordinary
+	ultimate_rim_halo.visible=linked and chain_allowed
+	normal_rim_halo.modulate.a=_ready_rim_alpha(normal_age,false)
+	ultimate_rim_halo.modulate.a=_ready_rim_alpha(chain_age,true)
 
 func set_saebom_distance_icon(close_mode:bool,skill:Texture2D)->void:
 	if character!="saebom":return
@@ -279,246 +295,61 @@ func set_saebom_distance_icon(close_mode:bool,skill:Texture2D)->void:
 func enable_duel_ready_feedback()->void:
 	duel_ready_feedback=true # Readiness is shown only on stationary circular rims.
 
-func _make_ready_arc(parent:Control, contour:Rect2, radius:float, speed:float=1.0)->Control:
-	var layer:=Control.new()
-	layer.name="OrdinaryBorderArc"
-	layer.mouse_filter=MOUSE_FILTER_IGNORE
-	parent.add_child(layer)
-	layer.draw.connect(func():_draw_ready_arc(layer,contour,radius,normal_age*speed))
-	layer.hide()
-	return layer
-
-func _arc_point(box:Rect2, radius:float, distance:float)->Vector2:
-	var straight:=box.size.x-2.0*radius
-	var vertical:=box.size.y-2.0*radius
-	var corner:=radius*PI*.5
-	var d:=fposmod(distance,2.0*(straight+vertical)+4.0*corner)
-	var p:=Vector2(radius,0)
-	var points:=[Vector2(box.size.x-radius,radius),box.size-Vector2.ONE*radius,Vector2(radius,box.size.y-radius),Vector2.ONE*radius]
-	var edges:=[straight,vertical,straight,vertical]
-	for i in 4:
-		var a:=float(i)*PI*.5-PI*.5
-		if d < edges[i]:
-			return box.position+p+Vector2(-sin(a),cos(a))*d
-		d-=edges[i]
-		if d < corner:
-			return box.position+points[i]+Vector2.from_angle(a+d/radius)*radius
-		d-=corner
-		p=points[i]+Vector2.from_angle(a+PI*.5)*radius
-	return box.position+p
-
-func _ready_arc_heads(age:float, perimeter:float)->PackedFloat32Array:
-	var base:=age*1.5/1.72+.05
-	return PackedFloat32Array([perimeter*base,perimeter*(base+1.0/3.0),perimeter*(base+2.0/3.0)])
-
-func _draw_ready_arc(layer:Control, box:Rect2, radius:float, age:float)->void:
-	var perimeter:=2.0*(box.size.x+box.size.y-4.0*radius)+TAU*radius
-	var path:=_closed_ready_arc(box,radius,perimeter,age)
-	layer.draw_polyline(path,Color("ffab38",.20),5.2,true)
-	layer.draw_polyline(path,Color("ffd66d",.54),2.1,true)
-	layer.draw_polyline(path,Color("ffe5a7",.49),1.0,true)
-	for head in _ready_arc_heads(age,perimeter):
-		_draw_arc_streak(layer,box,radius,perimeter,head,age+head/perimeter)
-
-func _closed_ready_arc(box:Rect2, radius:float, perimeter:float, age:float)->PackedVector2Array:
-	var path:=PackedVector2Array()
-	for i in 80:
-		var u:=float(i)/80.0
-		var d:=perimeter*u
-		var tangent:=_arc_point(box,radius,d+.6)-_arc_point(box,radius,d-.6)
-		var ripple:=sin(TAU*(u*19.0-age*3.4))*.45+sin(TAU*(u*33.0-age*2.1))*.28
-		path.append(_arc_point(box,radius,d)+tangent.normalized().orthogonal()*ripple)
-	path.append(path[0])
-	return path
-
-func _draw_arc_streak(layer:Control, box:Rect2, radius:float, perimeter:float, head:float, age:float)->void:
-	var tint:=Color("ffbc43")
-	var tip:=Color("fff2bd")
-	var span:=perimeter*.30
-	var previous:=_arc_point(box,radius,head-span)
-	for j in range(1,19):
-		var f:=float(j)/18.0
-		var d:=head-span*(1.0-f)
-		var point:=_arc_point(box,radius,d)
-		var tangent:=_arc_point(box,radius,d+.6)-_arc_point(box,radius,d-.6)
-		var jag:=sin(float(j)*7.5+age*13.0)*lerpf(1.7,.45,f)*sin(f*PI)
-		point+=tangent.normalized().orthogonal()*jag
-		var power:=smoothstep(0.0,.75,f)
-		layer.draw_line(previous,point,Color(tint,.12*power),7.5,true)
-		layer.draw_line(previous,point,Color(tint,.55*power),3.6,true)
-		layer.draw_line(previous,point,Color(tip,power),1.65,true)
-		previous=point
-	var tip_normal:=(_arc_point(box,radius,head+.6)-_arc_point(box,radius,head-.6)).normalized().orthogonal()
-	var fork:=previous+tip_normal*4.1
-	layer.draw_line(previous,fork,Color(tint,.72),2.4,true)
-	layer.draw_circle(previous,3.2,Color(tint,.28),true,-1,true)
-	layer.draw_circle(previous,1.55,tip,true,-1,true)
-
-func _make_linked_outer_glow()->Control:
-	var margin:=26.0
-	var halo:=Art.picture(chain_button,_glow([Color.WHITE,Color.WHITE,Color.WHITE]),Rect2(-margin,-margin,52.8+2.0*margin,52.8+2.0*margin))
-	halo.name="LinkedOuterGlow"
-	halo.mouse_filter=MOUSE_FILTER_IGNORE
-	chain_button.move_child(halo,0)
-	var shader:=Shader.new()
-	shader.code="""
+const CIRCLE_SURFACE_SHADER := """
 shader_type canvas_item;
-render_mode blend_mix;
-uniform float age = 0.0;
-uniform float spread_scale = 1.0;
-uniform vec3 outer_color = vec3(.08,.50,1.0);
-uniform vec3 glow_tint = vec3(.54,.91,1.0);
-uniform vec3 rim_color = vec3(.88,.985,1.0);
-float bell(float x){return exp(-x*x);}
+uniform vec4 rim_color : source_color = vec4(.46,.71,.81,1.);
+uniform float diameter = 62.7;
+uniform float rim_width = 2.3;
+uniform float rim_opacity = .58;
 void fragment(){
-	vec2 px=(UV-vec2(.5))*104.8;
-	float corner=5.4;
-	vec2 q=abs(px)-vec2(26.4-corner);
-	float d=length(max(q,vec2(0.0)))+min(max(q.x,q.y),0.0)-corner;
-	vec2 around=normalize(px+vec2(.001,0.0));
-	float walk=sin(dot(around,vec2(6.3,-3.8))+age*4.9);
-	float cross=sin(dot(around,vec2(-4.2,8.4))-age*3.4+.73);
-	float rough=sin(dot(around,vec2(16.6,12.1))+age*7.7+walk*.8);
-	float jitter=.52*walk+.31*cross+.14*rough;
-	float peak=.70+.17*walk+.10*cross+.06*rough;
-	float rim=bell((d-.9-jitter)/max(.65,.98+.23*cross+.12*rough));
-	float spread_d=d/max(spread_scale,.1);
-	float exterior=smoothstep(-.35,.9,spread_d);
-	float bright=bell((spread_d-2.24-jitter*1.2)/3.45)*(.57+.14*walk)*exterior;
-	float soft=bell(max(spread_d-3.0-jitter*1.6,0.0)/8.5)*(.47+.11*cross)*exterior;
-	float falloff=bell(max(spread_d-4.0,0.0)/15.8)*.29*exterior;
-	float phase=fract(age/2.28+.075*dot(around,vec2(.9,.7)));
-	float pulse=sin(phase*3.14159265);
-	float wave_at=mix(3.8,19.0,phase)+1.55*cross+1.08*walk;
-	float echo=bell((spread_d-wave_at)/2.05)*(.19+.08*rough+.07*walk)*pulse*exterior;
-	float mask=1.0-smoothstep(23.0,25.5,spread_d);
-	vec3 cyan=mix(outer_color,glow_tint,clamp(bright+echo,0.0,1.0));
-	vec3 tint=mix(cyan,rim_color,clamp(rim*(.82+.18*walk),0.0,1.0));
-	COLOR=vec4(tint,clamp(rim*peak+bright+soft+falloff+echo,0.0,1.0)*mask);
+ vec2 p=(UV-vec2(.5))*diameter;
+ float radius=diameter*.5;
+ float distance=length(p);
+ float shape=1.-smoothstep(radius-.6,radius+.15,distance);
+ float edge=smoothstep(radius-rim_width-.45,radius-rim_width+.3,distance);
+ vec4 base=COLOR;
+ COLOR=vec4(mix(base.rgb,rim_color.rgb,edge*rim_opacity),base.a*shape);
 }
 """
-	var material:=ShaderMaterial.new()
-	material.shader=shader
-	halo.material=material
-	halo.hide()
-	return halo
-
-func _setup_ready_convergence()->void:
-	var shader:=Shader.new()
-	shader.code="""
+const CIRCLE_ART_SHADER := """
 shader_type canvas_item;
-render_mode blend_add;
-uniform vec4 glow_color : source_color = vec4(1.0,0.7,0.3,1.0);
-uniform float gather_phase = 0.0;
-uniform float strength = 0.50;
-void fragment() {
-	vec2 uv = (UV - vec2(0.5)) * 2.0;
-	float dist = length(uv);
-	float edge = 1.0 - smoothstep(0.88, 1.0, max(abs(uv.x), abs(uv.y)));
-	float radius = mix(1.07, 0.03, smoothstep(0.0, 1.0, gather_phase));
-	float ring = exp(-pow((dist - radius) / 0.14, 2.0));
-	float in_motion = smoothstep(0.0, 0.12, gather_phase) * (1.0 - smoothstep(0.81, 1.0, gather_phase));
-	float core = exp(-pow(dist / 0.27, 2.0));
-	float settled = smoothstep(0.65, 0.93, gather_phase);
-	vec3 color = mix(glow_color.rgb, vec3(1.0), 0.22 * ring);
-	COLOR = vec4(color, (0.15 * core + 0.58 * in_motion * ring + 0.17 * settled * core) * edge * strength);
+uniform vec2 art_size = vec2(39.);
+uniform float radius = 21.0;
+void fragment(){
+ float d=length((UV-vec2(.5))*art_size);
+ COLOR.a*=1.-smoothstep(radius-.4,radius+.4,d);
 }
 """
-	for light in [badge_flash,linked_flash]:
-		var material:=ShaderMaterial.new()
-		material.shader=shader
-		material.set_shader_parameter("glow_color",Color("ffd07a") if light==badge_flash else Color("86dcff"))
-		material.set_shader_parameter("strength",SKILL_BOX_LIGHT_ALPHA)
-		light.material=material
-
-func _ready_gather_phase(age:float)->float:
-	return clampf(fposmod(age,2.0)/1.42,0,1)
-
-func _setup_orb_lights()->void:
-	var shader:=Shader.new()
-	shader.code="shader_type canvas_item; uniform float fill_amount = 0.0; void fragment() { vec4 orb = texture(TEXTURE, UV); float d = length(UV - vec2(0.50)); float radius = mix(0.04, 0.76, fill_amount); float spread = 1.0 - smoothstep(max(0.0, radius - 0.13), radius, d); COLOR = vec4(orb.rgb, orb.a * spread * smoothstep(0.0, 0.17, fill_amount)); }"
-	for orb in orbs:
-		var overlay:=Art.picture(self,ORB_FULL,Rect2(orb.position,orb.size))
-		overlay.scale=orb.scale
-		overlay.mouse_filter=MOUSE_FILTER_IGNORE
-		var mat:=ShaderMaterial.new();mat.shader=shader
-		overlay.material=mat
-		overlay.hide()
-		orb_lights.append(overlay)
-
-func _ready_light(parent:Control,rect:Rect2,colors:Array)->TextureRect:
-	var light:=Art.picture(parent,_glow(colors),rect)
-	light.mouse_filter=MOUSE_FILTER_IGNORE
-	var additive:=CanvasItemMaterial.new()
-	additive.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD
-	light.material=additive
-	light.hide()
-	return light
-
-func _draw_duel_ready_state()->void:
-	if not duel_ready_feedback:return
-	var normal_frame:=frame.get_theme_stylebox("panel") as StyleBoxFlat
-	normal_flash.visible=normal_ready
-	badge_flash.visible=normal_ready
-	linked_flash.visible=false # Do not wash or pulse the skill art.
-	normal_border_arc.visible=false
-	if normal_border_arc.visible:normal_border_arc.queue_redraw()
-	badge_border_arc.visible=normal_ready and normal_age>=.55
-	if badge_border_arc.visible:badge_border_arc.queue_redraw()
-	linked_outer_glow.visible=chain_ready
-	linked_outer_glow.material.set_shader_parameter("spread_scale",.70)
-	if chain_ready:
-		var halo_mat:=linked_outer_glow.material as ShaderMaterial
-		halo_mat.set_shader_parameter("age",chain_border_age)
-		var outer:=Vector3(.08,.50,1.0)
-		var glow:=Vector3(.54,.91,1.0)
-		var rim:=Vector3(.88,.985,1.0)
-		match character:
-			"uram":
-				outer=Vector3(.89,.16,.08)
-				glow=Vector3(1.0,.47,.19)
-				rim=Vector3(1.0,.86,.55)
-			"saebom":
-				outer=Vector3(.91,.51,.08)
-				glow=Vector3(1.0,.78,.28)
-				rim=Vector3(1.0,.96,.69)
-		halo_mat.set_shader_parameter("outer_color",outer)
-		halo_mat.set_shader_parameter("glow_tint",glow)
-		halo_mat.set_shader_parameter("rim_color",rim)
-	normal_frame.set_border_width_all(2 if normal_ready else 1)
-	if normal_ready:
-		var pulse:=pow(.5+.5*cos(normal_age*TAU/1.12),2.4)
-		normal_flash.modulate.a=(.11+pulse*.39)*.90
-		if character=="hangyeol":warm_glow.modulate.a=.82
-		badge_flash.material.set_shader_parameter("gather_phase",_ready_gather_phase(normal_age))
-		normal_frame.border_color=Color("ffe2a0") if character=="hangyeol" else Color("df9f34").lerp(Color("fff1ac"),.48+pulse*.52)
-		badge_glow.modulate.a=.66*SKILL_BOX_LIGHT_ALPHA/.90
-	var linked_frame:=chain_frame.get_theme_stylebox("panel") as StyleBoxFlat
-	linked_frame.set_border_width_all(2 if chain_ready else 1)
-	if chain_ready:
-		linked_flash.material.set_shader_parameter("gather_phase",_ready_gather_phase(chain_age))
-		chain_glow.modulate.a=.62*SKILL_BOX_LIGHT_ALPHA/.90
-		linked_frame.border_color=Color("e8b95e")
-
-## One pass per readiness transition; this never gates input or SP affordability.
-func _draw_charge_transfer()->void:
-	if not normal_ready or normal_age>=.58:return
-	var start:=orbs[1].position+orbs[1].size*orbs[1].scale*.5
-	var end:=badge.position+badge.size*badge.scale*.5
-	var path:=PackedVector2Array([start,Vector2(start.x,66),Vector2(0,66),Vector2(0,0),Vector2(66,0),Vector2(66,end.y),end])
-	var length:=0.
-	for i in range(1,path.size()):length+=path[i-1].distance_to(path[i])
-	var head:=length*clampf(normal_age/.55,0.,1.)
-	var drawn:=PackedVector2Array()
-	var traveled:=0.
-	for i in range(1,path.size()):
-		var segment:=path[i-1].distance_to(path[i])
-		var low:=maxf(traveled,head-30.);var high:=minf(traveled+segment,head)
-		if high>low and segment>.001:
-			drawn.append(path[i-1].lerp(path[i],(low-traveled)/segment))
-			drawn.append(path[i-1].lerp(path[i],(high-traveled)/segment))
-		traveled+=segment
-	if drawn.size()<2:return
-	charge_transfer.draw_polyline(drawn,Color(1.,.78,.20,.24),6.,true)
-	charge_transfer.draw_polyline(drawn,Color(1.,.94,.58,.92),2.4,true)
-	charge_transfer.draw_polyline(drawn,Color(1.,1.,.94),.8,true)
+var normal_rim_halo:TextureRect
+var ultimate_rim_halo:TextureRect
+const READY_RIM_NORMAL_TIMES := [0.,.06,.185,.305,.5,1.]
+const READY_RIM_ULTIMATE_TIMES := [0.,.135,.26,.38,.5,1.]
+const READY_RIM_VALUES := [.46,1.,.74,.9,.74,.74]
+func _ready_rim_alpha(age:float,ultimate:bool)->float:
+	# Figma 5371:2 / 5371:22 share the authored two-second opacity timeline.
+	var times:Array=READY_RIM_ULTIMATE_TIMES if ultimate else READY_RIM_NORMAL_TIMES
+	var phase:=fposmod(age,2.)/2.
+	for i in range(1,times.size()):
+		if phase<=times[i]:return lerpf(READY_RIM_VALUES[i-1],READY_RIM_VALUES[i],(phase-times[i-1])/(times[i]-times[i-1]))
+	return .74
+func _circle_material(code:String)->ShaderMaterial:
+	var shader:=Shader.new();shader.code=code
+	var material:=ShaderMaterial.new();material.shader=shader
+	return material
+func _surface(target:TextureRect,diameter:float,color:Color,width:float)->void:
+	target.material=_circle_material(CIRCLE_SURFACE_SHADER)
+	target.material.set_shader_parameter("diameter",diameter)
+	target.material.set_shader_parameter("rim_color",color)
+	target.material.set_shader_parameter("rim_width",width)
+func _mask_icon(target:TextureRect,radius:float)->void:
+	target.material=_circle_material(CIRCLE_ART_SHADER)
+	_sync_icon_mask_size(target)
+	target.material.set_shader_parameter("radius",radius)
+func _sync_icon_mask_size(target:TextureRect)->void:
+	if target.texture==null or target.material==null:return
+	var texture_id:=target.texture.get_instance_id()
+	if target.get_meta("circle_mask_texture",0)==texture_id:return
+	target.set_meta("circle_mask_texture",texture_id)
+	var texture_size:=target.texture.get_size()
+	var drawn_size:=texture_size*minf(target.size.x/texture_size.x,target.size.y/texture_size.y)
+	target.material.set_shader_parameter("art_size",drawn_size)

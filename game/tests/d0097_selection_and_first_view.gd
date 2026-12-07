@@ -38,7 +38,12 @@ func run():
  check(is_instance_valid(s.enemy_info) and s.enemy_info.visible and s.enemy_info.shown_number==1,"skipped entrance still automatically shows selected information")
  if s.information_entry!=null:s.information_entry.custom_step(.3)
  var box=s.enemy_info
- check(box.size==Vector2(625,264) and is_equal_approx(box.position.x+box.size.x,1634.),"fixed panel aligns with rules right edge")
+ var rules=s.top_group.get_node("HuntSelectionRules")
+ check(box.size==Vector2(625,264) and is_equal_approx(box.position.x+box.size.x,rules.position.x+rules.size.x),"fixed panel aligns with rules right edge")
+ var reset=s.page.get_node("HuntSelectionReset")
+ check(reset.position.x<100. and reset.position.y>s.prepare_button.position.y and reset.get_parent()==s.page,"reset stays at bottom left outside header")
+ check(s.boar.texture.resource_path.ends_with("boar-approved.png"),"settled boar uses approved Figma pose")
+ check(s.prepare_button.get_node("FooterText").text=="전투 준비" and s.auto_hunt_button.get_node("FooterText").text=="자동 전투","native inset footer text uses approved wording")
  s.choose(Catalog.route_id(2));s.choose(Catalog.route_id(3));s.choose(Catalog.route_id(1))
  check(box==s.enemy_info and box.shown_number==1,"rapid valid changes keep shell and only last information")
  check(s.sparrow.name=="SelectedStageSparrow" and s.sparrow.get_parent()==s.footer,"one separate sparrow follows valid selection")
