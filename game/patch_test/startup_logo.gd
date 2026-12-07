@@ -23,6 +23,7 @@ func _ready() -> void:
 	fit_logo()
 
 func fit_logo() -> void:
+	if size.x <= 0.0 or size.y <= 0.0: return
 	# The native boot image is sized in physical window pixels, before canvas stretch.
 	var pixels := Vector2(get_window().size).max(Vector2.ONE)
 	var canvas_ratio := minf(size.x / pixels.x, size.y / pixels.y)
