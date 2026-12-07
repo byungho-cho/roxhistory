@@ -14,7 +14,6 @@ param(
     [switch]$Windows,
     [switch]$LegacyAndroid379,
     [switch]$LegacyAndroid433,
-    [switch]$LegacyWindows379,
     [string]$EditorSettingsPath
 )
 $ErrorActionPreference = 'Stop'
@@ -37,12 +36,6 @@ if ($LegacyAndroid433) {
     $base = '0.379.433'
     $baseCommit = '4aa1c3fef6aed51cbae89c9632ee5b9e38c5d18f'
     $runtime = 'godot-4.5.1-android-433'
-}
-if ($LegacyWindows379) {
-    if (!$Windows -or $InitializeChannel -or $LegacyAndroid379 -or $LegacyAndroid433) { throw 'Select the existing Windows 379 compatibility channel only.' }
-    $base = '0.379.379'
-    $baseCommit = '931eaace10e2067824d7b8a707780c2c5fc7dc63'
-    $runtime = 'godot-4.5.1-windows-379'
 }
 $platform = if ($Windows) { 'Windows Desktop' } else { 'Android' }
 $tag = if ($Windows) { "windows-patches-$base" } else { "android-patches-$base" }
