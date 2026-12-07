@@ -1,5 +1,8 @@
 extends Node2D
 
+signal skill_started(hero: String, move: String, cost: int)
+var auto_skills := false
+
 const SkillCharge := preload("res://scripts/hunt_skill_charge.gd")
 
 const BasicRope := preload("res://scripts/saebom_rope_sling_basic_presentation.gd")
@@ -741,6 +744,7 @@ func _request(key:String,i:int)->void:
 	var target:=_target(i)
 	if target<0:return
 	units[i].sp-=float(cost)
+	skill_started.emit(str(units[i].id), key, cost)
 	if is_instance_valid(cast_notice_paint):
 		if i==2 and key=="chain":
 			cast_notices.erase(i) # The distinct five-second support badge is drawn by the lab.
@@ -1957,7 +1961,13 @@ func _step(dt:float)->void:
 		if i >= 3 and units[1].hp > 0 and float(u.get("uram_spirit_taunt_start", 0.0)) > elapsed:
 			continue
 		if float(u.get("uram_splash_stun_until",0.))>elapsed:continue
-		if i < 3: u.sp = SkillCharge.advance(u.sp, dt)
+		if i < 3:
+			u.sp = SkillCharge.advance(u.sp, dt)
+			if auto_skills and _free_to_cast(i):
+				var chain_ready: bool = u.sp + .000001 >= 3.0 and story_allows(i, "chain")
+				if i == 1: chain_ready = chain_ready and _squad_guard_candidate() >= 0
+				if chain_ready: _request("chain", i)
+				elif u.sp + .000001 >= 2.0: _request("skill", i)
 		var target:=_target(i)
 		if target<0:continue
 		var ours:Vector2=u.feet

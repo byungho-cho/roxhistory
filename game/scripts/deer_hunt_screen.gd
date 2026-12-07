@@ -17,6 +17,11 @@ var prep_ally_count := 3
 var prep_ally_indices: Array[int] = []
 var party_picker: Control
 const HuntParty := preload("res://scripts/hunt_party_picker.gd")
+const QuickDeploy := preload("res://scripts/hunt_quick_deploy.gd")
+var quick_deploy_button: DemoButton
+var battle_speed := 1.0
+var speed_button: DemoButton
+var speed_label: Label
 # From the allied formation's centroid to the opposing formation's centroid.
 const PREP_ALLY_FORWARD := Vector2(900, -634)
 const PREP_PREY_IDLE_RATE := .5
@@ -398,6 +403,7 @@ var prep_camera_guide: CanvasLayer
 const PrepCameraGuide := preload("res://scripts/hunt_prep_camera_guide.gd")
 
 func _ready() -> void:
+	rules.external_auto_skills = true
 	chapter_story_number = int(app.chapter_one_story_number(int(app.hunt_stage)))
 	use_common_meadow = chapter_story_number > 0 or int(app.hunt_stage)/6 == 0
 	chapter_story_preview = chapter_story_number >= 2
@@ -1037,9 +1043,10 @@ func build_preparation() -> void:
 	prep_image(footer_right,preload(PREP_02E_DIR+"start-shadow.svg"),Rect2(1335.2,893.2,274.6,28.6))
 	var start := prep_action("사냥 시작",Rect2(1335,824,286,90),Rect2(91,19,164,50),30,preload(PREP_02E_DIR+"start-stone.png"),start_combat,Color("572d14"),false)
 	start.name = "StartBattle"
-	var quick := prep_action("빠른 출전",Rect2(1073,824,247,90),Rect2(63,19,149,50),26,preload(PREP_02E_DIR+"quick-stone.png"),func():pass,Color("f9ead0"))
+	var quick := prep_action("빠른 출전",Rect2(1073,824,247,90),Rect2(63,19,149,50),26,preload(PREP_02E_DIR+"quick-stone.png"),quick_deploy,Color("f9ead0"))
 	quick.name="QuickDeploy"
-	quick.disabled = true
+	quick_deploy_button = quick
+	_refresh_quick_deploy()
 	preparation_han_portrait = build_match_header(preparation_power, false)
 	prep_ally_portrait = build_match_header(power_header, true)
 	power_header.hide()
@@ -1077,6 +1084,40 @@ func _eligible_hunt_party() -> Array:
 	if rules.first_hunt or not bool(chapter_story_encounter.get("free_replay", false)):
 		return ChapterOneCatalog.SOLO
 	return ChapterOneCatalog.replay_opening_party(app.hunt_recruitment_clears())
+
+
+func _quick_deploy_plan() -> Dictionary:
+	var party: Array = []
+	var cells := {}
+	for i in FORMATION_HERO_IDS.size():
+		cells[FORMATION_HERO_IDS[i]] = assigned_cells[i]
+		if i in prep_ally_indices: party.append(FORMATION_HERO_IDS[i])
+	var limit := 1 if rules.first_hunt else int(chapter_story_encounter.get("party_limit", QuickDeploy.MAX_PARTY))
+	return QuickDeploy.plan(party, _eligible_hunt_party(), cells, ALLY_CELLS.size(), limit)
+
+
+func _refresh_quick_deploy() -> void:
+	if is_instance_valid(quick_deploy_button):
+		quick_deploy_button.disabled = running or transition_elapsed >= 0.0 or not _quick_deploy_plan().enabled
+
+
+func quick_deploy() -> void:
+	if not arrival_finished or running or transition_elapsed >= 0.0 or app.modal or not app.application_active: return
+	var plan := _quick_deploy_plan()
+	if not plan.enabled: return
+	for i in FORMATION_HERO_IDS.size():
+		assigned_cells[i] = int(plan.cells.get(FORMATION_HERO_IDS[i], -1))
+	formation_changed = true
+	var selected: Array[String] = []
+	selected.assign(plan.party)
+	var previous: Array = []
+	for i in prep_ally_indices: previous.append(FORMATION_HERO_IDS[i])
+	if selected != previous:
+		_confirm_party(selected)
+		return
+	hunt_audio.cue("S04")
+	update_actors(0.0)
+	_refresh_quick_deploy()
 
 
 func _open_party_picker() -> void:
@@ -1325,6 +1366,15 @@ func build_duel_header() -> void:
 	speed_indicator = app.picture(header_right, preload("res://assets/ui/hunt-readiness/X2-0.png"), Rect2(868, 10, 46, 46))
 	speed_indicator.name = "HuntSpeed"
 	speed_indicator.accessibility_name = "전투 속도 1배"
+	speed_button = make_button(speed_indicator, "", Rect2(0,0,46,46), toggle_speed)
+	speed_button.name = "HuntSpeedToggle"
+	clear_button_art(speed_button)
+	speed_button.accessibility_name = "전투 속도 1배, 눌러 2배로 전환"
+	speed_label = caption(speed_indicator, "1X", Rect2(12,33,22,11), 9, Color("f4e1b5"))
+	var speed_ink := StyleBoxFlat.new()
+	speed_ink.bg_color = Color("171c1c")
+	speed_ink.set_corner_radius_all(2)
+	speed_label.add_theme_stylebox_override("normal", speed_ink)
 	speed_indicator.hide()
 	_build_pause_chrome()
 	power_lock_button = HuntPowerUI.LockButton.new()
@@ -1352,7 +1402,7 @@ func clear_hunt_power_input() -> void:
 	touch_points.clear()
 	clear_formation_drag()
 	power_lock_button.clear()
-	for button in [battle_settings_button, exit_button, auto_button]:
+	for button in [battle_settings_button, exit_button, auto_button, speed_button]:
 		button.clear()
 	for card in party_cards:
 		card.hud.cancel_touch()
@@ -1446,7 +1496,13 @@ func toggle_control(parent: Control, rect: Rect2, label: String, asset: String, 
 func toggle_auto() -> void:
 	if not battle_toggles_unlocked or exit_popup or app.modal or result_shown or _story_bottom_controls_locked():return
 	hunt_audio.cue("S06")
-	rules.set_auto(not rules.auto_enabled and transition_elapsed>=0 or running and not rules.auto_enabled)
+	rules.set_auto(running and not rules.auto_enabled)
+	update_toggles()
+
+
+func toggle_speed() -> void:
+	if not battle_toggles_unlocked or not running or exit_popup or app.modal or result_shown or _story_bottom_controls_locked(): return
+	battle_speed = 2.0 if battle_speed == 1.0 else 1.0
 	update_toggles()
 
 func update_toggles() -> void:
@@ -1455,6 +1511,11 @@ func update_toggles() -> void:
 	auto_button.visible=battle_toggles_unlocked and combat_layout and running and not chapter_record_entry and not _story_bottom_controls_locked()
 	auto_button.disabled=not auto_button.visible
 	speed_indicator.visible = auto_button.visible
+	speed_button.disabled = not auto_button.visible
+	speed_indicator.texture = load("res://assets/ui/hunt-readiness/X2-%d.png" % int(battle_speed == 2.0))
+	speed_button.accessibility_name = "전투 속도 %d배, 눌러 %d배로 전환" % [int(battle_speed), 1 if battle_speed == 2.0 else 2]
+	speed_indicator.accessibility_name = "전투 속도 %d배" % int(battle_speed)
+	speed_label.text = "%dX" % int(battle_speed)
 	var active:bool=rules.auto_enabled
 	var icon:TextureRect=auto_button.get_meta("toggle_icon")
 	icon.texture=load("res://assets/ui/hunt-readiness/AUTO-%d.png"%int(active))
@@ -1659,7 +1720,7 @@ func _open_battle_pause(with_cue:bool) -> void:
 	clear_formation_drag()
 	story_cutin_pointer = -2
 	story_cutin_touch = Vector2.INF
-	for control in [battle_settings_button,exit_button,auto_button,power_lock_button]:
+	for control in [battle_settings_button,exit_button,auto_button,speed_button,power_lock_button]:
 		control.clear()
 	# A touch begun before the overlay must not activate an underlying skill.
 	for card in party_cards:card.hud.cancel_touch()
@@ -2118,6 +2179,7 @@ func handle_formation_pointer(event: InputEvent, global_coordinates: bool) -> bo
 	if drag_pointer==-2:
 		if not pressed:return false
 		for index in prep_ally_indices:
+			if assigned_cells[index] < 0: continue
 			var feet := prep_cell_center(assigned_cells[index], true)
 			if Rect2(feet-Vector2(22,53),Vector2(44,58)).has_point(at):
 				select_hunter(index)
@@ -2177,7 +2239,7 @@ func _restore_hunt_formation() -> void:
 	for i in prep_ally_indices:
 		_restore_hunt_cell(i,saved,reserved)
 	for i in prep_ally_indices:
-		if assigned_cells[i]<0:_choose_hunt_cell(i,reserved)
+		if assigned_cells[i]<0 and saved.get(FORMATION_HERO_IDS[i], -2) != -1: _choose_hunt_cell(i,reserved)
 	for i in FORMATION_HERO_IDS.size():
 		if i in prep_ally_indices:
 			continue
@@ -2235,6 +2297,7 @@ func move_hunter(index: int) -> void:
 	if occupying>=0:assigned_cells[occupying] = assigned_cells[selected_hunter]
 	assigned_cells[selected_hunter] = index
 	formation_changed=true
+	_refresh_quick_deploy()
 	hunt_audio.cue("S04")
 
 func _show_hunt_hp_loss(victim:int,before:int,after:int)->void:
@@ -2286,6 +2349,10 @@ func start_combat(automatic := false) -> void:
 		start_combat(automatic)
 		return
 	if not arrival_finished or chapter_record_entry or combat_layout or running or transition_elapsed>=0 or not app.application_active or app.modal:return
+	for i in prep_ally_indices:
+		if assigned_cells[i] < 0:
+			_refresh_quick_deploy()
+			return
 	if not _persist_hunt_formation(automatic):return
 	clear_formation_drag()
 	pan_pointer = -2
@@ -2335,6 +2402,9 @@ func start_combat(automatic := false) -> void:
 		hunters[0].display.material = null
 		deer.display.material = null
 	transition_elapsed = 0.0
+	# Clear deployment labels synchronously, before a battle backend creates HP bars.
+	for tag in prep_tags: tag.hide()
+	for tag in chapter_prep_foe_tags: tag.hide()
 	preparation.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	if keep_prepared_combat_frame:
 		preparation_exit_tween=create_tween().set_parallel(true)
@@ -3915,14 +3985,16 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	return true
 
 func _process(delta: float) -> void:
+	if not running and transition_elapsed < 0.0: _refresh_quick_deploy()
 	if is_instance_valid(exit_popup):
 		exit_popup.visible = not app.modal
 	# Preserve deterministic contact steps on both 30 and 60 fps displays.
-	if running and _uses_independent_first_hunt() and delta>.018:
-		var steps:=ceili(delta*60.)
+	var combat_delta := delta * battle_speed if running and not result_shown else delta
+	if running and combat_delta>.018:
+		var steps:=ceili(combat_delta*60.)
 		for i in steps:
-			_tick_hunt_frame(delta/float(steps))
-	else:_tick_hunt_frame(delta)
+			_tick_hunt_frame(combat_delta/float(steps))
+	else:_tick_hunt_frame(combat_delta)
 	if _uses_forest_duel_spacing():
 		BattleToon.apply(deer.camera, 0.72)
 		if not hunters.is_empty() and is_instance_valid(hunters[0]) and hunters[0].visible:
@@ -4022,6 +4094,7 @@ func _advance_hunt_frame(delta: float) -> void:
 		advance_transition(delta)
 		return
 	if running and is_instance_valid(chapter_story_battle):
+		chapter_story_battle.auto_skills = rules.auto_enabled and battle_toggles_unlocked
 		var had_cinema: bool = chapter_story_battle.han_cinema_active()
 		if chapter_story_battle.story_outcome.is_empty() or had_cinema:
 			chapter_story_battle.effect_level = app.battle_effect_level()
@@ -4064,6 +4137,10 @@ func _advance_hunt_frame(delta: float) -> void:
 		advance_transition(delta)
 		if is_instance_valid(chapter_story_battle): return
 	elif running and not result_shown:
+		if rules.auto_enabled and battle_toggles_unlocked and not rules.manual_only:
+			for i in prep_ally_indices:
+				if _can_submit_manual_chain(i): _on_party_skill_requested("chain", i)
+				elif _can_hunt_2sp(i): _on_party_skill_requested("skill", i)
 		var active_visual := delta/maxf(Engine.time_scale,.0001)
 		manual_input_clock += active_visual
 		camera_accent_age += active_visual
@@ -4794,7 +4871,7 @@ func update_actors(delta: float) -> void:
 	var han_head_ground := Vector2.INF
 	for i in hunters.size():
 		var hunter := hunters[i]
-		if i not in prep_ally_indices:
+		if i not in prep_ally_indices or (not running and transition_elapsed < 0.0 and assigned_cells[i] < 0):
 			hunter.hide()
 			hunter.viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 			continue
@@ -5100,7 +5177,7 @@ func update_actors(delta: float) -> void:
 		var tag:=prep_tags[i]
 		var actor=hunters[i] if i<3 else deer
 		tag.position=actor.position+Vector2(0,-63*BATTLEFIELD_MODEL_MULTIPLIER*ally_display_correction(actor.display)+PREP_ALLY_LEVEL_NUDGE if i<3 else -deer.world_height*deer.scale.y*ally_display_correction(deer.display)-PREP_PREY_LEVEL_CLEARANCE)
-		tag.visible=arrival_finished and transition_elapsed<0.0 and not running and (i==3 or i in prep_ally_indices)
+		tag.visible=arrival_finished and transition_elapsed<0.0 and not running and (i==3 or (i in prep_ally_indices and assigned_cells[i]>=0))
 	if chapter_one_solo:
 		for i in [1,2]:head_headers[i].panel.hide()
 	_sync_chapter_preparation_foes()
@@ -5301,7 +5378,7 @@ func _pose_adult_boar(adult:NativeBoar, charge:bool) -> void:
 		adult.sample_native_phase("idle",fposmod(deer.clock,float(adult_markers.idle)))
 
 func draw_stage() -> void:
-	if arrival_finished and not combat_layout and (transition_elapsed < 0.0 or formation_vs != null):
+	if arrival_finished and not combat_layout and assigned_cells[selected_hunter] >= 0 and (transition_elapsed < 0.0 or formation_vs != null):
 		var cell := drag_cell if dragging and drag_cell>=0 else assigned_cells[selected_hunter]
 		var center := prep_cell_center(cell, true)
 		var corners := _prep_cell_polygon(center)

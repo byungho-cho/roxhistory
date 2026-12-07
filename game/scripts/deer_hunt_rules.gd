@@ -63,6 +63,7 @@ var basic_lock := 0.0
 var orb_lock := 0.0
 var action_lock := 0.0
 var auto_enabled := false
+var external_auto_skills := false
 var reserved_skill := ""
 var rng := RandomNumberGenerator.new()
 
@@ -318,7 +319,7 @@ func advance(delta: float, tick_rally := true, prefer_manual := false) -> String
 	if prefer_manual:
 		return ""
 	var queued := reserved_skill
-	if auto_enabled and use_skill(queued):
+	if auto_enabled and not external_auto_skills and use_skill(queued):
 		if auto_enabled:
 			reserved_skill = next_auto_skill()
 		return queued
