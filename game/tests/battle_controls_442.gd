@@ -100,6 +100,10 @@ func run():
  check(h.quick_deploy_button.disabled,"three deployed disables actual quick button")
  var original=h.assigned_cells.duplicate();h.assigned_cells[2]=-1;h._refresh_quick_deploy()
  check(not h.quick_deploy_button.disabled,"actual button activates with one unplaced selected hero")
+ var replay_flags=h.chapter_story_encounter.duplicate(true)
+ h.chapter_story_encounter.free_replay=false
+ check(h._quick_deploy_plan().enabled,"authored selected recruits remain deployable while party picker is locked")
+ h.chapter_story_encounter=replay_flags
  await tap(h.quick_deploy_button)
  check(h.assigned_cells[0]==original[0] and h.assigned_cells[1]==original[1] and h.assigned_cells[2]>=0,"actual quick action preserves two manual positions and fills reserve")
  check(h.quick_deploy_button.disabled and not h.running,"quick action ends disabled and waits for Start")

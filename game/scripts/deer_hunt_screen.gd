@@ -1092,8 +1092,12 @@ func _quick_deploy_plan() -> Dictionary:
 	for i in FORMATION_HERO_IDS.size():
 		cells[FORMATION_HERO_IDS[i]] = assigned_cells[i]
 		if i in prep_ally_indices: party.append(FORMATION_HERO_IDS[i])
+	# Authored story parties may include recruits while the party picker is locked.
+	var eligible := _eligible_hunt_party().duplicate()
+	for hero in party:
+		if hero not in eligible: eligible.append(hero)
 	var limit := 1 if rules.first_hunt else int(chapter_story_encounter.get("party_limit", QuickDeploy.MAX_PARTY))
-	return QuickDeploy.plan(party, _eligible_hunt_party(), cells, ALLY_CELLS.size(), limit)
+	return QuickDeploy.plan(party, eligible, cells, ALLY_CELLS.size(), limit)
 
 
 func _refresh_quick_deploy() -> void:
