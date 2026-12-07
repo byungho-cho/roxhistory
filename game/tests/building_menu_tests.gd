@@ -14,7 +14,7 @@ func home_point()->Vector2:
 func mouse(at:Vector2,pressed:bool)->InputEventMouseButton:
 	var event:=InputEventMouseButton.new();event.position=at;event.button_index=MOUSE_BUTTON_LEFT;event.pressed=pressed;return event
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(4);app.test_mode=true
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(4);app.test_mode=true
 	app.model=GameState.new(SaveStore.new("user://menu_%s"%Time.get_ticks_usec()));app.model.start_new()
 	var state:Dictionary=app.model.state.duplicate(true);state.wood=100;state.stone=100;app.model.commit(state)
 	check(app.model.build(Vector2.ZERO,0),"Fixture house built at normal 20/20 cost")

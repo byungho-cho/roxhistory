@@ -8,7 +8,7 @@ func check(ok: bool, message: String) -> void:
 func frames(count: int) -> void:
 	for i in count: await process_frame
 func run() -> void:
-	var app: Node = load("res://scenes/main.tscn").instantiate()
+	var app: Node = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await frames(2)
 	app.model.start_new(); app.start_region(); app.close_modal()

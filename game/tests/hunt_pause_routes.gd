@@ -81,7 +81,7 @@ func _run()->void:
 		quit(90)
 		return
 	var gfx := DisplayServer.get_name()!="headless"
-	app=load("res://scenes/main.tscn").instantiate()
+	app=load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.model.start_new({},true)

@@ -16,7 +16,7 @@ func snap(name:String)->void:
 	await frames();await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://reports/preview-"+name+".png")
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.start_region();await frames()
 	for a in app.world.animals:a.set_physics_process(false)
 	for r in app.world.residents:r.set_physics_process(false)

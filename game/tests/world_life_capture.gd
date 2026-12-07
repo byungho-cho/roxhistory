@@ -8,7 +8,7 @@ func snap(label: String) -> void:
 	root.get_texture().get_image().save_png("res://reports/worldlife-"+label+".png")
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute("res://reports")
-	app = load("res://scenes/main.tscn").instantiate()
+	app = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app); await frames(2)
 	app.model.start_new(); app.start_region(); app.close_modal(); await frames(30)
 	await snap("settlement")

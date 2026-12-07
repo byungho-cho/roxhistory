@@ -6,7 +6,7 @@ func check(ok:bool,message:String) -> void:
 	checks+=1
 	if not ok:failed.append(message);push_error(message)
 func run() -> void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region")
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region")
 	var map:RegionSelection=app.region_selection
 	check(is_equal_approx(map.zoom,1),"Initial region screen uses full overview")
 	check(map.selected=="amsa" and not map.start_button.disabled,"Playable Amsa is initial detail")

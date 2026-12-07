@@ -42,7 +42,7 @@ func all_controls_inside(node: Node, rect: Rect2) -> void:
 
 func run_tests() -> void:
 	DirAccess.make_dir_recursive_absolute("res://reports")
-	app = load("res://scenes/main.tscn").instantiate()
+	app = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.show_screen("onboarding")

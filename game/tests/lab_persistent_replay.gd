@@ -11,7 +11,7 @@ func advance(lab, seconds: float):
 	for frame in ceili(seconds/.02): lab._process(.02)
 func run():
 	if not OS.get_user_data_dir().replace("\\","/").contains("D0090-QA"): quit(90); return
-	app=load("res://scenes/main.tscn").instantiate()
+	app=load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.application_active=true

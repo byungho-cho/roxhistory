@@ -51,7 +51,7 @@ func run() -> void:
 	if not OS.get_cmdline_user_args().has("--test-ui"):
 		quit(90)
 		return
-	app = load("res://scenes/main.tscn").instantiate()
+	app = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.application_active = true

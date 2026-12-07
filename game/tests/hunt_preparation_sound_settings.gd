@@ -68,7 +68,7 @@ func direct(app: Node) -> bool:
 func run() -> void:
 	var safe := OS.get_environment("APPDATA").replace("\\","/").to_lower()
 	if not safe.contains("hunt-sound-qa") or not OS.get_user_data_dir().replace("\\","/").to_lower().begins_with(safe+"/"): quit(90);return
-	var scene := load("res://scenes/main.tscn") as PackedScene
+	var scene := load("res://scenes/game.tscn") as PackedScene
 	var app := scene.instantiate()
 	root.add_child(app)
 	await process_frame

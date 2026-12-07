@@ -3,7 +3,7 @@ func _initialize()->void:call_deferred("run")
 func frames(n:int)->void:
 	for i in n:await process_frame
 func run()->void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(5)
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(5)
 	app.model=GameState.new(SaveStore.new("user://ground_%s"%Time.get_ticks_usec()));app.model.start_new();app.enter_game();await frames(20)
 	for dimensions in [Vector2i(1280,720),Vector2i(540,960)]:
 		root.size=dimensions;await frames(20)

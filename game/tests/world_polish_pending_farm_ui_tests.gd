@@ -7,7 +7,7 @@ func move_bubble_to(button:Control,point:Vector2)->void:
  app.world.player.pan_camera(point-button.get_global_rect().get_center());app.world.player.camera.force_update_scroll()
 func run()->void:
  root.size=Vector2i(1280,800)
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
  app.model=GameState.new(SaveStore.new("user://polish_ui_%d"%Time.get_ticks_usec()));app.model.start_new();app.model.changed.connect(app.update_hud)
  var s:Dictionary=app.model.state.duplicate(true);s.chief_level=4;s.resident_count=4;s.family_next_at=Time.get_unix_time_from_system()+10000;s.resident_guide_seen=true
  s.homes=[{"uid":"h1","style":1,"claimed":true,"position":[800,900],"level":1,"cost":{"wood":20,"stone":10}}];s.built=true;s.reward_claimed=true

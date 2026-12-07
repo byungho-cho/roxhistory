@@ -97,7 +97,7 @@ func scenario(mode:String,stage:int)->void:
  ck(mode+" verified 192 art enabled only for ordinary cast",events.size()==1 and bool(events[0].ordinary)==(mode!="guard") and h.uram_nonparry_art_ready)
 func run()->void:
  root.size=Vector2i(960,540)
- app=load("res://scenes/main.tscn").instantiate()
+ app=load("res://scenes/game.tscn").instantiate()
  root.add_child(app)
  await process_frame
  for mode in ["early","late","miss","other","guard"]:await scenario(mode,0)

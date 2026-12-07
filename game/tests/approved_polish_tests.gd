@@ -11,7 +11,7 @@ func check(ok:bool,label:String)->void:
 	checks+=1
 	if not ok:failed.append(label);push_error(label)
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(2)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(2)
 	app.start_region();app.close_modal();await frames(3)
 	for r in app.world.residents:r.set_physics_process(false);r.collision_layer=0
 	for a in app.world.animals:a.set_physics_process(false)

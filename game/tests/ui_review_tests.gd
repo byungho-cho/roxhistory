@@ -13,7 +13,7 @@ func capture(label:String)->void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://reports/review-"+label+".png")
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(3)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(3)
 	app.start_region();await frames()
 	var saved:=JSON.stringify(app.model.state)
 	var toggle_at:Vector2=app.menu_toggle.get_global_transform()*(app.menu_toggle.size*.5)

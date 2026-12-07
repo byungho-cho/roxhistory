@@ -15,7 +15,7 @@ func snap(label: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://reports/"+label+".png")
 func run() -> void:
-	app = load("res://scenes/main.tscn").instantiate(); root.add_child(app); await process_frame
+	app = load("res://scenes/game.tscn").instantiate(); root.add_child(app); await process_frame
 	app.start_region();app.close_modal();app.set_process(false);app.canvas.visible = false
 	player=app.world.player
 	player.camera.top_level=true;player.camera.zoom=Vector2(1.4,1.4)

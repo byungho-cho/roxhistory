@@ -6,7 +6,7 @@ func shot(name:String) -> void:
 	root.get_texture().get_image().save_png("res://reports/"+name+".png")
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute("res://reports")
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
 	app.settings.set_value("app","sound",true);app.show_screen("region")
 	app.audio.bird_wait=9.5
 	var recorder:=AudioEffectRecord.new();recorder.format=AudioStreamWAV.FORMAT_16_BITS

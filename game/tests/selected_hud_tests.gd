@@ -17,7 +17,7 @@ func tap(control:DemoButton)->void:
  var down:=InputEventScreenTouch.new();down.index=8;down.pressed=true;down.position=control.size*.5;control._gui_input(down)
  var up:=InputEventScreenTouch.new();up.index=8;up.pressed=false;up.position=control.size*.5;control._gui_input(up)
 func run()->void:
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
  app.start_region();app.close_modal();await frames()
  app.world.player.position=Vector2(1150,810)
  await snap("unavailable")

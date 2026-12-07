@@ -18,7 +18,7 @@ func wait_positioning() -> void:
 	check(app.task=="gather" and not app.gather_approach,"Contact positioning finishes before testing the work sound timeline")
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute("res://reports")
-	app = load("res://scenes/main.tscn").instantiate(); root.add_child(app); await frames(2)
+	app = load("res://scenes/game.tscn").instantiate(); root.add_child(app); await frames(2)
 	var audio: DemoSoundscape = app.audio
 	var font: FontVariation = DemoArt.theme().default_font
 	var weight := TextServerManager.get_primary_interface().name_to_tag("wght")

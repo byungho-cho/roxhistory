@@ -12,7 +12,7 @@ func blocked(at:Vector2)->bool:
 	var pose:Transform2D=app.world.player.transform;pose.origin=at
 	return app.world.player.test_move(pose,Vector2.ZERO,null,.08,true)
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames();app.start_region();await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames();app.start_region();await frames()
 	var trees:Array=app.world.environment_props.filter(func(p):return p.kind=="tree")
 	var rocks:Array=app.world.environment_props.filter(func(p):return p.kind=="rock")
 	check(trees.size()==4 and rocks.size()==2,"Four independent trees and two decorative rocks")

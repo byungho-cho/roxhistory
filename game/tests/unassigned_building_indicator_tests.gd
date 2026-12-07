@@ -11,7 +11,7 @@ func snap(label:String)->void:
 
 func run()->void:
 	root.size=Vector2i(1280,720)
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.model=GameState.new(SaveStore.new("user://tests/unassigned_%d"%Time.get_ticks_usec()));app.model.start_new();app.model.changed.connect(app.update_hud)
 	var s:Dictionary=app.model.state.duplicate(true)
 	s.chief_level=4;s.resident_count=3;s.resident_roster=["resident-0","resident-1","resident-2"];s.family_joined=true;s.resident_guide_seen=true;s.family_next_at=Time.get_unix_time_from_system()+10000;s.pending_family_count=0

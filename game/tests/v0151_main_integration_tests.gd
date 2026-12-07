@@ -19,7 +19,7 @@ func backdrop_tap()->void:
  var touch:=InputEventScreenTouch.new();touch.pressed=true;touch.position=Vector2(3,3)
  app.overlay.get_child(0).gui_input.emit(touch)
 func run()->void:
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
  app.start_region();app.close_modal();await frames(6)
  check(app.model.chief_level()==0 and app.model.resident_count()==0,"Fresh entry has no HQ and no residents")
  check(app.model.state.wood==99999 and app.model.state.stone==99999 and app.model.state.tokens==99999,"All implemented starting resources are99999")

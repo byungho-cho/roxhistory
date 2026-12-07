@@ -13,7 +13,7 @@ func snap(name: String) -> void:
 	root.get_texture().get_image().save_png("res://reports/hero-"+name+".png")
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute("res://reports")
-	app=load("res://scenes/main.tscn").instantiate(); root.add_child(app); await process_frame
+	app=load("res://scenes/game.tscn").instantiate(); root.add_child(app); await process_frame
 	app.start_region(); app.close_modal(); app.set_process(false)
 	p=app.world.player; p.set_character_3d(true); p.position=Vector2(1060,1030)
 	app.canvas.visible=false; p.camera.top_level=true; p.camera.zoom=Vector2(1.4,1.4)

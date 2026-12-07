@@ -9,7 +9,7 @@ func check(ok:bool,label:String)->void:
 	checks+=1
 	if not ok:failed.append(label);push_error(label)
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(2);app.start_region();app.close_modal();await frames(3)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(2);app.start_region();app.close_modal();await frames(3)
 	var p:DemoPlayer=app.world.player
 	check(is_equal_approx(float(DemoConfig.get_data().move_speed),151.25*1.2),"Speed is exactly twenty percent over baseline")
 	check(ProjectSettings.get_setting("display/window/handheld/orientation")==0,"Android is landscape locked")

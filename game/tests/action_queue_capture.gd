@@ -2,7 +2,7 @@ extends SceneTree
 var app:Node
 func _initialize()->void:root.unfocusable=true;call_deferred("run")
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app)
 	for i in 3:await process_frame
 	app.start_region()
 	for i in 3:await process_frame

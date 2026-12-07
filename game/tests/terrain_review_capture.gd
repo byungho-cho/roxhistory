@@ -8,7 +8,7 @@ func capture(name:String)->void:
 	root.get_texture().get_image().save_png("res://reports/terrain-review/terrain-"+name+".png")
 func run()->void:
 	DirAccess.make_dir_recursive_absolute("res://reports/terrain-review")
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(5)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(5)
 	if app.model.state.is_empty():assert(app.model.start_new())
 	app.enter_game();await frames(25);app.set_process(false)
 	var before:Dictionary=app.model.state.duplicate(true)

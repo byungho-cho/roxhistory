@@ -11,7 +11,7 @@ func touch(at:Vector2,down:bool)->void:
 	var event:=InputEventScreenTouch.new();event.index=0;event.position=at;event.pressed=down;root.push_input(event,true)
 func _initialize()->void:call_deferred("run")
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(5)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(5)
 	app.model=GameState.new(SaveStore.new("user://integrated_%s"%Time.get_ticks_usec()));app.model.start_new()
 	app.model.build(Vector2.ZERO,0);app.model.claim_reward(0)
 	app.enter_game();await frames(15);app.set_process(false)

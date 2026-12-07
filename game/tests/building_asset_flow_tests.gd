@@ -9,7 +9,7 @@ func _initialize()->void:call_deferred("run")
 func frames(n:int)->void:
 	for i in n:await process_frame
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(5)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(5)
 	var store:=SaveStore.new("user://asset_flow_%s"%Time.get_ticks_usec())
 	app.model=GameState.new(store);app.model.start_new();app.enter_game();await frames(10)
 	app.set_process(false)

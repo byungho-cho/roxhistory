@@ -22,7 +22,7 @@ func snap(name: String) -> void:
 
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute("res://reports")
-	app = load("res://scenes/main.tscn").instantiate()
+	app = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.start_region()

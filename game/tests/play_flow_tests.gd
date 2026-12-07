@@ -19,7 +19,7 @@ func wait_work()->void:
 func tap(point:Vector2)->void:
 	app.world_tap(app.world.get_global_transform_with_canvas()*point)
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(3)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(3)
 	app.show_screen("title");app.toast("소리 켜짐");await frames(3);await snap("title-version-toast")
 	app.start_region();app.close_modal();await frames(5)
 	check(app.model.built_count()==0,"One existing hut and zero newly built huts")

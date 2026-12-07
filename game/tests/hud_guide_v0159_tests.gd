@@ -6,7 +6,7 @@ func click(at:Vector2)->void:
 	mouse(at,MOUSE_BUTTON_LEFT,true);mouse(at,MOUSE_BUTTON_LEFT,false)
 func run()->void:
 	root.size=Vector2i(1280,720)
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.test_mode=true;app.model=GameState.new(SaveStore.new("user://hud-guide-%d"%Time.get_ticks_usec()));app.model.start_new();app.model.changed.connect(app.update_hud)
 	var state:Dictionary=app.model.state.duplicate(true);state.chief_level=1;state.wood=1000;state.stone=1000;state.resident_guide_seen=true;state.family_next_at=Time.get_unix_time_from_system()+10000;app.model.commit(state)
 	app.enter_game();await frames(12)

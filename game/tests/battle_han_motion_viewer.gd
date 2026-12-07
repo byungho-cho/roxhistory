@@ -19,7 +19,7 @@ func run()->void:
 		root.add_child(viewer)
 		await process_frame
 	else:
-		app=load("res://scenes/main.tscn").instantiate()
+		app=load("res://scenes/game.tscn").instantiate()
 		root.add_child(app)
 		await process_frame
 		app.application_active=true

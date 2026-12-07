@@ -19,7 +19,7 @@ func run() -> void:
 			check(foot.y>=0 and foot.y<=0.18,"Swing stays above support plane within the revised foot-clearance envelope")
 	# Use the application's real character for the entire fixture. Keep one
 	# viewport lifetime rather than destroying and replacing it mid-frame.
-	var app: Node = load("res://scenes/main.tscn").instantiate()
+	var app: Node = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app);await process_frame;app.start_region();app.close_modal();app.set_process(false)
 	var p: DemoPlayer = app.world.player
 	p.set_character_3d(true);p.set_process(false);p.set_physics_process(false)

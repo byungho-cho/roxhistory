@@ -1,7 +1,7 @@
 extends "res://tests/building_hold_v056_tests.gd"
 func run()->void:
 	root.size=Vector2i(1280,800)
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.test_mode=true;app.model=GameState.new(SaveStore.new("user://menu_scroll_%d"%Time.get_ticks_usec()));app.model.start_new()
 	var fixture:Dictionary=app.model.state.duplicate(true);fixture.chief_level=4;fixture.wood=50;fixture.stone=50;fixture.resident_guide_seen=true;fixture.family_next_at=Time.get_unix_time_from_system()+10000
 	fixture.quests_done=FirstQuests.IDS.slice(0,3)

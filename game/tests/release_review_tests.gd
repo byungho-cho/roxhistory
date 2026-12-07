@@ -12,7 +12,7 @@ func snap(name:String)->void:
 	await process_frame;await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://reports/release-"+name+".png")
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
 	app.settings.set_value("app","sound",true);app.show_screen("title");await create_timer(.4).timeout
 	var horn:DemoButton=app.stage.get_node("SoundToggle")
 	for state in ["normal","hover","pressed","focus"]:check(horn.get_theme_stylebox(state) is StyleBoxEmpty,"Horn has no background/border in "+state)

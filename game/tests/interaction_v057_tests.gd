@@ -6,7 +6,7 @@ func destination_near(from:Vector2,distance:float)->Vector2:
 		if app.world.playable_rect().grow(-30).has_point(candidate) and VillageLayout.ground_ok(candidate) and not app.world.player.test_move(pose,Vector2.ZERO,null,.08,true) and not app.navigation.plan_route(candidate,[]).is_empty():return candidate
 	return Vector2.INF
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.test_mode=true;app.model=GameState.new(SaveStore.new("user://v057_%d"%Time.get_ticks_usec()));app.model.start_new();app.model.changed.connect(app.update_hud)
 	var state:Dictionary=app.model.state.duplicate(true);state.chief_level=4;app.model.commit(state)
 	app.enter_game();await frames(8)

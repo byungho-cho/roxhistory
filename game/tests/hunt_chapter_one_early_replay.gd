@@ -178,7 +178,7 @@ func check_reset_replay_roster() -> void:
 
 func run()->void:
  movie=DisplayServer.get_name()!="headless"
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
  app.model.start_new({},true);app.application_active=true
  if app.modal:app.close_modal()
  if not movie:

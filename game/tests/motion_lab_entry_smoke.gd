@@ -46,7 +46,7 @@ func run() -> void:
 		printerr("Refusing to access normal app save: ",OS.get_user_data_dir())
 		quit(90)
 		return
-	app=load("res://scenes/main.tscn").instantiate()
+	app=load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.application_active=true

@@ -8,7 +8,7 @@ func check(ok:bool,title:String)->void:
 func frames(n:int=4)->void:
 	for i in n:await process_frame;await physics_frame
 func run()->void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.model=GameState.new(SaveStore.new("user://v0158_ui_%s"%Time.get_ticks_usec()));app.model.state.clear()
 	app.show_screen("title");await frames()
 	check(app.stage.find_child("StartGame",true,false)!=null,"single start entry")

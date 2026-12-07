@@ -3,7 +3,7 @@ var app:Node
 func _initialize()->void:root.unfocusable=true;call_deferred("run")
 func tap(at:Vector2)->void:app.world_tap(app.world.get_global_transform_with_canvas()*at)
 func run()->void:
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
  app.start_region();app.close_modal();await process_frame;await physics_frame
  for a in app.world.animals:a.set_physics_process(false)
  for r in app.world.residents:r.set_physics_process(false)

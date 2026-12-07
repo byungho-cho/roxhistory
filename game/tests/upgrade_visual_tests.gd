@@ -8,7 +8,7 @@ func _initialize()->void:call_deferred("run")
 func frames(n:int)->void:
 	for i in n:await process_frame
 func run()->void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(5)
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(5)
 	var store:=SaveStore.new("user://upgrade_visual_%s"%Time.get_ticks_usec())
 	app.model=GameState.new(store);app.model.start_new();app.enter_game();await frames(15);app.set_process(false)
 	var state:Dictionary=app.model.state.duplicate(true);state.wood=300;state.stone=300;app.model.commit(state)

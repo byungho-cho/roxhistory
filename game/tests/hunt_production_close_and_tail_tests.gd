@@ -56,7 +56,7 @@ func test_winning_tail() -> void:
 	check("Native finish retained full tail, then once ordinary result",held and hunt.result_shown and hunt.hit_age>=1.19 and app.model.state.hunt_cleared==app.hunt_stage+1)
 
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate()
+	app=load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.application_active=true

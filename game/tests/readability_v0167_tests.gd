@@ -15,7 +15,7 @@ func run()->void:
  s=probe.state.duplicate(true);s.stone=5;probe.commit(s);probe.store.blocked=true
  check(not probe.debug_fill_resource("stone") and probe.state.stone==5,"Failed refill save preserves existing data")
  root.size=Vector2i(1280,800)
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
  app.model=GameState.new(SaveStore.new("user://readability_%d"%Time.get_ticks_usec()));app.model.start_new();app.model.changed.connect(app.update_hud)
  var fresh:Dictionary=app.model.state.duplicate(true);fresh.resident_guide_seen=true;fresh.quests_guides=FirstQuests.IDS.slice(0,3);fresh.family_next_at=Time.get_unix_time_from_system()+10000;app.model.commit(fresh)
  app.enter_game();await frames(12)

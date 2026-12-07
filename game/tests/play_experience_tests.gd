@@ -13,7 +13,7 @@ func touch(id: int, at: Vector2, down: bool) -> void:
 func drag(id: int, at: Vector2) -> void:
 	var e:=InputEventScreenDrag.new();e.index=id;e.position=at;root.push_input(e,true)
 func run() -> void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
 	app.settings.set_value("app","character_3d",false)
 	app.start_region();app.close_modal();await frames(3)
 	check(ProjectSettings.get_setting("input_devices/pointing/android/disable_scroll_deadzone",false),"Android symmetric pinch bypasses the native scroll deadzone")

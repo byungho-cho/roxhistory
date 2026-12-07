@@ -9,7 +9,7 @@ func walk(direction: Vector2, n: int) -> void:
 	app.joystick.clear()
 	await frames(18)
 func run() -> void:
-	app = load("res://scenes/main.tscn").instantiate(); root.add_child(app); await frames(2)
+	app = load("res://scenes/game.tscn").instantiate(); root.add_child(app); await frames(2)
 	app.settings.set_value("app","sound",true); app.show_screen("title"); await frames(70)
 	app.start_region(); app.world.player.set_character_3d(true); await frames(55); app.close_modal()
 	await walk(Vector2(0.88,-0.47),150)

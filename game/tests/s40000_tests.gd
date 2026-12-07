@@ -9,7 +9,7 @@ func check(ok:bool,message:String)->void:
 func frames(n:int)->void:
 	for i in n:await physics_frame;await process_frame
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(3)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(3)
 	app.start_region();app.close_modal();await frames(3)
 	var w:DemoWorld=app.world
 	check(w.get_node("Terrain").texture.resource_path==SceneStyle.TERRAIN,"Approved diagonal river background loaded")

@@ -19,7 +19,7 @@ func seed_state(cleared: int):
 func run():
  if not OS.get_user_data_dir().replace("\\","/").contains("D0089-QA"):
   quit(90); return
- app = load("res://scenes/main.tscn").instantiate()
+ app = load("res://scenes/game.tscn").instantiate()
  root.add_child(app)
  await process_frame
  app.model.start_new({},true)

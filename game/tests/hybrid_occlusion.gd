@@ -29,7 +29,7 @@ func walk_to(target: Vector2, limit: float = 6.0) -> void:
 
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute("res://reports")
-	app = load("res://scenes/main.tscn").instantiate()
+	app = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.model.start_new()

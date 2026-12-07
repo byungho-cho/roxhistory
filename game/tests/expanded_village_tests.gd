@@ -6,7 +6,7 @@ func check(ok:bool,label:String)->void:
 	if not ok:failures.append(label);push_error(label)
 func _initialize()->void:call_deferred("run")
 func run()->void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app)
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app)
 	for i in 5:await process_frame
 	var store:=SaveStore.new("user://expanded_%s"%Time.get_ticks_usec())
 	app.model=GameState.new(store);app.model.start_new()

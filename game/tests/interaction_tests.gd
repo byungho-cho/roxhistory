@@ -21,7 +21,7 @@ func wait_work() -> void:
 		await physics_frame; limit += 1
 	check(app.task == "","Work finishes within bounded engine physics time")
 func run() -> void:
-	app = load("res://scenes/main.tscn").instantiate(); root.add_child(app)
+	app = load("res://scenes/game.tscn").instantiate(); root.add_child(app)
 	await process_frame
 	app.start_region(); app.close_modal(); app.application_active = true
 	var p: DemoPlayer = app.world.player

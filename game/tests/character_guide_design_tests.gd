@@ -4,7 +4,7 @@ func snap(file:String)->void:
  await frames(8);await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png("res://reports/guide-refactor-"+file+".png")
 func run()->void:
  root.size=Vector2i(1200,675)
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
  app.model=GameState.new(SaveStore.new("user://guide_design_%d"%Time.get_ticks_usec()));app.model.start_new();app.model.changed.connect(app.update_hud)
  var s:Dictionary=app.model.state.duplicate(true);s.chief_level=4;s.family_next_at=Time.get_unix_time_from_system()+10000;s.quests_done=FirstQuests.IDS.slice(0,3);s.quests_claimed=FirstQuests.IDS.slice(0,3);s.quests_guides=FirstQuests.IDS.slice(0,4);app.model.commit(s);app.enter_game();await frames(12)
  var before:Dictionary=app.model.state.duplicate(true);var hero:Vector2=app.world.player.position

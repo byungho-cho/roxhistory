@@ -14,7 +14,7 @@ func capture(label:String)->void:
 	DirAccess.make_dir_recursive_absolute("res://reports/queued-action")
 	root.get_texture().get_image().save_png("res://reports/queued-action/"+label+".png")
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(5)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(5)
 	app.model=GameState.new(SaveStore.new("user://queued_%s"%Time.get_ticks_usec()));app.model.start_new();app.enter_game();await frames(20)
 	var indicator:QueuedActionIndicator=app.queued_action_indicator
 	check(not indicator.visible,"Empty reservation hidden")

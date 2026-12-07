@@ -221,7 +221,7 @@ func try_front_finisher(stage:int)->void:
  check("Stage "+str(stage)+" front solo native contact deals unboosted eight",hunt.rules.deer_hp==before_hp-8)
 
 func run()->void:
- app=load("res://scenes/main.tscn").instantiate()
+ app=load("res://scenes/game.tscn").instantiate()
  root.add_child(app)
  await process_frame
  app.application_active=true

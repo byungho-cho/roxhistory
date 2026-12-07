@@ -46,7 +46,7 @@ func run()->void:
 	check(migrated.state.wood==375 and migrated.state.grain==100 and "chief_upgrade" in migrated.state.quests_done,"Legacy milestones credited without truncating existing stock")
 	check(GameState.new(legacy_store).state.wood==375,"Legacy credit is idempotent")
 	root.size=Vector2i(1280,800)
-	app=load("res://scenes/main.tscn").instantiate()
+	app=load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await frames()
 	app.model=model

@@ -87,7 +87,7 @@ func _rules_suite() -> void:
 
 
 func _screen_suite() -> void:
-	var app: Node = load("res://scenes/main.tscn").instantiate()
+	var app: Node = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	_check(app.has_method("prepare_selected_hunt"), "Main production script loaded")

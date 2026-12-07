@@ -1,7 +1,7 @@
 extends SceneTree
 func _initialize():call_deferred("run")
 func run():
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app)
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app)
 	await process_frame
 	for screen in ["onboarding","title","region"]:
 		app.show_screen(screen)

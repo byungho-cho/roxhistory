@@ -9,7 +9,7 @@ func capture(name:String) -> void:
  await process_frame;await RenderingServer.frame_post_draw
  root.get_texture().get_image().save_png("res://reports/aurora-"+name+".png")
 func run() -> void:
- var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region");await create_timer(.6).timeout
+ var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region");await create_timer(.6).timeout
  var map:RegionSelection=app.region_selection
  var saved:String=JSON.stringify(app.model.state)
  for key in ["jeongok","amsa","dongsam"]:

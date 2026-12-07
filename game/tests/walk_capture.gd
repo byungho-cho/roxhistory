@@ -9,7 +9,7 @@ func frames(n:int)->void:
 		p.camera.force_update_scroll()
 		await RenderingServer.frame_post_draw
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
 	app.start_region();app.close_modal();app.set_process(false);p=app.world.player
 	app.canvas.visible=false
 	for a in app.world.animals:a.visible=false;a.set_physics_process(false)

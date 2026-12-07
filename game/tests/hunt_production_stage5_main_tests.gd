@@ -17,7 +17,7 @@ func prepare(stage:int, cleared:int):
 func run():
  check("fresh resolver keeps stage5 deer",Profile.encounter_species(5,0,true)=="forest")
  check("feature rollback keeps stage5 deer",Profile.encounter_species(5,5,false)=="forest")
- app=load("res://scenes/main.tscn").instantiate()
+ app=load("res://scenes/game.tscn").instantiate()
  root.add_child(app)
  await process_frame
  check("fresh save starts in isolated fixture",app.model.start_new({},true))

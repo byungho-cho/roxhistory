@@ -8,6 +8,13 @@ var held: Dictionary = {}
 var failed: Dictionary = {}
 var last_pump_frame := -1
 
+func finish_pending() -> void:
+	# Drain worker tokens before engine teardown, including requests no longer wanted.
+	for path: String in in_flight.keys():
+		var resource := _collect(path)
+		if wanted.has(path) and _is_usable(path,resource):held[path]=resource
+		in_flight.erase(path)
+
 
 func set_paths(paths: PackedStringArray) -> void:
 	wanted.clear()

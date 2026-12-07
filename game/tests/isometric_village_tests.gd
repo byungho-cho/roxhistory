@@ -13,7 +13,7 @@ func capture(name:String)->void:
 	await frames();await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://reports/isometric-"+name+".png")
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.start_region();await frames(20)
 	for a in app.world.animals:a.set_physics_process(false)
 	check(app.world.homes.size()==DemoConfig.MAX_RESIDENT_HOMES,"Resident pool matches capacity")

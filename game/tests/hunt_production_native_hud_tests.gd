@@ -7,7 +7,7 @@ func capture(name:String) -> void:
 		image.save_png(OS.get_environment("ROX_HUD_CAP")+"/"+name+".png")
 
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate()
+	app=load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.application_active=true

@@ -6,7 +6,7 @@ func check(ok:bool,message:String) -> void:
 	checks+=1
 	if not ok:failures.append(message);push_error(message)
 func run() -> void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region")
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region")
 	var map:RegionSelection=app.region_selection
 	for key in RegionCatalog.REGIONS:
 		map.selected=key;map.refresh();map.pose(1,Vector2.ZERO)

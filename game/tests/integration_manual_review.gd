@@ -5,7 +5,7 @@ func _initialize()->void:call_deferred("start")
 func start()->void:
  if not "--test-ui" in OS.get_cmdline_user_args():push_error("Manual review requires --test-ui");quit(2);return
  root.size=Vector2i(1280,800)
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app)
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app)
  await process_frame;await process_frame
  app.model=GameState.new(SaveStore.new("user://tests/integration-capture-20261109" if "--capture-review" in OS.get_cmdline_user_args() else "user://tests/integration-20261109"))
  if app.model.state.is_empty():

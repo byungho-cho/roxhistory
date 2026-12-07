@@ -6,7 +6,7 @@ func capture(path:String) -> void:
 	await create_timer(.65).timeout
 	await frames(4);root.get_texture().get_image().save_png("res://reports/"+path+".png")
 func run() -> void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region");await frames(10)
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region");await frames(10)
 	await create_timer(.5).timeout
 	var map=app.region_selection
 	for key in ["dongsam","jeongok","amsa"]:

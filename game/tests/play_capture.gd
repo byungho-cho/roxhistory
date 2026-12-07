@@ -4,7 +4,7 @@ func _initialize() -> void: call_deferred("run")
 func frames(n: int) -> void:
 	for i in n: await physics_frame;await RenderingServer.frame_post_draw
 func run() -> void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
 	app.start_region();app.close_modal()
 	var p: DemoPlayer=app.world.player
 	p.position=Vector2(1060,1030);p.hybrid.target_heading=0

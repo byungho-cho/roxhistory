@@ -27,7 +27,7 @@ func send_pointer(at:Vector2, down:bool, mouse:bool, pointer:int=0) -> void:
 func run() -> void:
  var p:=OS.get_environment("APPDATA").replace("\\","/").to_lower()
  if FileAccess.file_exists("user://save.json") or not p.contains("chapter-prep-roster") or not OS.get_user_data_dir().replace("\\","/").to_lower().begins_with(p+"/"):quit(90);return
- var app=load("res://scenes/main.tscn").instantiate()
+ var app=load("res://scenes/game.tscn").instantiate()
  if app.get_script()==null or not app.has_method("prepare_selected_hunt"):quit(91);return
  root.add_child(app); await process_frame
  app.model.start_new({},true)

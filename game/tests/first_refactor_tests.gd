@@ -16,7 +16,7 @@ func capture(label:String)->void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://reports/refactor-"+label+".png")
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.start_region();await frames(10)
 	check(not app.joystick.visible,"Village joystick absent")
 	check(app.model.built_count()==0,"Fresh village only contains chief")

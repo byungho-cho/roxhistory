@@ -9,7 +9,7 @@ func check(value:bool,message:String)->void:
 	checks+=1
 	if not value:failures.append(message);push_error(message)
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.start_region();await frames(8)
 	app.set_process(false)
 	check(app.model.chief_level()==1 and app.model.home_limit()==1,"Fresh HQ1 has one home allowance")

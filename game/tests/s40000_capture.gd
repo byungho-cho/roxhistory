@@ -7,7 +7,7 @@ func snap(label:String)->void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://reports/s40000-"+label+".png")
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(3)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(3)
 	app.start_region();app.close_modal();await frames(90);await snap("initial")
 	await frames(5);await snap("menu")
 	for i in 2:

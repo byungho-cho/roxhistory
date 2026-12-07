@@ -5,7 +5,7 @@ func snap(file:String)->void:
 	root.get_texture().get_image().save_png("res://reports/v0160-"+file+".png")
 func run()->void:
 	root.size=Vector2i(1280,800)
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.model=GameState.new(SaveStore.new("user://camera0160_%d"%Time.get_ticks_usec()));app.model.start_new();app.model.changed.connect(app.update_hud)
 	var state:Dictionary=app.model.state.duplicate(true);state.chief_level=1;state.resident_guide_seen=true;state.family_next_at=Time.get_unix_time_from_system()+10000;app.model.commit(state);app.model.set_debug_fast_build(false)
 	app.enter_game();await frames(10)

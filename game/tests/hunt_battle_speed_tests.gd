@@ -51,7 +51,7 @@ func contains_speed_button(node:Node)->bool:
 	return false
 
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate()
+	app=load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.model.start_new({},true)

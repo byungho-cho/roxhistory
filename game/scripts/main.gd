@@ -44,7 +44,7 @@ const HUNT_CHAPTER_ONE := preload("res://scripts/hunt_chapter_one_catalog.gd")
 const HUNT_STAGE5_ADULT_CANDIDATE := true
 const HUNT_PREY_PROFILE := preload("res://scripts/hunt_production_prey_profile.gd")
 var hunt_prey_id := "forest"
-const HUNT_SCREEN := preload("res://scripts/deer_hunt_screen.gd")
+const HUNT_SCREEN_PATH := "res://scripts/deer_hunt_screen.gd"
 const HUNT_AUTOMATION := preload("res://scripts/hunt_automation.gd")
 const HUNT_POWER_LOCK := preload("res://scripts/hunt_power_lock.gd")
 var hunt_auto := HUNT_AUTOMATION.new()
@@ -53,7 +53,7 @@ const INTRO_VIDEO_PATH := "res://assets/video/d0070/intro-visual.ogv"
 const IntroStems := preload("res://scripts/intro_audio_timeline.gd")
 const INTRO_BGM_PATHS := ["res://assets/audio/d0070/intro-bgm-01.wav","res://assets/audio/d0070/intro-bgm-02.wav"]
 const INTRO_SFX_PATH := "res://assets/audio/d0070/intro-sfx.wav"
-var hunt: HUNT_SCREEN
+var hunt
 var hunt_preparing := false
 const HUNT_PRELOADER := preload("res://scripts/hunt_resource_preload.gd")
 const HUNT_READINESS_ART := preload("res://scripts/hunt_readiness_art.gd")
@@ -77,7 +77,7 @@ var intro_playback_failed := false
 var hunt_intro_pending := false
 const CHAPTER_RECORD_PLAYBACK := preload("res://scripts/chapter_record_playback.gd")
 var hunt_record: CHAPTER_RECORD_PLAYBACK
-var prepared_record_hunt: HUNT_SCREEN
+var prepared_record_hunt
 const RECORD_HUNT_WARM_AT := 135.0
 const RECORD_HUNT_CUT_AT := 141.30
 var intro_sound: DemoButton
@@ -123,6 +123,13 @@ var opening_seen_finished := false
 var launch_opening_position := 0.0
 var title_check_attempted := false
 var title_update_released := false
+var title_wait_for_start := false
+var early_launch := false
+var early_opening: VideoStreamPlayer
+var early_video_layer: Node
+var opening_external := false
+var early_resume_finished := false
+var early_resume_position := 0.0
 var opening_reveal: DemoButton
 var opening_skip: DemoButton
 var opening_skip_content: HBoxContainer
@@ -268,34 +275,15 @@ func _ready() -> void:
 	updates.defer_title_update = true
 	launch_resume_finished = updates.configure_launch(self)
 	launch_opening_position = updates.resume_opening_position
+	if early_launch:
+		launch_resume_finished = early_resume_finished
+		launch_opening_position = early_resume_position
 	updates.request.request_completed.connect(update_title_patch_action)
 	updates.manifest_check_failed_to_start.connect(finish_title_update_check)
 	show_screen("title")
 
 func install_patch_overlay() -> void:
-	var old := get_node("/root/PatchBootstrap/Overlay")
-	var required := "release_title_update"
-	if old.has_method(required): return
-	var script := ResourceLoader.load("res://patch_test/bootstrap.gd","GDScript",ResourceLoader.CACHE_MODE_IGNORE)
-	if not script or not script.get_script_method_list().any(func(method): return method.name == required): return
-	var updated: Control = script.new(false)
-	# A newer full APK baseline must not reroute an older native updater/cache.
-	var native_properties: Array[String] = []
-	for property in old.get_property_list(): native_properties.append(str(property.name))
-	for key in ["windows_channel", "channel_base", "channel_commit", "channel_runtime", "channel_root", "cache", "index"]:
-		if key in native_properties: updated.set(key, old.get(key))
-	updated.check_url = updated.channel_root + "latest.json"
-	updated.cached = old.cached
-	updated.embedded_version = old.embedded_version
-	var original_date: Variant = old.get("embedded_build_date")
-	if original_date is String and not original_date.is_empty():
-		updated.embedded_build_date = original_date
-	var layer := old.get_parent()
-	layer.remove_child(old)
-	old.queue_free()
-	updated.name = "Overlay"
-	layer.add_child(updated)
-	updated.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	preload("res://scripts/launch_patch_runtime.gd").install(get_tree())
 
 func queue_layout() -> void:
 	if is_instance_valid(parry_lab): return
@@ -364,6 +352,10 @@ func refresh_viewport_metrics() -> void:
 		maxf(18.0, maxf(bounds.position.y, h - bounds.end.y)))
 
 func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapter_record_reward:=false) -> void:
+	if screen=="title" and next!="title" and is_instance_valid(early_video_layer):
+		early_video_layer.queue_free()
+		early_video_layer=null
+		opening_external=false
 	if next != "hunt" and hunt_power_input_covered(): unlock_hunt_power_lock()
 	if screen in ["hunt","hunt_select"] and next not in ["hunt","hunt_select"] and not (next == "intro" and hunt_intro_pending):
 		hunt_preloader.set_paths(PackedStringArray())
@@ -434,7 +426,7 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 				hunt.process_mode = Node.PROCESS_MODE_INHERIT
 				hunt.show()
 			else:
-				hunt = HUNT_SCREEN.new()
+				hunt = load(HUNT_SCREEN_PATH).new()
 				hunt.app = self
 				stage.add_child(hunt)
 			hunt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -634,19 +626,28 @@ func title_screen() -> void:
 	title_update_released = false
 	get_node("/root/PatchBootstrap/Overlay").defer_title_update = true
 	call_deferred("check_title_update")
+	if title_wait_for_start:
+		var start := button(stage,"터치하여 게임 시작",resume_from_title,true)
+		style_start_prompt(start)
+		return
 	if opening_finished: return
-	opening = VideoStreamPlayer.new()
+	var adopting := is_instance_valid(early_opening)
+	opening_external=adopting
+	opening = early_opening if adopting else VideoStreamPlayer.new()
 	opening.name = "HaedongrokOpening"
 	opening.expand = true
 	opening.bus = &"SFX"
+	opening.volume_db = 0.0
 	opening.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.add_child(opening)
+	if not adopting:stage.add_child(opening)
+	else:opening_poster.hide()
 	opening.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	opening.stream = load("res://assets/ui/haedongrok-launch/opening.ogv") as VideoStream
+	if not adopting:opening.stream = load("res://assets/ui/haedongrok-launch/opening.ogv") as VideoStream
 	opening.finished.connect(finish_opening)
-	opening.play()
-	if opening_brush_seen:
+	if not adopting:opening.play()
+	if opening_brush_seen and not adopting:
 		opening.stream_position = maxf(OPENING_UPDATE_GATE, launch_opening_position)
+	early_opening=null
 	launch_opening_position = 0.0
 	opening_reveal = DemoButton.new()
 	opening_reveal.name = "OpeningReveal"
@@ -801,6 +802,7 @@ func advance_opening(delta: float) -> void:
 	if not opening_finished and is_instance_valid(opening):
 		opening.paused = not application_active or modal or waiting
 		opening.visible = not updating and not waiting
+		if opening_external:opening_poster.visible=not opening.visible
 		if waiting:
 			opening_poster.texture = preload("res://assets/ui/haedongrok-launch/opening-complete.png")
 			if opening.stream_position > OPENING_UPDATE_GATE: opening.stream_position = OPENING_UPDATE_GATE
@@ -889,6 +891,7 @@ func choose_tutorial(skip: bool) -> void:
 	start_or_continue()
 
 func start_or_continue() -> void:
+	if title_wait_for_start: return
 	if screen != "title" or not application_active or not opening_finished or modal or is_instance_valid(intro_cloud): return
 	var updates := get_node("/root/PatchBootstrap/Overlay")
 	if updates.popup.visible or not title_initial_update_done or title_update_in_flight: return
@@ -1133,7 +1136,7 @@ func confirm_hunt_intro_skip() -> void:
 func _warm_chapter_record_hunt() -> void:
 	if screen != "intro" or not hunt_intro_pending or intro_leaving or is_instance_valid(prepared_record_hunt):
 		return
-	prepared_record_hunt = HUNT_SCREEN.new()
+	prepared_record_hunt = load(HUNT_SCREEN_PATH).new()
 	prepared_record_hunt.app = self
 	prepared_record_hunt.theme = ui.theme
 	prepared_record_hunt.hide()
@@ -2783,6 +2786,7 @@ func open_hunt() -> void:
 func hunt_preparation_paths(stage_id: int) -> PackedStringArray:
 	# The preparation scene builds three shared rigs even when the story shows one.
 	var paths := PackedStringArray(HUNT_PREP_MODELS)
+	paths.append(HUNT_SCREEN_PATH)
 	var story := chapter_one_story_number(stage_id)
 	if story > 0:
 		for species: String in HUNT_CHAPTER_ONE.encounter(story).prey:
@@ -3054,7 +3058,7 @@ func _tick_hunt_power_auto() -> void:
 		return
 	if not hunt_auto.status.is_empty() or hunt_preparing:
 		return
-	var battle_id := hunt.get_instance_id()
+	var battle_id: int = hunt.get_instance_id()
 	if hunt_auto.pending_stage >= 0:
 		if battle_id != hunt_auto.handled_battle and hunt.arrival_finished and hunt.settle_age >= .18:
 			hunt.start_combat(true)
@@ -3351,7 +3355,15 @@ func _go_to_title_from_village() -> void:
 	if is_instance_valid(world) and not model.save_position(world.player.position):
 		return
 	close_modal()
+	title_wait_for_start = true
 	show_screen("title")
+
+func resume_from_title() -> void:
+	if screen != "title" or not application_active or modal: return
+	var updates := get_node("/root/PatchBootstrap/Overlay")
+	if updates.popup.visible or not title_initial_update_done or title_update_in_flight: return
+	title_wait_for_start = false
+	start_or_continue()
 
 
 func save_and_quit_windows() -> bool:
@@ -3361,6 +3373,7 @@ func save_and_quit_windows() -> bool:
 	return true
 
 func _quit_after_windows_cleanup() -> void:
+	hunt_preloader.finish_pending()
 	var tree := get_tree()
 	if not OS.has_feature("windows"):
 		tree.quit()

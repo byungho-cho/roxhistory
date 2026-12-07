@@ -11,7 +11,7 @@ func frames(n:int=3)->void:
 func point(index:int=0)->Vector2:
  return app.world.get_global_transform_with_canvas()*(app.model.home_position(index)+Vector2(0,-100))
 func run()->void:
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
  app.start_region();await frames()
  check(not app.modal and app.screen=="play","Fresh game enters directly")
  for animal in app.world.animals:animal.set_physics_process(false)

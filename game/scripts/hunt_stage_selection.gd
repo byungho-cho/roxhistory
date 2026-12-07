@@ -148,6 +148,8 @@ class StageAppearance:
 			if orbit != null: orbit.modulate.a = target
 			if marker != null: marker.modulate.a = 1.0 - target
 			return
+		# The chosen stone changes immediately; only its light pulses.
+		if selected: paint(target)
 		transition = tile.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		transition.tween_method(paint, selection, target, SELECTION_SECONDS)
 		if marker != null:
@@ -204,7 +206,11 @@ var regular_font := FontVariation.new()
 var bold_font := FontVariation.new()
 var enemy_info: Panel
 var information_stage := -1
-var information_fade: Tween
+const INFORMATION_DELAY := .5
+const INFORMATION_ENTRY_SECONDS := .24
+var information_wait := -1.0
+var information_revealed := false
+var information_entry: Tween
 
 func _ready() -> void:
 	orbit_shader.code = ORBIT_GLOW
@@ -266,8 +272,6 @@ func _ready() -> void:
 		entry_finished = true
 		elapsed = ENTRY_END
 		information_stage = -1
-	if static_motion:
-		set_process(false)
 	resized.connect(draw_page)
 	draw_page()
 	if not static_motion:
@@ -293,6 +297,7 @@ func reduce_motion() -> bool:
 	return settings_class!=null and activity!=null and float(settings_class.getFloat(activity.getContentResolver(),"animator_duration_scale",1.0))<=0.0
 
 func _process(delta: float) -> void:
+	advance_information(delta)
 	if is_instance_valid(camp_idle):camp_idle.paused=not app.application_active
 	reveal_audio.stream_paused = not app.application_active
 	if entry_finished:
@@ -485,6 +490,9 @@ func update_groups() -> void:
 	move_group(top_group,TOP_ENTRY,-18.0,header_top)
 	var footer_shift := (size.y - screen_margin() - page.position.y) / page.scale.y - PREPARE_VISIBLE_HEIGHT - PREPARE_ORIGINAL_Y
 	move_group(footer,FOOTER_ENTRY,20.0,footer_shift)
+	if footer.visible and chapter == 0 and information_wait < 0.0 and not information_revealed:
+		information_stage = int(app.hunt_stage)
+		information_wait = INFORMATION_DELAY
 
 func move_group(group: Control, start: float, shift: float, settled_y := 0.0) -> void:
 	group.visible=elapsed>=start
@@ -507,6 +515,7 @@ func screen_margin() -> float:
 
 func draw_page() -> void:
 	if size.x <= 0 or size.y <= 0: return
+	if information_entry != null: information_entry.kill()
 	backdrop.texture=FINAL_FIELD if chapter == 0 else FIELD
 	backdrop.size=size
 	sync_camp_idle()
@@ -701,7 +710,7 @@ func choose(stage_id: int) -> void:
 	var changed := stage_id != int(app.hunt_stage)
 	app.hunt_stage=stage_id
 	if previous != null: previous.show_selection(false, false)
-	upcoming.show_selection(true, false)
+	upcoming.show_selection(true, not static_motion)
 	information_stage = stage_id
 	update_prepare_button()
 	if changed: app.warm_hunt_resources(stage_id)
@@ -724,6 +733,8 @@ func _locked_stage_feedback(tile: Control) -> void:
 
 func change_chapter(direction: int) -> void:
 	information_stage = -1
+	information_wait = -1.0
+	information_revealed = false
 	chapter=clampi(chapter+direction,0,CHAPTERS.size()-1)
 	draw_page()
 	sync_camp_idle()
@@ -824,7 +835,7 @@ func action(parent: Control, rect: Rect2, callback: Callable) -> DemoButton:
 const StageInformation := preload("res://scripts/hunt_stage_information.gd")
 
 func _update_enemy_info() -> void:
-	if not entry_finished or information_stage != int(app.hunt_stage) or chapter != 0:
+	if not entry_finished or information_stage != int(app.hunt_stage) or chapter != 0 or information_wait > 0.0:
 		if is_instance_valid(enemy_info):enemy_info.hide()
 		return
 	var number:=int(app.chapter_one_story_number(information_stage))
@@ -832,7 +843,25 @@ func _update_enemy_info() -> void:
 	if is_instance_valid(enemy_info) and enemy_info.get_parent()!=page:enemy_info=null
 	if not is_instance_valid(enemy_info):
 		enemy_info=StageInformation.new()
-		enemy_info.position=Vector2(985,130)
+		# Same right edge as the Rules control (1487 + 147).
+		enemy_info.position=Vector2(1634-StageInformation.PANEL_SIZE.x,130)
 		page.add_child(enemy_info)
 	enemy_info.show()
-	enemy_info.present(number)
+	enemy_info.present(number, information_revealed and not static_motion)
+	if not information_revealed:
+		information_revealed = true
+		information_wait = -1.0
+		if not static_motion:
+			var target := enemy_info.position.x
+			enemy_info.position.x = (size.x-page.position.x)/page.scale.x + 16.0
+			information_entry = enemy_info.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			information_entry.tween_property(enemy_info,"position:x",target,INFORMATION_ENTRY_SECONDS)
+
+func advance_information(delta: float) -> void:
+	if not app.application_active or not is_visible_in_tree() or information_wait < 0.0: return
+	information_wait = maxf(0.0, information_wait-delta)
+	if information_wait == 0.0 and entry_finished: _update_enemy_info()
+
+func _exit_tree() -> void:
+	information_wait = -1.0
+	if information_entry != null: information_entry.kill()

@@ -10,7 +10,7 @@ func frames(n:int=3)->void:
 	for i in n:await physics_frame;await process_frame
 func tap(at:Vector2)->void:app.world_tap(app.world.get_global_transform_with_canvas()*at)
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.start_region();await frames()
 	for a in app.world.animals:a.set_physics_process(false)
 	for r in app.world.residents:r.set_physics_process(false)

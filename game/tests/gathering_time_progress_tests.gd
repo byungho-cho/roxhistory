@@ -8,7 +8,7 @@ func _initialize()->void:call_deferred("run")
 func frames(n:int)->void:
 	for i in n:await process_frame
 func run()->void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(5)
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(5)
 	app.model=GameState.new(SaveStore.new("user://gather_time_%s"%Time.get_ticks_usec()));app.model.start_new();app.enter_game();app.set_process(false);await frames(15)
 	var construction:ConstructionProgress=app.stage.get_node("ConstructionTimeProgress")
 	check(not app.stage.has_node("GatheringTimeProgress"),"No duplicate upper gathering bar")

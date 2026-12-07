@@ -20,7 +20,7 @@ func touch_move(value: Vector2) -> void:
 	app.joystick.value = value
 
 func run() -> void:
-	app = load("res://scenes/main.tscn").instantiate()
+	app = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.start_region()

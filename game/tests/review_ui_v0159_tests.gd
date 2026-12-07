@@ -1,7 +1,7 @@
 extends "res://tests/building_hold_v056_tests.gd"
 func run()->void:
 	root.size=Vector2i(1280,800)
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.model=GameState.new(SaveStore.new("user://review0159_%d"%Time.get_ticks_usec()));app.model.start_new();app.model.changed.connect(app.update_hud)
 	check(app.model.debug_unlimited_buildings and app.model.debug_unlimited_builders and app.model.debug_fast_build and app.model.debug_show_boundary,"New game development switches all ON")
 	app.model.debug_show_boundary=false

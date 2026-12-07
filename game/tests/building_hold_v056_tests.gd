@@ -7,7 +7,7 @@ func building_point()->Vector2:
 	var sprite:Sprite2D=app.world.building_sprite("chief")
 	return (sprite.get_global_transform_with_canvas()*sprite.get_rect()).get_center()
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.test_mode=true;app.model=GameState.new(SaveStore.new("user://hold056_%d"%Time.get_ticks_usec()));app.model.start_new()
 	var state:Dictionary=app.model.state.duplicate(true);state.chief_level=1;app.model.commit(state)
 	app.enter_game();await frames(8)

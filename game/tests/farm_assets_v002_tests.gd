@@ -1,7 +1,7 @@
 extends "res://tests/building_hold_v056_tests.gd"
 func run()->void:
  root.size=Vector2i(1280,800)
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
  app.model=GameState.new(SaveStore.new("user://farm_art_%d"%Time.get_ticks_usec()));app.model.start_new();app.model.changed.connect(app.update_hud)
  var s:Dictionary=app.model.state.duplicate(true);s.chief_level=4;s.resident_guide_seen=true;s.facilities=[]
  for level in range(1,5):s.facilities.append({"uid":"art%d"%level,"kind":"farm","level":level,"position":[700+level*260,1100],"cost":{"wood":10,"stone":5}})

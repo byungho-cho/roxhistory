@@ -32,7 +32,7 @@ func run():
 	if OS.has_feature("android"):
 		if "--test-ui" not in OS.get_cmdline_user_args():quit(90);return
 	elif not OS.get_user_data_dir().replace("\\","/").contains("First-Play-433"):quit(90);return
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	realtime=DisplayServer.get_name()!="headless"
 	app.application_active=true
 	folder="user://tests/first-play-433/fresh_"+str(Time.get_ticks_usec())
@@ -95,9 +95,9 @@ func run():
 	var selection=app.stage.get_node("HuntStageSelection")
 	check(selection.enemy_info==null,"stage information hidden during entrance")
 	selection.finish_entry(true);await frames(10)
-	check(selection.enemy_info==null,"information remains hidden until an explicit selection")
-	selection.choose(app.hunt_stage);await frames(2)
-	check(selection.enemy_info!=null and selection.information_stage==app.hunt_stage,"explicit first selection displays matching information")
+	check(selection.enemy_info==null,"information waits for half-second entry delay")
+	await frames(40)
+	check(selection.enemy_info!=null and selection.information_stage==app.hunt_stage,"default selection automatically displays matching information")
 	check(selection.enemy_info.find_children("*","Label",true,false).any(func(l):return l.text.contains("꽃사슴") and l.text.contains("×1")),"default stage says flower deer x1")
 	await screenshot("04-default-enemy")
 	for cycle in 2:

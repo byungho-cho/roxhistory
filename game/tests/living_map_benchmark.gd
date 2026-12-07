@@ -7,7 +7,7 @@ func summarize(values:Array[float]) -> Dictionary:
 	for value in values:total+=value
 	return {"mean":total/values.size(),"median":sorted[values.size()/2],"p95":sorted[int(values.size()*.95)],"samples":values.size()}
 func run() -> void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region")
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region")
 	Engine.max_fps=60
 	var samples:Array=[]
 	for enabled in [false,true,true,false]:

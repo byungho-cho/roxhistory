@@ -99,7 +99,7 @@ func run() -> void:
 	if not safe.contains("hunt-preload-qa") or not OS.get_user_data_dir().replace("\\","/").to_lower().begins_with(safe+"/"):
 		quit(90)
 		return
-	app = load("res://scenes/main.tscn").instantiate()
+	app = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	if not app.model.start_new({},true):quit(91);return

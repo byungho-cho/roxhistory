@@ -28,7 +28,7 @@ func assert_viewport(control:Control,label:String)->void:
 	var viewport:=Rect2(Vector2.ZERO,Vector2(app.w,app.h))
 	check(viewport.encloses(control.get_global_rect()),label+" inside viewport "+str(viewport.size))
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.test_mode=true;app.model=GameState.new(SaveStore.new("user://building_ui_v0151_%s"%Time.get_ticks_usec()));app.model.start_new()
 	var state:Dictionary=app.model.state.duplicate(true);state.wood=20000;state.stone=20000;app.model.commit(state)
 	app.enter_game();await frames(8)

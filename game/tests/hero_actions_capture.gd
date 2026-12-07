@@ -9,7 +9,7 @@ func frames(n: int) -> void:
 		p.camera.position=p.position+Vector2(0,-60)
 		await RenderingServer.frame_post_draw
 func run() -> void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
 	app.settings.set_value("app","sound",true);app.start_region();app.close_modal()
 	p=app.world.player;p.set_character_3d(true);p.camera.top_level=true;p.camera.zoom=Vector2(2.0,2.0);app.canvas.visible=false
 	p.position=Vector2(1360,830);await frames(30);app.gather_action();await frames(18)

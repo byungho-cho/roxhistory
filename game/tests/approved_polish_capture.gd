@@ -8,7 +8,7 @@ func snap(name:String)->void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://reports/polish-"+name+".png")
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
 	app.start_region();app.close_modal()
 	app.world.player.position=Vector2(1150,810)
 	for r in app.world.residents:r.set_physics_process(false)

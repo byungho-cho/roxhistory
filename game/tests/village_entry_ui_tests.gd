@@ -6,7 +6,7 @@ func tap(at:Vector2)->void:
 
 func run()->void:
 	root.size=Vector2i(1200,675)
-	app=load("res://scenes/main.tscn").instantiate()
+	app=load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await frames()
 	app.test_mode=true

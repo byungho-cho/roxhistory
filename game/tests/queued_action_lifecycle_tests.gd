@@ -8,7 +8,7 @@ func _initialize()->void:call_deferred("run")
 func frames(n:int)->void:
 	for i in n:await process_frame
 func run()->void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(5)
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(5)
 	app.model=GameState.new(SaveStore.new("user://queued_lifecycle_%s"%Time.get_ticks_usec()));app.model.start_new();app.enter_game();await frames(15)
 	app.set_process(false);app.navigation.set_physics_process(false)
 	var icon:QueuedActionIndicator=app.queued_action_indicator;icon.set_process(false)

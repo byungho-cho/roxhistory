@@ -13,7 +13,7 @@ func finger(id:int,pressed:bool,p:Vector2)->void:
 func drag(id:int,p:Vector2)->void:
 	var e:=InputEventScreenDrag.new();e.index=id;e.position=p;app.gestures._input(e)
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(3);app.start_region();app.close_modal();await frames(5)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(3);app.start_region();app.close_modal();await frames(5)
 	check(is_equal_approx(float(DemoConfig.get_data().move_speed),181.5),"Speed is an additional twenty percent over v0.1.26")
 	check(HeroMotion.step(PI*1.5,1).y>.16 and HeroMotion.step(PI*1.5,-1).y==0,"Swing foot lifts while opposite foot supports")
 	var destination:=Vector2(1320,910)

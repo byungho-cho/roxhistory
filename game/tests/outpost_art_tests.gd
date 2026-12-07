@@ -8,7 +8,7 @@ func frames(n:int)->void:
 	for i in n:await process_frame
 func _initialize()->void:call_deferred("run")
 func run()->void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(5)
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(5)
 	var store:=SaveStore.new("user://outpost_art_%s"%Time.get_ticks_usec())
 	app.model=GameState.new(store);app.model.start_new()
 	for i in 3:app.model.build(Vector2.ZERO,i);app.model.claim_reward(i)

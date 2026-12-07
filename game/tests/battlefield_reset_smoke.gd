@@ -88,7 +88,7 @@ func run() -> void:
 		quit(90)
 		return
 	var reopening := OS.get_environment("ROX_RESTORE_PHASE") == "reopen"
-	app = load("res://scenes/main.tscn").instantiate()
+	app = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.application_active = true

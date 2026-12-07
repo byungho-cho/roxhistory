@@ -4,7 +4,7 @@ func _initialize()->void:call_deferred("run")
 func frames(count:int)->void:
 	for i in count:await process_frame
 func run()->void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app)
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app)
 	await frames(5)
 	if app.model.state.is_empty():assert(app.model.start_new())
 	app.enter_game();await frames(12)

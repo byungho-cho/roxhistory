@@ -25,7 +25,7 @@ func run() -> void:
 	controlled.now_ms+=75;controlled.cue("ui")
 	check(controlled.events.back()=="ui" and controlled.voices.filter(func(v):return v.playing).size()==1,"UI and region sounds share one audible slot")
 	controlled.queue_free();await process_frame
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
 	app.settings.set_value("app","sound",true);app.show_screen("region")
 	var map:RegionSelection=app.region_selection
 	var audio:DemoSoundscape=app.audio

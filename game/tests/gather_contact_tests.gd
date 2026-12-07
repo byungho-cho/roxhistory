@@ -10,7 +10,7 @@ func check(ok: bool, message: String) -> void:
 func frames(n: int) -> void:
 	for i in n: await physics_frame;await process_frame
 func run() -> void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
 	app.start_region();app.close_modal()
 	var p: DemoPlayer=app.world.player
 	for entry in DemoConfig.get_data().nodes:

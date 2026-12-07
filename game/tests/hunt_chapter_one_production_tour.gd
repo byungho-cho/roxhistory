@@ -17,7 +17,7 @@ func run() -> void:
  var expected:=OS.get_environment("ROX_STORY_TEST_PROFILE").replace("\\","/").to_lower()
  if safe != expected or not safe.ends_with("/storytour/appdata") or FileAccess.file_exists("user://save.json"):quit(90);return
  if safe.is_empty() or not OS.get_user_data_dir().replace("\\","/").to_lower().begins_with(safe+"/"):quit(91);return
- var main_scene:=load("res://scenes/main.tscn") as PackedScene
+ var main_scene:=load("res://scenes/game.tscn") as PackedScene
  if main_scene==null:quit(92);return
  var app=main_scene.instantiate()
  if app.get_script()==null:quit(93);return

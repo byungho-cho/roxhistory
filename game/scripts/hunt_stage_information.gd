@@ -28,6 +28,8 @@ const PARRY_GAP := 13.0
 var shell: Control
 var content: Control
 var shown_number := -1
+const PORTRAIT_TRANSITION_SECONDS := .20
+var portrait_transition: Tween
 
 static func cards(number:int)->Array[Dictionary]:
 	var row:=Catalog.encounter(number)
@@ -81,10 +83,12 @@ func _portrait(parent:Node,species:String,w:float,h:float)->void:
 	material.set_shader_parameter("crop",Vector4(crop.position.x,crop.position.y,crop.size.x,crop.size.y))
 	material.set_shader_parameter("draw_size",drawn);image.material=material
 
-func present(number:int)->void:
+func present(number:int,animate:=false)->void:
 	if shown_number==number:return
 	var entries:=cards(number)
 	if entries.is_empty():return
+	if portrait_transition != null: portrait_transition.kill()
+	if animate: portrait_transition=create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var next:=Control.new();next.mouse_filter=MOUSE_FILTER_IGNORE;next.name="StageInformationContent";shell.add_child(next)
 	_picture(next,ART.stone,Rect2(50,14,104,65))
 	_label(next,str(number),Rect2(50,9,104,66),45,true).name="StageNumber"
@@ -107,6 +111,11 @@ func present(number:int)->void:
 		var width:=300. if boss else 245.;var height:=250. if boss else 211.
 		var card:=Panel.new();next.add_child(card);card.name="EnemyCard%d"%index
 		card.position=Vector2(left,128 if boss else 166);card.size=Vector2(width,height);card.mouse_filter=MOUSE_FILTER_IGNORE
+		if animate:
+			card.position.x += 18.0
+			card.modulate.a = 0.0
+			portrait_transition.tween_property(card,"position:x",left,PORTRAIT_TRANSITION_SECONDS)
+			portrait_transition.tween_property(card,"modulate:a",1.0,PORTRAIT_TRANSITION_SECONDS)
 		card.set_meta("entry",entry)
 		var black:=StyleBoxFlat.new();black.bg_color=Color.BLACK;black.set_corner_radius_all(30)
 		card.add_theme_stylebox_override("panel",black)

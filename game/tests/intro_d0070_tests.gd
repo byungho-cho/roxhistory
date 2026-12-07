@@ -13,7 +13,7 @@ func wait_for(predicate:Callable,limit:float)->bool:
  while not predicate.call() and Time.get_ticks_msec()<deadline:await process_frame
  return predicate.call()
 func run():
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
  app.settings.set_value("app","intro_bgm",9)
  check(app.intro_track_index()==0,"invalid saved music falls back to default1")
  app.settings.erase_section_key("app","intro_bgm")

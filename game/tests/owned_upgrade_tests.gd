@@ -41,7 +41,7 @@ func run()->void:
 	invalid=model.state.duplicate(true);invalid.homes[1].upgrade={"from":2,"to":4,"started_at":1,"finishes_at":2,"cost":{"wood":20,"stone":20}}
 	check(not store.valid(invalid),"Reject skipped stage")
 	var fixture:=model.state.duplicate(true);fixture.outposts[0].level=1;model.commit(fixture)
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app)
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app)
 	for i in 5:await process_frame
 	app.model=model;app.enter_game()
 	for i in 15:await process_frame

@@ -9,7 +9,7 @@ func snap(file:String) -> void:
 	await process_frame;await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://reports/"+file+".png")
 func run() -> void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region")
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region")
 	var map:RegionSelection=app.region_selection
 	var initial_save:String=JSON.stringify(app.model.state)
 	var initial_pan:=map.pan

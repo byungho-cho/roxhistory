@@ -1,7 +1,7 @@
 extends "res://tests/building_hold_v056_tests.gd"
 func run()->void:
  root.size=Vector2i(1280,800)
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
  app.model=GameState.new(SaveStore.new("user://storage_ui_%d"%Time.get_ticks_usec()));app.model.start_new();app.model.changed.connect(app.update_hud)
  var s:Dictionary=app.model.state.duplicate(true);s.chief_level=4;s.resident_count=3;s.resident_guide_seen=true;s.wood=20;s.stone=20;s.grain=20;s.family_next_at=Time.get_unix_time_from_system()+10000
  s.homes=[{"uid":"h1","style":1,"claimed":true,"level":4,"position":[900,900],"cost":{"wood":20,"stone":10}}];s.built=true;s.reward_claimed=true

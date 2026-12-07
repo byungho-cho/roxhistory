@@ -8,7 +8,7 @@ func _initialize()->void:call_deferred("run")
 func frames(n:int)->void:
 	for i in n:await process_frame
 func run()->void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(5)
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(5)
 	app.model=GameState.new(SaveStore.new("user://recorded_audio_%s"%Time.get_ticks_usec()));app.model.start_new();app.enter_game();await frames(12);app.set_process(false)
 	app.settings.set_value("app","sound",true)
 	var audio:DemoSoundscape=app.audio;audio.configure(true,true,true,false)

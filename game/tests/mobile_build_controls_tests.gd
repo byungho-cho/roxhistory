@@ -13,7 +13,7 @@ func touch(button:Button)->void:
 		var event:=InputEventScreenTouch.new();event.index=0;event.pressed=down;event.position=button.get_global_rect().get_center()
 		root.push_input(event,true);await process_frame
 func run()->void:
-	var app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames(5)
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(5)
 	app.model=GameState.new(SaveStore.new("user://mobile_controls_%s"%Time.get_ticks_usec()));app.model.start_new();app.enter_game();await frames(15)
 	var state:Dictionary=app.model.state.duplicate(true);state.wood=40;state.stone=40;app.model.commit(state)
 	app.build_side.select_hut();app.build_preview.select(0);await frames(4)

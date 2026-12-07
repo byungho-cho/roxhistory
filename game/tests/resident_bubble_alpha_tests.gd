@@ -1,7 +1,7 @@
 extends "res://tests/building_hold_v056_tests.gd"
 func run()->void:
  root.size=Vector2i(1280,800)
- app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+ app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
  app.model=GameState.new(SaveStore.new("user://bubble_alpha_%d"%Time.get_ticks_usec()));app.model.start_new();app.model.changed.connect(app.update_hud)
  var s:Dictionary=app.model.state.duplicate(true);s.chief_level=1;s.resident_count=0;s.resident_guide_seen=true;s.pending_family_count=1
  s.homes=[{"uid":"h1","style":1,"claimed":true,"level":1,"position":[900,900],"cost":{"wood":20,"stone":10}}];s.built=true;s.reward_claimed=true;app.model.commit(s)

@@ -24,7 +24,7 @@ func capture(file:String)->void:
 	await frames(5);await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://reports/v052-"+file+".png")
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.test_mode=true;app.model=GameState.new(SaveStore.new("user://v052_%d"%Time.get_ticks_usec()));app.model.start_new();app.model.changed.connect(app.update_hud)
 	app.model.set_debug_fast_build(false);app.model.debug_unlimited_buildings=false
 	var fixture:Dictionary=app.model.state.duplicate(true);fixture.resident_guide_seen=true;app.model.commit(fixture)

@@ -106,7 +106,7 @@ func force_outcome(hunt:Node,state:String)->void:
 	await frames(10)
 func _run()->void:
 	do_movie="--movie" in OS.get_cmdline_user_args()
-	app=load("res://scenes/main.tscn").instantiate()
+	app=load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.model.start_new({},true)

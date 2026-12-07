@@ -3,7 +3,7 @@ func shot(file:String)->void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://reports/v057-"+file+".png")
 func run()->void:
-	app=load("res://scenes/main.tscn").instantiate();root.add_child(app);await frames()
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
 	app.test_mode=true;app.model=GameState.new(SaveStore.new("user://capture057"));app.model.start_new();app.model.changed.connect(app.update_hud)
 	var state:Dictionary=app.model.state.duplicate(true);state.chief_level=1;app.model.commit(state)
 	app.enter_game();await frames(8)

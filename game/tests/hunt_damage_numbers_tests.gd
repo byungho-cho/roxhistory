@@ -94,7 +94,7 @@ func run() -> void:
 	ck(cloud.size()==3 and cloud[0].born==cloud[1].born and cloud[1].born==cloud[2].born,"Saebom direct cloud HP deduction also reports all enemies together")
 	field.free()
 
-	var app = load("res://scenes/main.tscn").instantiate()
+	var app = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
 	app.hunt_stage = 0
