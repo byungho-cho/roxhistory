@@ -79,6 +79,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Cannot identify source commit.' }
 $project = Get-Content -Raw (Join-Path $GameRepo 'game/project.godot')
 $version = [regex]::Match($project,'(?m)^config/version="([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
 if (-not $version -or ($InitializeChannel -and $version -ne $base) -or (-not $InitializeChannel -and [version]$version -le [version]$base)) { throw 'Patch version must be newer than the baseline.' }
+$fullPackage = [regex]::Match($project,'(?m)^distribution/full_apk_version="([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
+if (!$InitializeChannel -and $fullPackage -and ([version]$version).Minor -ne ([version]$fullPackage).Build) {
+    throw "Version middle component must match the latest full-package build ($fullPackage)."
+}
 $directory = (New-Item -ItemType Directory -Path $OutputDirectory -Force).FullName
 $name = "Roxhistory_${base}_to_${version}.pck"
 $pack = Join-Path $directory $name

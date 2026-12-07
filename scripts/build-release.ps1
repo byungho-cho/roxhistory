@@ -39,6 +39,10 @@ if (-not $WindowsOnly) {
 $project = Get-Content -Raw (Join-Path $repo 'game/project.godot')
 $version = [regex]::Match($project, '(?m)^config/version="(\d+\.\d+\.\d+)"').Groups[1].Value
 if (-not $version) { throw 'Project version is missing.' }
+$fullPackage = [regex]::Match($project,'(?m)^distribution/full_apk_version="([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
+if ($fullPackage -and ([version]$version).Minor -ne ([version]$fullPackage).Build) {
+    throw "Version middle component must match the latest full-package build ($fullPackage)."
+}
 if (-not $WindowsOnly) {
     $tools = Join-Path $AndroidSdkPath 'build-tools/35.0.0'
     foreach ($tool in @('apksigner.bat', 'zipalign.exe', 'aapt.exe')) {

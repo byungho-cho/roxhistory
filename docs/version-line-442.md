@@ -1,0 +1,5 @@
+# Full-package build 442 / patch build 444
+
+User numbering is `0.<latest approved full-package build>.<current patch build>`. Correct release: **0.442.444**. The latest full installer remains the already published `Roxhistory_0.379.442.apk`; its filename and release record must not be rewritten. The project full-package metadata now correctly names that installer, rather than native channel 436. New build and patch publication guards reject a middle component that disagrees with the approved full-package build.
+
+Old signed updater channel identifiers (379 / 433 / 436) are immutable native compatibility contracts. They remain operational so installed clients can receive 0.442.444 without replacing their APK. These transport identifiers do not determine the new displayed version prefix. The prefix migration intentionally uses a cumulative compatible pack: existing updaters reject cross-prefix delta recipes. Existing 0.379.* packs, installers, tags and records are preserved. No gameplay changes or APK rebuild are part of this numbering correction.
