@@ -1,5 +1,7 @@
 # RoxHistory development and releases
 
+- Share instructions, builds, or QA artifacts to a handoff folder only when the user explicitly requests sharing. Ordinary development and publication do not authorize handoff copies. This latest user rule overrides automatic sharing instructions below.
+
 - Preserve existing local work, Git commit history, branches, tags, and release records.
 - Unless the user explicitly scopes a task to debugging or local verification, complete the authorized development work through verification and GitHub distribution. Prefer the existing signed PCK update flow when compatible, and provide a new APK when the installed updater or native runtime requires it.
 - Publish Android APKs only by default, regardless of day or time. Include Windows only when the user explicitly requests it. Do not schedule a release unless the user explicitly asks for a scheduled release.

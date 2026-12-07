@@ -154,6 +154,9 @@ func _ready() -> void:
 	fit()
 	set_progress(0.0)
 	visibility_changed.connect(reset_animation)
+	# The native bootstrap may restore a transfer before creating this view.
+	# Keep this in the patchable view as well as in the newer controller.
+	restore_controller_state.call_deferred()
 
 
 func fit() -> void:
@@ -206,6 +209,8 @@ func present(message: String, detail: String, primary_text: String, secondary_te
 	primary.disabled = not can_act
 	# The installed updater can still request this action after loading a newer view.
 	secondary.text = "" if secondary_text == "다운로드 취소" else secondary_text
+	if secondary.text.is_empty() and primary_text == "다시 시도":
+		secondary.text = "현재 버전으로 시작"
 	secondary.visible = not secondary.text.is_empty()
 	transfer.visible = not transfer_total.text.is_empty() and (download_bar.visible or (complete and primary_text in ["게임 재실행", "설치하기"]))
 	notes.visible = has_notes
@@ -215,6 +220,8 @@ func present(message: String, detail: String, primary_text: String, secondary_te
 
 func set_progress(value: float) -> void:
 	var next := clampf(value, 0.0, 1.0)
+	if next < 1.0:
+		complete = false
 	if next > progress and not complete:
 		last_advance = elapsed
 	elif next < progress:
@@ -254,11 +261,15 @@ func reset_animation() -> void:
 	if visible:
 		elapsed = 0.0
 		last_advance = -1.0
-		complete = false
-		set_progress(0.0)
-		transfer_received.text = ""
-		transfer_total.text = ""
-		transfer.hide()
+		restore_controller_state()
+
+
+func restore_controller_state() -> void:
+	if not is_inside_tree(): return
+	var controller := get_parent()
+	if controller.has_method("render_phase"):
+		controller.render_phase()
+		set_progress(download_bar.value / 100.0)
 
 
 func _process(delta: float) -> void:

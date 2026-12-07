@@ -139,6 +139,8 @@ func configure_launch(app: Node) -> bool:
 	launch_view.secondary_requested.connect(close_popup)
 	launch_view.notes_requested.connect(show_installed_version_notes)
 	sync_launch_sound()
+	render_phase()
+	launch_view.set_progress(progress_bar.value / 100.0)
 	if system_patch_job >= 0:
 		show_popup.call_deferred()
 
