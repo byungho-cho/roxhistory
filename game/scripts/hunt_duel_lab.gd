@@ -1622,6 +1622,7 @@ func _render_actors(delta:=0.0)->void:
 			saebom_pose_mismatch=blade_expected!=a.preview.has_meta("saebom_melee_blade")
 		if delta==0 or saebom_pose_mismatch:shared_world.render_poses(self,0)
 		_present_han_ultra()
+		if is_instance_valid(han_ultra):han_ultra.v14_attacking=not approach_active and rules.hp[0]>0 and motion[0] in ["attack","skill","chain"]
 		if uses_han_duel_combo() or (is_instance_valid(app) and test_ally != "gahui"):
 			shared_world.show_han_at_scale(_visible_body_scale(0))
 		if is_instance_valid(app):

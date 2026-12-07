@@ -4861,6 +4861,9 @@ func _hunter_contact_canvas(actor:HybridCharacter) -> Vector2:
 	return battlefield.get_global_transform().affine_inverse()*world
 
 func update_actors(delta: float) -> void:
+	if is_instance_valid(prep_han_view):prep_han_view.v14_attacking=false
+	if is_instance_valid(battle_han_view):
+		battle_han_view.v14_attacking=running and (pose=="auto_thrust" or _han_hunt_skill_pose_active() or _han_hunt_ultimate_pose_active())
 	if is_instance_valid(chapter_story_battle):
 		for actor in hunters: actor.hide()
 		for head in head_headers: head.panel.hide()

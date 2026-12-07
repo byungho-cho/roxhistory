@@ -4,6 +4,23 @@ class LateGripTick extends Node:
 	func _process(_delta: float) -> void:
 		update_grip.call()
 
+class ApprovedPoseTick extends Node:
+	var finish_pose:Callable
+	func _process(delta:float)->void:
+		finish_pose.call(delta)
+
+const ApprovedMaterialsV14=preload("res://design_han_v14/han_materials_v14.gd")
+const ApprovedPoseV14=preload("res://design_han_v14/han_pose_v14.gd")
+var enable_approved_v14:=true
+var v14_materials:RefCounted
+var v14_pose:RefCounted
+var v14_pivot:Node3D
+var v14_base_scale:=Vector3.ONE
+var v14_attacking:=false
+var v14_revision:=0
+var v14_finished_revision:=-1
+var v14_last_frame:=-1
+
 const BASE := "res://assets/characters/han-meshy-motion/"
 var field
 var model_dir := ""
@@ -1416,10 +1433,52 @@ func bind_duel(pivot:Node3D,other:Node3D,cam:Camera3D,display_scale := 1.0) -> b
 	ap.add_animation_library("",library)
 	install_grip_shape(duel_model)
 	_setup_approved_equipment()
+	if enable_approved_v14 and not _install_approved_v14(pivot):
+		duel_model.queue_free()
+		return false
 	for mesh:MeshInstance3D in original:
 		donor_meshes[mesh] = mesh.visible
 		mesh.hide()
 	return true
+
+func _install_approved_v14(pivot:Node3D)->bool:
+	v14_materials=ApprovedMaterialsV14.new()
+	# Only the exact native HoldRight mesh is allowed to receive the baked color mask.
+	if not v14_materials.apply_mask(grip_mesh):
+		push_error("Han v14: approved native grip mesh did not match; integration stopped.")
+		return false
+	v14_materials.recolor(duel_model)
+	v14_pivot=pivot
+	v14_base_scale=pivot.get_meta("han_v14_base_scale",pivot.scale)
+	pivot.set_meta("han_v14_base_scale",v14_base_scale)
+	pivot.set_meta("han_v14_owner",get_instance_id())
+	pivot.scale=v14_base_scale*Vector3(1.232,1.,1.232)
+	v14_pose=ApprovedPoseV14.new()
+	var tick:=ApprovedPoseTick.new()
+	tick.name="HanV14FinalPose"
+	tick.finish_pose=_finish_approved_v14
+	tick.process_priority=10000
+	add_child(tick)
+	return true
+
+func _finish_approved_v14(delta:float)->void:
+	# A single late tick follows all animation, IK, cinematic and weapon samples.
+	# No renderer or motion button also applies the core manually.
+	if v14_pose==null or v14_finished_revision==v14_revision:return
+	var frame:=Engine.get_process_frames()
+	if v14_last_frame==frame:return
+	v14_pose.apply_model(self,delta,v14_attacking)
+	v14_finished_revision=v14_revision;v14_last_frame=frame
+
+func _release_approved_v14()->void:
+	if v14_pose!=null:v14_pose.reset()
+	if is_instance_valid(v14_pivot) and v14_pivot.get_meta("han_v14_owner",0)==get_instance_id():
+		v14_pivot.scale=v14_base_scale
+		v14_pivot.remove_meta("han_v14_base_scale");v14_pivot.remove_meta("han_v14_owner")
+	v14_pivot=null
+
+func _exit_tree()->void:
+	_release_approved_v14()
 
 func _setup_approved_equipment() -> void:
 	approved_weapon = Node3D.new()
@@ -1551,6 +1610,7 @@ func show_hunt_attack(move: String, clock: float, duration: float, ready_time: f
 	approved_weapon.global_transform = bone_world(hand) * ready_grip.interpolate_with(attack_grip, weight)
 
 func restore_duel_donor() -> void:
+	_release_approved_v14()
 	for mesh: MeshInstance3D in donor_meshes:
 		if is_instance_valid(mesh):
 			mesh.visible = donor_meshes[mesh]
@@ -1790,6 +1850,7 @@ func preview_travel(key: StringName, time: float) -> Vector3:
 	return clip.position_track_interpolate(track, time) * model_display_scale
 
 func sample_han_clip(key: StringName, time: float, previous_pose: Array[Transform3D] = [], blend := 1.0) -> void:
+	v14_revision+=1
 	var span := ap.get_animation(key).length
 	if duel_active_key!=key:
 		duel_active_key=key

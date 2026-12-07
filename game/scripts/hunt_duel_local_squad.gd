@@ -1446,6 +1446,7 @@ func present_victory(delta: float) -> void:
 		view.pivot.position=(state.pivot as Vector3).lerp(view.pivot.position,blend)
 		view.pivot.rotation.y=float(state.yaw) if i == 0 else lerp_angle(float(state.yaw),0.0,blend)
 		if i == 0 and story_han_view != null:
+			story_han_view.v14_attacking=false
 			story_han_trail.clear()
 			story_han_contact.clear()
 			_clear_han_dash_echo()
@@ -3220,6 +3221,7 @@ func _draw_pose(dt:float)->void:
 		if i == 2 and campaign_saebom != null:
 			_sync_campaign_saebom(u)
 		if i == 0:
+			if story_han_view!=null:story_han_view.v14_attacking=u.hp>0 and u.move in ["attack","skill","chain"]
 			_sample_story_han(u)
 			if han_cinema_active() and u.hp > 0 and u.move == "chain":
 				var view: HybridCharacter = actor.preview
