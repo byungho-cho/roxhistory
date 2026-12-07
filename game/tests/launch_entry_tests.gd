@@ -25,21 +25,6 @@ func run():
  check(app.opening.get_instance_id()==early_movie_id,"same video decoder survives handoff")
  check(not ResourceLoader.has_cached(app.HUNT_SCREEN_PATH),"battle dependencies remain deferred")
  print("LAUNCH_TIMING ",{"first_frame_ms":ProjectSettings.get_setting("roxhistory/launch/first_frame_ms"),"backend_ms":ProjectSettings.get_setting("roxhistory/launch/backend_ready_ms"),"position":app.opening.stream_position})
- app.set_process(false);app.application_active=true;app.finish_opening();app.title_initial_update_done=true;app.title_update_in_flight=false
- app.model.start_new({},true);await app.enter_game(false);app.finish_village_entry()
- for frame in 12:await process_frame
- var snapshot=app.model.state.duplicate(true)
- app._go_to_title_from_village()
- for frame in 240:
-  app.advance_opening(1.0/60.)
-  await process_frame
- check(app.screen=="title" and app.title_wait_for_start,"manual return stays at title")
- check(app.stage.has_node("StartGame"),"manual return exposes start control")
- check(app.model.state==snapshot,"return preserves save state")
- app.resume_from_title()
- for frame in 120:
-  if app.screen=="title":app.advance_opening(1.0/60.)
-  await process_frame
- check(app.screen=="play","explicit start resumes village")
+ # Manual start-screen actions now restart the process; covered by title_restart_444.gd.
  print("LAUNCH438 checks ",checks," failures ",failures)
  quit(0 if failures==0 else 1)

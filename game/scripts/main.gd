@@ -124,6 +124,7 @@ var launch_opening_position := 0.0
 var title_check_attempted := false
 var title_update_released := false
 var title_wait_for_start := false
+var title_restart_requested := false
 var early_launch := false
 var early_opening: VideoStreamPlayer
 var early_video_layer: Node
@@ -3354,11 +3355,23 @@ func show_windows_idle_notice(message: String) -> void:
 	if windows_idle_label.text != message: windows_idle_label.text = message
 
 func _go_to_title_from_village() -> void:
+	if title_restart_requested: return
 	if is_instance_valid(world) and not model.save_position(world.player.position):
 		return
 	close_modal()
-	title_wait_for_start = true
-	show_screen("title")
+	title_restart_requested = true
+	if not _restart_application_for_update():
+		title_restart_requested = false
+		show_modal("다시 시작","게임을 다시 열지 못했습니다. 한 번 더 눌러 주세요.",[{"text":"확인","action":close_modal}])
+
+func _restart_application_for_update() -> bool:
+	# Use the same native restart as the verified patch installer. A fresh
+	# launch resets manifest-check state and mounts any downloaded patch.
+	if OS.has_feature("android"):
+		return OS.create_instance(PackedStringArray()) >= 0
+	OS.set_restart_on_exit(true,OS.get_cmdline_args())
+	_quit_after_windows_cleanup()
+	return true
 
 func resume_from_title() -> void:
 	if screen != "title" or not application_active or modal: return
