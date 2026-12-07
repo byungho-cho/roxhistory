@@ -2331,8 +2331,10 @@ func pause_game() -> void:
 	show_game_settings()
 
 func return_to_start_settings() -> void:
-	close_modal()
-	if screen != "title": show_screen("title")
+	if screen == "title":
+		close_modal()
+		return
+	_go_to_title_from_village()
 
 
 func show_game_settings() -> void:

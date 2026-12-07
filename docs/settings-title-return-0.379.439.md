@@ -1,0 +1,9 @@
+# Settings Start-screen return — 0.379.439
+
+Published 438 fixed the village exit confirmation's Start-screen action, but the separate settings footer still used `return_to_start_settings`, which closed its popup and called `show_screen("title")` directly. With an already completed opening, the existing automatic-launch condition then re-entered the village.
+
+Settings now delegates to the same save-and-wait return path as the exit confirmation. When settings are already open on the initial title, its action simply closes the popup, preserving automatic startup/video continuation. No new title playback, save reset, startup-loader, battle, artwork or margin change is included. The settings footer action has a stable node name/accessibility label and no tooltip.
+
+`tests/settings_title_return.gd` constructs the actual settings/exit popups, dispatches their connected Button actions, waits four seconds, checks the persistent Start prompt and unchanged saved village, then presses Start and checks village resumption. It repeats the settings route and covers initial-title settings closure. Against the original published 438 pack it reproduces four failures on the two settings visits; the fixed source passes all 21 checks. PC GPU capture: `E:/RoxHistory/Renders/Settings-Title-439/Settings-Return.png`; logs: `E:/RoxHistory/Scratch/Settings-Title-439`.
+
+Native-channel signed-pack and public-readback checks are recorded separately at release. Baseline/runtime 436 and the existing signing key remain unchanged; compatible updates for native 379/433/436 are prepared before the optional full Android APK. No Windows release requested. Physical Fold remains unverified unless a device is connected. Prior unrelated legacy regression failures and the missing final stage-information artwork ZIPs are not claimed fixed by this patch.

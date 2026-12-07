@@ -84,6 +84,8 @@ static func open(app: Node) -> void:
 	apk_label.offset_bottom = -1.0
 
 	var home: DemoButton = app.button(footer, "시작 화면", app.return_to_start_settings, true)
+	home.name = "SettingsStartScreen"
+	home.accessibility_name = "시작 화면"
 	home.custom_minimum_size = Vector2(137, SharedPopupArt.WOOD_ACTION_HEIGHT)
 	SharedPopupArt.button_style(home,"wood","gold")
 	# Center the copy link in the footer independently of the outer actions.
