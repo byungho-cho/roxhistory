@@ -1,5 +1,9 @@
 extends Node
 
+const SoundTimeline := preload("res://scripts/action_sound_timeline.gd")
+var han_skill_sound:=SoundTimeline.new()
+var bom_skill_sound:=SoundTimeline.new()
+
 const ROOT := "res://assets/audio/hunt-d0003/"
 const APPROVED := {
 	"S07":"popup-open", "S08":"popup-close",
@@ -69,6 +73,8 @@ func _ready() -> void:
 		if ResourceLoader.exists(cue_path): streams["campaign_" + cue_name] = load(cue_path)
 	streams["campaign_bom_skill"] = preload("res://scripts/saebom_approved/spin-four.wav")
 	streams["campaign_uram_ground"] = preload("res://assets/audio/uram-2sp-weight/uram-ground-thump.wav")
+	add_child(han_skill_sound);han_skill_sound.configure(HAN_ATTACK_STREAMS["res070_han_skill"],[0.,.86,1.70,1.80,1.90,2.0])
+	add_child(bom_skill_sound);bom_skill_sound.configure(streams["campaign_bom_skill"],[0.,7./48.,16./48.,25./48.,34./48.,43./48.,56./48.,58./48.,60./48.,62./48.,64./48.],-9.)
 	for index in 6:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
@@ -77,6 +83,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	han_skill_sound.cancel();bom_skill_sound.cancel()
 	han_attack.stop()
 	for player in pool:
 		player.stop()
@@ -93,14 +100,24 @@ func update(audible: bool, held: bool) -> void:
 		for player in pool:
 			if not enabled or player.stream != streams["S07"]:player.stop()
 	paused = held
+	for track in [han_skill_sound,bom_skill_sound]:
+		track.pause(held)
+		if not audible:
+			for voice in track.players:voice.stop()
 
 
 func cue(id: String, priority := 1) -> void:
 	if id=="campaign_bom_cancel":
 		stop_cue("campaign_bom_skill")
+		bom_skill_sound.cancel()
 		return
 	if id == "res070_han_cancel":
+		han_skill_sound.cancel()
 		han_attack.stop()
+		return
+	if id in ["res070_han_skill","campaign_bom_skill"]:
+		var timeline:=han_skill_sound if id=="res070_han_skill" else bom_skill_sound
+		timeline.begin();timeline.sample(0.,enabled and not paused)
 		return
 	if not enabled or paused:return
 	if HAN_ATTACK_STREAMS.has(id):
@@ -114,7 +131,7 @@ func cue(id: String, priority := 1) -> void:
 		id = id.trim_prefix("campaign_")
 		if not streams.has(id):return
 	var now := Time.get_ticks_msec()
-	var gap := 420 if id == "S22" else 90
+	var gap := 420 if id == "S22" else 0 if id.begins_with("campaign_") or id in DUEL_CONTACT_CUES or id in ["S15","S16","S18"] else 90
 	var cue_key: String = APPROVED.get(id,id)
 	if id != "enemy_death" and now-int(recent.get(cue_key,-1000))<gap:return
 	if APPROVED.has(id) or id in ["S02", "S03", "S04", "S05", "S06"]:
@@ -140,6 +157,11 @@ func cue(id: String, priority := 1) -> void:
 	if id in COMBAT_CUES or id in HUNT_PRESENTATION_CUES:
 		player.volume_db += linear_to_db(HUNT_GAIN)
 	player.play()
+
+func sample_action(hero:String,move:String,age:float)->void:
+	if move!="skill":return
+	if hero in ["han","hangyeol"]:han_skill_sound.sample(age,enabled and not paused)
+	elif hero=="saebom":bom_skill_sound.sample(age,enabled and not paused)
 
 func stop_cue(id: String) -> void:
 	recent.erase(APPROVED.get(id,id))

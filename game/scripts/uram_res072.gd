@@ -1,4 +1,5 @@
 extends RefCounted
+const Tempo := preload("res://scripts/combat_action_tempo.gd")
 ## Timings and layers from RES-072, registered on the live battle actors.
 
 const Art := preload("res://assets/characters/res072/frames.gd")
@@ -105,7 +106,7 @@ func draw(canvas: CanvasItem, now: float, shield: Vector2, waist: Vector2, foot:
 	if is_instance_valid(flare):flare.hide()
 	if is_instance_valid(pressure):pressure.hide()
 	if not taunt.is_empty():
-		var age:=now-float(taunt.at)
+		var age:=Tempo.event_age(now,taunt)
 		var visual_scale:float=taunt.scale*1.35
 		if age>=0. and age<2.98:
 			flare.visible=true
@@ -118,7 +119,7 @@ func draw(canvas: CanvasItem, now: float, shield: Vector2, waist: Vector2, foot:
 				pressure.visible=true
 				pressure.position=foot-Vector2(1200,700)
 				(pressure.material as ShaderMaterial).set_shader_parameter("age",age-1.98)
-	if not slam.is_empty() and now-float(slam.at)<2.95:
+	if not slam.is_empty() and Tempo.event_age(now,slam)<2.95:
 		_draw_review_slam(canvas,now,foot)
 		return
 	# A quiet apparition accompanies shield preparation; only a native success
@@ -360,8 +361,8 @@ func _draw_jingak_breath(canvas:CanvasItem,nose:Vector2,age:float,fade:float)->v
 
 func _sync_parry_hint(now:float,hint:Dictionary={})->void:
 	if hint.is_empty():hint=parry_hint
-	var age:=now-float(hint.at)
-	var phase:=now-float(hint.expected_contact)
+	var age:float=(now-float(hint.at))*float(hint.get("tempo",1.0))
+	var phase:float=(now-float(hint.expected_contact))*float(hint.get("tempo",1.0))
 	if age<0. or phase>.56:return
 	var growth:=smoothstep(.04,1.35,age)
 	if growth<=.001:return
@@ -387,12 +388,12 @@ func _sync_parry_hint(now:float,hint:Dictionary={})->void:
 	hint_material.set_shader_parameter("facing",facing)
 
 func _draw_review_slam(canvas:CanvasItem,now:float,foot:Vector2)->void:
-	var age:=now-float(slam.at)
+	var age:=Tempo.event_age(now,slam)
 	if age<0. or age>=2.95:return
 	if not slam.has("hit_at"):
 		_sync_parry_hint(now,slam)
 		return
-	var phase:=now-float(slam.hit_at)
+	var phase:float=(now-float(slam.hit_at))*float(slam.get("tempo",1.0))
 	var scale_value:float=slam.scale
 	var facing:float=slam.sign_x
 	var spirit_age:=lerpf(1.94,2.10,smoothstep(0.,.07,phase))

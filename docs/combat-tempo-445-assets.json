@@ -1,0 +1,77 @@
+[
+  {
+    "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\review\\ultimate-sound.wav",
+    "destination": "game\\design_bau_v38\\Bau-Ultimate1-Approved.wav",
+    "sha256": "446d1aba46a53df45dd7494757456582d4c931c32500f6707d86ea2604d6412d"
+  },
+  {
+    "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\approved-ultimate\\Quake\\Boar-Heat.gdshader",
+    "destination": "game\\design_bau_v38\\ultimate_field\\Boar-Heat.gdshader",
+    "sha256": "83eb635fa40280278fec63d8f46d69aa64edc786822077ecc1e7be1562e64039"
+  },
+  {
+    "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\approved-ultimate\\Quake\\Coat-Flame.gdshader",
+    "destination": "game\\design_bau_v38\\ultimate_field\\Coat-Flame.gdshader",
+    "sha256": "42a8b72f9622611a4881ec827f2b8867ebe3a738a08a1540bb3e3bf9cc3a336e"
+  },
+  {
+    "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\approved-ultimate\\Quake\\Enemy-Brand-Hit.gd",
+    "destination": "game\\design_bau_v38\\ultimate_field\\Enemy-Brand-Hit.gd",
+    "sha256": "356c50aba86187d01d6fe26b06d62833e423bf5f8fa3de8abab31fc5dedc9976"
+  },
+  {
+    "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\approved-ultimate\\Quake\\Fire-Brand-Wave.gdshader",
+    "destination": "game\\design_bau_v38\\ultimate_field\\Fire-Brand-Wave.gdshader",
+    "sha256": "cedb92f4b93c8e0c43673d5ea81055982812893f7555b53e6b5020f4706fcbd5"
+  },
+  {
+    "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\approved-ultimate\\Quake\\Fire-Quake.gd",
+    "destination": "game\\design_bau_v38\\ultimate_field\\Fire-Quake.gd",
+    "sha256": "d09893b1d71d152fcb158639a604b1941fd15aeefa7148468525a0479f0414fd"
+  },
+  {
+    "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\approved-ultimate\\Quake\\Fissure-Flame.gdshader",
+    "destination": "game\\design_bau_v38\\ultimate_field\\Fissure-Flame.gdshader",
+    "sha256": "06861e4d07d1088a7aff446c3e4afd90b959d70b8bcd9d190b6d5f60cb0ccc9a"
+  },
+  {
+    "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\approved-ultimate\\Quake\\Loosened-Soil.gdshader",
+    "destination": "game\\design_bau_v38\\ultimate_field\\Loosened-Soil.gdshader",
+    "sha256": "755d2023967f4caac030b386e303baff04c76baf84c18c0f0a66c96fe0c729a9"
+  },
+  {
+    "source": "E:\\shared-handoff\\design\\00096-202612071858-바우_걷기평타일반스킬_v38_확정\\approved-ultimate\\Quake\\Totem-Impact.gdshader",
+    "destination": "game\\design_bau_v38\\ultimate_field\\Totem-Impact.gdshader",
+    "sha256": "32f2a2e52251afbef0fdb7477b390149c6178525d08f918375ddc1112f390b9e"
+  },
+  {
+    "source": "D:\\workspace\\shared-handoff\\_00089_20261206_가희_사냥모션1.0_최종확정\\02_작업원본\\visual_overlay\\gahui_trial\\combat_retouch\\combat_rig.gd",
+    "destination": "game\\gahui_trial\\combat_retouch\\combat_rig.gd",
+    "sha256": "ba375e17b88997fa13be34a7d759e1372e068095aef8d3e2aec58371760289bd"
+  },
+  {
+    "source": "D:\\workspace\\shared-handoff\\_00089_20261206_가희_사냥모션1.0_최종확정\\02_작업원본\\visual_overlay\\gahui_trial\\combat_retouch\\res073_fx.gd",
+    "destination": "game\\gahui_trial\\combat_retouch\\res073_fx.gd",
+    "sha256": "5e777d6f25739dd960ba9bc370d5b145dacbae936cb1a12bfce79ec4d5aea327"
+  },
+  {
+    "source": "D:\\workspace\\shared-handoff\\_00089_20261206_가희_사냥모션1.0_최종확정\\02_작업원본\\visual_overlay\\gahui_trial\\combat_retouch\\res073_basic.gd",
+    "destination": "game\\gahui_trial\\combat_retouch\\res073_basic.gd",
+    "sha256": "1b19d93edecda9dcd86bfa503219127a0aef18f7626d6c278fee303884909d36"
+  },
+  {
+    "source": "D:\\workspace\\shared-handoff\\_00089_20261206_가희_사냥모션1.0_최종확정\\02_작업원본\\audio\\approved\\01_basic_approved80.wav",
+    "destination": "game\\gahui_trial\\combat_retouch\\approved_audio\\01_basic_approved80.wav",
+    "sha256": "3ec56ccdba6e8b71fbcc4c430caf502a4ce0ad6d5ec77e162709834b75088dc6"
+  },
+  {
+    "source": "D:\\workspace\\shared-handoff\\_00089_20261206_가희_사냥모션1.0_최종확정\\02_작업원본\\audio\\approved\\02_general_final_stem.wav",
+    "destination": "game\\gahui_trial\\combat_retouch\\approved_audio\\02_general_final_stem.wav",
+    "sha256": "697913c1c1bfb8075f447850595cabbb692fff7d9fe54b8f39670b7c831091a5"
+  },
+  {
+    "source": "D:\\workspace\\shared-handoff\\_00089_20261206_가희_사냥모션1.0_최종확정\\02_작업원본\\audio\\approved\\03_ultimate_approved6s.wav",
+    "destination": "game\\gahui_trial\\combat_retouch\\approved_audio\\03_ultimate_approved6s.wav",
+    "sha256": "ae0befca9650af61105c4f3127e0b1b3c5f07b7cdad808de37e15f2f797dbd2c"
+  }
+]

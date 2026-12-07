@@ -54,11 +54,11 @@ func sample(key: String, t: float, belt: bool, delta: float, total: float) -> vo
 		blend_age = 0.0
 		player.stop()
 		sk.reset_bone_poses()
-		player.play(key, 0.0)
+		player.play("09_CombatReady" if key in ["10_WaterBasic","11_WaterBarrage2SP","12_AreaHeal3SP"] else key, 0.0)
 		player.pause()
 		clip = key
 	local_time = t
-	player.seek(t, true)
+	player.seek(.32 if key in ["09_CombatReady","10_WaterBasic","11_WaterBarrage2SP","12_AreaHeal3SP"] else t, true)
 	if blend_age < BLEND_SECONDS and not old_pose.is_empty():
 		blend_age += delta
 		_preview_blend(old_pose, smoothstep(0.0, BLEND_SECONDS, blend_age))
@@ -67,7 +67,7 @@ func sample(key: String, t: float, belt: bool, delta: float, total: float) -> vo
 	# The lab owns ground travel. Remove the animated scene root's X/Z offset
 	# so an authored step can never move hit/foot markers independently.
 	travel.position = Vector3(0.0, travel.position.y, 0.0)
-	var use_cast_grip := key in ["10_WaterBasic", "11_WaterBarrage2SP", "12_AreaHeal3SP"]
+	var use_cast_grip := false
 	var anchors := cast_grip if use_cast_grip else grip
 	var mount := "hip" if belt else "hand"
 	var bone := sk.find_bone("Hips" if belt else "RightHand")
@@ -109,20 +109,82 @@ func _rotate_joint(bone: String, axis: Vector3, degrees: float) -> void:
 
 
 func _cast_pose(key: String, t: float) -> void:
-	if key in ["10_WaterBasic", "11_WaterBarrage2SP"]:
-		var recoil := 0.0
-		var thrust := 0.0
-		var beats := [.67] if key == "10_WaterBasic" else [1.8,2.23,2.71]
-		for beat: float in beats:
-			var strength := 1.28 if beat == 2.71 else 1.0
-			recoil += strength * _pulse(t, beat-.15, .28, .15)
-			thrust += strength * _pulse(t, beat, .115, .22)
-		_rotate_joint("Spine",Vector3.RIGHT,5.0*thrust-3.7*recoil)
-		_rotate_joint("RightArm",Vector3.UP,8.0*recoil-5.0*thrust)
-		_rotate_joint("RightForeArm",Vector3.RIGHT,10.0*thrust-9.0*recoil)
+	if key=="10_WaterBasic":
+		# One stable forward-facing ready pose: no reverse/turn segment of old basic.
+		var gather:=smoothstep(0.,.22,t)*(1.-smoothstep(.50,.59,t))
+		var push:=smoothstep(.46,.53,t)*(1.-smoothstep(.57,.73,t))
+		var recoil:=smoothstep(.54,.62,t)*(1.-smoothstep(.64,.88,t))
+		_rotate_joint("Spine",Vector3.RIGHT,-1.6*gather+3.2*push-1.4*recoil)
+		_rotate_joint("RightArm",Vector3.UP,2.0*gather-5.5*push+1.5*recoil)
+		_rotate_joint("RightForeArm",Vector3.RIGHT,-3.0*gather+9.0*push-2.0*recoil)
+		_rotate_joint("LeftArm",Vector3.FORWARD,1.5*push)
+	elif key=="11_WaterBarrage2SP":
+		# Keep the staff ornament forward throughout each shot and charge.
+		var push:=0.
+		var settle:=0.
+		for beat:float in [.60,1.0,1.40,74./30.]:
+			var strength:=1.28 if beat>2. else .85
+			push+=strength*smoothstep(beat-.075,beat+.015,t)*(1.-smoothstep(beat+.04,beat+.18,t))
+			settle+=strength*smoothstep(beat+.035,beat+.10,t)*(1.-smoothstep(beat+.14,beat+.29,t))
+		var gather:=smoothstep(1.52,1.85,t)*(1.-smoothstep(2.40,2.49,t))
+		_rotate_joint("Spine",Vector3.RIGHT,2.7*push-.8*settle-1.1*gather)
+		_rotate_joint("RightArm",Vector3.UP,-4.6*push+1.0*settle+1.2*gather)
+		_rotate_joint("RightForeArm",Vector3.RIGHT,8.0*push-1.8*settle-2.2*gather)
+		_rotate_joint("LeftArm",Vector3.FORWARD,1.5*push)
 	elif key == "12_AreaHeal3SP":
-		var lift := _pulse(t,.95,.75,.83)
-		var settle := _pulse(t,1.38,.36,.62)
-		_rotate_joint("Spine",Vector3.RIGHT,-4.2*lift+2.0*settle)
-		_rotate_joint("RightArm",Vector3.FORWARD,11.0*lift)
-		_rotate_joint("LeftArm",Vector3.FORWARD,-12.0*lift)
+		var gather:=smoothstep(0.,.38,t)*(1.-smoothstep(.52,.88,t))
+		var rise:=smoothstep(.52,.86,t)
+		var open_t:=clampf((t-.86)/.20,0.,1.)
+		var open:=1.-pow(1.-open_t,3.)
+		var release:=smoothstep(2.08,2.86,t)
+		var sky:=open*(1.-release)
+		_rotate_joint("Spine",Vector3.RIGHT,7.5*gather-7.0*sky)
+		_rotate_joint("Spine01",Vector3.RIGHT,3.0*gather-4.0*sky)
+		_rotate_joint("Neck",Vector3.RIGHT,4.0*gather-15.0*sky)
+		_rotate_joint("Head",Vector3.RIGHT,3.0*gather-7.0*sky)
+		sk.force_update_all_bone_transforms()
+		var hips:=sk.get_bone_global_pose(sk.find_bone("Hips")).origin
+		for side:String in ["Left","Right"]:
+			var sign_x:=1. if side=="Left" else -1.
+			var shoulder:=sk.get_bone_global_pose(sk.find_bone(side+"Arm")).origin
+			var elbow:=sk.get_bone_global_pose(sk.find_bone(side+"ForeArm")).origin
+			var hand:=sk.get_bone_global_pose(sk.find_bone(side+"Hand")).origin
+			var reach:=shoulder.distance_to(elbow)+elbow.distance_to(hand)
+			var prayer:=hips+Vector3(sign_x*4.0,23.,25.)
+			var lifted:=shoulder+Vector3(sign_x*reach*.14,reach*.55,reach*.55)
+			var high:=shoulder+Vector3(sign_x*reach*.43,reach*.86,reach*.12)
+			var weight:=smoothstep(0.,.25,t)*(1.-release)
+			var goal:=hand.lerp(prayer,weight)
+			goal=goal.lerp(lifted,rise*(1.-release))
+			goal=goal.lerp(high,sky)
+			var pole:=shoulder+Vector3(sign_x*reach*.85,-reach*.12,reach*.80)
+			_prayer_arm(side,goal,pole)
+
+func _prayer_turn(bone:String,child:String,goal:Vector3)->void:
+	var index:=sk.find_bone(bone)
+	var child_index:=sk.find_bone(child)
+	sk.force_update_all_bone_transforms()
+	var origin:=sk.to_global(sk.get_bone_global_pose(index).origin)
+	var from:=(sk.to_global(sk.get_bone_global_pose(child_index).origin)-origin).normalized()
+	var to:=(sk.to_global(goal)-origin).normalized()
+	var axis:=from.cross(to)
+	if axis.length()<.00001:return
+	var angle:=acos(clampf(from.dot(to),-1.,1.))
+	var whole:Basis=(sk.global_transform.basis*sk.get_bone_global_pose(index).basis).orthonormalized()
+	var local_axis:=whole.inverse()*axis.normalized()
+	sk.set_bone_pose_rotation(index,(sk.get_bone_pose_rotation(index)*Quaternion(local_axis,angle)).normalized())
+
+func _prayer_arm(side:String,goal:Vector3,pole:Vector3)->void:
+	sk.force_update_all_bone_transforms()
+	var a:=sk.get_bone_global_pose(sk.find_bone(side+"Arm")).origin
+	var b:=sk.get_bone_global_pose(sk.find_bone(side+"ForeArm")).origin
+	var c:=sk.get_bone_global_pose(sk.find_bone(side+"Hand")).origin
+	var upper:=a.distance_to(b)
+	var lower:=b.distance_to(c)
+	var direction:=(goal-a).normalized()
+	var distance:=clampf(a.distance_to(goal),absf(upper-lower)+.1,(upper+lower)*.97)
+	var along:=(upper*upper-lower*lower+distance*distance)/(2.*distance)
+	var outward:=pole-a-direction*direction.dot(pole-a)
+	var elbow:=a+direction*along+outward.normalized()*sqrt(maxf(0.,upper*upper-along*along))
+	_prayer_turn(side+"Arm",side+"ForeArm",elbow)
+	_prayer_turn(side+"ForeArm",side+"Hand",a+direction*distance)

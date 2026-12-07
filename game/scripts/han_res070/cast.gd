@@ -13,6 +13,8 @@ const BASIC_SOUND := "res070_han_basic"
 const SKILL_SOUND := "res070_han_skill"
 const ULTIMATE_SOUND := "res070_han_chain"
 
+const Tempo := preload("res://scripts/combat_action_tempo.gd")
+var tempo:=1.0
 var active := false
 var ultimate: bool
 var approved_hunt_motion := false
@@ -30,6 +32,7 @@ var ready_at: float
 
 func begin(chain: bool, started_at: float, ready_clock: float, source: Han, lens: Camera3D, projection: Callable, goal: Vector2, front_depth: int) -> void:
 	ultimate = chain
+	tempo=Tempo.rate("hangyeol","chain" if chain else "skill")
 	started = started_at
 	ready_at = ready_clock
 	model = source
@@ -69,15 +72,18 @@ func follow_target(goal: Vector2) -> void:
 func hit(clock: float) -> void:
 	if not active or contact_at >= 0.0: return
 	contact_at = clock
-	if ultimate: impact.main_contact = _ultimate_time(clock-started)
+	if ultimate: impact.main_contact = _ultimate_time((clock-started)*tempo)
 
 func _ultimate_time(age: float) -> float:
 	if age <= ULTIMATE_HIT: return age*2.466666667/ULTIMATE_HIT
 	return lerpf(2.466666667,5.66,(age-ULTIMATE_HIT)/(ULTIMATE_END-ULTIMATE_HIT))
 
+func action_age(clock:float)->float:
+	return maxf(0.0,clock-started)*tempo
+
 func sample(clock: float, pose_actor := true) -> void:
 	if not active: return
-	var age := maxf(0.0,clock-started)
+	var age := maxf(0.0,clock-started)*tempo
 	if age >= (ULTIMATE_END if ultimate else SKILL_END):
 		cancel()
 		return

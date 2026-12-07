@@ -3,6 +3,7 @@ extends Node2D
 signal skill_started(hero: String, move: String, cost: int)
 var auto_skills := false
 
+const Tempo := preload("res://scripts/combat_action_tempo.gd")
 const SkillCharge := preload("res://scripts/hunt_skill_charge.gd")
 
 const BasicRope := preload("res://scripts/saebom_rope_sling_basic_presentation.gd")
@@ -87,6 +88,7 @@ var victory_age := -1.0
 var victory_allies:Dictionary={}
 var last_defeated_prey := -1
 signal story_contact_audio(cue: String, priority: int)
+signal story_audio_clock(hero:String,move:String,authored_age:float)
 const DeathArt := preload("res://scripts/model_death_effect.gd")
 const BASIC_CONTACT := preload("res://assets/ui/hunt-impact/basic-contact.svg")
 const STORY_JOIN_SECONDS := 2.5
@@ -733,6 +735,10 @@ func _play(u:Dictionary,key:String)->void:
 	if u.id=="saebom" and key not in ["attack","skill"]:
 		u.bom_shove=false;u.bom_near_skill=false
 
+func _action_rate(unit:Dictionary)->float:
+	var parry:bool=unit.id=="uram" and unit.move in ["chain","counter"] and not unit.get("uram_ultimate_active",false)
+	return Tempo.rate(str(unit.id),str(unit.move),parry)
+
 func _free_to_cast(i:int)->bool:
 	return not input_paused and not story_controls_locked() and not ended and units[i].hp>0 and units[i].move in ["idle","run","walk","attack","hit"]
 
@@ -969,14 +975,14 @@ func _begin_uram_slam(target: int) -> void:
 	var unit: Dictionary=units[1]
 	unit.contact=-1.0
 	unit.actor.duration=2.95
-	unit.next=elapsed+2.95+.4
+	unit.next=elapsed+2.95/Tempo.rate("uram","chain")+.4
 	unit.uram_ultimate_active=true
 	unit.uram_slam_at=elapsed
 	unit.guard_source=-1
 	unit.erase("uram_parry_ready_at")
 	uram_res072.parry.clear()
 	uram_res072.parry_hint.clear()
-	uram_res072.slam={"at":elapsed,"expected_contact":elapsed+1.62,"origin":unit.feet,"scale":_uram_spirit_scale(),"sign_x":_uram_spirit_direction(target),"target":target}
+	uram_res072.slam={"at":elapsed,"expected_contact":elapsed+1.62/Tempo.rate("uram","chain"),"tempo":Tempo.rate("uram","chain"),"origin":unit.feet,"scale":_uram_spirit_scale(),"sign_x":_uram_spirit_direction(target),"target":target}
 
 func _advance_uram_slam() -> void:
 	if uram_res072==null or uram_res072.slam.is_empty(): return
@@ -985,7 +991,7 @@ func _advance_uram_slam() -> void:
 	if ended or unit.hp<=0 or unit.move!="chain" or not unit.get("uram_ultimate_active",false):
 		cast.clear()
 		return
-	if elapsed<float(cast.at)+1.62 or cast.has("hit_at"): return
+	if elapsed<float(cast.at)+1.62/float(cast.get("tempo",1.0)) or cast.has("hit_at"): return
 	cast.hit_at=elapsed
 	unit.actor.preview.combat_art.sample_review_slam(1.62)
 	var plate: Node3D=unit.actor.preview.combat_art.shield
@@ -1097,7 +1103,7 @@ func _begin(i:int,key:String,target:int)->void:
 			u.uram_combo_hit=0
 			u.erase("uram_combo_total")
 			u.actor.duration = UramRes072.BASIC_END
-			uram_res072.basic = {"at": elapsed, "target": target, "point": units[target].feet - Vector2(0, 25), "sign_x": _uram_spirit_direction(target), "scale": _uram_spirit_scale()}
+			uram_res072.basic = {"at": elapsed, "tempo":Tempo.rate("uram","attack"), "target": target, "point": units[target].feet - Vector2(0, 25), "sign_x": _uram_spirit_direction(target), "scale": _uram_spirit_scale()}
 		elif key == "skill":
 			u.contact = UramRes072.TAUNT_CONTACT
 			u.actor.duration = UramRes072.TAUNT_END
@@ -1105,7 +1111,7 @@ func _begin(i:int,key:String,target:int)->void:
 			if selected >= 3:
 				u.victim = selected
 			var point := _ranged_impact_anchor(units[u.victim], units[u.victim].feet - Vector2(0, 25))
-			uram_res072.taunt = {"at": elapsed, "target": selected, "point": point, "sign_x": _uram_spirit_direction(u.victim), "scale": _uram_spirit_scale()}
+			uram_res072.taunt = {"at": elapsed, "tempo":Tempo.rate("uram","skill"), "target": selected, "point": point, "sign_x": _uram_spirit_direction(u.victim), "scale": _uram_spirit_scale()}
 		dur = u.actor.duration
 	if local_melee_polish and i==1:
 		if key=="chain":
@@ -1166,6 +1172,9 @@ func _begin(i:int,key:String,target:int)->void:
 		u.next_charge_at=elapsed+float(u.actor.duration)+3.0
 	if wildlife_audio != null and i >= 3:
 		wildlife_audio.begin(i, u.id, key)
+
+	if i < 3 and key in ["attack","skill","chain"]:
+		u.next=elapsed+Tempo.period(float(u.actor.duration),float(u.next)-elapsed,_action_rate(u))
 
 func _campaign_standoff() -> float:
 	return Hunt.campaign_standoff(neutral_actor_frame)
@@ -1956,7 +1965,7 @@ func _step(dt:float)->void:
 		_advance_uram_spirit_parry()
 	_update_saebom_range()
 	for i in units.size():
-		var u:=units[i];u.age+=dt
+		var u:=units[i];u.age+=dt*_action_rate(u)
 		if ended or u.hp<=0:continue
 		if i >= 3 and units[1].hp > 0 and float(u.get("uram_spirit_taunt_start", 0.0)) > elapsed:
 			continue
@@ -1990,7 +1999,7 @@ func _step(dt:float)->void:
 				if launch>0 and float(u.age)-dt<launch and float(u.age)>=launch:
 					launch_dust_events.append({"at":elapsed,"origin":u.feet,"unit":i})
 			if i == 2 and campaign_saebom != null and u.move == "skill" and not bool(u.get("bom_near_skill", false)):
-				_advance_campaign_throw(u, dt)
+				_advance_campaign_throw(u, dt*_action_rate(u))
 			while u.contact>=0 and u.age>=u.contact:
 				u.contact=-1.0
 				_resolve(i)
@@ -2132,7 +2141,7 @@ func _resolve(i:int)->void:
 	if i==2 and u.move=="chain":
 		if int(u.hp)<=0 or _target(i)<0:return
 		var arrival_support:=bool(u.get("story_arrival_rally",false))
-		var start := rally_silver_cast_at + SaebomRes071.RALLY_CONTACT if campaign_saebom != null else elapsed
+		var start := rally_silver_cast_at + SaebomRes071.RALLY_CONTACT/Tempo.rate("saebom","chain") if campaign_saebom != null else elapsed
 		for k in 3:
 			if arrival_support and k==i and campaign_saebom==null:continue
 			if units[k].get("story_dormant",false):continue
@@ -2282,7 +2291,7 @@ func _resolve(i:int)->void:
 			campaign_saebom.sync(u.move, release_time - 1.0 / 30.0)
 			release = campaign_saebom.palm()
 		# Original simulation uses start/destination; only the visible launch point changes.
-		missiles.append({"from":i,"target":j,"point":start,"destination":finish,"damage":damage,"kind":u.move,"trace":PackedVector2Array([release]),"origin":start,"paired_presentation":paired_presentation,"release":release,"rendered":release,"basic_rope":basic_rope,"launched_at":elapsed,"campaign_throw":campaign_throw})
+		missiles.append({"from":i,"target":j,"point":start,"destination":finish,"damage":damage,"kind":u.move,"trace":PackedVector2Array([release]),"origin":start,"paired_presentation":paired_presentation,"release":release,"rendered":release,"basic_rope":basic_rope,"launched_at":elapsed,"tempo":_action_rate(u),"campaign_throw":campaign_throw})
 		if campaign_throw and u.move == "skill":
 			var hip := campaign_saebom.point("Hips")
 			missiles.back().spirit_palm = SaebomRes073.palm(hip, SaebomRes073.RELEASE_FRAME, neutral_actor_frame, _campaign_saebom_facing(u))
@@ -2682,8 +2691,8 @@ func _update_projectiles(dt:float)->void:
 		var m:=missiles[index]
 		if m.get("campaign_throw",false):
 			var frames := SaebomRes073.GROUND_FRAME - SaebomRes073.RELEASE_FRAME if m.has("spirit_palm") else 3
-			m.point=(m.origin as Vector2).lerp(m.destination,clampf((elapsed-float(m.launched_at))*30./frames,0.,1.))
-		else:m.point=m.point.move_toward(m.destination,340.0*dt)
+			m.point=(m.origin as Vector2).lerp(m.destination,clampf((elapsed-float(m.launched_at))*float(m.get("tempo",1.0))*30./frames,0.,1.))
+		else:m.point=m.point.move_toward(m.destination,340.0*dt*float(m.get("tempo",1.0)))
 		var paired:bool=m.paired_presentation
 		var render_projected: bool = paired or (not story_encounter.is_empty() and bom_trail_draw.is_valid() and m.kind == "skill")
 		if render_projected:
@@ -3046,6 +3055,9 @@ func _campaign_cast_lights(index: int, caster: Dictionary) -> bool:
 
 
 func _draw_pose(dt:float)->void:
+	for index in mini(3,units.size()):
+		var voice_unit:Dictionary=units[index]
+		story_audio_clock.emit(str(voice_unit.id),str(voice_unit.move),float(voice_unit.age))
 	if han_cinema_active():
 		han_cinema.show_effects = effect_level < 2
 		han_cinema.clear_offset()
@@ -3323,7 +3335,7 @@ func _paint_rally_silver_wings()->void:
 
 func _paint_campaign_wing(layer: Node2D, near: bool) -> void:
 	var now:=_effect_clock()
-	var age:=now-rally_silver_cast_at
+	var age:float=(now-rally_silver_cast_at)*Tempo.rate("saebom","chain")
 	if age<0.:return
 	var caster:Dictionary=units[2]
 	var feet:Vector2=caster.feet
@@ -3406,7 +3418,7 @@ func _paint()->void:
 		var drawn:Vector2=m.rendered if use_projected else m.point
 		if m.get("campaign_throw", false):
 			if m.has("spirit_palm"):
-				var frame := SaebomRes071.frame_at(_effect_clock() - float(m.launched_at) + SaebomRes073.RELEASE)
+				var frame := SaebomRes071.frame_at((_effect_clock() - float(m.launched_at))*float(m.get("tempo",1.0)) + SaebomRes073.RELEASE)
 				if effect_level == 0:
 					SaebomRes073.draw_blade(paint, frame, m.spirit_palm, m.spirit_floor, neutral_actor_frame)
 			else:
@@ -3643,7 +3655,7 @@ func _paint_campaign_saebom() -> void:
 		crane_rest_at = -INF
 		return
 	var now:=_effect_clock()
-	var rest_age:=now-crane_rest_at
+	var rest_age:float=(now-crane_rest_at)*Tempo.rate("saebom","skill")
 	if effect_level == 0 and rest_age>=0. and rest_age<ArcReview.LINGER and caster.hp>0 and caster.move!="skill":
 		ArcReview.crane_cast(paint,ArcReview.BODY_END+rest_age*ArcReview.ACTION_FPS,crane_rest_feet,crane_rest_target,neutral_actor_frame)
 	if effect_level < 2:

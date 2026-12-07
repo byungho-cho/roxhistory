@@ -2,6 +2,10 @@ extends Node2D
 ## Approved Bau presentation only: callers retain their own SP, damage and turn scheduling.
 signal visual_contact(action: String, index: int, world_point: Vector3)
 signal shot_released(index: int)
+const Tempo = preload("res://scripts/combat_action_tempo.gd")
+const SoundTimeline=preload("res://scripts/action_sound_timeline.gd")
+const Ultimate=preload("res://design_bau_v38/ultimate.gd")
+const ULTIMATE="Bau_12_3SP_Totem_Quake"
 const Arms = preload("res://design_bau_v38/basic/bau_fire_palms.gd")
 const Orb = preload("res://design_bau_v38/basic/Bau-Orb-Impact-FX.gd")
 const CastSource = preload("res://design_bau_v38/basic/bau_cast_source_fx.gd")
@@ -15,7 +19,10 @@ var lab
 var gait := Gait.new()
 var fx
 var basic_audio := AudioStreamPlayer.new()
-var skill_audio := AudioStreamPlayer.new()
+var second_basic_audio:=AudioStreamPlayer.new()
+var skill_sound:=SoundTimeline.new()
+var ultimate_sound:=SoundTimeline.new()
+var ultimate_fx
 var balls: Array = []
 var cast_source
 var props: Array[Node3D] = []
@@ -44,33 +51,47 @@ func configure(owner_lab) -> void:
  for i in 2:
   var ball=Orb.new();add_child(ball);ball.hide();balls.append(ball)
  cast_source=CastSource.new();add_child(cast_source);cast_source.hide()
- for player in [basic_audio,skill_audio]:
+ for player in [basic_audio,second_basic_audio]:
   player.bus=&"SFX";add_child(player);player.pitch_scale=1.0
  basic_audio.stream=preload("res://design_bau_v38/basic/Bau-Fireball-A-Shot.wav")
  basic_audio.volume_db=-5.0
- skill_audio.stream=preload("res://design_bau_v38/Bau-General-Runway-Approved.wav")
+ second_basic_audio.stream=basic_audio.stream
+ second_basic_audio.volume_db=-5.0
+ add_child(skill_sound);skill_sound.configure(preload("res://design_bau_v38/Bau-General-Runway-Approved.wav"),[0.,.62,.90,1.18,1.86])
+ add_child(ultimate_sound);ultimate_sound.configure(preload("res://design_bau_v38/Bau-Ultimate1-Approved.wav"),[0.,.48,.86,1.19,1.52,1.80,2.18,2.30])
  _make_props()
+ # Allocate the approved ultimate once, before interactive playback.
+ lab._set_pose(IDLE,0.)
+ ultimate_fx=Ultimate.new();add_child(ultimate_fx);ultimate_fx.setup(lab)
  _sync_sound()
 
 func handles(clip:String)->bool:
- return clip in [BASIC,SKILL,IDLE,"Bau_Idle","Bau_Walk","Bau_08_Stop"]
+ return clip in [BASIC,SKILL,ULTIMATE,IDLE,"Bau_Idle","Bau_Walk","Bau_08_Stop"]
 
-func begin(clip:String,previous_clip:String,before:Dictionary,at:Vector3)->void:
- cancel()
+func begin(clip:String,previous_clip:String,before:Dictionary,at:Vector3,keep_audio:=false)->void:
+ cancel(keep_audio)
  action=clip;world_origin=at;previous=-1.;origins=[Vector2.INF,Vector2.INF]
  implicit_stop=previous_clip=="Bau_Walk" and clip in [IDLE,"Bau_Idle","Bau_08_Stop"]
  if clip=="Bau_Walk":gait.begin_walk(at,before)
  elif implicit_stop:gait.begin_stop(before)
- if clip==SKILL:
+ if clip in [SKILL,ULTIMATE]:
   center=_ground_target();origin=at
-  _sync_sound();skill_audio.play()
+  if clip==SKILL:skill_sound.begin()
+  else:
+   if ultimate_fx==null:
+    lab._set_pose(IDLE,0.)
+    ultimate_fx=Ultimate.new();add_child(ultimate_fx);ultimate_fx.setup(lab)
+   ultimate_sound.begin()
  sample(0.)
 
 func _sync_sound()->void:
  var enabled:bool=lab.app==null or bool(lab.app.settings.get_value("app","sound",true))
- for player in [basic_audio,skill_audio]:
-  player.volume_db=(-5.0 if player==basic_audio else 0.0) if enabled else -80.0
+ for player in [basic_audio,second_basic_audio]:
+  player.volume_db=-5.0 if enabled else -80.0
   player.stream_paused=lab.app!=null and not lab.app.application_active
+ for track in [skill_sound,ultimate_sound]:
+  track.pause(lab.app!=null and not lab.app.application_active)
+  for voice in track.players:voice.volume_db=0.0 if enabled else -80.0
 
 func target_pixel()->Vector2:
  if lab.stage!=null and lab.stage.opponent!=null:
@@ -110,13 +131,19 @@ func sample(age:float)->void:
    var release:float=RELEASES[i]
    if age<release or not origins[i].is_finite():origins[i]=px(hand("R" if i==0 else "L"))
    balls[i].show();balls[i].present(origins[i],target,age-release+Orb.CHARGE)
-   if previous<release and age>=release:basic_audio.play();shot_released.emit(i)
+   if previous<release and age>=release:
+    (basic_audio if i==0 else second_basic_audio).play();shot_released.emit(i)
    if previous<release+Orb.FLIGHT and age>=release+Orb.FLIGHT:visual_contact.emit("basic",i,_ground_target())
   var b:int=lab.rig.find_bone("Totem")
   var top:Vector3=lab.rig.to_global(lab.rig.get_bone_global_pose(b)*lab.rig.get_bone_global_rest(b).affine_inverse()*Vector3(-.036,.54,-.328))
   cast_source.present(age,1,px(top),px(hand("R")),px(hand("L")))
  elif action==SKILL:
   sample_general(age,center,world_origin,unit_positions())
+  skill_sound.sample(age)
+ elif action==ULTIMATE:
+  ultimate_fx.sample(age,center,world_origin)
+  ultimate_sound.sample(age)
+  if previous<2.30 and age>=2.30:visual_contact.emit("ultimate",0,center)
  previous=age
 
 func sample_general(age:float,target:Vector3,at:Vector3,units:Array)->void:
@@ -190,9 +217,11 @@ func _restore_back_totem()->void:
  for mesh in lab.model.find_children("*","MeshInstance3D",true,false):
   if String(mesh.name).begins_with("Totem"):mesh.show()
 
-func cancel()->void:
+func cancel(keep_audio:=false)->void:
  action="";previous=-1.
- basic_audio.stop();skill_audio.stop()
+ if not keep_audio:
+  basic_audio.stop();second_basic_audio.stop();skill_sound.cancel();ultimate_sound.cancel()
+ if ultimate_fx!=null:ultimate_fx.sample(-1.,center,origin)
  if fx!=null:fx.sample(-1.,center,origin)
  for ball in balls:ball.hide()
  if cast_source!=null:cast_source.hide()

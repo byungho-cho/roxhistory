@@ -4,9 +4,11 @@ var render_viewport: SubViewport
 
 signal exited
 
+const Tempo := preload("res://scripts/combat_action_tempo.gd")
 const HuntAudio := preload("res://scripts/hunt_audio.gd")
-const BASIC_SOUND := preload("res://assets/audio/gahui-res073/01-Basic-v3.wav")
-const HEAL_SOUND := preload("res://assets/audio/gahui-res073/03-Healing-Bubbles-v3.wav")
+const BASIC_SOUND := preload("res://gahui_trial/combat_retouch/approved_audio/01_basic_approved80.wav")
+const GENERAL_FINAL_SOUND := preload("res://gahui_trial/combat_retouch/approved_audio/02_general_final_stem.wav")
+const HEAL_SOUND := preload("res://gahui_trial/combat_retouch/approved_audio/03_ultimate_approved6s.wav")
 const Stage := preload("res://scripts/motion_lab_stage.gd")
 var stage: Stage
 var ready_lead := 0.0
@@ -29,15 +31,15 @@ const CHARGE_IMPACT := 83.0 / FRAME_RATE
 const GUARD_OPEN := 71.0 / FRAME_RATE
 const CHARGE_WINDUP := 20.0 / FRAME_RATE
 const CHARGE_VISUAL_END := 91.0 / FRAME_RATE
-const BASIC_RELEASE := .67
-const BASIC_CONTACT := BASIC_RELEASE + .28
+const BASIC_RELEASE := .50
+const BASIC_CONTACT := .60
 const BARRAGE_DAMAGE_SHOTS := [0, 1, 3]
 const DUEL_DAMAGE := 9
 const HEAL_HP := 38
 const MAX_HP := 100
 const BAR_WIDTH := 43.0
 const ACTIONS := {"idle":"대기","walk":"걷기","run":"달리기","stop":"감속·정지","ready":"전투 준비","hit":"일반 피격","heavy":"큰 피격","fall":"넉다운(일어서기)","death":"사망","basic":"평타","barrage":"일반스킬","heal":"궁극기"}
-const PREVIEW_DURATIONS := {"idle":2.0,"walk":2.2,"run":2.0,"stop":4.4,"ready":3.35,"hit":1.7,"heavy":3.2,"fall":6.5,"death":3.6,"basic":1.75,"barrage":3.0,"heal":4.8}
+const PREVIEW_DURATIONS := {"idle":2.0,"walk":2.2,"run":2.0,"stop":4.4,"ready":3.35,"hit":1.7,"heavy":3.2,"fall":6.5,"death":3.6,"basic":1.6,"barrage":3.0,"heal":4.8}
 const ENCOUNTER_PREVIEWS := ["basic", "barrage", "heal", "hit", "charge", "parry"]
 # Half-open frame ranges from the approved travel sequence in gahui-combat-retouch.json.
 const TRAVEL_FRAMES := {
@@ -50,6 +52,8 @@ var app: Node
 var view := MotionView.new()
 var preview_audio := HuntAudio.new()
 var approved_audio := AudioStreamPlayer.new()
+var heal_audio := AudioStreamPlayer.new()
+var cast_audio:Array[AudioStreamPlayer]=[]
 var field := Control.new()
 var under := Node2D.new()
 var prey_ring := Node2D.new()
@@ -105,8 +109,17 @@ func _ready() -> void:
 	add_child(preview_audio)
 	approved_audio.bus = &"Combat"
 	add_child(approved_audio)
+	cast_audio.append(approved_audio)
+	for i in 3:
+		var voice:=AudioStreamPlayer.new();voice.bus=&"Combat";add_child(voice);cast_audio.append(voice)
+	heal_audio.bus=&"Combat"
+	heal_audio.pitch_scale=1.0
+	add_child(heal_audio)
 	add_child(view)
-	view.setup(app, "gahui", field, ACTIONS, PREVIEW_DURATIONS, _start, _exit, not one_on_one)
+	var durations:=PREVIEW_DURATIONS.duplicate()
+	for key in ["basic","barrage","heal"]:durations[key]/=Tempo.rate("gahui",key)
+	durations.basic=1.2/Tempo.rate("gahui","basic")+.4
+	view.setup(app, "gahui", field, ACTIONS, durations, _start, _exit, not one_on_one)
 	cast_dim.size = VIEW
 	cast_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cast_dim.hide()
@@ -262,7 +275,10 @@ func _texture(image: Texture2D, stretch: TextureRect.StretchMode) -> TextureRect
 func _start(key: String) -> void:
 	ready_lead = 107.0/FRAME_RATE if key=="ready" and active in ["walk","run"] else 0.0
 	ready_origin = hero_foot if key=="ready" else Vector3.ZERO
-	approved_audio.stop()
+	var natural_finish:bool=(active=="basic" and age>=1.2) or (active=="barrage" and age>=3.) or (active=="heal" and age>=4.8)
+	if not natural_finish or key=="death":
+		for voice in cast_audio:voice.stop()
+	if key=="death":heal_audio.stop()
 	active = key
 	age = 0.0
 	hp[0] = 55 if key == "heal" else MAX_HP
@@ -282,6 +298,7 @@ func _start(key: String) -> void:
 	guard.hide()
 	pressure.hide()
 	charge.clear()
+	if key == "heal":_play_approved_audio(HEAL_SOUND)
 	if key == "heal" and not one_on_one: _ensure_healing_allies()
 	for ally in allies: ally.visible = key == "heal"
 	if key == "death": hp[0] = 0
@@ -291,14 +308,18 @@ func _start(key: String) -> void:
 func _process(delta: float) -> void:
 	var enabled: bool = app != null and app.application_active and bool(app.settings.get_value("app", "sound", true))
 	preview_audio.update(enabled, false)
-	if not enabled: approved_audio.stop()
+	if not enabled:
+		for voice in cast_audio:voice.stop()
+	if app!=null:
+		heal_audio.stream_paused=not app.application_active
+		if not bool(app.settings.get_value("app","sound",true)):heal_audio.stop()
 	if app != null and not app.application_active:
 		render_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	render_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	delta *= view.speed
 	clock += delta
-	age += delta
+	age += delta*Tempo.rate("gahui",active)
 	_present(delta)
 
 
@@ -348,7 +369,7 @@ func _present(delta: float) -> void:
 			clip = "14_HeavyHit"
 			t = minf(age,rig.duration(clip))
 		"basic":
-			clip = "10_WaterBasic" if age < 1.45 else clip
+			clip = "10_WaterBasic" if age < 1.20 else clip
 			if clip == "10_WaterBasic": t = age
 		"barrage":
 			var frames: Array = motion_data.barrage
@@ -402,7 +423,7 @@ func _present(delta: float) -> void:
 		"death":
 			clip = "17_Death"
 			t = minf(age, rig.duration(clip)-.001)
-	if clock - prey_hit_at < .8:
+	if active!="basic" and clock - prey_hit_at < .8:
 		prey_key = "req046_hit"
 		prey_time = clock - prey_hit_at
 	prey_foot = enemy_slot + forward * retreat
@@ -410,7 +431,7 @@ func _present(delta: float) -> void:
 	prey.visible = one_on_one or view.preview_focus in ["all", "wild"] or (view.preview_focus == "auto" and active in ENCOUNTER_PREVIEWS)
 	rig.visible = view.preview_focus != "wild"
 	rig.position = hero_foot
-	rig.sample(clip, t, belt, delta, clock)
+	rig.sample(clip, t, belt, delta*Tempo.rate("gahui",active), clock)
 	view.update_nameplate(camera.unproject_position(hero_foot))
 	_sample_water()
 	_sample_charge(clip, t)
@@ -449,7 +470,7 @@ func _sample_water() -> void:
 			basic.launch = tip
 			# The original track's first impact is at 1.30s. After release, it
 			# has the same .28s flight as the visible water arrow.
-			_play_approved_audio(BASIC_SOUND, 1.02)
+			_play_approved_audio(BASIC_SOUND)
 		if age >= BASIC_CONTACT and cast_hits == 0:
 			basic.contact = aim
 			_record_water_hit(RallyCloud.SOLO_BASE)
@@ -459,13 +480,12 @@ func _sample_water() -> void:
 		for i in Res073.RELEASES.size():
 			if age * FRAME_RATE >= Res073.RELEASES[i] and not water_launches.has(i):
 				water_launches[i] = Res073.spear_origin(head) if i == 3 else tip
-				preview_audio.cue("S15", 2)
+				_play_approved_audio(GENERAL_FINAL_SOUND if i==3 else BASIC_SOUND,0.,i)
 			if age * FRAME_RATE >= Res073.CONTACTS[i] and not water_hits.has(i):
 				water_hits[i] = aim
 				# The extra volley cue does not add a fourth damage event.
 				if i in BARRAGE_DAMAGE_SHOTS:
 					_record_water_hit(DUEL_DAMAGE)
-					preview_audio.cue("S16", 2)
 	cast_dim.visible = rig.visible and active in ["barrage", "heal"]
 	var dim := 0.0
 	if cast_dim.visible:
@@ -493,7 +513,7 @@ func _draw_water() -> void:
 	var head := camera.unproject_position(rig.head())
 	if active == "barrage":
 		var aim := camera.unproject_position(_bone(prey_skeleton, "trunk"))
-		Res073.draw_barrage(front, age, head, aim, water_launches, water_hits)
+		Res073.draw_barrage(front, age, head, aim, water_launches, water_hits,camera.unproject_position(rig.staff_tip()))
 	elif active == "heal":
 		var feet := PackedVector2Array([camera.unproject_position(hero_foot)])
 		for foot in ally_feet:
@@ -524,18 +544,18 @@ func _sample_charge(clip: String, t: float) -> void:
 func _sample_heal() -> void:
 	if active == "heal" and age >= Res073.HEAL_CONTACT and not landed:
 		landed = true
-		_play_approved_audio(HEAL_SOUND)
 		hp[0] = mini(MAX_HP,hp[0]+HEAL_HP)
 		if one_on_one: view.set_action_status("자신 회복 · %d/%d" % [hp[0], MAX_HP])
 		for i in ally_hp.size(): ally_hp[i] = mini(MAX_HP, ally_hp[i]+HEAL_HP)
 		view.set_action_status("가희와 아군 3명 치유")
 
 
-func _play_approved_audio(stream: AudioStream, from_position := 0.0) -> void:
-	if not preview_audio.enabled: return
-	approved_audio.stream = stream
-	approved_audio.pitch_scale = view.speed
-	approved_audio.play(from_position)
+func _play_approved_audio(stream: AudioStream, from_position := 0.0,voice_index:=0) -> void:
+	if app!=null and (not app.application_active or not bool(app.settings.get_value("app","sound",true))):return
+	var player:=heal_audio if stream==HEAL_SOUND else cast_audio[voice_index]
+	player.stream = stream
+	player.pitch_scale = 1.0
+	player.play(from_position)
 
 
 func _draw_rings() -> void:
@@ -575,7 +595,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func stop_preview_audio() -> void:
-	approved_audio.stop()
+	for voice in cast_audio:voice.stop()
+	heal_audio.stop()
 	preview_audio.update(false, false)
 	for player in preview_audio.pool: player.stop()
 	preview_audio.han_attack.stop()

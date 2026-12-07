@@ -9,6 +9,7 @@ const CombatModel := preload("res://assets/characters/bau-res069/Bau-Step-Brace-
 const TravelModel := preload("res://assets/characters/bau-res069/Bau-Basic-Stop.glb")
 const ListenModel := preload("res://assets/characters/bau-res069/Bau-Basic-Listen.glb")
 const CombatEffects := preload("res://scripts/bau_res069/lab_effects.gd")
+const Tempo := preload("res://scripts/combat_action_tempo.gd")
 const ApprovedV38 := preload("res://design_bau_v38/presentation.gd")
 var approved: ApprovedV38
 var legacy_stop := false
@@ -105,6 +106,10 @@ func _ready() -> void:
 	view._durations["Bau_Walk"] = 1.8
 	view._durations["Bau_10_Basic_Ember"] = 1.8
 	view._durations["Bau_11_2SP_Crimson_Tiger"] = 3.0
+	durations[ApprovedV38.ULTIMATE]=3.0
+	for clip in [ApprovedV38.BASIC,ApprovedV38.SKILL,ApprovedV38.ULTIMATE]:
+		var key:String={ApprovedV38.BASIC:"attack",ApprovedV38.SKILL:"skill",ApprovedV38.ULTIMATE:"chain"}[clip]
+		view._durations[clip]=(1.8 if clip==ApprovedV38.BASIC else 3.0)/Tempo.rate("bau",key)
 
 
 func _setup_actor() -> void:
@@ -163,7 +168,8 @@ func _play(clip: String) -> void:
 	var use_approved := approved != null and approved.handles(clip) and not legacy_stop
 	var at := actor.position
 	var before := approved.gait.snapshot() if approved != null else {}
-	if approved != null: approved.cancel()
+	var natural_finish := clip in [COMBAT_IDLE,"Bau_Idle"] and ((previous_motion==ApprovedV38.BASIC and elapsed>=1.8) or (previous_motion in [ApprovedV38.SKILL,ApprovedV38.ULTIMATE] and elapsed>=3.0))
+	if approved != null and not use_approved: approved.cancel()
 	if use_approved:
 		for player in preview_audio.pool: player.stop()
 		preview_audio.han_attack.stop()
@@ -181,7 +187,7 @@ func _play(clip: String) -> void:
 	_start_clip(clip)
 	if use_approved:
 		effects.clear()
-		approved.begin(clip, previous_motion, before, actor.position)
+		approved.begin(clip, previous_motion, before, actor.position,natural_finish)
 	else: effects.begin(clip, rig)
 
 
@@ -308,7 +314,8 @@ func stop_preview_audio() -> void:
 
 func _sample_approved(delta: float) -> void:
 	render_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	elapsed += delta * view.speed
+	var action_rate:=Tempo.rate("bau",{"Bau_10_Basic_Ember":"attack","Bau_11_2SP_Crimson_Tiger":"skill","Bau_12_3SP_Totem_Quake":"chain"}.get(motion,""))
+	elapsed += delta * view.speed * action_rate
 	approved.sample(elapsed)
 	var foot := camera.unproject_position(actor.position)
 	if not one_on_one and motion in ["Bau_Walk","Bau_08_Stop"]:
@@ -318,9 +325,9 @@ func _sample_approved(delta: float) -> void:
 		stage.sample(elapsed,camera.unproject_position(rig.to_global(rig.get_bone_global_pose(head).origin)),foot)
 	shadow.position = foot
 	view.update_nameplate(foot)
-	var dim := .15 * smoothstep(0.0,.12,elapsed) * (1.0-smoothstep(2.5,2.9,elapsed)) if motion == ApprovedV38.SKILL else 0.0
+	var dim := (.60 if motion==ApprovedV38.ULTIMATE else .15) * smoothstep(0.0,.12,elapsed) * (1.0-smoothstep(2.5,2.9,elapsed)) if motion in [ApprovedV38.SKILL,ApprovedV38.ULTIMATE] else 0.0
 	view.background.self_modulate = Color.WHITE.lerp(Color.BLACK,dim)
-	var end := 1.8 if motion == ApprovedV38.BASIC else 3.0 if motion == ApprovedV38.SKILL else .63 if motion == "Bau_08_Stop" else INF
+	var end := 1.8 if motion == ApprovedV38.BASIC else 3.0 if motion in [ApprovedV38.SKILL,ApprovedV38.ULTIMATE] else .63 if motion == "Bau_08_Stop" else INF
 	if elapsed >= end: _play(COMBAT_IDLE)
 
 func _unhandled_key_input(event: InputEvent) -> void:

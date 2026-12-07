@@ -17,6 +17,7 @@ class ResidentHanCast extends HanCast:
 		if avatar == null:
 			super.begin(chain,started_at,ready_clock,source,lens,projection,goal,front_depth)
 			return
+		tempo=preload("res://scripts/combat_action_tempo.gd").rate("hangyeol","chain" if chain else "skill")
 		started=started_at
 		ready_at=ready_clock
 		contact_at=-1.0
@@ -130,6 +131,7 @@ func _reset() -> void:
 	sound.update(not is_instance_valid(app) or bool(app.settings.get_value("app","sound",true)),false)
 	battle.wildlife_audio = sound.wildlife
 	battle.story_contact_audio.connect(sound.cue)
+	battle.story_audio_clock.connect(sound.sample_action)
 	battle.setup(Callable(),Callable(),Callable(),Callable(),Callable(),Callable(),Callable(),Callable(),Callable(),1.15,Callable(),Callable(),Callable(),Callable(),Callable(),true)
 	var battle_built := Time.get_ticks_usec()
 	battle.setup_chapter_charge_fx(PreyArt.new().ring_band)
@@ -328,8 +330,8 @@ func _refresh_durations() -> void:
 		ready_lead = 0.0
 		durations.down = art.authored_length("15_Knockdown")+art.authored_length("16_Stand")
 		durations.ready = .94
-		durations.chain = 3.45
-		durations.attack = 1.2/1.15+.40
+		durations.chain = 3.45/preload("res://scripts/combat_action_tempo.gd").rate("uram","chain")
+		durations.attack = (1.2/1.15)/preload("res://scripts/combat_action_tempo.gd").rate("uram","attack")+.40
 		if motion=="parry":durations.parry=parry_at+.20+1.82
 		durations.stop = art.authored_length("08_Approach")
 	else:

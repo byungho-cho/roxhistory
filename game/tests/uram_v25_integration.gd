@@ -44,13 +44,14 @@ func run():
 	var hp:int=b.units[3].hp
 	var basic:int=b._campaign_ally_stats(1).attack
 	b._begin(1,"attack",3)
-	tick(.31);check(b.units[3].hp==hp,"no premature first fist")
-	tick(.01);check(hp-b.units[3].hp==floori(basic*.5) and hit_count()==1,"first fist contact and share")
-	tick(.25);check(hit_count()==1,"second fist not early")
-	tick(.01);check(hp-b.units[3].hp==basic and hit_count()==2,"second fist preserves total damage")
+	tick(.205);check(b.units[3].hp==hp,"no premature first fist")
+	tick(.015);check(hp-b.units[3].hp==floori(basic*.5) and hit_count()==1,"first fist contact and share")
+	tick(.155);check(hit_count()==1,"second fist not early")
+	tick(.02);check(hp-b.units[3].hp==basic and hit_count()==2,"second fist preserves total damage")
 	check(cues.filter(func(cue):return cue.key=="campaign_uram_basic").size()==2,"two contact sounds")
 	check(is_equal_approx(b.units[1].actor.duration,1.2/1.15),"approved basic speed")
-	check(is_equal_approx(b.units[1].next,1.2/1.15+.4),"independent .4 second basic rest")
+	check(is_equal_approx(b.units[1].next,(1.2/1.15)/1.5+.4),"independent .4 second basic rest")
+	b.units[1].next=INF # Isolate this cast from the intentionally faster next basic.
 	tick(1.0);check(hit_count()==2,"no duplicate late fist contacts")
 	fixture()
 	hp=b.units[3].hp
@@ -69,8 +70,8 @@ func run():
 	b._begin(3,"attack",0);b.units[3].contact=5.;b.units[3].actor.duration=6.
 	b._request("skill",1)
 	check(b.uram_res072.taunt.target==3,"native taunt selection redirects other ally threat")
-	tick(2.055);check(not b.uram_res072.taunt.has("hit_at"),"taunt not early")
-	tick(.015);check(b.uram_res072.taunt.has("hit_at"),"taunt actual release at 2.06")
+	tick(2.055/1.6);check(not b.uram_res072.taunt.has("hit_at"),"taunt not early")
+	tick(.015/1.6);check(b.uram_res072.taunt.has("hit_at"),"taunt release at 2.06/1.6")
 	check(is_equal_approx(b.units[3].uram_taunted_until-b.units[3].uram_spirit_taunt_start,20.),"20 second taunt")
 	check(is_equal_approx(b.units[1].uram_taunt_guard_until-b.units[1].uram_taunt_guard_start,5.),"five second defensive buff unchanged")
 	tick(.51);check(b._target(3)==1,"settled target follows Uram")
@@ -88,8 +89,8 @@ func run():
 	b._request("chain",1)
 	check(b.units[1].sp==0.0 and b.units[1].get("uram_ultimate_active",false),"independent ordinary ultimate consumes 3SP without threat")
 	check(b._campaign_cast_lights(3,b.units[1]) and b._campaign_cast_lights(4,b.units[1]) and b._campaign_cast_lights(5,b.units[1]),"all actual enemy targets above dim")
-	tick(1.61);check(not b.uram_res072.slam.has("hit_at"),"no ground damage before 1.62")
-	tick(.02)
+	tick(1.61/1.3);check(not b.uram_res072.slam.has("hit_at"),"no ground damage before 1.62/1.3")
+	tick(.02/1.3)
 	var loss:=0
 	for i in range(3,6):
 		loss+=int(before[i-3])-int(b.units[i].hp)

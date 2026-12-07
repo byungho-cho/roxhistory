@@ -32,7 +32,7 @@ func strand(head:Vector2,d:Vector2,length:float,width:float,phase:float,tint:Col
 	draw_polygon(pts,colors)
 
 func shot(origin:Vector2,age:float):
-	var flight:=.28
+	var flight:=.10
 	if age>=flight and not contact.is_finite():contact=target
 	var end:=contact if contact.is_finite() else target
 	var d:=origin.direction_to(end)
@@ -41,9 +41,9 @@ func shot(origin:Vector2,age:float):
 	var fade:=1.-smoothstep(0.,.18,after)
 	var length:=minf(origin.distance_to(head),97.)*fade
 	if length>1.:
-		strand(head,d,length,5.7,age*12.,BLUE,fade*.54,3.4)
-		strand(head,d,length*.99,2.8,age*12.,AQUA,fade*.96,3.4)
-		strand(head,d,length*.85,1.25,age*12.+.2,FOAM,fade*.86,2.6)
+		strand(head,d,length,7.1,age*12.,BLUE,fade*.54,3.4)
+		strand(head,d,length*.99,3.5,age*12.,AQUA,fade*.96,3.4)
+		strand(head,d,length*.85,1.6,age*12.+.2,FOAM,fade*.86,2.6)
 	if age<flight:return
 	var u:=after/.43
 	if u>=1.:return
@@ -66,11 +66,19 @@ func shot(origin:Vector2,age:float):
 
 
 func _draw() -> void:
-	var age := elapsed - .67
+	var age := elapsed - .50
 	if age >= 0.0 and launch.is_finite():
 		shot(launch, age)
-	elif age > -.32:
-		var u := 1.0 + age / .32
-		for k in 3:
-			var offset := Vector2.from_angle(k * TAU / 3.0 + u * .8) * (1.0 - u) * 11.0
-			draw_circle(tip + offset, 1.0 + 1.6 * u, ink(AQUA, .7 * sin(PI * u)), true, -1, true)
+	elif age >= -.50:
+		var u:=clampf(elapsed/.50,0.,1.)
+		var gain:=smoothstep(0.,.14,u)
+		for k in 4:
+			var pts:=PackedVector2Array()
+			for j in 15:
+				var v:=float(j)/14.
+				var angle:=float(k)*TAU/4.+u*5.4+v*1.7
+				var radius:=(17.-u*8.)*(1.-v*.79)
+				pts.append(tip+Vector2(cos(angle)*radius,sin(angle)*radius*.72))
+			draw_polyline(pts,ink(AQUA,gain*(.18+.27*u)),1.1+.9*u,true)
+		for shell in range(4,0,-1):draw_circle(tip,(2.+3.0*u)*float(shell)*.52,ink(AQUA,gain*.09),true,-1,true)
+		draw_circle(tip,1.+2.3*u,ink(FOAM,gain*(.35+.45*u)),true,-1,true)

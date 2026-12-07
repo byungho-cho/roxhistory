@@ -37,7 +37,7 @@ func sync() -> void:
 	if slam or guarding:
 		var source:float=unit.uram_slam_at if slam else unit.uram_parry_ready_at
 		if source!=stamp_source:stamp_source=source;stamp_cued=false
-		var hit_age:float=b.elapsed-source-(1.62 if slam else 1.65)
+		var hit_age:float=(b.elapsed-source)*(b._action_rate(unit) if slam else 1.0)-(1.62 if slam else 1.65)
 		var plate=unit.actor.preview.combat_art.shield
 		if hit_age>=0. and hit_age<1.28 and plate.has_meta("review_ground_point"):
 			var point:Vector2=b._project_actor_point(unit.actor.preview,plate.get_meta("review_ground_point"))
@@ -61,7 +61,7 @@ func sync() -> void:
 			if age>=release and not spawned.has(i):
 				spawned[i]=true
 				var target:int=unit.victim
-				if target>=3 and target<b.units.size():sweeps.append({"at":start+release/1.15,"origin":point,"target":b.units[target].feet-Vector2(0,27),"side":i})
+				if target>=3 and target<b.units.size():sweeps.append({"at":start+release/1.15/b._action_rate(unit),"origin":point,"target":b.units[target].feet-Vector2(0,27),"side":i,"tempo":b._action_rate(unit)})
 			if age>=release-.14 and age<=release+.08:hand_paths.append({"at":b.elapsed,"i":i,"p":point})
 	else:
 		sweeps.clear();hand_paths.clear();spawned.clear()
@@ -82,7 +82,7 @@ func _draw():
 		var view=b.units[1].actor.preview
 		var plate=view.combat_art.shield
 		var is_slam:bool=bool(b.units[1].get("uram_ultimate_active",false))
-		var t:float=b.elapsed-float(b.units[1].uram_slam_at if is_slam else b.units[1].uram_parry_ready_at)
+		var t:float=(b.elapsed-float(b.units[1].uram_slam_at if is_slam else b.units[1].uram_parry_ready_at))*(b._action_rate(b.units[1]) if is_slam else 1.0)
 		var impact:=1.62 if is_slam else 1.65
 		var since_hit:float=t-impact if is_slam else b.elapsed-float(b.uram_res072.parry.get("hit_at",INF))
 		var ground_hold:=smoothstep(impact-.03,impact+.01,t)
@@ -104,7 +104,7 @@ func _draw():
 			colors.append(Color(1.,.55,.16,.65*clampf(1.-(b.elapsed-float(mark.at))*1.15/.16,0.,1.)))
 		if points.size()>1:draw_polyline_colors(points,colors,5.5,true)
 	for wave in sweeps:
-		var age:float=(b.elapsed-float(wave.at))*1.15
+		var age:float=(b.elapsed-float(wave.at))*1.15*float(wave.get("tempo",1.0))
 		var origin:Vector2=wave.origin
 		var ray:Vector2=Vector2(wave.target)-origin
 		var reach:=ray.length()
