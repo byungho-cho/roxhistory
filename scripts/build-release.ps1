@@ -119,8 +119,12 @@ try {
     if (-not $AndroidOnly) {
         # The app's test mode uses a separate save/preferences directory. A smoke
         # launch must never migrate or finish jobs in the player's live save.
-        $process = Start-Process -FilePath $pendingExe -ArgumentList @('--headless','--quit-after','120','--log-file',(Join-Path $logs 'windows-runtime.log'),'--','--test-ui') -WindowStyle Hidden -PassThru -Wait
+        # Limit wall-clock frame rate: a fast headless frame counter can quit
+        # while the threaded backend is compiling and unload its resources.
+        $runtimeLog = Join-Path $logs 'windows-runtime.log'
+        $process = Start-Process -FilePath $pendingExe -ArgumentList @('--headless','--max-fps','60','--quit-after','900','--log-file',$runtimeLog,'--','--test-ui') -WindowStyle Hidden -PassThru -Wait
         if ($process.ExitCode -ne 0) { throw 'Windows runtime smoke check failed.' }
+        if (Select-String -LiteralPath $runtimeLog -Pattern '^(SCRIPT ERROR:|ERROR:)') { throw 'Windows runtime reported a script or resource error.' }
     }
     Assert-Replaceable
     if (-not $WindowsOnly) { Move-Item -LiteralPath $pendingApk -Destination $apk -Force }
