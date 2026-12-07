@@ -78,6 +78,9 @@ var system_patch_job := -1
 var system_patch_poll := 0.0
 var system_patch_hash := ""
 func _init(mount_on_start := true) -> void:
+	if OS.has_feature("formation_review"):
+		ProjectSettings.set_setting("roxhistory/distribution/reset_patch_channel_enabled",false)
+		return
 	if not mount_on_start or not bool(ProjectSettings.get_setting("roxhistory/distribution/reset_patch_channel_enabled",false)): return
 	# Autoload _ready runs after the main scene is loaded. Mount before that load.
 	DirAccess.make_dir_recursive_absolute(cache)

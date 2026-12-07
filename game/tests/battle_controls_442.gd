@@ -33,9 +33,9 @@ func quick_checks():
  check(filled.cells.han==4 and filled.cells.uram==1,"manual placements remain unchanged")
  var five:Array=["han","uram","saebom","gahui","bau"]
  var full=Quick.plan(three,five,missing,9)
- check(full.enabled and full.party.size()==5,"five eligible candidates fill remaining party capacity")
- check(full.cells.saebom==0 and full.cells.gahui==2 and full.cells.bau==3,"selected missing hero fills before other candidates")
- check(not Quick.plan(full.party,five,full.cells,9).enabled,"five deployed disables quick deployment")
+ check(full.enabled and full.party.size()==3,"five candidates respect current three-seat capacity")
+ check(full.cells.saebom==0 and not full.cells.has("gahui") and not full.cells.has("bau"),"selected reserve fills without adding a fourth hero")
+ check(not Quick.plan(full.party,five,full.cells,9).enabled,"three deployed disables quick deployment even with five candidates")
  var limited=Quick.plan(three,five,missing,9,3)
  check(limited.party.size()==3 and limited.cells.saebom>=0,"stage-specific three-seat limit respected")
  check(not Quick.plan(["han"],["han"],{"han":4},9).enabled,"first-stage solo has no extra recruit")

@@ -260,6 +260,8 @@ func _ready() -> void:
 	add_child(audio)
 	# Full reset starts a fresh progress namespace; legacy data stays available to the previous build.
 	var save_directory:="user://tests/session" if test_mode else "user://progress-main-reset-v339"
+	if preload("res://scripts/hunt_formation_policy.gd").review_enabled():
+		save_directory = "user://formation-review/session"
 	model = GameState.new(SaveStore.new(save_directory),true)
 	if not test_mode:village_alerts=AndroidVillageNotifications.new(model)
 	model.finish_loaded_jobs()

@@ -137,12 +137,9 @@ static func replay_opening_party(completed: Dictionary, retained: Variant = []) 
 	for i in range(ROWS.size()):
 		if completed.get(STAGE_KEYS[i],false) == true:
 			recruited.append_array(ROWS[i].get("story_join",[]))
-	# Deployment/HUD slots are a roster prefix, and Saebom joins after Uram.
 	var party := SOLO.duplicate()
-	if ALLY_URAM in recruited:
-		party.append(ALLY_URAM)
-		if ALLY_SAEBOM in recruited:
-			party.append(ALLY_SAEBOM)
+	for id in [ALLY_URAM, ALLY_SAEBOM, "gahui", "bau"]:
+		if id in recruited: party.append(id)
 	return party
 
 
@@ -152,13 +149,14 @@ static func playable_encounter(number: int, completed: Dictionary, verified_clea
 	var row:=encounter(number)
 	if row.is_empty():return row
 	row.first_visit=completed.get(row.key,false)!=true
-	if not row.first_visit:
+	if preload("res://scripts/hunt_formation_policy.gd").free_selection(number,completed):
 		# Replay deployment follows this run's recorded wins, even when a reset retains hero ownership.
 		var unlocked := replay_opening_party(verified_clears)
 		row.party = unlocked
 		row.opening_party = unlocked.duplicate()
 		row.erase("story_join")
-		row.free_replay=true
+		row.free_formation=true
+		if not row.first_visit: row.free_replay=true
 	return row
 
 static func next_number(completed: Dictionary) -> int:

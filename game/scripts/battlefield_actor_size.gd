@@ -12,6 +12,7 @@ const IDLE_SILHOUETTES := {
 	"uram": .935,
 	"saebom": 1.215,
 	"gahui": .98,
+	"bau": 1.0,
 	"forest": 1.51,
 	"stag": 1.78,
 	"juvenile": 1.44,

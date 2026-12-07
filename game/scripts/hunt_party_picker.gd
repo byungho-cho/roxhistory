@@ -5,7 +5,8 @@ signal canceled
 
 const ART := "res://assets/ui/hunt-party-02f/"
 const DESIGN := Vector2(1440, 900)
-const LIMIT := 5
+const Policy = preload("res://scripts/hunt_formation_policy.gd")
+const LIMIT := Policy.LIMIT
 const SAVE_KEY := "hunt_party_selection"
 const HAN := "han"
 const PAPER := Color("fff2d2")
@@ -61,9 +62,11 @@ var roster_bold := FontVariation.new()
 static func active_party(state: Dictionary, available: Array) -> Array[String]:
 	var saved: Variant = state.get(SAVE_KEY)
 	var result: Array[String] = []
-	for id: String in available:
-		if id == HAN or not saved is Array or id in saved:
-			result.append(id)
+	if saved is Array and Policy.valid(saved, available):
+		result.assign(saved)
+	else:
+		for id: String in available:
+			if id not in result and id in Policy.HEROES and result.size() < LIMIT: result.append(id)
 	return result
 
 
@@ -310,7 +313,7 @@ func build_roster() -> void:
 		var check: TextureRect
 		if is_owned:
 			var toggle_button := button(row, "HuntPartyCheck_" + id, display_name + " 출전 선택", Rect2(383,9,58,54), select_from_check.bind(id,index))
-			toggle_button.disabled = id != HAN and id not in eligible
+			toggle_button.disabled = id not in eligible
 			check = picture(toggle_button, UNCHECK, Rect2(13,11,32,32))
 		else:
 			picture(row, preload(ART + "16_lock_gold.png"), Rect2(102,43,22,22))
@@ -381,14 +384,14 @@ func refresh() -> void:
 		var filled := index < pending.size()
 		slot.empty.visible = not filled
 		slot.frame.visible = filled
-		slot.button.disabled = not filled or pending[index] == HAN
+		slot.button.disabled = not filled
 		if filled:
 			var id := pending[index]
 			var hero_index := HeroGrowth.HEROES.find(id)
 			slot.face.texture = faces[hero_index]
 			slot.label.text = LABELS[hero_index][0]
 	count_label.text = "선택 %d / %d" % [pending.size(), LIMIT]
-	complete.disabled = pending.is_empty()
+	complete.disabled = not Policy.valid(pending,eligible)
 
 
 func select_from_check(id: String, index: int) -> void:
@@ -397,7 +400,7 @@ func select_from_check(id: String, index: int) -> void:
 
 
 func toggle(id: String) -> void:
-	if id == HAN or id not in eligible:
+	if id not in eligible:
 		return
 	if id in pending:
 		pending.erase(id)
@@ -413,7 +416,7 @@ func remove_slot(index: int) -> void:
 
 
 func confirm() -> void:
-	if not pending.is_empty():
+	if Policy.valid(pending,eligible):
 		confirmed.emit(pending.duplicate())
 
 

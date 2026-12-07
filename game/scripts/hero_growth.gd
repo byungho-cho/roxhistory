@@ -25,7 +25,9 @@ const XP_TO_NEXT := [10, 20, 35, 55]
 static func owns(state: Dictionary, id: String) -> bool:
 	var raw: Variant = state.get(Story.CLEARS_KEY, {})
 	var clears: Dictionary = raw if raw is Dictionary else {}
-	return id in Story.replay_opening_party(clears, state.get(Story.RECRUITS_KEY, []))
+	var actual := Story.replay_opening_party(clears, state.get(Story.RECRUITS_KEY, []))
+	var policy = preload("res://scripts/hunt_formation_policy.gd")
+	return id in policy.roster(actual, clears, policy.review_enabled())
 
 static func read(state: Dictionary, id: String) -> Dictionary:
 	var heroes: Dictionary = state.get(SAVE_KEY, {})

@@ -150,6 +150,7 @@ func spear_point(actor)->Vector2:
 	return p.position+(p.display.position+p.camera.unproject_position(world)*p.display.scale)*p.scale
 
 func bone_point(actor,name:String)->Vector2:
+	if actor.preview.has_method("campaign_bone_point"): return actor.preview.campaign_bone_point(name)
 	if actor.preview.has_meta("duel_world"):
 		return actor.preview.get_meta("duel_world").bone_screen(int(actor.preview.get_meta("duel_side")),name)
 	var p=actor.preview

@@ -61,7 +61,7 @@ func sync() -> void:
 			if age>=release and not spawned.has(i):
 				spawned[i]=true
 				var target:int=unit.victim
-				if target>=3 and target<b.units.size():sweeps.append({"at":start+release/1.15/b._action_rate(unit),"origin":point,"target":b.units[target].feet-Vector2(0,27),"side":i,"tempo":b._action_rate(unit)})
+				if target>=b.ally_slots and target<b.units.size():sweeps.append({"at":start+release/1.15/b._action_rate(unit),"origin":point,"target":b.units[target].feet-Vector2(0,27),"side":i,"tempo":b._action_rate(unit)})
 			if age>=release-.14 and age<=release+.08:hand_paths.append({"at":b.elapsed,"i":i,"p":point})
 	else:
 		sweeps.clear();hand_paths.clear();spawned.clear()

@@ -38,7 +38,7 @@ var party_hp: Array[int] = [34, 33, 33]
 var party_max_hp: Array[int] = [34, 33, 33]
 var party_growth: Array[float] = [1.0, 1.0, 1.0]
 var hunter_hp: int:
-	get: return party_hp[0]+party_hp[1]+party_hp[2]
+	get: return int(party_hp.reduce(func(total, value): return total + value, 0))
 var next_target := 0
 var deer_max_hp := MAX_HP
 var deer_hp := MAX_HP

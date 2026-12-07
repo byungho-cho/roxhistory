@@ -1,6 +1,6 @@
 extends RefCounted
 
-const MAX_PARTY := 5
+const MAX_PARTY := 3
 
 ## Pure plan: preserve valid manual positions; fill selected reserves before candidates.
 static func plan(party: Array, eligible: Array, cells: Dictionary, slots: int, limit := MAX_PARTY) -> Dictionary:

@@ -1,6 +1,7 @@
 extends RefCounted
 # Z90000 owns its clock and presentation; no hunt rules or saved state are created.
 const Catalog = preload("res://scripts/lab_motion_catalog.gd")
+const Guest = preload("res://scripts/hunt_guest_actor.gd")
 const Residents = preload("res://scripts/res011_lab_preview.gd")
 const SaebomResident = preload("res://scripts/saebom_motion_resident.gd")
 const Uram = preload("res://scripts/uram_lab_rig.gd")
@@ -15,6 +16,7 @@ const ALLY_ORDER=["idle","walk","run","attack","hit","guard","counter","skill","
 # Approved Uram reference: two steps in .6 preview seconds, 1.02 local units.
 const WALK_PERIOD := .6
 const WALK_STRIDE := 1.02
+var campaign_dormant := false
 var key:String
 var preview:HybridCharacter
 var motion := "idle"
@@ -32,6 +34,9 @@ func resident_root()->Vector3:
 	return preview.skeleton.get_bone_pose_position(preview.root_bone)
 
 func resident_sample(id:String,clock:float)->void:
+	if preview is Guest:
+		preview.sample_action(id,clock)
+		return
 	if id=="walk" and preview is Residents and chosen_gait_period(id)<=0.:
 		var clip:=clip_for(id)
 		var old_period:=Residents.Timing.duration(key,clip,preview.animation.get_animation(clip).length)
@@ -42,7 +47,11 @@ func resident_sample(id:String,clock:float)->void:
 
 func create(parent:Node, id:String,comparison_b:=false,run_variant:="")->void:
 	key=id
-	if Wildlife.ANIMALS.has(key):
+	if key in ["gahui","bau"]:
+		preview=Guest.new()
+		preview.character=key
+		preview.dormant=campaign_dormant
+	elif Wildlife.ANIMALS.has(key):
 		preview=Animal.new()
 		preview.model_path=Profile.ANIMAL_MODELS[key]
 		preview.profile_key=key
@@ -105,9 +114,10 @@ func configure(battle:bool, angles := Hunt.BattlefieldCamera.DEFAULT_ANGLES)->vo
 	preview.display.position=-preview.camera.unproject_position(Vector3.ZERO)*preview.display.scale
 
 func clip_for(id:String)->String:
+	if preview is Guest: return id
 	if Wildlife.ANIMALS.has(key):
 		return Profile.animal_clip(key,id)
-	if Profile.ALLY_CLIPS[key].has(id):return Profile.ALLY_CLIPS[key][id]
+	if Profile.ALLY_CLIPS.get(key,{}).has(id):return Profile.ALLY_CLIPS[key][id]
 	return Catalog.CLIPS[key].get(id,"")
 
 func supported(id:String)->bool:
@@ -118,6 +128,7 @@ func chosen_gait_period(id:String)->float:
 	return preview.production_han_gait_period(id) if preview is Residents else 0.0
 
 func span(id:String)->float:
+	if preview is Guest: return preview.clip_duration(id)
 	if preview is Residents and preview.production_han_gait_period(id)>0.:
 		return preview.production_han_gait_period(id)
 	if id=="walk" and not preview is Animal:return WALK_PERIOD*(2.0/3.0 if key=="saebom" else 1.0)
@@ -129,6 +140,11 @@ func span(id:String)->float:
 	return Residents.Timing.duration(key,clip,preview.animation.get_animation(clip).length)
 
 func play(id:String)->void:
+	if preview is Guest:
+		motion=id
+		duration=span(id)
+		preview.start_action(id)
+		return
 	death_effect.clear();preview.modulate.a=1.0
 	motion=id if supported(id) else "idle"
 	restart_animal_sample=true
@@ -155,6 +171,9 @@ func play(id:String)->void:
 		resident_sample(motion,0)
 
 func sample(age:float, route:bool, animal_backstep := false)->void:
+	if preview is Guest:
+		preview.sample_action(motion,age)
+		return
 	var id := "backstep" if animal_backstep else motion
 	var at:=age
 	if not segments.is_empty():
@@ -213,5 +232,3 @@ func walk_offset(seconds:float)->Vector2:
 func place_effect()->void:
 	death_effect.position=preview.position
 	death_effect.scale=preview.scale
-
-
