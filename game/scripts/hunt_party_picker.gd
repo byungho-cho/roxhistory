@@ -15,7 +15,6 @@ const GOLD := Color("e5c280")
 const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
 const LEVEL_UP := preload("res://scripts/hero_level_up_screen.gd")
 const LABELS := LEVEL_UP.DATA
-const HAN_MOTION := preload("res://scripts/combat_sources/han_party_preview.gd")
 const ROLE_ART := preload("res://scripts/hunt_readiness_art.gd")
 const SERIF := preload(ART + "NotoSerifKR-Black.ttf")
 const SANS := preload("res://assets/fonts/NotoSansKR.ttf")
@@ -49,11 +48,13 @@ var faces: Array[Texture2D] = []
 var preview_layer: Control
 var preview_index := -1
 var preview_name: TextureRect
-var han_motion: Control
+var roster_layer: Control
+var recruit_target := ""
 var poster: TextureRect
 var video: VideoStreamPlayer
 var preview_voice := AudioStreamPlayer.new()
-var saebom_action_playing := false
+var packed_action_playing := false
+var looping_preview := false
 var bold := FontVariation.new()
 var roster_semibold := FontVariation.new()
 var roster_bold := FontVariation.new()
@@ -100,6 +101,9 @@ func _ready() -> void:
 	add_child(preview_voice)
 	build_portraits()
 	build_hero()
+	roster_layer = Control.new()
+	roster_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(roster_layer)
 	build_roster()
 	build_footer()
 	refresh()
@@ -130,7 +134,8 @@ func build_hero() -> void:
 	picture(content, preload(ART + "retouch_rock_dark_gray.png"), Rect2(57,636,208,70))
 	preview_name = picture(content, null, Rect2(81,602,154,82))
 	preview_name.name = "HuntPartyCarvedName"
-	show_preview(0, false)
+	var first := HeroGrowth.HEROES.find(pending[0]) if not pending.is_empty() else 0
+	show_preview(maxi(first,0), false)
 
 
 func preview_roster_row(index: int) -> void:
@@ -143,25 +148,17 @@ func preview_roster_row(index: int) -> void:
 func show_preview(index: int, animate := true) -> void:
 	if index != preview_index:
 		preview_voice.stop()
-		if is_instance_valid(han_motion): han_motion.stop()
 		if is_instance_valid(video): video.stop()
 		for child in preview_layer.get_children():
 			preview_layer.remove_child(child)
 			child.queue_free()
-		han_motion = null
 		video = null
 		poster = null
-		saebom_action_playing = false
+		packed_action_playing = false
 		preview_index = index
 		var hero: Array = LABELS[index]
 		preview_name.texture = load(ART + "retouch_name_" + str(hero[1]) + ".png")
-		if index == 0:
-			han_motion = HAN_MOTION.new()
-			han_motion.can_animate = func(): return app.application_active and is_visible_in_tree()
-			preview_layer.add_child(han_motion)
-			han_motion.place_at(PREVIEW_FEET, PREVIEW_HEIGHT / HAN_MOTION.DISPLAY_HEIGHT)
-		else:
-			build_valley_actor(index, hero[1])
+		build_valley_actor(index, hero[1])
 	if animate: play_motion()
 
 
@@ -169,19 +166,20 @@ func build_valley_actor(index: int, id: String) -> void:
 	var layout: Array = LEVEL_UP.VALLEY_LAYOUT[index]
 	var unit := PREVIEW_HEIGHT / float(layout[2])
 	var bounds := Rect2(PREVIEW_FEET - Vector2(layout[0], layout[1]) * unit, LEVEL_UP.VALLEY_SOURCE_SIZE * unit)
-	var saebom := id == "saebom"
-	if saebom:
+	var packed := index in [0,2] or not ResourceLoader.exists(LEVEL_UP.VALLEY_ART + id + "-start.png")
+	looping_preview = packed
+	if index in [0,2]:
 		var framing: Array = LEVEL_UP.CLIP_LAYOUT_OVERRIDES[index]
-		unit = PREVIEW_HEIGHT / 598.0
+		unit = PREVIEW_HEIGHT / (888.0 if index==0 else 598.0)
 		bounds = Rect2(PREVIEW_FEET - framing[1] * unit, framing[0] * unit)
 	var material := ShaderMaterial.new()
 	material.shader = ALPHA
-	var still: Texture2D = null if saebom else load(LEVEL_UP.VALLEY_ART + id + "-start.png")
+	var still: Texture2D = null if packed else load(LEVEL_UP.VALLEY_ART + id + "-start.png")
 	poster = picture(preview_layer, still, bounds)
 	poster.material = material
 	video = VideoStreamPlayer.new()
 	video.expand = true
-	video.stream = LEVEL_UP.LEVEL_UP_CLIPS[index][0] if saebom else load(LEVEL_UP.VALLEY_ART + id + "-action.ogv")
+	video.stream = LEVEL_UP.LEVEL_UP_CLIPS[index][0] if packed else load(LEVEL_UP.VALLEY_ART + id + "-action.ogv")
 	video.position = bounds.position
 	video.size = bounds.size
 	video.material = material
@@ -189,17 +187,15 @@ func build_valley_actor(index: int, id: String) -> void:
 	video.hide()
 	preview_layer.add_child(video)
 	video.finished.connect(finish_motion)
-	if saebom:
+	if packed:
 		video.loop = true
 		video.play()
 
 
 func play_motion() -> void:
-	if is_instance_valid(han_motion):
-		han_motion.play_swing()
-	elif is_instance_valid(video):
-		if str(LABELS[preview_index][1]) == "saebom":
-			play_saebom(true)
+	if is_instance_valid(video):
+		if looping_preview:
+			play_packed(true)
 			return
 		video.stop()
 		video.hide()
@@ -208,14 +204,16 @@ func play_motion() -> void:
 		video.play()
 
 
-func play_saebom(action: bool) -> void:
+func play_packed(action: bool) -> void:
 	cache_video_frame()
 	poster.show()
 	video.hide()
 	video.stop()
-	video.stream = LEVEL_UP.LEVEL_UP_CLIPS[preview_index][1 if action else 0]
+	var clips: Array = LEVEL_UP.LEVEL_UP_CLIPS[preview_index]
+	var clip_index := 1 if action else 2 if clips.size()>2 and video.stream==clips[1] else 0
+	video.stream = clips[clip_index]
 	video.loop = not action
-	saebom_action_playing = action
+	packed_action_playing = action
 	video.play()
 
 
@@ -229,8 +227,8 @@ func _process(_delta: float) -> void:
 
 
 func finish_motion() -> void:
-	if saebom_action_playing:
-		play_saebom(false)
+	if packed_action_playing:
+		play_packed(false)
 		return
 	cache_video_frame()
 	video.hide()
@@ -253,7 +251,8 @@ func build_portraits() -> void:
 		crop.region = Rect2(authored.position / 300.0 * crop.atlas.get_size(), authored.size / 300.0 * crop.atlas.get_size())
 		crop.filter_clip = true
 		faces.append(crop)
-	faces.append_array(LOCKED_HEADS)
+	for i in range(3,5):
+		faces.append(LEVEL_UP.ROSTER_PORTRAITS[i] if str(LABELS[i][1]) in owned else LOCKED_HEADS[i-3])
 
 
 func roster_secondary(parent: Control, text: String, rect: Rect2, pixels: int) -> void:
@@ -270,17 +269,17 @@ func build_roster() -> void:
 	backing.position = Vector2(895,79)
 	backing.size = Vector2(509,539)
 	backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_child(backing)
-	label(content, "동료 명단", Rect2(913,95,380,56), 39, PAPER, SERIF)
-	roster_secondary(content, "행은 미리보기 · 체크하면 출전", Rect2(915,148,275,38), 18)
-	var owned_label := label(content, "보유 %d / 전체 %d" % [owned.size(), LABELS.size()], Rect2(1202,162,184,29), 20, GOLD, bold)
+	roster_layer.add_child(backing)
+	label(roster_layer, "동료 명단", Rect2(913,95,380,56), 39, PAPER, SERIF)
+	roster_secondary(roster_layer, "행은 미리보기 · 체크하면 출전", Rect2(915,148,275,38), 18)
+	var owned_label := label(roster_layer, "보유 %d / 전체 %d" % [owned.size(), LABELS.size()], Rect2(1202,162,184,29), 20, GOLD, bold)
 	owned_label.name = "HuntPartyOwnedCount"
 	owned_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	picture(content, preload(ART + "20_roster_header_divider.png"), Rect2(913,205,473,1))
-	var guide := label(content, "함께 출전할 동료를 고르세요.", Rect2(913,624,473,34), 21, PAPER, roster_bold)
+	picture(roster_layer, preload(ART + "20_roster_header_divider.png"), Rect2(913,205,473,1))
+	var guide := label(roster_layer, "함께 출전할 동료를 고르세요.", Rect2(913,624,473,34), 21, PAPER, roster_bold)
 	guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	for col in DISPLAY_STATS.size():
-		var header := label(content, DISPLAY_STATS[col], Rect2(1159+col*43,181,43,24), 14, STAT_COLORS[col], roster_bold)
+		var header := label(roster_layer, DISPLAY_STATS[col], Rect2(1159+col*43,181,43,24), 14, STAT_COLORS[col], roster_bold)
 		header.name = "HuntPartyStatHeader%d" % col
 		header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var gray := ShaderMaterial.new()
@@ -290,7 +289,7 @@ func build_roster() -> void:
 		var id := str(LABELS[index][1])
 		var display_name := str(LABELS[index][0])
 		var is_owned := id in owned
-		var row := button(content, "HuntPartyRow_" + id, display_name + " 미리보기", Rect2(913,209+80*index,473,73), preview_roster_row.bind(index))
+		var row := button(roster_layer, "HuntPartyRow_" + id, display_name + " 미리보기", Rect2(913,209+80*index,473,73), preview_roster_row.bind(index))
 		var chosen := picture(row, preload(ART + "18_roster_selected_row_bg.png"), Rect2(0,0,473,72))
 		label(row, "%02d" % (index+1), Rect2(14,23,38,28), 14, GOLD if is_owned else MOSS)
 		var bounds := Rect2(63.16,3,49.68,68) if id == "gahui" else Rect2(54,3,68,68)
@@ -317,15 +316,49 @@ func build_roster() -> void:
 			check = picture(toggle_button, UNCHECK, Rect2(13,11,32,32))
 		else:
 			picture(row, preload(ART + "16_lock_gold.png"), Rect2(102,43,22,22))
-			# The recruitment badge has no action on this screen.
-			var recruit_area := Control.new()
-			recruit_area.position = Vector2(371,20)
-			recruit_area.size = Vector2(82,32)
-			recruit_area.mouse_filter = Control.MOUSE_FILTER_STOP
-			row.add_child(recruit_area)
+			var recruit_area := button(row,"HuntPartyRecruit_"+id,display_name+" 모집",Rect2(371,20,82,34),request_recruit.bind(id))
+			recruit_area.disabled = not Policy.test_recruitment_enabled() or id not in ["gahui","bau"]
 			var recruit := picture(recruit_area, RECRUIT, Rect2(25,0,34,34))
 			recruit.name = "HuntPartyRecruitBadge"
 		card_ui.append({"id":id, "chosen":chosen, "check":check})
+
+
+func request_recruit(id: String) -> void:
+	if not recruit_target.is_empty() or id in owned or id not in ["gahui","bau"] or not Policy.test_recruitment_enabled(): return
+	recruit_target = id
+	var display_name: String = LABELS[HeroGrowth.HEROES.find(id)][0]
+	app.show_modal("동료 모집",display_name+"를 모집하시겠습니까?",[
+		{"text":"취소","action":cancel_recruit},
+		{"text":"확인","action":confirm_recruit,"primary":true}],false,true,false,Vector2(520,300),true)
+	app.overlay.z_index = 2000
+	app.overlay.set_meta("party_recruit_owner",get_instance_id())
+	app.overlay.tree_exiting.connect(_recruit_popup_closed.bind(id))
+
+func _recruit_popup_closed(id: String) -> void:
+	# System Back can dismiss the common popup without invoking its X action.
+	if recruit_target != id: return
+	recruit_target = ""
+	if is_inside_tree() and app.screen=="hunt" and is_instance_valid(app.hunt) and app.hunt.party_picker==self and not is_instance_valid(app.overlay): app.modal = true
+
+func cancel_recruit() -> void:
+	recruit_target = ""
+	app.close_modal()
+	if is_inside_tree(): app.modal = true
+
+func confirm_recruit() -> void:
+	if recruit_target.is_empty(): return
+	var id := recruit_target
+	cancel_recruit()
+	if not Policy.recruit_for_test(id): return
+	if id not in owned: owned.append(id)
+	if id not in eligible: eligible.append(id)
+	faces.clear();build_portraits()
+	for child in roster_layer.get_children():
+		roster_layer.remove_child(child);child.queue_free()
+	card_ui.clear();build_roster();refresh()
+
+func _exit_tree() -> void:
+	if not recruit_target.is_empty() and is_instance_valid(app.overlay) and app.overlay.get_meta("party_recruit_owner",0)==get_instance_id(): app.close_modal()
 
 
 func build_footer() -> void:

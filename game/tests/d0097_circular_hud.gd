@@ -17,11 +17,11 @@ func run():
   var panel=Control.new();panel.mouse_filter=Control.MOUSE_FILTER_IGNORE;root.add_child(panel)
   var rows=[]
   for i in 3:
-   var h=HUD.new();panel.add_child(h);h.reset(["hangyeol","uram","saebom"][i]);h.scale=Vector2.ONE*zoom;h.position=Vector2(500,80+i*160*zoom);h.sync(3.,100,100,true,true,0.);h.requested.connect(func(action):hits.append({"row":i,"action":action}));rows.append(h)
+   var h=HUD.new();panel.add_child(h);h.reset(["hangyeol","uram","saebom"][i]);h.scale=Vector2.ONE*zoom;h.position=Vector2(500,105+i*204*zoom);h.sync(3.,100,100,true,true,0.);h.requested.connect(func(action):hits.append({"row":i,"action":action}));rows.append(h)
   await process_frame
   for i in 3:
    var h=rows[i]
-   for spec in [[h.portrait_button,46.5,"skill"],[h.chain_button,45.6,"chain"]]:
+   for spec in [[h.portrait_button,46.5,"skill"],[h.badge_button,35.25,"skill"],[h.chain_button,53.025,"chain"]]:
     var button=spec[0];var center=button.circle_center;var radius:float=spec[1]
     for direction in [Vector2.ZERO,Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
      hits.clear();touch(world(button,center+direction*(radius-.3)))
@@ -31,14 +31,21 @@ func run():
    var first=world(h.portrait_button,h.portrait_button.circle_center)
    var second=world(h.chain_button,h.chain_button.circle_center)
    var direction=(second-first).normalized()
-   var gap=(first+direction*46.5*zoom+second-direction*45.6*zoom)*.5
+   var gap=(first+direction*46.5*zoom+second-direction*53.025*zoom)*.5
    hits.clear();touch(gap);check(hits.is_empty(),"gap between skill circles does nothing")
-   hits.clear();touch(world(h.badge,h.badge.size*.5));check(hits.is_empty(),"2SP icon is display only")
+   hits.clear();touch(world(h.badge,h.badge.size*.5));check(hits==[{"row":i,"action":"skill"}],"enlarged normal skill icon casts the same normal skill")
    hits.clear();touch(first,second);check(hits.is_empty(),"drag between different skill circles does not cast")
    hits.clear();touch(first,Vector2.INF,true);check(hits.is_empty(),"canceled touch does not cast")
-   h.sync(1.,100,100,true,true,0.);hits.clear();touch(first);touch(second);check(hits.is_empty(),"disabled input never falls through")
-   h.sync(2.,100,100,true,true,0.);check(not h.portrait_button.disabled and h.chain_button.disabled and h.badge.visible and h.chain_button.visible,"2SP only normal skill ready; both icons remain visible")
+   h.sync(1.,100,100,true,true,0.);hits.clear();touch(first);touch(second);touch(world(h.badge_button,h.badge_button.circle_center));check(hits.is_empty(),"disabled input never falls through")
+   h.sync(2.,100,100,true,true,0.);check(not h.portrait_button.disabled and not h.badge_button.disabled and h.chain_button.disabled and h.badge.visible and h.chain_button.visible,"2SP only normal skill ready; both icons remain visible")
    h.sync(3.,100,100,true,true,0.);check(not h.portrait_button.disabled and not h.chain_button.disabled,"3SP keeps normal and ultimate ready")
+  for i in 3:
+   for j in range(i,3):
+    for first in [rows[i].portrait_button,rows[i].badge_button,rows[i].chain_button]:
+     for second in [rows[j].portrait_button,rows[j].badge_button,rows[j].chain_button]:
+      if first==second:continue
+      var a=world(first,first.circle_center);var b=world(second,second.circle_center)
+      check(a.distance_to(b)>(first.circle_radius+second.circle_radius)*zoom,"all visible character and skill circles have separated touch regions")
   hits.clear()
   for repeat in 5:touch(world(rows[1].portrait_button,rows[1].portrait_button.circle_center))
   check(hits.size()==5 and hits.all(func(hit):return hit.row==1 and hit.action=="skill"),"rapid taps cast only the touched hero and action once per tap")

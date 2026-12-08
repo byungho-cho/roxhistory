@@ -1171,6 +1171,9 @@ func _open_party_picker() -> void:
 func _close_party_picker() -> bool:
 	if not is_instance_valid(party_picker):
 		return false
+	if not party_picker.recruit_target.is_empty():
+		party_picker.cancel_recruit()
+		return true
 	party_picker.queue_free()
 	party_picker = null
 	app.modal = false

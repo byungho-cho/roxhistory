@@ -2,6 +2,15 @@ extends RefCounted
 ## Recruitment grants are computed, never written into campaign progress.
 const HEROES := ["han", "uram", "saebom", "gahui", "bau"]
 const LIMIT := 3
+static var test_recruits: Array[String] = []
+
+static func test_recruitment_enabled() -> bool:
+	return OS.is_debug_build() or OS.has_feature("formation_review")
+
+static func recruit_for_test(id: String) -> bool:
+	if not test_recruitment_enabled() or id not in ["gahui", "bau"]: return false
+	if id not in test_recruits: test_recruits.append(id)
+	return true
 
 static func review_enabled() -> bool:
 	return OS.has_feature("formation_review") or (OS.is_debug_build() and "--formation-review" in OS.get_cmdline_user_args())
@@ -12,7 +21,7 @@ static func free_selection(number: int, completed: Dictionary) -> bool:
 static func roster(actual: Array, completed: Dictionary, review := false) -> Array[String]:
 	var result: Array[String] = []
 	for id: String in HEROES:
-		if id in actual or (review and completed.get("ch1-04",false) == true and id in ["gahui","bau"]): result.append(id)
+		if id in actual or (test_recruitment_enabled() and id in test_recruits) or (review and completed.get("ch1-04",false) == true and id in ["gahui","bau"]): result.append(id)
 	return result
 
 static func valid(party: Array, available: Array) -> bool:

@@ -1,0 +1,33 @@
+[
+  {
+    "file": "Bau-Basic-Listen.glb",
+    "sha256": "2a3b2861ccd151fa945c48ee61e6d50bbdb369b58ab0518407d2d459939e1e7e",
+    "bones": 21,
+    "clips": 4,
+    "animation_skin_totem_unchanged": true
+  },
+  {
+    "file": "Bau-Basic-Stop.glb",
+    "sha256": "fc5f5e88b7b98397dea4f79e1c198e1e4cdaab7857a01d2736b770bd50326042",
+    "bones": 21,
+    "clips": 4,
+    "animation_skin_totem_unchanged": true
+  },
+  {
+    "file": "Bau-Step-Brace-Parry.glb",
+    "sha256": "5dcc8422a9a0e69da2b4bb0e05915a520cc973da205cad7a51994fcfee407b18",
+    "bones": 21,
+    "clips": 12,
+    "animation_skin_totem_unchanged": true
+  },
+  {
+    "file": "bau_anime.gdshader",
+    "sha256": "6644827a8bc3edb2db1af68fffb8dc96ddbb6e4042e681187912319fd767d365",
+    "exact_handoff_copy": true
+  },
+  {
+    "file": "bau_v3_palette.gd",
+    "sha256": "16c17fcfef489bbc549c731156f216155bbae2073c1d669352ebb893e9949c08",
+    "exact_handoff_copy": true
+  }
+]

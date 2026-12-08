@@ -8,6 +8,9 @@ const HuntAudio := preload("res://scripts/hunt_audio.gd")
 const CombatModel := preload("res://assets/characters/bau-res069/Bau-Step-Brace-Parry.glb")
 const TravelModel := preload("res://assets/characters/bau-res069/Bau-Basic-Stop.glb")
 const ListenModel := preload("res://assets/characters/bau-res069/Bau-Basic-Listen.glb")
+const V3_MODELS := [preload("res://design_bau_v3/models/Bau-Step-Brace-Parry.glb"), preload("res://design_bau_v3/models/Bau-Basic-Listen.glb"), preload("res://design_bau_v3/models/Bau-Basic-Stop.glb")]
+const V3_PALETTE := preload("res://design_bau_v3/bau_v3_palette.gd")
+var uses_v3 := false
 const CombatEffects := preload("res://scripts/bau_res069/lab_effects.gd")
 const Tempo := preload("res://scripts/combat_action_tempo.gd")
 const ApprovedV38 := preload("res://design_bau_v38/presentation.gd")
@@ -102,11 +105,15 @@ func _setup_actor() -> void:
 	viewport.add_child(actor)
 	actor.rotation.y = deg_to_rad(126.6)
 	actor.scale = Vector3.ONE * ACTOR_SCALE
-	for scene: PackedScene in [CombatModel, ListenModel, TravelModel]:
+	uses_v3 = not preload("res://scripts/hunt_model_selection.gd").legacy
+	for scene: PackedScene in V3_MODELS if uses_v3 else [CombatModel, ListenModel, TravelModel]:
 		var source := scene.instantiate() as Node3D
 		actor.add_child(source)
 		source.position.y = .95248
 		source.hide()
+		# Apply after entering the tree: any shared toon watcher has run by then.
+		# Shader materials are preserved by subsequent common styling.
+		if uses_v3: V3_PALETTE.apply(source)
 		var player := source.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		for imported in player.get_animation_list():

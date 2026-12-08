@@ -570,11 +570,14 @@ func draw_page() -> void:
 	reset.accessibility_name="사냥 초기화"
 	app.picture(reset,preload(D0097+"figma-final/reset-silver.png"),Rect2(Vector2.ZERO,reset.size)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	engraved_title(reset,"사냥 초기화",Rect2(Vector2.ZERO,reset.size),20,Color("171411"),Color("bcaA90"))
-	legacy_model_button = action(page,Rect2(235-margin.x,851+margin.y,175,44),toggle_legacy_models)
-	legacy_model_button.name = "HuntLegacyModelToggle"
+	legacy_model_label = title(page,"구모델",Rect2(235-margin.x,851+margin.y,80,44),20,Color("fff1d1"))
+	legacy_model_button = SettingsSwitch.new()
 	legacy_model_button.toggle_mode = true
-	app.picture(legacy_model_button,preload(D0097+"figma-final/reset-silver.png"),Rect2(Vector2.ZERO,legacy_model_button.size)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	legacy_model_label = engraved_title(legacy_model_button,"",Rect2(Vector2.ZERO,legacy_model_button.size),20,Color("171411"),Color("bcaa90"))
+	legacy_model_button.name = "HuntLegacyModelToggle"
+	page.add_child(legacy_model_button)
+	legacy_model_button.position = Vector2(315-margin.x,851+margin.y)
+	legacy_model_button.size = Vector2(102,44)
+	legacy_model_button.pressed.connect(toggle_legacy_models)
 	refresh_model_toggle()
 	var rules := action(top_group,Rect2(1479+margin.x,61,147,55),open_rules)
 	rules.name="HuntSelectionRules"
@@ -932,6 +935,5 @@ func toggle_legacy_models() -> void:
 func refresh_model_toggle() -> void:
 	if not is_instance_valid(legacy_model_button): return
 	legacy_model_button.set_pressed_no_signal(ModelSelection.legacy)
-	legacy_model_label.text = "구모델 ON" if ModelSelection.legacy else "구모델 OFF"
-	legacy_model_button.self_modulate = Color("e2c77c") if ModelSelection.legacy else Color.WHITE
+	legacy_model_button.show_state(ModelSelection.legacy)
 	legacy_model_button.accessibility_name = "구모델 %s · 모든 사냥터와 패링 테스트에 적용" % ("켜짐" if ModelSelection.legacy else "꺼짐, 신모델 사용")
