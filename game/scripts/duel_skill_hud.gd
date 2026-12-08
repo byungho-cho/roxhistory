@@ -6,8 +6,8 @@ const FIGMA_FINAL := "res://assets/ui/d0097/figma-final/"
 const PORTRAIT_SIZE:=118.0
 const RIGHT_HUD_SCALE := .75 # 1.5 times the previously published panel.
 const RIGHT_BADGE_POSITION := Vector2(52.6, -4.0)
-const RIGHT_ROW_HEIGHT := 183.515 * RIGHT_HUD_SCALE
-const RIGHT_ROW_PITCH := 204.0 * RIGHT_HUD_SCALE
+const RIGHT_ROW_HEIGHT := 160.275 * RIGHT_HUD_SCALE
+const RIGHT_ROW_PITCH := 166.0 * RIGHT_HUD_SCALE
 const SKILL_BOX_LIGHT_ALPHA:=.50
 const FACTOR:=.66
 const PORTRAITS={"hangyeol":preload(FIGMA_FINAL+"portrait-han.png"),"uram":preload(FIGMA_FINAL+"portrait-uram.png"),"saebom":preload(FIGMA_FINAL+"portrait-saebom.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-portrait-original.png"),"bau":preload("res://assets/ui/hero-level-up/bau-portrait-original.png")}
@@ -70,7 +70,7 @@ func place_local_combat_hud(center_x:float)->void:
 func place_right_combat_hud(right_top: Vector2) -> void:
 	right_combat_layout = true
 	scale = Vector2.ONE * RIGHT_HUD_SCALE
-	position = right_top + Vector2(-138.6,64.025) * RIGHT_HUD_SCALE
+	position = right_top + Vector2(-138.6,27.025) * RIGHT_HUD_SCALE
 
 func _apply_right_combat_layout() -> void:
 	pass # The shared circular layout is built once for every encounter.
@@ -93,7 +93,7 @@ func _ready()->void:
 	portrait_rim.draw.connect(func():portrait_rim.draw_arc(Vector2(59,59),56.75,0,TAU,128,Color("201916"),4.5,true))
 	name_strip=_panel(self,Rect2(53.6,-10.5,52,21),Color("251b13"),Color(184./255.,143./255.,87./255.,.94),8,1)
 	names=_label(name_strip,"한결",Rect2(0,0,52,21),13)
-	badge_button=_button(self,Rect2(-60.25,41.75,70.5,70.5),"skill")
+	badge_button=_button(self,Rect2(-53.25,62.75,70.5,70.5),"skill")
 	(badge_button as SkillInputButton).circle_center=Vector2.ONE*35.25
 	(badge_button as SkillInputButton).circle_radius=35.25
 	badge=_panel(badge_button,Rect2(0,0,70.5,70.5),Color("0d2a22"),Color("c6a45c"),35.25,2)
@@ -102,7 +102,7 @@ func _ready()->void:
 	_surface(badge_glow,70.5,Color("c6a45c"),2.3)
 	badge_art=Art.picture(badge,ORDINARY.hangyeol,Rect2(6,6,58.5,58.5));badge_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_mask_icon(badge_art,31.8)
-	chain_button=_button(self,Rect2(-68.025,-70.025,106.05,106.05),"chain")
+	chain_button=_button(self,Rect2(-121.025,-33.025,106.05,106.05),"chain")
 	(chain_button as SkillInputButton).circle_center=Vector2.ONE*53.025
 	(chain_button as SkillInputButton).circle_radius=53.025
 	chain_frame=_panel(chain_button,Rect2(6,6,94.05,94.05),Color("122038"),Color("76b4ce"),47.025,2)
@@ -113,10 +113,10 @@ func _ready()->void:
 	chain_art=Art.picture(chain_foreground,LINKED.hangyeol,Rect2(0,0,82.05,82.05));chain_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_mask_icon(chain_art,43.575)
 	for i in 3:
-		var orb=Art.picture(self,ORB_EMPTY,Rect2(11.97,96.49,23,23));orb.visible=i==0;orbs.append(orb)
+		var orb=Art.picture(self,ORB_EMPTY,Rect2(23.5,99.5,23,23));orb.visible=i==0;orbs.append(orb)
 	hp=TextureProgressBar.new();hp.hide();add_child(hp);sp_label=Label.new();sp_label.hide();add_child(sp_label)
-	normal_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"normal-ready-rim.svg"),Rect2(-60.25,41.75,70.5,70.5))
-	ultimate_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"ultimate-ready-rim.svg"),Rect2(-62.025,-64.025,94.05,94.05))
+	normal_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"normal-ready-rim.svg"),Rect2(-53.25,62.75,70.5,70.5))
+	ultimate_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"ultimate-ready-rim.svg"),Rect2(-115.025,-27.025,94.05,94.05))
 	normal_border_arc=_electric(portrait_button,Vector2(59,59),56.75,false)
 	badge_border_arc=_electric(badge,Vector2.ONE*35.25,34.1,false)
 	linked_outer_glow=_electric(chain_frame,Vector2.ONE*47.025,45.875,true)

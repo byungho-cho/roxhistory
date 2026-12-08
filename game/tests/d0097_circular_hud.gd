@@ -17,7 +17,7 @@ func run():
   var panel=Control.new();panel.mouse_filter=Control.MOUSE_FILTER_IGNORE;root.add_child(panel)
   var rows=[]
   for i in 3:
-   var h=HUD.new();panel.add_child(h);h.reset(["hangyeol","uram","saebom"][i]);h.scale=Vector2.ONE*zoom;h.position=Vector2(500,105+i*204*zoom);h.sync(3.,100,100,true,true,0.);h.requested.connect(func(action):hits.append({"row":i,"action":action}));rows.append(h)
+   var h=HUD.new();panel.add_child(h);h.reset(["hangyeol","uram","saebom"][i]);h.scale=Vector2.ONE*zoom;h.position=Vector2(500,105+i*166*zoom);h.sync(3.,100,100,true,true,0.);h.requested.connect(func(action):hits.append({"row":i,"action":action}));rows.append(h)
   await process_frame
   for i in 3:
    var h=rows[i]

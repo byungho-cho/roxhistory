@@ -41,3 +41,9 @@ Physical Android/Fold checks and Android export/pack validation are not performe
 ## Release authorization
 
 The user subsequently authorized immediate publication of this combined bundle. Android release **0.452.455**, native code **456**, public full baseline **0.452.452**. The earlier hold above records the implementation-stage status and is now superseded by that authorization. Physical testing remains opt-in; disabled artwork remains awaiting delivery. Final APK/PCK checks and publication readback are recorded in the repository build release records.
+
+## Final live-control boundary check — 0.452.456
+
+After the 455 PCK channels had been published, an additional live three-hero capture exposed the expanded column overlapping AUTO/2X and the bottom lock. The 455 artifacts are retained, not replaced. The final APK and compatible channels roll forward to **0.452.456**, native code **457**, full baseline still **0.452.452**.
+
+Portrait and orb sizes and the 1.5x skill sizes are unchanged. The two skill circles are staggered more horizontally, row pitch is 166 native units (times the unchanged .75 panel scale), and the orb moves slightly right to retain a clear gap. The column now fits between the existing top controls and bottom lock, without moving those controls or changing the right anchor. The shared parry column follows the same dimensions. A new real three-hero test checks all 36 portrait/skill versus AUTO, speed, settings and lock rectangles, with a minimum 2-unit input gap; 36 checks pass. The updated four-scale circular input suite passes all 524 checks.
