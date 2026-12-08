@@ -1,0 +1,11 @@
+0.452.461 Android review - Gahui V3 / Han ultimate
+
+Approved source: E:/shared-handoff/design/00109-202612090443-가희_V3_풀모션_v5_최종확정/01_개발_패치_지시문.md
+Gahui: approved 12k model/color and v5 retargeting; donor body hidden, native water wand retained. Walk uses approved 06_Walk .30-1.90, driven by actual travel distance. Existing combat timing, damage, SP, healing and the exact approved WAVs preserved; six-second heal tail has no pitch/time stretching.
+Han: guardian anchor fixed at field width 65%, initially small then larger from second slash; guardian and smoke behind caster; fade follows original rain start. Original 71 falling blades and three damage timings preserved. VS/power HUD above VFX.
+
+Internal native checks: integration 51/0, preparation flow 8/0, skill-charge HUD 142/0, parry VFX/audio 41/0 (checks/failures).
+Actual cleared-save 1-1 replay, 35/+25 camera, 1X, solo character versus one flower deer, actual HUD taps, natural SP charging. No HP/SP/damage overrides. Isolated test profile, no live save changes.
+Han video: ultimate starts about 00:08; SP3->0; actual damage 24/36/60. Gahui video: preparation through victory (hero59HP/enemy0); general about00:05, ultimate about00:16. Preparation/battle projected body heights58.08426/58.08428.
+New adapter/model/rig WeakRefs release after actor teardown. CanvasItem/ObjectDB shutdown cleanup warnings remain; not a warning-free memory audit. Fold hardware/performance not tested. Android review APK only, not publicly deployed. Windows remains0.452.460. Full-package baseline0.452.452 unchanged.
+Videos: E:/RoxHistory/Renders/GahuiV3-Han-Ultimate-461/Gahui-V3-Full-Motion-Battle-Review.mp4 and Han-Ultimate-Fixed-Anchor-Review.mp4

@@ -8,8 +8,8 @@ const CORE := Color(.42, .82, 1.0)
 var indices := PackedInt32Array()
 
 func _ready() -> void:
-	z_as_relative = false
-	z_index = 99
+	z_as_relative = true
+	z_index = -1
 	var stride := LATERAL.size()
 	for row in SEGMENTS:
 		for column in stride - 1:

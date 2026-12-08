@@ -1340,6 +1340,7 @@ func _start_story_han_res070(unit: Dictionary, target: int, ultimate: bool) -> v
 	han_ground_layer.add_child(story_han_res070)
 	var floor_point: Vector2 = units[target].feet if target >= ally_slots and target < units.size() else unit.feet
 	story_han_res070.begin(ultimate,elapsed,elapsed,story_han_view,unit.actor.preview.camera,story_han_blade.projection,floor_point,600)
+	story_han_res070.set_caster_depth(int(unit.feet.y))
 	story_contact_audio.emit(HanRes070.ULTIMATE_SOUND if ultimate else HanRes070.SKILL_SOUND,3)
 
 func _sample_story_han_res070(unit: Dictionary, pose_actor := true) -> bool:
@@ -1350,6 +1351,7 @@ func _sample_story_han_res070(unit: Dictionary, pose_actor := true) -> bool:
 		return false
 	var target := int(unit.victim)
 	if target >= ally_slots and target < units.size(): story_han_res070.follow_target(units[target].feet)
+	story_han_res070.set_caster_depth(int(unit.feet.y))
 	story_han_res070.sample(_effect_clock(),pose_actor)
 	return story_han_res070.active
 

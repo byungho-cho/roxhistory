@@ -10,6 +10,8 @@ var unit:=1.
 var size_factor:=1.
 var shot:=0
 var age:=0.
+var fade_start:=2.10
+var fade_seconds:=.64
 var charge:=0.
 var blade:=Vector2.ZERO
 var halo:=GradientTexture2D.new()
@@ -22,10 +24,10 @@ func setup(folder:String,view:Rect2,k:float):
 	field=view
 	smoke=load(folder.path_join("smoke_tail.gd")).new()
 	add_child(smoke)
-	# Draw the guardian and its attached weapon over battlefield actors and effects.
-	# The separate summon dim stays on the under-effects layer.
-	body.z_as_relative=false
-	body.z_index=100
+	# The cast owner places this entire summon, including its cut ribbons,
+	# behind the actual caster. Do not escape to an absolute foreground Z.
+	body.z_as_relative=true
+	body.z_index=0
 	add_child(body)
 	drawing=load(folder.path_join("bound_mesh.gd")).new()
 	body.add_child(drawing)
@@ -50,9 +52,9 @@ func sample(t:float,back:Vector2,tip:Vector2,strength:float,_release:float):
 	blade=tip
 	charge=strength
 	var rise:=smoothstep(.04,.52,t)
-	var grow:=smoothstep(.20,.86,t)
-	var fade:=1.-smoothstep(2.38,3.20,t)
-	var opacity:=grow*fade
+	var grow:=rise*lerpf(.36,1.0,smoothstep(1.30,1.60,t))
+	var fade:=1.-smoothstep(fade_start,fade_start+fade_seconds,t)
+	var opacity:=rise*fade
 	if t<.76:shot=0
 	elif t<1.095:shot=1
 	elif t<1.18:shot=2

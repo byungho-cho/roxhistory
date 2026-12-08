@@ -29,6 +29,7 @@ var avatar: Node2D
 var impact: Node2D
 var feet: Array[Transform3D] = []
 var ready_at: float
+var summon_anchor := Vector2.ZERO
 
 func begin(chain: bool, started_at: float, ready_clock: float, source: Han, lens: Camera3D, projection: Callable, goal: Vector2, front_depth: int) -> void:
 	ultimate = chain
@@ -43,15 +44,18 @@ func begin(chain: bool, started_at: float, ready_clock: float, source: Han, lens
 	var field := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
 	var unit := field.size.x / 1333.0
 	if chain:
+		# Presentation anchor is captured once. Moving targets still drive the
+		# actual rain contact, never the guardian's screen-space staging.
+		summon_anchor = Vector2(field.position.x + field.size.x * .65, goal.y)
 		avatar = UltimateAvatar.new()
 		impact = Rain.new()
 		add_child(avatar)
 		avatar.setup("res://scripts/han_res070/ultimate",field,unit)
-		avatar.smoke.z_index = front_depth-1
-		avatar.body.z_index = front_depth
+		avatar.smoke.z_index = -1
 		add_child(impact)
 		impact.z_index = front_depth-2
 		impact.setup(field,goal)
+		avatar.fade_start = impact.fall_starts_at()
 	else:
 		avatar = HuntQuickdraw.new() if approved_hunt_motion else Quickdraw.new()
 		add_child(avatar)
@@ -59,6 +63,9 @@ func begin(chain: bool, started_at: float, ready_clock: float, source: Han, lens
 	model.show_battle_ready(ready_at)
 	for side in ["Left","Right"]:
 		feet.append(model.bone_world(model.rig.find_bone(side+"Foot")))
+
+func set_caster_depth(depth: int) -> void:
+	if ultimate and is_instance_valid(avatar): avatar.z_index = depth - 1
 
 func follow_target(goal: Vector2) -> void:
 	if not active or contact_at >= 0.0 or not goal.is_finite(): return
@@ -98,11 +105,8 @@ func sample(clock: float, pose_actor := true) -> void:
 		if pose_actor and absorb > .0001:
 			_brace(absorb*(1.0-.15*smoothstep(.86,1.32,time)))
 			model.approved_weapon.global_transform = model.bone_world(model.hand_index)*grip
-		var hip: Vector2 = project.call(model.bone_world(model.rig.find_bone("Hips")).origin)
-		var screen := get_global_transform_with_canvas()
-		var lowered := screen.affine_inverse()*(screen*hip+Vector2.DOWN*50.0*get_viewport_rect().size.y/720.0)
 		avatar.set("show_spirit", effect_level == 0)
-		avatar.sample(time,lowered,lowered,0.0,1.70)
+		avatar.sample(time,summon_anchor,summon_anchor,0.0,1.70)
 		avatar.visible = effect_level < 2
 		impact.sample(time)
 		impact.visible = effect_level < 2

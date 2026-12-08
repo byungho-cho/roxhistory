@@ -997,6 +997,9 @@ func build_preparation() -> void:
 	footer_right = layer(preparation)
 	preparation_power = layer(preparation)
 	power_header = MATCH.layer(canvas,Vector2.ZERO)
+	# VS, portraits and both ratings remain readable above all cinematic VFX.
+	power_header.z_as_relative = false
+	power_header.z_index = 1200
 	prep_image(roster_edge,preload(PREP_02E_DIR+"roster-stone.png"),Rect2(35,684,607,238))
 	prep_label(roster_edge,"출전 편성",Rect2(104,703,122,37),21,Color("f5e8ce"))
 	prep_label(roster_edge,"%d / %d"%[prep_ally_count,FormationPolicy.LIMIT if _free_formation() else prep_ally_count],Rect2(124,734,89,40),25,Color("f5e8ce"),PREP_02E_BOLD)
@@ -2362,6 +2365,8 @@ static func projected_body_height(view: Node2D, rig_override: Skeleton3D = null)
 		rig = view.pivot.get_meta("han_visible_rig") as Skeleton3D
 	if view.pivot.has_meta("saebom_visible_rig"):
 		rig = view.pivot.get_meta("saebom_visible_rig") as Skeleton3D
+	if view.pivot.has_meta("gahui_visible_rig"):
+		rig = view.pivot.get_meta("gahui_visible_rig") as Skeleton3D
 	if rig == null:
 		var skeletons: Array[Node] = view.pivot.find_children("*","Skeleton3D",true,false)
 		if skeletons.is_empty(): return 0.0

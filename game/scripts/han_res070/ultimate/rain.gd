@@ -59,6 +59,11 @@ func sample(t:float):
 	visible=t>1.49 and t<5.66
 	queue_redraw()
 
+func fall_starts_at() -> float:
+	var first := INF
+	for shaft in shafts: first = minf(first, shaft.when - shaft.fall)
+	return first
+
 func glow(p:Vector2,r:Vector2,c:Color):
 	draw_texture_rect(halo,Rect2(p-r,2.*r),false,c)
 
