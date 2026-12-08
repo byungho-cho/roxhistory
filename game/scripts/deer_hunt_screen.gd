@@ -1530,6 +1530,10 @@ func toggle_auto() -> void:
 func toggle_speed() -> void:
 	if not battle_toggles_unlocked or not running or exit_popup or app.modal or result_shown or _story_bottom_controls_locked(): return
 	battle_speed = 2.0 if battle_speed == 1.0 else 1.0
+	if is_instance_valid(chapter_story_battle):
+		chapter_story_battle.hud_charge_rate=battle_speed*Engine.time_scale
+		chapter_story_battle._sync_skill_huds(0.)
+	else:update_combat_ui(0.)
 	update_toggles()
 
 func update_toggles() -> void:
@@ -4001,6 +4005,7 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	return true
 
 func _process(delta: float) -> void:
+	if is_instance_valid(chapter_story_battle):chapter_story_battle.hud_charge_rate=battle_speed*Engine.time_scale
 	if not running and transition_elapsed < 0.0: _refresh_quick_deploy()
 	if is_instance_valid(exit_popup):
 		exit_popup.visible = not app.modal
@@ -4370,7 +4375,10 @@ func update_combat_ui(delta := 0.0) -> void:
 	for i in party_cards.size():
 		var hud: Control = party_cards[i].hud
 		hud.visible=i in prep_ally_indices
-		hud.sync(rules.orbs(i),rules.party_hp[i],rules.party_max_hp[i],rules.party_hp[i]>0,_can_take_hunt_input() and _can_hunt_2sp(i),delta,_can_submit_manual_chain(i))
+		hud.sync(rules.charges[i],rules.party_hp[i],rules.party_max_hp[i],rules.party_hp[i]>0,_can_take_hunt_input() and _can_hunt_2sp(i),delta,_can_submit_manual_chain(i),{
+			"charge_rate":battle_speed*Engine.time_scale,"normal_unlocked":rules.skills_enabled,
+			"ultimate_unlocked":rules.skills_enabled and hud.chain_allowed,"ended":not rules.outcome.is_empty(),
+			"paused":is_instance_valid(exit_popup) or app.modal or not app.application_active})
 
 const CAMERA_ACCENT_S := .54
 const CAMERA_ACCENT_LOCK_S := .69

@@ -6,7 +6,7 @@ const FIGMA_FINAL := "res://assets/ui/d0097/figma-final/"
 const PORTRAIT_SIZE:=118.0
 const RIGHT_HUD_SCALE := .75 # 1.5 times the previously published panel.
 const RIGHT_BADGE_POSITION := Vector2(52.6, -4.0)
-const RIGHT_ROW_HEIGHT := 160.275 * RIGHT_HUD_SCALE
+const RIGHT_ROW_HEIGHT := 165.680879 * RIGHT_HUD_SCALE
 const RIGHT_ROW_PITCH := 166.0 * RIGHT_HUD_SCALE
 const SKILL_BOX_LIGHT_ALPHA:=.50
 const FACTOR:=.66
@@ -18,6 +18,26 @@ const ORDINARY={"hangyeol":preload(FIGMA_FINAL+"han-2sp.png"),"uram":preload(FIG
 const LINKED={"hangyeol":preload(FIGMA_FINAL+"han-3sp.png"),"uram":preload(FIGMA_FINAL+"uram-3sp.png"),"saebom":preload(FIGMA_FINAL+"saebom-3sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-3sp.svg"),"bau":preload("res://assets/ui/hero-level-up/bau-preview-3sp.svg")}
 const ORB_FULL=preload(FIGMA_FINAL+"orb-full.png")
 const ORB_EMPTY=preload(FIGMA_FINAL+"orb-empty.svg")
+const OFF_DIR := "res://assets/ui/skill-charge-final/"
+const Charge := preload("res://scripts/hunt_skill_charge.gd")
+const CIRCLE_GAP := 10.0
+const NORMAL_CENTER := Vector2(3.667846,130.430879)
+const ULTIMATE_CENTER := Vector2(-35.805372,47.025)
+# Centres solve the three pairwise radius sums + 10, keeping existing sizes/radii.
+const OFF_NORMAL := {"hangyeol":preload(OFF_DIR+"han-2sp-off.png"),"uram":preload(OFF_DIR+"uram-2sp-off.png"),"saebom":preload(OFF_DIR+"saebom-2sp-off.png"),"gahui":preload(OFF_DIR+"gahui-2sp-off.png"),"bau":preload(OFF_DIR+"bau-2sp-off.png")}
+const OFF_ULTIMATE := {"hangyeol":preload(OFF_DIR+"han-3sp-off.png"),"uram":preload(OFF_DIR+"uram-3sp-off.png"),"saebom":preload(OFF_DIR+"saebom-3sp-off.png"),"gahui":preload(OFF_DIR+"gahui-3sp-off.png"),"bau":preload(OFF_DIR+"bau-3sp-off.png")}
+var normal_off:TextureRect
+var ultimate_off:TextureRect
+var normal_countdown:Label
+var ultimate_countdown:Label
+var normal_pulse:Control
+var ultimate_pulse:Control
+var normal_pop_age:=INF
+var ultimate_pop_age:=INF
+var state_primed:=false
+var normal_announced:=false
+var ultimate_announced:=false
+var last_charge_rate:=1.0
 var badge_button:Button
 var portrait_button:Button
 var chain_button:Button
@@ -70,7 +90,7 @@ func place_local_combat_hud(center_x:float)->void:
 func place_right_combat_hud(right_top: Vector2) -> void:
 	right_combat_layout = true
 	scale = Vector2.ONE * RIGHT_HUD_SCALE
-	position = right_top + Vector2(-138.6,27.025) * RIGHT_HUD_SCALE
+	position = right_top + Vector2(-138.6,0) * RIGHT_HUD_SCALE
 
 func _apply_right_combat_layout() -> void:
 	pass # The shared circular layout is built once for every encounter.
@@ -93,7 +113,7 @@ func _ready()->void:
 	portrait_rim.draw.connect(func():portrait_rim.draw_arc(Vector2(59,59),56.75,0,TAU,128,Color("201916"),4.5,true))
 	name_strip=_panel(self,Rect2(53.6,-10.5,52,21),Color("251b13"),Color(184./255.,143./255.,87./255.,.94),8,1)
 	names=_label(name_strip,"한결",Rect2(0,0,52,21),13)
-	badge_button=_button(self,Rect2(-53.25,62.75,70.5,70.5),"skill")
+	badge_button=_button(self,Rect2(NORMAL_CENTER-Vector2.ONE*35.25,Vector2.ONE*70.5),"skill")
 	(badge_button as SkillInputButton).circle_center=Vector2.ONE*35.25
 	(badge_button as SkillInputButton).circle_radius=35.25
 	badge=_panel(badge_button,Rect2(0,0,70.5,70.5),Color("0d2a22"),Color("c6a45c"),35.25,2)
@@ -102,7 +122,7 @@ func _ready()->void:
 	_surface(badge_glow,70.5,Color("c6a45c"),2.3)
 	badge_art=Art.picture(badge,ORDINARY.hangyeol,Rect2(6,6,58.5,58.5));badge_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_mask_icon(badge_art,31.8)
-	chain_button=_button(self,Rect2(-121.025,-33.025,106.05,106.05),"chain")
+	chain_button=_button(self,Rect2(ULTIMATE_CENTER-Vector2.ONE*53.025,Vector2.ONE*106.05),"chain")
 	(chain_button as SkillInputButton).circle_center=Vector2.ONE*53.025
 	(chain_button as SkillInputButton).circle_radius=53.025
 	chain_frame=_panel(chain_button,Rect2(6,6,94.05,94.05),Color("122038"),Color("76b4ce"),47.025,2)
@@ -113,13 +133,24 @@ func _ready()->void:
 	chain_art=Art.picture(chain_foreground,LINKED.hangyeol,Rect2(0,0,82.05,82.05));chain_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_mask_icon(chain_art,43.575)
 	for i in 3:
-		var orb=Art.picture(self,ORB_EMPTY,Rect2(23.5,99.5,23,23));orb.visible=i==0;orbs.append(orb)
+		var orb=Art.picture(self,ORB_EMPTY,Rect2(45.5,118.5,23,23));orb.visible=i==0;orbs.append(orb)
 	hp=TextureProgressBar.new();hp.hide();add_child(hp);sp_label=Label.new();sp_label.hide();add_child(sp_label)
-	normal_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"normal-ready-rim.svg"),Rect2(-53.25,62.75,70.5,70.5))
-	ultimate_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"ultimate-ready-rim.svg"),Rect2(-115.025,-27.025,94.05,94.05))
+	normal_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"normal-ready-rim.svg"),Rect2(NORMAL_CENTER-Vector2.ONE*35.25,Vector2.ONE*70.5))
+	ultimate_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"ultimate-ready-rim.svg"),Rect2(ULTIMATE_CENTER-Vector2.ONE*47.025,Vector2.ONE*94.05))
 	normal_border_arc=_electric(portrait_button,Vector2(59,59),56.75,false)
 	badge_border_arc=_electric(badge,Vector2.ONE*35.25,34.1,false)
 	linked_outer_glow=_electric(chain_frame,Vector2.ONE*47.025,45.875,true)
+	badge_button.accessibility_name="일반스킬 준비 표시 · 초상화를 눌러 사용"
+	badge_button.disabled=true
+	badge.pivot_offset=badge.size*.5
+	chain_frame.pivot_offset=chain_frame.size*.5
+	normal_off=Art.picture(badge,OFF_NORMAL.hangyeol,Rect2(Vector2.ZERO,badge.size))
+	ultimate_off=Art.picture(chain_frame,OFF_ULTIMATE.hangyeol,Rect2(Vector2.ZERO,chain_frame.size))
+	normal_countdown=_label(badge,"",Rect2(Vector2.ZERO,badge.size),30)
+	ultimate_countdown=_label(chain_frame,"",Rect2(Vector2.ZERO,chain_frame.size),34)
+	for number in [normal_countdown,ultimate_countdown]:number.add_theme_color_override("font_color",Color.WHITE)
+	normal_pulse=_pulse(badge,Vector2.ONE*35.25,34.1,false)
+	ultimate_pulse=_pulse(chain_frame,Vector2.ONE*47.025,45.875,true)
 	reset("hangyeol")
 
 class SkillInputButton extends Button:
@@ -246,10 +277,13 @@ func _load_portrait_hurt_art(id:String)->void:
 func reset(id:String)->void:
 	character=id;normal_ready=false;chain_ready=false;normal_age=0;chain_age=0;phase=0;normal_entries=0;chain_entries=0
 	near_mode=false
+	state_primed=false;normal_announced=false;ultimate_announced=false
+	normal_pop_age=INF;ultimate_pop_age=INF
 	orb_light_progress.assign([1.0,0.0,0.0])
 	_load_portrait_hurt_art(id)
 	portrait.texture = HUNT_HAN_IDLE if hunt_han_portraits and id == "hangyeol" else PORTRAITS[id]
 	badge_art.texture=ORDINARY[id];chain_art.texture=LINKED[id];names.text={"hangyeol":"한결","uram":"우람","saebom":"새봄","gahui":"가희","bau":"바우"}[id]
+	normal_off.texture=OFF_NORMAL[id];ultimate_off.texture=OFF_ULTIMATE[id]
 	portrait_button.accessibility_name=names.text+" 일반 스킬"
 	chain_button.accessibility_name=names.text+" 궁극기"
 	portrait.size=Vector2(108,96) if id=="uram" else Vector2(124,104)
@@ -257,39 +291,72 @@ func reset(id:String)->void:
 	chain_glow.texture=_glow([Color("285473"),Color("1b394f"),Color("122038")],.59)
 	badge_glow.texture=_glow([Color("32694f"),Color("1d4838"),Color("0d2a22")],.60)
 	sync(1,100,100,true,true,0)
+	state_primed=false # The first actual encounter sample never replays a ready pop.
 	clear_portrait_damage_feedback()
 var chain_border_speed:=1.0
 var chain_border_age:=0.0
 
-func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,delta:float,chain_input_available:Variant=null)->void:
+static func ready_pop_scale(age:float)->float:
+	if not is_finite(age) or age<0.0 or age>=.260:return 1.0
+	if age<=.080:return lerpf(1.,1.17,age/.080)
+	if age<=.165:return lerpf(1.17,.98,(age-.080)/.085)
+	return lerpf(.98,1.,(age-.165)/.095)
+
+func _countdown(number:Label,sp:float,threshold:float,allowed:bool,ready:bool)->void:
+	number.visible=allowed and not ready and threshold<=Charge.MAX_SP and threshold>0.
+	number.text=str(maxi(1,ceili(Charge.remaining_seconds(sp,threshold)/last_charge_rate-.000001))) if number.visible else ""
+
+func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,delta:float,chain_input_available:Variant=null,context:Dictionary={})->void:
+	var rate:float=context.get("charge_rate",1.0)
+	if rate>0.:last_charge_rate=rate
+	var unavailable:bool=context.get("incapacitated",false) or context.get("ended",false)
+	var normal_open:bool=context.get("normal_unlocked",true) and not unavailable and living
+	var ultimate_open:bool=context.get("ultimate_unlocked",chain_allowed) and chain_allowed and not unavailable and living
 	var ordinary:=living and sp+.000001>=normal_threshold
 	var linked:=chain_allowed and living and sp+.000001>=chain_threshold
-	# Figma keeps the colored surfaces and rims unchanged; only the artwork dims.
-	if ordinary and not normal_ready:normal_entries+=1
-	if linked and not chain_ready:chain_entries+=1
+	var visual_delta:=0. if context.get("paused",false) else maxf(delta,0.)/last_charge_rate
+	normal_pop_age+=visual_delta;ultimate_pop_age+=visual_delta
+	if not ordinary or not normal_open:normal_pop_age=INF
+	if not linked or not ultimate_open:ultimate_pop_age=INF
+	portrait_button.disabled=not ordinary or not input_available or not normal_open
+	badge_button.disabled=true # Indicator only; the portrait remains the normal-skill target.
+	chain_button.disabled=not linked or not ultimate_open or not (input_available if chain_input_available==null else bool(chain_input_available))
+	if not ordinary:normal_announced=false
+	if not linked:ultimate_announced=false
+	if not state_primed:
+		normal_announced=ordinary;ultimate_announced=linked;state_primed=true
+	else:
+		if ordinary and normal_open and not portrait_button.disabled and not normal_announced:
+			normal_pop_age=0.;normal_announced=true;normal_entries+=1
+		if linked and ultimate_open and not chain_button.disabled and not ultimate_announced:
+			ultimate_pop_age=0.;ultimate_announced=true;chain_entries+=1
 	normal_ready=ordinary;chain_ready=linked
-	portrait_button.disabled=not ordinary or not input_available
-	badge_button.disabled=portrait_button.disabled
-	chain_button.disabled=not linked or not (input_available if chain_input_available==null else bool(chain_input_available))
 	badge.show();chain_button.visible=chain_allowed
-	_sync_icon_mask_size(badge_art)
-	_sync_icon_mask_size(chain_art)
-	badge_art.modulate.a=1.0 if ordinary else .3
-	chain_art.modulate.a=1.0 if linked else .3
+	_sync_icon_mask_size(badge_art);_sync_icon_mask_size(chain_art)
+	badge_art.modulate.a=1.;chain_art.modulate.a=1.
+	badge_glow.visible=ordinary and normal_open;badge_art.visible=ordinary and normal_open;normal_off.visible=not (ordinary and normal_open)
+	chain_glow.visible=linked and ultimate_open;chain_foreground.visible=linked and ultimate_open;ultimate_off.visible=not (linked and ultimate_open)
+	_countdown(normal_countdown,sp,normal_threshold,normal_open,ordinary)
+	_countdown(ultimate_countdown,sp,chain_threshold,ultimate_open,linked)
 	portrait.modulate=Color.WHITE if living else Color(.5,.5,.5,1)
 	hp.max_value=max_health;hp.value=health
 	_sync_portrait_damage_feedback(health,living,delta)
 	orbs[0].texture=ORB_FULL if living and sp>=1.0 else ORB_EMPTY
 	for i in range(1,3):orbs[i].hide()
-	normal_age=normal_age+maxf(0.,delta) if ordinary else 0.
-	chain_age=chain_age+maxf(0.,delta) if linked else 0.
-	normal_rim_halo.visible=ordinary
-	ultimate_rim_halo.visible=linked and chain_allowed
-	normal_rim_halo.modulate.a=_ready_rim_alpha(normal_age,false)
-	ultimate_rim_halo.modulate.a=_ready_rim_alpha(chain_age,true)
-	normal_border_arc.update_ready(not portrait_button.disabled,normal_age)
-	badge_border_arc.update_ready(not badge_button.disabled,normal_age)
-	linked_outer_glow.update_ready(not chain_button.disabled,chain_age)
+	normal_age=normal_age+(0. if context.get("paused",false) else maxf(0.,delta)) if ordinary else 0.
+	chain_age=chain_age+(0. if context.get("paused",false) else maxf(0.,delta)) if linked else 0.
+	# A single source of readiness electricity: no duplicate SVG halo or transfer path.
+	normal_rim_halo.hide();ultimate_rim_halo.hide()
+	normal_border_arc.update_ready(normal_open and (not portrait_button.disabled or context.get("paused",false)),normal_age)
+	badge_border_arc.update_ready(normal_open and (not portrait_button.disabled or context.get("paused",false)),normal_age*.70)
+	linked_outer_glow.update_ready(ultimate_open and (not chain_button.disabled or context.get("paused",false)),chain_age)
+	badge.scale=Vector2.ONE*ready_pop_scale(normal_pop_age)
+	chain_frame.scale=Vector2.ONE*ready_pop_scale(ultimate_pop_age)
+	normal_pulse.sample(normal_pop_age);ultimate_pulse.sample(ultimate_pop_age)
+
+func _pulse(parent:Control,center:Vector2,radius:float,blue:bool)->Control:
+	var pulse=preload("res://scripts/skill_ready_pulse.gd").new()
+	pulse.position=center;pulse.radius=radius;pulse.blue=blue;parent.add_child(pulse);return pulse
 
 func set_saebom_distance_icon(close_mode:bool,skill:Texture2D)->void:
 	if character!="saebom":return

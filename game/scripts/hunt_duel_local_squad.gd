@@ -274,6 +274,8 @@ const CAMPAIGN_URAM_STUN_SECONDS := 3.0
 var uram_wave_pop:Dictionary={}
 var uram_ground_layer:Node2D
 var input_paused:=false
+var hud_charge_rate:=1.0
+var hud_clock_scale:=1.0
 var hud_parent:Control
 const HanGround = preload("res://scripts/hunt_han_3sp_ground.gd")
 var han_ground := HanGround.new()
@@ -1368,6 +1370,7 @@ func tick(delta:float,paused:bool,real_delta:float=-1.0)->void:
 				units[0].age += delta
 				if float(units[0].age) >= HanCinema.ATTACK_DURATION:
 					_play(units[0], "idle")
+	if wall_delta>0.:hud_clock_scale=delta/wall_delta
 	acc+=minf(delta,.10)
 	if spotlight_clock>=0.:
 		spotlight_clock+=maxf(0.,delta)
@@ -3230,18 +3233,7 @@ func _draw_pose(dt:float)->void:
 			u.pearl_fx.modulate.a = 0.0 if hide_effects else 1.0
 		actor.death_effect.modulate.a = 0.0 if hide_effects else 1.0
 
-	for i in huds.size():
-		var u:=units[i]
-		huds[i].chain_border_speed=URAM_BORDER_RATE if i==1 and local_melee_polish and not input_paused and not ended and _squad_guard_candidate(URAM_BORDER_LEAD)>=0 else 1.0
-		if story_encounter.is_empty():
-			huds[i].sync(u.sp,u.hp,MAX_HP,u.hp>0,_free_to_cast(i),dt)
-		else:
-			var chain_allowed := story_allows(i, "chain")
-			huds[i].chain_allowed = chain_allowed
-			var skill_allowed := story_allows(i, "skill")
-			huds[i].sync(u.sp, u.hp, u.max_hp, u.hp > 0, _free_to_cast(i) and skill_allowed, dt, _free_to_cast(i) and chain_allowed)
-			if not skill_allowed:
-				huds[i].badge.hide()
+	_sync_skill_huds(dt)
 	if is_instance_valid(uram_ground_layer):
 		uram_ground_layer.self_modulate=ambient
 		uram_ground_layer.queue_redraw()
@@ -3272,6 +3264,21 @@ func _draw_pose(dt:float)->void:
 	if is_instance_valid(parry_front):
 		parry_ground.queue_redraw()
 		parry_front.queue_redraw()
+
+func _sync_skill_huds(dt:float)->void:
+	for i in huds.size():
+		var u:=units[i]
+		huds[i].chain_border_speed=URAM_BORDER_RATE if i==1 and local_melee_polish and not input_paused and not ended and _squad_guard_candidate(URAM_BORDER_LEAD)>=0 else 1.0
+		var skill_allowed:=story_encounter.is_empty() or story_allows(i,"skill")
+		var chain_allowed:=story_encounter.is_empty() or story_allows(i,"chain")
+		huds[i].chain_allowed=chain_allowed
+		var context:={"charge_rate":hud_charge_rate*hud_clock_scale,"paused":input_paused,
+			"normal_unlocked":skill_allowed and not story_controls_locked(),
+			"ultimate_unlocked":chain_allowed and not story_controls_locked(),
+			"incapacitated":u.has("han_boss_knockdown") or float(u.get("uram_splash_stun_until",0.))>elapsed,
+			"ended":ended}
+		huds[i].sync(u.sp,u.hp,MAX_HP if story_encounter.is_empty() else u.max_hp,u.hp>0,_free_to_cast(i) and skill_allowed,dt,_free_to_cast(i) and chain_allowed,context)
+		if not skill_allowed:huds[i].badge.hide()
 
 func _draw_launch_dust()->void:
 	for event in launch_dust_events:

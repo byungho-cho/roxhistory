@@ -18,9 +18,9 @@ func _ready_arc_heads(seconds:float,perimeter:float)->Array:
 func _draw_ready_arc(layer:Control, box:Rect2, radius:float, age:float)->void:
 	var perimeter:=2.0*(box.size.x+box.size.y-4.0*radius)+TAU*radius
 	var path:=_closed_ready_arc(box,radius,perimeter,age)
-	layer.draw_polyline(path,Color(tint,.20),5.2,true)
-	layer.draw_polyline(path,Color(tint,.54),2.1,true)
-	layer.draw_polyline(path,Color(tint.lightened(.5),.49),1.0,true)
+	layer.draw_polyline(path,Color(Color("147fff") if tint==Color("67cfff") else Color("ffab38"),.20),5.2,true)
+	layer.draw_polyline(path,Color(Color("67cfff") if tint==Color("67cfff") else Color("ffd66d"),.54),2.1,true)
+	layer.draw_polyline(path,Color(Color("d6f6ff") if tint==Color("67cfff") else Color("ffe5a7"),.49),1.0,true)
 	for head in _ready_arc_heads(age,perimeter):
 		_draw_arc_streak(layer,box,radius,perimeter,head,age+head/perimeter)
 
@@ -36,7 +36,7 @@ func _closed_ready_arc(box:Rect2, radius:float, perimeter:float, age:float)->Pac
 	return path
 
 func _draw_arc_streak(layer:Control, box:Rect2, radius:float, perimeter:float, head:float, age:float)->void:
-	var tip:=tint.lightened(.75)
+	var tip:=Color("e5fcff") if tint==Color("67cfff") else Color("fff2bd")
 	var span:=perimeter*.30
 	var previous:=_arc_point(box,radius,head-span)
 	for j in range(1,19):

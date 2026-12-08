@@ -21,7 +21,7 @@ func run():
   await process_frame
   for i in 3:
    var h=rows[i]
-   for spec in [[h.portrait_button,46.5,"skill"],[h.badge_button,35.25,"skill"],[h.chain_button,53.025,"chain"]]:
+   for spec in [[h.portrait_button,46.5,"skill"],[h.chain_button,53.025,"chain"]]:
     var button=spec[0];var center=button.circle_center;var radius:float=spec[1]
     for direction in [Vector2.ZERO,Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
      hits.clear();touch(world(button,center+direction*(radius-.3)))
@@ -33,11 +33,11 @@ func run():
    var direction=(second-first).normalized()
    var gap=(first+direction*46.5*zoom+second-direction*53.025*zoom)*.5
    hits.clear();touch(gap);check(hits.is_empty(),"gap between skill circles does nothing")
-   hits.clear();touch(world(h.badge,h.badge.size*.5));check(hits==[{"row":i,"action":"skill"}],"enlarged normal skill icon casts the same normal skill")
+   hits.clear();touch(world(h.badge,h.badge.size*.5));check(hits.is_empty(),"normal skill icon is an indicator; portrait is the action target")
    hits.clear();touch(first,second);check(hits.is_empty(),"drag between different skill circles does not cast")
    hits.clear();touch(first,Vector2.INF,true);check(hits.is_empty(),"canceled touch does not cast")
    h.sync(1.,100,100,true,true,0.);hits.clear();touch(first);touch(second);touch(world(h.badge_button,h.badge_button.circle_center));check(hits.is_empty(),"disabled input never falls through")
-   h.sync(2.,100,100,true,true,0.);check(not h.portrait_button.disabled and not h.badge_button.disabled and h.chain_button.disabled and h.badge.visible and h.chain_button.visible,"2SP only normal skill ready; both icons remain visible")
+   h.sync(2.,100,100,true,true,0.);check(not h.portrait_button.disabled and h.badge_button.disabled and h.chain_button.disabled and h.badge.visible and h.chain_button.visible,"2SP only normal skill ready; both icons remain visible")
    h.sync(3.,100,100,true,true,0.);check(not h.portrait_button.disabled and not h.chain_button.disabled,"3SP keeps normal and ultimate ready")
   for i in 3:
    for j in range(i,3):
@@ -55,7 +55,7 @@ func run():
   for sp in [0.,1.,2.,3.]:
    rows[0].sync(sp,100,100,true,true,0.)
    check(rows[0].orbs[0].texture==(HUD.ORB_FULL if sp>=1. else HUD.ORB_EMPTY),"single lower orb follows charge")
-   check(is_equal_approx(rows[0].badge_art.modulate.a,(1. if sp>=2. else .3)) and is_equal_approx(rows[0].chain_art.modulate.a,(1. if sp>=3. else .3)),"only skill art dims before readiness")
+   check(rows[0].normal_off.visible==(sp<2.) and rows[0].ultimate_off.visible==(sp<3.) and rows[0].badge_art.modulate.a==1. and rows[0].chain_art.modulate.a==1.,"dedicated OFF images replace attenuation without layered backgrounds")
   rows[0].chain_allowed=false;rows[0].sync(3.,100,100,true,true,0.)
   check(not rows[0].chain_button.visible and rows[0].chain_button.disabled,"stage-locked ultimate remains unavailable")
   panel.queue_free();await process_frame
