@@ -16,7 +16,7 @@ Existing inner-portrait and normal-ready SVGs were verified equal to the design 
 
 - Existing circular touch suite: 272 checks, zero failures. Includes centers, edges, square corners, skill gaps, adjacent heroes, canceled touches, rapid taps, disabled/locked skills and all four charge states, at four rendering scales.
 - Live three-hero battle: 1.5x panel scale, no overlap of adjacent visible rows or the two skill input circles, at 1600x720 and 1280x966. Captures: E:/RoxHistory/Renders/Hud453/battle-1600x720.png and battle-1280x966.png.
-- Parry fixture/style regression: 23 checks, zero failures, including direct entry, 61+ seconds, restart and return. Test shutdown retains existing CanvasItem/ObjectDB warnings.
+- Parry fixture/style regression: 23 checks, zero failures, including direct entry, 61+ seconds, restart and return. Test shutdown reports CanvasItem/ObjectDB cleanup warnings and one resource still in use at exit after the named-font override; no gameplay script errors or input failures occur. This shutdown cleanup diagnostic is not claimed as passing.
 - These are internal GPU checks; physical Fold testing was not requested.
 
 No changes to model/motion, combat/SP costs, damage, camera, stage rules or other screen layouts. The separately requested old-model sound-style switch is recorded only in pending-ui-after-0.452.452.txt and is not implemented in this patch.

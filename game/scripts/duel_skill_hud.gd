@@ -2,7 +2,6 @@ extends Control
 ## Shared visuals only: each encounter still owns skill mapping, SP and costs.
 signal requested(action:String)
 const Art=preload("res://scripts/hunt_match_art.gd")
-const ROOT="res://assets/ui/d0071-hud/"
 const FIGMA_FINAL := "res://assets/ui/d0097/figma-final/"
 const PORTRAIT_SIZE:=118.0
 const RIGHT_HUD_SCALE := .75 # 1.5 times the previously published panel.
