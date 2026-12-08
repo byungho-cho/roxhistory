@@ -66,7 +66,7 @@ func update_work(seconds: float, total: float) -> void:
 	if activity == "build":
 		preview_progress = clampf(seconds/total,0,1)
 		roof.modulate.a = smoothstep(0.0,0.12,preview_progress)
-	while elapsed >= next_hit:
+	while elapsed + .000001 >= next_hit:
 		var point := world.site.position+Vector2(0,-35)
 		var color := Color("d9ad6b")
 		if activity == "gather" and world.art_nodes.has(target):

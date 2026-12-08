@@ -1,0 +1,19 @@
+0.452.463 - Han V3 village full motion v14
+Approved: E:/shared-handoff/design/00111-202612090725-한결_V3_마을풀모션_v14_최종확정/01_개발_패치_지시문.md
+Scope: Android by repository default. Windows remains0.452.462. Full APK baseline0.452.452/immutable transport channels unchanged. Combat models/motions/skills and stock quantities unchanged.
+
+Village-only10k/24-bone model, exact approved shaders and CUSTOM0 clothing/skin mask generation. Existing12k and gathering skeletons are hidden motion donors; one cloned axe renders. Native animation then approved retarget/limited corrections, with cached meshes and synchronous sampling. No absolute scratch paths or GLTF runtime imports. Native eight-second Angry_Stomp registered without automatic playback.
+Approved .8 draw/.4 ready precede the existing3-second gather job. Work stays busy/reserved during preparation; its3-second counter, payout and .6/1.6/2.6 contacts start only when ready. Native cancellation, modal pause, route planning/collision and stock handling remain. Recover .5 then stow .8 are silent presentation. Cancelled stow fits both actual arm reach bounds; interrupted grip weights and actual tool pose are preserved. Actual travelled distance advances native walk/run phase using approved-cycle distances. Renderer projection1152x960/.153333, zoom hysteresis preserves projected size; legacy donor2x camera normalization is bypassed for V3. Hidden village viewport updates only when visible.
+
+wood-hit.wav SHA256 f664fe73dbd9e2b40b02dfa7a72a2dabcb3fdcff73175700e844e7e3bb785973
+stone-gather-v02.wav SHA256 6a8b032ad50b6deb3223047d6d4fb0192dbf0656fcd2ec89e5b25d071ce8fdee
+Both already matched delivered files and current recorded_wood/recorded_stone paths, -2dB and pitch1.0, so audio sources were not replaced. Tests compare actual loaded encoded QOA bytes as well as playback paths and absence of legacy-variant overlaps. No new sounds, loops or five-second listening arrangements.
+QOA wood SHA25668c101d67a61a0010b46baef0879471abcbc2d530468f0ab601f8cbd254eb20b
+QOA stone SHA2565d2e5aa9804d287c28bfa2880110170e0935cf76c2bd90c18ff598dfddf01ab4
+Feedback uses the displayed V3 axe edge projection; epsilon only addresses a floating-point boundary at exact contact time.
+
+Native actual-village recording: E:/RoxHistory/Renders/Village-V3-463/Han-V3-Village-Full-Review.mp4
+42.2 seconds; native HUD/game audio; isolated profile; native navigation, real gather/reward and gesture calls. Scripted review inputs/starting location are external fixtures only, never copied to the product. Walk/run/stop, draw/ready, three wood contacts, stow, listen, talk, angry, cheer, idle and native stone gathering included. No HP/stock/work-duration overrides. Observed110 wood/stone is10 direct gather plus100 tutorial reward (existing approved behavior).
+Actual capture1920x1061 padded to1920x1080 with9 top/10 bottom black pixels; no crop or gameplay reconstruction. Game audio mean-35.9dB/max-3.5dB. Original approved reference is960x540 upscaled; no claim of physical Fold recording.
+
+Focused tests cover native job/pause/cancel, model/bones/scale, both grips, donor hiding, actual mounted audio bytes, contact count/times, projected tip and new actor/model/rig release. Combat/party/HUD regressions run separately. Existing global ObjectDB/CanvasItem shutdown warnings remain; obsolete legacy tests expecting1.2-second gathers/one stock are not represented as passing. Physical device listening/performance not tested.

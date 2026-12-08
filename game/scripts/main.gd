@@ -1888,6 +1888,10 @@ func _process(delta: float) -> void:
 				context.text="채집 중… 이동하면 멈춥니다"
 			elif approach_elapsed>1.5:
 				cancel_task();toast("자원 옆의 빈 공간으로 이동해 주세요")
+		elif task=="gather" and world.player.activity=="gather_prepare":
+			if world.player.action_time>=DemoPlayer.VILLAGE_HAN.GATHER_PREPARE_SECONDS:
+				world.player.set_activity("gather")
+				world.feedback.begin("gather",task_target)
 		else:
 			task_remaining -= delta
 			world.feedback.update_work(task_total-task_remaining,task_total)
@@ -1956,9 +1960,10 @@ func gather_action(selected_id:String="") -> bool:
 	# Already inside the accepted interaction radius: keep the player's feet planted.
 	gather_approach=false;approach_elapsed=0
 	world.player.work_destination=Vector2.INF
-	world.player.set_activity("gather")
+	# The approved draw/ready is presentation before the unchanged three-second job.
+	world.player.external_work_clock=false
+	world.player.set_activity("gather_prepare")
 	task_target = n.id
-	world.feedback.begin("gather",n.id)
 	task_total = DemoPlayer.VILLAGE_HAN.GATHER_SECONDS
 	task_remaining = task_total
 	task_bar.visible = false
