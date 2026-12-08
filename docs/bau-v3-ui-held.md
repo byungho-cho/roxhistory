@@ -37,3 +37,7 @@ The old-model toggle now reuses the existing SettingsSwitch component while pres
 Actual game movie: `E:/RoxHistory/Renders/BauV3-Held/Bau-V3-Actual-Hunt.mp4` — 1280x720, 60fps, 20.58 seconds, game HUD/audio, normal speed and actual battle stats. Preparation -> movement -> three two-hit basics -> 2SP -> natural recharge -> approved 3SP and recovery. No forced SP or filming timeline ships. Frame captures in the same render folder include preparation, skill, restored Han animation, recruit popup and all four charge states.
 
 Physical Android/Fold checks and Android export/pack validation are not performed under this work-only hold. Native GPU shader and gameplay checks are not presented as mobile performance approval. Existing CanvasItem/ObjectDB shutdown cleanup warnings remain. The first editor import emitted checksum diagnostics on unrelated existing Gahui texture imports; the final native game tests have no script/resource errors. Logs/audits: `E:/RoxHistory/Scratch/BauV3-Held`.
+
+## Release authorization
+
+The user subsequently authorized immediate publication of this combined bundle. Android release **0.452.455**, native code **456**, public full baseline **0.452.452**. The earlier hold above records the implementation-stage status and is now superseded by that authorization. Physical testing remains opt-in; disabled artwork remains awaiting delivery. Final APK/PCK checks and publication readback are recorded in the repository build release records.
