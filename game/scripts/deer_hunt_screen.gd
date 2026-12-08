@@ -17,6 +17,8 @@ var chapter_story_encounter: Dictionary = {}
 var prep_ally_count := 3
 var prep_ally_indices: Array[int] = []
 var party_picker: Control
+var party_picker_header_visibility: Array[bool] = []
+const CHROME_Z := 1300
 const HuntParty := preload("res://scripts/hunt_party_picker.gd")
 const QuickDeploy := preload("res://scripts/hunt_quick_deploy.gd")
 var quick_deploy_button: DemoButton
@@ -1166,8 +1168,13 @@ func _open_party_picker() -> void:
 	picker.canceled.connect(_close_party_picker)
 	picker.confirmed.connect(_confirm_party)
 	party_picker = picker
+	party_picker_header_visibility.assign([power_header.visible, preparation_power.visible])
+	power_header.hide()
+	preparation_power.hide()
+	# The picker owns this screen; elevated combat chrome must not escape above it.
 	app.modal = true
 	add_child(picker)
+	picker.z_index = 1500
 	picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
@@ -1179,6 +1186,10 @@ func _close_party_picker() -> bool:
 		return true
 	party_picker.queue_free()
 	party_picker = null
+	if party_picker_header_visibility.size() == 2:
+		power_header.visible = party_picker_header_visibility[0]
+		preparation_power.visible = party_picker_header_visibility[1]
+	party_picker_header_visibility.clear()
 	app.modal = false
 	return true
 
@@ -1351,6 +1362,8 @@ func build_duel_header() -> void:
 	header_left = layer(header)
 	header_right = layer(header)
 	prep_sound_button = make_button(header_right,"",prep_rect(Rect2(1535,19,77,77)),open_preparation_sound)
+	prep_sound_button.z_as_relative = false
+	prep_sound_button.z_index = CHROME_Z
 	prep_sound_button.name = "HuntPreparationSound"
 	prep_sound_button.accessibility_name = "소리 설정"
 	prep_sound_button.set_meta("semantic_text",prep_sound_button.accessibility_name)
@@ -1358,6 +1371,8 @@ func build_duel_header() -> void:
 	prep_image(prep_sound_button,preload(PREP_02E_DIR+"settings.png"),Rect2(0,0,77,77))
 	prep_sound_button.hide()
 	prep_camera_button = make_button(header_right,"",prep_rect(Rect2(1442,19,77,77)),_toggle_prep_camera_guide)
+	prep_camera_button.z_as_relative = false
+	prep_camera_button.z_index = CHROME_Z
 	prep_camera_button.name = "HuntPreparationCamera"
 	prep_camera_button.accessibility_name = "카메라 조정 (F7)" if OS.has_feature("windows") else "카메라 조정"
 	clear_button_art(prep_camera_button)
@@ -1367,6 +1382,8 @@ func build_duel_header() -> void:
 	var stage_title := preload("res://scripts/hunt_stage_selection.gd").stage_title(int(app.hunt_stage), chapter_story_number)
 	location_caption = prep_label(location_brush,stage_title,Rect2(58,4,181,47),33,Color("f6e5c7"))
 	exit_button = make_button(header_left,"",prep_rect(Rect2(45,21.5,77,77)),request_exit)
+	exit_button.z_as_relative = false
+	exit_button.z_index = CHROME_Z
 	exit_button.name = "ExitHunt"
 	clear_button_art(exit_button)
 	prep_back_art = prep_image(exit_button,preload(PREP_02E_DIR+"back.svg"),Rect2(0,0,77,77))
@@ -1626,6 +1643,8 @@ func open_preparation_sound() -> void:
 
 func _build_pause_chrome() -> void:
 	battle_settings_button = _make_battle_settings_button(self)
+	battle_settings_button.z_as_relative = false
+	battle_settings_button.z_index = CHROME_Z
 	battle_settings_button.hide()
 	battle_countdown = caption(self, "", Rect2(Vector2.ZERO, COMBAT_TIMER_SIZE), 23, Color("fff0ca"))
 	battle_countdown.name = "HuntRemainingTime"

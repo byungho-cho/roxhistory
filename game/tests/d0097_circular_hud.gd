@@ -21,7 +21,7 @@ func run():
   await process_frame
   for i in 3:
    var h=rows[i]
-   for spec in [[h.portrait_button,46.5,"skill"],[h.chain_button,53.025,"chain"]]:
+   for spec in [[h.portrait_button,46.5,"skill"],[h.badge_button,35.25,"skill"],[h.chain_button,53.025,"chain"]]:
     var button=spec[0];var center=button.circle_center;var radius:float=spec[1]
     for direction in [Vector2.ZERO,Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
      hits.clear();touch(world(button,center+direction*(radius-.3)))
@@ -33,11 +33,11 @@ func run():
    var direction=(second-first).normalized()
    var gap=(first+direction*46.5*zoom+second-direction*53.025*zoom)*.5
    hits.clear();touch(gap);check(hits.is_empty(),"gap between skill circles does nothing")
-   hits.clear();touch(world(h.badge,h.badge.size*.5));check(hits.is_empty(),"normal skill icon is an indicator; portrait is the action target")
+   hits.clear();touch(world(h.badge,h.badge.size*.5));check(hits==[{"row":i,"action":"skill"}],"normal icon and portrait both use the same normal skill")
    hits.clear();touch(first,second);check(hits.is_empty(),"drag between different skill circles does not cast")
    hits.clear();touch(first,Vector2.INF,true);check(hits.is_empty(),"canceled touch does not cast")
    h.sync(1.,100,100,true,true,0.);hits.clear();touch(first);touch(second);touch(world(h.badge_button,h.badge_button.circle_center));check(hits.is_empty(),"disabled input never falls through")
-   h.sync(2.,100,100,true,true,0.);check(not h.portrait_button.disabled and h.badge_button.disabled and h.chain_button.disabled and h.badge.visible and h.chain_button.visible,"2SP only normal skill ready; both icons remain visible")
+   h.sync(2.,100,100,true,true,0.);check(not h.portrait_button.disabled and not h.badge_button.disabled and h.chain_button.disabled and h.badge.visible and h.chain_button.visible,"2SP only normal skill ready; both icons remain visible")
    h.sync(3.,100,100,true,true,0.);check(not h.portrait_button.disabled and not h.chain_button.disabled,"3SP keeps normal and ultimate ready")
   for i in 3:
    for j in range(i,3):

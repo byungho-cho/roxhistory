@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$GameRepo,
     [Parameter(Mandatory)][string]$ReferencePack,
@@ -138,6 +138,8 @@ if ($PreviousPack -or $PreviousManifest) {
             Write-Output "Skipping unreleased predecessor $expected (published head $($specifiedPrior.version))."
             continue
         }
+        # A skipped platform build can resolve multiple distances to the same predecessor.
+        if (@($deltas | Where-Object from_version -eq $expected).Count) { continue }
         $manifestPath = $PreviousManifest
         $sourcePack = $PreviousPack
         if ($expected -ne $specifiedPrior.version) {

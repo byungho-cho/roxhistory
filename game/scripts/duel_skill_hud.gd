@@ -140,12 +140,12 @@ func _ready()->void:
 	normal_border_arc=_electric(portrait_button,Vector2(59,59),56.75,false)
 	badge_border_arc=_electric(badge,Vector2.ONE*35.25,34.1,false)
 	linked_outer_glow=_electric(chain_frame,Vector2.ONE*47.025,45.875,true)
-	badge_button.accessibility_name="일반스킬 준비 표시 · 초상화를 눌러 사용"
+	badge_button.accessibility_name="일반스킬 사용"
 	badge_button.disabled=true
 	badge.pivot_offset=badge.size*.5
 	chain_frame.pivot_offset=chain_frame.size*.5
-	normal_off=Art.picture(badge,OFF_NORMAL.hangyeol,Rect2(Vector2.ZERO,badge.size))
-	ultimate_off=Art.picture(chain_frame,OFF_ULTIMATE.hangyeol,Rect2(Vector2.ZERO,chain_frame.size))
+	normal_off=_inactive_icon(badge,OFF_NORMAL.hangyeol)
+	ultimate_off=_inactive_icon(chain_frame,OFF_ULTIMATE.hangyeol)
 	normal_countdown=_label(badge,"",Rect2(Vector2.ZERO,badge.size),30)
 	ultimate_countdown=_label(chain_frame,"",Rect2(Vector2.ZERO,chain_frame.size),34)
 	for number in [normal_countdown,ultimate_countdown]:number.add_theme_color_override("font_color",Color.WHITE)
@@ -183,6 +183,20 @@ func cancel_touch() -> void:
 	for button: SkillInputButton in [portrait_button, badge_button, chain_button]:
 		button.finger = -1
 		button.set_pressed_no_signal(false)
+
+func _inactive_icon(parent:Control,texture:Texture2D)->TextureRect:
+	# Supplied composites touch their texture edges: leave AA breathing room.
+	# Keep every source pixel, rather than clipping an old square texture again.
+	var inset:=parent.size.x*.022
+	var icon:=Art.picture(parent,texture,Rect2(Vector2.ONE*inset,parent.size-Vector2.ONE*inset*2.))
+	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	icon.visibility_changed.connect(parent.queue_redraw)
+	parent.draw.connect(func():
+		if not icon.visible:return
+		parent.draw_circle(parent.size*.5,parent.size.x*.5-1.,Color("101318"),true,-1.,true)
+		parent.draw_arc(parent.size*.5,parent.size.x*.5-1.2,0.,TAU,128,Color("333a42"),2.0,true))
+	return icon
 
 func _panel(parent:Node,rect:Rect2,bg:Color,border:Color,radius:float,width:int)->Panel:
 	var p:=Panel.new();p.position=rect.position;p.size=rect.size;p.mouse_filter=MOUSE_FILTER_IGNORE
@@ -319,7 +333,7 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	if not ordinary or not normal_open:normal_pop_age=INF
 	if not linked or not ultimate_open:ultimate_pop_age=INF
 	portrait_button.disabled=not ordinary or not input_available or not normal_open
-	badge_button.disabled=true # Indicator only; the portrait remains the normal-skill target.
+	badge_button.disabled=portrait_button.disabled
 	chain_button.disabled=not linked or not ultimate_open or not (input_available if chain_input_available==null else bool(chain_input_available))
 	if not ordinary:normal_announced=false
 	if not linked:ultimate_announced=false
