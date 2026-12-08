@@ -9,6 +9,11 @@ class ApprovedPoseTick extends Node:
 	func _process(delta:float)->void:
 		finish_pose.call(delta)
 
+const ModelSelection = preload("res://scripts/hunt_model_selection.gd")
+const ApprovedV3 = preload("res://design_han_v3/v3_adapter.gd")
+var v3_adapter: Node
+var v3_model_enabled := true
+
 const ApprovedMaterialsV14=preload("res://design_han_v14/han_materials_v14.gd")
 const ApprovedPoseV14=preload("res://design_han_v14/han_pose_v14.gd")
 var enable_approved_v14:=true
@@ -1436,6 +1441,12 @@ func bind_duel(pivot:Node3D,other:Node3D,cam:Camera3D,display_scale := 1.0) -> b
 	if enable_approved_v14 and not _install_approved_v14(pivot):
 		duel_model.queue_free()
 		return false
+	pivot.set_meta("han_visible_rig",rig)
+	if enable_approved_v14 and v3_model_enabled and not ModelSelection.legacy:
+		v3_adapter = ApprovedV3.new()
+		add_child(v3_adapter)
+		v3_adapter.install(self)
+		pivot.set_meta("han_visible_rig",v3_adapter.visible_rig())
 	for mesh:MeshInstance3D in original:
 		donor_meshes[mesh] = mesh.visible
 		mesh.hide()
@@ -1471,6 +1482,11 @@ func _finish_approved_v14(delta:float)->void:
 	v14_finished_revision=v14_revision;v14_last_frame=frame
 
 func _release_approved_v14()->void:
+	if is_instance_valid(v3_adapter):
+		v3_adapter.dispose()
+		v3_adapter.queue_free()
+		v3_adapter = null
+	if is_instance_valid(v14_pivot): v14_pivot.remove_meta("han_visible_rig")
 	if v14_pose!=null:v14_pose.reset()
 	if is_instance_valid(v14_pivot) and v14_pivot.get_meta("han_v14_owner",0)==get_instance_id():
 		v14_pivot.scale=v14_base_scale

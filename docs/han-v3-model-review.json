@@ -1,0 +1,51 @@
+{
+  "status": "implemented_internal_review_only",
+  "published_baseline": "0.442.450",
+  "public_release_created": false,
+  "apk_or_exe_built": false,
+  "handoff": "E:/shared-handoff/design/00101-202612081051-한결_v3_1만폴리_꽃사슴_개발인계",
+  "model_sets": {
+    "default": "new",
+    "new_overrides": ["Han v3 exact 10000-triangle GLB", "forest deer chestnut coat material"],
+    "legacy": "Original five heroes and four prey assets remain in place. See combat-legacy-models-450.json; baseline Git commit also preserves their existing presentation controllers.",
+    "control": "Hunt selection: 구모델 OFF/ON beside 사냥 초기화, saved in local preferences independently of campaign recruitment and saves.",
+    "scope": "Shared presentation binding used by hunting stages, preparation and existing 1v1 laboratory. No duplicate hunting or laboratory implementation.",
+    "future_changes": "Add approved new resources and new-set adapters; do not overwrite baseline model assets or legacy presentation paths. Unreplaced characters use their preserved current presentation in both sets."
+  },
+  "motion_changes": {
+    "han_basic_rate": 1.2,
+    "han_skill_rate": 1.3,
+    "han_chain_rate": 1.0,
+    "skill_final_cut_relative_rate": 0.7,
+    "damage_sp_unlock_and_other_hero_rates": "unchanged",
+    "audio": "Existing PCM sections/pitch retained; only the final four Han skill sound onsets are rescheduled."
+  },
+  "continuity": [
+    "A single battle-layout power header remains visible in preparation and combat.",
+    "Chapter-one start removes deployment controls without playing a second central VS sequence.",
+    "Live squad inherits the prepared battlefield canvas transform, including scale and position.",
+    "Preparation and battle use matching camera orbit targets; visible v3 skeleton is used for neutral-height measurements.",
+    "Removed first-hunt extra scale stack and Saebom preparation-only multiplier; prey uses the same reference silhouette in preparation and squad combat."
+  ],
+  "verification": {
+    "native_model_and_integration_checks": {"passed": 81, "failed": 0, "log": "E:/RoxHistory/Scratch/han-v3-integration-final6.log"},
+    "action_tempo_damage_and_sp_checks": {"passed": 102, "failed": 0, "log": "E:/RoxHistory/Scratch/han-v3-tempo-test.log"},
+    "battle_control_checks": {"passed": 53, "failed": 0, "log": "E:/RoxHistory/Scratch/han-v3-controls-test.log"},
+    "v14_donor_correction_checks": {"passed": 17, "failed": 0, "log": "E:/RoxHistory/Scratch/han-v3-native-test.log"},
+    "recording": {
+      "path": "E:/RoxHistory/Renders/HanV3/han-v3-fullset.mp4",
+      "format": "1280x720, 30fps, game sound and HUD, camera 35/+25, combat 1X",
+      "sequence": "preparation, walk, ready, 3 basics, skill, basics, ultimate, resumed basics",
+      "fixture": "Recording-only HP endurance of 1000 for Han and the deer, in a cleared first-stage replay. No production HP, SP, timer or unlock configuration changed.",
+      "skill_damage": [7, 15, 26, 45],
+      "ultimate_damage": [24, 36, 60],
+      "maximum_palm_grip_error_m": 0.00103811,
+      "maximum_wrist_degrees": 24.00005
+    },
+    "gpu_material_null_errors": "Resolved by applying approved v3 materials before attaching meshes to the watched scene. Final integration run has zero script errors and zero material-null renderer errors.",
+    "remaining_test_shutdown_messages": "Forced full-app test exit still reports CanvasItem/ObjectDB/resource-in-use cleanup diagnostics. Do not describe the entire engine log as warning-free.",
+    "android_device_performance_and_thermal": "not_verified",
+    "android_apk_packaging": "not_run",
+    "public_distribution": "not_run"
+  }
+}

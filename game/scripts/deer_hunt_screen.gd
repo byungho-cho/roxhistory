@@ -557,11 +557,6 @@ func _ready() -> void:
 	prep_camera_guide = PrepCameraGuide.new()
 	add_child(prep_camera_guide)
 	prep_camera_guide.setup(self)
-	if _uses_forest_duel_spacing() and prep_han_view != null:
-		var frame_ratio := _first_hunt_art_frame_ratio()
-		# The preparation deer already includes PREP_DEER_MODEL_SCALE in its actor scale.
-		_install_first_hunt_visual_scale(hunters[0].display, FIRST_HUNT_HAN_VISUAL_SCALE * frame_ratio)
-		_install_first_hunt_visual_scale(deer.display, FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE * frame_ratio)
 	update_combat_ui()
 	resized.connect(fit_layout)
 	fit_layout()
@@ -652,10 +647,11 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 	header_right.position = Vector2(combat_safe.end.x - DESIGN.x, combat_safe.position.y) if combat_layout else Vector2(end.x - DESIGN.x, start.y)
 	preparation_power.position = Vector2(480 - 1673.0 * .5 * PREP_02E_SCALE, start.y)
 	power_header.position = preparation_power.position
-	if combat_layout:
+	if combat_layout or chapter_story_number > 0:
 		var center_chrome := _combat_center_header_rect()
 		var center_in_canvas := Rect2((center_chrome.position-canvas.position)/fit,center_chrome.size/fit)
 		power_header.position = Vector2(center_in_canvas.get_center().x - 1673.0 * .5 * PREP_02E_SCALE, center_in_canvas.position.y - 4.0 * PREP_02E_SCALE)
+	if combat_layout:
 		exit_button.position = -_combat_art_bounds(combat_back_art).position
 		var speed_art := _combat_art_bounds(speed_indicator)
 		speed_indicator.position = Vector2(DESIGN.x - 60.0 - speed_art.size.x, 0) - (speed_art.position - speed_indicator.position)
@@ -793,7 +789,7 @@ func _setup_prep_equipment() -> void:
 		var view := hunters[RULES.SAEBOM]
 		for mesh: MeshInstance3D in view.pivot.find_children("*", "MeshInstance3D", true, false):
 			prep_saebom_donor_layers[mesh] = mesh.layers
-		prep_saebom_view = CampaignSaebomPrep.new(view, 1.5 * .80 * SAEBOM_PREP_BATTLE_MATCH)
+		prep_saebom_view = CampaignSaebomPrep.new(view)
 	prep_saebom_knife = Node2D.new()
 	battlefield.add_child(prep_saebom_knife)
 	prep_saebom_knife.z_index = 2
@@ -848,7 +844,7 @@ func _sync_chapter_preparation_foes() -> void:
 		actor.heading = battlefield_ground_heading(actor.camera, -prep_global_projection.basis_xform(PREP_ALLY_FORWARD))
 		actor.sample_native_phase("idle", fposmod(pose_clock * PREP_PREY_IDLE_RATE + .29 * i, maxf(.01, actor.native.length(NativeBoar.Prey.clips(actor.native_species).idle))))
 		actor.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-		ActorSize.apply(actor, actor.native_species, _resting_battlefield_zoom())
+		ActorSize.apply(actor, actor.native_species, _resting_battlefield_zoom(),float(ActorSize.SQUAD_PREY_IDLE.get(actor.native_species,0.0)) if chapter_story_preview else 0.0)
 		tag.position = actor.position + Vector2(0, -actor.world_height * actor.scale.y * ally_display_correction(actor.display) - PREP_PREY_LEVEL_CLEARANCE)
 
 
@@ -1068,7 +1064,13 @@ func build_preparation() -> void:
 	_refresh_quick_deploy()
 	preparation_han_portrait = build_match_header(preparation_power, false)
 	prep_ally_portrait = build_match_header(power_header, true)
-	power_header.hide()
+	if chapter_story_number > 0:
+		# The same header survives the preparation footer's exit animation.
+		preparation_power.hide()
+		preparation_han_portrait = prep_ally_portrait
+		power_header.show()
+	else:
+		power_header.hide()
 
 func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
 	ReadinessArt.sky(parent, not use_common_meadow)
@@ -2122,12 +2124,13 @@ func set_prep_center_orbit(pitch: float, yaw: float) -> Vector3:
 		var cam: Camera3D = view.camera
 		if not prep_camera_transforms.has(cam): continue
 		var old: Transform3D = prep_camera_transforms[cam]
-		var aim := Vector3(0,1.30 if view is HybridCharacter else .92,0)
+		var aim := Vector3(0,1.45 if view is HybridCharacter else 1.0,0)
 		if not view is HybridCharacter and not view.has_meta("prep_fixed_pixel_density"):
 			var image_axis := cam.global_basis.x.normalized()
 			var span := cam.unproject_position(image_axis).distance_to(cam.unproject_position(-image_axis))
 			view.set_meta("prep_fixed_pixel_density",view.display.scale.x*span)
-		var ray := BattlefieldCamera.orbit(cam, aim, old.origin.distance_to(aim), battlefield_angles)
+		var distance := Vector3(0,5.6 if view is HybridCharacter else 5.65,6).length() if chapter_story_number > 0 else old.origin.distance_to(aim)
+		var ray := BattlefieldCamera.orbit(cam, aim, distance, battlefield_angles)
 		if view == hunters[0]: guide_ray = ray
 		if view is HybridCharacter:
 			view.display.position = -cam.unproject_position(Vector3.ZERO)*view.display.scale
@@ -2359,6 +2362,8 @@ func _show_hunt_hp_loss(victim:int,before:int,after:int)->void:
 
 static func projected_body_height(view: Node2D, rig_override: Skeleton3D = null) -> float:
 	var rig := rig_override
+	if view.pivot.has_meta("han_visible_rig"):
+		rig = view.pivot.get_meta("han_visible_rig") as Skeleton3D
 	if rig == null:
 		var skeletons: Array[Node] = view.pivot.find_children("*","Skeleton3D",true,false)
 		if skeletons.is_empty(): return 0.0
@@ -2427,11 +2432,10 @@ func start_combat(automatic := false) -> void:
 		pc_prepared_actor_scales.clear()
 		pc_prepared_body_heights.clear()
 		for i in hunters.size():
-			pc_prepared_actor_scales.append(hunters[i].scale.x * (1.20 if i==RULES.SAEBOM else 1.0))
+			pc_prepared_actor_scales.append(hunters[i].scale.x)
 			var rig: Skeleton3D = prep_saebom_view.rig if i==RULES.SAEBOM and prep_saebom_view!=null else null
-			# Preparation matching must not feed back into the already approved combat size.
 			var body_height:=projected_body_height(hunters[i],rig)
-			pc_prepared_body_heights.append(body_height / SAEBOM_PREP_BATTLE_MATCH if i==RULES.SAEBOM else body_height)
+			pc_prepared_body_heights.append(body_height)
 		if chapter_prep_foes.is_empty():
 			pc_prepared_actor_scales.append(deer.scale.x)
 			pc_prepared_body_heights.append(projected_body_height(deer))
@@ -2455,7 +2459,12 @@ func start_combat(automatic := false) -> void:
 		preparation_exit_tween.chain().tween_callback(preparation.hide)
 	else:preparation.hide()
 	prep_sound_button.hide()
-	if keep_prepared_combat_frame and chapter_story_preview:_start_chapter_story_preview()
+	if keep_prepared_combat_frame:
+		# Keep the ground, camera and header in place. Actors start moving while
+		# only the deployment controls slide out; no second central VS scene.
+		placement_grid.hide()
+		finish_battle_transition()
+		return
 	if chapter_record_entry:
 		if formation_vs == null:
 			_end_prep_equipment()
@@ -2551,12 +2560,6 @@ func finish_battle_transition() -> void:
 			battle_han_view.queue_free()
 			battle_han_view = null
 		if is_instance_valid(battle_han_view) and deer is NativeBoar and deer.native_species == "forest":
-			# Match the Windows frame's preparation zoom and deer scale in
-			# the live camera's presentation without moving either actor.
-			var frame_ratio := _first_hunt_art_frame_ratio()
-			var prey_ratio := 1.0 if pc_hunt_frame_locked else frame_ratio * PREP_DEER_MODEL_SCALE
-			_install_first_hunt_visual_scale(han.display, FIRST_HUNT_HAN_VISUAL_SCALE * frame_ratio)
-			_install_first_hunt_visual_scale(deer.display, FIRST_HUNT_FLOWER_DEER_VISUAL_SCALE * prey_ratio)
 			first_hunt_skill_frames = HanSkillImpact.load_skill()
 			first_hunt_blade = HanBladeAfterglow.new()
 			first_hunt_blade.projection = _project_first_hunt_han
@@ -4661,6 +4664,7 @@ func _first_stage_formation_center() -> Vector2:
 	return prep_cell_center(FRONT_MIDDLE_CELL, true).lerp(prep_cell_center(FRONT_MIDDLE_CELL, false), .5)
 
 func _resting_battlefield_zoom() -> float:
+	if keep_prepared_combat_frame: return prepared_combat_transform.get_scale().x
 	var frame := PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0
 	if (use_common_meadow and stage_one_one) or (not combat_layout and transition_elapsed < 0.0):
 		frame *= PREP_VIEW_ZOOM
@@ -4672,6 +4676,10 @@ func update_camera(delta: float) -> void:
 		battlefield.position=prepared_combat_transform.origin
 		battlefield.scale=prepared_combat_transform.get_scale()
 		battlefield.rotation=prepared_combat_transform.get_rotation()
+		if is_instance_valid(chapter_story_battle):
+			chapter_story_battle.position = battlefield.position
+			chapter_story_battle.scale = battlefield.scale
+			chapter_story_battle.rotation = battlefield.rotation
 		return
 	var camera_center := _battlefield_camera_center()
 	var keep_preparation_frame := use_common_meadow and stage_one_one
@@ -4941,8 +4949,8 @@ func update_actors(delta: float) -> void:
 		var actor_scale := PREP_HAN_SCALE if chapter_one_solo and i == 0 else lerpf(preview_scale,.56,approach)
 		var base_visual_scale := actor_scale * (1.0 if i == RULES.SAEBOM else FRONTLINE_VISUAL_SCALE)
 		hunter.scale = Vector2.ONE * base_visual_scale * BATTLEFIELD_MODEL_MULTIPLIER
-		if pc_hunt_frame_locked and pc_prepared_actor_scales.size() > i:
-			hunter.scale = Vector2.ONE * pc_prepared_actor_scales[i] / (1.20 if i == RULES.SAEBOM else 1.0)
+		if (pc_hunt_frame_locked or keep_prepared_combat_frame) and pc_prepared_actor_scales.size() > i:
+			hunter.scale = Vector2.ONE * pc_prepared_actor_scales[i]
 		var lunge := 42 if basic_attack else 24
 		var assisting := running and pose == "team" and pose_clock < RULES.POSE_SECONDS and not attack and rules.party_hp[i]>0
 		var attack_direction := base.direction_to(DEER_SLOT)
@@ -5156,12 +5164,12 @@ func update_actors(delta: float) -> void:
 		deer.scale *= HUNT_JUVENILE_BOAR_MODEL_SCALE
 	elif not running and transition_elapsed < 0.0 and not chapter_prep_setup_ok and not _presented_prey_is_boar():
 		deer.scale *= PREP_DEER_MODEL_SCALE
-	if pc_hunt_frame_locked and not chapter_story_preview and pc_prepared_actor_scales.size() > hunters.size():
+	if (pc_hunt_frame_locked or keep_prepared_combat_frame) and not chapter_story_preview and pc_prepared_actor_scales.size() > hunters.size():
 		deer.scale = Vector2.ONE * pc_prepared_actor_scales[hunters.size()]
 	# Sprite vertices only: keep transform, rig sample and physical sweep unchanged.
 	deer.display.offset=ordinary_prey_visual_offset/(deer.scale*deer.display.scale)
 	if deer is NativeBoar:
-		ActorSize.apply(deer, deer.native_species, _resting_battlefield_zoom())
+		ActorSize.apply(deer, deer.native_species, _resting_battlefield_zoom(),float(ActorSize.SQUAD_PREY_IDLE.get(deer.native_species,0.0)) if chapter_story_preview else 0.0)
 	deer.walking = 1.0 if transition_elapsed>=0 and approach>0.0 and approach<1.0 else (movement_beat if running and (charge or basic_recoil>0.0) else 0.0)
 	if deer_close_travel: deer.walking = maxf(deer.walking,.74)
 	deer.heading = battlefield_ground_heading(deer.camera,deer.position.direction_to(hunters[0].position))

@@ -44,5 +44,8 @@ static func apply(actor, id: String, neutral_frame := 1.0, silhouette := 0.0) ->
 		sprite.material = visual
 	var previous: Variant = visual.get_shader_parameter("visual_scale")
 	var base := 1.0 if previous == null else float(previous)
+	# Bone-to-screen projectors also read this uniform directly; an unset
+	# default is returned as null by ShaderMaterial, rather than shader's 1.0.
+	if previous == null: visual.set_shader_parameter("visual_scale",1.0)
 	visual.set_shader_parameter("foot_origin", -sprite.position / sprite.scale)
 	visual.set_shader_parameter("ally_presentation_scale", factor(id, actor.camera, density, REFERENCE_PIXELS_PER_UNIT, silhouette) / base)

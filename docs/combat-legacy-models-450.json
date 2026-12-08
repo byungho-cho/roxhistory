@@ -1,0 +1,60 @@
+{
+  "baseline": "0.442.450",
+  "commit": "23c6ac869750eb446c287114a03a1e33e8e054ce",
+  "assets": [
+    {
+      "id": "han",
+      "path": "res://battlefield_reset/han_motion/Han-Battle-Ultra-Rigged-12k.glb",
+      "sha256": "b90701d6600db3ed41d7edbb76d9507a83b368530095910fe3b4ea4821dd01fc",
+      "bytes": 39415392
+    },
+    {
+      "id": "uram",
+      "path": "res://assets/characters/res050/uram-latest.glb",
+      "sha256": "974b44da1b4e510c81c4cdb2967f875b953aee6696b00e26e0073aacdd1b80e6",
+      "bytes": 2494424
+    },
+    {
+      "id": "saebom",
+      "path": "res://scripts/saebom_approved/sandals.glb",
+      "sha256": "72f2e728f0fea42a6a2f9464b226c46159a49c0fad80965a0834e67ceee2fd83",
+      "bytes": 7508704
+    },
+    {
+      "id": "gahui",
+      "path": "res://gahui_trial/combat_retouch/gahui-combat.glb",
+      "sha256": "b168cd8a9b6ceb6a0a9c409b100351b245e7f98ca50481337e516a2e277b2864",
+      "bytes": 10906832
+    },
+    {
+      "id": "bau",
+      "path": "res://assets/characters/bau-res069/Bau-Step-Brace-Parry.glb",
+      "sha256": "4dd1af76e1131ac377cb9d481bf3ace13ea4b0af5fe8ab538a4b1da6100452cd",
+      "bytes": 13374600
+    },
+    {
+      "id": "forest",
+      "path": "res://assets/animals/res050/forest-deer-latest.glb",
+      "sha256": "40562eaa395d12af9d8eaec3526be129682452cb931a460df7a740255a836ada",
+      "bytes": 7044584
+    },
+    {
+      "id": "stag",
+      "path": "res://assets/animals/res050/mountain-stag-latest.glb",
+      "sha256": "bb6130a3ec6fca0116371f5f43a4e72e133e5b52dcba3186d5c2f03c652cb000",
+      "bytes": 10239344
+    },
+    {
+      "id": "juvenile",
+      "path": "res://assets/animals/res050/juvenile-boar-latest.glb",
+      "sha256": "5f61326166775c6e37effd27449c4c59861fbc8b305b2ebf250c24e834ba90c4",
+      "bytes": 9096156
+    },
+    {
+      "id": "adult",
+      "path": "res://assets/animals/res050/adult-boar-latest.glb",
+      "sha256": "b77c1772a0c0a8d525efb332f304eaa516a96151b82fbdc62052b12f01e5c02f",
+      "bytes": 8387440
+    }
+  ]
+}

@@ -74,6 +74,7 @@ func _ready() -> void:
 	streams["campaign_bom_skill"] = preload("res://scripts/saebom_approved/spin-four.wav")
 	streams["campaign_uram_ground"] = preload("res://assets/audio/uram-2sp-weight/uram-ground-thump.wav")
 	add_child(han_skill_sound);han_skill_sound.configure(HAN_ATTACK_STREAMS["res070_han_skill"],[0.,.86,1.70,1.80,1.90,2.0])
+	for i in range(2,6): han_skill_sound.events[i]=1.70+float(i-2)*.10/.70
 	add_child(bom_skill_sound);bom_skill_sound.configure(streams["campaign_bom_skill"],[0.,7./48.,16./48.,25./48.,34./48.,43./48.,56./48.,58./48.,60./48.,62./48.,64./48.],-9.)
 	for index in 6:
 		var player := AudioStreamPlayer.new()

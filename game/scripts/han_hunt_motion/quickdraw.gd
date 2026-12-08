@@ -28,7 +28,9 @@ const CONTACT := 36
 const SHEET := preload("res://scripts/field_quickdraw/guardian.png")
 const ArmedSpirit := preload("armed_spirit.gd")
 const HipSheath := preload("hip_sheath.gd")
-const CUTS := [51,54,57,60]
+const CUT_RATE := 0.7
+const CUTS := [51.0,51.0+3.0/CUT_RATE,51.0+6.0/CUT_RATE,51.0+9.0/CUT_RATE]
+var cut_frame := 0.0
 var cut_damage := PackedInt32Array()
 var number_origin := Vector2.ZERO
 const NUMBER_SIZES := [22, 27, 32, 42]
@@ -73,6 +75,7 @@ func bend(model, bone:String, axis:Vector3, angle:float):
 
 func sample_pose(age:float,pose_actor:=true):
 	frame=floori(age*30. + .00003)
+	cut_frame=age*30.
 	var m=model
 	# Compress the body's first heavy pass into the spirit's six-frame dash.
 	var wind:=smoothstep(10.,29.,frame)
@@ -166,7 +169,7 @@ func _draw_effects() -> void:
 	var offsets=[Vector2(-3,-7),Vector2(12,3),Vector2(21,-1),Vector2(8,7)]
 	var dirs=[Vector2(.76,-.65),Vector2(.8,.60),Vector2(.48,-.88),Vector2(.97,-.25)]
 	for i in CUTS.size():
-		var age=t-CUTS[i]
+		var age=(cut_frame-CUTS[i])*CUT_RATE
 		if age<0 or age>=14:continue
 		var last_cut := i == CUTS.size() - 1
 		var a=1.-smoothstep(1.2,13.0 if last_cut else 8.5,age)
@@ -213,7 +216,7 @@ func show_cut_damage(index: int, loss: int, anchor: Vector2) -> void:
 func draw_cut_damage() -> void:
 	var font := ThemeDB.fallback_font
 	for i in cut_damage.size():
-		var age: int = frame - CUTS[i]
+		var age: float = cut_frame - CUTS[i]
 		var final_cut := i == CUTS.size() - 1
 		var life := 19 if final_cut else 6
 		if age < 0 or age >= life or cut_damage[i] <= 0: continue

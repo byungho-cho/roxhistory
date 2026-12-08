@@ -255,6 +255,7 @@ func _ready() -> void:
 		prefs_path = "user://tests/preferences.cfg"
 		performance_diagnostics.path = "user://tests/performance-diagnostics.jsonl"
 	settings.load(prefs_path)
+	preload("res://scripts/hunt_model_selection.gd").configure(settings)
 	quest_preview_enabled = bool(settings.get_value("development","quest_hold_preview",test_mode))
 	audio = DemoSoundscape.new()
 	add_child(audio)

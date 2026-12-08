@@ -2,7 +2,7 @@ extends RefCounted
 ## Authored action seconds only. Battle clocks, charge, buffs and idle rests
 ## must stay in game seconds; battle 2X is applied by the owning battle once.
 const RATES := {
-	"hangyeol": {"attack":1.5,"skill":1.3,"chain":1.0},
+	"hangyeol": {"attack":1.2,"skill":1.3,"chain":1.0},
 	"uram": {"attack":1.5,"skill":1.6,"chain":1.3},
 	"saebom": {"attack":1.25,"skill":1.2,"chain":1.5},
 	"gahui": {"attack":1.7,"skill":1.3,"chain":1.5},
