@@ -1,0 +1,62 @@
+[
+  {
+    "file": "game\\assets\\ui\\d0097\\figma-final\\portrait-han.png",
+    "figma_source": "fee83.png",
+    "sha256": "42043ad755269144840a5a19e3aeab54a632eec65cf2d03b274e03fb41de40c0"
+  },
+  {
+    "file": "game\\assets\\ui\\d0097\\figma-final\\portrait-uram.png",
+    "figma_source": "8ad45.png",
+    "sha256": "ab6c5fba42edbdb723be41cd41fe80460eaa3abca801f31ef25335d917f62966"
+  },
+  {
+    "file": "game\\assets\\ui\\d0097\\figma-final\\portrait-saebom.png",
+    "figma_source": "82ef7.png",
+    "sha256": "7276ab068f264fe1e1c85c23cb54ec0a054d5ab44bc9b4306559ee4034c1136d"
+  },
+  {
+    "file": "game\\assets\\ui\\d0097\\figma-final\\han-2sp.png",
+    "figma_source": "cbf30.png",
+    "sha256": "abe4c0aac2578198d3524d36e325c9735e02acbdafc0cf7373410c0740341e27"
+  },
+  {
+    "file": "game\\assets\\ui\\d0097\\figma-final\\han-3sp.png",
+    "figma_source": "a3618.png",
+    "sha256": "6a87b3ef7beb15eddb83f06dfbb476bf53f1b36789e658233be2291194be766b"
+  },
+  {
+    "file": "game\\assets\\ui\\d0097\\figma-final\\uram-2sp.png",
+    "figma_source": "d63c9.png",
+    "sha256": "ab2024d9aebeb30fa07acaee868c5e2162be677f8a4568a9f92d94ed42c12b43"
+  },
+  {
+    "file": "game\\assets\\ui\\d0097\\figma-final\\uram-3sp.png",
+    "figma_source": "6bcf5.png",
+    "sha256": "e9a33c55a01a134f6e39f28498a49858bfec862de03eaf58362b80c3538ed81f"
+  },
+  {
+    "file": "game\\assets\\ui\\d0097\\figma-final\\saebom-2sp.png",
+    "figma_source": "b41ac.png",
+    "sha256": "dc68c65fb0451dc56d4ce541229957cf34e886d4ca4fb00c24879d34aab7c174"
+  },
+  {
+    "file": "game\\assets\\ui\\d0097\\figma-final\\saebom-3sp.png",
+    "figma_source": "3a880.png",
+    "sha256": "661921181b34b8811aad1b77a9c6c611aebf47acf5fbc5a2b24f62c05f7e01ee"
+  },
+  {
+    "file": "game\\assets\\ui\\d0097\\figma-final\\orb-full.png",
+    "figma_source": "5b518.png",
+    "sha256": "2ff092680deff160af0cadb55108ca2b86f21198a092c8101500ff257a5243d7"
+  },
+  {
+    "file": "game\\assets\\ui\\d0097\\figma-final\\orb-empty.svg",
+    "figma_source": "orb-empty.svg",
+    "sha256": "81a95ba28d3c7ebda04a36e3ebef2ee94fde6428e9ab870d566a690d76d39b3e"
+  },
+  {
+    "file": "game\\assets\\ui\\d0097\\figma-final\\ultimate-ready-rim.svg",
+    "figma_source": "706e2.svg",
+    "sha256": "ee6b8dd7d51fc4847c2025cccd45963465025f89eef8989147b4bacf46caf5e4"
+  }
+]

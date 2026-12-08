@@ -5,20 +5,20 @@ const Art=preload("res://scripts/hunt_match_art.gd")
 const ROOT="res://assets/ui/d0071-hud/"
 const FIGMA_FINAL := "res://assets/ui/d0097/figma-final/"
 const PORTRAIT_SIZE:=118.0
-const RIGHT_HUD_SCALE := .5
+const RIGHT_HUD_SCALE := .75 # 1.5 times the previously published panel.
 const RIGHT_BADGE_POSITION := Vector2(52.6, -4.0)
-const RIGHT_ROW_HEIGHT := 144.31 * RIGHT_HUD_SCALE
+const RIGHT_ROW_HEIGHT := 145.8 * RIGHT_HUD_SCALE
 const RIGHT_ROW_PITCH := 160.0 * RIGHT_HUD_SCALE
 const SKILL_BOX_LIGHT_ALPHA:=.50
 const FACTOR:=.66
-const PORTRAITS={"hangyeol":preload("res://assets/ui/d0090/han_portrait.png"),"uram":preload("res://assets/ui/d0090/uram_portrait.png"),"saebom":preload("res://assets/ui/d0090/saebom_portrait.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-portrait-original.png"),"bau":preload("res://assets/ui/hero-level-up/bau-portrait-original.png")}
-const HUNT_HAN_IDLE := preload("res://assets/ui/d0090/han_portrait.png")
+const PORTRAITS={"hangyeol":preload(FIGMA_FINAL+"portrait-han.png"),"uram":preload(FIGMA_FINAL+"portrait-uram.png"),"saebom":preload(FIGMA_FINAL+"portrait-saebom.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-portrait-original.png"),"bau":preload("res://assets/ui/hero-level-up/bau-portrait-original.png")}
+const HUNT_HAN_IDLE := preload(FIGMA_FINAL+"portrait-han.png")
 const HUNT_HAN_HIT := preload("res://assets/ui/hunt-combat-portraits/han-hit.png")
 const HUNT_HAN_DEFEATED := preload("res://assets/ui/hunt-combat-portraits/han-defeated.png")
-const ORDINARY={"hangyeol":preload(ROOT+"han-2sp.png"),"uram":preload(ROOT+"uram-2sp.png"),"saebom":preload(ROOT+"saebom-2sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-2sp.svg"),"bau":preload("res://assets/ui/hero-level-up/bau-preview-2sp.svg")}
-const LINKED={"hangyeol":preload(ROOT+"han-3sp-A.png"),"uram":preload(ROOT+"uram-3sp.png"),"saebom":preload(ROOT+"saebom-3sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-3sp.svg"),"bau":preload("res://assets/ui/hero-level-up/bau-preview-3sp.svg")}
-const ORB_FULL=preload(ROOT+"orb-active.svg")
-const ORB_EMPTY=preload(ROOT+"orb-inactive.svg")
+const ORDINARY={"hangyeol":preload(FIGMA_FINAL+"han-2sp.png"),"uram":preload(FIGMA_FINAL+"uram-2sp.png"),"saebom":preload(FIGMA_FINAL+"saebom-2sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-2sp.svg"),"bau":preload("res://assets/ui/hero-level-up/bau-preview-2sp.svg")}
+const LINKED={"hangyeol":preload(FIGMA_FINAL+"han-3sp.png"),"uram":preload(FIGMA_FINAL+"uram-3sp.png"),"saebom":preload(FIGMA_FINAL+"saebom-3sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-3sp.svg"),"bau":preload("res://assets/ui/hero-level-up/bau-preview-3sp.svg")}
+const ORB_FULL=preload(FIGMA_FINAL+"orb-full.png")
+const ORB_EMPTY=preload(FIGMA_FINAL+"orb-empty.svg")
 var portrait_button:Button
 var chain_button:Button
 var background:Panel
@@ -84,31 +84,31 @@ func _ready()->void:
 	background.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	var mask=_panel(portrait_button,Rect2(4.5,4.5,109,109),Color.WHITE,Color.TRANSPARENT,54.5,0)
 	mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
-	warm_glow=Art.picture(mask,_glow([Color("526874"),Color("334550"),Color("24333c")]),Rect2(0,0,109,109))
+	warm_glow=Art.picture(mask,_glow([Color("526874"),Color("334550"),Color("24333c")],.64),Rect2(-4.5,-4.5,118,118))
 	portrait=Art.picture(mask,PORTRAITS.hangyeol,Rect2(-7.5,11.5,124,104));portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	Art.picture(mask,preload(FIGMA_FINAL+"portrait-inner-rim.svg"),Rect2(-.8,-.8,110.6,110.6)).name="PortraitInnerRim"
 	frame=_panel(portrait_button,Rect2(0,0,118,118),Color.TRANSPARENT,Color("201916"),59,5)
 	frame.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	var portrait_rim:=Control.new();portrait_rim.mouse_filter=MOUSE_FILTER_IGNORE;frame.add_child(portrait_rim)
 	portrait_rim.draw.connect(func():portrait_rim.draw_arc(Vector2(59,59),56.75,0,TAU,128,Color("201916"),4.5,true))
-	name_strip=_panel(self,Rect2(53.6,-10.5,52,21),Color("251b13"),Color("b88f57"),8,1)
+	name_strip=_panel(self,Rect2(53.6,-10.5,52,21),Color("251b13"),Color(184./255.,143./255.,87./255.,.94),8,1)
 	names=_label(name_strip,"한결",Rect2(0,0,52,21),13)
 	badge=_panel(self,Rect2(-29.51,47.88,47,47),Color("0d2a22"),Color("c6a45c"),23.5,2)
 	badge.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-	badge_glow=Art.picture(badge,_glow([Color("32694f"),Color("1d4838"),Color("0d2a22")]),Rect2(0,0,47,47))
+	badge_glow=Art.picture(badge,_glow([Color("32694f"),Color("1d4838"),Color("0d2a22")],.60),Rect2(0,0,47,47))
 	_surface(badge_glow,47.,Color("c6a45c"),2.3)
 	badge_art=Art.picture(badge,ORDINARY.hangyeol,Rect2(4,4,39,39));badge_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_mask_icon(badge_art,20.7)
+	_mask_icon(badge_art,21.2)
 	chain_button=_button(self,Rect2(-43.4,-40.56,91.2,91.2),"chain")
 	(chain_button as SkillInputButton).circle_center=Vector2.ONE*45.6
 	(chain_button as SkillInputButton).circle_radius=45.6
 	chain_frame=_panel(chain_button,Rect2(14.25,14.25,62.7,62.7),Color("122038"),Color("76b4ce"),31.35,2)
 	chain_frame.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-	chain_glow=Art.picture(chain_frame,_glow([Color("285473"),Color("1b394f"),Color("122038")]),Rect2(0,0,62.7,62.7))
+	chain_glow=Art.picture(chain_frame,_glow([Color("285473"),Color("1b394f"),Color("122038")],.59),Rect2(0,0,62.7,62.7))
 	_surface(chain_glow,62.7,Color("76b4ce"),2.3)
 	chain_foreground=Control.new();chain_foreground.mouse_filter=MOUSE_FILTER_IGNORE;chain_foreground.position=Vector2(4,4);chain_frame.add_child(chain_foreground)
 	chain_art=Art.picture(chain_foreground,LINKED.hangyeol,Rect2(0,0,54.7,54.7));chain_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_mask_icon(chain_art,28.55)
+	_mask_icon(chain_art,29.05)
 	for i in 3:
 		var orb=Art.picture(self,ORB_EMPTY,Rect2(11.97,96.49,23,23));orb.visible=i==0;orbs.append(orb)
 	hp=TextureProgressBar.new();hp.hide();add_child(hp);sp_label=Label.new();sp_label.hide();add_child(sp_label)
@@ -151,13 +151,13 @@ func _panel(parent:Node,rect:Rect2,bg:Color,border:Color,radius:float,width:int)
 	var p:=Panel.new();p.position=rect.position;p.size=rect.size;p.mouse_filter=MOUSE_FILTER_IGNORE
 	var style:=StyleBoxFlat.new();style.bg_color=bg;style.border_color=border;style.set_border_width_all(width);style.set_corner_radius_all(roundi(radius));p.add_theme_stylebox_override("panel",style);parent.add_child(p);return p
 func _label(parent:Node,value:String,rect:Rect2,px:int)->Label:
-	var l:=Label.new();l.position=rect.position;l.size=rect.size;l.text=value;l.mouse_filter=MOUSE_FILTER_IGNORE;l.add_theme_font_size_override("font_size",px);l.add_theme_color_override("font_color",Color("fff0ca"));l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;parent.add_child(l);return l
+	var l:=Label.new();l.position=rect.position;l.size=rect.size;l.text=value;l.mouse_filter=MOUSE_FILTER_IGNORE;var font:=FontVariation.new();font.base_font=preload("res://assets/fonts/NotoSansKR.ttf");font.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):700.0};l.add_theme_font_override("font",font);l.add_theme_font_size_override("font_size",px);l.add_theme_color_override("font_color",Color("f7f0d9"));l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;parent.add_child(l);return l
 func _rounded_glow(parent:Node,rect:Rect2,colors:Array,radius:float)->TextureRect:
 	var mask:=_panel(parent,rect,Color.WHITE,Color.TRANSPARENT,radius,0)
 	mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
 	return Art.picture(mask,_glow(colors),Rect2(Vector2.ZERO,rect.size))
-func _glow(colors:Array)->GradientTexture2D:
-	var texture:=GradientTexture2D.new();texture.width=96;texture.height=96;texture.fill=GradientTexture2D.FILL_RADIAL;texture.fill_from=Vector2(.5,.5);texture.fill_to=Vector2(1,.5);texture.gradient=Gradient.new();texture.gradient.offsets=PackedFloat32Array([0,.58,1]);texture.gradient.colors=PackedColorArray(colors);return texture
+func _glow(colors:Array,middle:=.58)->GradientTexture2D:
+	var texture:=GradientTexture2D.new();texture.width=96;texture.height=96;texture.fill=GradientTexture2D.FILL_RADIAL;texture.fill_from=Vector2(.5,.5);texture.fill_to=Vector2(1,.5);texture.gradient=Gradient.new();texture.gradient.offsets=PackedFloat32Array([0,middle,1]);texture.gradient.colors=PackedColorArray(colors);return texture
 var portrait_feedback_enabled:=false
 var hunt_han_portraits := false
 var portrait_feedback_last_hp:=-1
@@ -248,8 +248,8 @@ func reset(id:String)->void:
 	chain_button.accessibility_name=names.text+" 궁극기"
 	portrait.size=Vector2(108,96) if id=="uram" else Vector2(124,104)
 	portrait.position=Vector2(.5,12.5) if id=="uram" else Vector2(-7.5,11.5)
-	chain_glow.texture=_glow([Color("285473"),Color("1b394f"),Color("122038")])
-	badge_glow.texture=_glow([Color("32694f"),Color("1d4838"),Color("0d2a22")])
+	chain_glow.texture=_glow([Color("285473"),Color("1b394f"),Color("122038")],.59)
+	badge_glow.texture=_glow([Color("32694f"),Color("1d4838"),Color("0d2a22")],.60)
 	sync(1,100,100,true,true,0)
 	clear_portrait_damage_feedback()
 var chain_border_speed:=1.0
@@ -258,12 +258,7 @@ var chain_border_age:=0.0
 func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,delta:float,chain_input_available:Variant=null)->void:
 	var ordinary:=living and sp+.000001>=normal_threshold
 	var linked:=chain_allowed and living and sp+.000001>=chain_threshold
-	if ordinary!=normal_ready:
-		badge_glow.texture=_glow([Color("32694f") if ordinary else Color("28563f"),Color("1d4838"),Color("0d2a22")])
-	if linked!=chain_ready:
-		chain_glow.texture=_glow([Color("285473") if linked else Color("234259"),Color("1b394f"),Color("122038")])
-	badge_glow.material.set_shader_parameter("rim_opacity",.93 if ordinary else .58)
-	chain_glow.material.set_shader_parameter("rim_opacity",.93 if linked else .58)
+	# Figma keeps the colored surfaces and rims unchanged; only the artwork dims.
 	if ordinary and not normal_ready:normal_entries+=1
 	if linked and not chain_ready:chain_entries+=1
 	normal_ready=ordinary;chain_ready=linked
@@ -300,7 +295,7 @@ shader_type canvas_item;
 uniform vec4 rim_color : source_color = vec4(.46,.71,.81,1.);
 uniform float diameter = 62.7;
 uniform float rim_width = 2.3;
-uniform float rim_opacity = .58;
+uniform float rim_opacity = .93;
 void fragment(){
  vec2 p=(UV-vec2(.5))*diameter;
  float radius=diameter*.5;
