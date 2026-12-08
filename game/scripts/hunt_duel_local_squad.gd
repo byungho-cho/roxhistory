@@ -3077,7 +3077,7 @@ func _draw_pose(dt:float)->void:
 			for peer in ally_slots:
 				if units[peer].hp > 0: actor.preview.allies.append(units[peer].feet)
 		if i==2:actor.preview.display.visible=u.move!="skill" or ArcReview.present(float(u.age)*ArcReview.ACTION_FPS)
-		if i==2:actor.preview.display.self_modulate=Color(1.,1.,1.,1.-ArcReview.avatar_alpha(float(u.age)*ArcReview.ACTION_FPS) if u.move=="skill" else 1.)
+		if i==2:actor.preview.display.self_modulate=Color(1.,1.,1.,1.-ArcReview.avatar_alpha(float(u.age)*ArcReview.ACTION_FPS) if u.move=="skill" and (campaign_saebom==null or not campaign_saebom.uses_v3()) else 1.)
 		if i==2 and u.move=="skill" and int(u.victim) >= ally_slots:
 			var frame:=float(u.age)*ArcReview.ACTION_FPS
 			actor.preview.position=ArcReview.path(frame,u.feet,units[int(u.victim)].feet)
@@ -3615,7 +3615,7 @@ func _paint_campaign_saebom() -> void:
 			if hybrid_avatar_height<=0.:
 				hybrid_avatar_height=campaign_saebom.point("Head").distance_to(campaign_saebom.point("LeftFoot"))*1.20
 			var silhouette_height:float=hybrid_avatar_height
-			ArcReview.avatar(paint,frame,caster.feet,prey,silhouette_height)
+			if not campaign_saebom.uses_v3():ArcReview.avatar(paint,frame,caster.feet,prey,silhouette_height)
 	for shot in campaign_bolts:
 		var age := _effect_clock() - float(shot.at)
 		SaebomRes073.draw_bolt(paint, shot.beat, age, shot.from, shot.to, neutral_actor_frame)

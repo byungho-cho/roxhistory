@@ -3,6 +3,8 @@ extends RefCounted
 
 const MODEL := preload("res://scripts/saebom_approved/sandals.glb")
 const CLIPS := {"rest":"01_Idle","walk":"Walk","run":"Run","stop":"08_Stop","draw":"09a_DrawFromHip","idle":"09_CombatReady","attack":"10a_RangedBasic","skill":"11a_Ranged2SP","chain":"12_Support3SP","hit":"13_Hit","heavy":"14_HeavyHit","death":"17_Death"}
+var v3_adapter
+var pose_revision:=0
 var rim:=DirectionalLight3D.new()
 var projection:Callable
 var view: HybridCharacter
@@ -43,6 +45,11 @@ func _init(actor: HybridCharacter, multiplier := 1.0) -> void:
 	travel = model.find_child("ReviewTravel",true,false)
 	var scale_factor := _height(view.skeleton,"head","foot.L") / _height(rig,"Head","LeftFoot")
 	mount.scale = Vector3.ONE * scale_factor * multiplier
+	if not preload("res://scripts/hunt_model_selection.gd").legacy:
+		v3_adapter=preload("res://scripts/saebom_v3/adapter.gd").new()
+		v3_adapter.donor=self
+		mount.add_child(v3_adapter)
+		v3_adapter.create()
 	sync("rest",0.0)
 
 func _height(skeleton:Skeleton3D,head:String,foot:String)->float:
@@ -81,13 +88,15 @@ func sync(move:String,age:float)->void:
 		model.position.y-=.026*absorbed
 	var attachment:=grip.get_parent() as BoneAttachment3D
 	if attachment: attachment.on_skeleton_update()
+	pose_revision+=1
+	if v3_adapter!=null:v3_adapter.update_pose()
 	view.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func point(bone:String)->Vector2:
 	return _project(rig.to_global(rig.get_bone_global_pose(rig.find_bone(bone)).origin))
 
 func palm()->Vector2:
-	return _project(grip.global_position)
+	return _project(v3_adapter.blade.global_position if uses_v3() else grip.global_position)
 
 func _project(pos:Vector3)->Vector2:
 	if projection.is_valid():return projection.call(view,pos)
@@ -260,3 +269,10 @@ func open_rally_arms(frame:float)->void:
 		var direction:=old.normalized().slerp(diagonal,.87*weight)
 		var reach_length:=lerpf(old.length(),length*.991,weight*.85)
 		reach(a,b,c,root+direction*reach_length,joint_pos(b)-root)
+
+func uses_v3()->bool:
+	return v3_adapter!=null and is_instance_valid(v3_adapter.model) and v3_adapter.enabled
+
+func dispose()->void:
+	if is_instance_valid(mount):mount.hide();mount.queue_free()
+	if is_instance_valid(rim):rim.queue_free()

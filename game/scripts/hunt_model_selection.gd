@@ -15,7 +15,7 @@ const LEGACY_MODELS := {
  "juvenile":"res://assets/animals/res050/juvenile-boar-latest.glb",
  "adult":"res://assets/animals/res050/adult-boar-latest.glb",
 }
-const NEW_MODELS := {"han":"res://design_han_v3/Han-V3-LOD-10000.glb"}
+const NEW_MODELS := {"han":"res://design_han_v3/Han-V3-LOD-10000.glb","saebom":"res://scripts/saebom_v3/Saebom-V3-Volume-Color-12000.glb"}
 static var legacy := false
 
 static func model_path(id: String) -> String:

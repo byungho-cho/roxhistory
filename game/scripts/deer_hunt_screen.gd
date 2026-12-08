@@ -803,8 +803,7 @@ func _end_prep_equipment() -> void:
 		tank.disable_campaign_right_shield()
 		tank.club.visible = prep_club_visible
 	if prep_saebom_view != null:
-		prep_saebom_view.model.hide()
-		prep_saebom_view.mount.queue_free()
+		prep_saebom_view.dispose()
 		prep_saebom_view = null
 		for mesh: MeshInstance3D in prep_saebom_donor_layers:
 			mesh.layers = int(prep_saebom_donor_layers[mesh])
@@ -2354,6 +2353,8 @@ static func projected_body_height(view: Node2D, rig_override: Skeleton3D = null)
 	var rig := rig_override
 	if view.pivot.has_meta("han_visible_rig"):
 		rig = view.pivot.get_meta("han_visible_rig") as Skeleton3D
+	if view.pivot.has_meta("saebom_visible_rig"):
+		rig = view.pivot.get_meta("saebom_visible_rig") as Skeleton3D
 	if rig == null:
 		var skeletons: Array[Node] = view.pivot.find_children("*","Skeleton3D",true,false)
 		if skeletons.is_empty(): return 0.0
