@@ -76,6 +76,11 @@ func run():
  print('VILLAGE463_GRIP ',v.max_grip_error,' ',v.max_left_grip_error,' modes=',v.mode_errors)
  ck(v.max_grip_error<.005 and v.max_left_grip_error<.005,'both hands remain on approved grip anchors')
  ck(v.donor_meshes.all(func(m):return not m.visible),'donor remains invisible after all transitions')
+ view.on_village_activity_change('','build',0.)
+ view.animate(1./60.,Vector2.ZERO,0.,false,'build',HeroMotion.CONTACT,false)
+ ck(v.mode=='chop' and absf(v.mode_age-.6)<.0001 and view.work_block.visible,'existing construction contact retains held axe and timber')
+ view.on_village_activity_change('build','',5.);view.animate(1./60.,Vector2.ZERO,0.,false,'',0.,false)
+ ck(v.mode=='stow' and v.stow_from_current and not view.work_block.visible,'construction cancel stows axe without changing work rules')
  var references=[weakref(v),weakref(v.model),weakref(v.rig)]
  app.world.feedback.sound_cue.disconnect(cue)
  app.queue_free();app=null;p=null;view=null;v=null

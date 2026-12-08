@@ -271,13 +271,16 @@ func on_village_activity_change(previous: String, next: String, previous_age:flo
 			v3_adapter.draw_origin.basis*=Basis(Vector3.UP,PI)
 		return
 	_donor_activity_change(previous,next,previous_age)
-	if next=="gather":
+	if next=="build":
+		gather_generation+=1;gather_running=false;gather_finished_hold=false
+		_end_gather_display()
+	if next in ["gather","build"]:
 		v3_post_age=INF
-	elif previous in ["gather","gather_prepare"]:
+	elif previous in ["gather","gather_prepare","build"]:
 		v3_post_age=0.0 if previous=="gather" and previous_age>=GATHER_SECONDS-.06 else GATHER_FINISH_HOLD
 		gather_finished_hold=true
 		if v3_adapter!=null:
-			v3_adapter.stow_from_current=previous=="gather_prepare" or previous_age<GATHER_SECONDS-.06
+			v3_adapter.stow_from_current=previous in ["gather_prepare","build"] or previous_age<GATHER_SECONDS-.06
 			v3_adapter.stow_right_weight=v3_adapter.right_grip_weight
 			v3_adapter.stow_left_weight=v3_adapter.left_grip_weight
 			v3_adapter.stow_origin=v3_adapter.tool.global_transform
@@ -297,6 +300,14 @@ func animate(delta: float,movement: Vector2,phase: float,walking: bool,action: S
 		v3_adapter.mode_duration=GATHER_DRAW_SECONDS if action_time<GATHER_DRAW_SECONDS else GATHER_PREPARE_SECONDS-GATHER_DRAW_SECONDS
 	elif action=="gather":
 		v3_adapter.mode="chop";v3_adapter.mode_age=action_time;v3_adapter.mode_duration=GATHER_SECONDS
+	elif action=="build":
+		# Construction already reuses the native gather pose: keep the axe in the hands.
+		# Only the presentation curve is mapped; the existing build cadence stays authoritative.
+		var beat:=fposmod(action_time,HeroMotion.CYCLE)
+		var contact:=float(HeroMotion.CONTACT)
+		v3_adapter.mode="chop"
+		v3_adapter.mode_age=.6*beat/contact if beat<=contact else .6+.4*(beat-contact)/(HeroMotion.CYCLE-contact)
+		v3_adapter.mode_duration=HeroMotion.CYCLE
 	elif v3_post_age<GATHER_FINISH_HOLD+GATHER_STOW_SECONDS:
 		v3_post_age+=maxf(0.0,delta)
 		v3_adapter.mode="recover" if v3_post_age<GATHER_FINISH_HOLD else "stow"
