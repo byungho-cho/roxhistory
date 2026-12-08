@@ -12,6 +12,8 @@ var view := View.new()
 var field := Control.new()
 var audio: Audio
 var production_layout := {}
+var battle_speed := 1.0
+var speed_button: Button
 
 func _ready() -> void:
 	var entry_started := Time.get_ticks_usec()
@@ -22,6 +24,8 @@ func _ready() -> void:
 	view.background.texture = preload("res://assets/ui/hunting-formation/clearing-meadow-wide.png")
 	var restart := view._art_button(view._canvas,"RestartParryLab","다시 시작",View.BACK,Vector2(190,56),22,View.WHITE,restart_battle)
 	restart.position = Vector2(1170,30)
+	speed_button=view._art_button(view._canvas,"ParryLabSpeed","1X",View.BACK,Vector2(100,56),22,View.WHITE,_toggle_speed)
+	speed_button.position=Vector2(1040,30)
 	production_layout = _capture_production_layout()
 	var layout_done := Time.get_ticks_usec()
 	restart_battle()
@@ -73,7 +77,15 @@ func _process(delta: float) -> void:
 	var active := is_instance_valid(app) and bool(app.application_active)
 	audio.update(active and bool(app.settings.get_value("app","sound",true)),false)
 	if not active: return
-	if not battle.ended: battle.tick(delta,false)
+	battle.hud_charge_rate=battle_speed*Engine.time_scale
+	if not battle.ended: battle.tick(delta*battle_speed,false)
+
+func _toggle_speed()->void:
+	battle_speed=2.0 if battle_speed==1.0 else 1.0
+	speed_button.text="2X" if battle_speed==2.0 else "1X"
+	if is_instance_valid(battle):
+		battle.hud_charge_rate=battle_speed*Engine.time_scale
+		battle._sync_skill_huds(0.)
 
 func _capture_production_layout() -> Dictionary:
 	if not OS.has_feature("windows"):
