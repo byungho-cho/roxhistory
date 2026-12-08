@@ -56,4 +56,3 @@ func _draw_arc_streak(layer:Control, box:Rect2, radius:float, perimeter:float, h
 	layer.draw_line(previous,fork,Color(tint,.72),2.4,true)
 	layer.draw_circle(previous,3.2,Color(tint,.28),true,-1,true)
 	layer.draw_circle(previous,1.55,tip,true,-1,true)
-
