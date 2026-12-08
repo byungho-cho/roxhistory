@@ -495,7 +495,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		hud.position=Vector2(359+88*i,437);hud_parent.add_child(hud)
 		hud.enable_duel_ready_feedback();hud.reset(HEROES[i])
 		if i == 1 and _story_uram_tank():
-			hud.badge_art.texture = CAMPAIGN_URAM_TAUNT
+			hud.badge_art.texture = HUD.ORDINARY.uram
 			hud.portrait_button.accessibility_name = "2SP 도발 · 20초"
 		if local_melee_polish:
 			hud.enable_portrait_damage_feedback()
@@ -3242,7 +3242,6 @@ func _draw_pose(dt:float)->void:
 			huds[i].sync(u.sp, u.hp, u.max_hp, u.hp > 0, _free_to_cast(i) and skill_allowed, dt, _free_to_cast(i) and chain_allowed)
 			if not skill_allowed:
 				huds[i].badge.hide()
-				huds[i].warm_glow.hide()
 	if is_instance_valid(uram_ground_layer):
 		uram_ground_layer.self_modulate=ambient
 		uram_ground_layer.queue_redraw()
