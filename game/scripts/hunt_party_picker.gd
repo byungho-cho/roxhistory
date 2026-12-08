@@ -27,6 +27,15 @@ const LOCKED_HEADS := [
 	preload(ART + "12_roster_gahui_locked.png"),
 	preload(ART + "13_roster_bau_locked.png"),
 ]
+# Latest face-centered PNGs are scoped to roster rows; footer/other HUD art is unchanged.
+const ROSTER_FACES := [
+	preload("res://assets/ui/hunt-roster-00110/han_roster.png"),
+	preload("res://assets/ui/hunt-roster-00110/uram_roster.png"),
+	preload("res://assets/ui/hunt-roster-00110/saebom_roster.png"),
+	preload("res://assets/ui/hunt-roster-00110/gahui_roster.png"),
+	preload("res://assets/ui/hunt-roster-00110/bau_roster.png"),
+]
+const ROSTER_FACE_BOUNDS := Rect2(54,3,68,68)
 const CHECK := preload(ART + "retouch_check.svg")
 const UNCHECK := preload(ART + "retouch_unchecked.svg")
 const RECRUIT := preload(ART + "retouch_recruit.svg")
@@ -284,7 +293,7 @@ func build_roster() -> void:
 		header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var gray := ShaderMaterial.new()
 	gray.shader = Shader.new()
-	gray.shader.code = "shader_type canvas_item; void fragment(){ COLOR.rgb = vec3(dot(COLOR.rgb, vec3(.299,.587,.114))); }"
+	gray.shader.code = "shader_type canvas_item; uniform bool desaturate = false; uniform float alpha_floor = 0.0; void fragment(){ if(desaturate){ COLOR.rgb = vec3(dot(COLOR.rgb, vec3(.299,.587,.114))); } COLOR.a = clamp((COLOR.a-alpha_floor)/(1.0-alpha_floor),0.0,1.0); }"
 	for index in LABELS.size():
 		var id := str(LABELS[index][1])
 		var display_name := str(LABELS[index][0])
@@ -292,10 +301,17 @@ func build_roster() -> void:
 		var row := button(roster_layer, "HuntPartyRow_" + id, display_name + " 미리보기", Rect2(913,209+80*index,473,73), preview_roster_row.bind(index))
 		var chosen := picture(row, preload(ART + "18_roster_selected_row_bg.png"), Rect2(0,0,473,72))
 		label(row, "%02d" % (index+1), Rect2(14,23,38,28), 14, GOLD if is_owned else MOSS)
-		var bounds := Rect2(63.16,3,49.68,68) if id == "gahui" else Rect2(54,3,68,68)
-		var face := picture(row, faces[index], bounds)
+		var face := picture(row, ROSTER_FACES[index], ROSTER_FACE_BOUNDS)
+		face.name = "HuntPartyRosterPortrait_" + id
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		# Han's approved PNG retains ~6% alpha on its outer background.
+		# Remove that faint rectangle at display time, preserving original asset bytes.
+		if id == HAN or not is_owned:
+			var material := gray.duplicate() as ShaderMaterial
+			material.set_shader_parameter("alpha_floor", .10 if id == HAN else 0.0)
+			material.set_shader_parameter("desaturate", not is_owned)
+			face.material = material
 		if not is_owned:
-			face.material = gray
 			face.modulate.a = .79
 		var role_texture: Texture2D = preload(ART + "08_role_melee.png") if id == HAN else ROLE_ART.role_texture(LABELS[index][3])
 		picture(row, role_texture, Rect2(139,24,25,25))
