@@ -284,6 +284,50 @@
         "enabled": false
       },
       "source": "D20261202-0076-392"
+    },
+    {
+      "id": "sfx.uram.parry_lab.contact.v001",
+      "title": "우람 성공 패링 접촉 챙",
+      "status": "implemented",
+      "path": "game/assets/audio/uram-parry-lab/v1/Uram-Parry-Contact-Chang-v1.wav",
+      "version": 1,
+      "decision_date": "2026-12-08",
+      "format": "WAV PCM16",
+      "sample_rate_hz": 48000,
+      "channels": 1,
+      "frames": 12960,
+      "duration_seconds": 0.27,
+      "bytes": 25964,
+      "sha256": "f60ee74f32b9592b3ab8a9d325a80921840a5a5d0fdf9f4e4129e36c86e2fead",
+      "runtime_integration": "game/assets/audio/uram-parry-lab/v1/Uram-Parry-Contact-Chang-v1.wav",
+      "gain_db": -6,
+      "scope": "1-5 laboratory successful parry only; ordinary ultimate and production unchanged",
+      "provenance": {
+        "source": "E:/shared-handoff/design/00108-202612082009-우람_패링_성공연출/02_적용원본/audio/Uram-Parry-Contact-Chang-v1.wav",
+        "method": "User-provided approved handoff; exact byte copy, no synthesis or gain baked in"
+      }
+    },
+    {
+      "id": "sfx.uram.parry_lab.counter.v001",
+      "title": "우람 성공 패링 주황 반격",
+      "status": "implemented",
+      "path": "game/assets/audio/uram-parry-lab/v1/Uram-Parry-Orange-Counter-v1.wav",
+      "version": 1,
+      "decision_date": "2026-12-08",
+      "format": "WAV PCM16",
+      "sample_rate_hz": 48000,
+      "channels": 1,
+      "frames": 20640,
+      "duration_seconds": 0.43,
+      "bytes": 41324,
+      "sha256": "693c59dfc091de72f855932d9b6461d7bd2f30293604587bc96b406ef748bda6",
+      "runtime_integration": "game/assets/audio/uram-parry-lab/v1/Uram-Parry-Orange-Counter-v1.wav",
+      "gain_db": -6,
+      "scope": "1-5 laboratory successful parry only; ordinary ultimate and production unchanged",
+      "provenance": {
+        "source": "E:/shared-handoff/design/00108-202612082009-우람_패링_성공연출/02_적용원본/audio/Uram-Parry-Orange-Counter-v1.wav",
+        "method": "User-provided approved handoff; exact byte copy, no synthesis or gain baked in"
+      }
     }
   ],
   "integration_plan": {

@@ -21,6 +21,7 @@ const PARRY_SHOVE := 0.3
 var basic := {}
 var taunt := {}
 var parry := {}
+var lab_contact_counter_v1 := false # Opt-in only from the 1-5 laboratory.
 var slam:Dictionary={}
 var slam_pressure:ColorRect
 var parry_hint:Dictionary={}
@@ -129,6 +130,9 @@ func draw(canvas: CanvasItem, now: float, shield: Vector2, waist: Vector2, foot:
 	if parry.is_empty() or not parry.has("hit_at"):return
 	var phase:=now-float(parry.hit_at)
 	if phase<0. or phase>1.63:return
+	if lab_contact_counter_v1:
+		_draw_lab_parry_success(canvas,foot,phase)
+		return
 	var visual_scale:float=parry_hint.get("scale",parry.scale)
 	var facing:float=parry.sign_x
 	_draw_frame(canvas,Art.PARRY_GLINT_TEXTURES,Art.PARRY_GLINT_FRAMES,_frame(phase),parry.contact_point,visual_scale*1.65,facing)
@@ -410,3 +414,36 @@ func _draw_review_slam(canvas:CanvasItem,now:float,foot:Vector2)->void:
 	var origin:Vector2=slam.get("wave_origin",slam.origin)
 	slam_pressure.position=origin-Vector2(1600,950)
 	(slam_pressure.material as ShaderMaterial).set_shader_parameter("age",phase)
+
+func _draw_lab_parry_success(canvas:CanvasItem,foot:Vector2,phase:float)->void:
+	var visual_scale:float=parry_hint.get("scale",parry.scale)
+	var facing:float=parry.sign_x
+	# Contact is one short silver beat; pressure remains on the native +0.30s beat.
+	if phase < .16:
+		var contact_alpha:=1.-smoothstep(.07,.16,phase)
+		canvas.draw_set_transform(parry.contact_point,0.,Vector2(facing,1.))
+		var r:=visual_scale*(7.+17.*clampf(phase/.12,0.,1.))
+		for ray in 6:
+			var angle:=TAU*ray/6.+.23
+			var direction:=Vector2.from_angle(angle)
+			canvas.draw_line(direction*r*.25,direction*r,Color(.72,.88,1.,contact_alpha*.85),2.2*visual_scale,true)
+		canvas.draw_line(Vector2(-r*.72,0),Vector2(r*.72,0),Color(1.,1.,.92,contact_alpha),3.*visual_scale,true)
+		canvas.draw_circle(Vector2.ZERO,3.2*visual_scale,Color(1.,1.,1.,contact_alpha))
+		canvas.draw_set_transform(Vector2.ZERO)
+	# Jin-gak holds during the metal contact, then releases with the counter.
+	var release:=maxf(0.,phase-PARRY_SHOVE)
+	var spirit_age:=1.72+.10*clampf(phase/PARRY_SHOVE,0.,1.)
+	if phase>=PARRY_SHOVE:spirit_age=lerpf(1.82,2.10,smoothstep(0.,.12,release))+.32*maxf(0.,release-.12)
+	if phase>=1.:spirit_age=lerpf(2.40,2.98,clampf((phase-1.)/.60,0.,1.))
+	var gain:=lerpf(.38,1.,smoothstep(0.,.08,release))
+	_draw_braced_jingak(canvas,spirit_age,foot,visual_scale,facing,gain)
+	flare.visible=phase>=PARRY_SHOVE and phase<1.30
+	flare.modulate=Color(1.,1.,1.,.55)
+	flare.position=foot-Vector2(220,270)*visual_scale*1.35
+	flare.scale=Vector2.ONE*visual_scale*1.35
+	(flare.material as ShaderMaterial).set_shader_parameter("age",1.98+.88*release)
+	if phase>=PARRY_SHOVE:
+		pressure.visible=true
+		pressure.position=foot-Vector2(1200,700)
+		(pressure.material as ShaderMaterial).set_shader_parameter("age",phase-PARRY_SHOVE)
+

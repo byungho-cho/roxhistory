@@ -13,6 +13,8 @@ const LAB_KNOCKDOWN_SECONDS := 1.0
 var input_records: Array[Dictionary] = []
 
 func install_lab_rules() -> void:
+	if uram_res072!=null:uram_res072.lab_contact_counter_v1=true
+	if is_instance_valid(uram_combat_effects):uram_combat_effects.lab_suppress_guard_ground_sound=true
 	for unit in units:
 		unit.max_hp = int(unit.max_hp)*10
 		unit.hp = unit.max_hp

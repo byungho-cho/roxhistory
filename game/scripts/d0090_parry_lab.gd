@@ -4,7 +4,7 @@ const Battle := preload("res://scripts/d0090_parry_battle.gd")
 const Catalog := preload("res://scripts/hunt_chapter_one_catalog.gd")
 const Growth := preload("res://scripts/hero_growth.gd")
 const View := preload("res://scripts/parry_test_view.gd")
-const Audio := preload("res://scripts/hunt_audio.gd")
+const Audio := preload("res://scripts/d0108_parry_lab_audio.gd")
 const PreyArt := preload("res://scripts/hunt_production_prey_effects.gd")
 var app: Node
 var battle: Battle
@@ -36,6 +36,7 @@ func stop_preview_audio() -> void:
 	audio.update(false,false)
 	for player in audio.pool: player.stop()
 	audio.han_attack.stop()
+	audio.stop_lab_sounds()
 
 func restart_battle() -> void:
 	stop_preview_audio()
