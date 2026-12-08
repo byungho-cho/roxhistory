@@ -83,7 +83,6 @@ func _draw(front:bool) -> void:
 
 func _clear_pose() -> void:
  if is_instance_valid(rig):rig.clear_support_pose()
- else:art.restore_sling()
 
 func _redraw() -> void:
  if is_instance_valid(back_layer):back_layer.queue_redraw()

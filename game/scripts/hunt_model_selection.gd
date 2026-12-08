@@ -1,12 +1,12 @@
 extends RefCounted
 ## A local presentation preference, independent of recruitment/progression.
 const SECTION := "development"
-const KEY := "legacy_combat_models"
+const KEY := "legacy_approved_models_452"
 # Preserve these existing assets; later retouches are added as new overrides,
 # never written over the legacy resources.
 const LEGACY_MODELS := {
  "han":"res://battlefield_reset/han_motion/Han-Battle-Ultra-Rigged-12k.glb",
- "uram":"res://assets/characters/res050/uram-latest.glb",
+ "uram":"res://scripts/uram_fist_assets/uram-guard-closed.glb",
  "saebom":"res://scripts/saebom_approved/sandals.glb",
  "gahui":"res://gahui_trial/combat_retouch/gahui-combat.glb",
  "bau":"res://assets/characters/bau-res069/Bau-Step-Brace-Parry.glb",

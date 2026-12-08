@@ -1,7 +1,7 @@
 extends RefCounted
 ## Presentation only. Caller owns actor positions, timing, collision and damage.
-const MODEL_HAN := "res://assets/characters/res050/hangyeol-latest.glb"
-const MODEL_URAM := "res://assets/characters/res050/uram-latest.glb"
+const MODEL_HAN := "res://combat_drivers/han-motion.scn"
+const MODEL_URAM := "res://combat_drivers/uram-motion.scn"
 
 static func create(hero_key:String)->HybridCharacter:
  match hero_key:

@@ -1,13 +1,6 @@
 extends Node
 
 const ViewportLayout = preload("res://scripts/runtime_viewport_layout.gd")
-const MOTION_LABS := {
-	"hangyeol": "res://scripts/campaign_motion_lab.gd",
-	"saebom": "res://scripts/campaign_motion_lab.gd",
-	"gahui": "res://gahui_trial/combat_retouch/combat_lab.gd",
-	"uram": "res://scripts/campaign_motion_lab.gd",
-	"bau": "res://scripts/bau_motion_lab.gd",
-}
 
 var model: GameState
 var world: DemoWorld
@@ -61,9 +54,9 @@ const HUNT_PREP_MODELS := [
 	"res://battlefield_reset/han_motion/Han-Battle-Ultra-Rigged-12k.glb",
 	"res://battlefield_reset/han_motion/han-action-library.res",
 	"res://battlefield_reset/han_motion/han-approved-stoneblade.glb",
-	"res://assets/characters/res050/hangyeol-latest.glb",
-	"res://assets/characters/res050/uram-latest.glb",
-	"res://assets/characters/res050/saebom-latest.glb",
+	"res://combat_drivers/han-motion.scn",
+	"res://combat_drivers/uram-motion.scn",
+	"res://combat_drivers/saebom-motion.scn",
 ]
 const HUNT_PREP_WAIT_SECONDS := 10.0
 var hunt_preloader := HUNT_PRELOADER.new()
@@ -2364,41 +2357,9 @@ func show_development_settings()->void:
 	DevelopmentSettings.open(self)
 	enable_settings_backdrop()
 
-func start_motion_lab() -> void:
+func start_parry_lab() -> void:
 	if can_open_lab():
-		motion_lab_character = "hangyeol"
-		begin_lab(_make_motion_lab(motion_lab_character))
-
-func select_motion_lab(character: String) -> void:
-	if not is_instance_valid(parry_lab) or character == motion_lab_character or not MOTION_LABS.has(character):
-		return
-	var lab: Control = _make_motion_lab(character)
-	var previous := parry_lab
-	if previous.has_method("stop_preview_audio"): previous.stop_preview_audio()
-	previous.hide()
-	previous.process_mode = Node.PROCESS_MODE_DISABLED
-	previous.queue_free()
-	motion_lab_character = character
-	mount_motion_lab(lab)
-
-
-func _make_motion_lab(character: String) -> Control:
-	var lab: Control = load(MOTION_LABS[character]).new()
-	if character in ["hangyeol", "uram", "saebom"]:
-		lab.hero = character
-	else:
-		lab.one_on_one = true
-	return lab
-
-func open_parry_lab() -> void:
-	if not is_instance_valid(parry_lab): return
-	var previous := parry_lab
-	if previous.has_method("stop_preview_audio"): previous.stop_preview_audio()
-	previous.hide()
-	previous.process_mode = Node.PROCESS_MODE_DISABLED
-	previous.queue_free()
-	motion_lab_character = "d0090-parry"
-	mount_motion_lab(load("res://scripts/d0090_parry_lab.gd").new())
+		begin_lab(load("res://scripts/d0090_parry_lab.gd").new())
 
 func can_open_lab() -> bool:
 	return screen == "play" and not modal and application_active
@@ -2440,8 +2401,8 @@ func exit_parry_lab() -> void:
 	if is_instance_valid(world): world.player.presentation_paused = not application_active
 
 func add_parry_lab_entry(at: Vector2) -> void:
-	var lab := button(stage, "", start_motion_lab, false, "", "")
-	lab.name = "MotionLabEntry"
+	var lab := button(stage, "", start_parry_lab, false, "", "")
+	lab.name = "ParryLabEntry"
 	lab.set_meta("semantic_text", "실험실")
 	picture(lab, preload("res://assets/ui/d0031/lab-flask.png"), Rect2(8, 8, 32, 32))
 	lab.custom_minimum_size = Vector2.ZERO

@@ -3,13 +3,10 @@ extends Node2D
 signal skill_started(hero: String, move: String, cost: int)
 var auto_skills := false
 
+const MotionTiming := preload("res://scripts/motion_timing.gd")
 const Tempo := preload("res://scripts/combat_action_tempo.gd")
 const SkillCharge := preload("res://scripts/hunt_skill_charge.gd")
 
-const BasicRope := preload("res://scripts/saebom_rope_sling_basic_presentation.gd")
-var basic_rope_glow:=BasicRope.make_glow()
-var basic_rope_hit:=Vector2.INF
-var basic_rope_hit_at:=-INF
 
 signal parry_spotlight_started
 signal uram_ordinary_impact
@@ -180,7 +177,7 @@ const HERO_SLOTS := [0,5,3,1,2]
 const DEER_SLOTS := [4,2,3]
 const MAX_HP := 100
 const STEP := 1.0/120.0
-const SaebomMelee=preload("res://scripts/duel_shared_world.gd")
+const SaebomMelee=preload("res://scripts/combat_sources/pose_helpers.gd")
 const Knife=preload("res://scripts/duel_saebom_stone_knife.gd")
 var knife_events:Array[Dictionary]=[]
 const HAN_DRILL_3SP_DAMAGE := 38
@@ -307,7 +304,6 @@ var combo_opener:=-1
 var squad_stuns:Dictionary={}
 
 var aim:=Presenter.new()
-var spear_forward_bias:Dictionary={}
 var launch_dust_draw:Callable
 var launch_dust_layer:Node2D
 var launch_dust_events:Array[Dictionary]=[]
@@ -487,7 +483,6 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			u.pearl_fx = pearl
 		units.append(u)
 		_play(u,"idle")
-	_calibrate_han()
 	if not story_encounter.is_empty():
 		for i in range(ally_slots + story_enemy_placement.size(), units.size()):
 			var unit := units[i]
@@ -655,7 +650,7 @@ func _sample_saebom_mode(u:Dictionary,target:int)->void:
 	_remember_saebom_proximity(u,target)
 	if not bool(u.get("saebom_melee_pending",false)) or float(u.get("saebom_switch_hit_until",-INF))>elapsed or u.move not in ["idle","walk","run"]:return
 	for stone in missiles:
-		if int(stone.from)==2:return # A released sling shot may outlast its caster pose.
+		if int(stone.from)==2:return # A released projectile may outlast its caster pose.
 	for j in range(ally_slots,units.size()):
 		var foe:=units[j]
 		if foe.hp>0 and foe.victim==2 and foe.move in ["attack","skill"] and foe.contact>=0.:return
@@ -1171,9 +1166,6 @@ func _begin(i:int,key:String,target:int)->void:
 				story_contact_audio.emit("campaign_bom_skill",2)
 			elif key=="chain" and not bool(u.get("story_arrival_rally",false)):
 				story_contact_audio.emit("campaign_bom_chain",3)
-	if i==2:
-		u.basic_rope_windup=key=="attack" and not bool(u.get("bom_shove",false))
-		if key in ["skill","chain"]:u.basic_rope_empty=false
 	u.next = elapsed + (dur if i == 0 and key == "attack" and story_han_view != null else FrontlineActions.recurring_attack_period(dur))
 	if key=="attack" and (i==2 or (i==ally_slots and story_encounter.get("party",[])==["saebom"] and units.size()==4)):u.next=elapsed+float(u.actor.duration)+(.40 if i==2 else .44)
 	if i==1 and key=="attack" and uram_res072!=null: u.next=elapsed+float(u.actor.duration)+.40
@@ -2288,23 +2280,14 @@ func _resolve(i:int)->void:
 	if i==2 and not (u.move=="attack" and bool(u.get("bom_shove",false))):
 		if start.distance_to(finish) > _saebom_ranged_gap() + (149.0 - 124.0):_miss(i,j,"projectile");return
 		var campaign_throw := campaign_saebom != null
-		var basic_rope:bool=u.move=="attack" and not campaign_throw
-		var paired_presentation:=saebom_distance_drill=="far" or basic_rope or campaign_throw
-		if paired_presentation:_pose_ranged_release(u)
-		var jewel:=_sling_stone(u)
-		if basic_rope:
-			u.basic_rope_empty=true
-			var view:HybridCharacter=u.actor.preview
-			var center:=BasicRope.stone_world(view)
-			if center.is_finite():jewel=view.position+(view.display.position+view.camera.unproject_position(center)*view.display.scale)*view.scale
-			BasicRope.set_loaded(view,false)
-		var release:=jewel if paired_presentation or (bom_trail_draw.is_valid() and jewel.distance_to(start)<65.0) else start
+		var paired_presentation:=campaign_throw
+		var release:Vector2=start
 		if campaign_throw:
 			var release_time := SaebomRes073.RELEASE if u.move == "skill" else 13.0 / 30.0
 			campaign_saebom.sync(u.move, release_time - 1.0 / 30.0)
 			release = campaign_saebom.palm()
 		# Original simulation uses start/destination; only the visible launch point changes.
-		missiles.append({"from":i,"target":j,"point":start,"destination":finish,"damage":damage,"kind":u.move,"trace":PackedVector2Array([release]),"origin":start,"paired_presentation":paired_presentation,"release":release,"rendered":release,"basic_rope":basic_rope,"launched_at":elapsed,"tempo":_action_rate(u),"campaign_throw":campaign_throw})
+		missiles.append({"from":i,"target":j,"point":start,"destination":finish,"damage":damage,"kind":u.move,"trace":PackedVector2Array([release]),"origin":start,"paired_presentation":paired_presentation,"release":release,"rendered":release,"launched_at":elapsed,"tempo":_action_rate(u),"campaign_throw":campaign_throw})
 		if campaign_throw and u.move == "skill":
 			var hip := campaign_saebom.point("Hips")
 			missiles.back().spirit_palm = SaebomRes073.palm(hip, SaebomRes073.RELEASE_FRAME, neutral_actor_frame, _campaign_saebom_facing(u))
@@ -2666,7 +2649,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		var ground:Vector2=target.feet
 		heavy_events.append({"at":elapsed,"point":impact_point,"ground":ground,"forward":from.direction_to(ground)})
 	elif key!="han_chain_splash" and not (i==2 and (key=="saebom_melee_2sp_4" or (key=="attack" and _uses_close_basic_pose(units[i],j)))):
-		glints.append({"at":elapsed,"point":impact_point,"tint":Color("ffc971") if i < ally_slots else Color("f0ffe8"),"rope":i==2 and key=="attack" and stone_impact.is_finite()})
+		glints.append({"at":elapsed,"point":impact_point,"tint":Color("ffc971") if i < ally_slots else Color("f0ffe8"),"saebom_projectile":i==2 and key=="attack" and stone_impact.is_finite()})
 	if target.hp<=0:
 		target.erase("han_boss_knockdown")
 		_play(target,"death")
@@ -2732,8 +2715,6 @@ func _update_projectiles(dt:float)->void:
 		var landed:bool=u.hp>0 and m.destination.distance_to(u.feet-Vector2(0,25))<=19.0
 		if landed:
 			_damage(m.from,m.target,m.damage,m.kind,drawn if render_projected else Vector2.INF)
-			if bool(m.get("basic_rope",false)):
-				basic_rope_hit=drawn;basic_rope_hit_at=elapsed
 			if paired and ranged_alignment_contact.is_valid():ranged_alignment_contact.call(String(u.id))
 		else:_miss(m.from,m.target,m.kind)
 		if m.get("campaign_throw", false):
@@ -2749,23 +2730,6 @@ func _ground_heading(cam:Camera3D,d:Vector2)->float:
 	if absf(det)<.0001:return atan2(d.x,d.y)
 	var world:=Vector2(d.cross(z),x.cross(d))/det
 	return atan2(world.x,world.y)
-
-func _calibrate_han()->void:
-	var actor=units[0].actor
-	aim.cache_spear(actor)
-	aim.grounded_spear=true
-	var p:Node3D=actor.preview.pivot
-	p.rotation.y=0
-	for key in ["attack","skill","chain"]:
-		actor.play(key);actor.sample(actor.duration*.51,false)
-		var sk:=aim.spear_skeleton
-		var hand_pose:=sk.get_bone_global_pose(aim.hand)
-		var tip:=sk.to_global(hand_pose*aim.tip_in_hand)
-		var hand_pt:=sk.to_global(hand_pose.origin)
-		var direction:=tip-hand_pt
-		if Vector2(direction.x,direction.z).length_squared()>.01:
-			spear_forward_bias[key]=atan2(direction.x,direction.z)
-	_play(units[0],"idle")
 
 const ApprovedDeerPose := preload("res://scripts/hunt_deer_approved_pose.gd")
 
@@ -3138,7 +3102,7 @@ func _draw_pose(dt:float)->void:
 			elif j>=0:
 				var d:Vector2=units[j].feet-u.feet
 				var heading:=_ground_heading(actor.preview.camera,d)
-				var facing:=heading-float(spear_forward_bias.get(u.move,0.0)) if i==0 else heading
+				var facing:=heading
 				if i >= ally_slots and j == 1 and story_join_slot == 1 and story_uram_opening_targets.has(i):
 					actor.preview.pivot.rotation.y = facing
 				elif i >= ally_slots and j == 1 and float(u.get("uram_taunted_until", 0.0)) > elapsed:
@@ -3147,7 +3111,7 @@ func _draw_pose(dt:float)->void:
 					# Keep team-forward while the target is already in front, and progressively aim outside the cone.
 					var team_heading:=float(u.team_heading)
 					var angle:=absf(angle_difference(team_heading,heading))
-					var bias:=float(spear_forward_bias.get(u.move,0.0)) if i==0 else 0.0
+					var bias:=0.0
 					var turn_weight:=smoothstep(deg_to_rad(37.),deg_to_rad(52.),angle)
 					facing=lerp_angle(team_heading,heading,turn_weight)-bias
 					actor.preview.pivot.rotation.y=rotate_toward(actor.preview.pivot.rotation.y,facing,TAU*maxf(0.,dt))
@@ -3233,7 +3197,7 @@ func _draw_pose(dt:float)->void:
 				Knife.blade(actor.preview,Vector2.ZERO,0.,0.)
 			elif actor.preview.has_meta("saebom_melee_blade"):actor.preview.remove_meta("saebom_melee_blade")
 		if i==2 and campaign_saebom==null and bom_pose.is_valid():bom_pose.call(actor,float(u.age) if u.move=="chain" and u.hp>0 else -1.0)
-		if i==0:aim.anchor_spear_root(actor)
+		if i==0:aim.anchor_root(actor)
 		if not story_encounter.is_empty() and u.hp>0:
 			var view: HybridCharacter = actor.preview
 			u.ring.position = view.position
@@ -3266,7 +3230,6 @@ func _draw_pose(dt:float)->void:
 			u.pearl_fx.modulate.a = 0.0 if hide_effects else 1.0
 		actor.death_effect.modulate.a = 0.0 if hide_effects else 1.0
 
-	_sync_ranged_held_stone(units[2])
 	for i in huds.size():
 		var u:=units[i]
 		huds[i].chain_border_speed=URAM_BORDER_RATE if i==1 and local_melee_polish and not input_paused and not ended and _squad_guard_candidate(URAM_BORDER_LEAD)>=0 else 1.0
@@ -3391,7 +3354,7 @@ func _paint()->void:
 		return
 	if not story_encounter.is_empty():
 		for hit in glints:
-			if hit.get("rope",false):continue # The existing rope-impact chips own this hit.
+			if hit.get("saebom_projectile",false):continue # Approved projectile owns its contact flash.
 			var age := _effect_clock()-float(hit.at)
 			if hit.get("lab_deer_basic",false):
 				cast_notice_style.draw_lab_deer_basic(paint,hit.point,age)
@@ -3403,7 +3366,7 @@ func _paint()->void:
 	if story_han_weapon_draw.is_valid() and not units.is_empty() and units[0].hp>0:
 		var han:=units[0]
 		var charge:=clampf(float(han.age)/float(han.contact),0.0,1.0) if han.move=="skill" and han.contact>0.0 else -1.0
-		var tip := aim.spear_point(han.actor)
+		var tip := aim.bone_point(han.actor,"hand.R")
 		var hand := aim.bone_point(han.actor,"hand.R")
 		if story_han_view != null and story_han_view.duel_model.visible:
 			var view: HybridCharacter = han.actor.preview
@@ -3434,7 +3397,6 @@ func _paint()->void:
 		elif not bool(fan.get("combined", false)):UramCounterWave.draw_fan(paint,fan.from,fan.ground,fan.axis,fan.reach,(_effect_clock()-float(fan.at))/float(fan.span),true,false)
 	if not uram_wave_pop.is_empty():
 		UramCounterWave.draw_pop(paint,uram_wave_pop.point,_effect_clock()-float(uram_wave_pop.at))
-	BasicRope.draw_impact(paint,basic_rope_glow,basic_rope_hit,_effect_clock()-basic_rope_hit_at)
 	if campaign_saebom==null:RallyCloud.draw(paint,bom_cloud_origin,_effect_clock()-bom_cloud_at)
 	var bom_active:=false
 	for m in (missiles if victory_age < 0.0 else []):
@@ -3449,10 +3411,6 @@ func _paint()->void:
 				var finish: Vector2 = m.get("visual_end", m.destination)
 				gold_shots.flight(paint,m.release,finish,float(m.get("visual_progress",0.)),false)
 			continue
-		if bool(m.get("basic_rope",false)):
-			bom_active=true
-			BasicRope.draw_stone(paint,basic_rope_glow,drawn,_effect_clock()-float(m.launched_at),true)
-			continue
 		if weapon_draw.is_valid() and m.from==2:
 			bom_active=true
 			if bom_trail_draw.is_valid() and m.kind=="skill":
@@ -3462,16 +3420,6 @@ func _paint()->void:
 		paint.draw_circle(drawn,3.0,Color("ffdf9c"))
 	if weapon_draw.is_valid():
 		if units[1].hp>0:weapon_draw.call(units[1].actor,Vector2.INF,false,paint)
-		if campaign_saebom==null and units[2].hp>0 and not bom_active:
-			var u:=units[2]
-			var after_release:bool=u.move in ["attack","skill"] and u.contact<0.0
-			var hands_empty:bool=bom_pose.is_valid() and u.move=="chain" and u.age>=.10 and u.age<2.24
-			if not hands_empty and not u.actor.preview.has_meta("saebom_melee_blade") and not (u.move=="attack" and bool(u.get("bom_shove",false))) and not (u.move=="skill" and bool(u.get("bom_near_skill",false))):
-				if u.move in ["skill","chain"]:weapon_draw.call(u.actor,Vector2.INF,after_release,paint)
-				elif not bool(u.get("basic_rope_empty",false)):
-					var view:HybridCharacter=u.actor.preview
-					var point:=BasicRope.stone_world(view)
-					if point.is_finite():BasicRope.draw_stone(paint,basic_rope_glow,view.position+(view.display.position+view.camera.unproject_position(point)*view.display.scale)*view.scale,0.)
 	if not _story_uram_tank() and victory_age < 0.0 and heavy_windup.is_valid() and units.size()>1 and units[1].move=="skill" and float(units[1].contact)>0:
 		var view:HybridCharacter=units[1].actor.preview
 		var club:MeshInstance3D=view.club
@@ -3581,7 +3529,7 @@ func _ranged_visible_age(u:Dictionary)->float:
 		return age
 	var duration:float=u.actor.duration
 	var launch:=duration*.61
-	var authored:=SaebomMelee.sling_release_seconds(String(u.move))
+	var authored:=(3.566667 / MotionTiming.rate("saebom","sling_heavy") if u.move=="skill" else .48 / MotionTiming.rate("saebom","basic_attack"))
 	if launch<=.001 or authored<=.001 or authored>=duration-.001:return age
 	# Keep combat timing. Reach the already-authored throw pose at the original squad launch tick.
 	if age<=launch:return age/launch*authored
@@ -3595,27 +3543,6 @@ func _pose_ranged_release(u:Dictionary)->void:
 	var skeleton:Skeleton3D=view.skeleton
 	skeleton.force_update_all_bone_transforms()
 
-func _sync_ranged_held_stone(u:Dictionary)->void:
-	if u.move not in ["skill","chain"] and not bool(u.get("bom_shove",false)):
-		if bool(u.get("basic_rope_empty",false)) and bool(u.get("basic_rope_windup",false)) and u.move=="attack" and float(u.contact)>0. and float(u.age)>.125:
-			u.basic_rope_empty=false
-		BasicRope.set_loaded(u.actor.preview,not bool(u.get("basic_rope_empty",false)))
-		return
-	if saebom_distance_drill!="far":return
-	var view:HybridCharacter=u.actor.preview
-	var stone:MeshInstance3D=u.get("ranged_held_mesh",null)
-	if not is_instance_valid(stone):
-		for model in view.pivot.find_children("*","MeshInstance3D",true,false):
-			var label:=String(model.name).to_lower()
-			if "large stone" in label or "large_stone" in label:
-				stone=model
-				u.ranged_held_mesh=stone
-				u.ranged_held_visible=stone.visible
-				break
-	if is_instance_valid(stone):
-		var after_shot:bool=u.move in ["attack","skill"] and u.contact<0. and not u.get("bom_shove",false) and not u.get("bom_near_skill",false)
-		stone.visible=bool(u.ranged_held_visible) and not after_shot
-
 func _ranged_impact_anchor(u:Dictionary,fallback:Vector2)->Vector2:
 	var view:HybridCharacter=u.actor.preview
 	var sk:Skeleton3D=view.skeleton
@@ -3623,14 +3550,6 @@ func _ranged_impact_anchor(u:Dictionary,fallback:Vector2)->Vector2:
 	if joint<0:return fallback
 	var p:=sk.to_global(sk.get_bone_global_pose(joint).origin)
 	return view.position+(view.display.position+view.camera.unproject_position(p)*view.display.scale)*view.scale
-
-func _sling_stone(u:Dictionary)->Vector2:
-	var v:HybridCharacter=u.actor.preview
-	var sk:Skeleton3D=v.skeleton
-	var idx:=sk.find_bone("sling_stone")
-	if idx<0:return u.feet-Vector2(0,30)
-	var p:=sk.to_global(sk.get_bone_global_pose(idx).origin)
-	return v.position+(v.display.position+v.camera.unproject_position(p)*v.display.scale)*v.scale
 
 func _sync_campaign_saebom(u: Dictionary) -> void:
 	var move:String=u.move

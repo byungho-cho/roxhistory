@@ -3,7 +3,7 @@ signal exited
 const Battle := preload("res://scripts/d0090_parry_battle.gd")
 const Catalog := preload("res://scripts/hunt_chapter_one_catalog.gd")
 const Growth := preload("res://scripts/hero_growth.gd")
-const View := preload("res://scripts/motion_lab_view.gd")
+const View := preload("res://scripts/parry_test_view.gd")
 const Audio := preload("res://scripts/hunt_audio.gd")
 const PreyArt := preload("res://scripts/hunt_production_prey_effects.gd")
 var app: Node
@@ -18,15 +18,7 @@ func _ready() -> void:
 	name = "D0090ParryLab"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(view)
-	view.setup(app,"uram",field,{}, {},Callable(),Callable())
-	view._title.text = "1-5 패링 테스트"
-	view._subtitle.text = "한결 · 우람 · 새봄 vs 어린 수퇘지"
-	view._return.get_node("Caption").text = "1대1 테스트"
-	view._return.pressed.disconnect(view._enter_parry)
-	view._return.pressed.connect(_return_to_duel)
-	for control in [view._roster,view._status,view.detail,view._nameplate,view._state_brush,view._top,view._speed_title,view._replay,view._common_label,view._skills_label]: control.hide()
-	for entry in view._switches.values(): entry.group.hide()
-	for button in view._speed_buttons: button.hide()
+	view.setup(app,field,func(): exited.emit())
 	view.background.texture = preload("res://assets/ui/hunting-formation/clearing-meadow-wide.png")
 	var restart := view._art_button(view._canvas,"RestartParryLab","다시 시작",View.BACK,Vector2(190,56),22,View.WHITE,restart_battle)
 	restart.position = Vector2(1170,30)
@@ -83,9 +75,6 @@ func _process(delta: float) -> void:
 	if not active: return
 	if not battle.ended: battle.tick(delta,false)
 
-func _return_to_duel() -> void:
-	app.select_motion_lab("hangyeol")
-
 func _capture_production_layout() -> Dictionary:
 	if not OS.has_feature("windows"):
 		return preload("res://scripts/d0090_mobile_layout.gd").capture(app.model.state)
@@ -107,10 +96,10 @@ func _capture_production_layout() -> Dictionary:
 	# Exactly the same scale/height hand-off used by start_combat().
 	if screen.pc_hunt_frame_locked:
 		for i in screen.hunters.size():
-			result.scales.append(screen.hunters[i].scale.x*(1.20 if i==2 else 1.0))
+			result.scales.append(screen.hunters[i].scale.x)
 			var rig: Skeleton3D = screen.prep_saebom_view.rig if i==2 and screen.prep_saebom_view!=null else null
 			var height: float = screen.projected_body_height(screen.hunters[i],rig)
-			result.heights.append(height/screen.SAEBOM_PREP_BATTLE_MATCH if i==2 else height)
+			result.heights.append(height)
 		for foe in screen.chapter_prep_foes:
 			result.scales.append(foe.scale.x)
 			result.heights.append(screen.projected_body_height(foe))

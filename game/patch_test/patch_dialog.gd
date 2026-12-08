@@ -126,7 +126,7 @@ func _ready() -> void:
 
 static func full_apk_version() -> String:
 	# Older installations retain their embedded distribution setting after mounting a patch.
-	var latest_full_release := "0.379.442"
+	var latest_full_release := "0.452.452"
 	var embedded := str(ProjectSettings.get_setting("roxhistory/distribution/full_apk_version", latest_full_release))
 	return embedded if embedded.naturalnocasecmp_to(latest_full_release) > 0 else latest_full_release
 

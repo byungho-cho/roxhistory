@@ -1,15 +1,13 @@
 extends RefCounted
-# Z90000 owns its clock and presentation; no hunt rules or saved state are created.
+# Production actor pose adapter; combat rules own clocks and saved state.
 const Catalog = preload("res://scripts/lab_motion_catalog.gd")
 const Guest = preload("res://scripts/hunt_guest_actor.gd")
 const Residents = preload("res://scripts/res011_lab_preview.gd")
 const SaebomResident = preload("res://scripts/saebom_motion_resident.gd")
 const Uram = preload("res://scripts/uram_lab_rig.gd")
-const Wildlife = preload("res://scripts/wildlife_lab.gd")
+const ANIMALS := ["forest","stag","juvenile","adult"]
 const Animal = preload("res://scripts/wildlife_lab_preview.gd")
 const Hunt = preload("res://scripts/deer_hunt_screen.gd")
-const Poly = preload("res://scripts/model_test_poly_catalog.gd")
-const RunPreview=preload("res://scripts/run_comparison_preview.gd")
 const Profile=preload("res://scripts/model_motion_profile.gd")
 const DeathEffect=preload("res://scripts/model_death_effect.gd")
 const ALLY_ORDER=["idle","walk","run","attack","hit","guard","counter","skill","chain","death"]
@@ -42,36 +40,34 @@ func resident_sample(id:String,clock:float)->void:
 		var old_period:=Residents.Timing.duration(key,clip,preview.animation.get_animation(clip).length)
 		clock*=old_period/span("walk")
 	if preview is Uram:preview.show_pose(clip_for(id),clock)
-	elif preview is RunPreview and id=="run":preview.sample_motion(id,clock)
 	else:preview.sample_clip(clip_for(id),clock)
 
-func create(parent:Node, id:String,comparison_b:=false,run_variant:="")->void:
+func create(parent:Node, id:String,_comparison_b:=false,_run_variant:="")->void:
 	key=id
 	if key in ["gahui","bau"]:
 		preview=Guest.new()
 		preview.character=key
 		preview.dormant=campaign_dormant
-	elif Wildlife.ANIMALS.has(key):
+	elif ANIMALS.has(key):
 		preview=Animal.new()
 		preview.model_path=Profile.ANIMAL_MODELS[key]
 		preview.profile_key=key
 	elif key=="uram":
 		preview=Uram.new();preview.use_retouch=true;preview.extra_motions=true
 	else:
-		preview=(SaebomResident.new() if key=="saebom" else Residents.new()) if run_variant.is_empty() else RunPreview.new()
-		preview.character=key;preview.shared_motion_view=true;preview.extra_motions=run_variant.is_empty()
-		if not run_variant.is_empty():preview.variant=run_variant
+		preview=SaebomResident.new() if key=="saebom" else Residents.new()
+		preview.character=key;preview.shared_motion_view=true;preview.extra_motions=true
 		if key=="hangyeol":preview.excluded_playlist_clips=PackedStringArray(["stone_spear_thrust"])
 	preview.render_size_factor=.75
 	parent.add_child(preview)
-	death_effect=DeathEffect.new(not Wildlife.ANIMALS.has(key));parent.add_child(death_effect)
+	death_effect=DeathEffect.new(not ANIMALS.has(key));parent.add_child(death_effect)
 	preview.tree_exiting.connect(func():
 		if is_instance_valid(death_effect):death_effect.clear();death_effect.queue_free())
 	preview.set_enabled(true)
 	preview.viewport.size=Vector2i(1536,960)
 	preview.camera.size=7.0*960.0/720.0
 	configure(false)
-	if key=="saebom" and run_variant.is_empty():
+	if key=="saebom":
 		resident_sample("chain",2.72)
 		var skeleton=preview.skeleton
 		var chest=skeleton.get_bone_global_pose(skeleton.find_bone("spine")).origin
@@ -102,7 +98,7 @@ func face_support(target:Vector2)->void:
 
 func configure(battle:bool, angles := Hunt.BattlefieldCamera.DEFAULT_ANGLES)->void:
 	if preview is SaebomResident:preview.saebom_combat_view=battle
-	var animal := Wildlife.ANIMALS.has(key)
+	var animal := ANIMALS.has(key)
 	if battle:
 		var aim := Vector3(0,1.0 if animal else 1.45,0)
 		Hunt.BattlefieldCamera.orbit(preview.camera, aim, Vector3(0,5.65 if animal else 5.6,6).length(), angles)
@@ -115,7 +111,7 @@ func configure(battle:bool, angles := Hunt.BattlefieldCamera.DEFAULT_ANGLES)->vo
 
 func clip_for(id:String)->String:
 	if preview is Guest: return id
-	if Wildlife.ANIMALS.has(key):
+	if ANIMALS.has(key):
 		return Profile.animal_clip(key,id)
 	if Profile.ALLY_CLIPS.get(key,{}).has(id):return Profile.ALLY_CLIPS[key][id]
 	return Catalog.CLIPS[key].get(id,"")
@@ -135,7 +131,6 @@ func span(id:String)->float:
 	if preview is Animal:
 		return preview.action_length(id)
 	if preview is Uram:return preview.clip_length(clip_for(id))
-	if preview is RunPreview and id=="run":return preview.motion_duration(id)
 	var clip:=clip_for(id)
 	return Residents.Timing.duration(key,clip,preview.animation.get_animation(clip).length)
 

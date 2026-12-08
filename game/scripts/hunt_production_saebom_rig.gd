@@ -16,9 +16,9 @@ func _ready() -> void:
  rig = skeleton
  heading = pivot.rotation.y
  target_heading = heading
- # Legacy screen touches this presentation handle. The real sling is inside the rig.
+ # Transform-only handle for the approved presentation.
  tool_3d = Node3D.new()
- tool_3d.name = "LegacyPresentationHandle"
+ tool_3d.name = "ApprovedPresentationHandle"
  pivot.add_child(tool_3d)
  camera.size = 3.5
  _sync_render_size(1.0)
@@ -84,7 +84,7 @@ func project_bone(bone_name:String) -> Vector2:
  return display.to_global(camera.unproject_position(point))
 
 func stone_world() -> Vector2:
- return project_bone("sling_stone") if has_anchor("sling_stone") else hand_world()
+ return hand_world()
 
 func hand_world() -> Vector2:
  return project_bone("hand.R")
@@ -103,12 +103,10 @@ func apply_support_pose(effect:RefCounted,elapsed:float) -> void:
  if effect==null or not enabled:return
  if restore_after_cast!=null and effect!=restore_after_cast:clear_support_pose()
  restore_after_cast=effect
- effect.call("sync_sling",pivot,elapsed>=.10 and elapsed<2.24)
  if elapsed>=0.0 and elapsed<2.24:effect.call("pose_cast",self,elapsed)
  else:clear_support_pose()
 
 func clear_support_pose() -> void:
- if restore_after_cast!=null:restore_after_cast.call("restore_sling")
  restore_after_cast=null
 
 func set_enabled(value:bool) -> void:

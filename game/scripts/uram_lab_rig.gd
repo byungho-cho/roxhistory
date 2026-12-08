@@ -1,7 +1,5 @@
 extends HybridCharacter
 
-const ASSETS := "res://assets/characters/d0048/"
-const CAMPAIGN_SHIELD := "res://assets/characters/campaign/uram-ember-shield.glb"
 const CombatArt := preload("res://scripts/uram_combat_presentation.gd")
 const CLUB_SIZE := Vector2(1.43,.53)
 var variant := 0
@@ -28,7 +26,7 @@ var combat_art: CombatArt
 func build_villager() -> void:
 	var path := comparison_model_path
 	if path.is_empty():
-		path = "res://assets/characters/res050/uram-latest.glb" if use_retouch else ASSETS+"uram-warm.glb"
+		path = "res://combat_drivers/uram-motion.scn"
 	var packed := load(path) as PackedScene
 	var rig := packed.instantiate() as Node3D
 	pivot.add_child(rig)
@@ -36,14 +34,6 @@ func build_villager() -> void:
 	if extra_motions:preload("res://scripts/model_motion_profile.gd").install(animator,"uram")
 	skeleton = rig.find_children("*","Skeleton3D",true,false)[0]
 	root_bone = skeleton.find_bone("root")
-	for item in rig.find_children("*","MeshInstance3D",true,false):
-		var mesh := item as MeshInstance3D
-		if "club" in String(mesh.name).to_lower():
-			mesh.hide()
-		elif variant > 0:
-			var material := mesh.get_active_material(0).duplicate() as StandardMaterial3D
-			material.albedo_texture = load(ASSETS+("brown.png" if variant == 1 else "red.png"))
-			mesh.set_surface_override_material(0,material)
 	hand_bone = skeleton.find_bone("hand.R")
 	left_hand_bone = skeleton.find_bone("hand.L")
 	shield_bone = skeleton.find_bone("forearm.L")
@@ -52,30 +42,18 @@ func build_villager() -> void:
 	grip_in_hand = inverse_hand * grip
 	tip_in_hand = inverse_hand * (grip + Vector3(-.025,.51,1.0).normalized())
 	shield_anchor = skeleton.get_bone_global_rest(shield_bone).affine_inverse() * Vector3(.47,.99,.085)
-	club = make_equipment("stone-club.png",CLUB_SIZE,.35)
-	shield = make_equipment("hide-shield.png",Vector2(.61,.76),.36)
+	# These handles retain contact/attachment transforms only. No retired
+	# billboard weapon textures or geometry are constructed.
+	club = MeshInstance3D.new();pivot.add_child(club)
+	shield = MeshInstance3D.new();pivot.add_child(shield)
 	if use_retouch and comparison_model_path.is_empty():
 		for mesh: MeshInstance3D in pivot.find_children("*", "MeshInstance3D", true, false):
 			mesh.layers = 0
 		combat_art = CombatArt.new()
 		combat_art.name = "RES060UramCombat"
 		pivot.add_child(combat_art)
+		if not preload("res://scripts/hunt_model_selection.gd").legacy:viewport.msaa_3d=Viewport.MSAA_4X
 	show_pose("idle",0.0)
-
-func make_equipment(file: String, dimensions: Vector2, threshold: float) -> MeshInstance3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_texture = load(ASSETS+file)
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	material.alpha_scissor_threshold = threshold
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var quad := QuadMesh.new()
-	quad.size = dimensions
-	quad.material = material
-	var equipment := MeshInstance3D.new()
-	equipment.mesh = quad
-	pivot.add_child(equipment)
-	return equipment
 
 func clip_length(clip: String) -> float:
 	return animator.get_animation(clip).length
@@ -168,14 +146,9 @@ const EMBER_SHIELD_GRIP := Vector3(-.023, .1628, -.0482)
 
 func enable_campaign_right_shield() -> void:
 	campaign_right_shield = true
-	var packed := load(CAMPAIGN_SHIELD) as PackedScene
-	campaign_shield_model = packed.instantiate() as Node3D
-	campaign_shield_model.name = "CampaignEmberShield"
+	campaign_shield_model = Node3D.new()
+	campaign_shield_model.name = "ApprovedShieldContactAnchor"
 	shield.add_child(campaign_shield_model)
-	campaign_shield_model.scale = Vector3.ONE * .88
-	campaign_shield_model.position = -Vector3.BACK * STORY_SHIELD_GRIP_DEPTH - EMBER_SHIELD_GRIP * .88
-	var flame := campaign_shield_model.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	flame.play("Gentle_Fire")
 	original_shield_layers = shield.layers
 	shield.layers = 0
 	if combat_art != null:

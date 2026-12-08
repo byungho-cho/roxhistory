@@ -203,7 +203,3 @@ func draw_club_glow(layer: Node2D, projected_samples: PackedVector2Array) -> voi
 		_light(layer,mark,Vector2(5,4),Color("ffbc64"),.33)
 
 ## Use one point: held stone or active projectile. Do not draw while prop is hidden.
-func draw_sling_glow(layer: Node2D, point: Vector2) -> void:
-	if not point.is_finite():return
-	_light(layer,point,Vector2(24,20),Color("f5a93a"),.42)
-	_light(layer,point,Vector2(9,8),Color("ffe497"),.79)

@@ -3,7 +3,6 @@ const WARM := Color(1.0,.48,.07)
 const HONEY := Color(1.0,.74,.18)
 const PALE := Color(1.0,.94,.62)
 var active_tex:Texture2D
-var stowed:Dictionary={}
 var batch_points:PackedVector2Array
 var batch_colors:PackedColorArray
 var batch_tris:PackedInt32Array
@@ -19,22 +18,6 @@ func draw_ally(layer:Node2D,tex:Texture2D,feet:Vector2,elapsed:float,scale0:floa
  layer.draw_set_transform(feet,0.,Vector2.ONE*scale0)
  _draw_ally(layer,Vector2.ZERO,elapsed,front)
  layer.draw_set_transform(Vector2.ZERO)
-func sync_sling(pivot:Node3D,hide_now:bool):
- if pivot==null:return
- for it in pivot.find_children("*","MeshInstance3D",true,false):
-  var prop:=it as MeshInstance3D
-  if "sling" not in String(prop.name).to_lower():continue
-  if hide_now:
-   if not stowed.has(prop):stowed[prop]=prop.visible
-   prop.visible=false
-  elif stowed.has(prop):
-   prop.visible=stowed[prop]
-   stowed.erase(prop)
-func restore_sling():
- for prop in stowed:
-  if is_instance_valid(prop):prop.visible=stowed[prop]
- stowed.clear()
-
 func gl(layer:Node2D, p:Vector2, size:Vector2, tone:Color, alpha:float):
  if active_tex!=null and alpha>.003: layer.draw_texture_rect(active_tex,Rect2(p-size*.5,size),false,Color(tone,alpha))
 func tint(c:Color,a:float)->Color:

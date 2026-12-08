@@ -104,45 +104,6 @@ static func _arm(sk:Skeleton3D,want:Vector3,pole_hint:Vector3,weight:float,suffi
  _from_to(sk,upper,e,elbow,weight)
  _from_to(sk,fore,bone_pos(sk,hand),s+direction*span,weight)
 
-static func _gear(v:HybridCharacter)->Array:
- if v.has_meta("close_basic_cords"):return v.get_meta("close_basic_cords")
- var sk:Skeleton3D=v.skeleton
- var result:Array=[]
- for model in v.pivot.find_children("*","MeshInstance3D",true,false):
-  var n:=String(model.name)
-  if not n.begins_with("Sling - cord_"):continue
-  var name:=n.trim_prefix("Sling - ")
-  var id:=sk.find_bone(name)
-  var bind_pose:Transform3D=model.skin.get_bind_pose(id)
-  var box:AABB=model.get_aabb()
-  var center:=box.get_center()
-  var start:=bind_pose*Vector3(center.x,box.position.y,center.z)
-  var end:=bind_pose*Vector3(center.x,box.end.y,center.z)
-  var grip:=bone_pos(sk,sk.find_bone("hand.R"))
-  var bone_matrix:Transform3D=sk.global_transform*sk.get_bone_global_pose(id)
-  if grip.distance_to(bone_matrix*start)>grip.distance_to(bone_matrix*end):
-   var tmp:=start;start=end;end=tmp
-  result.append({"id":id,"a":start,"b":end})
- v.set_meta("close_basic_cords",result)
- return result
-
-static func _cord(sk:Skeleton3D,data:Dictionary,grip:Vector3,pouch:Vector3,weight:float)->void:
- var bone:int=data.id
- var a:Vector3=data.a
- var direction:Vector3=data.b-a
- var axis:=direction.normalized()
- var tail:=pouch-grip
- if tail.length()<.03:return
- var width:=sk.global_basis.x.length()
- var stretch:=tail.length()/maxf(.01,direction.length())
- var basis:=Basis(Quaternion(axis,tail.normalized()))*Basis(
-  Vector3.RIGHT*width+axis*axis.x*(stretch-width),
-  Vector3.UP*width+axis*axis.y*(stretch-width),
-  Vector3.BACK*width+axis*axis.z*(stretch-width))
- var pose:=sk.global_transform.affine_inverse()*Transform3D(basis,grip-basis*a)
- var saved:=sk.get_bone_global_pose(bone)
- sk.set_bone_global_pose(bone,saved.interpolate_with(pose,weight))
-
 const PALM_LOCAL:=Vector3(-.004,.132,-.046)
 
 static func _palm(sk:Skeleton3D,hand:int,local:Vector3=PALM_LOCAL)->Vector3:
@@ -179,22 +140,17 @@ static func sample_basic(unit:Dictionary,target:Dictionary,p:float)->Vector2:
  sk.reset_bone_poses()
  actor.resident_sample("idle",0.)
  sk.force_update_all_bone_transforms()
- _gear(view)
  var right:=sk.find_bone("hand.R")
  var left:=sk.find_bone("hand.L")
  var hip:=sk.find_bone("hips")
  var r_foot:=sk.find_bone("foot.R")
  var l_foot:=sk.find_bone("foot.L")
- var stone:=sk.find_bone("sling_stone")
- var pouch:=sk.find_bone("sling_pouch")
  var r_home:=_palm(sk,right)
  var l_local:=Vector3(.004,.132,-.046)
  var l_home:=_palm(sk,left,l_local)
  var center_old:=bone_pos(sk,hip)
  var right_home:=sk.get_bone_global_pose(r_foot)
  var left_home:=sk.get_bone_global_pose(l_foot)
- var slack:=bone_pos(sk,pouch)-r_home
- var rock:=bone_pos(sk,stone)-bone_pos(sk,pouch)
  var edge:Vector2=unit.get("close_basic_edge",Vector2.INF)
  if not edge.is_finite():edge=shoulder(target,unit.feet)
  var face:=1. if edge.x>=unit.feet.x else -1.
@@ -242,7 +198,7 @@ static func sample_basic(unit:Dictionary,target:Dictionary,p:float)->Vector2:
  sk.force_update_all_bone_transforms()
  var rest_mark:=project(view,r_home)
  var hit_vec:Vector3=(axis*.96+Vector3.DOWN*(.095 if is_step else .16)-towards_cam*.10).normalized()*(.27 if is_step else .50)
- var ideal:=edge-Vector2(face*3.1,0.)-(project(view,r_home+hit_vec+rock)-rest_mark)
+ var ideal:=edge-Vector2(face*3.1,0.)-(project(view,r_home+hit_vec)-rest_mark)
  var points:Array[Vector2]
  var phases:Array
  if is_step:
@@ -302,14 +258,6 @@ static func blade(view:HybridCharacter,point:Vector2,phase:float,aim:float)->voi
  var side_cross:=(cam.global_basis.z*Vector3(1,0,1)).normalized()
  var s0:=hip+side_cross*.19-cam.global_basis.x*.27+Vector3.UP*.09
  var s1:=s0+Vector3.DOWN*.22-cam.global_basis.x*.04
- for item in _gear(view):_cord(sk,item,s0,s1,1.)
- var pouch:=sk.find_bone("sling_pouch")
- var rock:=sk.find_bone("sling_stone")
- var tp:=sk.get_bone_global_pose(pouch)
- var tr:=sk.get_bone_global_pose(rock)
- tp.origin=sk.to_local(s1)
- tr.origin=sk.to_local(s1+Vector3.DOWN*.027)
- sk.set_bone_global_pose(pouch,tp);sk.set_bone_global_pose(rock,tr)
  sk.force_update_all_bone_transforms()
  view.set_meta("saebom_melee_blade", [dagger,ridge,handle])
  if not view.has_meta("duel_world"):view.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -322,7 +270,6 @@ static func sample_skill(u:Dictionary,e:Dictionary,t:float)->Vector2:
  sk.reset_bone_poses()
  actor.resident_sample("idle",0.)
  sk.force_update_all_bone_transforms()
- _gear(v)
  var cam:=cam_for(v)
  var right:=sk.find_bone("hand.R")
  var left:=sk.find_bone("hand.L")

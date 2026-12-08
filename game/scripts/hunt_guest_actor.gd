@@ -1,9 +1,9 @@
 extends HybridCharacter
 ## Campaign adapter for the existing approved Gahui/Bau presentations.
 ## No laboratory UI, opponent, HP rules, recruitment or playback clock is run.
-class GahuiSource extends "res://gahui_trial/combat_retouch/combat_lab.gd":
+class GahuiSource extends "res://gahui_trial/combat_retouch/combat_source.gd":
 	func _ready() -> void: pass
-class BauSource extends "res://scripts/bau_motion_lab.gd":
+class BauSource extends "res://scripts/combat_sources/bau.gd":
 	func _ready() -> void: pass
 
 var character := "gahui"

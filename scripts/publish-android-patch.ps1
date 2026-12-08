@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$GameRepo,
     [Parameter(Mandatory)][string]$ReferencePack,
@@ -128,6 +128,8 @@ if ($PreviousPack -or $PreviousManifest) {
     foreach ($distance in 1..3) {
         if ($next.Build -lt $distance) { continue }
         $expected = "$($next.Major).$($next.Minor).$($next.Build-$distance)"
+        if ($distance -eq 1) { $expected = [string]$specifiedPrior.version }
+        # The explicit published head also spans a public full-package baseline change.
         # A built-but-held version may occupy the intervening number. Never
         # publish a recipe based on that unpublished local pack. The supplied
         # predecessor is the last published head; all remote hash checks below

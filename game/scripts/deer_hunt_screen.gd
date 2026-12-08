@@ -31,7 +31,7 @@ const CampaignSaebomPrep := preload("res://scripts/saebom_approved/field_rig.gd"
 const SAEBOM_PREP_BATTLE_MATCH := 0.870709778
 var prep_club_visible := false
 const HanModel = preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
-const DuelWorld := preload("res://scripts/duel_shared_world.gd")
+const DuelWorld := preload("res://scripts/combat_sources/pose_helpers.gd")
 const BattleToon := preload("res://scripts/battle_toon.gd")
 var prep_han_view: HanModel
 var battle_han_view: HanModel
@@ -73,16 +73,6 @@ const URAM_FIELD_POSE := .79
 var uram_field_reserved := false
 const SkillHUD := preload("res://scripts/duel_skill_hud.gd")
 const HeadHUD := preload("res://scripts/battle_head_hud.gd")
-const BasicRope := preload("res://scripts/saebom_rope_sling_basic_presentation.gd")
-var basic_rope_glow:=BasicRope.make_glow()
-var basic_rope_empty:=false
-var basic_rope_flying:=false
-var basic_rope_origin:=Vector2.INF
-var basic_rope_target:=Vector2.INF
-var basic_rope_chips:=Vector2.INF
-var basic_rope_age:=INF
-const BASIC_ROPE_LOAD := .042
-const BASIC_ROPE_RELEASE := .127
 const StoneContact := preload("res://scripts/hunt_production_projectile_contact.gd")
 const StoneGold := preload("res://scripts/hunt_duel_saebom_2p_effect.gd")
 const BOM_PALM_ENTER := 30.0
@@ -2797,29 +2787,6 @@ func _tick_native_hud(elapsed:float) -> void:
 
 
 func _draw_native_weapon_and_notices(dest:Node2D) -> void:
-	var inv := battlefield.get_global_transform().affine_inverse()
-	var han := hunters[0] as Frontline.Han
-	if battle_han_view == null and rules.party_hp[0]>0 and is_instance_valid(han) and han.has_spear_anchor():
-		var hand:Vector3 = han.skeleton.to_global(han.skeleton.get_bone_global_pose(han.hand_index).origin)
-		native_hud.draw_spear_glow(dest, inv*han.spear_tip_world(), inv*han.display.to_global(han.camera.unproject_position(hand)),manual_combat_clock)
-	var uram := hunters[1] as Frontline.Uram
-	if rules.party_hp[1]>0 and is_instance_valid(uram):
-		var marks := PackedVector2Array()
-		for wp in NativeHud.club_head_samples(uram.club):marks.append(inv*uram.display.to_global(uram.camera.unproject_position(wp)))
-		native_hud.draw_club_glow(dest,marks)
-	var bom := hunters[RULES.SAEBOM] as SaebomRig
-	if rules.party_hp[RULES.SAEBOM]>0 and is_instance_valid(bom):
-		if stone.active:
-			native_hud.draw_sling_glow(dest,_stone_render_point(stone.position))
-		elif basic_rope_flying:
-			var travel:=clampf((pose_clock-BASIC_ROPE_RELEASE)/maxf(.01,IMPACT_SECONDS-BASIC_ROPE_RELEASE),0.,1.)
-			BasicRope.draw_stone(dest,basic_rope_glow,basic_rope_origin.lerp(basic_rope_target,travel),pose_clock-BASIC_ROPE_RELEASE,true)
-		elif not (pose=="team" and pose_clock>=.2) and not (rally_art.active and rally_art.age>=.1 and rally_art.age<2.24):
-			if pose=="team":native_hud.draw_sling_glow(dest,inv*bom.stone_world())
-			elif not basic_rope_empty and not bom_shoving:
-				var world_center:=BasicRope.stone_world(bom)
-				if world_center.is_finite():BasicRope.draw_stone(dest,basic_rope_glow,inv*bom.display.to_global(bom.camera.unproject_position(world_center)),0.)
-	BasicRope.draw_impact(dest,basic_rope_glow,basic_rope_chips,basic_rope_age)
 	for i in cast_notices.size():
 		var notice:Variant=cast_notices[i]
 		if notice!=null and rules.party_hp[i]>0:
@@ -3728,8 +3695,6 @@ func play_pose(id: String) -> void:
 		if id == ManualHunt.HAN_SPEAR_3: _sample_han_chain_travel()
 		if _uses_independent_first_hunt() and id == ManualHunt.HAN_SPEAR_2:_sample_first_hunt_travel()
 	impact_pending = true
-	_update_saebom_prey_pocket(id)
-	_begin_saebom_close_action(id)
 	if id=="thrust":
 		rules.action_lock = maxf(rules.action_lock,JumpMotion.JUMP_SECONDS)
 	match id:
@@ -4232,19 +4197,6 @@ func _advance_hunt_frame(delta: float) -> void:
 		# Tick existing boosts before a contact; a new release starts at a full five seconds.
 		rules.advance_rally_clock(elapsed)
 		var rally_releases := impact_pending and pose == "rally" and pose_clock >= IMPACT_SECONDS
-		var sling_pending := impact_pending and pose == "team" and rules.attacker == RULES.SAEBOM
-		var palm_pending := impact_pending and pose == "auto_thrust" and rules.attacker == RULES.SAEBOM and bom_shoving
-		if sling_pending or palm_pending:
-			update_actors(actor_delta+elapsed)
-			actor_delta = 0.0
-			actors_sampled = true
-			if sling_pending: _update_saebom_stone(elapsed, previous_pose_clock)
-			else: _update_saebom_shove()
-		var ranged_basic_pending := impact_pending and pose=="auto_thrust" and rules.attacker==RULES.SAEBOM and not bom_shoving
-		if ranged_basic_pending and pose_clock>=BASIC_ROPE_RELEASE and not basic_rope_flying:
-			update_actors(actor_delta+elapsed)
-			actor_delta=0.0;actors_sampled=true
-			_release_saebom_basic_rope()
 		if impact_pending and pose == URAM_FIELD_CAST and pose_clock >= URAM_FIELD_CONTACT:
 			update_actors(actor_delta+elapsed)
 			actor_delta = 0.0
@@ -4255,7 +4207,7 @@ func _advance_hunt_frame(delta: float) -> void:
 			_land_uram_field(true,shield_mark)
 			impact_pending = false
 			hunt_audio.cue("S18",2)
-		if impact_pending and not han_basic_pending and not sling_pending and not palm_pending and pose != URAM_FIELD_CAST and pose != "rally" and not _is_native_manual(pose) and pose_clock >= (JumpMotion.JUMP_CONTACT_SECONDS if pose=="thrust" else IMPACT_SECONDS):
+		if impact_pending and not han_basic_pending and pose != URAM_FIELD_CAST and pose != "rally" and not _is_native_manual(pose) and pose_clock >= (JumpMotion.JUMP_CONTACT_SECONDS if pose=="thrust" else IMPACT_SECONDS):
 			var before_hp := rules.hunter_hp if pose == "counter" else rules.deer_hp
 			rules.resolve_attack()
 			hit_damage = before_hp - (rules.hunter_hp if pose == "counter" else rules.deer_hp)
@@ -4266,10 +4218,6 @@ func _advance_hunt_frame(delta: float) -> void:
 				var attacker := hunters[rules.attacker]
 				hit_origin = _hunter_contact_canvas(attacker)
 				hit_point = hit_origin if hit_on_hunter else deer.position+Vector2(-18,-37)
-			if ranged_basic_pending:
-				basic_rope_flying=false
-				if hit_damage>0 and basic_rope_target.is_finite():
-					hit_point=basic_rope_target;basic_rope_chips=hit_point;basic_rope_age=0.
 			impact_pending = false
 			if pose=="thrust": hunt_audio.cue("S15",2)
 			if pose=="strike": hunt_audio.cue("S18",2)
@@ -4322,7 +4270,6 @@ func _advance_hunt_frame(delta: float) -> void:
 	if running:
 		_tick_native_hud(elapsed)
 		_update_native_hunt_art(elapsed, previous_pose_clock)
-	basic_rope_age += elapsed
 	stone_hit_age += elapsed
 	stone_trail_age += elapsed
 	if is_instance_valid(stone_overlay): stone_overlay.queue_redraw()
@@ -4331,65 +4278,6 @@ func _advance_hunt_frame(delta: float) -> void:
 ## Do not alter target selection, incoming counter HP, attack clocks or AI.
 ## Only an already scheduled counter into a genuinely near Saebom may occupy
 ## the safe finish pocket; the next different target releases it smoothly.
-func _update_saebom_prey_pocket(id:String) -> void:
-	if id != "counter" or approach < 1.0 or not is_instance_valid(deer):
-		return
-	bom_prey_depart = Vector2.INF
-	if rules.attacker != RULES.SAEBOM or rules.party_hp[RULES.SAEBOM] <= 0:
-		if bom_prey_pocket.is_finite(): bom_prey_depart = deer.position
-		bom_prey_pocket = Vector2.INF
-		return
-	var her_feet:Vector2 = hunters[RULES.SAEBOM].position
-	if her_feet.distance_to(deer.position) > 68.0:
-		return
-	var side := -1.0 if deer.position.x < her_feet.x else 1.0
-	var pocket := her_feet + (Vector2(28.0*side,-8.0) if _prey_is_adult() else Vector2(22.0*side,-11.0))
-	for i in [0,1]:
-		if rules.party_hp[i] > 0 and pocket.distance_to(hunters[i].position) < 34.0:
-			return
-	if not Rect2(120,100,730,280).has_point(pocket):
-		return
-	bom_prey_travel_from = deer.position
-	bom_prey_pocket = pocket
-
-func _begin_saebom_close_action(id:String) -> void:
-	basic_rope_flying=false
-	if rules.attacker==RULES.SAEBOM and id in ["team","rally"]:
-		basic_rope_empty=false
-	bom_shoving = false
-	bom_hop_offset = Vector2.ZERO
-	bom_hop_strength = 0.0
-	bom_hand_previous = Vector3.INF
-	if rules.attacker != RULES.SAEBOM or id not in ["auto_thrust","team"]:
-		return
-	var her_feet:Vector2 = hunters[RULES.SAEBOM].position
-	var gap := her_feet.distance_to(deer.position)
-	bom_close = gap <= (BOM_PALM_LEAVE if bom_close else BOM_PALM_ENTER)
-	bom_hop_close = gap <= (BOM_HOP_LEAVE if bom_hop_close else BOM_HOP_ENTER)
-	if id == "auto_thrust" and bom_close:
-		bom_shoving = true
-		bom_last_shove = "windup"
-	elif id == "team" and bom_hop_close:
-		var away := deer.position.direction_to(her_feet)
-		if away.is_zero_approx(): away = Vector2.LEFT
-		var proposed := her_feet + away * clampf(72.0-gap,0.0,BOM_HOP_MAX)
-		var endpoint := _saebom_safe_position(her_feet,proposed)
-		bom_hop_offset = endpoint-her_feet
-		bom_hop_strength = clampf(bom_hop_offset.length() / BOM_HOP_MAX,0.0,1.0)
-
-func _release_saebom_basic_rope() -> void:
-	var bom:SaebomRig=hunters[RULES.SAEBOM] as SaebomRig
-	if not is_instance_valid(bom):return
-	bom.sample_native_release("attack",.48)
-	bom.skeleton.force_update_all_bone_transforms()
-	var center:=BasicRope.stone_world(bom)
-	if not center.is_finite():return
-	basic_rope_origin=_stone_render_point(_stone_metric_point(bom.camera,bom.display,center))
-	var target:=_deer_stone_capsule()
-	basic_rope_target=_stone_render_point(Vector3(target.a).lerp(target.b,.5)) if not target.is_empty() else deer.position+Vector2(-18,-37)
-	basic_rope_empty=true;basic_rope_flying=true
-	BasicRope.set_loaded(bom,false)
-
 func _saebom_safe_position(base:Vector2, desired:Vector2) -> Vector2:
 	var candidate := Vector2(clampf(desired.x,50.0,910.0),clampf(desired.y,85.0,452.0))
 	for i in range(3):
@@ -4411,76 +4299,6 @@ func _saebom_palm_metric(hero:SaebomRig) -> Vector3:
 	var palm := rig.find_bone("hand.R")
 	return _stone_metric_point(hero.camera,hero.display,rig.to_global(rig.get_bone_global_pose(palm).origin))
 
-func _pose_saebom_palm(hero:SaebomRig, p:float) -> void:
-	var rig:Skeleton3D = hero.skeleton
-	var palm := rig.find_bone("hand.R")
-	if palm<0: return
-	hero.resident_sample("guard",minf(p,.99)*.32)
-	var pulse := smoothstep(.12,.44,p)*(1.0-smoothstep(.57,.92,p))
-	for pair in [["upper.R",-.58],["forearm.R",.72]]:
-		var j := rig.find_bone(pair[0])
-		if j>=0: rig.set_bone_pose_rotation(j,rig.get_bone_pose_rotation(j)*Quaternion(Vector3.RIGHT,float(pair[1])*pulse))
-	rig.force_update_all_bone_transforms()
-	var capsule := _deer_stone_capsule()
-	if capsule.is_empty() or pulse < .02: return
-	var hand := _saebom_palm_metric(hero)
-	var a:Vector3 = capsule.a
-	var axis:Vector3 = capsule.b-a
-	var nearest := a+axis*clampf((hand-a).dot(axis)/maxf(axis.length_squared(),.0001),0.0,1.0)
-	var desired := nearest+nearest.direction_to(hand)*float(capsule.radius)*.65
-	var camera:Camera3D = hero.camera
-	var display:Sprite2D = hero.display
-	var visual := display.to_local(battlefield.get_global_transform() * _stone_render_point(desired))
-	var native_height_scale := (_stone_metric_point(camera,display,Vector3.UP)-_stone_metric_point(camera,display,Vector3.ZERO)).y
-	var ray := camera.project_ray_normal(visual)
-	if absf(ray.y)<.01 or absf(native_height_scale)<.01: return
-	var origin := camera.project_ray_origin(visual)
-	var destination := rig.to_local(origin+ray*((desired.y/native_height_scale-origin.y)/ray.y))
-	var elbow := rig.get_bone_parent(palm)
-	var upper := rig.find_bone("upper.R")
-	for attempt in range(4):
-		for joint in [elbow,upper,elbow]:
-			if joint<0: continue
-			var joint_pose := rig.get_bone_global_pose(joint)
-			var current := rig.get_bone_global_pose(palm).origin-joint_pose.origin
-			var strand := destination-joint_pose.origin
-			if current.length_squared()<.00001 or strand.length_squared()<.00001: continue
-			var turn := Quaternion.IDENTITY.slerp(Quaternion(current.normalized(),strand.normalized()),pulse*.71)
-			joint_pose.basis = Basis(turn)*joint_pose.basis
-			rig.set_bone_global_pose(joint,joint_pose)
-			rig.force_update_all_bone_transforms()
-
-func _update_saebom_shove() -> void:
-	var hero := hunters[RULES.SAEBOM] as SaebomRig
-	var phase := pose_clock / RULES.POSE_SECONDS
-	var now := _saebom_palm_metric(hero) if is_instance_valid(hero) else Vector3.INF
-	var capsule := _deer_stone_capsule()
-	if phase >= .30 and phase <= .77 and now.is_finite() and not capsule.is_empty():
-		var previous := bom_hand_previous if bom_hand_previous.is_finite() else now
-		var hit := StoneContact.capsule_hit(previous,now,capsule.a,capsule.b,float(capsule.radius)+.08)
-		if hit != INF:
-			var hp := rules.deer_hp
-			rules.resolve_attack()
-			impact_pending = false
-			bom_last_shove = "hit"
-			hit_damage = hp-rules.deer_hp
-			hit_age = 0.0
-			hit_kind = "auto_thrust"
-			hit_on_hunter = false
-			hit_point = _stone_render_point(previous.lerp(now,hit))
-			hit_origin = hit_point
-			basic_recoil = BASIC_RECOIL_TIME
-			hunt_audio.cue("S16",3)
-			return
-	bom_hand_previous = now
-	if phase >= .77:
-		rules.pending_damage = 0
-		impact_pending = false
-		bom_last_shove = "miss"
-
-## Reduce each independent orthographic actor viewport to the same battlefield
-## coordinates: horizontal pixel, height above projected ground, ground depth.
-## This is a visible/anatomical proxy, not a shared Godot PhysicsServer world.
 func _stone_metric_point(camera:Camera3D, display:Sprite2D, world_point:Vector3) -> Vector3:
 	var inv := battlefield.get_global_transform().affine_inverse()
 	var visual := inv * display.to_global(camera.unproject_position(world_point))
@@ -4524,7 +4342,6 @@ func _ensure_stone_overlay() -> void:
 		return
 	stone_overlay = layer(battlefield)
 	stone_overlay.z_index = 2
-	stone_overlay.draw.connect(_draw_saebom_stone)
 	var gradient := Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.0,.25,.57,1.0])
 	gradient.colors = PackedColorArray([Color.WHITE,Color(1,1,1,.65),Color(1,1,1,.15),Color(1,1,1,0)])
@@ -4535,77 +4352,6 @@ func _ensure_stone_overlay() -> void:
 	stone_glow.fill_from = Vector2(.5,.5)
 	stone_glow.fill_to = Vector2(1,.5)
 	stone_glow.gradient = gradient
-
-func _finish_saebom_stone(struck:bool, point:Vector2=Vector2.ZERO) -> void:
-	stone.cancel()
-	stone_previous_capsule = {}
-	impact_pending = false
-	stone_last_result = "hit" if struck else "miss"
-	stone_trail_age = 0.0
-	if not struck:
-		rules.pending_damage = 0
-		return
-	var before_hp := rules.deer_hp
-	rules.resolve_attack()
-	hit_damage = before_hp - rules.deer_hp
-	if hit_damage <= 0:
-		return
-	hit_age = 0.0
-	hit_kind = "sling_contact"
-	hit_on_hunter = false
-	hit_origin = stone_origin
-	hit_point = point
-	stone_hit_point = point
-	stone_hit_direction = stone_origin.direction_to(point)
-	stone_hit_age = 0.0
-	basic_recoil = BASIC_RECOIL_TIME
-	hunt_audio.cue("S20",2)
-
-func _update_saebom_stone(delta:float, previous_time:float) -> void:
-	var current := _deer_stone_capsule()
-	var elapsed := delta
-	if not stone.active:
-		var rig := hunters[RULES.SAEBOM] as SaebomRig
-		if not is_instance_valid(rig) or not rig.has_anchor("sling_stone"):
-			_finish_saebom_stone(false)
-			return
-		var length:float = rig.animation.get_animation("sling_heavy").length
-		var release_time := RULES.POSE_SECONDS * STONE_HEAVY_NATIVE_RELEASE / maxf(STONE_HEAVY_NATIVE_RELEASE,length)
-		if pose_clock < release_time:
-			return
-		if current.is_empty():
-			_finish_saebom_stone(false)
-			return
-		rig.sample_native_release("skill",STONE_HEAVY_NATIVE_RELEASE)
-		var skeleton:Skeleton3D = rig.skeleton
-		var native:Vector3 = skeleton.to_global(skeleton.get_bone_global_pose(skeleton.find_bone("sling_stone")).origin)
-		var origin := _stone_metric_point(rig.camera,rig.display,native)
-		var aim:Vector3 = (current.a+current.b)*.5
-		if not stone.launch(origin,aim,14.0,7.0,{},.54,5.2,.065):
-			_finish_saebom_stone(false)
-			return
-		_ensure_stone_overlay()
-		stone_origin = _stone_render_point(origin)
-		stone_trail = PackedVector2Array([stone_origin])
-		stone_trail_age = 0.0
-		stone_previous_capsule = current
-		stone_last_result = "flight"
-		elapsed = minf(delta,maxf(0.0,pose_clock-maxf(previous_time,release_time)))
-	var result := stone.step(elapsed,stone_previous_capsule,current)
-	stone_previous_capsule = current
-	var endpoint := _stone_render_point(stone.position)
-	if stone_trail.is_empty() or endpoint.distance_to(stone_trail[-1]) > 1.5:
-		stone_trail.append(endpoint)
-		if stone_trail.size() > 9: stone_trail.remove_at(0)
-	if not result.is_empty():
-		var struck:bool = result.kind == "hit"
-		_finish_saebom_stone(struck,_stone_render_point(result.point) if struck else Vector2.ZERO)
-
-func _draw_saebom_stone() -> void:
-	if stone.active or stone_trail_age < .20:
-		StoneGold.draw_trail(stone_overlay,stone_glow,stone_trail,1.0 if stone.active else 1.0-stone_trail_age/.20)
-	if stone_hit_age <= 1.35:
-		StoneGold.draw_hit(stone_overlay,stone_glow,stone_hit_point,stone_hit_direction,stone_hit_age)
 
 func update_combat_ui(delta := 0.0) -> void:
 	var weight := 1.0-exp(-delta*15.0)
@@ -5092,27 +4838,7 @@ func update_actors(delta: float) -> void:
 					HanCombatIdleVisual.combat_idle(hunter,manual_combat_clock)
 				else:HanCombatIdleVisual.restore(hunter)
 		elif hunter is SaebomRig:
-			if pose == "team" and rules.attacker == RULES.SAEBOM and not bom_hop_offset.is_zero_approx():
-				hunter.position = _saebom_safe_position(base, base + bom_hop_offset * _saebom_hop_envelope(close_phase))
-			var motion := "skill" if attack and pose == "team" else "attack" if attack or assisting else ""
-			var motion_time: float = close_phase * hunter.motion_duration(motion)
-			hunter.saebom_use_native_locomotion=dodge and not approaching
-			hunter.animate(delta, facing, approach_phase, dodge or approaching, motion, motion_time, false)
-			if approaching:
-				var remaining:=maxf(0.0,1.0-approach)*VS_APPROACH_POSE_SECONDS
-				hunter.present_saebom_approach_finish(approach>.48,delta,remaining)
-			if pose == "team" and rules.attacker == RULES.SAEBOM and bom_hop_strength > 0.0:
-				var crouch := smoothstep(0.0,.09,close_phase)*(1.0-smoothstep(.09,.18,close_phase))
-				var land := smoothstep(.31,.36,close_phase)*(1.0-smoothstep(.36,.49,close_phase))
-				var rise := sin(PI*clampf((close_phase-.10)/.26,0.0,1.0))
-				var return_lift := sin(PI*clampf((close_phase-.83)/.17,0.0,1.0))
-				hunter.pivot.position.y += bom_hop_strength*(.18*rise+.065*return_lift-.07*(crouch+land))
-			if attack and pose == "auto_thrust" and bom_shoving:
-				_pose_saebom_palm(hunter, close_phase)
-			rally_art.pose_after_actor_sample(not attack and not assisting and not dodge)
-			if pose not in ["team","rally"] and not (attack and bom_shoving):
-				if attack and pose=="auto_thrust" and pose_clock>=BASIC_ROPE_LOAD and pose_clock<BASIC_ROPE_RELEASE:basic_rope_empty=false
-				BasicRope.set_loaded(hunter,not basic_rope_empty)
+			hunter.animate(delta,facing,approach_phase,false,"idle",pose_clock,false)
 		hunter.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		if i!=0 or not steady_first_hunt_heads:
 			hunter_markers[i].position = hunter.position+Vector2(0,-63*BATTLEFIELD_MODEL_MULTIPLIER)
@@ -5417,7 +5143,7 @@ func _pose_first_hunt_deer(actor:NativeBoar, charging:bool, charge_clock:float)-
 	if action=="charge" and ApprovedDeerPose.supports(actor.native_species):
 		ApprovedDeerPose.ram_landing(actor.rig,frame-float(adult_markers.charge_release))
 	elif action=="hit" and ApprovedDeerPose.supports(actor.native_species):
-		var heavy:=not hit_on_hunter and hit_kind in ["native_manual","sling_contact"]
+		var heavy:=not hit_on_hunter and hit_kind in ["native_manual"]
 		var deer_hit_age:=BASIC_RECOIL_TIME-basic_recoil
 		ApprovedDeerPose.apply(actor.rig,"heavy_hit" if heavy else "hit",deer_hit_age/BASIC_RECOIL_TIME*.74 if heavy else deer_hit_age,weight*.8,true)
 
@@ -5443,7 +5169,7 @@ func draw_stage() -> void:
 		corners.append(corners[0])
 		battlefield.draw_polyline(corners,Color(.32,.78,1),2,true)
 	if not combat_layout or app.battle_effect_level() == 2:return
-	if hit_on_hunter or hit_damage <= 0 or hit_kind in ["sling_contact","native_manual",URAM_FIELD_CAST]: return
+	if hit_on_hunter or hit_damage <= 0 or hit_kind in ["native_manual",URAM_FIELD_CAST]: return
 	if hit_kind == "auto_thrust" and _uses_forest_duel_spacing() and is_instance_valid(first_hunt_blade):
 		return
 	var duration := .28 if hit_kind == "team" else .24 if hit_kind == "strike" else .16
@@ -5525,10 +5251,6 @@ func _finish_visual_ready() -> bool:
 		ManualHunt.HAN_SPEAR_2: span = .56
 		ManualHunt.URAM_CLUB_2: span = 1.90
 		URAM_FIELD_CAST: span = ShieldWave.FIELD_SECONDS
-		"team":
-			if hit_kind == "sling_contact":
-				span = 1.22
-				age = stone_hit_age
 	if span > 0.0:
 		deer.modulate.a=1.0-smoothstep(maxf(.16,span-.5),span,age)
 		var visual_end := span

@@ -934,4 +934,4 @@ func refresh_model_toggle() -> void:
 	legacy_model_button.set_pressed_no_signal(ModelSelection.legacy)
 	legacy_model_label.text = "구모델 ON" if ModelSelection.legacy else "구모델 OFF"
 	legacy_model_button.self_modulate = Color("e2c77c") if ModelSelection.legacy else Color.WHITE
-	legacy_model_button.accessibility_name = "구모델 %s · 모든 사냥터와 1대1 테스트에 적용" % ("켜짐" if ModelSelection.legacy else "꺼짐, 신모델 사용")
+	legacy_model_button.accessibility_name = "구모델 %s · 모든 사냥터와 패링 테스트에 적용" % ("켜짐" if ModelSelection.legacy else "꺼짐, 신모델 사용")

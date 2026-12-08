@@ -43,6 +43,7 @@ var attachment: BoneAttachment3D
 var front_guard := true
 
 func _ready() -> void:
+	preload("res://design_han_v3/uram_style.gd").watch(self)
 	standard_rig = MODEL.instantiate() as Node3D
 	add_child(standard_rig)
 	_use_rig(standard_rig)
