@@ -2,6 +2,8 @@
 
 - Version convention (explicit user correction, 2026-12-07): `0.<full-package build>.<current patch build>`. The latest full Android package is build 470, so patch build 471 is **0.470.471**, never 0.379.471 or 0.452.471. Update the middle component whenever the approved full-package baseline changes. This release numbering is separate from immutable legacy updater transport/signing channel identifiers; preserve those compatibility channels and published records.
 
+- Windows full package and cumulative update **0.470.474** were published on 2026-12-10. Exact new EXE baseline evidence is in root `build/full-baseline-windows-0.470.474/reference`. Preserve the existing Windows 444 compatibility channel/reference (`full-baseline-windows-0.442.444/published-reference`) for existing clients; do not use the new EXE's reference to build a patch advertised to old 444 clients. Android public version remains **0.470.473**, full APK baseline **0.470.470**. See `docs/windows-full-0.470.474.md` for verification and pins.
+
 - Share instructions, builds, or QA artifacts to a handoff folder only when the user explicitly requests sharing. Ordinary development and publication do not authorize handoff copies. This latest user rule overrides automatic sharing instructions below.
 
 - Preserve existing local work, Git commit history, branches, tags, and release records.
