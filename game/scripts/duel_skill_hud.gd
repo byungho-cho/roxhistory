@@ -310,9 +310,9 @@ func enable_portrait_damage_feedback()->void:
 		if(defeated && has_defeated_art){
 			original=texture(defeated_art,UV);
 		}else if(!defeated && has_hurt_art && wound>0.0){
-			vec4 hurt=texture(hurt_art,UV);
-			float blended_alpha=mix(original.a,hurt.a,wound);
-			original=vec4(mix(original.rgb*original.a,hurt.rgb*hurt.a,wound)/max(.001,blended_alpha),blended_alpha);
+			// Supplied states have different chest/face compositions. Show one
+			// authored state at a time instead of ghosting two misaligned faces.
+			original=texture(hurt_art,UV);
 		}
 		vec3 rgb=original.rgb;
 		float luma=dot(rgb, vec3(.2126,.7152,.0722));

@@ -20,7 +20,7 @@ Sources: local handoff `00117-202612092050-사냥전투_HUD_연계_카메라_통
 
 The current Chapter 1 squad and 1-5 laboratory have **no next-chain-actionable state**. With the user's explicit answer, those routes receive no invented chain timer, auto-cast or false success highlight. Only the existing legacy chain state after a confirmed block drives the next actionable actor's portrait/upper cue; its existing acceptance/cancellation/expiry rules remain unchanged.
 
-The provided normal states are chest compositions, while hit/KO states are closer face compositions. Native five-character captures show that authored framing difference. They are not silently replaced with old art or fabricated crops. Source PNG bytes are preserved. Physical Fold touch/brightness/thermal review was waived by the user and is **not claimed**; cover/unfold aspect-ratio checks are desktop simulations.
+The provided normal states are chest compositions, while hit/KO states are closer face compositions. Native five-character captures show that authored framing difference. The existing wound duration is retained, but each authored state is shown alone to avoid crossfading two differently positioned faces. They are not silently replaced with old art or fabricated crops. Source PNG bytes are preserved. Physical Fold touch/brightness/thermal review was waived by the user and is **not claimed**; cover/unfold aspect-ratio checks are desktop simulations.
 
 ## Verification
 
