@@ -7,6 +7,7 @@ var in_flight: Dictionary = {}
 var held: Dictionary = {}
 var failed: Dictionary = {}
 var last_pump_frame := -1
+var observed_progress: Dictionary = {}
 
 func finish_pending() -> void:
 	# Drain worker tokens before engine teardown, including requests no longer wanted.
@@ -24,6 +25,8 @@ func set_paths(paths: PackedStringArray) -> void:
 		if not wanted.has(path):held.erase(path)
 	for path in failed.keys():
 		if not wanted.has(path):failed.erase(path)
+	for path in observed_progress.keys():
+		if not wanted.has(path):observed_progress.erase(path)
 	for path in paths:request(path)
 
 
@@ -90,7 +93,24 @@ func _request(path: String) -> Error:
 
 
 func _status(path: String) -> int:
-	return ResourceLoader.load_threaded_get_status(path)
+	var progress: Array = []
+	var result := ResourceLoader.load_threaded_get_status(path, progress)
+	if wanted.has(path) and not progress.is_empty():observed_progress[path] = clampf(float(progress[0]),0.,1.)
+	return result
+
+
+func progress() -> float:
+	if wanted.is_empty():return 0.
+	var total := 0.
+	var completed := 0.
+	for path: String in wanted:
+		# The screen script brings in its own model/art dependency graph. Treating
+		# it like one tiny icon made an equal-count bar jump to 98% and wait.
+		var weight := 64. if path.ends_with("/deer_hunt_screen.gd") else 1.
+		total += weight
+		if held.has(path):completed += weight
+		elif in_flight.has(path):completed += weight * minf(.98,float(observed_progress.get(path,0.)))
+	return clampf(completed/total,0.,1.)
 
 
 func _collect(path: String) -> Resource:

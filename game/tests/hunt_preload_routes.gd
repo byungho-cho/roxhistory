@@ -103,6 +103,8 @@ func run() -> void:
 	root.add_child(app)
 	await process_frame
 	if not app.model.start_new({},true):quit(91);return
+	# Resource navigation is tested here; the current first-view cinematic has its own suite.
+	app.model.state[app.HUNT_CHAPTER_ONE.INTRO_SEEN_KEY]=true
 	await app.enter_game()
 	await frames(30)
 	# Earliest real 1-1 entry in a fresh process, while threaded assets may still be cold.
@@ -140,7 +142,7 @@ func run() -> void:
 	await finish_intro(s)
 	press(button_pos("HuntStage2"))
 	ck(app.hunt_stage==2 and app.hunt_preloader.wanted.has(STAG) and app.hunt_preloader.wanted.has(FOREST) and not app.hunt_preloader.wanted.has(JUVENILE),"touching unlocked 1-3 warms only that catalog prey pair")
-	prep_paths = app.hunt_preparation_paths(1)
+	prep_paths = app.hunt_preparation_paths(3) # Current 1-4 roster contains the duplicate flower deer.
 	ck(app.hunt_preparation_paths(2).count(STAG)==1 and prep_paths.count(FOREST)==1,"repeated prey appearances still request each actual resource once")
 	press(button_pos("PrepareHunt"))
 	actual = await wait_for_prep()

@@ -1,0 +1,45 @@
+extends SceneTree
+class Immediate extends "res://scripts/hunt_resource_preload.gd":
+	var lookups:=0
+	func _cached(_path:String)->Resource:
+		lookups+=1;return Resource.new()
+	func _is_usable(_path:String,value:Resource)->bool:return value!=null
+var failures:=0
+var checks:=0
+func _initialize():run.call_deferred()
+func ck(ok:bool,label:String):
+	checks+=1;print("WARM466 ","PASS " if ok else "FAIL ",label)
+	if not ok:failures+=1
+func run():
+	if "--test-ui" not in OS.get_cmdline_user_args():quit(90);return
+	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
+	app.hunt_background_suppressed=true;app.application_active=true;app.model.start_new({},true)
+	await app.enter_game()
+	await physics_frame;await physics_frame;await process_frame
+	app.set_process(false)
+	var cache=Immediate.new();app.hunt_preloader=cache
+	app.hunt_background_suppressed=false;app.hunt_background_age=0.
+	app.application_active=false;app._tick_background_hunt_warm(30.)
+	ck(cache.wanted.is_empty(),"no new background work while app inactive")
+	app.application_active=true;app.modal=true;app._tick_background_hunt_warm(30.)
+	ck(cache.wanted.is_empty(),"modal interaction does not start background preparation")
+	app.modal=false;app._tick_background_hunt_warm(1.)
+	ck(cache.wanted.is_empty(),"first village frame does not force hunt resources into startup")
+	app._tick_background_hunt_warm(1.)
+	ck(cache.held.has(app.HUNT_SCREEN_PATH),"idle village queues the existing preparation manifest")
+	var calls=cache.lookups;app._tick_background_hunt_warm(100.)
+	ck(cache.lookups==calls,"idle frames never duplicate an already requested warm-up")
+	app.hunt_stage=0;app.show_screen("hunt_select");await process_frame
+	await app.show_screen("play");await process_frame
+	ck(cache.held.has(app.HUNT_SCREEN_PATH),"returning from selection to village retains the reusable resource cache")
+	app.notification(Node.NOTIFICATION_OS_MEMORY_WARNING)
+	ck(cache.held.is_empty() and cache.wanted.is_empty() and app.hunt_background_suppressed,"OS memory pressure releases optional idle cache")
+	app._tick_background_hunt_warm(100.)
+	ck(cache.wanted.is_empty(),"memory pressure does not immediately trigger the same work again")
+	cache.set_paths(PackedStringArray([app.HUNT_SCREEN_PATH]))
+	ck(cache.held.has(app.HUNT_SCREEN_PATH),"explicit preparation still works after optional warm-up is suppressed")
+	app.show_screen("title");await process_frame
+	ck(cache.held.is_empty() and cache.wanted.is_empty(),"leaving the gameplay session releases the hunt pins")
+	app.queue_free();await process_frame;await process_frame
+	print("WARM466 RESULT ",checks," checks ",failures," failures")
+	quit(int(failures>0))

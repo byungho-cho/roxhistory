@@ -61,6 +61,10 @@ const HUNT_PREP_MODELS := [
 const HUNT_PREP_WAIT_SECONDS := 10.0
 var hunt_preloader := HUNT_PRELOADER.new()
 var hunt_loading:Control
+const HUNT_LOADING_UI=preload("res://scripts/hunt_loading_overlay.gd")
+const HUNT_BACKGROUND_DELAY:=2.0
+var hunt_background_age:=0.
+var hunt_background_suppressed:=false
 
 var hunt_preparation_cancelled := false
 var intro_music: Array[AudioStreamPlayer] = []
@@ -349,13 +353,16 @@ func refresh_viewport_metrics() -> void:
 		maxf(18.0, maxf(bounds.position.y, h - bounds.end.y)))
 
 func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapter_record_reward:=false) -> void:
+	if next=="title":hunt_background_suppressed=false;hunt_background_age=0.
 	if screen=="title" and next!="title" and is_instance_valid(early_video_layer):
 		early_video_layer.queue_free()
 		early_video_layer=null
 		opening_external=false
 	if next != "hunt" and hunt_power_input_covered(): unlock_hunt_power_lock()
-	if screen in ["hunt","hunt_select"] and next not in ["hunt","hunt_select"] and not (next == "intro" and hunt_intro_pending):
+	# Retain only the current hunting manifest through the village, not all stages.
+	if next not in ["hunt","hunt_select","play"] and not (next == "intro" and hunt_intro_pending):
 		hunt_preloader.set_paths(PackedStringArray())
+		hunt_background_age=0.
 	if is_instance_valid(world) and is_instance_valid(world.player):
 		world.player.settle_pan(false)
 	if screen=="title" and next!="title":
@@ -1813,6 +1820,8 @@ func _process(delta: float) -> void:
 	performance_diagnostics.tick(self,delta)
 	_tick_hunt_power_auto()
 	hunt_preloader.pump()
+	_tick_background_hunt_warm(delta)
+	if is_instance_valid(hunt_loading):hunt_loading.sample(hunt_preloader.progress(),delta,application_active)
 	if screen=="intro":
 		if hunt_record != null:
 			if application_active and not modal and not intro_preparing and not intro_leaving and not is_instance_valid(prepared_record_hunt) and intro_player.stream_position >= RECORD_HUNT_WARM_AT:
@@ -2776,25 +2785,20 @@ func warm_hunt_resources(stage_id: int = -1) -> void:
 
 
 
+func _tick_background_hunt_warm(delta:float)->void:
+	if screen!="play" or not application_active or modal or hunt_preparing or hunt_background_suppressed:return
+	if not is_instance_valid(world) or model.state.is_empty() or village_entry_active():return
+	if not hunt_preloader.wanted.is_empty():return
+	hunt_background_age+=maxf(0.,delta)
+	if hunt_background_age>=HUNT_BACKGROUND_DELAY:
+		warm_hunt_resources()
+
 func show_hunt_loading()->void:
 	if is_instance_valid(hunt_loading):return
-	var shade:=ColorRect.new()
-	shade.name="HuntResourceWait"
-	shade.color=Color(0,0,0,.72)
-	stage.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter=Control.MOUSE_FILTER_STOP
-	hunt_loading=shade
-	var icon:=picture(shade,preload("res://assets/ui/d0020/hourglass-teal-amber-illustrated.png"),Rect2(-24,-24,48,48))
-	icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER,Control.PRESET_MODE_KEEP_SIZE)
-	var status := label(shade,"사냥터 준비 중",18,Color("fff0d0"))
-	status.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	status.offset_left = -110
-	status.offset_right = 110
-	status.offset_top = 31
-	status.offset_bottom = 62
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hunt_loading=HUNT_LOADING_UI.new()
+	stage.add_child(hunt_loading)
+	hunt_loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hunt_loading.sample(hunt_preloader.progress(),0.,application_active)
 
 func close_hunt_loading()->void:
 	if is_instance_valid(hunt_loading):
@@ -3368,6 +3372,12 @@ func _quit_after_windows_cleanup() -> void:
 	queue_free()
 
 func _notification(what: int) -> void:
+	if what==NOTIFICATION_OS_MEMORY_WARNING and screen=="play" and not hunt_preparing:
+		# Release optional idle cache under OS pressure; the next click uses the
+		# ordinary bounded loader. Never build scene nodes in a worker thread.
+		hunt_background_suppressed=true
+		hunt_preloader.set_paths(PackedStringArray())
+		return
 	# Synthetic tests issue PAUSED/RESUMED explicitly; desktop focus is external.
 	if test_mode and what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_IN]: return
 	if OS.has_feature("windows") and what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_IN]:

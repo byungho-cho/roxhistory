@@ -1,0 +1,15 @@
+# Hunting resource readiness and animated wait — 0.452.466
+
+Root cause: a fresh deer_hunt_screen.gd load recursively resolves its models, motion libraries and art. Published .465 APK resources measured on desktop: 7095.5ms cold click-to-preparation, 184.6ms warm repeat; the script dependency load alone was 7004.9ms. No hang reproduced. A shared-helper dependency cleanup and sub-thread-loading experiment did not materially reduce cold parsing and were reverted.
+
+Optimization: start the existing resource-only loader after two active, unblocked village seconds, after village entry presentation. No scene construction on workers, no wait added to village entry. Keep the single current hunting manifest when returning to the village; other full-screen destinations/title release it. Stage selection still replaces/deduplicates its own manifest, so later stages don't accumulate. OS memory warning releases optional village cache and suppresses idle requests until a new session; explicit hunting remains available.
+
+Source measurement after idle prewarming: 299.1ms first click, 183.0ms after village round-trip. Initial dependency work still takes about 7.3s and idle preparation completed after 8.85s; this is hidden ahead of intent, not a claim that raw parsing got 95% faster. Clicking immediately can still require a real wait. Desktop figures are not physical Fold timings.
+
+Wait UI: centred responsive dark/gold card; hourglass sway, orbit and progress sheen. Progress derives from native threaded-loader observations, weighted for the heavy scene dependency graph; no clock-based fake completion. Fixed-width percentage label changes without recreating controls. Animation continues at unchanged progress, freezes with inactive app, and does not create per-frame nodes. Still-ready navigation does not add a loading frame or minimum timer. Existing retry, cancel, supersession, pause/resume and watchdog remain.
+
+Verification: hunt_loading_466 (15), hunt_background_466 (10), hunt_preload_routes (25, including watchdog). The old route test now explicitly skips the separately tested first-view cinematic and uses the current 1-4 duplicate-deer roster for its dedup assertion. It is not a gameplay rebalance. Old pre-V3 hunt_readiness_main_tests assumptions are not reported passing. Existing whole-world CanvasItem/ObjectDB teardown warnings remain.
+
+Logs: E:/RoxHistory/Scratch/Hunt-Loading-466. Published baseline measurement: E:/RoxHistory/Scratch/Hunt-Loading-465/packed-report.json. New source timing: optimized-report.json in current log directory. Preview recording uses scripted percentage only in an external UI fixture to show movement; production never uses it. No reference videos/assets or game models were changed. No handoff copies requested.
+
+Build/release: Android only, official scripts, existing signing key, local installers in D:/workspace/roxhistory/build. Full baseline remains 0.452.452; immutable transport IDs stay unchanged. No physical device verification for this task.
