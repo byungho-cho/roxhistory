@@ -343,6 +343,8 @@ func reset(id:String)->void:
 	linked_outer_glow.peak_tint={"hangyeol":Color("d7faff"),"uram":Color("fff4d2"),"saebom":Color("effcff"),"gahui":Color("ebfffc"),"bau":Color("fff5d2")}[id]
 	chain_art.size=Vector2.ONE*(67.147 if id=="uram" else 81.)
 	chain_art.position=Vector2.ONE*(6.9265 if id=="uram" else 0.)
+	ultimate_off.size=chain_art.size
+	ultimate_off.position=chain_foreground.position+chain_art.position
 	character=id;normal_ready=false;chain_ready=false;normal_age=0;chain_age=0;phase=0;normal_entries=0;chain_entries=0
 	near_mode=false
 	state_primed=false;normal_announced=false;ultimate_announced=false

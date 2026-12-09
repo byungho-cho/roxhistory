@@ -65,6 +65,7 @@ func run():
 		check(h.badge_button.size==Vector2(70.5,70.5) and h.chain_button.size==Vector2(106.05,106.05),ids[i]+" enlarged touch targets were not globally shrunk")
 		check(h.ultimate_inner.material.get_shader_parameter("shield_wave")==bool(ids[i]=="uram") and not h.normal_inner.material.get_shader_parameter("shield_wave"),ids[i]+" only Uram ultimate uses the shield wave")
 		check(is_equal_approx(h.chain_art.size.x,67.147 if ids[i]=="uram" else 81.),ids[i]+" shield artwork uses reference 83 percent scale without changing button")
+		check(h.ultimate_off.size==h.chain_art.size and h.ultimate_off.position==h.chain_foreground.position+h.chain_art.position,ids[i]+" inactive silhouette and active artwork retain exactly the same rectangle")
 		var overlaps:=0
 		for y in range(-30,145,2):
 			for x in range(-85,145,2):

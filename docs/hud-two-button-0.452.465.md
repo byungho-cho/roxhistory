@@ -12,7 +12,7 @@ Source: E:/shared-handoff/dev/00114-202612091242-전투HUD_5인_완충VFX_확정
 
 ## Verification and remaining review
 
-135 state/geometry checks; 840 real Godot input dispatch checks (five heroes, three adjacent rows, desktop 1280x720 and 1280x966); existing memo regression 120; existing parry rules 87 at 1X/2X; five real solo replay tests 50. Original asset hashes in build/qa-hud465/assets-verified.json. Existing full-world CanvasItem/ObjectDB shutdown warnings remain. Old gold-Han/countdown/pop/geometry assertions are superseded, not reported passing.
+140 state/geometry checks; 840 real Godot input dispatch checks (five heroes, three adjacent rows, desktop 1280x720 and 1280x966); existing memo regression 120; existing parry rules 87 at 1X/2X; five real solo replay tests 50. Original asset hashes in build/qa-hud465/assets-verified.json. Existing full-world CanvasItem/ObjectDB shutdown warnings remain. Old gold-Han/countdown/pop/geometry assertions are superseded, not reported passing.
 
 Physical Fold explicitly requested: adb devices and mDNS empty. Current wireless address requested. No physical taps, heat/performance or Fold video claimed. Desktop UI-state preview is separate from real-device verification.
 
@@ -21,3 +21,5 @@ Android review build only, using existing signing key and scripts/build-release.
 Reference follow-up: ported the renderer's tapered, rippling ribbon geometry, gradient/gleam layers and per-circle phase offsets; matched the 0.08s rim onset. The centred charge aperture now includes its thin translucent outline. Interior ribbon phase uses the same clock and offset as the rim. These are procedural Godot effects; reference video/background pixels are never game resources.
 
 The procedural rim caches its 59-sample colour ramp until palette changes; no per-frame colour-gradient allocations at each ribbon vertex.
+
+The Uram inactive silhouette uses the identical fixed .83 artwork rectangle as the active shield; only its aperture changes during charging.
