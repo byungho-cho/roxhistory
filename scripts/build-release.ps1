@@ -117,12 +117,17 @@ try {
         if ((Get-FileHash -LiteralPath $key).Hash -ne $keyHash) { throw 'Signing key unexpectedly changed.' }
     }
     if (-not $AndroidOnly) {
-        # The app's test mode uses a separate save/preferences directory. A smoke
-        # launch must never migrate or finish jobs in the player's live save.
-        # Limit wall-clock frame rate: a fast headless frame counter can quit
-        # while the threaded backend is compiling and unload its resources.
+        # Exercise the real renderer: the headless dummy RenderingServer cannot
+        # read blend-shape arrays used by the approved village model adapter.
+        # Keep bootstrap caches as well as saves outside the player's profile.
+        # Dummy audio is only a smoke-test option; some build sessions have no
+        # WASAPI output device. Installer audio settings are unchanged.
         $runtimeLog = Join-Path $logs 'windows-runtime.log'
-        $process = Start-Process -FilePath $pendingExe -ArgumentList @('--headless','--max-fps','60','--quit-after','900','--log-file',$runtimeLog,'--','--test-ui') -WindowStyle Hidden -PassThru -Wait
+        $previousSmokeAppData = $env:APPDATA
+        try {
+            $env:APPDATA = (New-Item -ItemType Directory -Force (Join-Path $logs "windows-smoke-$version")).FullName
+            $process = Start-Process -FilePath $pendingExe -ArgumentList @('--audio-driver','Dummy','--max-fps','60','--quit-after','600','--log-file',$runtimeLog,'--','--test-ui') -WindowStyle Hidden -PassThru -Wait
+        } finally { $env:APPDATA = $previousSmokeAppData }
         if ($process.ExitCode -ne 0) { throw 'Windows runtime smoke check failed.' }
         if (Select-String -LiteralPath $runtimeLog -Pattern '^(SCRIPT ERROR:|ERROR:)') { throw 'Windows runtime reported a script or resource error.' }
     }
