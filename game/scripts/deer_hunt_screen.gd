@@ -2319,8 +2319,9 @@ func _choose_hunt_cell(hero:int,reserved:Array[int]) -> void:
 
 func _persist_hunt_formation(automatic := false) -> bool:
 	if not formation_changed and not automatic:
-		return true
+		return app.remember_hunt_setup()
 	var next:Dictionary = app.model.state.duplicate(true)
+	if not chapter_record_entry: next[app.HUNT_LAST_STAGE_KEY] = int(app.hunt_stage)
 	if automatic and not app.stage_hunt_auto_debit(next, self):
 		return false
 	if formation_changed:

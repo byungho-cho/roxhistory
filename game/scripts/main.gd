@@ -64,6 +64,7 @@ var hunt_preloader := HUNT_PRELOADER.new()
 var hunt_loading:Control
 const HUNT_LOADING_UI=preload("res://scripts/hunt_loading_overlay.gd")
 const HUNT_BACKGROUND_DELAY:=2.0
+const HUNT_LAST_STAGE_KEY := "hunt_last_stage"
 var hunt_background_age:=0.
 var hunt_background_suppressed:=false
 
@@ -354,6 +355,8 @@ func refresh_viewport_metrics() -> void:
 		maxf(18.0, maxf(bounds.position.y, h - bounds.end.y)))
 
 func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapter_record_reward:=false) -> void:
+	if next != screen and not from_chapter_record and (screen == "hunt_select" or (screen == "hunt" and is_instance_valid(hunt))):
+		if not remember_hunt_setup(): return
 	if next=="title":hunt_background_suppressed=false;hunt_background_age=0.
 	if screen=="title" and next!="title" and is_instance_valid(early_video_layer):
 		early_video_layer.queue_free()
@@ -1388,6 +1391,7 @@ func start_region() -> void:
 func enter_game(first_entry:=false,spread_hud:=false) -> void:
 	if model.state.is_empty():
 		return
+	restore_last_hunt_stage()
 	if village_alerts and VillageNotifications.EVENTS.any(func(event):return VillageNotifications.setting(model.state,event)):
 		village_alerts.request_permission()
 	if not is_instance_valid(world):
@@ -2760,9 +2764,43 @@ func open_hunt() -> void:
 	cancel_task()
 	gestures.clear()
 	world.player.direction = Vector2.ZERO
-	hunt_stage = HUNT_CHAPTER_ONE.route_id(1)
-	hunt_prey_id = HUNT_CHAPTER_ONE.FLOWER
+	restore_last_hunt_stage()
 	show_screen("hunt_select")
+
+func saved_hunt_stage() -> int:
+	var fallback := HUNT_CHAPTER_ONE.route_id(1)
+	var raw:Variant = model.state.get(HUNT_LAST_STAGE_KEY,fallback)
+	if not (raw is int or raw is float) or not is_finite(float(raw)) or float(raw) != floorf(float(raw)):
+		return fallback
+	var id := int(raw)
+	return id if hunt_stage_is_unlocked(id) else fallback
+
+func restore_last_hunt_stage() -> void:
+	var restored := saved_hunt_stage()
+	if restored != hunt_stage:
+		hunt_preloader.set_paths(PackedStringArray())
+		hunt_background_age = 0.0
+	hunt_stage = restored
+	hunt_prey_id = _hunt_lead_species(restored)
+
+func remember_hunt_setup() -> bool:
+	# Save setup only: never persist combat HP/SP, clocks, casts or outcome.
+	# Codex replay and the hidden parry layout probe must not change this state.
+	if model.state.is_empty(): return true
+	if screen == "hunt" and is_instance_valid(hunt) and hunt.chapter_record_entry: return true
+	if not hunt_stage_is_unlocked(hunt_stage): return true
+	var next:Dictionary = model.state.duplicate(true)
+	next[HUNT_LAST_STAGE_KEY] = hunt_stage
+	if screen == "hunt" and is_instance_valid(hunt):
+		var raw:Variant = next.get(hunt.FORMATION_SAVE_KEY,{})
+		var cells:Dictionary = raw.duplicate() if raw is Dictionary else {}
+		for i in hunt.prep_ally_indices:
+			cells[hunt.FORMATION_HERO_IDS[i]] = hunt.assigned_cells[i]
+		next[hunt.FORMATION_SAVE_KEY] = cells
+	if next == model.state: return true
+	if not model.commit(next): return false
+	if screen == "hunt" and is_instance_valid(hunt): hunt.formation_changed = false
+	return true
 
 func hunt_preparation_paths(stage_id: int, party_override: Array = []) -> PackedStringArray:
 	# The preparation scene builds three shared rigs even when the story shows one.
@@ -2835,6 +2873,7 @@ func _reset_hunt_progress(on_reset: Callable) -> void:
 	var next := model.state.duplicate(true)
 	if not recruited.is_empty():
 		next["hunt_ch1_recruited"] = recruited
+	next.erase(HUNT_LAST_STAGE_KEY)
 	next["hunt_cleared"] = 0
 	next[HUNT_CHAPTER_ONE.CLEARS_KEY] = {}
 	next.erase(HUNT_CHAPTER_ONE.BEST_STARS_KEY)
@@ -2892,6 +2931,7 @@ func prepare_next_hunt() -> void:
 
 func leave_hunt_result_to_village() -> void:
 	if screen == "hunt":
+		if not remember_hunt_setup(): return
 		hunt = null
 		hunt_prey_id = "forest"
 		if is_instance_valid(world):
@@ -3120,12 +3160,13 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: 
 		if automatic: hunt_auto.stop("사냥터를 불러오지 못했습니다.")
 		toast("사냥터를 불러오지 못했어요. 다시 시도해 주세요.",4.0)
 		return
-	if not party_change.is_empty():
-		var next:Dictionary=model.state.duplicate(true)
-		next[HUNT_FORMATION.SAVE_KEY]=party_change.party.duplicate()
-		if not model.commit(next):
-			toast("편성을 저장하지 못했어요.",3.)
-			return
+	# Commit the selected destination before combat can start or the app can stop.
+	var next:Dictionary=model.state.duplicate(true)
+	next[HUNT_LAST_STAGE_KEY]=selected_stage
+	if not party_change.is_empty():next[HUNT_FORMATION.SAVE_KEY]=party_change.party.duplicate()
+	if next != model.state and not model.commit(next):
+		toast("사냥 설정을 저장하지 못했어요.",3.)
+		return
 	hunt_stage = selected_stage
 	hunt_prey_id = _hunt_lead_species(selected_stage)
 	toast_time = 0.0
@@ -3188,11 +3229,13 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 
 func retry_hunt() -> void:
 	if screen != "hunt": return
+	if not remember_hunt_setup(): return
 	hunt = null
 	show_screen("hunt")
 
 func close_hunt() -> void:
 	if screen!="hunt":return
+	if not remember_hunt_setup(): return
 	hunt = null
 	hunt_prey_id = "forest"
 	show_screen("hunt_select")
@@ -3358,6 +3401,7 @@ func _go_to_title_from_village() -> void:
 		show_modal("다시 시작","게임을 다시 열지 못했습니다. 한 번 더 눌러 주세요.",[{"text":"확인","action":close_modal}])
 
 func _restart_application_for_update() -> bool:
+	if screen in ["hunt","hunt_select"] and not remember_hunt_setup(): return false
 	# Use the same native restart as the verified patch installer. A fresh
 	# launch resets manifest-check state and mounts any downloaded patch.
 	if OS.has_feature("android"):
@@ -3375,6 +3419,7 @@ func resume_from_title() -> void:
 
 
 func save_and_quit_windows() -> bool:
+	if screen in ["hunt","hunt_select"] and not remember_hunt_setup(): return false
 	if is_instance_valid(world) and not model.save_position(world.player.position): return false
 	windows_unfocused_since = -1
 	_quit_after_windows_cleanup()
@@ -3406,6 +3451,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		go_back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if screen in ["hunt","hunt_select"]: remember_hunt_setup()
 		finish_village_entry()
 		var was_demolition:=not demolition_key.is_empty()
 		if was_demolition:close_modal()
@@ -3437,6 +3483,7 @@ func _notification(what: int) -> void:
 		sync_audio()
 		if is_instance_valid(world): world.player.presentation_paused = modal
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if screen in ["hunt","hunt_select"] and not remember_hunt_setup(): return
 		if is_instance_valid(world) and not is_instance_valid(parry_lab): model.save_position(world.player.position)
 		_quit_after_windows_cleanup()
 
