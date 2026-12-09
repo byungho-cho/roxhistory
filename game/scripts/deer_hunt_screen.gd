@@ -161,7 +161,7 @@ var hit_damage := 0
 var hit_on_hunter := false
 var damage_numbers := preload("res://scripts/hunt_damage_numbers.gd").new()
 const IMPACT_SECONDS := RULES.POSE_SECONDS * .5
-const JumpMotion := preload("res://scripts/res011_lab_preview.gd")
+const JumpMotion := preload("res://scripts/combat_pose_driver.gd")
 # Final 1920×1080 placement centers expressed in the 960×540 game canvas.
 const ALLY_CELLS := [Vector2(396.5,377.5),Vector2(422.75,321.75),Vector2(475.25,358.75),
 	Vector2(449,266),Vector2(501.5,303),Vector2(554,340)]

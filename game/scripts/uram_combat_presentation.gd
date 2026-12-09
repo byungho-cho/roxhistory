@@ -1,10 +1,10 @@
 extends Node3D
 ## RES-060 visual rig. The existing combat skeleton still drives contact queries.
 
-const MODEL := preload("res://assets/characters/res060/uram-combat.glb")
-const SHIELD_ACTION_MODEL := preload("res://assets/characters/res060/uram-shield-actions.glb")
-const SPIRIT_BASH_MODEL := preload("res://assets/characters/res072/uram-basic.glb")
-const SPIRIT_GUARD_MODEL := preload("res://scripts/uram_fist_assets/uram-guard-closed.glb")
+const MODEL := preload("res://assets/runtime/combat470/uram-combat.res")
+const SHIELD_ACTION_MODEL := preload("res://assets/runtime/combat470/uram-shield.res")
+const SPIRIT_BASH_MODEL := preload("res://assets/runtime/combat470/uram-basic.res")
+const SPIRIT_GUARD_MODEL := preload("res://assets/runtime/combat470/uram-guard.res")
 const BASH_JOINT_NAMES := ["RightForeArm", "RightArm", "RightShoulder", "Spine", "Spine01", "Spine02"]
 const BASH_JOINT_WEIGHTS := [.60, .50, .25, .08, .06, .045]
 # Top and bottom of the rolled hide rim in the approved shield's local units.

@@ -94,21 +94,18 @@ func _sync_sound()->void:
   for voice in track.players:voice.volume_db=0.0 if enabled else -80.0
 
 func target_pixel()->Vector2:
- if lab.stage!=null and lab.stage.opponent!=null:
-  return lab.stage.opponent.preview.position
+
  if not lab.effects.targets.is_empty():
   return px(lab.effects.targets[0].global_position)
  return px(lab.actor.global_position+lab.actor.basis.z.normalized()*2.0)
 
 func _ground_target()->Vector3:
- return preload("res://scripts/motion_lab_stage.gd").floor_point(lab.camera,target_pixel()*render_scale)
+ return preload("res://scripts/combat_projection.gd").floor_point(lab.camera,target_pixel()*render_scale)
 
 func unit_positions()->Array:
  var result:Array=[lab.actor.global_position]
- if lab.stage!=null and lab.stage.opponent!=null:result.append(_ground_target())
- else:
-  for enemy in lab.effects.targets:
-   if enemy.visible:result.append(enemy.global_position)
+ for enemy in lab.effects.targets:
+  if enemy.visible:result.append(enemy.global_position)
  return result
 
 func px(point:Vector3)->Vector2:return lab.camera.unproject_position(point)/render_scale

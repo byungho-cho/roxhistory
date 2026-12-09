@@ -2,8 +2,8 @@ extends RefCounted
 ## Production wildlife presentation adapter only. Never owns rewards, HP,
 ## stage unlocks, AI, navigation or hit resolution.
 
-const Motion := preload("res://scripts/model_motion_profile.gd")
-const WildlifeRig := preload("res://scripts/wildlife_lab_preview.gd")
+const Motion := preload("res://scripts/combat_motion_profile.gd")
+const WildlifeRig := preload("res://scripts/prey_motion_driver.gd")
 const SPECIES := ["forest", "stag", "juvenile", "adult"]
 const FIRST_CHAPTER_FINAL_STAGE := 5
 

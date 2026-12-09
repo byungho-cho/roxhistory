@@ -24,7 +24,6 @@ var performance_diagnostics := PerformanceDiagnostics.new()
 const PERFORMANCE_HUD:=preload("res://scripts/performance_hud.gd")
 var performance_hud:PanelContainer
 var parry_lab: Control
-var motion_lab_character := ""
 var parry_world_mode: ProcessMode
 var parry_work_mode: ProcessMode
 var parry_stage_mode: ProcessMode
@@ -53,12 +52,12 @@ const HUNT_FORMATION := preload("res://scripts/hunt_formation_policy.gd")
 const HUNT_PRELOADER := preload("res://scripts/hunt_resource_preload.gd")
 const HUNT_READINESS_ART := preload("res://scripts/hunt_readiness_art.gd")
 const HUNT_PREP_MODELS := [
-	"res://battlefield_reset/han_motion/Han-Battle-Ultra-Rigged-12k.glb",
+	"res://assets/runtime/combat470/han-motion.res",
 	"res://battlefield_reset/han_motion/han-action-library.res",
 	"res://battlefield_reset/han_motion/han-approved-stoneblade.glb",
-	"res://combat_drivers/han-motion.scn",
-	"res://combat_drivers/uram-motion.scn",
-	"res://combat_drivers/saebom-motion.scn",
+	"res://assets/runtime/combat470/han-pose.res",
+	"res://assets/runtime/combat470/uram-pose.res",
+	"res://assets/runtime/combat470/saebom-pose.res",
 ]
 const HUNT_PREP_WAIT_SECONDS := 10.0
 var hunt_preloader := HUNT_PRELOADER.new()
@@ -2394,10 +2393,10 @@ func begin_lab(lab: Control) -> void:
 	parry_stage_mode = stage.process_mode
 	stage.process_mode = Node.PROCESS_MODE_DISABLED
 	stage.hide()
-	mount_motion_lab(lab)
+	mount_parry_lab(lab)
 
 
-func mount_motion_lab(lab: Control) -> void:
+func mount_parry_lab(lab: Control) -> void:
 	parry_lab = lab
 	parry_lab.app = self
 	parry_lab.z_index = 57
@@ -2408,7 +2407,6 @@ func exit_parry_lab() -> void:
 	if parry_lab.has_method("stop_preview_audio"): parry_lab.stop_preview_audio()
 	parry_lab.queue_free()
 	parry_lab = null
-	motion_lab_character = ""
 	if is_instance_valid(world): world.process_mode = parry_world_mode
 	if is_instance_valid(building_workflow): building_workflow.process_mode = parry_work_mode
 	stage.process_mode = parry_stage_mode

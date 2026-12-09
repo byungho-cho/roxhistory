@@ -26,15 +26,7 @@ func create():
  donor.mount.add_child(model)
  rig=model.find_children("*","Skeleton3D",true,false)[0]
  for mesh in model.find_children("*","MeshInstance3D",true,false):mats.append(mesh.material_override)
- var largest:MeshInstance3D
- var count=0
- for mesh in donor.model.find_children("*","MeshInstance3D",true,false):
-  if mesh.mesh==null or mesh.skin==null:continue
-  var c=mesh.mesh.get_surface_count()
-  var vc=0
-  for i in c:vc+=mesh.mesh.surface_get_array_len(i)
-  if vc>count:count=vc;largest=mesh
- assert(largest!=null)
+ assert(donor.rig!=null and donor.rig.find_bone("Head")>=0 and donor.rig.find_bone("LeftFoot")>=0)
  var head=donor.rig.to_global(donor.rig.get_bone_global_rest(donor.rig.find_bone("Head")).origin)
  var foot=donor.rig.to_global(donor.rig.get_bone_global_rest(donor.rig.find_bone("LeftFoot")).origin)
  var original_height=absf(head.y-foot.y)*1.23/donor.mount.global_basis.y.length()

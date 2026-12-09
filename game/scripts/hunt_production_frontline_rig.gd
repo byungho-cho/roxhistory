@@ -1,7 +1,7 @@
 extends RefCounted
 ## Presentation only. Caller owns actor positions, timing, collision and damage.
-const MODEL_HAN := "res://combat_drivers/han-motion.scn"
-const MODEL_URAM := "res://combat_drivers/uram-motion.scn"
+const MODEL_HAN := "res://assets/runtime/combat470/han-pose.res"
+const MODEL_URAM := "res://assets/runtime/combat470/uram-pose.res"
 
 static func create(hero_key:String)->HybridCharacter:
  match hero_key:
@@ -9,7 +9,7 @@ static func create(hero_key:String)->HybridCharacter:
   "uram":return Uram.new()
  return null
 
-class Han extends "res://scripts/res011_lab_preview.gd":
+class Han extends "res://scripts/combat_pose_driver.gd":
  const CLIP_MAP:={"idle":"idle","walk":"walk","run":"run","basic":"basic_attack","attack":"basic_attack","hunt":"basic_attack","skill":"req047_ground_thrust","chain":"jump_spear_auto_r03","hit":"hit_reaction","parry":"spear_guard","guard":"spear_guard","counter":"parry_counter","death":"req045_death"}
  # Farthest +Z vertex (55) of RES050's chipped-point mesh, weighted 100% to hand.R.
  const SPEAR_BIND_TIP:=Vector3(-.323000014,.924692392,1.272105813)
@@ -126,7 +126,7 @@ class Han extends "res://scripts/res011_lab_preview.gd":
  func contact_point()->Vector2:return spear_tip_world()
  func tool_contact_world()->Vector2:return global_position+to_local(spear_tip_world())
 
-class Uram extends "res://scripts/uram_lab_rig.gd":
+class Uram extends "res://scripts/uram_motion_driver.gd":
  const CLIP_MAP:={"idle":"idle","walk":"walk","run":"run","basic":"club_attack","attack":"club_attack","hunt":"club_attack","skill":"req047_club_slam","chain":"parry","parry":"parry","hit":"hit_reaction","guard":"req045_shield_guard","counter":"req045_shield_counter","death":"req045_death"}
  func _init()->void:
   use_retouch=true;extra_motions=false

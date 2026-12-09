@@ -14,7 +14,6 @@ func run():
 	await app.enter_game()
 	app.model.state[Catalog.CLEARS_KEY]={"ch1-01":true,"ch1-02":true,"ch1-03":true,"ch1-04":true}
 	app.model.state[Picker.SAVE_KEY]=["han"]
-	Models.set_legacy(app,false)
 	app.hunt_stage=Catalog.route_id(1);app.show_screen("hunt")
 	await process_frame;await RenderingServer.frame_post_draw
 	var h=app.hunt

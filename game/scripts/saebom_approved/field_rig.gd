@@ -1,7 +1,7 @@
 extends RefCounted
 ## Plays the signed-off GLB directly. The simulation retains its own feet and target.
 
-const MODEL := preload("res://scripts/saebom_approved/sandals.glb")
+const MODEL := preload("res://assets/runtime/combat470/saebom-motion.res")
 const CLIPS := {"rest":"01_Idle","walk":"Walk","run":"Run","stop":"08_Stop","draw":"09a_DrawFromHip","idle":"09_CombatReady","attack":"10a_RangedBasic","skill":"11a_Ranged2SP","chain":"12_Support3SP","hit":"13_Hit","heavy":"14_HeavyHit","death":"17_Death"}
 var v3_adapter
 var pose_revision:=0

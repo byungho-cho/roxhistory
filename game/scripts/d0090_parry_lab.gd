@@ -97,11 +97,20 @@ func _capture_production_layout() -> Dictionary:
 	var previous_prey: String = app.hunt_prey_id
 	app.hunt_stage = Catalog.route_id(5)
 	app.hunt_prey_id = "juvenile"
+	# A layout probe must never construct the user's selected Gahui/Bau party.
+	# The parry fixture always uses Han/Uram/Saebom. This read-only temporary view
+	# is synchronous and does not commit or alter saved recruitment/formation.
+	var party_key:=preload("res://scripts/hunt_formation_policy.gd").SAVE_KEY
+	var had_party:bool=app.model.state.has(party_key)
+	var previous_party:Variant=app.model.state.get(party_key)
+	app.model.state[party_key]=["han","uram","saebom"]
 	var screen = load("res://scripts/deer_hunt_screen.gd").new()
 	screen.app = app
 	screen.size = Vector2(960,540)
 	screen.hide()
 	add_child(screen)
+	if had_party:app.model.state[party_key]=previous_party
+	else:app.model.state.erase(party_key)
 	screen.set_process(false)
 	app.hunt_stage = previous_stage
 	app.hunt_prey_id = previous_prey

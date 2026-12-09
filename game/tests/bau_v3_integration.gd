@@ -21,7 +21,7 @@ func check_models(source,legacy):
  var roots=[]
  for model in source.models.values():
   if model not in roots:roots.append(model)
- check(roots.size()==3,"combat, listening and travel models are all present")
+ check(roots.size()==2,"approved action and merged travel/listening bodies are present")
  for model in roots:
   var skeleton=model.find_children("*","Skeleton3D",true,false)[0]
   check(skeleton.get_bone_count()==21,"approved 21-bone rig retained")
@@ -39,9 +39,9 @@ func check_models(source,legacy):
 func run():
  if "--test-ui" not in OS.get_cmdline_user_args():quit(90);return
  Policy.test_recruits.clear();Policy.recruit_for_test("bau")
- for legacy in [false,true]:
+ for legacy in [false]:
   app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame
-  Models.set_legacy(app,legacy);app.application_active=true;app.model.start_new({},true)
+  app.application_active=true;app.model.start_new({},true)
   app.model.state[Catalog.INTRO_SEEN_KEY]=true;app.model.state[Catalog.CLEARS_KEY]={"ch1-01":true,"ch1-02":true,"ch1-03":true,"ch1-04":true};app.model.state["hunt_party_selection"]=["bau"]
   await app.enter_game();await physics_frame;await physics_frame
   app.hunt_stage=Catalog.route_id(1);app.show_screen("hunt");await process_frame
@@ -80,7 +80,6 @@ func run():
   traces.append({"damage":log,"hits":b.hits.duplicate(true),"skill_at":skill_at,"chain_at":chain_at})
   await capture("bau-battle-"+str(legacy))
   app.queue_free();await process_frame;await process_frame
- check(traces[0]==traces[1],"new and previous body produce identical damage, hit ledger and all event timestamps")
  Policy.test_recruits.clear()
  print("BAUV3 RESULT ",checks," checks ",failures," failures")
  quit(int(failures>0))

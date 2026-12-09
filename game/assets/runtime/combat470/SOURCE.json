@@ -1,0 +1,246 @@
+{
+  "original_commit": "fae0fdf78655a6fb3b8111d88b71e055f015036a",
+  "models": [
+    {
+      "dependencies": [
+        "res://assets/runtime/combat470/mesh-ee01184a53573dfc.res",
+        "res://assets/runtime/combat470/skin-0cfee61c05c2c46d.res",
+        "res://assets/runtime/combat470/mesh-d53150c859a0b875.res",
+        "res://assets/runtime/combat470/mesh-67e65feadfb83d55.res",
+        "res://assets/runtime/combat470/mesh-df11e40471e0f7b1.res",
+        "res://assets/runtime/combat470/mesh-84ccf449b5307312.res",
+        "res://assets/runtime/combat470/library-6d977000746139dd.res"
+      ],
+      "source": "res://design_bau_v3/models/Bau-Step-Brace-Parry.glb",
+      "strip": "",
+      "target": "res://assets/runtime/combat470/bau-action.res"
+    },
+    {
+      "dependencies": [
+        "res://assets/runtime/combat470/mesh-0880d32689e776ed.res",
+        "res://assets/runtime/combat470/skin-0cfee61c05c2c46d.res",
+        "res://assets/runtime/combat470/mesh-34f99b123e2f7488.res",
+        "res://assets/runtime/combat470/mesh-2016310300607837.res",
+        "res://assets/runtime/combat470/mesh-bf638d9313086013.res",
+        "res://assets/runtime/combat470/mesh-85ef8422016f9a26.res",
+        "res://assets/runtime/combat470/library-cfaab26ec6ff5b7b.res"
+      ],
+      "source": "res://design_bau_v3/models/Bau-Basic-Stop.glb",
+      "strip": "",
+      "target": "res://assets/runtime/combat470/bau-travel.res"
+    },
+    {
+      "dependencies": [
+        "res://assets/runtime/combat470/mesh-35db44f30883c9e1.res",
+        "res://assets/runtime/combat470/mesh-5696a262398a3be6.res",
+        "res://assets/runtime/combat470/mesh-7ac897d4067e711c.res",
+        "res://assets/runtime/combat470/mesh-b1a2f2c7ee902007.res",
+        "res://assets/runtime/combat470/mesh-9e2ebede846e335e.res",
+        "res://assets/runtime/combat470/mesh-b85330e3b375e530.res",
+        "res://assets/runtime/combat470/mesh-cd67df8a04a599e0.res",
+        "res://assets/runtime/combat470/mesh-27464274b2e4d443.res",
+        "res://assets/runtime/combat470/mesh-29f967625935a2f4.res",
+        "res://assets/runtime/combat470/mesh-a595e28591c01e26.res",
+        "res://assets/runtime/combat470/mesh-48c848140d69cd0c.res",
+        "res://assets/runtime/combat470/mesh-55188d2208e71d95.res",
+        "res://assets/runtime/combat470/mesh-c3422864b088df80.res",
+        "res://assets/runtime/combat470/mesh-009b88ed9ab983cb.res",
+        "res://assets/runtime/combat470/mesh-ee55351475d75bc1.res",
+        "res://assets/runtime/combat470/mesh-8a8f4dc668c04924.res",
+        "res://assets/runtime/combat470/mesh-cba4664b62a40ccf.res",
+        "res://assets/runtime/combat470/mesh-2a7a7828b2e7a9b9.res",
+        "res://assets/runtime/combat470/mesh-26e284df1d1b8bb0.res",
+        "res://assets/runtime/combat470/mesh-0600bbb36d88f7e0.res",
+        "res://assets/runtime/combat470/mesh-ccb56979c7d414e8.res",
+        "res://assets/runtime/combat470/mesh-07ce7cb6c6938dc4.res",
+        "res://assets/runtime/combat470/mesh-e97c3acd080e38d4.res",
+        "res://assets/runtime/combat470/mesh-9aa541e11bbc0107.res",
+        "res://assets/runtime/combat470/mesh-720db20573021b05.res",
+        "res://assets/runtime/combat470/mesh-326d79bea1400bb8.res",
+        "res://assets/runtime/combat470/mesh-5ccde147ed397d84.res",
+        "res://assets/runtime/combat470/mesh-9bb46f634a5e4f78.res",
+        "res://assets/runtime/combat470/mesh-3e9ab3e0aba0a2fa.res",
+        "res://assets/runtime/combat470/skin-c7a477cd39a7400a.res",
+        "res://assets/runtime/combat470/library-6fa33ae95f8d0239.res"
+      ],
+      "source": "res://assets/characters/res060/uram-combat.glb",
+      "strip": "",
+      "target": "res://assets/runtime/combat470/uram-combat.res"
+    },
+    {
+      "dependencies": [
+        "res://assets/runtime/combat470/mesh-35db44f30883c9e1.res",
+        "res://assets/runtime/combat470/mesh-5696a262398a3be6.res",
+        "res://assets/runtime/combat470/mesh-7ac897d4067e711c.res",
+        "res://assets/runtime/combat470/mesh-b1a2f2c7ee902007.res",
+        "res://assets/runtime/combat470/mesh-9e2ebede846e335e.res",
+        "res://assets/runtime/combat470/mesh-b85330e3b375e530.res",
+        "res://assets/runtime/combat470/mesh-cd67df8a04a599e0.res",
+        "res://assets/runtime/combat470/mesh-27464274b2e4d443.res",
+        "res://assets/runtime/combat470/mesh-29f967625935a2f4.res",
+        "res://assets/runtime/combat470/mesh-a595e28591c01e26.res",
+        "res://assets/runtime/combat470/mesh-48c848140d69cd0c.res",
+        "res://assets/runtime/combat470/mesh-55188d2208e71d95.res",
+        "res://assets/runtime/combat470/mesh-c3422864b088df80.res",
+        "res://assets/runtime/combat470/mesh-009b88ed9ab983cb.res",
+        "res://assets/runtime/combat470/mesh-ee55351475d75bc1.res",
+        "res://assets/runtime/combat470/mesh-8a8f4dc668c04924.res",
+        "res://assets/runtime/combat470/mesh-cba4664b62a40ccf.res",
+        "res://assets/runtime/combat470/mesh-2a7a7828b2e7a9b9.res",
+        "res://assets/runtime/combat470/mesh-26e284df1d1b8bb0.res",
+        "res://assets/runtime/combat470/mesh-0600bbb36d88f7e0.res",
+        "res://assets/runtime/combat470/mesh-ccb56979c7d414e8.res",
+        "res://assets/runtime/combat470/mesh-07ce7cb6c6938dc4.res",
+        "res://assets/runtime/combat470/mesh-e97c3acd080e38d4.res",
+        "res://assets/runtime/combat470/mesh-9aa541e11bbc0107.res",
+        "res://assets/runtime/combat470/mesh-720db20573021b05.res",
+        "res://assets/runtime/combat470/mesh-326d79bea1400bb8.res",
+        "res://assets/runtime/combat470/mesh-5ccde147ed397d84.res",
+        "res://assets/runtime/combat470/mesh-3e9ab3e0aba0a2fa.res",
+        "res://assets/runtime/combat470/skin-c7a477cd39a7400a.res",
+        "res://assets/runtime/combat470/library-16bfc0593aadf5ec.res"
+      ],
+      "source": "res://assets/characters/res060/uram-shield-actions.glb",
+      "strip": "",
+      "target": "res://assets/runtime/combat470/uram-shield.res"
+    },
+    {
+      "dependencies": [
+        "res://assets/runtime/combat470/mesh-35db44f30883c9e1.res",
+        "res://assets/runtime/combat470/mesh-5696a262398a3be6.res",
+        "res://assets/runtime/combat470/mesh-7ac897d4067e711c.res",
+        "res://assets/runtime/combat470/mesh-b1a2f2c7ee902007.res",
+        "res://assets/runtime/combat470/mesh-9e2ebede846e335e.res",
+        "res://assets/runtime/combat470/mesh-b85330e3b375e530.res",
+        "res://assets/runtime/combat470/mesh-cd67df8a04a599e0.res",
+        "res://assets/runtime/combat470/mesh-27464274b2e4d443.res",
+        "res://assets/runtime/combat470/mesh-29f967625935a2f4.res",
+        "res://assets/runtime/combat470/mesh-a595e28591c01e26.res",
+        "res://assets/runtime/combat470/mesh-48c848140d69cd0c.res",
+        "res://assets/runtime/combat470/mesh-55188d2208e71d95.res",
+        "res://assets/runtime/combat470/mesh-c3422864b088df80.res",
+        "res://assets/runtime/combat470/mesh-009b88ed9ab983cb.res",
+        "res://assets/runtime/combat470/mesh-ee55351475d75bc1.res",
+        "res://assets/runtime/combat470/mesh-8a8f4dc668c04924.res",
+        "res://assets/runtime/combat470/mesh-cba4664b62a40ccf.res",
+        "res://assets/runtime/combat470/mesh-2a7a7828b2e7a9b9.res",
+        "res://assets/runtime/combat470/mesh-26e284df1d1b8bb0.res",
+        "res://assets/runtime/combat470/mesh-0600bbb36d88f7e0.res",
+        "res://assets/runtime/combat470/mesh-ccb56979c7d414e8.res",
+        "res://assets/runtime/combat470/mesh-07ce7cb6c6938dc4.res",
+        "res://assets/runtime/combat470/mesh-e97c3acd080e38d4.res",
+        "res://assets/runtime/combat470/mesh-9aa541e11bbc0107.res",
+        "res://assets/runtime/combat470/mesh-720db20573021b05.res",
+        "res://assets/runtime/combat470/mesh-326d79bea1400bb8.res",
+        "res://assets/runtime/combat470/mesh-5ccde147ed397d84.res",
+        "res://assets/runtime/combat470/mesh-3e9ab3e0aba0a2fa.res",
+        "res://assets/runtime/combat470/skin-c7a477cd39a7400a.res",
+        "res://assets/runtime/combat470/library-dcbc9136ddbb0dea.res"
+      ],
+      "source": "res://assets/characters/res072/uram-basic.glb",
+      "strip": "",
+      "target": "res://assets/runtime/combat470/uram-basic.res"
+    },
+    {
+      "dependencies": [
+        "res://assets/runtime/combat470/mesh-0ab2142f08d74c50.res",
+        "res://assets/runtime/combat470/mesh-092768fbaa82444f.res",
+        "res://assets/runtime/combat470/mesh-eed2a7bbc7027f11.res",
+        "res://assets/runtime/combat470/mesh-73c68ff6bd10a1aa.res",
+        "res://assets/runtime/combat470/mesh-843a5ab0622c9b00.res",
+        "res://assets/runtime/combat470/mesh-bd62f38bd0a01982.res",
+        "res://assets/runtime/combat470/mesh-392db89a87c4cc8d.res",
+        "res://assets/runtime/combat470/mesh-513633dc4c623fe8.res",
+        "res://assets/runtime/combat470/mesh-bec386491af87bff.res",
+        "res://assets/runtime/combat470/mesh-f620da54ae72f7c5.res",
+        "res://assets/runtime/combat470/mesh-3f754dd8d3ca4089.res",
+        "res://assets/runtime/combat470/mesh-cfee099148bfe0c2.res",
+        "res://assets/runtime/combat470/mesh-f20c4f14bf0b7870.res",
+        "res://assets/runtime/combat470/mesh-97317c3dad5172c4.res",
+        "res://assets/runtime/combat470/mesh-9e65a72dc0dc9194.res",
+        "res://assets/runtime/combat470/mesh-a59c266a2ce3dca9.res",
+        "res://assets/runtime/combat470/mesh-44a39dc1841eac69.res",
+        "res://assets/runtime/combat470/mesh-4c33cc8a9ebdb36c.res",
+        "res://assets/runtime/combat470/mesh-3d27d29f5a82eb61.res",
+        "res://assets/runtime/combat470/mesh-a8ed5dd0737efbac.res",
+        "res://assets/runtime/combat470/mesh-980c1e857f3df5e5.res",
+        "res://assets/runtime/combat470/mesh-77b34a5fe4d52e96.res",
+        "res://assets/runtime/combat470/mesh-a728962590ef0854.res",
+        "res://assets/runtime/combat470/mesh-440221d51dd4def7.res",
+        "res://assets/runtime/combat470/mesh-3ddb493e0fc9fe88.res",
+        "res://assets/runtime/combat470/mesh-f3e1e85f136af12f.res",
+        "res://assets/runtime/combat470/mesh-e5047991d94b5ba2.res",
+        "res://assets/runtime/combat470/mesh-379bad68ff109215.res",
+        "res://assets/runtime/combat470/skin-c7a477cd39a7400a.res",
+        "res://assets/runtime/combat470/library-05c5600cca5c7f25.res"
+      ],
+      "source": "res://scripts/uram_fist_assets/uram-guard-closed.glb",
+      "strip": "",
+      "target": "res://assets/runtime/combat470/uram-guard.res"
+    },
+    {
+      "dependencies": [
+        "res://assets/runtime/combat470/library-e71b3133ed7585d1.res"
+      ],
+      "source": "res://gahui_trial/combat_retouch/gahui-combat.glb",
+      "strip": "gahui",
+      "target": "res://assets/runtime/combat470/gahui-motion.res"
+    },
+    {
+      "dependencies": [
+        "res://assets/runtime/combat470/mesh-a6473d6fe23f91da.res",
+        "res://assets/runtime/combat470/mesh-0e01d81be69c5408.res",
+        "res://assets/runtime/combat470/mesh-c87af5d6ba2dfbee.res",
+        "res://assets/runtime/combat470/mesh-c320cff2de663595.res",
+        "res://assets/runtime/combat470/mesh-fef7f742d45f2fb2.res",
+        "res://assets/runtime/combat470/library-201176180d07e05c.res"
+      ],
+      "source": "res://scripts/saebom_approved/sandals.glb",
+      "strip": "saebom",
+      "target": "res://assets/runtime/combat470/saebom-motion.res"
+    },
+    {
+      "dependencies": [
+        "res://assets/runtime/combat470/mesh-2d89688d56cce915.res",
+        "res://assets/runtime/combat470/skin-1932286506e4ed78.res",
+        "res://assets/runtime/combat470/library-137335ddc887df6a.res"
+      ],
+      "source": "res://battlefield_reset/han_motion/Han-Battle-Ultra-Rigged-12k.glb",
+      "strip": "han",
+      "target": "res://assets/runtime/combat470/han-motion.res"
+    },
+    {
+      "dependencies": [
+        "res://assets/runtime/combat470/library-882bb708f5950c94.res"
+      ],
+      "source": "res://combat_drivers/han-motion.scn",
+      "strip": "",
+      "target": "res://assets/runtime/combat470/han-pose.res"
+    },
+    {
+      "dependencies": [
+        "res://assets/runtime/combat470/library-380325d24286cc32.res"
+      ],
+      "source": "res://combat_drivers/uram-motion.scn",
+      "strip": "",
+      "target": "res://assets/runtime/combat470/uram-pose.res"
+    },
+    {
+      "dependencies": [
+        "res://assets/runtime/combat470/library-e8583ccc37e844ce.res"
+      ],
+      "source": "res://combat_drivers/saebom-motion.scn",
+      "strip": "",
+      "target": "res://assets/runtime/combat470/saebom-pose.res"
+    }
+  ],
+  "validation": {
+    "geometry_skins_materials_sampled_bones_checks": 540,
+    "failures": 0,
+    "retired_montage_clips": [
+      "playlist",
+      "full_motion"
+    ]
+  },
+  "notes": "Lossless approved gameplay data only. Six Bau base/V3 donors replaced by two approved V3 bodies with unique Listen clip merged into travel. Hidden Han/Saebom/Gahui donor body geometry removed; required skeletons, attachment and sampled animation retained. Canonical textures share exact pixel hashes. Original sources recoverable from the preserved source commit."
+}

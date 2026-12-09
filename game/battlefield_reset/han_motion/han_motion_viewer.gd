@@ -505,7 +505,7 @@ static func model_test_projection_ratio(camera: Camera3D, display_scale: float) 
 func bind_duel(pivot:Node3D,other:Node3D,cam:Camera3D,display_scale := 1.0) -> bool:
 	duel_binding=true
 	field={"han":pivot,"deer":other,"camera":cam}
-	var model:=load("res://battlefield_reset/han_motion/Han-Battle-Ultra-Rigged-12k.glb") as PackedScene
+	var model:=load("res://assets/runtime/combat470/han-motion.res") as PackedScene
 	if model==null:return false
 	var original:=pivot.find_children("*","MeshInstance3D",true,false)
 	duel_model=model.instantiate() as Node3D

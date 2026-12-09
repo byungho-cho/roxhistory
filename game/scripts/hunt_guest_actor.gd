@@ -84,7 +84,6 @@ func _ready() -> void:
 		source._setup_scene()
 		source.prey.hide()
 		source.field.add_child(source.cast_dim)
-		source.field.add_child(source.prey_ring)
 		source.field.add_child(source.front)
 		source.front.add_child(source.basic)
 		source.front.draw.connect(source._draw_water)

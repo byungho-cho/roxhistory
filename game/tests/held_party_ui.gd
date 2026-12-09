@@ -11,6 +11,7 @@ func check(ok,label):
  print("HELD_UI ","PASS " if ok else "FAIL ",label)
  if not ok:failures+=1
 func capture(label):
+ if "--capture" not in OS.get_cmdline_user_args():return
  await process_frame;await RenderingServer.frame_post_draw
  root.get_texture().get_image().save_png("E:/RoxHistory/Renders/BauV3-Held/"+label+".png")
 func run():
@@ -68,22 +69,8 @@ func run():
  check(not HeroGrowth.owns(app.model.state,"bau") and app.model.state.get(Catalog.RECRUITS_KEY,[])==saved,"clearing temporary grants restores actual ownership")
  app.show_screen("hunt_select");await process_frame
  var selector=app.stage.find_child("HuntStageSelection",true,false)
- check(selector.legacy_model_button is SettingsSwitch,"model selection reuses existing settings switch")
- var previous=preload("res://scripts/hunt_model_selection.gd").legacy
- selector.legacy_model_button.pressed.emit()
- check(preload("res://scripts/hunt_model_selection.gd").legacy!=previous and selector.legacy_model_button.enabled_state!=previous,"switch preserves actual model selection and stored state")
- selector.legacy_model_button.pressed.emit()
- await capture("model-selection-switch")
+ check(selector.find_child("LegacyModelSwitch",true,false)==null,"retired model comparison switch is absent")
  app.queue_free();await process_frame;await process_frame
- root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED;root.content_scale_size=Vector2i.ZERO
- var panel=Control.new();root.add_child(panel)
- for i in 4:
-  var hud=HUD.new();panel.add_child(hud);hud.position=Vector2(160+i*290,210);hud.sync(float(i),100,100,true,true,.2)
-  check(hud.badge.size==Vector2.ONE*70.5 and hud.chain_frame.size==Vector2.ONE*94.05,"only both skill visuals grow 1.5x")
-  check(hud.portrait_button.size.is_equal_approx(Vector2.ONE*118) and hud.orbs[0].size.is_equal_approx(Vector2.ONE*23),"portrait and orb retain existing size")
-  check(hud.normal_border_arc.visible==(i>=2) and hud.badge_border_arc.visible==(i>=2),"portrait and normal icon electricity follow 2SP readiness")
-  check(hud.linked_outer_glow.visible==(i>=3),"ultimate electricity follows 3SP readiness")
- await capture("enlarged-skills-electricity")
- panel.queue_free();await process_frame
+ # Current two-circle HUD is covered by hud_final_*_465 and real battle tests.
  print("HELD_UI RESULT ",checks," checks ",failures," failures")
  quit(int(failures>0))

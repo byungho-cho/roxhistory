@@ -13,7 +13,7 @@ signal uram_ordinary_impact
 signal story_uram_entrance_impact
 signal story_deer_shove_impact
 
-const Actor = preload("res://scripts/model_test_actor.gd")
+const Actor = preload("res://scripts/hunt_actor_pose.gd")
 const Hunt = preload("res://scripts/deer_hunt_screen.gd")
 const BoarChargeView := preload("res://scripts/res056/boar_charge_view.gd")
 const DeerCollar := preload("res://scripts/res056/deer_basic_collar.gd")

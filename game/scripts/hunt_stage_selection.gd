@@ -1,9 +1,6 @@
 extends Control
 
 ## Visual slots are separate from the six playable encounters in each saved chapter.
-const ModelSelection = preload("res://scripts/hunt_model_selection.gd")
-var legacy_model_button: Button
-var legacy_model_label: Label
 const STAGES_PER_CHAPTER := 6
 const HUNT_CHAPTER_ONE := preload("res://scripts/hunt_chapter_one_catalog.gd")
 const CHAPTERS := ["초원","숲"]
@@ -570,15 +567,6 @@ func draw_page() -> void:
 	reset.accessibility_name="사냥 초기화"
 	app.picture(reset,preload(D0097+"figma-final/reset-silver.png"),Rect2(Vector2.ZERO,reset.size)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	engraved_title(reset,"사냥 초기화",Rect2(Vector2.ZERO,reset.size),20,Color("171411"),Color("bcaA90"))
-	legacy_model_label = title(page,"구모델",Rect2(235-margin.x,851+margin.y,80,44),20,Color("fff1d1"))
-	legacy_model_button = SettingsSwitch.new()
-	legacy_model_button.toggle_mode = true
-	legacy_model_button.name = "HuntLegacyModelToggle"
-	page.add_child(legacy_model_button)
-	legacy_model_button.position = Vector2(315-margin.x,851+margin.y)
-	legacy_model_button.size = Vector2(102,44)
-	legacy_model_button.pressed.connect(toggle_legacy_models)
-	refresh_model_toggle()
 	var rules := action(top_group,Rect2(1479+margin.x,61,147,55),open_rules)
 	rules.name="HuntSelectionRules"
 	rules.accessibility_name="사냥 규칙"
@@ -926,14 +914,3 @@ func advance_information(delta: float) -> void:
 func _exit_tree() -> void:
 	information_wait = -1.0
 	if information_entry != null: information_entry.kill()
-
-func toggle_legacy_models() -> void:
-	if not ModelSelection.set_legacy(app,not ModelSelection.legacy):
-		app.toast("모델 설정을 저장하지 못했어요.",3.0)
-	refresh_model_toggle()
-
-func refresh_model_toggle() -> void:
-	if not is_instance_valid(legacy_model_button): return
-	legacy_model_button.set_pressed_no_signal(ModelSelection.legacy)
-	legacy_model_button.show_state(ModelSelection.legacy)
-	legacy_model_button.accessibility_name = "구모델 %s · 모든 사냥터와 패링 테스트에 적용" % ("켜짐" if ModelSelection.legacy else "꺼짐, 신모델 사용")

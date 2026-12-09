@@ -1,7 +1,7 @@
 extends SceneTree
 ## Real Main and GUI paths, with a bounded one-resource fake for repeatable faults only.
 const Preloader := preload("res://scripts/hunt_resource_preload.gd")
-const Model := preload("res://scripts/model_motion_profile.gd")
+const Model := preload("res://scripts/combat_motion_profile.gd")
 const FOREST: String = Model.ANIMAL_MODELS["forest"]
 const STAG: String = Model.ANIMAL_MODELS["stag"]
 const JUVENILE: String = Model.ANIMAL_MODELS["juvenile"]

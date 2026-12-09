@@ -1,6 +1,6 @@
 extends Node2D
 const Arms=preload("res://design_bau_v38/basic/bau_fire_palms.gd")
-const Stage=preload("res://scripts/motion_lab_stage.gd")
+const Stage=preload("res://scripts/combat_projection.gd")
 const Quake=preload("res://design_bau_v38/ultimate_field/Fire-Quake.gd")
 const Orb=preload("res://design_bau_v38/basic/Bau-Orb-Impact-FX.gd")
 var lab
@@ -535,7 +535,7 @@ func _draw():
 		for j in range(4,0,-1):draw_circle(Vector2.ZERO,12.+j*8.,Color(.18,.12,.055,shade*contact*.12))
 		draw_set_transform(Vector2.ZERO)
 	if wind>.01:
-		for j in 3:arc_line(Stage.ALLY+Vector2(0,-35),19.+j*8.,age*5.+j*2.,age*5.+j*2.+1.3,1.8,wind*.45,.65)
+		for j in 3:arc_line(Stage.APPROVED_OVERLAY_ORIGIN+Vector2(0,-35),19.+j*8.,age*5.+j*2.,age*5.+j*2.+1.3,1.8,wind*.45,.65)
 	if variant==0:
 		if age>=.48 and age<.70:
 			var launch:=PackedVector2Array()

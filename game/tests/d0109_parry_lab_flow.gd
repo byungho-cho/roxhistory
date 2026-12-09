@@ -31,7 +31,7 @@ func run():
  lab.restart_battle();b=lab.battle
  check(lab.battle_speed==2. and b.counter_records.is_empty() and b.input_records.is_empty(),"restart resets only fixture and preserves selected speed")
  lab._process(0.)
- check(b.huds[1].normal_countdown.text=="2" and b.huds[1].ultimate_countdown.text=="4","lab HUD reflects 2X charge seconds immediately")
+ check(b.huds[1].last_charge_rate==2. and not b.huds[1].normal_countdown.visible and not b.huds[1].ultimate_countdown.visible,"lab HUD reflects 2X charge rate with current aperture UI")
  app.application_active=false;start=b.elapsed;lab._process(1./30.)
  check(b.elapsed==start,"inactive app does not advance laboratory combat")
  app.application_active=true

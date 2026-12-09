@@ -1,4 +1,4 @@
-extends "res://scripts/res011_lab_preview.gd"
+extends "res://scripts/combat_pose_driver.gd"
 ## Saebom-only motion adapter. The native clips remain installed for all
 ## attack, idle-in-combat, block, hit, game-clock and contact consumers.
 const MESHY_IDLE:Animation=preload("res://assets/characters/saebom-meshy-motion/idle.res")

@@ -1,0 +1,1887 @@
+{
+  "source_commit": "fae0fdf78655a6fb3b8111d88b71e055f015036a",
+  "deleted": [
+    {
+      "path": "assets/animals/d0066/adult-boar-hit_reaction.tres",
+      "bytes": 37457,
+      "sha256": "65cabca113f6c134816c8e65bd0376366435e537e48bb0d070f2330a749582cb",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/adult-boar-req046_basic_attack.tres",
+      "bytes": 38108,
+      "sha256": "b27830a4ec22886e4ab8695d36ff7bd8b8ae9cad8ed1e721e4e76470b253f24d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/adult-boar-req046_boss_death.tres",
+      "bytes": 69558,
+      "sha256": "eb3038595bcbba50c6e27c6607c54129a6cf12322c08086510ac6d457098b4b2",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/adult-boar-req046_hit.tres",
+      "bytes": 36788,
+      "sha256": "fcb527e19203c56bc4daf4b89d64f6b557983e3c016e29c7d748dd5cf8d2a1cc",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/adult-boar-req046_idle.tres",
+      "bytes": 54805,
+      "sha256": "56012e1f6eecd9b470271779dd848823ac6e350d87b5b8aa910753c13e71e0c9",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/adult-boar-req046_run.tres",
+      "bytes": 30704,
+      "sha256": "f1082afe564bcc292ff12f0f2a4b77d9403f14ef71789afded762598908b8590",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/adult-boar-req046_skill_anticipation.tres",
+      "bytes": 55005,
+      "sha256": "de50215ac5a0cfbfdb6220fe781577fc5237e3e7530b0e61a205cb6e48be9911",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/adult-boar-req046_skill_execute.tres",
+      "bytes": 72130,
+      "sha256": "59bd09fe8b43091dd3022bdf8730c9d0b5ced6502a6da0a7b55b90c2e3bf9ff7",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/adult-boar-run.tres",
+      "bytes": 30786,
+      "sha256": "d87fae13d174a8290aa9d7d5b0cdcd2cad43d2313b8bce31c57a06141d69dd43",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/adult-boar-walk.tres",
+      "bytes": 46871,
+      "sha256": "6a0ec44c425d178d56ef9c2ca0d45d44aef3e9d3b295461cff7c8b1ecd184149",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/forest-deer-hit_reaction.tres",
+      "bytes": 25906,
+      "sha256": "aaf06a61760b3246998724813e2a742f520ba5f3182f85c371311f0f4536e4f8",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/forest-deer-req046_basic_attack.tres",
+      "bytes": 38704,
+      "sha256": "c03af536575f79327837918841aa2711202acd27ce212e2296b52257e376064c",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/forest-deer-req046_common_death.tres",
+      "bytes": 55468,
+      "sha256": "568999c1e2aadcf7b8c374ec29998723bf777de6b1426c8a644b92ae071ee186",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/forest-deer-req046_idle.tres",
+      "bytes": 54432,
+      "sha256": "a6b5d6fd57723f4a1503f61534d04bc3bccda1fc423cf1899176cf0bf5e9bd37",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/forest-deer-req046_skill_anticipation.tres",
+      "bytes": 78400,
+      "sha256": "ac9eeb89f55c42f11abf0c728b1c88c6b3f504c23fd2f60b5cda8c7a24edeefb",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/forest-deer-req046_skill_execute.tres",
+      "bytes": 35880,
+      "sha256": "cf8b42839510841234bed44b8ed348d3f452a36a242369ea35e6168bc0f12cb6",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/forest-deer-run.tres",
+      "bytes": 26501,
+      "sha256": "a0403570bea6eca17c2b3cab98d00e419f858115e45b592736f162088edce492",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/forest-deer-walk.tres",
+      "bytes": 43505,
+      "sha256": "51465097ad62d4083f665dec9b25ea866f906c5a9d853c2dbc7f5c0ff1c5aaa8",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/juvenile-boar-hit_reaction.tres",
+      "bytes": 28703,
+      "sha256": "ae1856073aa127b2acba71655a820c018230a8daf9bf7389e65a84848594ba34",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/juvenile-boar-req046_basic_attack.tres",
+      "bytes": 31132,
+      "sha256": "3df35765cddc3989abbea8dc366383d8f5ed6623294046fed7e8ef6d3667a117",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/juvenile-boar-req046_common_death.tres",
+      "bytes": 52749,
+      "sha256": "5f32bae0ffc8bcc78b1842f819bafb4feddd90b785f96ac99bb4231e30f4a4bc",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/juvenile-boar-req046_hit.tres",
+      "bytes": 28169,
+      "sha256": "3a25d71ad598953e2903c528447be35a2c4f8502b1efd92c4e29d18c88907597",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/juvenile-boar-req046_idle.tres",
+      "bytes": 54885,
+      "sha256": "9b38750cc4bd81e3b614f534801ef845e350f8181b3c88d970118c58b1f70561",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/juvenile-boar-req046_run.tres",
+      "bytes": 24425,
+      "sha256": "2e11938a1af1fdab89c5c17924439c20be56417be2ef1c35f86c95a3e71293d0",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/juvenile-boar-req046_skill_anticipation.tres",
+      "bytes": 49338,
+      "sha256": "8746bcac98c7f1de5a17915dea7ad221dc2b4341ad9f94d8025a6dcc395578ee",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/juvenile-boar-req046_skill_execute.tres",
+      "bytes": 45832,
+      "sha256": "6d1abf98cddd48f5a7cfad578e8aeccafe16e11e9cbea29278c2c6f385916f25",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/juvenile-boar-run.tres",
+      "bytes": 24414,
+      "sha256": "2a2368860f973a81d275a1a5b5f288fe1639dfb1f414ff7da0513bcdfc4681a3",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/juvenile-boar-walk.tres",
+      "bytes": 37447,
+      "sha256": "0701e71f80b6fa7b39d68485e63e21a5bd7c73948919c0d74ec0f1ca2e7d5285",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/mountain-stag-hit_reaction.tres",
+      "bytes": 25988,
+      "sha256": "33f6cdc05d46933e3f4fc61b12257f21c9d027478b47a1ebd33df8a3d53abd83",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/mountain-stag-req046_basic_attack.tres",
+      "bytes": 42305,
+      "sha256": "7a8eaa8c1a59e8a0e65d314fd8565494203b5fb6153f3b5655d2e6fb1712db7e",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/mountain-stag-req046_common_death.tres",
+      "bytes": 56965,
+      "sha256": "c4a64302eef0761dab93d4033bb45f2ad393523d9cfa640ed3a888bb530262b2",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/mountain-stag-req046_idle.tres",
+      "bytes": 54498,
+      "sha256": "665eae49f9d483580171b450518fc0b75faab0bfe79b5c6bf983d49ced3beecd",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/mountain-stag-req046_skill_anticipation.tres",
+      "bytes": 79187,
+      "sha256": "f8691904c8165ca2c610f9d596996ceba1109ba5614127a110dc5c3a233a7d7c",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/mountain-stag-req046_skill_execute.tres",
+      "bytes": 38235,
+      "sha256": "a91d889e6e25aee91ff3bbd98317edbbcc4976fbf5a0f42c18cc8e814f9167b7",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/mountain-stag-run.tres",
+      "bytes": 28951,
+      "sha256": "edf0536c430eb402ef6bc64d535e8c77538c3c5491b83e4cec238d0bc63a9e11",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/animals/d0066/mountain-stag-walk.tres",
+      "bytes": 47367,
+      "sha256": "49410fcf0692d6083f72881514150976588d167ca787db170dfa322de6b35220",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/audio/hunt-duel-lab/catalog.json",
+      "bytes": 4322,
+      "sha256": "a325df81d3282bbfbc58033cc3e47918d908627e694018dab621a85205723222",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Listen.glb",
+      "bytes": 12048664,
+      "sha256": "7407a0a8025b1924c6abdf895bf5c6b7ce6a3ae6de02c6ec0bc151a85148dcb9",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Listen.glb.import",
+      "bytes": 1083,
+      "sha256": "f412fa9de2c33e754247b22b27481acee89a8bd04852c94174e37350ad20ece0",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Listen_Albedo.png",
+      "bytes": 3876367,
+      "sha256": "0322503a6b3555131189c5108fb09d1563918d3634542e7093f3dd1fb4fc7356",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Listen_Albedo.png.import",
+      "bytes": 1068,
+      "sha256": "cbe88de3eaf0b0977c56d5f4d4cdee34bf00a54acccd4a4259c6bcffe2c8505a",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Listen_MetallicRoughness.png",
+      "bytes": 1722927,
+      "sha256": "eb9f12620da22248e204eb996e21d1f9e2db0aa7408d3ff6f0f76f16b2c9671d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Listen_MetallicRoughness.png.import",
+      "bytes": 1100,
+      "sha256": "1df505f5e9fd6353d01c30a7fa8cf85a8e2049b0d52443ee86e04d887bc7c045",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Listen_Normal.png",
+      "bytes": 5105210,
+      "sha256": "4b7c21bbec502604617a3f70e0360aa24461ecdc9d910d6c50c62dcb3c6b7564",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Listen_Normal.png.import",
+      "bytes": 1067,
+      "sha256": "9afe1ce729d76f3f297fdba1d86c6dfd657137bb1fc1d4df7aa81739f13edcb9",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Stop.glb",
+      "bytes": 12078796,
+      "sha256": "da2b44e90242a381a8366b43a465d3eed5969439a09ef8338d9347b0e0d9bf8d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Stop.glb.import",
+      "bytes": 1077,
+      "sha256": "b9a0c0a9c9e9b3a36abc9d8fe91694e0454f67dd18244ce1febc2ed0c9dc08e7",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Stop_Albedo.png",
+      "bytes": 3876367,
+      "sha256": "0322503a6b3555131189c5108fb09d1563918d3634542e7093f3dd1fb4fc7356",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Stop_Albedo.png.import",
+      "bytes": 1062,
+      "sha256": "cdfa1927c5a1261c40582abf8c66ffd206d8f1b8c8193436c41d9b932e4ff76e",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Stop_MetallicRoughness.png",
+      "bytes": 1722927,
+      "sha256": "eb9f12620da22248e204eb996e21d1f9e2db0aa7408d3ff6f0f76f16b2c9671d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Stop_MetallicRoughness.png.import",
+      "bytes": 1095,
+      "sha256": "42eb54ac2d4ec9529eecbd1c4b61959456968868fbd9e44d890389670e76065f",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Stop_Normal.png",
+      "bytes": 5105210,
+      "sha256": "4b7c21bbec502604617a3f70e0360aa24461ecdc9d910d6c50c62dcb3c6b7564",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Basic-Stop_Normal.png.import",
+      "bytes": 1062,
+      "sha256": "7440e7560fb70501fbca198e263189e6f742c8f61db9a0ea230877967a167d8d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Step-Brace-Parry.glb",
+      "bytes": 13374600,
+      "sha256": "4dd1af76e1131ac377cb9d481bf3ace13ea4b0af5fe8ab538a4b1da6100452cd",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Step-Brace-Parry.glb.import",
+      "bytes": 1095,
+      "sha256": "053fb929a8f9ecb1ec885110bf0efe2d3721f655ad2a8abf12775c66b01bbb68",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Step-Brace-Parry_Albedo.png",
+      "bytes": 3876367,
+      "sha256": "0322503a6b3555131189c5108fb09d1563918d3634542e7093f3dd1fb4fc7356",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Step-Brace-Parry_Albedo.png.import",
+      "bytes": 1080,
+      "sha256": "abe44878289944133e362297d0b72bcf2a121b96f590b9f936f496d2178a4947",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Step-Brace-Parry_MetallicRoughness.png",
+      "bytes": 1722927,
+      "sha256": "eb9f12620da22248e204eb996e21d1f9e2db0aa7408d3ff6f0f76f16b2c9671d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Step-Brace-Parry_MetallicRoughness.png.import",
+      "bytes": 1113,
+      "sha256": "77dd40709e06022e9ba8a7dce319b7c4d470ef20df0111079a90d8d7c2f55ded",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Step-Brace-Parry_Normal.png",
+      "bytes": 5105210,
+      "sha256": "4b7c21bbec502604617a3f70e0360aa24461ecdc9d910d6c50c62dcb3c6b7564",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Bau-Step-Brace-Parry_Normal.png.import",
+      "bytes": 1080,
+      "sha256": "1dc2ed18ba9673d675df7e4fe9c36171850977cbd2d6aff7b3b5cb62056f8e5e",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Juvenile-Boar-No-Death.glb",
+      "bytes": 9090796,
+      "sha256": "1b5978afdc57a0811ddf49d8c75b719a04fe4875b953c2f5bd8ac4272ddb6dd1",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Juvenile-Boar-No-Death.glb.import",
+      "bytes": 1101,
+      "sha256": "df2b975277f2b217e55ac6fbae9a9292c98a214edf01c8447c19e8f8881ce5a8",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Juvenile-Boar-No-Death_Image_1.jpg",
+      "bytes": 1409450,
+      "sha256": "2cc6d8d290fac390a5ac16c66b06d2dbd303b06eb57dfdf4ca9bbb742b652a3b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Juvenile-Boar-No-Death_Image_1.jpg.import",
+      "bytes": 1089,
+      "sha256": "8b865e2ed2fdbfa3f9d3da2b1ee0eca0a23b836351c5afc68fd681f1d375ec49",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Juvenile-Boar-No-Death_Image_2.jpg",
+      "bytes": 1482017,
+      "sha256": "48e8287455ff9a142a1002b293d333eccf9f9d9f4daca11ecc6440f64e11642d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Juvenile-Boar-No-Death_Image_2.jpg.import",
+      "bytes": 1089,
+      "sha256": "bba0172866ceb2aac3a093a26796c63fbc7e9886ab436a8078cb58c2f903b0c5",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Juvenile-Boar-No-Death_juvenile-golden-albedo.png",
+      "bytes": 5166979,
+      "sha256": "f3f85181a3ea7569467ce74d08df74d6c4070827675809e7c6d527638cf86584",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/Juvenile-Boar-No-Death_juvenile-golden-albedo.png.import",
+      "bytes": 1134,
+      "sha256": "9075378d8221a3b78090ac721162d6bfa413088dffdb655f7506ea71846c0400",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/charge.glb",
+      "bytes": 9140940,
+      "sha256": "8d5de8fc285a4363d24380753a9bd71e3388da110de08e0dee83a253ac538af5",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/charge.glb.import",
+      "bytes": 1053,
+      "sha256": "b7f3809e5e73acc6cd51d036edef4d11db63d5f7dfc32aba8b2ed6b21718a355",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/charge_Image_1.jpg",
+      "bytes": 1409450,
+      "sha256": "2cc6d8d290fac390a5ac16c66b06d2dbd303b06eb57dfdf4ca9bbb742b652a3b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/charge_Image_1.jpg.import",
+      "bytes": 1041,
+      "sha256": "b3543741f4589208e4dd70ff47c332631da6cc2cf641a824823a3be335446131",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/charge_Image_2.jpg",
+      "bytes": 1482017,
+      "sha256": "48e8287455ff9a142a1002b293d333eccf9f9d9f4daca11ecc6440f64e11642d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/charge_Image_2.jpg.import",
+      "bytes": 1041,
+      "sha256": "193a9b41e5bbb31d02b6bddae6d5c2de36efc6275ba75e711c7c9a635295f450",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/charge_juvenile-golden-albedo.png",
+      "bytes": 5166979,
+      "sha256": "f3f85181a3ea7569467ce74d08df74d6c4070827675809e7c6d527638cf86584",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/bau-res069/charge_juvenile-golden-albedo.png.import",
+      "bytes": 1085,
+      "sha256": "91e4f998a37258bc1867b6c4af33cf821090c62adddb671d26140cdc90fbbb18",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/d0066/hangyeol-req045_death.tres",
+      "bytes": 52803,
+      "sha256": "301b51790fc4ca8bf51d75224fbca6ec0cc410cddae5d8b17506256f48e99335",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/d0066/hangyeol-req047_ground_thrust.tres",
+      "bytes": 43143,
+      "sha256": "d04d6b1b6248e41d557956de3633c63dd04fafd267f2f2aee29482687774fbeb",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/d0066/saebom-req045_death.tres",
+      "bytes": 73533,
+      "sha256": "e38bf2725daf55e840bf6a53db6e9a8f6c196f9916765e07daf4b01fa5dfddaa",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/d0066/saebom-req045_evasive_guard.tres",
+      "bytes": 50823,
+      "sha256": "76659ffc5a9358c01bef0b5269742618b713ee15ea2321accf55d5ab287755fe",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/d0066/saebom-req047_support_hangyeol.tres",
+      "bytes": 71120,
+      "sha256": "eeb83aa4c364c082ab58ab20aa24708927874a14af0fdd7a1ee4b63f8eef867b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/d0066/uram-req045_death.tres",
+      "bytes": 59032,
+      "sha256": "ddd30b5a76ab33da2974210a7d6fd2c9745c00715e54eaf4cf5cf90b0559d92c",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/d0066/uram-req045_shield_counter.tres",
+      "bytes": 30142,
+      "sha256": "9c4b6ebb132ad70dbcffbd7f05c8ad9ead195a6dbb65e1b7b91fae49d3006b01",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/d0066/uram-req045_shield_guard.tres",
+      "bytes": 30535,
+      "sha256": "20e89afb8dd767690072529c3c05259af8e288cee169a3acc65a31bd1d9e4fd0",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/d0066/uram-req047_club_slam.tres",
+      "bytes": 53168,
+      "sha256": "c0a3264b4b93300e1ac15fbed713b0caff0ca136fca67155e4bf7df00776c739",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res060/uram-combat.glb",
+      "bytes": 15051804,
+      "sha256": "8cc0d0815a73f54c335fd530ea6751c88887db69905e27097a3f01c2658c4de8",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res060/uram-combat.glb.import",
+      "bytes": 1064,
+      "sha256": "dabee492e6670e6ee2b7da27568605eded5afee463fccda7ad2e78601d5c741e",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res060/uram-shield-actions.glb",
+      "bytes": 14019432,
+      "sha256": "ba62fa23fd55dd288e42a2be440a6b5a7a27236a19ec88a37f9c48e4fc2dee72",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res060/uram-shield-actions.glb.import",
+      "bytes": 1088,
+      "sha256": "2cbc95e3f82a165c19156625ad04e0f91ad89c989f337c4b451ec75152f55745",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res060/uram-shield-actions_Edge_core_and_exterior_halo.png",
+      "bytes": 61607,
+      "sha256": "9944064b9ac501d462e6dc1a846058c4577adff64d3b3ceba0db6d548606cfa9",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res060/uram-shield-actions_Edge_core_and_exterior_halo.png.import",
+      "bytes": 1135,
+      "sha256": "dbac5e002e64a28914988c66c4937e2dd3f8800504195dfb98abb12a6ed57d0f",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res060/uram-shield-actions_Image_0.jpg",
+      "bytes": 9999027,
+      "sha256": "d6a643603e58e36b101261b42db861d687714ccd4f62e61ed0a8b1760a343d3d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res060/uram-shield-actions_Image_0.jpg.import",
+      "bytes": 1076,
+      "sha256": "a51663420824082a34ea3ab2e2ee8623d04bad4a4b523d708e77bfb91f4eacbb",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res060/uram-shield-actions_Recessed_rim_light_720.png",
+      "bytes": 29924,
+      "sha256": "eb3d1d21e908d7144de9b84fd602a42d721cc8da0b6d95328da05249ec942b6b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res060/uram-shield-actions_Recessed_rim_light_720.png.import",
+      "bytes": 1121,
+      "sha256": "2794273d81a578840f0a23b46ba8e82c7e1c9a87c95b87f5bf037449ad15b150",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res060/uram-shield-actions_Shield_basecolor_720.png",
+      "bytes": 318352,
+      "sha256": "f6639a259ee629d1db0a0d5ef2d2450798dbda7ac3474d1da1b8502896f9bec0",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res060/uram-shield-actions_Shield_basecolor_720.png.import",
+      "bytes": 1114,
+      "sha256": "badcfe47122b65c090b306f783022b418f3fe613a5862ea38d3853bc8c498a77",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res072/uram-basic.glb",
+      "bytes": 13831364,
+      "sha256": "d56f4b1b1f2dfda397e26418ab81af71739cf54e0900af57a123903cac66ee00",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res072/uram-basic.glb.import",
+      "bytes": 1061,
+      "sha256": "d280e4d882bff4718db31994e5962c4fee49d7b94d2bf61ac2c2843ab33c430b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res072/uram-basic_Edge_core_and_exterior_halo.png",
+      "bytes": 61607,
+      "sha256": "9944064b9ac501d462e6dc1a846058c4577adff64d3b3ceba0db6d548606cfa9",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res072/uram-basic_Edge_core_and_exterior_halo.png.import",
+      "bytes": 1109,
+      "sha256": "a11b037604d7a6f9c21912edf08c2f3900a52fcd6a03d2cca59acfb80082c999",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res072/uram-basic_Image_0.jpg",
+      "bytes": 9999027,
+      "sha256": "d6a643603e58e36b101261b42db861d687714ccd4f62e61ed0a8b1760a343d3d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res072/uram-basic_Image_0.jpg.import",
+      "bytes": 1048,
+      "sha256": "3bf22e2069a33cbfc03497fdf9d397aec81c4e33080d8e8031c13590f942f243",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res072/uram-basic_Recessed_rim_light_720.png",
+      "bytes": 29924,
+      "sha256": "eb3d1d21e908d7144de9b84fd602a42d721cc8da0b6d95328da05249ec942b6b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res072/uram-basic_Recessed_rim_light_720.png.import",
+      "bytes": 1094,
+      "sha256": "8954f2e9ef6be0944d761695afcba6e809994a366e23d947a05a68b486fa108d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res072/uram-basic_Shield_basecolor_720.png",
+      "bytes": 318352,
+      "sha256": "f6639a259ee629d1db0a0d5ef2d2450798dbda7ac3474d1da1b8502896f9bec0",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/res072/uram-basic_Shield_basecolor_720.png.import",
+      "bytes": 1088,
+      "sha256": "7bb8a33e1fb0008cc08008624c06566e81c2f1093e2beb865a29a373321980bf",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom.glb",
+      "bytes": 7077384,
+      "sha256": "25f8d182e62a8a30c1f63033f4fd573abf5cecc0f8d9eeb7468dd0d662793b3e",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom.glb.import",
+      "bytes": 1059,
+      "sha256": "343e5c11b0f2b9f1362da3b9ba87882921808d75205b719a8b8bc56d76cf42fa",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom_4.png",
+      "bytes": 527830,
+      "sha256": "1194047720f11bbb1be68d0c16b98d34d8eb1f8aa43cb5e99484373fc476d222",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom_4.png.import",
+      "bytes": 1028,
+      "sha256": "369b5da8d518c511b78ceebe037a624bfbb02605bb9c11dbbd63c4271bbd0a99",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom_GoldStone_Facets_512.png",
+      "bytes": 275131,
+      "sha256": "dfb7013dda2927e36323e763bb31fd90638822c7453ea217ae846d8478288857",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom_GoldStone_Facets_512.png.import",
+      "bytes": 1085,
+      "sha256": "3feabc35b2c2dc82ad1ab35b712e29d018a8eb9622c160d06b81cc6dcc86638c",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom_Image_0.jpg",
+      "bytes": 1506181,
+      "sha256": "8d342ac6b4fccdedef619b16327bda5a22cfd695bb2cc9d3d2338fb10cdfa820",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom_Image_0.jpg.import",
+      "bytes": 1046,
+      "sha256": "24c0a577ae3aef5c3753202d1aecd9d66297ac1b653df7badcd3ec211a7bc4fa",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom_Image_1.jpg",
+      "bytes": 475713,
+      "sha256": "6c08ded523e3e69763ffd8e2ad72e9be6f47bee7d16fd1d5f0c14a9f558680b5",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom_Image_1.jpg.import",
+      "bytes": 1046,
+      "sha256": "c6e7b6bb01038e506d812293215c12c5597d76db7efd6d6c1d664d280d1b39d0",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom_Image_2.jpg",
+      "bytes": 888782,
+      "sha256": "9f254f347c1b5f8150d1e23acb817fe8faac7ad608de7bcd030cc40e0b474a13",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom_Image_2.jpg.import",
+      "bytes": 1046,
+      "sha256": "923c69d365699d1af7424f0cee5f5c73848d3075097894984548bffbdf0ab86b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom_Soft_heat_filaments.png",
+      "bytes": 12586,
+      "sha256": "480026c8c10ddee3aeab46e0eddb0aba9064324733457288b00202257def5d19",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/characters/saebom-approved/saebom_Soft_heat_filaments.png.import",
+      "bytes": 1081,
+      "sha256": "1cd122580c38975c35a3837b3b7f3848f2a9a076841a5743ca5d035884cc3e3d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0027/auto.png",
+      "bytes": 14889,
+      "sha256": "bf5b9a8cd94b6c1b18abcb7e8c4722fd240486f8324af347a4ddb5c55efd8e60",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0027/auto.png.import",
+      "bytes": 931,
+      "sha256": "a358a7cd64ff74314344bb1e6cb035cd0e86257942c40a0b5e7a181ed08ea701",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0027/x2.png",
+      "bytes": 12941,
+      "sha256": "c3b94363055d50ded180786eadb3ac0ebf19545ae8d7f8a5adb5d138ca516453",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0027/x2.png.import",
+      "bytes": 925,
+      "sha256": "b2b6cda0d8fd7b1f92aaa494785960716ff03752e3b2089d316c6c32ea01e9b3",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/badge-edge.svg",
+      "bytes": 616,
+      "sha256": "9e2fa5544b549c25a72e3b2abd75b7aecffd321fd1dace3b6c679693f59cf48c",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/badge-edge.svg.import",
+      "bytes": 1051,
+      "sha256": "22b5345c1956c6e3e13c24a8cb56071ce8d34455e3f238eb45c0d1eb6a519ad2",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/han-2sp.png",
+      "bytes": 51459,
+      "sha256": "eaf9a32d4e072a8abf33431876bc2b4256ff248bfda6c1f7b28d98fa57ebb922",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/han-2sp.png.import",
+      "bytes": 944,
+      "sha256": "1629a77a991a5ae1c5bef33e8848ef715eb41a589c6351e60478604b99186c58",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/han-3sp-A.png",
+      "bytes": 63507,
+      "sha256": "813972f1d1c06da6f36ecfd363fccd189015bae09629d9275e579fe4c18c3a5e",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/han-3sp-A.png.import",
+      "bytes": 950,
+      "sha256": "0ed1cd9d8da57f9ba93440dfb543b38257fb7f7172a922f5b72c8afa008bcb06",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/han.png",
+      "bytes": 107286,
+      "sha256": "39195c990b899003d4dcd66fb3948fb40faba60f46d661ef7be7ad0b25d07ba8",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/han.png.import",
+      "bytes": 933,
+      "sha256": "6f1d27b4edad2dc152abb3d5fa5dcadc0fc9ea43f3339ccbef3755f3070b4799",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/orb-active.svg",
+      "bytes": 1647,
+      "sha256": "1310c2f5c9f06006291d236124af9839d46ea651f42896ee6b2b66ef14976027",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/orb-active.svg.import",
+      "bytes": 1051,
+      "sha256": "ee44a663e761afdbb14ab094192749633a2bd82cddd2aa97ae4bc545daa221bc",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/orb-inactive.svg",
+      "bytes": 1647,
+      "sha256": "2445fc8e851927f4088696be2d888d6f50df6b2b200cc6c8da631f044c499c61",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/orb-inactive.svg.import",
+      "bytes": 1057,
+      "sha256": "b3a62a7e582cde7073e8cd5307f4736a02fa11f2e0bbb2069fd60d429ad830f6",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/saebom-2sp.png",
+      "bytes": 58655,
+      "sha256": "07e4d5b551cca22a9d0c2243df1d1ca168687b309820532198c1d49b218ef973",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/saebom-2sp.png.import",
+      "bytes": 953,
+      "sha256": "55ab563b1389ec57f65eba562a8ac13fff550cf93c1501f024c84b5f73a679a1",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/saebom-3sp.png",
+      "bytes": 201641,
+      "sha256": "92d7f56354cde71f020a10178582e886425ce537b40ac4dc9903c2b3ab90700b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/saebom-3sp.png.import",
+      "bytes": 954,
+      "sha256": "19400024426a4d70055dfadf50659665d8f25308312c4e78cdc56d0ef7e20e18",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/saebom.png",
+      "bytes": 100071,
+      "sha256": "b64861948c3a3f454f3c3b18ca427fd58c27331abf395408507f2710fa44a56b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/saebom.png.import",
+      "bytes": 942,
+      "sha256": "6e7bd1da73c1ee276ea357506c1a888d65daf471119aedf4eca8998e4e26c895",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/uram-2sp.png",
+      "bytes": 120858,
+      "sha256": "c0387a97096c1a51c1eb8e45c5250173a55937c43eace17261d9d871d87c8419",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/uram-2sp.png.import",
+      "bytes": 948,
+      "sha256": "51266ed4f32effc4daed99fb9eedef9a2cf04acb85c34f592b7c4fbb6e92654f",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/uram-3sp.png",
+      "bytes": 108835,
+      "sha256": "4d3a3650462ca0ba5b166650274a6cf2b009f2ab5e97001f50ed29d221fc74e7",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/uram-3sp.png.import",
+      "bytes": 948,
+      "sha256": "f6f3a81016d01af419b226e954c370c2072fa3b1aec65ac886fff7936c6fd803",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/uram.png",
+      "bytes": 95784,
+      "sha256": "4d35e43305025217080c0163ad5ff0cf6e8e949bda13e4be475cd62328592989",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0071-hud/uram.png.import",
+      "bytes": 936,
+      "sha256": "5cd8155dada67df8343233a8d7880b7f8b9c1efc545a761c95fc8652de9d3393",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0090/han_portrait.png",
+      "bytes": 107371,
+      "sha256": "1bcabaf2b52bc87f70b9e95997b261674c8727f80ed3ee62c8d8120ce586cddb",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0090/han_portrait.png.import",
+      "bytes": 956,
+      "sha256": "aa976bdb2c3fb57777e55398a51bec98a04e583b1613d7f37b57cddc9b35bf5c",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0090/saebom_portrait.png",
+      "bytes": 98312,
+      "sha256": "f9bb7d43d63d3e444154ec2dae1259f4eae36d9fdb5e143ce95be91e8a65c6fe",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0090/saebom_portrait.png.import",
+      "bytes": 964,
+      "sha256": "45080cca4e590e2faf30708df743c9aaddba5a91e43f5dae6db7574334680581",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0090/uram_portrait.png",
+      "bytes": 95784,
+      "sha256": "4d35e43305025217080c0163ad5ff0cf6e8e949bda13e4be475cd62328592989",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "assets/ui/d0090/uram_portrait.png.import",
+      "bytes": 959,
+      "sha256": "b7b847c6226e7700c329bad720fa9244a13ecc27a9d9ea1abf816e3b890a64d9",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "battlefield_reset/han_motion/Han-Battle-Ultra-Rigged-12k.glb",
+      "bytes": 39415392,
+      "sha256": "b90701d6600db3ed41d7edbb76d9507a83b368530095910fe3b4ea4821dd01fc",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "battlefield_reset/han_motion/Han-Battle-Ultra-Rigged-12k.glb.import",
+      "bytes": 1116,
+      "sha256": "6717dfab86459af4b9d5bdf5b911f51a748a0da986eb61f809597f2eef57f4ac",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "combat_drivers/han-motion.scn",
+      "bytes": 645553,
+      "sha256": "dbcf15da466919710cfa89a8dddaa151294e7e2d29895465af89f562d903c3c6",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "combat_drivers/hangyeol-timeline.json",
+      "bytes": 2397,
+      "sha256": "9fe12a9098ebbf131922a72d31737aa0ec12fe056589db086cc577cf1293f14b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "combat_drivers/saebom-motion.scn",
+      "bytes": 1020860,
+      "sha256": "896d63389cd25fd8ec48ecae849e61bfe524c5f0ce12512ff6b23359fcc616f4",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "combat_drivers/saebom-timeline.json",
+      "bytes": 1159,
+      "sha256": "3ba7beef296b1263aa7b64551b577d07165268a8166f3eb69025a267bf799686",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "combat_drivers/uram-motion.scn",
+      "bytes": 397806,
+      "sha256": "15d155a0ee946d1e716792f8e77e81ce2bd20ea1b5b93cb2866108058ebb6347",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "data/bau-res069-charge.json",
+      "bytes": 13557,
+      "sha256": "08d1db89bea910b6e43bf5707e7bf66ec698634b63fe2e3908654f04a0130aab",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Listen.glb",
+      "bytes": 12048668,
+      "sha256": "2a3b2861ccd151fa945c48ee61e6d50bbdb369b58ab0518407d2d459939e1e7e",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Listen.glb.import",
+      "bytes": 1074,
+      "sha256": "6d5a8f9b7875dc6b68c131b495dac9779e54634a511d6b36ad54e1ff4309e6c5",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Listen_Albedo.png",
+      "bytes": 3876367,
+      "sha256": "0322503a6b3555131189c5108fb09d1563918d3634542e7093f3dd1fb4fc7356",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Listen_Albedo.png.import",
+      "bytes": 1060,
+      "sha256": "2736237561f29f7d3a2e5ed5dca6ebdbfcdc1805c9145b42b5aae16b73d68568",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Listen_MetallicRoughness.png",
+      "bytes": 1722927,
+      "sha256": "eb9f12620da22248e204eb996e21d1f9e2db0aa7408d3ff6f0f76f16b2c9671d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Listen_MetallicRoughness.png.import",
+      "bytes": 1093,
+      "sha256": "9ef6a1f025a0d3befbe6e9d94d1c5eaca002aab4d12b794e8d10bf23a2fe3580",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Listen_Normal.png",
+      "bytes": 5105210,
+      "sha256": "4b7c21bbec502604617a3f70e0360aa24461ecdc9d910d6c50c62dcb3c6b7564",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Listen_Normal.png.import",
+      "bytes": 1059,
+      "sha256": "7387bfc392999499fbaf6529a7628024ab0968b19da4e257f1de7c9e5b05df74",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Stop.glb",
+      "bytes": 12078796,
+      "sha256": "fc5f5e88b7b98397dea4f79e1c198e1e4cdaab7857a01d2736b770bd50326042",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Stop.glb.import",
+      "bytes": 1069,
+      "sha256": "7e41c4574fc121033bc5b8487f964240b398d8ed8a5556af6add42aed725b36b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Stop_Albedo.png",
+      "bytes": 3876367,
+      "sha256": "0322503a6b3555131189c5108fb09d1563918d3634542e7093f3dd1fb4fc7356",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Stop_Albedo.png.import",
+      "bytes": 1054,
+      "sha256": "06ecc962a4ef285c702668b1c4e67cd0775f725d244229e69bdb4841b0688e40",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Stop_MetallicRoughness.png",
+      "bytes": 1722927,
+      "sha256": "eb9f12620da22248e204eb996e21d1f9e2db0aa7408d3ff6f0f76f16b2c9671d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Stop_MetallicRoughness.png.import",
+      "bytes": 1087,
+      "sha256": "f77d56914082ab6ac58f4dc51df6b3fc0e59e0314bcbcf33c4e7eb5c66083556",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Stop_Normal.png",
+      "bytes": 5105210,
+      "sha256": "4b7c21bbec502604617a3f70e0360aa24461ecdc9d910d6c50c62dcb3c6b7564",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Basic-Stop_Normal.png.import",
+      "bytes": 1052,
+      "sha256": "931e1cb198a58eff7174faaa4f394632783d814f2abc1f2cba3e1978d9df3982",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Step-Brace-Parry.glb",
+      "bytes": 13374612,
+      "sha256": "5dcc8422a9a0e69da2b4bb0e05915a520cc973da205cad7a51994fcfee407b18",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "design_bau_v3/models/Bau-Step-Brace-Parry.glb.import",
+      "bytes": 1087,
+      "sha256": "f9bb4f8e44e003797899ecf518b42fec8b9b3ea0987bd4cc35bcd626ae3c5644",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/charge_pressure.gd",
+      "bytes": 1529,
+      "sha256": "6129c21523b6ceb8a64382717ffcda3c3babc9ee391bdc85c7f0a543ffbe1613",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/charge_pressure.gd.uid",
+      "bytes": 21,
+      "sha256": "54a3445c95a57da69e1827754409a45c5c135419359252e81e49416c6791143f",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/combat_source.gd",
+      "bytes": 15809,
+      "sha256": "24e969ff4e7849956fac34957e014ef6e2a51f968df163d679e9022d46b2ee62",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/combat_source.gd.uid",
+      "bytes": 20,
+      "sha256": "43aa45627d7644876fdcf45c6916266ba2d38c57f7d3bec3250af4a3acb3ff11",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/gahui-combat.glb",
+      "bytes": 10906832,
+      "sha256": "b168cd8a9b6ceb6a0a9c409b100351b245e7f98ca50481337e516a2e277b2864",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/gahui-combat.glb.import",
+      "bytes": 1111,
+      "sha256": "c45eb3b450b01f9d0cc505d5518c61286ac89a60265f1163257a76eee9c40055",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/gahui-combat_Material_0_baseColor.jpg",
+      "bytes": 3035512,
+      "sha256": "a6c7cab45612a15384b43e7507471a7c83e772fe2c30e869f8403d41cdbbd350",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/gahui-combat_Material_0_baseColor.jpg.import",
+      "bytes": 1139,
+      "sha256": "cccd0c93cff87e20412dbfeb2cbfb2b94397084cfc2884cfb73b03c1e7653211",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/gahui-combat_Material_0_metallic-Material_0_roughness.png",
+      "bytes": 2974620,
+      "sha256": "34a09ef64d8a39c3841b97083a265cf63f70cf023448d3de59f53889750d61d7",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/gahui-combat_Material_0_metallic-Material_0_roughness.png.import",
+      "bytes": 1199,
+      "sha256": "43893ed82689c9c81d1fb5b3845d06cb7e44cc22e884d14c1e0910f2f74db888",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/gahui-combat_Material_0_normal.jpg",
+      "bytes": 2259800,
+      "sha256": "aa3ab129673bb448ee20819ecf6e1095a233e0e0db051af217b29230b4689a89",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/gahui-combat_Material_0_normal.jpg.import",
+      "bytes": 1129,
+      "sha256": "9ad56c930e0369b458e41a38575fd01d7b634b0b7063179f11bd702b51d8f7d3",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/guard_film.gdshader",
+      "bytes": 1475,
+      "sha256": "0c8332c178b43b8356fdaaeec4c4369daf292e023d13a221e8ed62465da9df4f",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/guard_film.gdshader.uid",
+      "bytes": 21,
+      "sha256": "658ec62e029f4175a88c8164dba23a0f96cc2d37d58f3ac2215f8ada091a3999",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/guard_spark.gdshader",
+      "bytes": 598,
+      "sha256": "46070a5f43ed00a3caff82c7d5a3a9b7cbc51723594feb2f50e17873003e22a9",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/guard_spark.gdshader.uid",
+      "bytes": 21,
+      "sha256": "ebaeb947e5aa85d80f648f2cec0fec74b971f39ed550f9a27f40b99be0d2db01",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/water_guard.gd",
+      "bytes": 7251,
+      "sha256": "6ab8e1766c55944286121342b3a6869fe20c58771b28ebf420d82a5d143bf8d6",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/combat_retouch/water_guard.gd.uid",
+      "bytes": 21,
+      "sha256": "387896c11f791a7c75dc1b3c15ac839081aec61cba7974e9658e56c93d20db8e",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/gahui_rig.gd",
+      "bytes": 19259,
+      "sha256": "a981f707bdfb35af15b5874f2a84ee02113378886f33d5a89b03419f6851bd7b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/gahui_rig.gd.uid",
+      "bytes": 19,
+      "sha256": "dae7d5793b000ba04ce32f7b39174eb860916428515a5f1e5e6bf85705abf712",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/meshy-heal-upper.res",
+      "bytes": 14537,
+      "sha256": "5db5932dc1c6b1888ffcee93beceafa834a6ddc29c40401127b0397c3f8aaabb",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/presets.glb",
+      "bytes": 9428064,
+      "sha256": "f9fc07acf368a7a4397070af87ed048641caf977d8ebbffa0877444c5f4c0bb1",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/presets.glb.import",
+      "bytes": 1081,
+      "sha256": "aa9331314698fba6c99837816d27daaeb43c79089b009971099b3e64b8a1ae81",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/presets_Material_0_baseColor.jpg",
+      "bytes": 3035512,
+      "sha256": "a6c7cab45612a15384b43e7507471a7c83e772fe2c30e869f8403d41cdbbd350",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/presets_Material_0_baseColor.jpg.import",
+      "bytes": 1109,
+      "sha256": "88ef10b21c77537933ad130acbb3915dc23219417ddb7d47374a4f97cb8fdb0f",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/presets_Material_0_metallic-Material_0_roughness.png",
+      "bytes": 2974620,
+      "sha256": "34a09ef64d8a39c3841b97083a265cf63f70cf023448d3de59f53889750d61d7",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/presets_Material_0_metallic-Material_0_roughness.png.import",
+      "bytes": 1169,
+      "sha256": "9cb19ad0dbfbfbfea726bdabac8467c61c1045511e2e6b0d63e814d17792d99e",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/presets_Material_0_normal.jpg",
+      "bytes": 2259800,
+      "sha256": "aa3ab129673bb448ee20819ecf6e1095a233e0e0db051af217b29230b4689a89",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/presets_Material_0_normal.jpg.import",
+      "bytes": 1100,
+      "sha256": "ee16eeb61bf9a760a2b4fa77694fcfc4357421d2d2e1362cc5c5b2c9f1b264c5",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/run-to-walk.res",
+      "bytes": 44310,
+      "sha256": "3a70f70329959d75ccefcbf0b974a822616f54d167e0ea1d5b89e9a6726bedc6",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/run.res",
+      "bytes": 18315,
+      "sha256": "00d62050fa6a7cec1fe035573e3224fda624a7af2d4a2fe9cc82e29edb664874",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "gahui_trial/walk.res",
+      "bytes": 24779,
+      "sha256": "de96c67435305a0dddd6175a82ecc7245067469df2f05612b0ed20d56296e058",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Basic/Bau-Orb-Impact-FX.gd",
+      "bytes": 8369,
+      "sha256": "92f27c65211d58b602941fcd0760f2fac4e7a92b5b139731f46b29861967f04c",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Basic/Bau-Orb-Impact-FX.gd.uid",
+      "bytes": 20,
+      "sha256": "3617600ec43d37d2111f4e85e7dd13fe2f03974df2d8d8eb7841567130575465",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Guard/Bau-Totem-Contact-FX.gd",
+      "bytes": 2221,
+      "sha256": "36b5f50762d2f272eeab126af4f58caef321b682a195ef296f2a8c7cc72599fe",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Guard/Bau-Totem-Contact-FX.gd.uid",
+      "bytes": 21,
+      "sha256": "75752f88cc7ff1cd8da32af01d6188e56e6c6a68711cee4b557eb6607e14f317",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Parry/Bau-Fire-Aurora.gd",
+      "bytes": 1008,
+      "sha256": "dbc08705443bed70a8ad12e48e946399a352dad7b90a16d8864b50213af7ab5a",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Parry/Bau-Fire-Aurora.gd.uid",
+      "bytes": 21,
+      "sha256": "b502bcffe689a2414eca87ee5cc7b687bfeecd0da6c6b5a69d9a8032e82e7b38",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Parry/Fire-Aurora.gdshader",
+      "bytes": 1630,
+      "sha256": "e219d3c3702f46af7c01eb4b7df2c8b1490b1c0f7d6dfb758071410dfbcff69c",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Parry/Fire-Aurora.gdshader.uid",
+      "bytes": 21,
+      "sha256": "4d1eb63dcaeb9e0456659de8a6839d96d13479415838f88723e297faf9840c83",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Boar-Heat.gdshader",
+      "bytes": 1124,
+      "sha256": "83eb635fa40280278fec63d8f46d69aa64edc786822077ecc1e7be1562e64039",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Boar-Heat.gdshader.uid",
+      "bytes": 21,
+      "sha256": "894dc0641d5c817c2299957de9b80f1db1cc51c61dad4461a705d87af8554091",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Coat-Flame.gdshader",
+      "bytes": 1670,
+      "sha256": "42a8b72f9622611a4881ec827f2b8867ebe3a738a08a1540bb3e3bf9cc3a336e",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Coat-Flame.gdshader.uid",
+      "bytes": 21,
+      "sha256": "7012c7e365d1b0d5600b114f6908e2afd9f4cc1fbef1d6a278a5a4f5a866c11c",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Enemy-Brand-Hit.gd",
+      "bytes": 2615,
+      "sha256": "356c50aba86187d01d6fe26b06d62833e423bf5f8fa3de8abab31fc5dedc9976",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Enemy-Brand-Hit.gd.uid",
+      "bytes": 21,
+      "sha256": "a751418211d9187ae0084a52c1b8edb14794577bbdb53726de9644a15b143742",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Fire-Brand-Wave.gdshader",
+      "bytes": 1604,
+      "sha256": "cedb92f4b93c8e0c43673d5ea81055982812893f7555b53e6b5020f4706fcbd5",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Fire-Brand-Wave.gdshader.uid",
+      "bytes": 20,
+      "sha256": "90b28abbd0ba2e155602ba8ddc9f446b93c3034e0ad69e0ccff0a08c92a2cda5",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Fire-Quake.gd",
+      "bytes": 10433,
+      "sha256": "d09893b1d71d152fcb158639a604b1941fd15aeefa7148468525a0479f0414fd",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Fire-Quake.gd.uid",
+      "bytes": 21,
+      "sha256": "716d8bd43ebac02caf411cd98f792ca10d03a7b600ec1a9624377262c77cc92a",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Fissure-Flame.gdshader",
+      "bytes": 1442,
+      "sha256": "06861e4d07d1088a7aff446c3e4afd90b959d70b8bcd9d190b6d5f60cb0ccc9a",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Fissure-Flame.gdshader.uid",
+      "bytes": 21,
+      "sha256": "ef2603faa9b9fd4db1faa9086d51e8c45b15f200ee2a258a0addd98dbb762c1d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Loosened-Soil.gdshader",
+      "bytes": 668,
+      "sha256": "755d2023967f4caac030b386e303baff04c76baf84c18c0f0a66c96fe0c729a9",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Loosened-Soil.gdshader.uid",
+      "bytes": 21,
+      "sha256": "8cd108d97f7d73c682ab8d89ac4bd9c3c375c5ce3ece977874ddc3a6391e6875",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Totem-Impact.gdshader",
+      "bytes": 2761,
+      "sha256": "32f2a2e52251afbef0fdb7477b390149c6178525d08f918375ddc1112f390b9e",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Quake/Totem-Impact.gdshader.uid",
+      "bytes": 20,
+      "sha256": "dfb4f1964607c96b635a68aee1923a7d0b3d765952c1bed801ba9aa2dcfdbc96",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Tiger/Crimson-Qi.gd",
+      "bytes": 12855,
+      "sha256": "d085c798a6325d4d59b83cd08d8817868783163706979ed20d36fca1998e3d90",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Tiger/Crimson-Qi.gd.uid",
+      "bytes": 21,
+      "sha256": "acf3844ab55b4795d5dcf4a40160b3fbcd3831788e756b06e8c0e53fc00b4b68",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Tiger/Crimson-Qi.gdshader",
+      "bytes": 5184,
+      "sha256": "fb0e309100b26e7a8e0118fd85981eee57d3b9f68dfe4b626bbb9e41238e4d48",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Tiger/Crimson-Qi.gdshader.uid",
+      "bytes": 21,
+      "sha256": "f1e239b5e06e7d6ea2affbb547254172815f1f50af991ca29f7ece278e5b806a",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Tiger/Crimson-Qi.png",
+      "bytes": 2393832,
+      "sha256": "43757111dbfcd3134ae1139bdfb5aec1a4962296a68701cd3f967e003c5f359b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Tiger/Crimson-Qi.png.import",
+      "bytes": 999,
+      "sha256": "7d662b2cc1a9479ab5d752d4114d312579b646116a8eb782e33b32a14be2b851",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Tiger/Engulf.gdshader",
+      "bytes": 1109,
+      "sha256": "704d412f8ddb832c5ebaf3f986245fb2a71b8c23bb50b4c43c538e39506ab537",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Tiger/Engulf.gdshader.uid",
+      "bytes": 21,
+      "sha256": "ba35be551eb824aba76643d3e04fb3d22581d60dfa1ef657965aa6407fffe8f0",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Tiger/Totem-Ignition.gdshader",
+      "bytes": 815,
+      "sha256": "d6c81d3034886fa5c05abab987c27157897992abe2d477fa87fb1ee0b3271f76",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/Tiger/Totem-Ignition.gdshader.uid",
+      "bytes": 21,
+      "sha256": "e74683d35930d1c12c9dba1101fd2e6313369faa90e2ceeace712edfc509901b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/lab_effects.gd",
+      "bytes": 10466,
+      "sha256": "1496c9fadcf4e61c34e81ef72128458820bb7b58f85d55d982174cb4db42fe72",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/bau_res069/lab_effects.gd.uid",
+      "bytes": 21,
+      "sha256": "7928ec2b18949e66cc42ea3f7336863a6e08e553cccb0136e1037f6f8cc041ef",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/combat_sources/bau.gd",
+      "bytes": 8337,
+      "sha256": "28de12a5fee26ec2c4beaf980fe4ff7b204fcbf20f3831b824c9ac5df51b1810",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/combat_sources/bau.gd.uid",
+      "bytes": 20,
+      "sha256": "7482666ed434f68483e49ef32f5216b34118a1c1af274d7412376d6db5e3793d",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/combat_sources/han_party_preview.gd",
+      "bytes": 1681,
+      "sha256": "29b0c1b3c2b5b18109b0fddabf99f746d9dd59e2315d3d5cea2defd7c7c4973e",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/combat_sources/han_party_preview.gd.uid",
+      "bytes": 20,
+      "sha256": "3ede72f492766067fc62ee5ea46c1e696f03adfc2e9d60d6687fc6490c9cb432",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/combat_sources/view_state.gd",
+      "bytes": 173,
+      "sha256": "2c0ba480b4a35a193cc78f58772fa1a52e8c6b916d362d2551e6f03662174bfa",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/combat_sources/view_state.gd.uid",
+      "bytes": 20,
+      "sha256": "8ed01d869ae918314fa27b5d847bcd883fdded137a6ec8fd60ef87ea138773fc",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/motion_lab_stage.gd",
+      "bytes": 2935,
+      "sha256": "52e47e463eab6da2959e6f3856170002bbe637ba6f0cea34bdbf72bb038bed3b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/motion_lab_stage.gd.uid",
+      "bytes": 20,
+      "sha256": "6036dffadf2d3a139abee478a7feb590257d30ff21509f92971ffa12d8ab1dda",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/saebom_approved/sandals.glb",
+      "bytes": 7508704,
+      "sha256": "72f2e728f0fea42a6a2f9464b226c46159a49c0fad80965a0834e67ceee2fd83",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/saebom_approved/sandals.glb.import",
+      "bytes": 1051,
+      "sha256": "40be49ce2a3ad85d87b5a745f121b9f6ae47a42cb8d599cffe574e966b41be41",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/saebom_approved/sandals_Image_0.jpg",
+      "bytes": 1506181,
+      "sha256": "8d342ac6b4fccdedef619b16327bda5a22cfd695bb2cc9d3d2338fb10cdfa820",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/saebom_approved/sandals_Image_0.jpg.import",
+      "bytes": 972,
+      "sha256": "c1c78aa15243021b7f73201f4da8b47b3fa75ebdf834392d42aebe0a6b5b412b",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/saebom_approved/sandals_Image_1.jpg",
+      "bytes": 475713,
+      "sha256": "6c08ded523e3e69763ffd8e2ad72e9be6f47bee7d16fd1d5f0c14a9f558680b5",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/saebom_approved/sandals_Image_1.jpg.import",
+      "bytes": 973,
+      "sha256": "c6136b318c6fba75cf961e115545826106bd8be78fcedf5d0340da1888bc8555",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/saebom_approved/sandals_Image_2.jpg",
+      "bytes": 888782,
+      "sha256": "9f254f347c1b5f8150d1e23acb817fe8faac7ad608de7bcd030cc40e0b474a13",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/saebom_approved/sandals_Image_2.jpg.import",
+      "bytes": 972,
+      "sha256": "62f23d3e2aa17a7f8373e8f7642df20e1053af8981a7d24398104f6bb8ee13b4",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/uram_fist_assets/uram-guard-closed.glb",
+      "bytes": 13952000,
+      "sha256": "1b4563acbe84c153641fe7376285d963436d3d26111d065f78d47eb1347e8d13",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    },
+    {
+      "path": "scripts/uram_fist_assets/uram-guard-closed.glb.import",
+      "bytes": 1082,
+      "sha256": "e1c49e9930884105be2aa4240c5d0c12821da007a89a959e465fbf3aee97ace6",
+      "tracked_before": true,
+      "reason": "unreachable from production main, autoloads, runtime class references, formatted asset paths and transitive binary resource dependencies"
+    }
+  ],
+  "approved_bank_validation": {
+    "checks": 540,
+    "failures": 0
+  },
+  "note": "Each deleted file was unreachable after approved lossless motion bank extraction; original commit and release records preserved. Font licenses, active videos and ambiguous UI fallback resources retained.",
+  "bytes": 346058291
+}
