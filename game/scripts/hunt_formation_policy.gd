@@ -2,6 +2,7 @@ extends RefCounted
 ## Recruitment grants are computed, never written into campaign progress.
 const HEROES := ["han", "uram", "saebom", "gahui", "bau"]
 const LIMIT := 3
+const SAVE_KEY := "hunt_party_selection"
 static var test_recruits: Array[String] = []
 
 static func test_recruitment_enabled() -> bool:
@@ -31,3 +32,13 @@ static func valid(party: Array, available: Array) -> bool:
 		if not id is String or id not in HEROES or id not in available or seen.has(id): return false
 		seen[id] = true
 	return true
+
+static func active_party(state: Dictionary, available: Array) -> Array[String]:
+	var saved: Variant = state.get(SAVE_KEY)
+	var result: Array[String] = []
+	if saved is Array and valid(saved, available):
+		result.assign(saved)
+	else:
+		for id: String in available:
+			if id not in result and id in HEROES and result.size() < LIMIT: result.append(id)
+	return result

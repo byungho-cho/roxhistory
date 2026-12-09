@@ -7,7 +7,7 @@ const ART := "res://assets/ui/hunt-party-02f/"
 const DESIGN := Vector2(1440, 900)
 const Policy = preload("res://scripts/hunt_formation_policy.gd")
 const LIMIT := Policy.LIMIT
-const SAVE_KEY := "hunt_party_selection"
+const SAVE_KEY := Policy.SAVE_KEY
 const HAN := "han"
 const PAPER := Color("fff2d2")
 const MOSS := Color("b7bfab")
@@ -70,14 +70,7 @@ var roster_bold := FontVariation.new()
 
 
 static func active_party(state: Dictionary, available: Array) -> Array[String]:
-	var saved: Variant = state.get(SAVE_KEY)
-	var result: Array[String] = []
-	if saved is Array and Policy.valid(saved, available):
-		result.assign(saved)
-	else:
-		for id: String in available:
-			if id not in result and id in Policy.HEROES and result.size() < LIMIT: result.append(id)
-	return result
+	return Policy.active_party(state, available)
 
 
 func _ready() -> void:

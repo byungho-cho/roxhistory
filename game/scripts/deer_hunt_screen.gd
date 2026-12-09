@@ -1206,23 +1206,12 @@ func _confirm_party(chosen: Array[String]) -> void:
 	if validated == last:
 		_close_party_picker()
 		return
-	var next: Dictionary = app.model.state.duplicate(true)
-	next[HuntParty.SAVE_KEY] = validated
-	if not app.model.commit(next):
-		app.toast("편성을 저장하지 못했어요.", 3.0)
-		return
-	var previous_cells := assigned_cells.duplicate()
-	var previous_drag := formation_changed
-	var previous_zoom := zoom
-	var previous_pan := pan
+	# Prepare only the newly selected heavy character source before rebuilding.
+	# Main owns the await so freeing this screen cannot abandon the continuation.
+	var change:Dictionary={"party":validated.duplicate(),"cells":assigned_cells.duplicate(),"drag":formation_changed,"zoom":zoom,"pan":pan}
 	_close_party_picker()
-	app.show_screen("hunt")
-	app.hunt.assigned_cells = previous_cells
-	app.hunt.formation_changed = previous_drag
-	app.hunt.zoom = previous_zoom
-	app.hunt.pan = previous_pan
-	app.hunt.update_actors(0.0)
-	app.hunt.update_camera(0.0)
+	app._prepare_hunt_stage(int(app.hunt_stage),false,change)
+
 
 func _prey_is_adult() -> bool:
 	return deer is NativeBoar and deer.native_species == "adult"

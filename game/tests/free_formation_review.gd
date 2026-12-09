@@ -114,6 +114,8 @@ func run() -> void:
 		var saved_bau_cell: int=first_five.assigned_cells[4]
 		first_five.party_picker.confirm()
 		await process_frame
+		var ready_until:=Time.get_ticks_msec()+12000
+		while app.hunt_preparing and Time.get_ticks_msec()<ready_until:await process_frame
 		first_five=app.hunt
 		first_five.set_process(false)
 		first_five.advance_arrival(first_five.arrival_duration)

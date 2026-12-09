@@ -48,6 +48,8 @@ const INTRO_BGM_PATHS := ["res://assets/audio/d0070/intro-bgm-01.wav","res://ass
 const INTRO_SFX_PATH := "res://assets/audio/d0070/intro-sfx.wav"
 var hunt
 var hunt_preparing := false
+const HUNT_GUEST := preload("res://scripts/hunt_guest_actor.gd")
+const HUNT_FORMATION := preload("res://scripts/hunt_formation_policy.gd")
 const HUNT_PRELOADER := preload("res://scripts/hunt_resource_preload.gd")
 const HUNT_READINESS_ART := preload("res://scripts/hunt_readiness_art.gd")
 const HUNT_PREP_MODELS := [
@@ -2764,7 +2766,7 @@ func open_hunt() -> void:
 	hunt_prey_id = HUNT_CHAPTER_ONE.FLOWER
 	show_screen("hunt_select")
 
-func hunt_preparation_paths(stage_id: int) -> PackedStringArray:
+func hunt_preparation_paths(stage_id: int, party_override: Array = []) -> PackedStringArray:
 	# The preparation scene builds three shared rigs even when the story shows one.
 	var paths := PackedStringArray(HUNT_PREP_MODELS)
 	paths.append(HUNT_SCREEN_PATH)
@@ -2775,6 +2777,12 @@ func hunt_preparation_paths(stage_id: int) -> PackedStringArray:
 			if not paths.has(path):paths.append(path)
 	else:
 		paths.append(HUNT_PREY_PROFILE.model_path(_hunt_lead_species(stage_id)))
+	if HUNT_FORMATION.free_selection(story,chapter_one_story_completions()):
+		var available:Array=[]
+		for id in HUNT_FORMATION.HEROES:
+			if HeroGrowth.owns(model.state,id):available.append(id)
+		var party:Array=party_override if HUNT_FORMATION.valid(party_override,available) else HUNT_FORMATION.active_party(model.state,available)
+		paths.append_array(HUNT_GUEST.preparation_paths(party))
 	var lead := _hunt_lead_species(stage_id)
 	paths.append_array(HUNT_READINESS_ART.preparation_paths(lead != "adult"))
 	return paths
@@ -3064,7 +3072,7 @@ func _tick_hunt_power_auto() -> void:
 	_prepare_hunt_stage(target, true)
 
 
-func _prepare_hunt_stage(selected_stage: int, automatic := false) -> void:
+func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: Dictionary = {}) -> void:
 	var origin_view := stage
 	var origin_screen := screen
 	var origin_stage := hunt_stage
@@ -3074,7 +3082,7 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false) -> void:
 	hunt_preparing = true
 	hunt_preparation_cancelled = false
 	audio.cue("action_click")
-	var paths := hunt_preparation_paths(selected_stage)
+	var paths := hunt_preparation_paths(selected_stage,party_change.get("party",[]))
 	hunt_preloader.set_paths(paths)
 	var retried: Dictionary = {}
 	var wait_age := 0.0
@@ -3114,6 +3122,12 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false) -> void:
 		if automatic: hunt_auto.stop("사냥터를 불러오지 못했습니다.")
 		toast("사냥터를 불러오지 못했어요. 다시 시도해 주세요.",4.0)
 		return
+	if not party_change.is_empty():
+		var next:Dictionary=model.state.duplicate(true)
+		next[HUNT_FORMATION.SAVE_KEY]=party_change.party.duplicate()
+		if not model.commit(next):
+			toast("편성을 저장하지 못했어요.",3.)
+			return
 	hunt_stage = selected_stage
 	hunt_prey_id = _hunt_lead_species(selected_stage)
 	toast_time = 0.0
@@ -3122,6 +3136,14 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false) -> void:
 		cover_intro(prepare_intro, true)
 	else:
 		show_screen("hunt")
+	if not party_change.is_empty() and screen=="hunt" and is_instance_valid(hunt):
+		hunt.assigned_cells=party_change.cells
+		hunt.formation_changed=party_change.drag
+		hunt.zoom=party_change.zoom
+		hunt.pan=party_change.pan
+		hunt.update_actors(0.)
+		hunt.update_camera(0.)
+
 
 
 

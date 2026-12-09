@@ -53,6 +53,8 @@ func run():
   check(p.video.stream!=null,"recruited hero preview uses an existing approved clip "+id)
  check(app.model.state.get(Catalog.RECRUITS_KEY,[])==saved,"test recruits never change saved campaign recruitment")
  p.pending.assign(["bau"]);p.refresh();p.confirmed.emit(p.pending.duplicate());await process_frame
+ var ready_until=Time.get_ticks_msec()+12000
+ while app.hunt_preparing and Time.get_ticks_msec()<ready_until:await process_frame
  check(app.hunt.prep_ally_indices==[4],"confirmed Bau-only party is preserved in preparation")
  app.hunt.set_process(false);app.hunt.advance_arrival(app.hunt.arrival_duration);app.hunt.settle_age=.3
  app.hunt._open_party_picker();await process_frame

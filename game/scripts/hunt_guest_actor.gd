@@ -1,12 +1,16 @@
 extends HybridCharacter
 ## Campaign adapter for the existing approved Gahui/Bau presentations.
 ## No laboratory UI, opponent, HP rules, recruitment or playback clock is run.
-class GahuiSource extends "res://gahui_trial/combat_retouch/combat_source.gd":
-	func _ready() -> void: pass
-class BauSource extends "res://scripts/combat_sources/bau.gd":
-	func _ready() -> void: pass
+# Heavy character sources are loaded only for a selected, non-dormant actor.
+const SOURCE_PATHS := {"gahui":"res://scripts/hunt_guest_gahui_source.gd", "bau":"res://scripts/hunt_guest_bau_source.gd"}
+const GAHUI_ADAPTER_PATH := "res://scripts/gahui_v3/adapter.gd"
+static func preparation_paths(party:Array) -> PackedStringArray:
+	var paths:=PackedStringArray()
+	for id in party:
+		if SOURCE_PATHS.has(id):paths.append(SOURCE_PATHS[id])
+		if id=="gahui":paths.append(GAHUI_ADAPTER_PATH)
+	return paths
 
-const GahuiV3 = preload("res://scripts/gahui_v3/adapter.gd")
 const GAHUI_WALK_START := .30
 const GAHUI_WALK_SPAN := 1.60
 const GAHUI_WALK_PERIOD := 1.05
@@ -29,7 +33,6 @@ var silhouette := 0.0
 var overlay := Node2D.new()
 var target := Vector2.INF
 var allies: Array[Vector2] = []
-const Stage = preload("res://scripts/motion_lab_stage.gd")
 const Orbit = preload("res://scripts/battlefield_camera.gd")
 const GA_KEYS = {"idle":"ready","walk":"walk","run":"run","attack":"basic","skill":"barrage","chain":"heal","hit":"heavy","death":"death"}
 const BA_KEYS = {"idle":"Bau_Planted_Idle_loop","walk":"Bau_Walk","run":"Bau_Walk","attack":"Bau_10_Basic_Ember","skill":"Bau_11_2SP_Crimson_Tiger","chain":"Bau_12_3SP_Totem_Quake","hit":"Bau_14_Heavy","death":"Bau_17_Death"}
@@ -51,7 +54,7 @@ func _ready() -> void:
 		add_child(display)
 		hide()
 		return
-	source = GahuiSource.new() if character == "gahui" else BauSource.new()
+	source = load(SOURCE_PATHS[character]).new()
 	source.set_process(false)
 	source.set_process_input(false)
 	source.set_process_unhandled_key_input(false)
@@ -109,7 +112,7 @@ func _ready() -> void:
 	camera.size = 7.0
 	Orbit.orbit(camera, Vector3(0,1.45,0), 8.0)
 	if character == "gahui":
-		gahui_v3 = GahuiV3.new()
+		gahui_v3 = load(GAHUI_ADAPTER_PATH).new()
 		gahui_v3.view = self
 		add_child(gahui_v3)
 		gahui_v3.create()
@@ -171,7 +174,7 @@ func sample_action(key: String, age: float) -> void:
 	var point := camera.unproject_position(Vector3.ZERO)+Vector2(170,0)
 	if target.is_finite():
 		point = ((target-position)/scale/visual_correction()-display.position)/display.scale
-	var world := Stage.floor_point(camera,point)
+	var world := _floor_point(camera,point)
 	if character == "gahui":
 		source.age = age
 		source.clock = clock
@@ -203,7 +206,7 @@ func sample_action(key: String, age: float) -> void:
 		for foot in allies:
 			if foot.distance_to(position) < .1: continue
 			var px := ((foot-position)/scale/visual_correction()-display.position)/display.scale
-			source.ally_feet.append(Stage.floor_point(camera,px))
+			source.ally_feet.append(_floor_point(camera,px))
 		source._sample_water()
 	else:
 		source.effects.targets[0].position = world
@@ -299,3 +302,8 @@ func _native_silhouette() -> float:
 			right = maxf(right,screen.x)
 	var ppm := camera.unproject_position(Vector3.ZERO).distance_to(camera.unproject_position(camera.global_basis.x))
 	return maxf(.01,(right-left)/ppm)
+
+static func _floor_point(view_camera:Camera3D, pixel:Vector2) -> Vector3:
+	var origin:=view_camera.project_ray_origin(pixel)
+	var ray:=view_camera.project_ray_normal(pixel)
+	return origin+ray*(-origin.y/ray.y)
