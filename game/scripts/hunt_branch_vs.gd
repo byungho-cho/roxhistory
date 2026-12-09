@@ -3,6 +3,7 @@ extends Control
 const AUTHORED_DURATION := 6.90
 const ART:="res://assets/ui/hunt-readiness/vs/"
 var include_backdrop := true
+var title_enabled := true
 var paused:=false
 var playing:=false
 var clock:=0.0
@@ -46,7 +47,7 @@ func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	size=Vector2(960,540)
 	if include_backdrop: _build_background()
-	_build_title()
+	if title_enabled: _build_title()
 	fit_background(bounds)
 	present(0.)
 
