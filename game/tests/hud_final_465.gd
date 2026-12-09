@@ -64,6 +64,7 @@ func run():
 		check(h.badge.size==Vector2(58,58) and h.chain_frame.size==Vector2(86,86),ids[i]+" exact Figma 58/86 artwork circles")
 		check(h.badge_button.size==Vector2(70.5,70.5) and h.chain_button.size==Vector2(106.05,106.05),ids[i]+" enlarged touch targets were not globally shrunk")
 		check(h.ultimate_inner.material.get_shader_parameter("shield_wave")==bool(ids[i]=="uram") and not h.normal_inner.material.get_shader_parameter("shield_wave"),ids[i]+" only Uram ultimate uses the shield wave")
+		check(is_equal_approx(h.chain_art.size.x,67.147 if ids[i]=="uram" else 81.),ids[i]+" shield artwork uses reference 83 percent scale without changing button")
 		var overlaps:=0
 		for y in range(-30,145,2):
 			for x in range(-85,145,2):
@@ -75,6 +76,7 @@ func run():
 		check(overlaps==0,ids[i]+" complete enlarged-hit-area sweep has no shared normal/ultimate point")
 		h.sync(1.,100,100,true,true,0.);h.sync(1.5,100,100,true,true,.1)
 		check(is_equal_approx(h.badge_art.material.get_shader_parameter("reveal"),.5) and is_equal_approx(h.chain_art.material.get_shader_parameter("reveal"),.25),ids[i]+" remaining real SP opens the radial aperture")
+		check(h.normal_aperture.visible and h.ultimate_aperture.visible and h.normal_aperture.mouse_filter==Control.MOUSE_FILTER_IGNORE,ids[i]+" charge aperture outline is visual only")
 		if ids[i]=="saebom":
 			var near=preload("res://assets/ui/saebom-melee/stone-knife-2sp.png")
 			h.set_saebom_distance_icon(true,near)

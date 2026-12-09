@@ -91,6 +91,8 @@ var chain_threshold:=3.0
 var normal_charge_origin:=1.0
 var ultimate_charge_origin:=1.0
 var previous_sp:=1.0
+var normal_aperture:Control
+var ultimate_aperture:Control
 var portrait_inner:ColorRect
 var normal_inner:ColorRect
 var ultimate_inner:ColorRect
@@ -154,6 +156,8 @@ func _ready()->void:
 	hp=TextureProgressBar.new();hp.hide();add_child(hp);sp_label=Label.new();sp_label.hide();add_child(sp_label)
 	normal_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"normal-ready-rim.svg"),Rect2(NORMAL_CENTER-Vector2.ONE*35.25,Vector2.ONE*70.5))
 	ultimate_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"ultimate-ready-rim.svg"),Rect2(ULTIMATE_CENTER-Vector2.ONE*47.025,Vector2.ONE*94.05))
+	normal_aperture=_aperture(badge,26.95)
+	ultimate_aperture=_aperture(chain_frame,40.45)
 	normal_border_arc=_electric(portrait_button,Vector2(59,59),56.75,false)
 	badge_border_arc=_electric(badge,Vector2.ONE*29.,27.975,false)
 	linked_outer_glow=_electric(chain_frame,Vector2.ONE*43.,41.725,true)
@@ -219,6 +223,10 @@ func _inactive_icon(parent:Control,texture:Texture2D)->TextureRect:
 	icon.material.set_shader_parameter("silhouette",true)
 	return icon
 
+func _aperture(parent:Control,radius:float)->Control:
+	var layer=preload("res://scripts/hud_charge_aperture.gd").new()
+	layer.position=parent.size*.5;layer.radius=radius;parent.add_child(layer);layer.hide();return layer
+
 func _interior(parent:Control,rect:Rect2)->ColorRect:
 	var layer:=ColorRect.new();layer.position=rect.position;layer.size=rect.size
 	layer.mouse_filter=MOUSE_FILTER_IGNORE
@@ -231,6 +239,8 @@ func _sample_interior(layer:ColorRect,active:bool,clock:float,burst:float,tint:C
 	layer.material.set_shader_parameter("burst_age",burst if is_finite(burst) else 1.)
 	layer.material.set_shader_parameter("energy_color",tint)
 	layer.material.set_shader_parameter("shield_wave",wave)
+	layer.material.set_shader_parameter("kind",0 if layer==portrait_inner else 1 if layer==normal_inner else 2)
+	layer.material.set_shader_parameter("head_color",linked_outer_glow.head_tint if layer==ultimate_inner else normal_border_arc.head_tint)
 
 func _panel(parent:Node,rect:Rect2,bg:Color,border:Color,radius:float,width:int)->Panel:
 	var p:=Panel.new();p.position=rect.position;p.size=rect.size;p.mouse_filter=MOUSE_FILTER_IGNORE
@@ -326,6 +336,13 @@ func reset(id:String)->void:
 	normal_border_arc.tint=VFX_COLORS[id][0];badge_border_arc.tint=VFX_COLORS[id][0]
 	linked_outer_glow.tint=VFX_COLORS[id][1]
 	normal_pulse.tint=VFX_COLORS[id][0];ultimate_pulse.tint=VFX_COLORS[id][1]
+	for ring in [normal_border_arc,badge_border_arc]:
+		ring.head_tint=VFX_COLORS[id][0].lerp(Color("fff2eb"),.36)
+		ring.peak_tint=VFX_COLORS[id][0].lerp(Color.WHITE,.69)
+	linked_outer_glow.head_tint={"hangyeol":Color("a7ecff"),"uram":Color("ffd077"),"saebom":Color("b7e9ff"),"gahui":Color("a1f7ff"),"bau":Color("ffdf80")}[id]
+	linked_outer_glow.peak_tint={"hangyeol":Color("d7faff"),"uram":Color("fff4d2"),"saebom":Color("effcff"),"gahui":Color("ebfffc"),"bau":Color("fff5d2")}[id]
+	chain_art.size=Vector2.ONE*(67.147 if id=="uram" else 81.)
+	chain_art.position=Vector2.ONE*(6.9265 if id=="uram" else 0.)
 	character=id;normal_ready=false;chain_ready=false;normal_age=0;chain_age=0;phase=0;normal_entries=0;chain_entries=0
 	near_mode=false
 	state_primed=false;normal_announced=false;ultimate_announced=false
@@ -395,6 +412,8 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	var ultimate_progress:=clampf((sp-ultimate_charge_origin)/(chain_threshold-ultimate_charge_origin),0.,1.) if ultimate_open else 0.
 	_reveal(badge_glow,1.);_reveal(badge_art,normal_progress)
 	_reveal(chain_glow,1.);_reveal(chain_art,ultimate_progress)
+	normal_aperture.sample(normal_progress,normal_open and not ordinary)
+	ultimate_aperture.sample(ultimate_progress,ultimate_open and not linked)
 	chain_glow.visible=ultimate_open;chain_foreground.visible=ultimate_open;ultimate_off.visible=not (linked and ultimate_open)
 	_countdown(normal_countdown,sp,normal_threshold,normal_open,ordinary)
 	_countdown(ultimate_countdown,sp,chain_threshold,ultimate_open,linked)
@@ -406,9 +425,9 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	chain_age=chain_age+(0. if context.get("paused",false) else visual_delta) if linked else 0.
 	# A single source of readiness electricity: no duplicate SVG halo or transfer path.
 	normal_rim_halo.hide();ultimate_rim_halo.hide()
-	normal_border_arc.update_ready(ordinary and normal_open and (not portrait_button.disabled or context.get("paused",false)),normal_age)
-	badge_border_arc.update_ready(ordinary and normal_open and (not portrait_button.disabled or context.get("paused",false)),normal_age)
-	linked_outer_glow.update_ready(linked and ultimate_open and (not chain_button.disabled or context.get("paused",false)),chain_age)
+	normal_border_arc.update_ready(ordinary and normal_open and (not portrait_button.disabled or context.get("paused",false)),normal_age,normal_pop_age)
+	badge_border_arc.update_ready(ordinary and normal_open and (not portrait_button.disabled or context.get("paused",false)),normal_age,normal_pop_age)
+	linked_outer_glow.update_ready(linked and ultimate_open and (not chain_button.disabled or context.get("paused",false)),chain_age,ultimate_pop_age)
 	badge.scale=Vector2.ONE*ready_pop_scale(normal_pop_age)
 	chain_frame.scale=Vector2.ONE*ready_pop_scale(ultimate_pop_age)
 	# All effects share the same readiness clock, below transparent source art.
@@ -417,7 +436,7 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	_sample_interior(normal_inner,badge_border_arc.visible,normal_age,normal_pop_age,VFX_COLORS[character][0])
 	_sample_interior(ultimate_inner,linked_outer_glow.visible,chain_age,ultimate_pop_age,VFX_COLORS[character][1],character=="uram")
 	for pair in [[normal_border_arc,normal_pop_age],[badge_border_arc,normal_pop_age],[linked_outer_glow,ultimate_pop_age]]:
-		pair[0].strength=clampf((float(pair[1])-.11)/.15,0.,1.) if is_finite(pair[1]) else 1.
+		pair[0].strength=clampf(float(pair[1])/.08,0.,1.) if is_finite(pair[1]) else 1.
 
 func _pulse(parent:Control,center:Vector2,radius:float,blue:bool)->Control:
 	var pulse=preload("res://scripts/skill_ready_pulse.gd").new()
@@ -505,6 +524,7 @@ func _sync_icon_mask_size(target:TextureRect)->void:
 func _electric(parent:Control,center:Vector2,radius:float,ultimate:bool)->Control:
 	var ring=preload("res://scripts/ready_circle_electricity.gd").new()
 	ring.position=center;ring.radius=radius
+	ring.kind=2 if ultimate else 0 if radius>40. else 1
 	if ultimate:ring.tint=Color("67cfff")
 	parent.add_child(ring)
 	ring.hide()
