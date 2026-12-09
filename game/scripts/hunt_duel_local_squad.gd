@@ -54,6 +54,11 @@ const HEROES := ["hangyeol","uram","saebom","gahui","bau"]
 const FormationPolicy = preload("res://scripts/hunt_formation_policy.gd")
 var ally_slots := 3
 var neutral_actor_frame := 1.0
+var opening_center:=Vector2.INF
+var opening_goals:Dictionary={}
+var opening_ready:=false
+var opening_duration:=0.0
+var opening_age:=0.0
 var campaign_walk_speed := Hunt.FIRST_HUNT_WALK_SPEED
 var han_approach := Hunt.HanApproach.new()
 const RES060Parry := preload("res://scripts/res060/uram_parry.gd")
@@ -274,6 +279,7 @@ const CAMPAIGN_URAM_STUN_SECONDS := 3.0
 var uram_wave_pop:Dictionary={}
 var uram_ground_layer:Node2D
 var input_paused:=false
+var hud_sound_enabled:=false
 var hud_charge_rate:=1.0
 var hud_clock_scale:=1.0
 var hud_parent:Control
@@ -490,6 +496,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			var unit := units[i]
 			unit.feet = _campaign_entry_clear(unit.feet, false)
 		units[0].actor.preview.pivot.rotation.y=float(units[0].team_heading)
+	_setup_opening_lanes()
 	hud_parent=Control.new();hud_parent.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(hud_parent)
 	for i in ally_slots:
 		var hud:=HUD.new()
@@ -498,7 +505,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		hud.enable_duel_ready_feedback();hud.reset(HEROES[i])
 		if i == 1 and _story_uram_tank():
 			hud.badge_art.texture = HUD.ORDINARY.uram
-			hud.portrait_button.accessibility_name = "2SP 도발 · 20초"
+			hud.badge_button.accessibility_name = "2SP 도발 · 20초"
 		if local_melee_polish:
 			hud.enable_portrait_damage_feedback()
 			hud.place_local_combat_hud(480.+128.*float(i-1))
@@ -1298,6 +1305,56 @@ func _campaign_step(index: int, heading: Vector2, step: float) -> void:
 			units[index].feet = candidate
 			return
 
+func _setup_opening_lanes()->void:
+	opening_goals.clear();opening_ready=false;opening_age=0.;opening_duration=0.
+	if not opening_center.is_finite() or story_encounter.is_empty():return
+	var teams:=[PackedVector2Array(),PackedVector2Array()]
+	var slots:=[[],[]]
+	for i in units.size():
+		if units[i].hp<=0 or units[i].get("story_dormant",false):continue
+		var team:=0 if i<ally_slots else 1
+		teams[team].append(units[i].feet);slots[team].append(i)
+	if teams[0].is_empty() or teams[1].is_empty():return
+	var goals:=preload("res://scripts/hunt_opening_lanes.gd").plan(opening_center,story_team_forward,teams[0],teams[1],_campaign_standoff()+1.,maxf(AGGRO_CLEARANCE+8.,_campaign_standoff()*.8))
+	for team in 2:
+		var points:PackedVector2Array=goals.allies if team==0 else goals.enemies
+		for lane in slots[team].size():
+			var i:int=slots[team][lane]
+			var distance:float=units[i].feet.distance_to(points[lane])
+			opening_goals[i]={"feet":points[lane],"distance":distance}
+			# Rear actors can run; their real motion is retained, not a new clip.
+			opening_duration=maxf(opening_duration,distance/(campaign_walk_speed*1.5 if team==0 else campaign_walk_speed))
+	opening_duration=maxf(.01,opening_duration)
+	opening_ready=true
+
+func _opening_step(i:int,dt:float)->bool:
+	if not opening_ready or not opening_goals.has(i):return false
+	var u:Dictionary=units[i]
+	# A real skill/hit interrupts the staging goal; never move a committed cast.
+	if u.hp<=0 or u.move not in ["idle","walk","run"]:
+		opening_goals.erase(i);return false
+	var goal:Dictionary=opening_goals[i]
+	var distance:float=u.feet.distance_to(goal.feet)
+	if distance<1.5:
+		if u.move!="idle":_play(u,"idle")
+		goal.arrived=true
+		var all_arrived:=true
+		for pending in opening_goals.values():
+			if not pending.get("arrived",false):all_arrived=false
+		if all_arrived:opening_goals.clear()
+		return true
+	var rate:float=float(goal.distance)/opening_duration
+	var wait:float=maxf(0.,opening_duration-float(goal.distance)/maxf(.01,campaign_walk_speed)) if i<ally_slots else 0.
+	if i<ally_slots and rate<campaign_walk_speed*.55 and opening_age<wait:
+		if u.move!="idle":_play(u,"idle")
+		return true
+	var speed:float=maxf(campaign_walk_speed,rate) if i<ally_slots else campaign_walk_speed
+	var gait:="run" if i<ally_slots and speed>campaign_walk_speed*1.12 else "walk"
+	if u.move!=gait:_play(u,gait)
+	_campaign_step(i,(Vector2(goal.feet)-Vector2(u.feet)).normalized(),minf(distance,speed*dt))
+	return true
+
+
 func _campaign_entry_clear(spot: Vector2, ally: bool) -> Vector2:
 	var gap := _campaign_standoff()
 	var x := spot.x
@@ -1966,6 +2023,7 @@ func _tick_join_cast(delta: float) -> void:
 func _step(dt:float)->void:
 	if not story_outcome.is_empty():return
 	elapsed+=dt
+	opening_age+=dt
 	if uram_res072 != null:
 		_advance_uram_slam()
 		_sync_uram_anticipation()
@@ -1984,6 +2042,7 @@ func _step(dt:float)->void:
 				if i == 1: chain_ready = chain_ready and _squad_guard_candidate() >= 0
 				if chain_ready: _request("chain", i)
 				elif u.sp + .000001 >= 2.0: _request("skill", i)
+		if _opening_step(i,dt):continue
 		var target:=_target(i)
 		if target<0:continue
 		var ours:Vector2=u.feet
@@ -3274,7 +3333,7 @@ func _sync_skill_huds(dt:float)->void:
 		var skill_allowed:=story_encounter.is_empty() or story_allows(i,"skill")
 		var chain_allowed:=story_encounter.is_empty() or story_allows(i,"chain")
 		huds[i].chain_allowed=chain_allowed
-		var context:={"charge_rate":hud_charge_rate*hud_clock_scale,"paused":input_paused,
+		var context:={"charge_rate":hud_charge_rate*hud_clock_scale,"paused":input_paused,"sound_enabled":hud_sound_enabled,
 			"normal_unlocked":skill_allowed and not story_controls_locked(),
 			"ultimate_unlocked":chain_allowed and not story_controls_locked(),
 			"incapacitated":u.has("han_boss_knockdown") or float(u.get("uram_splash_stun_until",0.))>elapsed,
@@ -3678,9 +3737,13 @@ var hybrid_avatar_height:=0.0
 ## Visual travel during the retained VS/start gate. No HP, SP, timer or hits advance.
 func advance_entry_visual(delta:float)->void:
 	if elapsed>0. or ended:return
+	opening_age+=delta
 	for i in units.size():
 		var u:=units[i]
 		if u.hp<=0 or bool(u.get("story_dormant",false)):continue
+		if _opening_step(i,delta):
+			u.age+=delta
+			continue
 		var target:=_target(i)
 		if target<0:continue
 		var destination:Vector2=units[target].feet

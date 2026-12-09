@@ -24,9 +24,7 @@ func install_lab_rules() -> void:
 	story_entry_done = true
 	story_first_charge_resolved = true
 	han_entry_draw_at = INF
-	var column_height:=HUD.RIGHT_ROW_HEIGHT+maxi(0,huds.size()-1)*HUD.RIGHT_ROW_PITCH
-	var column_top:=(540.-column_height)*.5
-	for i in huds.size():huds[i].place_right_combat_hud(Vector2(920,column_top+i*HUD.RIGHT_ROW_PITCH))
+	HUD.layout_bottom(huds,Rect2(24,24,912,492))
 	_draw_pose(0.0)
 
 func _begin_uram_spirit_parry(fallback: int) -> void:

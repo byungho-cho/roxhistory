@@ -78,6 +78,7 @@ func _process(delta: float) -> void:
 	var active := is_instance_valid(app) and bool(app.application_active)
 	audio.update(active and bool(app.settings.get_value("app","sound",true)),false)
 	if not active: return
+	battle.hud_sound_enabled=audio.enabled and not audio.paused
 	battle.hud_charge_rate=battle_speed*Engine.time_scale
 	if not battle.ended: battle.tick(delta*battle_speed,false)
 

@@ -19,8 +19,20 @@ func _ready()->void:
 	mouse_filter=MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	card=Panel.new();card.mouse_filter=MOUSE_FILTER_IGNORE;add_child(card)
-	var style:=StyleBoxFlat.new();style.bg_color=Color("241e18",.96);style.border_color=Color("b99051");style.set_border_width_all(1);style.set_corner_radius_all(16)
-	style.shadow_color=Color(0,0,0,.35);style.shadow_size=16;card.add_theme_stylebox_override("panel",style)
+	card.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	var shade:=ColorRect.new();shade.mouse_filter=MOUSE_FILTER_IGNORE
+	var shader:=Shader.new()
+	shader.code="""shader_type canvas_item;
+	uniform vec2 screen_size=vec2(1280.,720.);
+	void fragment(){
+	 vec2 p=(UV-.5)*screen_size/min(screen_size.x,screen_size.y);
+	 float a=.30*(1.-smoothstep(.06,.46,length(p)));
+	 COLOR=vec4(0.,0.,0.,a);
+	}"""
+	shade.material=ShaderMaterial.new();shade.material.shader=shader
+	add_child(shade);move_child(shade,0);shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	resized.connect(func():shade.material.set_shader_parameter("screen_size",size))
+	shade.material.set_shader_parameter("screen_size",size)
 	paint=Control.new();paint.mouse_filter=MOUSE_FILTER_IGNORE;card.add_child(paint);paint.draw.connect(_draw_progress)
 	track_style=StyleBoxFlat.new();track_style.bg_color=Color("100f0e");track_style.border_color=Color("685237");track_style.set_border_width_all(1);track_style.set_corner_radius_all(5)
 	fill_style=StyleBoxFlat.new();fill_style.bg_color=Color("c49b50");fill_style.set_corner_radius_all(5)
@@ -28,6 +40,8 @@ func _ready()->void:
 	title=_text("사냥터 준비 중",26,Color("fff1d5"))
 	note=_text("전장을 준비하고 있어요",16,Color("c7b498"))
 	status_label=_text("불러오는 중",16,Color("e9cb8e"));status_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	note.hide();status_label.hide()
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	resized.connect(_layout);_layout()
 	set_process(false)
 func _text(value:String,px:int,colour:Color)->Label:
@@ -38,12 +52,12 @@ func _text(value:String,px:int,colour:Color)->Label:
 func _layout()->void:
 	ui_scale=minf(1.,maxf(.3,(size.x-64.)/468.))
 	card.size=Vector2(468,190);card.scale=Vector2.ONE*ui_scale;card.position=(size-card.size*ui_scale)*.5
-	icon.position=Vector2(30,36);icon.size=Vector2(52,52);icon.pivot_offset=icon.size*.5
-	title.position=Vector2(104,31);title.size=Vector2(326,42)
+	icon.position=Vector2(208,12);icon.size=Vector2(52,52);icon.pivot_offset=icon.size*.5
+	title.position=Vector2(34,80);title.size=Vector2(400,42)
 	note.position=Vector2(104,77);note.size=Vector2(326,30)
 	status_label.position=Vector2(294,143);status_label.size=Vector2(138,26)
 	paint.size=card.size
-	bar=Rect2(34,124,400,10)
+	bar=Rect2(104,140,260,8)
 	queue_redraw()
 func sample(actual:float,delta:float,active:bool)->void:
 	if not active:return
@@ -57,7 +71,7 @@ func sample(actual:float,delta:float,active:bool)->void:
 	if status_label.text!=message:status_label.text=message
 	paint.queue_redraw()
 func _draw()->void:
-	draw_rect(Rect2(Vector2.ZERO,size),Color(0,0,0,.55))
+	# Only the local radial shade dims the scene.
 	if not is_instance_valid(card):return
 func _draw_progress()->void:
 	paint.draw_style_box(track_style,bar)
@@ -69,6 +83,6 @@ func _draw_progress()->void:
 		for i in 96:
 			var f:=(float(i)+.5)/96.
 			var wave:=pow(.5+.5*cos(TAU*(f-age*.65)),7.)
-			paint.draw_rect(Rect2(bar.position.x+2.+float(i)*(bar.size.x-4.)/96.,bar.position.y+2.,(bar.size.x-4.)/96.,6.),Color(1.,.87,.55,.12+.78*wave))
+			paint.draw_rect(Rect2(bar.position.x+2.+float(i)*(bar.size.x-4.)/96.,bar.position.y+2.,(bar.size.x-4.)/96.,bar.size.y-4.),Color(1.,.87,.55,.12+.78*wave))
 
-	paint.draw_arc(Vector2(56,62),34.,age*4.2,age*4.2+PI*1.28,64,Color("dec28a",.68),1.4,true)
+	paint.draw_arc(Vector2(234,38),34.,age*4.2,age*4.2+PI*1.28,64,Color("dec28a",.68),1.4,true)

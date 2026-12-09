@@ -366,6 +366,7 @@ var hunter_health_text: Label
 var transition_elapsed := -1.0
 var keep_prepared_combat_frame := false
 var prepared_combat_transform := Transform2D.IDENTITY
+var prepared_combat_zoom:=1.0
 var preparation_exit_tween:Tween
 var combat_layout := false
 var chapter_record_entry := false
@@ -646,10 +647,10 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 	if combat_layout:
 		exit_button.position = -_combat_art_bounds(combat_back_art).position
 		var speed_art := _combat_art_bounds(speed_indicator)
-		speed_indicator.position = Vector2(DESIGN.x - 60.0 - speed_art.size.x, 0) - (speed_art.position - speed_indicator.position)
+		speed_indicator.position = Vector2(DESIGN.x - 120.0 - speed_art.size.x, 0) - (speed_art.position - speed_indicator.position)
 		var auto_icon: TextureRect = auto_button.get_meta("toggle_icon")
 		var auto_art := _combat_art_bounds(auto_icon)
-		auto_button.position = Vector2(DESIGN.x - 60.0 - speed_art.size.x - 12.0 - auto_art.end.x, -auto_art.position.y)
+		auto_button.position = Vector2(DESIGN.x - 120.0 - speed_art.size.x - 12.0 - auto_art.end.x, -auto_art.position.y)
 	# The safe area belongs to interactive chrome, not scenery.
 	var full_start := -canvas.position/fit
 	var full_size := size/fit
@@ -677,7 +678,7 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 		art.position = Vector2(5, 5) * fit
 		art.size = Vector2(48, 48) * fit
 		power_lock_button.size = Vector2(58, 58) * fit
-		power_lock_button.position = Vector2(chrome.end.x - _combat_art_bounds(art).end.x, chrome.end.y - _combat_art_bounds(art).end.y)
+		power_lock_button.position = Vector2(chrome.end.x - 60.*fit - _combat_art_bounds(art).end.x, chrome.position.y - _combat_art_bounds(art).position.y)
 	_fit_pause_chrome(safe_area, chrome, fit)
 
 
@@ -1541,6 +1542,7 @@ func toggle_speed() -> void:
 	battle_speed = 2.0 if battle_speed == 1.0 else 1.0
 	if is_instance_valid(chapter_story_battle):
 		chapter_story_battle.hud_charge_rate=battle_speed*Engine.time_scale
+		chapter_story_battle.hud_sound_enabled=hunt_audio.enabled and not hunt_audio.paused
 		chapter_story_battle._sync_skill_huds(0.)
 	else:update_combat_ui(0.)
 	update_toggles()
@@ -1671,11 +1673,7 @@ func _fit_party_skill_controls() -> void:
 	var visible_cards := cards.filter(func(hud: Control) -> bool: return hud.visible)
 	if visible_cards.is_empty():
 		return
-	var height := SkillHUD.RIGHT_ROW_HEIGHT + (visible_cards.size() - 1) * SkillHUD.RIGHT_ROW_PITCH
-	var top := combat_safe.get_center().y - height * .5
-	for i in visible_cards.size():
-		var hud = visible_cards[i]
-		hud.place_right_combat_hud(Vector2(combat_safe.end.x, top + i * SkillHUD.RIGHT_ROW_PITCH) - combat_controls.position)
+	SkillHUD.layout_bottom(visible_cards,combat_safe,combat_controls.position)
 
 
 func _fit_pause_chrome(safe_area: Rect2, chrome: Rect2, fit: float) -> void:
@@ -1686,10 +1684,10 @@ func _fit_pause_chrome(safe_area: Rect2, chrome: Rect2, fit: float) -> void:
 		battle_settings_button.scale = Vector2.ONE * fit
 		battle_countdown.size = COMBAT_TIMER_SIZE.max(battle_countdown.get_combined_minimum_size())
 		var center_chrome := _combat_center_header_rect()
-		battle_countdown.position = Vector2(center_chrome.get_center().x - battle_countdown.size.x * .5 * fit, center_chrome.position.y)
+		battle_countdown.position = Vector2(center_chrome.get_center().x - battle_countdown.size.x * .5 * fit, chrome.position.y-fit)
 		battle_countdown.scale = Vector2.ONE * fit
-		battle_vs_art.position.y = battle_countdown.size.y - 2.0 * PREP_02E_SCALE
-		battle_countdown.z_index = 200
+		_fit_integrated_header()
+		battle_countdown.z_index = 2100
 	if is_instance_valid(pause_actions):
 		pause_actions.scale = Vector2.ONE * fit
 		pause_actions.position = safe_area.get_center()
@@ -1699,6 +1697,22 @@ func _fit_pause_chrome(safe_area: Rect2, chrome: Rect2, fit: float) -> void:
 		pause_settings_button.scale = battle_settings_button.scale
 	if is_instance_valid(exit_shade):
 		exit_shade.size = size
+
+
+func _fit_integrated_header()->void:
+	if not combat_layout:return
+	var center:float=combat_safe.get_center().x
+	power_header.position=Vector2(center-480.,combat_safe.position.y-24.)
+	var specs:={"HuntBattleAllyPortrait":Rect2(302.5,46.5,23.343,21.69),"HuntBattleEnemyPortrait":Rect2(634,46.5,24.789,21.484),"HuntBattleStoneVS":Rect2(452.5,33,54.628,58.243),"HuntBattleAllyPowerPlate":Rect2(329.824,46,106.157,23.527),"HuntBattleEnemyPowerPlate":Rect2(524.02,46,106.157,23.527)}
+	for child in power_header.get_children():
+		if not specs.has(str(child.name)):continue
+		var rect:Rect2=specs[str(child.name)]
+		child.position=rect.position;child.size=rect.size
+		if "PowerPlate" in str(child.name):
+			for label in child.get_children():
+				if label is Label:
+					label.position=Vector2.ZERO;label.size=rect.size
+					label.add_theme_font_size_override("font_size",18)
 
 
 func _refresh_battle_countdown() -> void:
@@ -1711,7 +1725,7 @@ func _refresh_battle_countdown() -> void:
 	var value := "%02d:%02d" % [seconds/60,seconds%60] if seconds>=0 else "시간 제한 없음"
 	if battle_countdown.text!=value:
 		battle_countdown.text=value
-		battle_countdown.add_theme_font_size_override("font_size",23 if seconds>=0 else 19)
+		battle_countdown.add_theme_font_size_override("font_size",20 if seconds>=0 else 19)
 
 
 func request_exit() -> void:
@@ -1962,6 +1976,8 @@ func handle_vs_skip(event: InputEvent) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and event.pressed or event is InputEventMouseButton and event.pressed:
+		if _integrated_hud_contains(event.position):return
 	if chapter_record_entry or app.hunt_power_input_covered():return
 	if not result_shown and rules.outcome == "win":
 		get_viewport().set_input_as_handled()
@@ -2017,6 +2033,19 @@ func _input(event: InputEvent) -> void:
 			zoom = clampf(zoom*event.position.distance_to(other)/span,1.0,1.30)
 			for card in party_cards:card.hud.reset(card.hud.character)
 			get_viewport().set_input_as_handled()
+
+func _integrated_hud_contains(at:Vector2)->bool:
+	if not combat_layout:return false
+	var cards:Array=[]
+	if is_instance_valid(chapter_story_battle):cards=chapter_story_battle.huds
+	else:
+		for row in party_cards:cards.append(row.hud)
+	for hud in cards:
+		if not hud.is_visible_in_tree():continue
+		for button in [hud.portrait_button,hud.badge_button,hud.chain_button]:
+			if button.is_visible_in_tree() and button._has_point(button.get_global_transform().affine_inverse()*at):return true
+	return false
+
 
 func _gui_input(event: InputEvent) -> void:
 	if chapter_record_entry:return
@@ -2418,6 +2447,8 @@ func start_combat(automatic := false) -> void:
 	touch_points.clear()
 	keep_prepared_combat_frame=chapter_story_number>0
 	prepared_combat_transform=battlefield.get_transform()
+	prepared_combat_zoom=zoom
+	battle_recenter_age=0.0
 	if stage_one_one:
 		# Recenter from the visible frame even if a drag is still easing.
 		var frame_zoom := PREP_VIEW_ZOOM * (PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0)
@@ -2472,6 +2503,7 @@ func start_combat(automatic := false) -> void:
 	else:preparation.hide()
 	prep_sound_button.hide()
 	if keep_prepared_combat_frame:
+		pan=Vector2.ZERO
 		# Keep the ground, camera and header in place. Actors start moving while
 		# only the deployment controls slide out; no second central VS scene.
 		placement_grid.hide()
@@ -3783,6 +3815,7 @@ func _start_chapter_story_preview() -> void:
 		battle.story_enemy_placement.append(preparation_to_battle * foe.position)
 	if battle.story_enemy_placement.is_empty():
 		battle.story_enemy_placement.append(preparation_to_battle * deer.position)
+	battle.opening_center=preparation_to_battle*_first_stage_formation_center()
 	battle.setup(prey_art.draw_dust, _draw_story_gong, _draw_story_uram_hit,
 		_draw_story_uram_windup, _draw_story_authored_hit, prey_art.draw_charge,
 		prey_art.draw_impact, Callable(), Callable(), 1.15, _draw_story_saebom_hit,
@@ -4133,7 +4166,9 @@ func _advance_hunt_frame(delta: float) -> void:
 		var had_cinema: bool = chapter_story_battle.han_cinema_active()
 		if chapter_story_battle.story_outcome.is_empty() or had_cinema:
 			chapter_story_battle.effect_level = app.battle_effect_level()
+			chapter_story_battle.hud_sound_enabled=hunt_audio.enabled and not hunt_audio.paused
 			chapter_story_battle.tick(delta, false, delta)
+		if not had_cinema:update_camera(delta)
 		ground.self_modulate = Color.WHITE.lerp(Color.BLACK, chapter_story_battle.campaign_cast_dim())
 		if had_cinema:
 			var cinema: ApprovedHanCinema = chapter_story_battle.han_cinema
@@ -4390,7 +4425,9 @@ func update_combat_ui(delta := 0.0) -> void:
 		var hud: Control = party_cards[i].hud
 		hud.visible=i in prep_ally_indices
 		hud.sync(rules.charges[i],rules.party_hp[i],rules.party_max_hp[i],rules.party_hp[i]>0,_can_take_hunt_input() and _can_hunt_2sp(i),delta,_can_submit_manual_chain(i),{
-			"charge_rate":battle_speed*Engine.time_scale,"normal_unlocked":rules.skills_enabled,
+			"charge_rate":battle_speed*Engine.time_scale,"sound_enabled":hunt_audio.enabled and not hunt_audio.paused,
+			"chain_actionable":i<MANUAL_OWNERS.size() and chain_window.active() and chain_window.guard_confirmed and chain_window.actionable()==MANUAL_OWNERS[i] and _can_submit_manual_chain(i),
+			"normal_unlocked":rules.skills_enabled,
 			"ultimate_unlocked":rules.skills_enabled and hud.chain_allowed,"ended":not rules.outcome.is_empty(),
 			"paused":is_instance_valid(exit_popup) or app.modal or not app.application_active})
 
@@ -4445,13 +4482,24 @@ func _resting_battlefield_zoom() -> float:
 
 func update_camera(delta: float) -> void:
 	if keep_prepared_combat_frame and not _cinematic_owns_camera():
-		battlefield.position=prepared_combat_transform.origin
-		battlefield.scale=prepared_combat_transform.get_scale()
-		battlefield.rotation=prepared_combat_transform.get_rotation()
+		var camera_scale:=prepared_combat_transform.get_scale()*(zoom/prepared_combat_zoom)
+		var camera_rotation:=prepared_combat_transform.get_rotation()
+		var center:Vector2=(size*.5-canvas.position)/canvas.scale
+		var centered:=center-Transform2D(camera_rotation,camera_scale,0.,Vector2.ZERO).basis_xform(_first_stage_formation_center())
+		var age:=battle_recenter_age if running else maxf(0.,transition_elapsed)
+		var blend:=smoothstep(0.,VS_RECENTER_SECONDS,age)
+		pan=_clamp_meadow_pan(pan,_meadow_art_rect(zoom))
+		battlefield.scale=camera_scale
+		battlefield.rotation=camera_rotation
+		battlefield.position=prepared_combat_transform.origin.lerp(centered,blend)+pan*blend
 		if is_instance_valid(chapter_story_battle):
-			chapter_story_battle.position = battlefield.position
-			chapter_story_battle.scale = battlefield.scale
-			chapter_story_battle.rotation = battlefield.rotation
+			chapter_story_battle.position=battlefield.position
+			chapter_story_battle.scale=battlefield.scale
+			chapter_story_battle.rotation=battlefield.rotation
+		var art:=_meadow_art_rect(zoom)
+		ground.size=art.size
+		var shift:Vector2=(battlefield.position-prepared_combat_transform.origin)*canvas.scale
+		ground.position=(art.position+shift).clamp(size-art.size,Vector2.ZERO)
 		return
 	var camera_center := _battlefield_camera_center()
 	var keep_preparation_frame := use_common_meadow and stage_one_one

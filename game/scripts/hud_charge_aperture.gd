@@ -9,4 +9,4 @@ func sample(value:float,enabled:bool)->void:
 	visible=enabled and progress>0. and progress<1.
 	if visible:queue_redraw()
 func _draw()->void:
-	draw_arc(Vector2.ZERO,radius*progress,0.,TAU,96,Color(1.,1.,1.,.4),.85,true)
+	draw_arc(Vector2.ZERO,radius*progress,0.,TAU,96,Color(1.,1.,1.,.5),2.,true)

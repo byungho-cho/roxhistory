@@ -73,11 +73,11 @@ func _process(delta: float) -> void:
 	visible=field.running and not field.result_shown and not field.app.modal and not is_instance_valid(field.exit_popup) and field.app.application_active
 	if not visible:return
 	heading.text="전투 조작 안내"
-	copy.text="평타는 자동으로 공격해요.\n구슬 2개가 차면\n한결 초상화를 눌러 보세요.\n구슬이 다시 차면 또 써요."
-	if not hud.portrait_button.disabled:
+	copy.text="평타는 자동으로 공격해요.\n아래 큰 원이 차면\n눌러서 일반스킬을 써 보세요."
+	if not hud.badge_button.disabled:
 		heading.text="구슬 2개가 찼어요!"
-		copy.text="한결 초상화를 눌러 보세요.\n평타는 자동으로 공격해요.\n구슬이 다시 차면 또 써요."
-	var rect:Rect2=get_global_transform().affine_inverse()*hud.portrait_button.get_global_rect()
+		copy.text="아래 큰 원을 눌러\n일반스킬을 써 보세요.\n평타는 자동으로 공격해요.\n다시 차면 또 쓸 수 있어요."
+	var rect:Rect2=get_global_transform().affine_inverse()*hud.badge_button.get_global_rect()
 	var width:=minf(260.0,field.size.x*.32)
 	copy.custom_minimum_size.x=width-32.0
 	panel.size=Vector2(width,0)

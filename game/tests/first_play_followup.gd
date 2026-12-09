@@ -123,20 +123,20 @@ func run():
 	var cast_times:Array[float]=[]
 	for frame in 3500:
 		h._process(1.0/60.0);hint._process(1.0/60.0)
-		if h.running and is_instance_valid(hint.watched) and hint.watched.portrait_button.disabled and not tried_before_ready:
-			tap(hint.watched.portrait_button.get_global_rect().get_center())
+		if h.running and is_instance_valid(hint.watched) and hint.watched.badge_button.disabled and not tried_before_ready:
+			tap(hint.watched.badge_button.get_global_rect().get_center())
 			check(not app.model.state.get("first_combat_controls_learned",false) and hint.visible,"early touch cannot consume the lesson before a real skill")
 			tried_before_ready=true
-		if h.running and is_instance_valid(hint.watched) and not hint.watched.portrait_button.disabled:
+		if h.running and is_instance_valid(hint.watched) and not hint.watched.badge_button.disabled:
 			if not used:
-				check(hint.copy.text.contains("구슬") and hint.copy.text.contains("초상화") and hint.copy.text.contains("자동"),"live first fight explains automatic attack, portrait and SP")
+				check(hint.copy.text.contains("큰 원") and hint.copy.text.contains("스킬") and hint.copy.text.contains("자동"),"live first fight explains automatic attack and the lower 2SP button")
 				await screenshot("06-first-combat-guide")
 			var before_sp:float=hint.charge()
-			tap(hint.watched.portrait_button.get_global_rect().get_center())
+			tap(hint.watched.badge_button.get_global_rect().get_center())
 			if hint.charge()<before_sp-1.99:cast_times.append(h.manual_combat_clock)
 			if not used:
 				used=bool(app.model.state.get("first_combat_controls_learned",false))
-				check(used,"real portrait touch spends SP and saves learned receipt")
+				check(used,"real lower-circle touch spends SP and saves learned receipt")
 		if h.result_shown:break
 		if realtime or frame%30==0:await process_frame
 	print("FIRSTPLAY fight running=",h.running," result=",h.result_shown," outcome=",h.rules.outcome," HP=",h.rules.hunter_hp,"/",h.rules.deer_hp," clock=",h.manual_combat_clock)
