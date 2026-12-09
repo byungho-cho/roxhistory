@@ -52,7 +52,9 @@ func sample(actual:float,delta:float,active:bool)->void:
 	age+=maxf(delta,0.)
 	target=maxf(target,clampf(actual,0.,1.))
 	fraction=move_toward(fraction,target,maxf(delta,0.)*1.6)
-	icon.rotation=sin(age*2.6)*.10
+	# Hold briefly, then visibly turn the hourglass over. Pause uses this same clock.
+	var cycle:=age/1.6
+	icon.rotation=(floorf(cycle)+smoothstep(.55,.95,fposmod(cycle,1.)))*PI
 	icon.modulate.a=.86+.14*(.5+.5*sin(age*3.))
 	var percent:=floori(target*100.)
 	if percent!=last_percent:number.text=str(percent)+"%";last_percent=percent
@@ -62,13 +64,22 @@ func _draw()->void:
 	if not is_instance_valid(card):return
 func _draw_progress()->void:
 	paint.draw_style_box(track_style,bar)
+	# A low-intensity travelling stripe over the whole track communicates work
+	# even when native resource progress legitimately remains at the same value.
+	for i in 80:
+		var f:=float(i)/80.
+		var wave:=pow(.5+.5*sin(f*TAU*3.-age*TAU*1.1),5.)
+		paint.draw_rect(Rect2(bar.position.x+2.+f*(bar.size.x-4.),bar.position.y+2.,(bar.size.x-4.)/80.,6.),Color(.92,.74,.39,.16*wave))
 	if fraction>0.:
-		var end:=bar.position.x+bar.size.x*fraction
-		paint.draw_style_box(fill_style,Rect2(bar.position,Vector2(bar.size.x*fraction,bar.size.y)))
-		var glint:=bar.position.x+fposmod(age*.42,1.25)*bar.size.x
-		for i in 16:
-			var x:=glint+(float(i)-8.)*4.
-			var left:=maxf(bar.position.x+2.,x)
-			var right:=minf(end-2.,x+4.)
-			if right>left:paint.draw_rect(Rect2(left,bar.position.y+2.,right-left,6.),Color(1.,.91,.65,.36*(1.-absf(float(i)-8.)/8.)))
-	paint.draw_arc(Vector2(56,62),34.,age*1.7,age*1.7+PI*1.28,64,Color("dec28a",.68),1.4,true)
+		var filled_width:=bar.size.x*fraction
+		paint.draw_style_box(fill_style,Rect2(bar.position,Vector2(filled_width,bar.size.y)))
+		# Wrap the sheen inside the filled portion, rather than spending most of
+		# its orbit clipped off a mostly empty bar (the reported 29% case).
+		for i in 64:
+			var f:=float(i)/64.
+			var wave:=pow(.5+.5*cos(TAU*(f-age*.9)),5.)
+			var left:=bar.position.x+2.+f*maxf(0.,filled_width-4.)
+			var width:=maxf(0.,filled_width-4.)/64.
+			if width>0.:paint.draw_rect(Rect2(left,bar.position.y+2.,width,6.),Color(1.,.96,.75,.55*wave))
+
+	paint.draw_arc(Vector2(56,62),34.,age*4.2,age*4.2+PI*1.28,64,Color("dec28a",.68),1.4,true)

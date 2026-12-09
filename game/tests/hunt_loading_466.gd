@@ -31,10 +31,14 @@ func run():
 	ck(ui.mouse_filter==Control.MOUSE_FILTER_STOP and ui.paint.mouse_filter==Control.MOUSE_FILTER_IGNORE,"only the modal root intercepts world taps")
 	ui.sample(.35,.25,true);await frame();var before=root.get_texture().get_image()
 	var fraction=ui.fraction;var count=ui.get_child_count()+ui.card.get_child_count()
-	ui.sample(.35,.4,true);await frame();var after=root.get_texture().get_image();var changed:=0
+	ui.sample(.35,.4,true);await frame();var after=root.get_texture().get_image();var changed:=0;var bar_changed:=0
 	for y in range(270,450,2):
 		for x in range(405,875,2):
 			if before.get_pixel(x,y)!=after.get_pixel(x,y):changed+=1
+	for y in range(390,399):
+		for x in range(444,580):
+			if before.get_pixel(x,y)!=after.get_pixel(x,y):bar_changed+=1
+	ck(bar_changed>30,"filled bar itself keeps moving at fixed progress, independently of the spinner")
 	ck(changed>20,"same loading progress still has a moving orbit, hourglass and sheen")
 	ck(ui.target==.35 and ui.fraction==fraction,"animation does not invent loading progress")
 	ck(ui.number.text=="35%" and ui.number.size.x==64.,"stable number slot updates text without rebuilding layout")
