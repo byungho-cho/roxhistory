@@ -990,7 +990,8 @@ func crop(texture: Texture2D, rect: Rect2) -> AtlasTexture:
 	return result
 
 func hunter_portrait(index: int) -> Texture2D:
-	if index >= 3: return SkillHUD.PORTRAITS[FORMATION_HERO_IDS[index]]
+	# Preparation/roster imagery is separate from the new combat-only HUD states.
+	if index >= 3: return load(SkillHUD.FINAL_ART+"portrait-"+FORMATION_HERO_IDS[index]+".png")
 	return crop(HEADS,Rect2(724*index,0,724,724))
 
 func build_preparation() -> void:
@@ -5409,7 +5410,7 @@ func _exit_tree()->void:
 
 
 func _vs_hunter_portrait(index:int)->Texture2D:
-	return SkillHUD.HUNT_HAN_IDLE if index==0 else hunter_portrait(index)
+	return load(SkillHUD.FINAL_ART+"portrait-han.png") if index==0 else hunter_portrait(index)
 func _vs_prey_portrait()->Texture2D:
 	if _presented_prey_is_boar():return _portrait_for_prey()
 	var source:=load(ReadinessArt.ART+"vs/Deer-Bust-Extended.png") as Texture2D
