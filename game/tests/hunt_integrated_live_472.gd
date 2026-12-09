@@ -41,6 +41,11 @@ func run():
 			ck(b.opening_ready and b.opening_goals.size()==count+b.story_enemy_placement.size(),"actual placement supplies first-approach goals")
 			ck(h.battlefield.position.distance_to(prepared.origin)<.01,"battle starts from current panned camera without jump")
 			ck(h.battlefield.scale.is_equal_approx(prepared.get_scale()),"battle start preserves zoom")
+			for control in [h.exit_button,h.battle_settings_button,h.power_lock_button,h.auto_button,h.speed_button]:
+				if not control.is_visible_in_tree():continue
+				var e:=InputEventScreenTouch.new();e.index=17;e.pressed=true;e.position=control.get_global_rect().get_center()
+				h._input(e)
+				ck(not h.touch_points.has(17),"top control never enters world camera gesture tracking "+str(control.name))
 			for f in 60:h._process(1./60.)
 			var centered:Vector2=h.battlefield.position
 			var before:=[]

@@ -2036,6 +2036,8 @@ func _input(event: InputEvent) -> void:
 
 func _integrated_hud_contains(at:Vector2)->bool:
 	if not combat_layout:return false
+	for control in [exit_button,battle_settings_button,power_lock_button,auto_button,speed_button]:
+		if is_instance_valid(control) and control.is_visible_in_tree() and control.get_global_rect().has_point(at):return true
 	var cards:Array=[]
 	if is_instance_valid(chapter_story_battle):cards=chapter_story_battle.huds
 	else:
