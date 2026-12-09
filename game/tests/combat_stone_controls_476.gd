@@ -121,12 +121,12 @@ func run():
 		var locked_before=snapshot(h,b);h._toggle_stone_variant()
 		ck(app.hunt_auto.locked and snapshot(h,b)==locked_before,'art switch cannot change lock state')
 		app.unlock_hunt_power_lock()
-		ProjectSettings.set_setting('roxhistory/distribution/stone_hud_review',false)
+		ProjectSettings.set_setting('roxhistory/testing/stone_hud_review_override',false)
 		h._refresh_stone_compare_visibility()
 		ck(not h.stone_compare_button.is_visible_in_tree(),'release configuration hides existing review control')
 		var variant=h.stone_hud_variant;h._toggle_stone_variant()
 		ck(h.stone_hud_variant==variant,'hidden production comparison callback is gated')
-		ProjectSettings.set_setting('roxhistory/distribution/stone_hud_review',true)
+		ProjectSettings.set_setting('roxhistory/testing/stone_hud_review_override',true)
 		app.queue_free();app=null
 		for i in 8:await process_frame
 	print('STONE476 RESULT ',checks,' checks ',failures,' failures')

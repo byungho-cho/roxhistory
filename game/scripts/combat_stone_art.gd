@@ -8,6 +8,8 @@ const ICONS := {
 }
 const ROUND := preload(DIR + "round_black_base.png")
 const FONT := preload("res://assets/fonts/NotoSansKR.ttf")
+# A PCK-owned policy works even when the installed APK predates this setting.
+const REVIEW_BUILD := true
 var kind := "back"
 var base: TextureRect
 var icon: TextureRect
@@ -18,7 +20,7 @@ static func review_allowed(configured: bool, debug_build: bool) -> bool:
 	return configured and debug_build
 
 static func review_enabled() -> bool:
-	return review_allowed(bool(ProjectSettings.get_setting("roxhistory/distribution/stone_hud_review", false)), OS.is_debug_build())
+	return review_allowed(REVIEW_BUILD and bool(ProjectSettings.get_setting("roxhistory/testing/stone_hud_review_override", true)), OS.is_debug_build())
 
 static func attach(button: DemoButton, role: String):
 	var art = button.get_node_or_null("StoneControlsArt")
