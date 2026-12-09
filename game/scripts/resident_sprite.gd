@@ -5,15 +5,18 @@ const APPROVED_FLOOR := Vector2(40, 89)
 const APPROVED_COLUMNS := 32
 const STONE_COLUMNS := 8
 const CARRY_RENDER_SCALE := 1.5
-const CARRY_COLUMNS := 16
+const CARRY_COLUMNS := 32
+const WALK_SAMPLES := 96
+const CARRY_SAMPLES := 64
+const APPROVED_SIZE_ADJUSTMENT := 1.1
 # Each entry is the first sample, sample count, and clip length at 30 source frames per second.
 const APPROVED_ROWS := {
 	"idle": Vector3i(0, 24, 122), "stretch": Vector3i(24, 24, 129),
 	"listen": Vector3i(48, 24, 120), "speak": Vector3i(72, 31, 155),
-	"cheer": Vector3i(103, 24, 79), "walk": Vector3i(127, 32, 96),
+	"cheer": Vector3i(103, 24, 79), "walk": Vector3i(0, 96, 96),
 	"wood": Vector3i(159, 24, 73), "grain": Vector3i(183, 24, 76),
-	"stone": Vector3i(0, 24, 30), "carry_wood": Vector3i(215, 16, 96),
-	"carry_stone": Vector3i(231, 16, 96), "carry_grain": Vector3i(247, 16, 96),
+	"stone": Vector3i(0, 24, 30), "carry_wood": Vector3i(0, 64, 96),
+	"carry_stone": Vector3i(64, 64, 96), "carry_grain": Vector3i(128, 64, 96),
 }
 const APPROVED_MAN := preload("res://assets/characters/residents/res053-man.png")
 const APPROVED_WOMAN := preload("res://assets/characters/residents/res053-woman.png")
@@ -21,6 +24,8 @@ const STONE_MAN := preload("res://assets/characters/residents/res053-man-stone.p
 const STONE_WOMAN := preload("res://assets/characters/residents/res053-woman-stone.png")
 const CARRY_MAN := preload("res://assets/characters/residents/res053-man-carry.png")
 const CARRY_WOMAN := preload("res://assets/characters/residents/res053-woman-carry.png")
+const WALK_MAN := preload("res://assets/characters/residents/res053-man-walk96.png")
+const WALK_WOMAN := preload("res://assets/characters/residents/res053-woman-walk96.png")
 const DISPLAY_SIZE_MULTIPLIER := 1.5
 const GRAIN_HARVEST_SECONDS := 1.2
 const CONTACTS := {"wood": [35.0 / 30.0, 65.0 / 30.0], "stone": [25.0 / 30.0]}
@@ -52,7 +57,7 @@ static func work_contact_crossed(action: String, before: float, after: float) ->
 
 func advance_walk(distance: float) -> void:
 	# The approved walk covers roughly 4.1 m (man) or 4.3 m (woman) over this cycle.
-	var cycle_distance := (211.0 if variant == "female" else 218.0) * DISPLAY_SIZE_MULTIPLIER
+	var cycle_distance := (211.0 if variant == "female" else 218.0) * DISPLAY_SIZE_MULTIPLIER * APPROVED_SIZE_ADJUSTMENT
 	approved_walk_cycle = fposmod(approved_walk_cycle + distance / cycle_distance, 1.0)
 
 func pose(facing: Vector2, walking: bool, action: String, action_time: float, idle_time: float, cargo: Dictionary, gesture: String, gesture_time: float) -> void:
@@ -76,6 +81,7 @@ func pose(facing: Vector2, walking: bool, action: String, action_time: float, id
 	_pose_approved(state, fraction)
 
 func _pose_approved(state: String, fraction: float) -> void:
+	fraction = clampf(fraction, 0.0, .999999)
 	var track: Vector3i = APPROVED_ROWS[state]
 	var tile := (track.x + floori(fraction * track.y)) * 4 + direction_index
 	var female := variant == "female"
@@ -89,10 +95,16 @@ func _pose_approved(state: String, fraction: float) -> void:
 		atlas = CARRY_WOMAN if female else CARRY_MAN
 		columns = CARRY_COLUMNS
 		render_scale = CARRY_RENDER_SCALE
-		tile -= APPROVED_ROWS.carry_wood.x * 4
+		var kind := ["carry_wood", "carry_stone", "carry_grain"].find(state)
+		tile = (kind * CARRY_SAMPLES + floori(fraction * CARRY_SAMPLES)) * 4 + direction_index
+	elif state == "walk":
+		atlas = WALK_WOMAN if female else WALK_MAN
+		tile = floori(fraction * WALK_SAMPLES) * 4 + direction_index
 	if texture != atlas:
 		texture = atlas
-		scale = Vector2.ONE * display_scale(female) / render_scale
+	# Cargo expands the canvas for the load; body pixels retain the same world scale.
+	# Keep display_scale unchanged for the separate, approved training-yard actor.
+	scale = Vector2.ONE * display_scale(female) * APPROVED_SIZE_ADJUSTMENT
 	position = -APPROVED_FLOOR * render_scale * scale
 	var frame_size := APPROVED_FRAME * render_scale
 	region_rect = Rect2(Vector2(tile % columns, floori(float(tile) / columns)) * frame_size, frame_size)
