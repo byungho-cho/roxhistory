@@ -20,6 +20,13 @@ const ORB_FULL=preload(FIGMA_FINAL+"orb-full.png")
 const ORB_EMPTY=preload(FIGMA_FINAL+"orb-empty.svg")
 const OFF_DIR := "res://assets/ui/skill-charge-final/"
 const Charge := preload("res://scripts/hunt_skill_charge.gd")
+const VFX_COLORS := {
+	"hangyeol":[Color("ffbe4e"),Color("54d0ff")],
+	"uram":[Color("e18743"),Color("ff9a37")],
+	"saebom":[Color("4ae5db"),Color("94d3ff")],
+	"gahui":[Color("63ddff"),Color("46e8e0")],
+	"bau":[Color("ffa937"),Color("ffb63b")]
+}
 const CIRCLE_GAP := 10.0
 const NORMAL_CENTER := Vector2(3.667846,130.430879)
 const ULTIMATE_CENTER := Vector2(-35.805372,47.025)
@@ -146,11 +153,16 @@ func _ready()->void:
 	chain_frame.pivot_offset=chain_frame.size*.5
 	normal_off=_inactive_icon(badge,OFF_NORMAL.hangyeol)
 	ultimate_off=_inactive_icon(chain_frame,OFF_ULTIMATE.hangyeol)
+	badge.move_child(normal_off,badge_art.get_index())
+	chain_frame.move_child(ultimate_off,chain_foreground.get_index())
 	normal_countdown=_label(badge,"",Rect2(Vector2.ZERO,badge.size),30)
 	ultimate_countdown=_label(chain_frame,"",Rect2(Vector2.ZERO,chain_frame.size),34)
 	for number in [normal_countdown,ultimate_countdown]:number.add_theme_color_override("font_color",Color.WHITE)
 	normal_pulse=_pulse(badge,Vector2.ONE*35.25,34.1,false)
 	ultimate_pulse=_pulse(chain_frame,Vector2.ONE*47.025,45.875,true)
+	# Interior light sits behind source icon art and above the background.
+	badge.move_child(normal_pulse,badge_art.get_index())
+	chain_frame.move_child(ultimate_pulse,chain_foreground.get_index())
 	reset("hangyeol")
 
 class SkillInputButton extends Button:
@@ -289,6 +301,9 @@ func _load_portrait_hurt_art(id:String)->void:
 	if hurt!=null:portrait_feedback_material.set_shader_parameter("hurt_art",hurt)
 
 func reset(id:String)->void:
+	normal_border_arc.tint=VFX_COLORS[id][0];badge_border_arc.tint=VFX_COLORS[id][0]
+	linked_outer_glow.tint=VFX_COLORS[id][1]
+	normal_pulse.tint=VFX_COLORS[id][0];ultimate_pulse.tint=VFX_COLORS[id][1]
 	character=id;normal_ready=false;chain_ready=false;normal_age=0;chain_age=0;phase=0;normal_entries=0;chain_entries=0
 	near_mode=false
 	state_primed=false;normal_announced=false;ultimate_announced=false
@@ -311,14 +326,14 @@ var chain_border_speed:=1.0
 var chain_border_age:=0.0
 
 static func ready_pop_scale(age:float)->float:
-	if not is_finite(age) or age<0.0 or age>=.260:return 1.0
-	if age<=.080:return lerpf(1.,1.17,age/.080)
-	if age<=.165:return lerpf(1.17,.98,(age-.080)/.085)
-	return lerpf(.98,1.,(age-.165)/.095)
+	# Icon sizes stay fixed: elasticity is confined to the interior energy wave.
+	return 1.0
 
-func _countdown(number:Label,sp:float,threshold:float,allowed:bool,ready:bool)->void:
-	number.visible=allowed and not ready and threshold<=Charge.MAX_SP and threshold>0.
-	number.text=str(maxi(1,ceili(Charge.remaining_seconds(sp,threshold)/last_charge_rate-.000001))) if number.visible else ""
+func _countdown(number:Label,_sp:float,_threshold:float,_allowed:bool,_ready:bool)->void:
+	number.hide();number.text=""
+
+func _reveal(target:TextureRect,progress:float)->void:
+	target.material.set_shader_parameter("reveal",progress)
 
 func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,delta:float,chain_input_available:Variant=null,context:Dictionary={})->void:
 	var rate:float=context.get("charge_rate",1.0)
@@ -348,8 +363,12 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	badge.show();chain_button.visible=chain_allowed
 	_sync_icon_mask_size(badge_art);_sync_icon_mask_size(chain_art)
 	badge_art.modulate.a=1.;chain_art.modulate.a=1.
-	badge_glow.visible=ordinary and normal_open;badge_art.visible=ordinary and normal_open;normal_off.visible=not (ordinary and normal_open)
-	chain_glow.visible=linked and ultimate_open;chain_foreground.visible=linked and ultimate_open;ultimate_off.visible=not (linked and ultimate_open)
+	badge_glow.visible=normal_open;badge_art.visible=normal_open;normal_off.visible=not (ordinary and normal_open)
+	var normal_progress:=clampf(sp/normal_threshold,0.,1.) if normal_open else 0.
+	var ultimate_progress:=clampf(sp/chain_threshold,0.,1.) if ultimate_open else 0.
+	_reveal(badge_glow,normal_progress);_reveal(badge_art,normal_progress)
+	_reveal(chain_glow,ultimate_progress);_reveal(chain_art,ultimate_progress)
+	chain_glow.visible=ultimate_open;chain_foreground.visible=ultimate_open;ultimate_off.visible=not (linked and ultimate_open)
 	_countdown(normal_countdown,sp,normal_threshold,normal_open,ordinary)
 	_countdown(ultimate_countdown,sp,chain_threshold,ultimate_open,linked)
 	portrait.modulate=Color.WHITE if living else Color(.5,.5,.5,1)
@@ -357,16 +376,21 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	_sync_portrait_damage_feedback(health,living,delta)
 	orbs[0].texture=ORB_FULL if living and sp>=1.0 else ORB_EMPTY
 	for i in range(1,3):orbs[i].hide()
-	normal_age=normal_age+(0. if context.get("paused",false) else maxf(0.,delta)) if ordinary else 0.
-	chain_age=chain_age+(0. if context.get("paused",false) else maxf(0.,delta)) if linked else 0.
+	normal_age=normal_age+(0. if context.get("paused",false) else visual_delta) if ordinary else 0.
+	chain_age=chain_age+(0. if context.get("paused",false) else visual_delta) if linked else 0.
 	# A single source of readiness electricity: no duplicate SVG halo or transfer path.
 	normal_rim_halo.hide();ultimate_rim_halo.hide()
-	normal_border_arc.update_ready(normal_open and (not portrait_button.disabled or context.get("paused",false)),normal_age)
-	badge_border_arc.update_ready(normal_open and (not portrait_button.disabled or context.get("paused",false)),normal_age*.70)
-	linked_outer_glow.update_ready(ultimate_open and (not chain_button.disabled or context.get("paused",false)),chain_age)
+	normal_border_arc.update_ready(ordinary and normal_open and (not portrait_button.disabled or context.get("paused",false)),normal_age)
+	badge_border_arc.update_ready(ordinary and normal_open and (not portrait_button.disabled or context.get("paused",false)),normal_age)
+	linked_outer_glow.update_ready(linked and ultimate_open and (not chain_button.disabled or context.get("paused",false)),chain_age)
 	badge.scale=Vector2.ONE*ready_pop_scale(normal_pop_age)
 	chain_frame.scale=Vector2.ONE*ready_pop_scale(ultimate_pop_age)
 	normal_pulse.sample(normal_pop_age);ultimate_pulse.sample(ultimate_pop_age)
+	for entry in [[badge_art,normal_pop_age,VFX_COLORS[character][0]],[chain_art,ultimate_pop_age,VFX_COLORS[character][1]]]:
+		entry[0].material.set_shader_parameter("burst_age",float(entry[1]) if is_finite(entry[1]) else 1.)
+		entry[0].material.set_shader_parameter("energy_color",entry[2])
+	for pair in [[normal_border_arc,normal_pop_age],[badge_border_arc,normal_pop_age],[linked_outer_glow,ultimate_pop_age]]:
+		pair[0].strength=clampf((float(pair[1])-.18)/.13,0.,1.) if is_finite(pair[1]) else 1.
 
 func _pulse(parent:Control,center:Vector2,radius:float,blue:bool)->Control:
 	var pulse=preload("res://scripts/skill_ready_pulse.gd").new()
@@ -384,26 +408,36 @@ func enable_duel_ready_feedback()->void:
 const CIRCLE_SURFACE_SHADER := """
 shader_type canvas_item;
 uniform vec4 rim_color : source_color = vec4(.46,.71,.81,1.);
+uniform float reveal = 1.0;
 uniform float diameter = 62.7;
 uniform float rim_width = 2.3;
 uniform float rim_opacity = .93;
 void fragment(){
- vec2 p=(UV-vec2(.5))*diameter;
- float radius=diameter*.5;
- float distance=length(p);
- float shape=1.-smoothstep(radius-.6,radius+.15,distance);
- float edge=smoothstep(radius-rim_width-.45,radius-rim_width+.3,distance);
+	vec2 p=(UV-vec2(.5))*diameter;
+	float radius=diameter*.5;
+	float distance=length(p);
+	float shape=1.-smoothstep(radius-.6,radius+.15,distance);
+	float edge=smoothstep(radius-rim_width-.45,radius-rim_width+.3,distance);
  vec4 base=COLOR;
- COLOR=vec4(mix(base.rgb,rim_color.rgb,edge*rim_opacity),base.a*shape);
+ float aperture=reveal<=0.?0.:(reveal>=1.?1.:1.-smoothstep(reveal*.5-.005,reveal*.5+.005,length(UV-vec2(.5))));
+ COLOR=vec4(mix(base.rgb,rim_color.rgb,edge*rim_opacity),base.a*shape*aperture);
 }
 """
 const CIRCLE_ART_SHADER := """
 shader_type canvas_item;
+uniform float reveal = 1.0;
+uniform float burst_age = 1.0;
+uniform vec4 energy_color : source_color = vec4(1.,.75,.3,1.);
 uniform vec2 art_size = vec2(39.);
 uniform float radius = 21.0;
 void fragment(){
- float d=length((UV-vec2(.5))*art_size);
- COLOR.a*=1.-smoothstep(radius-.4,radius+.4,d);
+	float d=length((UV-vec2(.5))*art_size);
+ float t=clamp(burst_age/.55,0.,1.);
+ float wave_radius=radius*(1.-pow(1.-t,3.));
+ float wave=exp(-pow((d-wave_radius)/max(1.,radius*.17),2.))*sin(3.14159265*t)*.72;
+ float ink=1.-smoothstep(.08,.4,max(COLOR.r,max(COLOR.g,COLOR.b)));
+ COLOR.rgb+=energy_color.rgb*wave*ink;
+ COLOR.a*=(1.-smoothstep(radius-.4,radius+.4,d))*(1.-smoothstep(radius*reveal-.4,radius*reveal+.4,d));
 }
 """
 var normal_rim_halo:TextureRect
