@@ -1,6 +1,6 @@
-# Runtime resource cleanup — 0.452.470
+# Runtime resource cleanup — 0.470.470
 
-Baseline: Android 0.452.469 (`fae0fdf78655a6fb3b8111d88b71e055f015036a`). Full-package baseline stays 0.452.452; immutable transport channels stay unchanged. Windows public release remains 0.452.462.
+Baseline: Android 0.452.469 (`fae0fdf78655a6fb3b8111d88b71e055f015036a`). The user approved a new full-package baseline 0.470.470 after the APK shrank by approximately 190 MB; immutable transport channels stay unchanged. Windows public release remains 0.452.462.
 
 ## Result
 

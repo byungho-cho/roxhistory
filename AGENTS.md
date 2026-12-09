@@ -1,6 +1,6 @@
 # RoxHistory development and releases
 
-- Version convention (explicit user correction, 2026-12-07): `0.<full-package build>.<current patch build>`. The latest full Android package is build 452, so patch build 453 is **0.452.453**, never 0.379.453. Update the middle component whenever the approved full-package baseline changes. This release numbering is separate from immutable legacy updater transport/signing channel identifiers; preserve those compatibility channels and published records.
+- Version convention (explicit user correction, 2026-12-07): `0.<full-package build>.<current patch build>`. The latest full Android package is build 470, so patch build 471 is **0.470.471**, never 0.379.471 or 0.452.471. Update the middle component whenever the approved full-package baseline changes. This release numbering is separate from immutable legacy updater transport/signing channel identifiers; preserve those compatibility channels and published records.
 
 - Share instructions, builds, or QA artifacts to a handoff folder only when the user explicitly requests sharing. Ordinary development and publication do not authorize handoff copies. This latest user rule overrides automatic sharing instructions below.
 
