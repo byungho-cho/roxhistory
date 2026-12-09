@@ -1,6 +1,6 @@
 extends Control
 ## Two continuous, masked rim streams; caller owns the animation clock.
-const ROTATION_SPEED := 4.6
+const ROTATION_SPEED := 4.19
 var radius := 30.0
 var age := 0.0
 var tint := Color("ffbe4e")
@@ -21,8 +21,9 @@ func _draw()->void:
    var a:=head-(1.-f)*1.25
    path.append(Vector2.from_angle(a-PI*.5)*radius)
   for i in range(1,path.size()):
-   var power:=pow(float(i)/32.,1.8)*strength
+   var power:=pow(float(i)/32.,1.8)*strength*(1. if head_index==0 else .82)
+   var taper:=lerpf(.10,1.,pow(float(i)/32.,2.))
    # Aurora stays thin and attached behind each stream.
-   draw_line(path[i-1],path[i],Color(tint,.075*power),7.0,true)
-   draw_line(path[i-1],path[i],Color(tint,.32*power),3.8,true)
-   draw_line(path[i-1],path[i],Color(white,.95*power),1.8,true)
+   draw_line(path[i-1],path[i],Color(tint,.075*power),7.0*taper,true)
+   draw_line(path[i-1],path[i],Color(tint,.32*power),3.8*taper,true)
+   draw_line(path[i-1],path[i],Color(white,.95*power),1.8*taper,true)

@@ -1,0 +1,55 @@
+{
+  "status": "approved visual preview; not a gameplay implementation or release",
+  "layer_order_bottom_to_top": [
+    "round base", "inner clipped VFX", "transparent art",
+    "active edge glow and streak", "independent labels"
+  ],
+  "palette_source": "한결 공통 파랑은 확정 시안, 다른 네 캐릭터는 기존 스킬별 HUD 팔레트",
+  "palette": {
+    "han":    { "portrait": "#54D0FF", "normal": "#54D0FF", "ultimate": "#54D0FF" },
+    "uram":   { "portrait": "#E18743", "normal": "#E18743", "ultimate": "#FF9A37" },
+    "saebom": { "portrait": "#4AE5DB", "normal": "#4AE5DB", "ultimate": "#94D3FF" },
+    "gahui":  { "portrait": "#63DDFF", "normal": "#63DDFF", "ultimate": "#46E8E0" },
+    "bau":    { "portrait": "#FFA937", "normal": "#FFA937", "ultimate": "#FFB63B" }
+  },
+  "finish": {
+    "ready_flash_peak_sec": 0.11,
+    "persistent_inner_glow_reduction_ratio": 0.24,
+    "inner_glow_ease_sec": [0.25, 0.65],
+    "edge_rotation_radians_per_sec": 4.19,
+    "edge_orbit_sec_approx": 1.50,
+    "edge_two_head_pass_interval_sec_approx": 0.75,
+    "edge_second_head_relative_intensity": 0.82,
+    "inner_echo_angular_lag_rad": 0.76,
+    "inner_echo_angular_lag_sec_approx": 0.181
+  },
+  "parry_capable_ultimate": {
+    "current_character": "uram",
+    "visual_only": "사용 가능 상태의 궁극기 안쪽만 변경. 패링 판정이나 성공 연출이 아님.",
+    "both_rim_orbit_and_bright_leading_edge_unchanged": true,
+    "clip_radius_normalized": 1,
+    "wave_start_radius_over_R": 0.14,
+    "wave_end_radius_over_R": 0.98,
+    "wave_easing_power": 1.24,
+    "wave_duration_sec": 0.72,
+    "period_sec": 1.46,
+    "secondary_wave_delay_sec": 0.25,
+    "secondary_wave_relative_intensity": 0.42,
+    "soft_band_width_over_R": 0.22,
+    "core_band_width_over_R": 0.05,
+    "old_ready_haze_opacity_multiplier": 0.31,
+    "preview_art_scale_inside_clip": 0.83,
+    "preview_radius_before_export_scaling": 76.3,
+    "approx_radius_example_in_preview_px": [10.7, 74.8],
+    "approx_band_width_examples_in_preview_px": [16.8, 3.8],
+    "radius_fn": "r/R = 0.14 + 0.84 * (1 - (1 - t)^1.24); t ranges 0..1 per 0.72 s wave, with slight contour perturbation and gradual alpha falloff"
+  },
+  "editorial_clip_only": { "not_battle_charge_timing": true, "not_layout_or_hitbox_pixel_spec": true },
+  "production_constraints": {
+    "visible_buttons": ["normal", "ultimate"],
+    "tap": "portrait or small icon triggers normal once; large icon triggers ultimate",
+    "vfx_intercepts_input": false,
+    "charge_mode": "same-size true-color art revealed radially over dark silhouette",
+    "reuse_current_charge_logic": true
+  }
+}

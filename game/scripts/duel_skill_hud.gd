@@ -6,31 +6,32 @@ const FIGMA_FINAL := "res://assets/ui/d0097/figma-final/"
 const PORTRAIT_SIZE:=118.0
 const RIGHT_HUD_SCALE := .75 # 1.5 times the previously published panel.
 const RIGHT_BADGE_POSITION := Vector2(52.6, -4.0)
-const RIGHT_ROW_HEIGHT := 165.680879 * RIGHT_HUD_SCALE
-const RIGHT_ROW_PITCH := 166.0 * RIGHT_HUD_SCALE
+const RIGHT_ROW_HEIGHT := 173.6 * RIGHT_HUD_SCALE
+const RIGHT_ROW_PITCH := 170.0 * RIGHT_HUD_SCALE
 const SKILL_BOX_LIGHT_ALPHA:=.50
 const FACTOR:=.66
-const PORTRAITS={"hangyeol":preload(FIGMA_FINAL+"portrait-han.png"),"uram":preload(FIGMA_FINAL+"portrait-uram.png"),"saebom":preload(FIGMA_FINAL+"portrait-saebom.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-portrait-original.png"),"bau":preload("res://assets/ui/hero-level-up/bau-portrait-original.png")}
-const HUNT_HAN_IDLE := preload(FIGMA_FINAL+"portrait-han.png")
+const FINAL_ART := "res://assets/ui/hud-final-00114/"
+const PORTRAITS={"hangyeol":preload(FINAL_ART+"portrait-han.png"),"uram":preload(FINAL_ART+"portrait-uram.png"),"saebom":preload(FINAL_ART+"portrait-saebom.png"),"gahui":preload(FINAL_ART+"portrait-gahui.png"),"bau":preload(FINAL_ART+"portrait-bau.png")}
+const HUNT_HAN_IDLE := preload(FINAL_ART+"portrait-han.png")
 const HUNT_HAN_HIT := preload("res://assets/ui/hunt-combat-portraits/han-hit.png")
 const HUNT_HAN_DEFEATED := preload("res://assets/ui/hunt-combat-portraits/han-defeated.png")
-const ORDINARY={"hangyeol":preload(FIGMA_FINAL+"han-2sp.png"),"uram":preload(FIGMA_FINAL+"uram-2sp.png"),"saebom":preload(FIGMA_FINAL+"saebom-2sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-2sp.svg"),"bau":preload("res://assets/ui/hero-level-up/bau-preview-2sp.svg")}
-const LINKED={"hangyeol":preload(FIGMA_FINAL+"han-3sp.png"),"uram":preload(FIGMA_FINAL+"uram-3sp.png"),"saebom":preload(FIGMA_FINAL+"saebom-3sp.png"),"gahui":preload("res://assets/ui/hero-level-up/gahui-preview-3sp.svg"),"bau":preload("res://assets/ui/hero-level-up/bau-preview-3sp.svg")}
+const ORDINARY={"hangyeol":preload(FINAL_ART+"han-2sp.png"),"uram":preload(FINAL_ART+"uram-2sp.png"),"saebom":preload(FINAL_ART+"saebom-2sp.png"),"gahui":preload(FINAL_ART+"gahui-2sp.png"),"bau":preload(FINAL_ART+"bau-2sp.png")}
+const LINKED={"hangyeol":preload(FINAL_ART+"han-3sp.png"),"uram":preload(FINAL_ART+"uram-3sp.png"),"saebom":preload(FINAL_ART+"saebom-3sp.png"),"gahui":preload(FINAL_ART+"gahui-3sp.png"),"bau":preload(FINAL_ART+"bau-3sp.png")}
 const ORB_FULL=preload(FIGMA_FINAL+"orb-full.png")
 const ORB_EMPTY=preload(FIGMA_FINAL+"orb-empty.svg")
 const OFF_DIR := "res://assets/ui/skill-charge-final/"
 const Charge := preload("res://scripts/hunt_skill_charge.gd")
 const VFX_COLORS := {
-	"hangyeol":[Color("ffbe4e"),Color("54d0ff")],
+	"hangyeol":[Color("54d0ff"),Color("54d0ff")],
 	"uram":[Color("e18743"),Color("ff9a37")],
 	"saebom":[Color("4ae5db"),Color("94d3ff")],
 	"gahui":[Color("63ddff"),Color("46e8e0")],
 	"bau":[Color("ffa937"),Color("ffb63b")]
 }
-const CIRCLE_GAP := 10.0
-const NORMAL_CENTER := Vector2(3.667846,130.430879)
-const ULTIMATE_CENTER := Vector2(-35.805372,47.025)
-# Centres solve the three pairwise radius sums + 10, keeping existing sizes/radii.
+const CIRCLE_GAP := 2.0 # Artwork vertical gap; input has independent exclusions.
+const NORMAL_CENTER := Vector2(-2.18,99.78)
+const ULTIMATE_CENTER := Vector2(-22.64,25.78)
+# Figma 5462:1182: 86px / 58px art, separate enlarged input circles.
 const OFF_NORMAL := {"hangyeol":preload(OFF_DIR+"han-2sp-off.png"),"uram":preload(OFF_DIR+"uram-2sp-off.png"),"saebom":preload(OFF_DIR+"saebom-2sp-off.png"),"gahui":preload(OFF_DIR+"gahui-2sp-off.png"),"bau":preload(OFF_DIR+"bau-2sp-off.png")}
 const OFF_ULTIMATE := {"hangyeol":preload(OFF_DIR+"han-3sp-off.png"),"uram":preload(OFF_DIR+"uram-3sp-off.png"),"saebom":preload(OFF_DIR+"saebom-3sp-off.png"),"gahui":preload(OFF_DIR+"gahui-3sp-off.png"),"bau":preload(OFF_DIR+"bau-3sp-off.png")}
 var normal_off:TextureRect
@@ -87,6 +88,12 @@ var character:="hangyeol"
 var chain_foreground:Control
 var normal_threshold:=2.0
 var chain_threshold:=3.0
+var normal_charge_origin:=1.0
+var ultimate_charge_origin:=1.0
+var previous_sp:=1.0
+var portrait_inner:ColorRect
+var normal_inner:ColorRect
+var ultimate_inner:ColorRect
 
 func place_local_combat_hud(center_x:float)->void:
 	# A shared test-only layout inside the existing responsive arena safe area.
@@ -103,56 +110,61 @@ func _apply_right_combat_layout() -> void:
 	pass # The shared circular layout is built once for every encounter.
 
 func _ready()->void:
-	mouse_filter=MOUSE_FILTER_IGNORE;size=Vector2(138.6,144.31)
+	mouse_filter=MOUSE_FILTER_IGNORE;size=Vector2(138.6,173.6)
 	portrait_button=_button(self,Rect2(20.6,0,118,118),"skill")
 	(portrait_button as SkillInputButton).circle_center=Vector2(59,59)
-	(portrait_button as SkillInputButton).circle_radius=46.5
+	(portrait_button as SkillInputButton).circle_radius=59.
 	background=_panel(portrait_button,Rect2(0,0,118,118),Color("334550"),Color("201916"),59,5)
 	background.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-	var mask=_panel(portrait_button,Rect2(4.5,4.5,109,109),Color.WHITE,Color.TRANSPARENT,54.5,0)
+	var mask=_panel(portrait_button,Rect2(3.5,3.5,111,111),Color.WHITE,Color.TRANSPARENT,55.5,0)
 	mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
-	warm_glow=Art.picture(mask,_glow([Color("526874"),Color("334550"),Color("24333c")],.64),Rect2(-4.5,-4.5,118,118))
-	portrait=Art.picture(mask,PORTRAITS.hangyeol,Rect2(-7.5,11.5,124,104));portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	warm_glow=Art.picture(mask,_glow([Color("526874"),Color("334550"),Color("24333c")],.64),Rect2(-3.5,-3.5,118,118))
+	portrait_inner=_interior(mask,Rect2(Vector2.ZERO,Vector2.ONE*111.))
+	portrait=Art.picture(mask,PORTRAITS.hangyeol,Rect2(-6.5,12.5,124,104));portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	Art.picture(mask,preload(FIGMA_FINAL+"portrait-inner-rim.svg"),Rect2(-.8,-.8,110.6,110.6)).name="PortraitInnerRim"
 	frame=_panel(portrait_button,Rect2(0,0,118,118),Color.TRANSPARENT,Color("201916"),59,5)
 	frame.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	var portrait_rim:=Control.new();portrait_rim.mouse_filter=MOUSE_FILTER_IGNORE;frame.add_child(portrait_rim)
-	portrait_rim.draw.connect(func():portrait_rim.draw_arc(Vector2(59,59),56.75,0,TAU,128,Color("201916"),4.5,true))
-	name_strip=_panel(self,Rect2(53.6,-10.5,52,21),Color("251b13"),Color(184./255.,143./255.,87./255.,.94),8,1)
-	names=_label(name_strip,"한결",Rect2(0,0,52,21),13)
+	portrait_rim.draw.connect(func():portrait_rim.draw_arc(Vector2(59,59),56.75,0,TAU,128,Color("e8bd70"),3.5,true))
+	name_strip=_panel(self,Rect2(48.6,-10.,62,25),Color("421217"),Color(184./255.,143./255.,87./255.,.94),8,1)
+	names=_label(name_strip,"한결",Rect2(0,0,62,25),15)
 	badge_button=_button(self,Rect2(NORMAL_CENTER-Vector2.ONE*35.25,Vector2.ONE*70.5),"skill")
 	(badge_button as SkillInputButton).circle_center=Vector2.ONE*35.25
 	(badge_button as SkillInputButton).circle_radius=35.25
-	badge=_panel(badge_button,Rect2(0,0,70.5,70.5),Color("0d2a22"),Color("c6a45c"),35.25,2)
+	badge=_panel(badge_button,Rect2(6.25,6.25,58,58),Color("060708"),Color("d4d9db"),29,2)
 	badge.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-	badge_glow=Art.picture(badge,_glow([Color("32694f"),Color("1d4838"),Color("0d2a22")],.60),Rect2(0,0,70.5,70.5))
-	_surface(badge_glow,70.5,Color("c6a45c"),2.3)
-	badge_art=Art.picture(badge,ORDINARY.hangyeol,Rect2(6,6,58.5,58.5));badge_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_mask_icon(badge_art,31.8)
+	badge_glow=Art.picture(badge,_glow([Color("060708"),Color("060708"),Color("060708")],.60),Rect2(0,0,58,58))
+	_surface(badge_glow,58,Color("d4d9db"),2.05)
+	normal_inner=_interior(badge,Rect2(2.05,2.05,53.9,53.9))
+	badge_art=Art.picture(badge,ORDINARY.hangyeol,Rect2(2.5,2.5,53,53));badge_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_mask_icon(badge_art,26.5)
 	chain_button=_button(self,Rect2(ULTIMATE_CENTER-Vector2.ONE*53.025,Vector2.ONE*106.05),"chain")
 	(chain_button as SkillInputButton).circle_center=Vector2.ONE*53.025
 	(chain_button as SkillInputButton).circle_radius=53.025
-	chain_frame=_panel(chain_button,Rect2(6,6,94.05,94.05),Color("122038"),Color("76b4ce"),47.025,2)
+	chain_frame=_panel(chain_button,Rect2(10.025,10.025,86,86),Color("060708"),Color("d4d9db"),43,2)
 	chain_frame.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-	chain_glow=Art.picture(chain_frame,_glow([Color("285473"),Color("1b394f"),Color("122038")],.59),Rect2(0,0,94.05,94.05))
-	_surface(chain_glow,94.05,Color("76b4ce"),2.3)
-	chain_foreground=Control.new();chain_foreground.mouse_filter=MOUSE_FILTER_IGNORE;chain_foreground.position=Vector2(6,6);chain_frame.add_child(chain_foreground)
-	chain_art=Art.picture(chain_foreground,LINKED.hangyeol,Rect2(0,0,82.05,82.05));chain_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_mask_icon(chain_art,43.575)
+	chain_glow=Art.picture(chain_frame,_glow([Color("060708"),Color("060708"),Color("060708")],.59),Rect2(0,0,86,86))
+	_surface(chain_glow,86,Color("d4d9db"),2.55)
+	ultimate_inner=_interior(chain_frame,Rect2(2.55,2.55,80.9,80.9))
+	chain_foreground=Control.new();chain_foreground.mouse_filter=MOUSE_FILTER_IGNORE;chain_foreground.position=Vector2(2.5,2.5);chain_frame.add_child(chain_foreground)
+	chain_art=Art.picture(chain_foreground,LINKED.hangyeol,Rect2(0,0,81,81));chain_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_mask_icon(chain_art,40.5)
 	for i in 3:
-		var orb=Art.picture(self,ORB_EMPTY,Rect2(45.5,118.5,23,23));orb.visible=i==0;orbs.append(orb)
+		var orb=Art.picture(self,ORB_EMPTY,Rect2(45.5,118.5,23,23));orb.hide();orbs.append(orb)
 	hp=TextureProgressBar.new();hp.hide();add_child(hp);sp_label=Label.new();sp_label.hide();add_child(sp_label)
 	normal_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"normal-ready-rim.svg"),Rect2(NORMAL_CENTER-Vector2.ONE*35.25,Vector2.ONE*70.5))
 	ultimate_rim_halo=Art.picture(self,preload(FIGMA_FINAL+"ultimate-ready-rim.svg"),Rect2(ULTIMATE_CENTER-Vector2.ONE*47.025,Vector2.ONE*94.05))
 	normal_border_arc=_electric(portrait_button,Vector2(59,59),56.75,false)
-	badge_border_arc=_electric(badge,Vector2.ONE*35.25,34.1,false)
-	linked_outer_glow=_electric(chain_frame,Vector2.ONE*47.025,45.875,true)
+	badge_border_arc=_electric(badge,Vector2.ONE*29.,27.975,false)
+	linked_outer_glow=_electric(chain_frame,Vector2.ONE*43.,41.725,true)
 	badge_button.accessibility_name="일반스킬 사용"
 	badge_button.disabled=true
+	(badge_button as SkillInputButton).excluded_circles=[Vector3(79.6-badge_button.position.x,59.-badge_button.position.y,61.)]
+	(chain_button as SkillInputButton).excluded_circles=[Vector3(NORMAL_CENTER.x-chain_button.position.x,NORMAL_CENTER.y-chain_button.position.y,37.25),Vector3(79.6-chain_button.position.x,59.-chain_button.position.y,61.)]
 	badge.pivot_offset=badge.size*.5
 	chain_frame.pivot_offset=chain_frame.size*.5
-	normal_off=_inactive_icon(badge,OFF_NORMAL.hangyeol)
-	ultimate_off=_inactive_icon(chain_frame,OFF_ULTIMATE.hangyeol)
+	normal_off=_inactive_icon(badge,ORDINARY.hangyeol)
+	ultimate_off=_inactive_icon(chain_frame,LINKED.hangyeol)
 	badge.move_child(normal_off,badge_art.get_index())
 	chain_frame.move_child(ultimate_off,chain_foreground.get_index())
 	normal_countdown=_label(badge,"",Rect2(Vector2.ZERO,badge.size),30)
@@ -170,7 +182,10 @@ class SkillInputButton extends Button:
 	var hit_extension:=Rect2()
 	var circle_center:=Vector2.ZERO
 	var circle_radius:=0.0
+	var excluded_circles:Array[Vector3]=[]
 	func _has_point(at:Vector2)->bool:
+		for circle in excluded_circles:
+			if at.distance_squared_to(Vector2(circle.x,circle.y))<=circle.z*circle.z:return false
 		return at.distance_squared_to(circle_center)<=circle_radius*circle_radius if circle_radius>0.0 else Rect2(Vector2.ZERO,size).has_point(at) or hit_extension.has_point(at)
 	func _gui_input(event:InputEvent)->void:
 		if event is InputEventScreenTouch:
@@ -197,18 +212,25 @@ func cancel_touch() -> void:
 		button.set_pressed_no_signal(false)
 
 func _inactive_icon(parent:Control,texture:Texture2D)->TextureRect:
-	# Supplied composites touch their texture edges: leave AA breathing room.
-	# Keep every source pixel, rather than clipping an old square texture again.
-	var inset:=parent.size.x*.022
-	var icon:=Art.picture(parent,texture,Rect2(Vector2.ONE*inset,parent.size-Vector2.ONE*inset*2.))
+	var icon:=Art.picture(parent,texture,Rect2(Vector2.ONE*2.5,parent.size-Vector2.ONE*5.))
 	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	icon.visibility_changed.connect(parent.queue_redraw)
-	parent.draw.connect(func():
-		if not icon.visible:return
-		parent.draw_circle(parent.size*.5,parent.size.x*.5-1.,Color("101318"),true,-1.,true)
-		parent.draw_arc(parent.size*.5,parent.size.x*.5-1.2,0.,TAU,128,Color("333a42"),2.0,true))
+	_mask_icon(icon,icon.size.x*.5)
+	icon.material.set_shader_parameter("silhouette",true)
 	return icon
+
+func _interior(parent:Control,rect:Rect2)->ColorRect:
+	var layer:=ColorRect.new();layer.position=rect.position;layer.size=rect.size
+	layer.mouse_filter=MOUSE_FILTER_IGNORE
+	layer.material=ShaderMaterial.new();layer.material.shader=preload("res://scripts/hud_ready_interior.gdshader")
+	parent.add_child(layer);layer.hide();return layer
+
+func _sample_interior(layer:ColorRect,active:bool,clock:float,burst:float,tint:Color,wave:=false)->void:
+	layer.visible=active
+	layer.material.set_shader_parameter("clock",clock)
+	layer.material.set_shader_parameter("burst_age",burst if is_finite(burst) else 1.)
+	layer.material.set_shader_parameter("energy_color",tint)
+	layer.material.set_shader_parameter("shield_wave",wave)
 
 func _panel(parent:Node,rect:Rect2,bg:Color,border:Color,radius:float,width:int)->Panel:
 	var p:=Panel.new();p.position=rect.position;p.size=rect.size;p.mouse_filter=MOUSE_FILTER_IGNORE
@@ -312,13 +334,14 @@ func reset(id:String)->void:
 	_load_portrait_hurt_art(id)
 	portrait.texture = HUNT_HAN_IDLE if hunt_han_portraits and id == "hangyeol" else PORTRAITS[id]
 	badge_art.texture=ORDINARY[id];chain_art.texture=LINKED[id];names.text={"hangyeol":"한결","uram":"우람","saebom":"새봄","gahui":"가희","bau":"바우"}[id]
-	normal_off.texture=OFF_NORMAL[id];ultimate_off.texture=OFF_ULTIMATE[id]
+	normal_off.texture=ORDINARY[id];ultimate_off.texture=LINKED[id]
+	_sync_icon_mask_size(normal_off);_sync_icon_mask_size(ultimate_off)
 	portrait_button.accessibility_name=names.text+" 일반 스킬"
 	chain_button.accessibility_name=names.text+" 궁극기"
-	portrait.size=Vector2(108,96) if id=="uram" else Vector2(124,104)
-	portrait.position=Vector2(.5,12.5) if id=="uram" else Vector2(-7.5,11.5)
-	chain_glow.texture=_glow([Color("285473"),Color("1b394f"),Color("122038")],.59)
-	badge_glow.texture=_glow([Color("32694f"),Color("1d4838"),Color("0d2a22")],.60)
+	portrait.size=Vector2(106,106) if id=="uram" else Vector2(124,104)
+	portrait.position=Vector2(2.5,11.5) if id=="uram" else Vector2(-6.5,12.5)
+	chain_glow.texture=_glow([Color("060708"),Color("060708"),Color("060708")],.59)
+	badge_glow.texture=_glow([Color("060708"),Color("060708"),Color("060708")],.60)
 	sync(1,100,100,true,true,0)
 	state_primed=false # The first actual encounter sample never replays a ready pop.
 	clear_portrait_damage_feedback()
@@ -338,6 +361,10 @@ func _reveal(target:TextureRect,progress:float)->void:
 func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,delta:float,chain_input_available:Variant=null,context:Dictionary={})->void:
 	var rate:float=context.get("charge_rate",1.0)
 	if rate>0.:last_charge_rate=rate
+	if not state_primed or sp<previous_sp-.000001:
+		normal_charge_origin=minf(sp,normal_threshold-.000001)
+		ultimate_charge_origin=minf(sp,chain_threshold-.000001)
+	previous_sp=sp
 	var unavailable:bool=context.get("incapacitated",false) or context.get("ended",false)
 	var normal_open:bool=context.get("normal_unlocked",true) and not unavailable and living
 	var ultimate_open:bool=context.get("ultimate_unlocked",chain_allowed) and chain_allowed and not unavailable and living
@@ -364,18 +391,17 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	_sync_icon_mask_size(badge_art);_sync_icon_mask_size(chain_art)
 	badge_art.modulate.a=1.;chain_art.modulate.a=1.
 	badge_glow.visible=normal_open;badge_art.visible=normal_open;normal_off.visible=not (ordinary and normal_open)
-	var normal_progress:=clampf(sp/normal_threshold,0.,1.) if normal_open else 0.
-	var ultimate_progress:=clampf(sp/chain_threshold,0.,1.) if ultimate_open else 0.
-	_reveal(badge_glow,normal_progress);_reveal(badge_art,normal_progress)
-	_reveal(chain_glow,ultimate_progress);_reveal(chain_art,ultimate_progress)
+	var normal_progress:=clampf((sp-normal_charge_origin)/(normal_threshold-normal_charge_origin),0.,1.) if normal_open else 0.
+	var ultimate_progress:=clampf((sp-ultimate_charge_origin)/(chain_threshold-ultimate_charge_origin),0.,1.) if ultimate_open else 0.
+	_reveal(badge_glow,1.);_reveal(badge_art,normal_progress)
+	_reveal(chain_glow,1.);_reveal(chain_art,ultimate_progress)
 	chain_glow.visible=ultimate_open;chain_foreground.visible=ultimate_open;ultimate_off.visible=not (linked and ultimate_open)
 	_countdown(normal_countdown,sp,normal_threshold,normal_open,ordinary)
 	_countdown(ultimate_countdown,sp,chain_threshold,ultimate_open,linked)
 	portrait.modulate=Color.WHITE if living else Color(.5,.5,.5,1)
 	hp.max_value=max_health;hp.value=health
 	_sync_portrait_damage_feedback(health,living,delta)
-	orbs[0].texture=ORB_FULL if living and sp>=1.0 else ORB_EMPTY
-	for i in range(1,3):orbs[i].hide()
+	for orb in orbs:orb.hide()
 	normal_age=normal_age+(0. if context.get("paused",false) else visual_delta) if ordinary else 0.
 	chain_age=chain_age+(0. if context.get("paused",false) else visual_delta) if linked else 0.
 	# A single source of readiness electricity: no duplicate SVG halo or transfer path.
@@ -385,12 +411,13 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	linked_outer_glow.update_ready(linked and ultimate_open and (not chain_button.disabled or context.get("paused",false)),chain_age)
 	badge.scale=Vector2.ONE*ready_pop_scale(normal_pop_age)
 	chain_frame.scale=Vector2.ONE*ready_pop_scale(ultimate_pop_age)
-	normal_pulse.sample(normal_pop_age);ultimate_pulse.sample(ultimate_pop_age)
-	for entry in [[badge_art,normal_pop_age,VFX_COLORS[character][0]],[chain_art,ultimate_pop_age,VFX_COLORS[character][1]]]:
-		entry[0].material.set_shader_parameter("burst_age",float(entry[1]) if is_finite(entry[1]) else 1.)
-		entry[0].material.set_shader_parameter("energy_color",entry[2])
+	# All effects share the same readiness clock, below transparent source art.
+	normal_pulse.hide();ultimate_pulse.hide()
+	_sample_interior(portrait_inner,normal_border_arc.visible,normal_age,normal_pop_age,VFX_COLORS[character][0])
+	_sample_interior(normal_inner,badge_border_arc.visible,normal_age,normal_pop_age,VFX_COLORS[character][0])
+	_sample_interior(ultimate_inner,linked_outer_glow.visible,chain_age,ultimate_pop_age,VFX_COLORS[character][1],character=="uram")
 	for pair in [[normal_border_arc,normal_pop_age],[badge_border_arc,normal_pop_age],[linked_outer_glow,ultimate_pop_age]]:
-		pair[0].strength=clampf((float(pair[1])-.18)/.13,0.,1.) if is_finite(pair[1]) else 1.
+		pair[0].strength=clampf((float(pair[1])-.11)/.15,0.,1.) if is_finite(pair[1]) else 1.
 
 func _pulse(parent:Control,center:Vector2,radius:float,blue:bool)->Control:
 	var pulse=preload("res://scripts/skill_ready_pulse.gd").new()
@@ -401,6 +428,8 @@ func set_saebom_distance_icon(close_mode:bool,skill:Texture2D)->void:
 	if near_mode!=close_mode:
 		near_mode=close_mode
 		badge_art.texture=skill if close_mode else ORDINARY.saebom
+		normal_off.texture=badge_art.texture
+		_sync_icon_mask_size(normal_off)
 
 func enable_duel_ready_feedback()->void:
 	duel_ready_feedback=true # Readiness is shown only on stationary circular rims.
@@ -426,18 +455,17 @@ void fragment(){
 const CIRCLE_ART_SHADER := """
 shader_type canvas_item;
 uniform float reveal = 1.0;
-uniform float burst_age = 1.0;
-uniform vec4 energy_color : source_color = vec4(1.,.75,.3,1.);
+uniform bool silhouette = false;
 uniform vec2 art_size = vec2(39.);
 uniform float radius = 21.0;
 void fragment(){
 	float d=length((UV-vec2(.5))*art_size);
- float t=clamp(burst_age/.55,0.,1.);
- float wave_radius=radius*(1.-pow(1.-t,3.));
- float wave=exp(-pow((d-wave_radius)/max(1.,radius*.17),2.))*sin(3.14159265*t)*.72;
- float ink=1.-smoothstep(.08,.4,max(COLOR.r,max(COLOR.g,COLOR.b)));
- COLOR.rgb+=energy_color.rgb*wave*ink;
- COLOR.a*=(1.-smoothstep(radius-.4,radius+.4,d))*(1.-smoothstep(radius*reveal-.4,radius*reveal+.4,d));
+ if(silhouette){
+  float gray=dot(COLOR.rgb,vec3(.2126,.7152,.0722));
+  COLOR=vec4(vec3(gray),COLOR.a*.25);
+ }
+ float aperture=reveal<=0.?0.:(reveal>=1.?1.:1.-smoothstep(radius*reveal-.4,radius*reveal+.4,d));
+ COLOR.a*=(1.-smoothstep(radius-.4,radius+.4,d))*aperture;
 }
 """
 var normal_rim_halo:TextureRect
