@@ -1,5 +1,7 @@
 extends Control
 
+const FINAL_ART := "res://assets/ui/hero-level-up/s40700-00124/"
+const HUD_ART := preload("res://scripts/hero_level_up_art.gd")
 const ART := "res://assets/ui/hero-level-up/"
 const TOUCH_VOICES := [
 	preload("res://assets/audio/hero-level-up-voices/han.ogg"),
@@ -25,9 +27,9 @@ const HERO_TAP_EXCURSION_LIMIT := 44.0
 const SWIPE_COMMIT := 70.0
 const MOTION_SIZE := Vector2(1280, 720)
 const PANEL_HEIGHT := 520.0
-const GROWTH_WIDTH := 297.0
+const GROWTH_WIDTH := 363.0
 const PANEL_OUTER_MARGIN := 48.0
-const BAG_ICON_SIDE := 116.0 # Twice the 58 px texture rect used in 329.
+const BAG_ICON_SIDE := 96.0 # Preserve the shared bag art, including its transparent margins.
 const BAG_VISIBLE_XY := Vector2(36.0, 30.0) * (BAG_ICON_SIDE / 256.0)
 const BAG_VISIBLE_SIZE := Vector2(184.0, 193.0) * (BAG_ICON_SIDE / 256.0)
 const BAG_TOUCH_SLOP := 10.0
@@ -41,9 +43,8 @@ const LEVEL_UP_CLIPS := [
 		preload("res://assets/ui/hero-level-up/res064/han-action.ogv"),
 	],
 	[
-		preload("res://assets/ui/hero-level-up/valley/uram-levelup-idle.ogv"),
+		null, # Uram idle is the approved S40700 transparent illustration.
 		preload("res://assets/ui/hero-level-up/valley/uram-action.ogv"),
-		preload("res://assets/ui/hero-level-up/valley/uram-levelup-post-touch-idle.ogv"),
 	],
 	[
 		preload("res://assets/ui/hero-level-up/res064/saebom-levelup-idle.ogv"),
@@ -70,9 +71,10 @@ const HAN_SOURCE_SIZE := Vector2(720, 720)
 const HAN_TAP_AREA := Rect2(
 	Vector2(360, 680) + (Vector2(385, 64) - Vector2(670, 973)) * (600.0 / 888.0),
 	Vector2(500, 925) * (600.0 / 888.0))
-# Keep Han's displayed body height and footline; the new RGB half is square.
+# Clip canvases and tap coordinates stay native; S40700 controls display scale.
 const CLIP_LAYOUT_OVERRIDES := {
-	0: [HAN_SOURCE_SIZE, Vector2(360, 680), 407.0 / 600.0],
+	0: [HAN_SOURCE_SIZE, Vector2(360, 680), (512.0 / 600.0)*(720.0/941.0)],
+	1: [VALLEY_SOURCE_SIZE, Vector2(553,748), (454.0 / 535.0)*(720.0/941.0)],
 	2: [Vector2(448, 704), Vector2(194, 634), 400.0 / 598.0],
 }
 const VALLEY_SPAN_RATIO := 366.0 / 960.0
@@ -88,24 +90,19 @@ const DATA := [
 	["새봄", "saebom", "원거리", "ally-ranged", "saebom-3sp-transparent.png"],
 	["가희", "gahui", "치유", "ally-healer", ""], ["바우", "bau", "주술", "ally-shaman", ""]
 ]
-const ROSTER_PORTRAITS := [
-	preload("res://assets/ui/test-roster/han.png"),
-	preload("res://assets/ui/test-roster/uram.png"),
-	preload("res://assets/ui/test-roster/saebom.png"),
-	preload("res://assets/ui/hero-level-up/gahui-portrait-original.png"),
-	preload("res://assets/ui/hero-level-up/bau-portrait-original.png"),
-]
+const ROSTER_PORTRAITS := [HUD_ART.PORTRAITS.hangyeol,HUD_ART.PORTRAITS.uram,HUD_ART.PORTRAITS.saebom,HUD_ART.PORTRAITS.gahui,HUD_ART.PORTRAITS.bau]
 const PREVIEW_SKILLS := {
 	3: [
-		[preload("res://assets/ui/hero-level-up/gahui-preview-2sp.svg"), "물화살 연타"],
-		[preload("res://assets/ui/hero-level-up/gahui-preview-3sp.svg"), "생명의 샘"],
+		[HUD_ART.ORDINARY.gahui, "물화살 연타"],
+		[HUD_ART.LINKED.gahui, "생명의 샘"],
 	],
 	4: [
-		[preload("res://assets/ui/hero-level-up/bau-preview-2sp.svg"), "낙인 불기둥"],
-		[preload("res://assets/ui/hero-level-up/bau-preview-3sp.svg"), "화염 문양"],
+		[HUD_ART.ORDINARY.bau, "낙인 불기둥"],
+		[HUD_ART.LINKED.bau, "화염 문양"],
 	],
 }
-const BACK := preload("res://assets/ui/d0024/08-ui-back-button.png")
+const BACK := preload(FINAL_ART+"battle-back-stone.png")
+const SILVER_LOCK := preload(FINAL_ART+"lock-silver.png")
 const Readiness := preload("res://scripts/hunt_readiness_art.gd")
 
 var app
@@ -120,6 +117,11 @@ var bag_icon: TextureRect
 var screen_title: Label
 var hero_video: VideoStreamPlayer
 var hero_frame: TextureRect
+var hero_idle_art: TextureRect
+var hero_ground: TextureRect
+var roster_content: Control
+var roster_divider: Panel
+var roster_ramps:Array[Texture2D]=[]
 var motion_generation := 0
 var outgoing_scene: Control
 var slide: Tween
@@ -234,20 +236,22 @@ func fit() -> void:
 	if size.x < 1 or size.y < 1: return
 	var safe: Vector2 = app.safe
 	# Inset only when a design control would cross the physical safe area.
-	var factor := maxf(0.01, minf(minf(size.x / DESIGN.x, size.y / DESIGN.y),
-		minf((size.x - 2.0 * safe.x) / 1556.0, (size.y - 2.0 * safe.y) / 881.0)))
+	var factor := maxf(0.01, minf(size.x / DESIGN.x, size.y / DESIGN.y))
 	board.scale = Vector2.ONE * factor
 	board.position = (size - DESIGN * factor) * 0.5
 	var bleed := -board.position / factor
 	var viewport := Rect2(bleed, size / factor)
-	growth_panel.position.x = maxf(PANEL_OUTER_MARGIN, viewport.position.x + safe.x / factor)
+	growth_panel.position = Vector2(viewport.position.x+maxf(57.,safe.x/factor),viewport.get_center().y-PANEL_HEIGHT*.5)
+	roster_frame.position=Vector2(viewport.end.x-maxf(48.,safe.x/factor)-ROSTER_WIDTH,growth_panel.position.y)
+	roster_scroll.position=roster_frame.position+Vector2(26,30)
+	board.get_node("RecruitHero").position=roster_frame.position+Vector2(26,422)
 	active_background.position = viewport.position
 	active_background.size = viewport.size
 	valley_viewport = viewport
 	fit_valley()
 	skills.position.y = viewport.end.y - DESIGN.y - maxf(0.0, safe.y / factor - 48.0)
 	hero_details.position.y = skills.position.y
-	debug_growth_reset.position.y = 841.0 + skills.position.y
+	debug_growth_reset.position.y = 849.0 + skills.position.y
 	var hud_margin := Vector2(maxf(48.0 * factor, safe.x), maxf(48.0 * factor, safe.y))
 	back_button.position = (hud_margin - board.position) / factor
 	screen_title.position = back_button.position + Vector2(96, (back_button.size.y - screen_title.size.y) * 0.5)
@@ -263,11 +267,18 @@ func fit() -> void:
 func fit_hero_motion(viewport: Rect2) -> void:
 	var pose: Array = VALLEY_LAYOUT[selected]
 	var layout: Array = CLIP_LAYOUT_OVERRIDES.get(selected, [VALLEY_SOURCE_SIZE, Vector2(pose[0], pose[1]), 400.0 / float(pose[2])])
-	var factor := viewport.size.y / MOTION_SIZE.y * float(layout[2])
+	var factor := DESIGN.y / MOTION_SIZE.y * float(layout[2])
 	hero_video.size = Vector2(layout[0]) * factor
 	hero_video.position = hero_footline(viewport) - Vector2(layout[1]) * factor
 	hero_frame.position = hero_video.position
 	hero_frame.size = hero_video.size
+	var foot:=hero_footline(viewport)
+	if is_instance_valid(hero_ground):
+		hero_ground.size=Vector2(466 if selected==1 else 446,88)
+		hero_ground.position=foot-Vector2(hero_ground.size.x*.5,53)
+	if is_instance_valid(hero_idle_art):
+		hero_idle_art.size=Vector2(389.484,454)
+		hero_idle_art.position=foot-Vector2(164.7,454)
 
 func make_valley() -> void:
 	valley_view = Control.new()
@@ -356,6 +367,8 @@ func make_scene() -> void:
 	active_foreground.name = "HeroForeground"
 	active_foreground.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	active_scene.add_child(active_foreground)
+	hero_ground=app.picture(active_foreground,load(FINAL_ART+("uram-ground.png" if selected==1 else "han-ground.png")),Rect2())
+	hero_ground.name="HeroGroundArtwork"
 	make_hero_motion()
 
 func make_hero_motion() -> void:
@@ -376,6 +389,10 @@ func make_hero_motion() -> void:
 	hero_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_frame.hide()
 	active_foreground.add_child(hero_frame)
+	hero_idle_art=null
+	if selected==1:
+		hero_idle_art=app.picture(active_foreground,preload(FINAL_ART+"uram-v3-battle-ready.png"),Rect2())
+		hero_idle_art.name="UramApprovedIdle";hero_idle_art.hide()
 	# Han enters the approved idle loop; the existing tap triggers its 3s action.
 	# Other heroes retain their current entrance action and automatic voice.
 	play_hero_motion(selected != 0, true)
@@ -393,6 +410,9 @@ func play_hero_voice() -> void:
 
 func play_hero_motion(action: bool, automatic := false) -> void:
 	auto_voice_pending = automatic
+	if selected==1 and not action:
+		motion_generation+=1;hero_video.stop();hero_video.stream=null;hero_video.hide()
+		hero_frame.hide();hero_frame.texture=null;hero_idle_art.show();return
 	var player := hero_video
 	var clips: Array = LEVEL_UP_CLIPS[selected]
 	var stream: VideoStream = clips[0]
@@ -416,6 +436,7 @@ func show_hero_when_ready(player: VideoStreamPlayer, generation: int) -> void:
 	while is_instance_valid(player) and player == hero_video and generation == motion_generation:
 		if player.stream_position >= 1.0 / 24.0 and has_decoded_hero_frame(player):
 			player.show()
+			if is_instance_valid(hero_idle_art):hero_idle_art.hide()
 			hero_frame.hide()
 			hero_frame.texture = null
 			if auto_voice_pending:
@@ -456,13 +477,15 @@ func stop_hero_motion() -> void:
 		hero_video.hide()
 	hero_video = null
 	hero_frame = null
+	hero_idle_art=null
+	hero_ground=null
 
 func _exit_tree() -> void:
 	stop_hero_motion()
 
 func make_header() -> void:
-	back_button = action(board, Rect2(48, 48, 80, 80), "Back", return_action if return_action.is_valid() else app.go_back)
-	app.picture(back_button, BACK, Rect2(0, 0, 80, 80))
+	back_button = action(board, Rect2(48, 48, 74, 74), "Back", return_action if return_action.is_valid() else app.go_back)
+	app.picture(back_button, BACK, Rect2(0, 0, 74, 74))
 	screen_title = text_at(board, "영웅 레벨업", Rect2(153, 55, 333, 66), 46, Color("ffe2a7"), HORIZONTAL_ALIGNMENT_LEFT, true)
 
 func make_bag_button() -> void:
@@ -474,7 +497,7 @@ func make_bag_button() -> void:
 func fit_bag_button(viewport: Rect2, safe: Vector2) -> void:
 	# Anchor actual art rather than its square PNG, which has transparent edges.
 	var margin := Vector2(maxf(PANEL_OUTER_MARGIN, safe.x), maxf(PANEL_OUTER_MARGIN, safe.y))
-	var visible := Rect2(Vector2(viewport.end.x - margin.x - BAG_VISIBLE_SIZE.x, viewport.position.y + margin.y), BAG_VISIBLE_SIZE)
+	var visible := Rect2(Vector2(viewport.end.x - margin.x - BAG_VISIBLE_SIZE.x, viewport.end.y - margin.y - BAG_VISIBLE_SIZE.y), BAG_VISIBLE_SIZE)
 	var safe_view := Rect2(viewport.position + safe, viewport.size - 2.0 * safe)
 	var touch := visible.grow(BAG_TOUCH_SLOP).intersection(safe_view)
 	bag_button.position = touch.position
@@ -482,35 +505,38 @@ func fit_bag_button(viewport: Rect2, safe: Vector2) -> void:
 	bag_icon.position = visible.position - BAG_VISIBLE_XY - bag_button.position
 
 func make_growth() -> void:
-	var frame := Control.new()
-	frame.name = "GrowthPanel"
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	growth_panel = frame
-	place(board, frame, Rect2(PANEL_OUTER_MARGIN, (DESIGN.y - PANEL_HEIGHT) * 0.5, GROWTH_WIDTH, PANEL_HEIGHT))
-	panel_at(frame, Rect2(5, 5, GROWTH_WIDTH - 10, PANEL_HEIGHT - 10), DARK, Color.TRANSPARENT, 0, 25)
-	picture(frame, "growth-wood-frame.png", Rect2(0, 0, GROWTH_WIDTH, PANEL_HEIGHT), TextureRect.STRETCH_SCALE)
-	level_text = text_at(frame, "", Rect2(20, 20, 257, 52), 38, GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
-	level_text.name = "LevelAndCap"
-	text_at(frame, "현재 경험치", Rect2(20, 79, 85, 29), 16)
-	xp_text = text_at(frame, "", Rect2(106, 79, 78, 29), 16, Color("f6ce78"), HORIZONTAL_ALIGNMENT_LEFT, true)
-	remaining_text = text_at(frame, "", Rect2(184, 79, 93, 29), 16, CREAM, HORIZONTAL_ALIGNMENT_RIGHT)
-	panel_at(frame, Rect2(20, 108, 257, 20), Color("1c160c"), Color("966336"), 2, 9)
-	xp_fill = panel_at(frame, Rect2(24, 112, 0, 11), Color("e9ba66"), Color("ffe6aa"), 1, 6)
+	growth_panel=Control.new();growth_panel.name="GrowthPanel";growth_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	place(board,growth_panel,Rect2(57,210.5,GROWTH_WIDTH,PANEL_HEIGHT))
+	app.picture(growth_panel,preload(FINAL_ART+"panel-left-silver.png"),Rect2(0,0,363,520)).name="SilverPanel"
+	hero_name=text_at(growth_panel,"",Rect2(26,30,244,68),48,Color("fff1d4"),HORIZONTAL_ALIGNMENT_LEFT,true)
+	panel_at(growth_panel,Rect2(277,30,60,60),Color("2e4856"),Color("a0b8b0a8"),1,10)
+	role_art=app.picture(growth_panel,null,Rect2(281,32,52,52))
+	panel_at(growth_panel,Rect2(280,67,54,20),Color("111c26e0"),Color.TRANSPARENT,0,4)
+	role_name=text_at(growth_panel,"",Rect2(280,67,54,20),15,Color("e3ead6"),HORIZONTAL_ALIGNMENT_CENTER,true)
+	level_text=text_at(growth_panel,"",Rect2(26,121,190,40),27,Color("f5ce7e"),HORIZONTAL_ALIGNMENT_LEFT,true)
+	xp_text=text_at(growth_panel,"",Rect2(212,128,125,28),18,Color("c6d6cf"),HORIZONTAL_ALIGNMENT_RIGHT)
+	remaining_text=text_at(growth_panel,"",Rect2(212,128,125,28),18,Color("c6d6cf"),HORIZONTAL_ALIGNMENT_RIGHT)
+	panel_at(growth_panel,Rect2(26,166,311,11),Color("13242b"),Color("789797bf"),1,5)
+	xp_fill=panel_at(growth_panel,Rect2(28,168,0,7),Color("e9ba66"),Color("ffe6aa"),0,3)
 	for i in 3:
-		var y: int = 139 + i * 52
-		growth_stat_names.append(text_at(frame, ["체력", "공격", "스킬"][i], Rect2(20, y, 104, 43), 22))
-		before_text.append(text_at(frame, "", Rect2(127, y, 50, 43), 24, Color("ffe8bc"), HORIZONTAL_ALIGNMENT_RIGHT, true))
-		text_at(frame, "→", Rect2(188, y, 24, 43), 23, Color("f0bb52"), HORIZONTAL_ALIGNMENT_CENTER, true)
-		after_text.append(text_at(frame, "", Rect2(226, y, 51, 43), 24, Color("a9dd70"), HORIZONTAL_ALIGNMENT_RIGHT, true))
-		panel_at(frame, Rect2(20, y + 45, 257, 1), Color("9e80507a"))
-	app.picture(frame, DemoArt.icon("meat"), Rect2(20, 309, 48, 46))
-	meat_text = text_at(frame, "", Rect2(146, 309, 131, 46), 20, Color("ffcc75"), HORIZONTAL_ALIGNMENT_RIGHT, true)
-	meat_text.name = "MeatBalance"
-	upgrade = action(frame, Rect2(20, 432, 257, 68), "FeedHero", Callable())
-	make_wood_button(upgrade, "레벨업")
-	debug_growth_reset = action(board, Rect2(80, 841, 154, 52), "HeroGrowthResetShortcut", app.confirm_hero_growth_reset.bind(app.close_modal))
-	make_wood_button(debug_growth_reset, "초기화")
-	debug_growth_reset.modulate.a = 0.82
+		var y:=191.+48*i
+		growth_stat_names.append(text_at(growth_panel,["체력","공격","스킬"][i],Rect2(26,y,120,30),19,Color("dfe7d8")))
+		before_text.append(text_at(growth_panel,"",Rect2(158,y,62,30),21,Color("f7ebd3"),HORIZONTAL_ALIGNMENT_RIGHT,true))
+		text_at(growth_panel,"→",Rect2(230,y,30,30),18,Color("a8bdb8"),HORIZONTAL_ALIGNMENT_CENTER)
+		after_text.append(text_at(growth_panel,"",Rect2(267,y,70,30),21,Color("c1e0a3"),HORIZONTAL_ALIGNMENT_RIGHT,true))
+		panel_at(growth_panel,Rect2(26,y+38,311,1),Color("b7c9ca40"))
+	app.picture(growth_panel,DemoArt.icon("meat"),Rect2(26,342,37,35))
+	meat_text=text_at(growth_panel,"",Rect2(167,345,170,30),20,Color("f1d6a1"),HORIZONTAL_ALIGNMENT_RIGHT,true)
+	upgrade=action(growth_panel,Rect2(26,422,311,68),"FeedHero",Callable())
+	make_final_cta(upgrade,"레벨업",preload(FINAL_ART+"cta-levelup-gold.png"))
+	debug_growth_reset=action(board,Rect2(48,849,122,44),"HeroGrowthResetShortcut",app.confirm_hero_growth_reset.bind(app.close_modal))
+	panel_at(debug_growth_reset,Rect2(0,0,122,44),Color("294651d9"),Color("a0b8b080"),1,10)
+	text_at(debug_growth_reset,"초기화",Rect2(0,0,122,44),20,CREAM,HORIZONTAL_ALIGNMENT_CENTER,true)
+
+func make_final_cta(button:Button,label:String,texture:Texture2D)->void:
+	app.picture(button,texture,Rect2(Vector2.ZERO,button.size)).name="ApprovedCTA"
+	text_at(button,label,Rect2(Vector2.ZERO,button.size),32,Color("142d43") if label=="모집" else Color("352313"),HORIZONTAL_ALIGNMENT_CENTER,true)
+	button.focus_mode=Control.FOCUS_NONE
 
 func make_celebration_caption() -> void:
 	celebration_caption = Control.new()
@@ -526,9 +552,7 @@ func make_celebration_caption() -> void:
 	celebration_caption.hide()
 
 func hero_footline(viewport: Rect2) -> Vector2:
-	var unit := viewport.size.y / MOTION_SIZE.y
-	var height := 550.0 if swipe_follow_hero else 500.0
-	return viewport.position + Vector2(viewport.size.x * 0.5, unit * height)
+	return viewport.get_center()+Vector2(21.7,227.5) if selected==1 else viewport.get_center()+Vector2(40.5,256.5)
 
 func fit_celebration() -> void:
 	if not is_instance_valid(celebration_caption) or not celebration_caption.visible: return
@@ -572,17 +596,12 @@ func make_hero_details() -> void:
 	hero_details = Control.new()
 	hero_details.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board.add_child(hero_details)
-	picture(hero_details, "name-branch.svg", Rect2(650.8, 743.2, 368.4, 43), TextureRect.STRETCH_SCALE)
-	hero_name = text_at(hero_details, "", Rect2(695.5, 708.2, 89, 52), 43, Color("ffdaa2"), HORIZONTAL_ALIGNMENT_RIGHT, true)
-	panel_at(hero_details, Rect2(811.5, 719.2, 2, 33), Color("bf8b4acc"))
-	panel_at(hero_details, Rect2(840.5, 716.2, 134, 44), Color("463215e6"), Color("a8844b"), 2, 12)
-	role_art = app.picture(hero_details, null, Rect2(832.5, 710.2, 54, 54))
-	role_name = text_at(hero_details, "", Rect2(904.5, 717.2, 54, 41), 23, Color("ffe3ae"), HORIZONTAL_ALIGNMENT_CENTER, true)
+	hero_details.hide()
 	skills = Control.new()
 	skills.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board.add_child(skills)
 	for i in 2:
-		var x: float = [715.4, 845.8][i]
+		var x: float = [762.4, 892.8][i]
 		var width: float = [102.4, 108.8][i]
 		var card := Control.new()
 		card.name = "HeroSkillCard%d" % (i + 2)
@@ -591,7 +610,10 @@ func make_hero_details() -> void:
 		var bounds := Rect2(Vector2.ZERO, card.size)
 		var lip := 3.0 if i == 0 else 4.0
 		var radius := 12 if i == 0 else 16
-		skill_back.append(panel_at(card, bounds, Color("332318"), Color.TRANSPARENT, 0, radius))
+		var backing:=panel_at(card,bounds,Color.TRANSPARENT,Color.TRANSPARENT,0,radius)
+		var ramp:=make_ramp([Color("3a5662cc"),Color("2e4856cc"),Color("172d3acc")],[0.,.12,1.])
+		add_gradient(backing,bounds,ramp,float(radius))
+		skill_back.append(backing)
 		var content := Control.new()
 		content.name = "SkillContentClip"
 		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -608,70 +630,55 @@ func make_hero_details() -> void:
 		apply_skill_outline(value)
 		skill_value.append(value)
 		if i == 1:
-			chain_lock = picture(content, "roster-lock.svg", Rect2(content.size.x - 23.0, 41.6, 19, 24))
-		var frame := panel_at(card, bounds, Color.TRANSPARENT, Color("82562f"), int(lip), radius)
+			chain_lock = picture(content, "s40700-00124/lock-silver.png", Rect2(content.size.x - 23.0, 41.6, 19, 24))
+		var frame := panel_at(card, bounds, Color.TRANSPARENT, Color("c6cdb1d1"), 1, radius)
 		frame.name = "SkillBorderOverlay"
 		skill_frame.append(frame)
 		var trim := panel_at(frame, bounds.grow(-1.0), Color.TRANSPARENT, Color("e5bb77"), 2, radius - 1)
 		trim.name = "SkillGoldTrim"
+		trim.hide()
 		skill_trim.append(trim)
 
 func make_roster() -> void:
-	var top := (DESIGN.y - PANEL_HEIGHT) * 0.5
-	# Keep the tint behind the rounded lip instead of filling transparent corners.
-	panel_at(board, Rect2(ROSTER_X + 8, top + 8, ROSTER_WIDTH - 16, PANEL_HEIGHT - 16), Color(0.16, 0.14, 0.10, 0.78), Color.TRANSPARENT, 0, 26).name = "HeroRosterBacking"
-	roster_frame = NinePatchRect.new()
-	roster_frame.texture = preload("res://assets/ui/hero-level-up/roster-wood-frame.png")
-	roster_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	roster_frame.draw_center = false
-	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		roster_frame.set_patch_margin(side, 48)
-	place(board, roster_frame, Rect2(ROSTER_X, top, ROSTER_WIDTH, PANEL_HEIGHT))
-	roster_frame.name = "HeroRosterFrame"
-	roster_scroll = ScrollContainer.new()
-	var scroll := roster_scroll
-	scroll.name = "HeroRoster"
-	scroll.clip_contents = true
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	place(board, scroll, Rect2(ROSTER_X + 20, top + 20, 240, 392))
-	var content := Control.new()
-	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var recruit := action(board, Rect2(ROSTER_X + 20, top + 432, 240, 68), "RecruitHero", Callable())
-	make_wood_button(recruit, "모집")
-	recruit.disabled = true # Recruitment rules are not part of this patch.
-	recruit.modulate.a = 0.62
-	var rows := ceili(float(maxi(0, DATA.size() - 3)) / 2.0)
-	content.custom_minimum_size = Vector2(240, maxf(240.0, 250.0 + rows * 124.0 - 8.0))
-	scroll.add_child(content)
-	if DATA.size() > 3:
-		panel_at(content, Rect2(0, 244, 240, 2), Color("a78e5a99")).name = "HeroRosterDivider"
+	roster_ramps.assign([
+		make_ramp([Color("70604ae6"),Color("625744e6"),Color("39444ae6"),Color("263744e6")],[0.,.1,.55,1.]),
+		make_ramp([Color("3a5662e6"),Color("2e4856e6"),Color("172d3ae6")],[0.,.12,1.]),
+		make_ramp([Color("2e4047e6"),Color("293c45e6"),Color("1a2a32e6")],[0.,.15,1.])])
+	roster_frame=NinePatchRect.new();roster_frame.texture=preload(FINAL_ART+"panel-right-silver.png");roster_frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	place(board,roster_frame,Rect2(ROSTER_X,210.5,280,520));roster_frame.name="HeroRosterFrame"
+	roster_scroll=ScrollContainer.new();roster_scroll.name="HeroRoster";roster_scroll.clip_contents=true
+	roster_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;roster_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	place(board,roster_scroll,Rect2(ROSTER_X+26,240.5,228,364))
+	roster_content=Control.new();roster_content.mouse_filter=Control.MOUSE_FILTER_IGNORE;roster_content.custom_minimum_size=Vector2(228,364);roster_scroll.add_child(roster_content)
+	var recruit:=action(board,Rect2(ROSTER_X+26,632.5,228,68),"RecruitHero",Callable())
+	make_final_cta(recruit,"모집",preload(FINAL_ART+"cta-recruit-skyblue.png"));recruit.disabled=true
+	roster_divider=panel_at(roster_content,Rect2(0,228,228,2),Color("9bb4b082"))
 	for i in DATA.size():
-		var offset := i if i < 3 else i - 3
-		var at := Vector2((offset % 2) * 124, floori(float(offset) / 2.0) * 124 + (250 if i >= 3 else 0))
-		var card := action(content, Rect2(at, Vector2(116, 116)), "HeroCard" + str(i), choose.bind(i))
-		card.set_meta("semantic_text", DATA[i][0])
-		roster.append(card)
-		navigable.append(i)
-		var portrait := app.picture(card, ROSTER_PORTRAITS[i], Rect2(4.5, 4.5, 107, 107)) as TextureRect
-		portrait.name = "Portrait"
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		var band := panel_at(card, Rect2(4.5, 84.5, 107, 27), Color(0, 0, 0, 0.8), Color.TRANSPARENT, 0, 5)
-		band.name = "NameBand"
-		text_at(band, DATA[i][0], Rect2(0, 0, 107, 27), 20, Color("f9e6c3"), HORIZONTAL_ALIGNMENT_CENTER, true)
-		panel_at(card, Rect2(7.5, 7.5, 26, 26), Color(0.13, 0.09, 0.05, 0.90), Color("d9aa66"), 1, 7).name = "RoleBadgeRim"
-		var badge := app.picture(card, Readiness.role_texture(DATA[i][3]), Rect2(9.5, 9.5, 22, 22)) as TextureRect
-		badge.name = "RoleBadge"
-		badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		roster_roles.append(badge)
-		var lock := app.picture(card, GOLD_LOCK, Rect2(84.5, 9.5, 22, 22)) as TextureRect
-		lock.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		locks.append(lock)
-	swipe_card_hint = panel_at(content, Rect2(Vector2.ZERO,Vector2(116,116)),Color.TRANSPARENT,Color("ffd283"),3,11)
-	swipe_card_hint.name = "SwipeNextCardHint"
-	swipe_card_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	swipe_card_hint.hide()
-	board.move_child(roster_frame, -1)
+		var card:=action(roster_content,Rect2(0,0,102,102),"HeroCard"+str(i),choose.bind(i))
+		card.set_meta("semantic_text",DATA[i][0]);roster.append(card);navigable.append(i)
+		add_gradient(card,Rect2(1,1,100,100),roster_ramps[1],10.).name="CardGradient"
+		var portrait:TextureRect=app.picture(card,ROSTER_PORTRAITS[i],Rect2(4.5,4.5,93,93));portrait.name="Portrait"
+		var band:=panel_at(card,Rect2(4.5,70.5,93,27),Color("152a35e6"),Color.TRANSPARENT,0,5);band.name="NameBand"
+		text_at(band,DATA[i][0],Rect2(0,0,93,27),20,Color("f9e6c3"),HORIZONTAL_ALIGNMENT_CENTER,true)
+		panel_at(card,Rect2(7.5,7.5,26,26),Color("2e4856e6"),Color("a0b8b0a8"),1,5).name="RoleBadgeRim"
+		var badge:TextureRect=app.picture(card,Readiness.role_texture(DATA[i][3]),Rect2(9.5,9.5,22,22));badge.name="RoleBadge";roster_roles.append(badge)
+		var lock:TextureRect=app.picture(card,SILVER_LOCK,Rect2(72.8,9.5,17.4,22));locks.append(lock)
+	swipe_card_hint=panel_at(roster_content,Rect2(0,0,102,102),Color.TRANSPARENT,GOLD,3,11);swipe_card_hint.hide()
+
+func layout_roster()->void:
+	var owned:Array[int]=[];var locked:Array[int]=[]
+	for i in roster.size():
+		if HeroGrowth.owns(app.model.state,HeroGrowth.HEROES[i]):owned.append(i)
+		else:locked.append(i)
+	var owned_end:=ceili(owned.size()/2.)*110.-8. if not owned.is_empty() else 0.
+	roster_divider.visible=not owned.is_empty() and not locked.is_empty();roster_divider.position.y=owned_end+16.
+	var bottom:=0.
+	for group in [owned,locked]:
+		var top:=owned_end+28. if group==locked and not owned.is_empty() else 0.
+		for j in group.size():
+			roster[group[j]].position=Vector2((j%2)*126.,top+floori(j/2.)*110.)
+			bottom=maxf(bottom,roster[group[j]].position.y+102.)
+	roster_content.custom_minimum_size=Vector2(228,maxf(364.,bottom))
 
 func refresh() -> void:
 	var state: Dictionary = app.model.state
@@ -681,12 +688,18 @@ func refresh() -> void:
 		var card := roster[i]
 		card.get_node("Portrait").modulate.a = 1.0 if unlocked else 0.48 if i >= 3 else 0.75
 		locks[i].visible = not unlocked
-		var edge := style(Color("33271b") if unlocked else Color("333638"), Color("ffbe50") if active else Color("94704b") if unlocked else Color("888b8c"), 4 if active else 3, 13)
+		var edge := style(Color.TRANSPARENT, Color("eac676f2") if active else Color("aec0b8ba") if unlocked else Color("7f9290ba"), 3 if active else 1, 11)
+		var shade:ColorRect=card.get_node("CardGradient")
+		var lip:=3. if active else 1.
+		shade.position=Vector2.ONE*lip;shade.size=Vector2.ONE*(102.-2.*lip)
+		shade.material.set_shader_parameter("rect_size",shade.size);shade.material.set_shader_parameter("radius",11.-lip)
+		shade.material.set_shader_parameter("ramp",roster_ramps[0 if active else 1 if unlocked else 2])
 		if active:
 			edge.shadow_color = Color("f6a345b2")
-			edge.shadow_size = 6
+			edge.shadow_size = 0
 		for button_state in ["normal", "hover", "pressed", "disabled"]:
 			card.add_theme_stylebox_override(button_state, edge)
+	layout_roster()
 	previous.disabled = navigable.size() < 2
 	forward.disabled = previous.disabled
 	set_nav_opacity(nav_opacity)
@@ -699,11 +712,12 @@ func refresh() -> void:
 	var need := HeroGrowth.needed_at(progress.level) if has_next else 0
 	var stats := HeroGrowth.stats_at(id, progress.level)
 	var next_stats := HeroGrowth.stats_at(id, progress.level + 1) if has_next else stats
-	level_text.text = "Lv. %d/%d" % [progress.level, limit]
+	level_text.text = "Lv. %d / %d" % [progress.level, limit]
 	xp_text.text = "%d / %d XP" % [progress.xp, need] if need > 0 else ""
-	remaining_text.text = "%d XP 남음" % maxi(0, need - progress.xp) if need > 0 else "최대 레벨"
+	remaining_text.text="최대 레벨"
+	remaining_text.visible=need==0
 	var fraction := clampf(float(progress.xp) / need, 0.0, 1.0) if need > 0 else 1.0
-	xp_fill.size.x = 249 * fraction
+	xp_fill.size.x = 307 * fraction
 	xp_fill.visible = fraction > 0.0
 	meat_text.text = "보유 %d" % int(state.get("meat", 0))
 	for i in 3:
@@ -712,32 +726,21 @@ func refresh() -> void:
 		growth_stat_names[i].text = "반격" if counter_row else ["체력", "공격", "스킬"][i]
 		before_text[i].text = str(stats.chain if counter_row else stats[key])
 		after_text[i].text = str(next_stats.get("chain" if counter_row else key, "—"))
-		after_text[i].add_theme_color_override("font_color", Color("a9dd70") if has_next else Color("ffe8bc"))
+		after_text[i].add_theme_color_override("font_color", Color("c1e0a3") if has_next else Color("f7ebd3"))
 	upgrade.disabled = not HeroGrowth.can_feed(state, id)
-	upgrade.modulate.a = 0.62 if upgrade.disabled else 1.0
+	upgrade.modulate.a=1.0
 
 	var hero: Array = DATA[selected]
 	hero_name.text = hero[0]
 	role_name.text = hero[2]
 	role_art.texture = Readiness.role_texture(hero[3])
+	var icon_key:="hangyeol" if id=="han" else id
+	skill_art[0].texture=HUD_ART.ORDINARY[icon_key];skill_art[1].texture=HUD_ART.LINKED[icon_key]
+	skill_art[0].modulate.a=1.;skill_value[0].modulate.a=1.
+	skill_value[0].text="도발 · 피해 %d"%int(stats.attack) if id=="uram" else "피해 %d"%int(stats.skill)
+	skill_value[1].text="반격 피해 %d"%int(stats.chain) if id=="uram" else "공격 +20% · 5초" if id=="saebom" else "피해 %d"%int(stats.get("chain",stats.skill))
 	if PREVIEW_SKILLS.has(selected):
-		var preview: Array = PREVIEW_SKILLS[selected]
-		for i in preview.size():
-			skill_art[i].texture = preview[i][0]
-			skill_value[i].text = preview[i][1]
-			skill_art[i].modulate.a = 1.0
-			skill_value[i].modulate.a = 1.0
-		style_chain_skill(true)
-		chain_lock.hide()
-		if upgrade.disabled: stop_hold()
-		return
-	skill_art[0].texture = preload("res://assets/ui/d0071-hud/uram-taunt.png") if id == "uram" else load(ART + str(hero[1]) + "-2sp.png")
-	skill_art[1].texture = load(ART + str(hero[4]))
-	skill_value[0].text = "도발 · 피해 %d" % int(stats.attack) if id == "uram" else "피해 %d" % int(stats.skill)
-	match selected:
-		0: skill_value[1].text = "피해 %d" % int(stats.chain)
-		1: skill_value[1].text = "반격 피해 %d" % int(stats.chain)
-		2: skill_value[1].text = "공격 +20% · 5초"
+		for i in 2:skill_value[i].text=PREVIEW_SKILLS[selected][i][1]
 	var chain_available: bool = selected != 0 or app.chapter_one_story_completions().get("ch1-01", false)
 	chain_lock.visible = not chain_available
 	style_chain_skill(chain_available)
@@ -746,9 +749,9 @@ func refresh() -> void:
 	if upgrade.disabled: stop_hold()
 
 func style_chain_skill(available: bool) -> void:
-	skill_back[1].add_theme_stylebox_override("panel", style(Color("332318") if available else Color("202329"), Color.TRANSPARENT, 0, 16))
-	skill_frame[1].add_theme_stylebox_override("panel", style(Color.TRANSPARENT, Color("82562f") if available else Color("45474c"), 4, 16))
-	skill_trim[1].add_theme_stylebox_override("panel", style(Color.TRANSPARENT, Color("e5bb77") if available else Color("85888b"), 2, 15))
+	skill_back[1].add_theme_stylebox_override("panel",style(Color.TRANSPARENT,Color.TRANSPARENT,0,14))
+	skill_frame[1].add_theme_stylebox_override("panel",style(Color.TRANSPARENT,Color("c6cdb1d1"),1,14))
+	skill_trim[1].hide()
 
 func set_nav_opacity(value: float) -> void:
 	nav_opacity = value
@@ -1237,6 +1240,17 @@ func style(fill: Color, edge: Color, border: int, radius: int) -> StyleBoxFlat:
 	box.set_border_width_all(border)
 	box.set_corner_radius_all(radius)
 	return box
+
+func make_ramp(colors:Array,offsets:Array)->Texture2D:
+	var gradient:=Gradient.new();gradient.colors=PackedColorArray(colors);gradient.offsets=PackedFloat32Array(offsets)
+	var texture:=GradientTexture2D.new();texture.gradient=gradient;texture.width=1;texture.height=128
+	texture.fill_from=Vector2(.5,0);texture.fill_to=Vector2(.5,1);return texture
+
+func add_gradient(parent:Control,rect:Rect2,ramp:Texture2D,radius:float)->ColorRect:
+	var shade:=ColorRect.new();shade.mouse_filter=Control.MOUSE_FILTER_IGNORE;place(parent,shade,rect)
+	var mat:=ShaderMaterial.new();mat.shader=preload("res://shaders/levelup_panel_gradient.gdshader")
+	mat.set_shader_parameter("ramp",ramp);mat.set_shader_parameter("rect_size",rect.size);mat.set_shader_parameter("radius",radius);shade.material=mat
+	return shade
 
 func panel_at(parent: Control, rect: Rect2, fill: Color, edge := Color.TRANSPARENT, border := 0, radius := 0) -> Panel:
 	var panel := Panel.new()

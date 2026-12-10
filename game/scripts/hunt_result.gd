@@ -9,7 +9,7 @@ const TITLE_ART := [preload("res://assets/ui/result-title-00122/defeat-title.svg
 const BRUSH_ART := [preload("res://assets/ui/result-title-00122/defeat-brush.svg"),preload("res://assets/ui/result-title-00122/victory-brush.svg")]
 const TITLE_RECTS := [Rect2(780,283,335,167),Rect2(785,270,310,174)]
 const BRUSH_RECTS := [Rect2(735,413,446,67),Rect2(735,415,445,61)]
-const RESULT_SERIF := preload("res://assets/ui/hunt-prep-02e/NotoSerifKR-Bold.ttf")
+const RESULT_SERIF := preload("res://assets/fonts/NotoSerifKR-Result-Bold.ttf")
 const ACTOR_MOTION_SECONDS := 97.0 / 24.0
 const VICTORY_INITIAL_SECONDS := ACTOR_MOTION_SECONDS
 const DEFEAT_INITIAL_SECONDS := ACTOR_MOTION_SECONDS
@@ -171,15 +171,24 @@ func fit_result(layout:Control)->void:
 		art.size=rect.size*ref_scale
 	result_title.position=result_title_art.position
 	result_title.size=result_title_art.size
+	# Keep measured boxes apart at wide as well as tall aspect ratios.
+	stage_label.position.y=minf(stage_label.position.y,result_title_art.position.y-42.)
+	var brush_bottom:=title_brush.position.y+title_brush.size.y
 	if is_instance_valid(title_ash):title_ash.scale=result_title_art.size/TITLE_ART[index].get_size()
 	var message=title_group.get_node_or_null("DefeatMessage")
-	if message:message.position=Vector2(0,layout.size.y*.442)
+	if message:message.position=Vector2(0,maxf(layout.size.y*.442,brush_bottom+6.))
 	var rows=title_group.get_node_or_null("ResultParticipants")
 	if rows:rows.position.y=layout.size.y*.54
 	if is_instance_valid(participants_heading):participants_heading.position.y=layout.size.y*.494
 	header.position=Vector2(24,24)
 	var button_width:=VICTORY_CTA_SIZE.x*2.+VICTORY_CTA_GAP
 	result_actions.position=Vector2(layout.size.x*.664-button_width*.5,layout.size.y*.784)
+	if rows and message:
+		participants_heading.position.y=maxf(participants_heading.position.y,message.position.y+message.size.y+4.)
+		rows.position.y=maxf(rows.position.y,participants_heading.position.y+participants_heading.size.y+4.)
+		var scale_to_fit:=minf(1.,maxf(.6,(result_actions.position.y-12.-rows.position.y)/114.))
+		rows.scale=Vector2.ONE*scale_to_fit
+		rows.position.x=(432.-(participants.size()*112.-16.)*scale_to_fit)*.5
 	for i in result_actions.get_child_count():
 		var button:Control=result_actions.get_child(i)
 		button.position=Vector2(i*(VICTORY_CTA_SIZE.x+VICTORY_CTA_GAP),0)
@@ -199,9 +208,12 @@ func fit_result(layout:Control)->void:
 	for i in star_labels.size():
 		star_labels[i].size=Vector2(44,41)
 		star_labels[i].horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		star_labels[i].position=title_group.position+Vector2((432.-star_labels.size()*44.)*.5+44*i,layout.size.y*.419)
-	if is_instance_valid(reward_group):reward_group.position=title_group.position+Vector2(112,layout.size.y*.503)
-	if is_instance_valid(progress_note):progress_note.position.y=layout.size.y*.57
+		star_labels[i].position=title_group.position+Vector2((432.-star_labels.size()*44.)*.5+44*i,maxf(layout.size.y*.419,brush_bottom+8.))
+	if is_instance_valid(reward_group):
+		var stars_bottom:=brush_bottom
+		for star in star_labels:stars_bottom=maxf(stars_bottom,star.position.y+star.size.y)
+		reward_group.position=title_group.position+Vector2(112,maxf(layout.size.y*.503,stars_bottom+8.))
+	if is_instance_valid(progress_note):progress_note.position.y=maxf(layout.size.y*.57,reward_group.position.y+44.+10.)
 
 func stage_caption()->String:
 	var number:int=app.chapter_one_story_number(int(app.hunt_stage))
