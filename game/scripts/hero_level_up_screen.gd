@@ -393,9 +393,9 @@ func make_hero_motion() -> void:
 	if selected==1:
 		hero_idle_art=app.picture(active_foreground,preload(FINAL_ART+"uram-v3-battle-ready.png"),Rect2())
 		hero_idle_art.name="UramApprovedIdle";hero_idle_art.hide()
-	# Han enters the approved idle loop; the existing tap triggers its 3s action.
-	# Other heroes retain their current entrance action and automatic voice.
-	play_hero_motion(selected != 0, true)
+	# Entry, roster selection and committed carousel swipes share this path.
+	# Play the approved action once, then return to idle like a direct hero tap.
+	play_hero_motion(true, true)
 
 func activate_hero_motion() -> void:
 	if not is_instance_valid(hero_video): return
