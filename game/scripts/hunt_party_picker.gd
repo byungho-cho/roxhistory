@@ -21,13 +21,7 @@ const SANS := preload("res://assets/fonts/NotoSansKR.ttf")
 const ALPHA := preload("res://shaders/packed_alpha_cutin.gdshader")
 const PREVIEW_FEET := Vector2(503,678)
 const PREVIEW_HEIGHT := 523.0
-# Square source crops, measured on 300-pixel copies of the original portraits.
-const FACE_CROPS := [Rect2(25,0,260,260), Rect2(48,30,246,246), Rect2(30,0,240,240)]
-const LOCKED_HEADS := [
-	preload(ART + "12_roster_gahui_locked.png"),
-	preload(ART + "13_roster_bau_locked.png"),
-]
-# Latest face-centered PNGs are scoped to roster rows; footer/other HUD art is unchanged.
+# The roster rows and selected footer slots use the same approved face crops.
 const ROSTER_FACES := [
 	preload("res://assets/ui/hunt-roster-00110/han_roster.png"),
 	preload("res://assets/ui/hunt-roster-00110/uram_roster.png"),
@@ -246,15 +240,7 @@ func cache_video_frame() -> void:
 
 
 func build_portraits() -> void:
-	for i in FACE_CROPS.size():
-		var crop := AtlasTexture.new()
-		crop.atlas = LEVEL_UP.ROSTER_PORTRAITS[i]
-		var authored: Rect2 = FACE_CROPS[i]
-		crop.region = Rect2(authored.position / 300.0 * crop.atlas.get_size(), authored.size / 300.0 * crop.atlas.get_size())
-		crop.filter_clip = true
-		faces.append(crop)
-	for i in range(3,5):
-		faces.append(LEVEL_UP.ROSTER_PORTRAITS[i] if str(LABELS[i][1]) in owned else LOCKED_HEADS[i-3])
+	faces.assign(ROSTER_FACES)
 
 
 func roster_secondary(parent: Control, text: String, rect: Rect2, pixels: int) -> void:

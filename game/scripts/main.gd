@@ -1493,7 +1493,7 @@ func play_hud(spread:=false) -> void:
 	return_icon.region = Rect2(149,164,930,950)
 	return_icon.filter_clip = true
 	return_village_icon = picture(return_village_button,return_icon,Rect2(0,0,48,48))
-	focus_han_icon = picture(return_village_button,preload("res://assets/ui/test-roster/han.png"),Rect2(0,0,48,48))
+	focus_han_icon = picture(return_village_button,preload("res://scripts/hero_portrait_art.gd").normal_for(0),Rect2(0,0,48,48))
 	var portrait_shader := Shader.new()
 	portrait_shader.code = """
 shader_type canvas_item;

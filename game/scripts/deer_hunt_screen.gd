@@ -1,5 +1,6 @@
 extends Control
 const Tempo := preload("res://scripts/combat_action_tempo.gd")
+const HeroPortraits := preload("res://scripts/hero_portrait_art.gd")
 
 const ViewportLayout = preload("res://scripts/runtime_viewport_layout.gd")
 
@@ -125,7 +126,6 @@ const PREP_02E_SCALE := 960.0 / 1673.0
 const PREP_02E_BLACK := preload(PREP_02E_DIR+"NotoSerifKR-Black.ttf")
 const PREP_02E_BOLD := preload(PREP_02E_DIR+"NotoSerifKR-Bold.ttf")
 const PREP_02E_NUMBERS := preload(PREP_02E_DIR+"Jua-Numbers.ttf")
-const PREP_02E_HAN := preload(PREP_02E_DIR+"han-portrait.png")
 const CLEARING := preload("res://assets/ui/hunting-formation/clearing-meadow-1.png")
 const COMMON_MEADOW := preload("res://assets/ui/hunting-formation/clearing-meadow-wide.png")
 const MEADOW_VIEW_CENTER := Vector2(1086,363)
@@ -205,12 +205,10 @@ const PREP_PC_FRAME_ZOOM := .80
 const NAME_BRUSH := preload("res://assets/ui/brush/resource-slot-brush@2x.png")
 const PREP_ART := "res://assets/ui/d0026/"
 const CARD_ART := "res://assets/ui/d0027/"
-const CARD_PORTRAITS := [preload(CARD_ART+"hangeul-portrait.png"),preload(CARD_ART+"uram-portrait.png"),preload(CARD_ART+"saebom-portrait.png")]
 const CARD_SKILLS := [preload(CARD_ART+"skill-stab-A.png"),preload(CARD_ART+"skill-hit-B.png"),preload(CARD_ART+"skill-cooperation-A.png")]
 const CHARGE_EMPTY := preload(CARD_ART+"charge-empty.png")
 const CHARGE_FULL := preload(CARD_ART+"charge-filled.png")
 const CARD_TRACK := preload(CARD_ART+"hp-shell.png")
-const HEADS := preload(CARD_ART+"approved-three-heads-atlas.png")
 const VS_CENTER := Vector2(480,250)
 const VS_CONTACT := .63
 const VS_PLAYBACK_RATE := 2.0
@@ -1061,9 +1059,7 @@ func crop(texture: Texture2D, rect: Rect2) -> AtlasTexture:
 	return result
 
 func hunter_portrait(index: int) -> Texture2D:
-	# Preparation/roster imagery is separate from the new combat-only HUD states.
-	if index >= 3: return load(SkillHUD.FINAL_ART+"portrait-"+FORMATION_HERO_IDS[index]+".png")
-	return crop(HEADS,Rect2(724*index,0,724,724))
+	return HeroPortraits.normal_for(index)
 
 func build_preparation() -> void:
 	preparation = layer()
@@ -1102,8 +1098,8 @@ func build_preparation() -> void:
 		mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 		card.add_child(mask)
 		prep_image(mask,preload(PREP_02E_DIR+"slot-background.svg"),Rect2(0,0,96,96))
-		var portrait := PREP_02E_HAN if hunter_index==0 else hunter_portrait(hunter_index)
-		prep_image(mask,portrait,Rect2(0,0,96,96),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
+		var portrait := HeroPortraits.roster_for(hunter_index)
+		prep_image(mask,portrait,Rect2(0,0,96,96),TextureRect.STRETCH_KEEP_ASPECT_CENTERED).name="HunterPortrait_"+FORMATION_HERO_IDS[hunter_index]
 		var frame := Panel.new()
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.size = card.size
@@ -5623,7 +5619,7 @@ func _exit_tree()->void:
 
 
 func _vs_hunter_portrait(index:int)->Texture2D:
-	return load(SkillHUD.FINAL_ART+"portrait-han.png") if index==0 else hunter_portrait(index)
+	return hunter_portrait(index)
 func _vs_prey_portrait()->Texture2D:
 	if _presented_prey_is_boar():return _portrait_for_prey()
 	var source:=load(ReadinessArt.ART+"vs/Deer-Bust-Extended.png") as Texture2D
