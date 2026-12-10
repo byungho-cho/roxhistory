@@ -64,11 +64,15 @@ const VALLEY_TERRAIN := preload("res://assets/ui/hero-level-up/valley/valley.jpg
 const VALLEY_MIST := preload("res://assets/ui/hero-level-up/valley/mist.png")
 const VALLEY_PACKED_SHADER := preload("res://shaders/packed_alpha_cutin.gdshader")
 const VALLEY_SOURCE_SIZE := Vector2(1112, 834)
-const HAN_SOURCE_SIZE := Vector2(1280, 1008)
-const HAN_TAP_AREA := Rect2(385, 64, 500, 925)
-# Han and Saebom retain their original framing after their clips move to the packed player.
+const HAN_SOURCE_SIZE := Vector2(720, 720)
+# Preserve the existing on-screen Han tap footprint when changing only the clip
+# canvas/foot anchor. Gesture thresholds and valley/foreground motion stay intact.
+const HAN_TAP_AREA := Rect2(
+	Vector2(360, 680) + (Vector2(385, 64) - Vector2(670, 973)) * (600.0 / 888.0),
+	Vector2(500, 925) * (600.0 / 888.0))
+# Keep Han's displayed body height and footline; the new RGB half is square.
 const CLIP_LAYOUT_OVERRIDES := {
-	0: [HAN_SOURCE_SIZE, Vector2(670, 973), 407.0 / 888.0],
+	0: [HAN_SOURCE_SIZE, Vector2(360, 680), 407.0 / 600.0],
 	2: [Vector2(448, 704), Vector2(194, 634), 400.0 / 598.0],
 }
 const VALLEY_SPAN_RATIO := 366.0 / 960.0
@@ -372,7 +376,9 @@ func make_hero_motion() -> void:
 	hero_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_frame.hide()
 	active_foreground.add_child(hero_frame)
-	play_hero_motion(true, true)
+	# Han enters the approved idle loop; the existing tap triggers its 3s action.
+	# Other heroes retain their current entrance action and automatic voice.
+	play_hero_motion(selected != 0, true)
 
 func activate_hero_motion() -> void:
 	if not is_instance_valid(hero_video): return
