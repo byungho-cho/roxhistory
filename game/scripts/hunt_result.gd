@@ -10,8 +10,9 @@ const BRUSH_ART := [preload("res://assets/ui/result-title-00122/defeat-brush.svg
 const TITLE_RECTS := [Rect2(780,283,335,167),Rect2(785,270,310,174)]
 const BRUSH_RECTS := [Rect2(735,413,446,67),Rect2(735,415,445,61)]
 const RESULT_SERIF := preload("res://assets/ui/hunt-prep-02e/NotoSerifKR-Bold.ttf")
-const VICTORY_INITIAL_SECONDS := 5.0
-const DEFEAT_INITIAL_SECONDS := 3.0
+const ACTOR_MOTION_SECONDS := 97.0 / 24.0
+const VICTORY_INITIAL_SECONDS := ACTOR_MOTION_SECONDS
+const DEFEAT_INITIAL_SECONDS := ACTOR_MOTION_SECONDS
 
 var app: Node
 var participants:Array[Dictionary]=[]
@@ -92,7 +93,6 @@ var progress_note: Label
 var bonus: Node2D
 var result_audio: AudioStreamPlayer
 var sound_started := false
-var motion_in_hold := false
 
 func section(parent: Node, named: String) -> Control:
 	var layer := Control.new()
@@ -359,12 +359,10 @@ func make_actor() -> void:
 	actor_rect = Rect2(-312,23,1104,621)
 	result_last=app.picture(plate,load(prefix+"-end.png"),actor_rect)
 	result_last.name="ConfirmedResultStill"
-	key_still(result_last)
 	if stream == null:
 		return
 	result_last.hide()
 	result_first=app.picture(plate,load(prefix+"-start.png"),actor_rect)
-	key_still(result_first)
 	result_video=VideoStreamPlayer.new()
 	result_video.name="ConfirmedResultMotion"
 	result_video.stream=stream
@@ -456,8 +454,8 @@ func skip_presentation() -> void:
 
 func finish_actor_motion() -> void:
 	result_last.show()
-	result_video.hide()
-	result_first.hide()
+	if is_instance_valid(result_video):result_video.hide()
+	if is_instance_valid(result_first):result_first.hide()
 
 
 func _process(delta: float) -> void:
@@ -466,20 +464,13 @@ func _process(delta: float) -> void:
 	if is_instance_valid(result_audio):
 		result_audio.stream_paused=not app.application_active
 	if not app.application_active: return
-	var prior := elapsed
 	elapsed+=delta
 	update_reveal()
 	if not won and elapsed>=2.30:
 		play_result_audio()
 	if won and not reduced_motion:
 		bonus.queue_redraw()
-	if won and not reduced_motion and is_instance_valid(result_video) and floori(prior/6.0)!=floori(elapsed/6.0):
-		if not motion_in_hold:
-			motion_in_hold=true
-			result_video.stream=load(RES+"han-result-success-glint.ogv")
-		result_video.show()
-		result_last.hide()
-		result_video.play()
+	# The approved end pose remains still. No legacy six-second glint restart.
 	if is_instance_valid(result_video) and result_video.is_playing() and result_video.stream_position>.03:
 		result_first.hide()
 
@@ -576,9 +567,3 @@ func _exit_tree()->void:
 	if is_instance_valid(result_video):
 		result_video.stop()
 		result_video.stream=null
-
-func key_still(view:TextureRect)->void:
-	var shader:=Shader.new()
-	shader.code="""shader_type canvas_item;
-void fragment(){vec4 c=COLOR;float key=step(c.r*1.7,c.b)*step(c.g*1.35,c.b)*step(c.r*1.2,c.g);COLOR=vec4(c.rgb,c.a*(1.-key));}"""
-	var material:=ShaderMaterial.new();material.shader=shader;view.material=material
