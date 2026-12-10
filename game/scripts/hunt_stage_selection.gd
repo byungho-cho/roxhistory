@@ -910,9 +910,12 @@ func _update_enemy_info() -> void:
 	if is_instance_valid(enemy_info) and enemy_info.get_parent()!=page:enemy_info=null
 	if not is_instance_valid(enemy_info):
 		enemy_info=StageInformation.new()
-		# Figma 5329:842: right inset 46, aligned to Rules at x=1626.
-		var extra:=page.position/page.scale
-		enemy_info.position=Vector2((DESIGN.x-StageInformation.PANEL_SIZE.x)*.5,126-extra.y)
+		# Center the panel in the open field between the chapter heading and
+		# stage stones, matching the approved overview (centre at 40% height).
+		# Convert the viewport anchor into the existing design page coordinates
+		# so cover/unfolded ratios stay centered without resizing the panel.
+		var centre:=(size*Vector2(.5,.4)-page.position)/page.scale
+		enemy_info.position=centre-StageInformation.PANEL_SIZE*.5
 		page.add_child(enemy_info)
 	enemy_info.show()
 	enemy_info.present(number, information_revealed and not static_motion)

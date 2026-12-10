@@ -3,6 +3,8 @@ extends Control
 const ART := "res://assets/ui/hunt-result/"
 const FAILURE_ROW_WIDTH := 436.0
 const CTA_WIDTH := 152.0
+const VICTORY_CTA_SIZE := Vector2(156,44)
+const VICTORY_CTA_GAP := 14.0
 const RESULT_SERIF := preload("res://assets/ui/hunt-prep-02e/NotoSerifKR-Bold.ttf")
 const VICTORY_INITIAL_SECONDS := 5.0
 const DEFEAT_INITIAL_SECONDS := 3.0
@@ -65,8 +67,9 @@ void fragment() {
 	vec2 p = (UV-presentation_offset)/presentation_size;
 	float radial = (1.0-smoothstep(0.0,1.0,length((p-vec2(.25,.46))/vec2(.41,.73))));
 	if (victory) {
-		float warm = radial * .24;
-		COLOR = vec4(mix(vec3(.0),vec3(.98,.73,.30),radial), .24+warm);
+		// Dim the existing battlefield, with a restrained warm pool behind Han.
+		// Actor and UI are drawn after this layer and retain their own colours.
+		COLOR = vec4(mix(vec3(.0),vec3(.98,.70,.27),radial*.70), .50-radial*.16);
 	} else {
 		float spot = (1.0-smoothstep(0.0,1.0,length((p-vec2(.26,.40))/vec2(.22,.66))));
 		COLOR = vec4(vec3(.035,.025,.02), .46);
@@ -146,6 +149,9 @@ func fit(layout: Control) -> void:
 	layout.size=Vector2(size.x/factor,size.y/factor)
 	layout.scale=Vector2.ONE*factor
 	layout.position=Vector2.ZERO
+	if won:
+		fit_victory(layout)
+		return
 	var axis:=layout.size.x*.6583
 	title_group.position=Vector2(axis-216.,0)
 	stage_label.position=Vector2(0,layout.size.y*.197)
@@ -176,6 +182,43 @@ func fit(layout: Control) -> void:
 	for i in star_labels.size():star_labels[i].position=title_group.position+Vector2((432.-star_labels.size()*44.)*.5+44*i,layout.size.y*.439)
 	if is_instance_valid(reward_group):reward_group.position=title_group.position+Vector2(113,layout.size.y*.505)
 	if is_instance_valid(progress_note):progress_note.position.y=layout.size.y*.58
+
+func fit_victory(layout:Control)->void:
+	# The approved image is a 4:3 field contained by a wider Figma frame.
+	# Anchor to the actual game viewport; never reproduce its black side margins.
+	var axis:=layout.size.x*.6556
+	title_group.position=Vector2(axis-216.,0)
+	stage_label.position=Vector2(0,layout.size.y*.196)
+	stage_label.add_theme_font_size_override("font_size",24)
+	# Retain the current title/brush pending the supplied separated approved art.
+	# Their final glyph/texture is not reconstructed from the full-screen image.
+	result_title.add_theme_font_size_override("font_size",144)
+	result_title.size=Vector2(432,result_title.get_combined_minimum_size().y)
+	result_title.scale=Vector2(1.15,layout.size.y*.185/result_title.size.y)
+	result_title.position=Vector2((432.-432.*result_title.scale.x)*.5,layout.size.y*.33-result_title.size.y*result_title.scale.y*.5)
+	title_brush.position=Vector2(76,layout.size.y*.389)
+	title_brush.size=Vector2(280,layout.size.y*.033)
+	header.position=Vector2(24,24)
+	var button_width:=VICTORY_CTA_SIZE.x*2.+VICTORY_CTA_GAP
+	result_actions.position=Vector2(layout.size.x*.664-button_width*.5,layout.size.y*.784)
+	for i in result_actions.get_child_count():
+		var button:Control=result_actions.get_child(i)
+		button.position=Vector2(i*(VICTORY_CTA_SIZE.x+VICTORY_CTA_GAP),0)
+		button.size=VICTORY_CTA_SIZE
+		(button.get_child(0) as TextureRect).size=VICTORY_CTA_SIZE
+	grade_layer.size=layout.size
+	grade.set_shader_parameter("presentation_size",Vector2.ONE)
+	grade.set_shader_parameter("presentation_offset",Vector2.ZERO)
+	var actor_scale:=minf(layout.size.y/540.,layout.size.x/960.*1.45)
+	actor_rect=Rect2(Vector2(layout.size.x*.31-480*actor_scale,layout.size.y*.83-418*actor_scale),Vector2(960,540)*actor_scale)
+	for actor in [result_last,result_first,result_video]:
+		if is_instance_valid(actor):actor.position=actor_rect.position;actor.size=actor_rect.size
+	for i in star_labels.size():
+		star_labels[i].size=Vector2(44,41)
+		star_labels[i].horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		star_labels[i].position=title_group.position+Vector2((432.-star_labels.size()*44.)*.5+44*i,layout.size.y*.419)
+	if is_instance_valid(reward_group):reward_group.position=title_group.position+Vector2(112,layout.size.y*.503)
+	if is_instance_valid(progress_note):progress_note.position.y=layout.size.y*.57
 
 func stage_caption()->String:
 	var number:int=app.chapter_one_story_number(int(app.hunt_stage))
@@ -303,20 +346,23 @@ func build_rewards() -> void:
 	reward_group=section(plate,"ResultRewardReveal")
 	reward_group.position=Vector2(497,239)
 	var chip:=Panel.new();chip.name="RewardChip";chip.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var chip_style:=StyleBoxFlat.new();chip_style.bg_color=Color(.17,.10,.045,.53);chip_style.set_corner_radius_all(12)
-	chip.add_theme_stylebox_override("panel",chip_style);chip.size=Vector2(206,36);reward_group.add_child(chip)
+	var chip_style:=StyleBoxFlat.new();chip_style.bg_color=Color("4f2f14");chip_style.set_corner_radius_all(15)
+	chip.add_theme_stylebox_override("panel",chip_style);chip.size=Vector2(208,44);reward_group.add_child(chip)
 	if int(reward.get("meat",0)) > 0:
+		# Native Figma reward overlay: Noto Sans KR, wght600, original-colour icon.
+		var reward_font:=FontVariation.new();reward_font.base_font=FigmaArt.NOTO
+		reward_font.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):600.0}
 		var amount_text:="+%d"%int(reward.meat)
-		var amount_width:=ceilf(RESULT_SERIF.get_string_size(amount_text,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x)+2.
-		var reward_left:=(206.-31.-10.-amount_width)*.5
-		app.picture(reward_group,DemoArt.icon("meat"),Rect2(reward_left,2.5,31,31)).name="HuntRewardMeatIcon"
-		coin_count=app.label(reward_group,"+%d" % int(reward.meat),22,Color("fff0d0"))
+		var amount_width:=ceilf(reward_font.get_string_size(amount_text,HORIZONTAL_ALIGNMENT_LEFT,-1,29).x)+2.
+		var reward_left:=(208.-38.-9.-amount_width)*.5
+		app.picture(reward_group,DemoArt.icon("meat"),Rect2(reward_left,3,38,38)).name="HuntRewardMeatIcon"
+		coin_count=app.label(reward_group,amount_text,29,Color("fff0d0"))
 		coin_count.name="HuntRewardMeat"
-		coin_count.add_theme_font_override("font",RESULT_SERIF)
+		coin_count.add_theme_font_override("font",reward_font)
 		coin_count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		coin_count.position=Vector2(reward_left+41.,0)
-		coin_count.size=Vector2(amount_width,36)
-		apply_text_shadow(coin_count)
+		coin_count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		coin_count.position=Vector2(reward_left+47.,0)
+		coin_count.size=Vector2(amount_width,44)
 
 func make_actor() -> void:
 	var prefix := RES+"han-result-"+("success" if won else "failure")
@@ -506,7 +552,7 @@ func result_button(parent: Control, value: String, x: float, primary: bool, call
 	button.custom_minimum_size = Vector2.ZERO
 	button.size = Vector2(CTA_WIDTH,40)
 	button.add_theme_font_override("font",RESULT_SERIF)
-	button.add_theme_font_size_override("font_size",19)
+	button.add_theme_font_size_override("font_size",22 if won else 19)
 	button.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	for state in ["normal","hover","pressed","focus"]:
 		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
