@@ -17,3 +17,9 @@ Root `build/qa-han-result485` contains actual game result captures and `Han-Vict
 - Existing ObjectDB/CanvasItem shutdown warnings remain. No Fold physical decoding/memory/heat/frame-rate verification performed under the user's internal-validation default. Separate final patch/signature/delta evidence is recorded after distribution.
 
 Android patch-only follows the user's standing internal-check release policy; Windows remains484 unless separately requested. Full baselines and immutable signing channels remain unchanged. No APK/EXE rebuild.
+
+## Published
+
+Android **0.470.485** patch-only published from `b81b8f5b97672c0bdc91f30c7651043c2671dfb5` through the existing436/433/379 channels. Final actual packed results passed49 checks per channel with all6 normal-exit processes returning0; the earlier synthetic forced-teardown436 failure passed25 assertions then access-violated and is not counted as a clean process pass. Source49 plus result regression80 passed. Known warnings remain.
+
+Public catalog/policy signatures and tamper rejection16/16, final deltas3/3 exact; public source, PCK/delta/catalog hashes verified. All scoped result assets and code equal tested payloads (8/8/12 scoped resources per channel). Unrelated Han viewer compilation bytes changed in two exports; no raw art/motion or other functional source changed. Full APK470 and Windows484 remain; no installers/handoff copies. Evidence: root `build/qa-han-result485/검수결과.md`, `payload-verification.json`, `packed-normal-exits.txt`, signed/delta logs, actual8.375s videos and `build/postpublish-verification-0.470.485.json`.
