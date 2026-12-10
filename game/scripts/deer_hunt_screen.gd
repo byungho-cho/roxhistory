@@ -1463,9 +1463,15 @@ func build_duel_header() -> void:
 	clear_button_art(prep_camera_button)
 	prep_image(prep_camera_button,preload("res://assets/ui/result-followup-00121/camera-stone.png"),Rect2(0,0,77,77))
 	prep_camera_button.hide()
-	location_brush = prep_image(header_left,preload(PREP_02E_DIR+"title-stone.png"),Rect2(89,29,253,62))
-	var stage_title := preload("res://scripts/hunt_stage_selection.gd").stage_title(int(app.hunt_stage), chapter_story_number)
-	location_caption = prep_label(location_brush,stage_title,Rect2(58,4,181,47),33,Color("f6e5c7"))
+	location_brush = TextureRect.new()
+	location_brush.name="HuntPreparationLocation";location_brush.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	header_left.add_child(location_brush)
+	location_brush.position=prep_rect(Rect2(135,21.5,310,77)).position
+	location_brush.size=prep_rect(Rect2(0,0,310,77)).size
+	var stage_title := "1-%d. 초원"%chapter_story_number if chapter_story_number>0 else preload("res://scripts/hunt_stage_selection.gd").stage_title(int(app.hunt_stage), chapter_story_number)
+	location_caption = prep_label(location_brush,stage_title,Rect2(0,0,310,77),33,Color.WHITE)
+	location_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	location_caption.autowrap_mode=TextServer.AUTOWRAP_OFF
 	exit_button = make_button(header_left,"",prep_rect(Rect2(45,21.5,77,77)),request_exit)
 	exit_button.z_as_relative = false
 	exit_button.z_index = CHROME_Z
@@ -1773,7 +1779,7 @@ func open_battle_effect_settings() -> void:
 func _fit_party_skill_controls() -> void:
 	var cards: Array = []
 	if is_instance_valid(chapter_story_battle):
-		cards.assign(chapter_story_battle.huds)
+		cards.assign(chapter_story_battle.ordered_skill_huds())
 	else:
 		for i in prep_ally_indices:
 			cards.append(party_cards[i].hud)
@@ -4160,7 +4166,7 @@ func _make_story_cutin(slot: int) -> void:
 
 func _update_story_cutin() -> void:
 	if not is_instance_valid(story_cutin):return
-	var show_controls := not _story_bottom_controls_locked()
+	var show_controls:bool = not _story_bottom_controls_locked() or chapter_story_battle.story_demo_active()
 	if chapter_story_battle.hud_parent.visible != show_controls:
 		chapter_story_battle.hud_parent.visible = show_controls
 		if not show_controls:
@@ -4656,8 +4662,9 @@ func _resting_battlefield_zoom() -> float:
 
 
 func update_camera(delta: float) -> void:
-	if keep_prepared_combat_frame and not _cinematic_owns_camera():
-		var camera_scale:=prepared_neutral_scale*zoom
+	if keep_prepared_combat_frame:
+		var cinematic_zoom:float=chapter_story_battle.han_cinema.zoom_factor() if is_instance_valid(chapter_story_battle) and chapter_story_battle.han_cinema_active() else 1.
+		var camera_scale:=prepared_neutral_scale*zoom*cinematic_zoom
 		var camera_rotation:=prepared_combat_transform.get_rotation()
 		var center:Vector2=(size*.5-canvas.position)/canvas.scale
 		var goal:=Transform2D(camera_rotation,camera_scale,0.,Vector2.ZERO)

@@ -151,10 +151,10 @@ func fit(layout: Control) -> void:
 	stage_label.position=Vector2(0,layout.size.y*.197)
 	result_title.add_theme_font_size_override("font_size",144)
 	result_title.size=Vector2(432,result_title.get_combined_minimum_size().y)
-	result_title.scale=Vector2(1.30 if won else .90,layout.size.y*.215/result_title.size.y)
+	result_title.scale=Vector2(1.15 if won else .90,layout.size.y*(.185 if won else .215)/result_title.size.y)
 	result_title.position=Vector2((432.-432.*result_title.scale.x)*.5,layout.size.y*.33-result_title.size.y*result_title.scale.y*.5)
 	title_brush.position=Vector2(76,layout.size.y*.389)
-	title_brush.size=Vector2(280,layout.size.y*.045)
+	title_brush.size=Vector2(280,layout.size.y*(.033 if won else .045))
 	var message=title_group.get_node_or_null("DefeatMessage")
 	if message:message.position=Vector2(0,layout.size.y*.442)
 	var rows=title_group.get_node_or_null("ResultParticipants")
@@ -215,11 +215,11 @@ func make_title() -> void:
 	brush.region=Rect2(16,180,2144,380)
 	title_brush=app.picture(title_group,brush,Rect2(76,210,280,28))
 	title_brush.stretch_mode=TextureRect.STRETCH_SCALE
-	title_brush.name="ResultTitleBrush";title_brush.modulate=Color(0,0,0,.88)
+	title_brush.name="ResultTitleBrush";title_brush.modulate=Color(.65,.50,.35,.84) if won else Color(0,0,0,.88)
 	result_title=app.label(title_group,"승리" if won else "패배",116,Color("ecd8a8") if won else Color("c7caca"))
 	result_title.name="BattleResultTitle"
 	result_title.add_theme_color_override("font_outline_color",Color("ecd8a8") if won else Color("c7caca"))
-	result_title.add_theme_constant_override("outline_size",1)
+	result_title.add_theme_constant_override("outline_size",3 if won else 1)
 	result_title.add_theme_font_override("font",preload("res://assets/fonts/NanumBrushScript-Regular.ttf"))
 	result_title.position=Vector2(0,25);result_title.size=Vector2(432,130)
 	result_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -306,13 +306,16 @@ func build_rewards() -> void:
 	var chip_style:=StyleBoxFlat.new();chip_style.bg_color=Color(.17,.10,.045,.53);chip_style.set_corner_radius_all(12)
 	chip.add_theme_stylebox_override("panel",chip_style);chip.size=Vector2(206,36);reward_group.add_child(chip)
 	if int(reward.get("meat",0)) > 0:
-		app.picture(reward_group,DemoArt.icon("meat"),Rect2(12,2.5,31,31)).name="HuntRewardMeatIcon"
-		coin_count=app.label(reward_group,"고기 +%d" % int(reward.meat),22,Color("fff0d0"))
+		var amount_text:="+%d"%int(reward.meat)
+		var amount_width:=ceilf(RESULT_SERIF.get_string_size(amount_text,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x)+2.
+		var reward_left:=(206.-31.-10.-amount_width)*.5
+		app.picture(reward_group,DemoArt.icon("meat"),Rect2(reward_left,2.5,31,31)).name="HuntRewardMeatIcon"
+		coin_count=app.label(reward_group,"+%d" % int(reward.meat),22,Color("fff0d0"))
 		coin_count.name="HuntRewardMeat"
 		coin_count.add_theme_font_override("font",RESULT_SERIF)
 		coin_count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		coin_count.position=Vector2(49,0)
-		coin_count.size=Vector2(147,36)
+		coin_count.position=Vector2(reward_left+41.,0)
+		coin_count.size=Vector2(amount_width,36)
 		apply_text_shadow(coin_count)
 
 func make_actor() -> void:
@@ -467,7 +470,7 @@ func draw_bursts() -> void:
 		var p := (time-2.15)/.40
 		for i in 22:
 			var axis := Vector2.from_angle(i*TAU/22)
-			var at := reward_group.position+Vector2(27.5,18.)+axis*(5.0+41.0*p)
+			var at := reward_group.position+(reward_group.get_node("HuntRewardMeatIcon") as TextureRect).get_rect().get_center()+axis*(5.0+41.0*p)
 			bonus.draw_circle(at,2.8*(1-p)+.6,Color("ffe59c",1.0-p))
 
 
@@ -503,7 +506,8 @@ func result_button(parent: Control, value: String, x: float, primary: bool, call
 	button.custom_minimum_size = Vector2.ZERO
 	button.size = Vector2(CTA_WIDTH,40)
 	button.add_theme_font_override("font",RESULT_SERIF)
-	button.add_theme_font_size_override("font_size",20)
+	button.add_theme_font_size_override("font_size",19)
+	button.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	for state in ["normal","hover","pressed","focus"]:
 		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	for key in ["font_color","font_hover_color","font_pressed_color"]:

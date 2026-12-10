@@ -98,6 +98,7 @@ const BASIC_CONTACT := preload("res://assets/ui/hunt-impact/basic-contact.svg")
 const STORY_JOIN_SECONDS := 2.5
 const STORY_CUTIN_SECONDS := 1.42
 var story_join_slot := -1
+var story_demo:RefCounted
 # Already-mapped native ground positions, in Han / Uram / Saebom order.
 var story_allied_placement := PackedVector2Array()
 var story_enemy_placement := PackedVector2Array()
@@ -755,11 +756,12 @@ func _action_rate(unit:Dictionary)->float:
 func _free_to_cast(i:int)->bool:
 	return not input_paused and not story_controls_locked() and not ended and units[i].hp>0 and units[i].move in ["idle","run","walk","attack","hit"]
 
-func _request(key:String,i:int)->void:
+func _request(key:String,i:int,tutorial:=false)->void:
 	var cost:=2 if key=="skill" else 3
 	if units[i].has("han_boss_knockdown") or (i == 0 and is_finite(han_entry_draw_at) and elapsed < han_entry_draw_at + HanHuntGrip.DURATION):
 		return
-	if not story_allows(i, key) or not _free_to_cast(i) or units[i].sp+0.000001<float(cost):return
+	var demonstrated:bool=tutorial and story_demo_active() and story_demo.accepts_request(i)
+	if (not demonstrated and (not story_allows(i,key) or not _free_to_cast(i))) or units[i].sp+0.000001<float(cost):return
 	var target:=_target(i)
 	if target<0:return
 	units[i].sp-=float(cost)
@@ -773,7 +775,8 @@ func _request(key:String,i:int)->void:
 			cast_notices[i]={"at":elapsed,"linked":key=="chain","icon":skill_icon}
 		cast_notice_paint.queue_redraw()
 	if uram_res072 != null and i == 1 and key == "chain":
-		_begin_uram_spirit_parry(target)
+		if demonstrated and int(story_encounter.number)==3:_begin_uram_slam(target)
+		else:_begin_uram_spirit_parry(target)
 	elif local_melee_polish and i==1 and key=="chain":
 		var guard_index:=_squad_guard_candidate()
 		_begin(i, "chain" if guard_index >= 0 else "counter", guard_index if parry_drill and guard_index >= 0 else target)
@@ -1418,6 +1421,9 @@ func tick(delta:float,paused:bool,real_delta:float=-1.0)->void:
 	if paused:return
 	var wall_delta:=delta if real_delta<0.0 else real_delta
 	if _tick_story_deer_shove(wall_delta) or _tick_story_han_stand_up(wall_delta) or _tick_story_entry(wall_delta):return
+	if story_demo_active():
+		story_demo.tick(wall_delta)
+		return
 	if join_cast != JoinCast.NONE:
 		_tick_join_cast(wall_delta)
 		return
@@ -1544,11 +1550,21 @@ func _effect_clock() -> float:
 	return elapsed + han_cinema_outro_age + maxf(0.0,victory_age)
 
 
+func story_demo_active()->bool:
+	return story_demo!=null and story_demo.active
+
+func ordered_skill_huds()->Array:
+	var ordered:Array=[]
+	for id in ["uram","saebom","hangyeol","gahui","bau"]:
+		for i in huds.size():
+			if units[i].id==id:ordered.append(huds[i])
+	return ordered
+
 func story_entry_active()->bool:
 	return story_join_slot>=0 and not story_entry_done and not ended and story_deer_shove_clock<0.0 and story_han_stand_up == null and story_entry_clock>=STORY_JOIN_SECONDS
 
 func story_controls_locked() -> bool:
-	return story_deer_shove_clock >= 0.0 or story_han_stand_up != null or story_entry_active() or join_cast != JoinCast.NONE
+	return story_deer_shove_clock >= 0.0 or story_han_stand_up != null or story_entry_active() or join_cast != JoinCast.NONE or story_demo_active()
 
 
 func story_uram_entrance_controls_locked() -> bool:
@@ -1744,7 +1760,7 @@ func _tick_story_entry(real_delta:float)->bool:
 	var was_before_guide := story_entry_clock < STORY_JOIN_SECONDS
 	story_entry_clock=minf(story_entry_clock+maxf(0.0,real_delta),STORY_JOIN_SECONDS+STORY_CUTIN_SECONDS)
 	if int(story_encounter.number)==3 and story_entry_clock>=STORY_JOIN_SECONDS and not story_deer_shove_done and _start_story_deer_shove():return true
-	if story_join_slot == 1 and story_entry_active():
+	if story_entry_active() and (story_join_slot==1 or story_entry_clock>=STORY_JOIN_SECONDS+STORY_CUTIN_SECONDS):
 		return dismiss_story_entry()
 	if was_before_guide and story_entry_active():
 		for i in range(ally_slots):
@@ -1915,6 +1931,11 @@ func dismiss_story_entry()->bool:
 		if actor.hp > 0:
 			_play(actor, "idle")
 			actor.victim = -1
+	if int(story_encounter.number) in [3,4]:
+		huds[story_join_slot].show();u.actor.preview.show()
+		story_demo=preload("res://scripts/hunt_story_skill_demo.gd").new(self)
+		story_demo.begin(int(story_encounter.number),story_join_slot)
+		return true
 	if story_join_slot == 1:
 		_story_reform_uram_frontline()
 		_start_story_uram_entrance()
@@ -2025,6 +2046,8 @@ func _tick_join_cast(delta: float) -> void:
 func _step(dt:float)->void:
 	if not story_outcome.is_empty():return
 	elapsed+=dt
+	var demonstrating:=story_demo_active()
+	if demonstrating:join_presentation_seconds+=dt
 	opening_age+=dt
 	if uram_res072 != null:
 		_advance_uram_slam()
@@ -2032,19 +2055,20 @@ func _step(dt:float)->void:
 		_advance_uram_spirit_parry()
 	_update_saebom_range()
 	for i in units.size():
+		if demonstrating and not story_demo.advances(i):continue
 		var u:=units[i];u.age+=dt*_action_rate(u)
 		if ended or u.hp<=0:continue
 		if i >= ally_slots and units[1].hp > 0 and float(u.get("uram_spirit_taunt_start", 0.0)) > elapsed:
 			continue
 		if float(u.get("uram_splash_stun_until",0.))>elapsed:continue
-		if i < ally_slots:
+		if i < ally_slots and not demonstrating:
 			u.sp = SkillCharge.advance(u.sp, dt)
 			if auto_skills and _free_to_cast(i):
 				var chain_ready: bool = u.sp + .000001 >= 3.0 and story_allows(i, "chain")
 				if i == 1: chain_ready = chain_ready and _squad_guard_candidate() >= 0
 				if chain_ready: _request("chain", i)
 				elif u.sp + .000001 >= 2.0: _request("skill", i)
-		if _opening_step(i,dt):continue
+		if not demonstrating and _opening_step(i,dt):continue
 		var target:=_target(i)
 		if target<0:continue
 		var ours:Vector2=u.feet
@@ -2087,6 +2111,7 @@ func _step(dt:float)->void:
 			elif u.age>=u.actor.duration:
 				_play(u,"idle")
 			continue
+		if demonstrating:continue
 		# An already committed attack may land. Hold Han and his opponents in
 		# combat ready after recovery until the approved effect has finished.
 		if han_cinema_active() and (i == 0 or i >= ally_slots):
@@ -2170,6 +2195,7 @@ func _step(dt:float)->void:
 
 
 func _check_battle_end() -> void:
+	if story_demo_active():return
 	var left:=_target(ally_slots)
 	var right:=_target(0)
 	ended=left<0 or right<0
@@ -3333,14 +3359,15 @@ func _sync_skill_huds(dt:float)->void:
 		var u:=units[i]
 		huds[i].chain_border_speed=URAM_BORDER_RATE if i==1 and local_melee_polish and not input_paused and not ended and _squad_guard_candidate(URAM_BORDER_LEAD)>=0 else 1.0
 		var skill_allowed:=story_encounter.is_empty() or story_allows(i,"skill")
-		var chain_allowed:=story_encounter.is_empty() or story_allows(i,"chain")
+		var demonstrated:bool=story_demo_active() and story_demo.is_ready_slot(i)
+		var chain_allowed:=demonstrated or story_encounter.is_empty() or story_allows(i,"chain")
 		huds[i].chain_allowed=chain_allowed
 		var context:={"charge_rate":hud_charge_rate*hud_clock_scale,"paused":input_paused,"sound_enabled":hud_sound_enabled,
 			"normal_unlocked":skill_allowed and not story_controls_locked(),
-			"ultimate_unlocked":chain_allowed and not story_controls_locked(),
+			"ultimate_unlocked":chain_allowed and (not story_controls_locked() or demonstrated),
 			"incapacitated":u.has("han_boss_knockdown") or float(u.get("uram_splash_stun_until",0.))>elapsed,
 			"ended":ended}
-		huds[i].sync(u.sp,u.hp,MAX_HP if story_encounter.is_empty() else u.max_hp,u.hp>0,_free_to_cast(i) and skill_allowed,dt,_free_to_cast(i) and chain_allowed,context)
+		huds[i].sync(u.sp,u.hp,MAX_HP if story_encounter.is_empty() else u.max_hp,u.hp>0,_free_to_cast(i) and skill_allowed,dt,(_free_to_cast(i) or demonstrated) and chain_allowed,context)
 		if not skill_allowed:huds[i].badge.hide()
 
 func _draw_launch_dust()->void:
