@@ -23,3 +23,9 @@ Root `build/qa-victory484` holds source-run logs, full viewport screenshots, sam
 Results are internal automation/capture checks, not Fold hardware, thermal, audio-speaker or physical touch validation. Existing shutdown CanvasItem/ObjectDB warnings remain. A loading fixture also records an unrelated world.restore_clear_position physics-space shutdown warning; it is not counted as a clean warning-free engine exit. Result captures use controlled win/loss outcomes through the real factory, not a claimed full combat playthrough.
 
 Public distribution status and source commit are recorded separately after signed patch, delta and catalog verification.
+
+## Published verification
+
+Android436/433/379 compatibility channels and Windows444 compatibility channel now publish0.470.484 from `64b7d9c2311aa711eaabfd4cb57391d1b62b9cbd`. Public asset/catalog SHA256 and source commit verified; signed catalog/policy/tamper checks16/16, final deltas4/4 exact. No native reinstall, installers or handoff copies. Root `build/postpublish-verification-0.470.484.json` and `build/qa-victory484/검수결과.md` hold final hashes and paths.
+
+All scoped UI payloads match the tested packages. Re-export changed only the recorded Han viewer bytecode/UID metadata, plus legacy379's three generated stoneblade import resources. Do not claim complete PCK payload identity. Final published379 additionally passed actual battle195 and story102 with exit0; final published Windows passed80 result checks through an actual signed474 EXE cache and normal save/quit, exit0. Earlier444/474 map/hunt/result user-quit cases6/6 passed. A synthetic editor-mounted Windows result fixture passed80 assertions then access-violated on forced teardown; it is not a clean process pass. A separate headless stoneblade texture diagnostic could not load textures and is excluded from passed checks. Existing warnings and physical verification limits above remain.
