@@ -371,7 +371,7 @@ func reset(id:String)->void:
 	linked_outer_glow.peak_tint={"hangyeol":Color("d7faff"),"uram":Color("fff4d2"),"saebom":Color("effcff"),"gahui":Color("ebfffc"),"bau":Color("fff5d2")}[id]
 	normal_border_arc.head_tint=linked_outer_glow.head_tint
 	normal_border_arc.peak_tint=linked_outer_glow.peak_tint
-	ultimate_badge.reset(LINKED[id])
+	ultimate_badge.reset(LINKED[id],GRADIENTS[id],id)
 	character=id;normal_ready=false;chain_ready=false;normal_age=0;chain_age=0;phase=0;normal_entries=0;chain_entries=0
 	near_mode=false
 	state_primed=false;normal_announced=false;ultimate_announced=false

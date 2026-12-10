@@ -2,7 +2,7 @@ extends SceneTree
 const HUD=preload("res://scripts/duel_skill_hud.gd")
 const Catalog=preload("res://scripts/hunt_chapter_one_catalog.gd")
 const Policy=preload("res://scripts/hunt_formation_policy.gd")
-const OUT="D:/workspace/roxhistory/build/qa-final477"
+const OUT="D:/workspace/roxhistory/build/qa-final478"
 var checks:=0
 var failures:=0
 var app
@@ -24,6 +24,8 @@ func run():
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
 	for id in ['hangyeol','uram','saebom','gahui','bau']:
 		var hud=HUD.new();root.add_child(hud);hud.position=Vector2(200,150);hud.reset(id);hud.enable_portrait_damage_feedback()
+		var expected:String="han-cast-ring.svg" if id in ['hangyeol','gahui'] else "saebom-cast-ring.svg" if id=='saebom' else "cast-ring.svg"
+		ck(hud.ultimate_badge.ring.texture.resource_path.ends_with(expected) and hud.ultimate_badge.gradient.texture==HUD.GRADIENTS[id],id+' approved cast palette and existing background')
 		hud.sync(1.,100,100,true,true,0.,true,{"ultimate_unlocked":true})
 		ck(hud.ultimate_badge.disc.scale.is_equal_approx(Vector2.ONE*.5),id+' starts with 33px badge')
 		ck(hud.badge.scale.is_equal_approx(Vector2.ONE*(109./99.)),id+' 2SP visual enlarged with unchanged hit slot')

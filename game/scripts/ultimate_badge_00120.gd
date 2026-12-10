@@ -1,6 +1,12 @@
 extends Control
 ## Figma 5643:2788. Charge drives growth; the ready event owns only the short landing.
 const Art=preload("res://scripts/hunt_match_art.gd")
+const DIR="res://assets/ui/hud-00120/"
+const BURSTS={
+	"hangyeol":[preload(DIR+"han-cast-ring.svg"),preload(DIR+"han-cast-flash.svg"),preload(DIR+"han-spark-small.svg")],
+	"saebom":[preload(DIR+"saebom-cast-ring.svg"),preload(DIR+"saebom-cast-flash.svg"),preload(DIR+"saebom-spark-small.svg")],
+	"warm":[preload(DIR+"cast-ring.svg"),preload(DIR+"cast-flash.svg"),preload(DIR+"spark-small.svg")]
+}
 var ready_age:=INF
 var cast_age:=INF
 var was_ready:=false
@@ -9,6 +15,8 @@ var disc:Panel
 var icon:TextureRect
 var burst:Control
 var flash:TextureRect
+var ring:TextureRect
+var gradient:TextureRect
 var sparks:Array[TextureRect]=[]
 
 func _ready()->void:
@@ -18,9 +26,10 @@ func _ready()->void:
 	skin.set_border_width_all(3);skin.set_corner_radius_all(33)
 	disc.add_theme_stylebox_override("panel",skin);disc.size=Vector2.ONE*66.;disc.pivot_offset=Vector2.ONE*33.
 	add_child(disc)
+	gradient=Art.picture(disc,null,Rect2(3.4,3.4,59.2,59.2))
 	icon=Art.picture(disc,null,Rect2(0,0,66,66));icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	burst=Control.new();burst.mouse_filter=Control.MOUSE_FILTER_IGNORE;burst.position=Vector2(86,-3);burst.size=Vector2.ONE*180.;burst.pivot_offset=Vector2.ONE*90.;add_child(burst)
-	Art.picture(burst,preload("res://assets/ui/hud-00120/cast-ring.svg"),Rect2(17,17,146,146))
+	ring=Art.picture(burst,preload("res://assets/ui/hud-00120/cast-ring.svg"),Rect2(17,17,146,146))
 	flash=Art.picture(burst,preload("res://assets/ui/hud-00120/cast-flash.svg"),Rect2(43,43,94,94))
 	var points=[Vector2(159.11,99.26),Vector2(138.52,146.11),Vector2(89.43,169.99),Vector2(42.69,143.95),Vector2(12.41,102.69),Vector2(16.28,48.25),Vector2(62.2,20.78),Vector2(113.07,15.2),Vector2(158.29,45.77)]
 	for i in points.size():
@@ -28,8 +37,13 @@ func _ready()->void:
 		sparks.append(Art.picture(burst,preload("res://assets/ui/hud-00120/spark-large.svg") if edge==7. else preload("res://assets/ui/hud-00120/spark-small.svg"),Rect2(points[i],Vector2.ONE*edge)))
 	burst.hide()
 
-func reset(texture:Texture2D)->void:
+func reset(texture:Texture2D,background:Texture2D=null,hero:="uram")->void:
 	icon.texture=texture
+	gradient.texture=background
+	var palette:Array=BURSTS.get(hero,BURSTS.hangyeol if hero=="gahui" else BURSTS.warm)
+	ring.texture=palette[0];flash.texture=palette[1]
+	for i in sparks.size():
+		if i not in [0,3,6]:sparks[i].texture=palette[2]
 	ready_age=INF;cast_age=INF;was_ready=false;cast_count=0
 
 func cast_started()->void:
