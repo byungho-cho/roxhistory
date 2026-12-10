@@ -3,9 +3,13 @@ signal completed
 const ARROW := preload("res://assets/ui/d0090/pause_slide_arrow.svg")
 const FONT := preload("res://assets/fonts/NotoSansKR.ttf")
 var pointer := -2
+var finger:int:
+	get:return pointer
 var origin := 0.0
 var progress := 0.0
 var moved := false
+var return_tween:Tween
+var fill_skin:StyleBoxFlat
 var thumb := Panel.new()
 var label := Label.new()
 
@@ -22,10 +26,12 @@ func _ready() -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_override("font",FONT)
+	var bold:=FontVariation.new();bold.base_font=FONT;bold.variation_opentype={0x77676874:700.}
+	label.add_theme_font_override("font",bold)
 	label.add_theme_font_size_override("font_size",17)
 	label.add_theme_color_override("font_color",Color("e7d4a3"))
 	add_child(label)
+	fill_skin=StyleBoxFlat.new();fill_skin.bg_color=Color("BE4E25");fill_skin.set_corner_radius_all(21)
 	var skin := track.duplicate() as StyleBoxFlat
 	skin.bg_color = Color("9e7a3b")
 	thumb.add_theme_stylebox_override("panel",skin)
@@ -51,15 +57,13 @@ func _layout() -> void:
 func _draw() -> void:
 	draw_style_box(get_theme_stylebox("panel"),Rect2(Vector2.ZERO,size))
 	if progress > 0.0:
-		draw_style_box(_fill_skin(),Rect2(Vector2(2,2),Vector2(maxf(0,thumb.position.x-2),size.y-4)))
+		draw_style_box(_fill_skin(),Rect2(Vector2(2,2),Vector2(maxf(0,thumb.position.x+thumb.size.x*.5-2),size.y-4)))
 
 func _fill_skin() -> StyleBoxFlat:
-	var fill := StyleBoxFlat.new()
-	fill.bg_color=Color("BE4E25")
-	fill.set_corner_radius_all(21)
-	return fill
+	return fill_skin
 
 func clear() -> void:
+	if is_instance_valid(return_tween):return_tween.kill()
 	pointer = -2
 	progress = 0
 	moved = false
@@ -82,9 +86,10 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 func _press(id: int, at: Vector2) -> void:
-	if pointer != -2 or at.x > size.y+8: return
+	if pointer != -2 or not thumb.get_rect().grow(8).has_point(at): return
+	if is_instance_valid(return_tween):return_tween.kill()
 	pointer = id
-	origin = at.x
+	origin = at.x-progress*maxf(1,size.x-size.y)
 	moved = false
 
 func _drag(at: Vector2) -> void:
@@ -95,5 +100,14 @@ func _drag(at: Vector2) -> void:
 func _release(id: int, canceled: bool) -> void:
 	if pointer != id: return
 	var accepted := not canceled and moved and progress >= .999
-	clear()
-	if accepted: completed.emit()
+	if accepted:
+		clear();completed.emit()
+	else:
+		pointer=-2;moved=false
+		if is_instance_valid(return_tween):return_tween.kill()
+		return_tween=create_tween()
+		return_tween.tween_method(_set_progress,progress,0.,.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+func _set_progress(value:float)->void:
+	progress=value
+	_layout()

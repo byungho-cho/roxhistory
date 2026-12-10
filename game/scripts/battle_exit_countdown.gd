@@ -8,6 +8,7 @@ var last_tick_usec := 0
 var caption: Label
 var progress: ProgressBar
 var cancel_button: Button
+var cancel_pointer := -1
 
 func _ready() -> void:
 	last_tick_usec=Time.get_ticks_usec()
@@ -48,10 +49,18 @@ func _ready() -> void:
 	cancel_button.add_theme_font_override("font",font)
 	cancel_button.add_theme_font_size_override("font_size",21)
 	for state in ["font_color","font_hover_color","font_pressed_color"]:cancel_button.add_theme_color_override(state,Color("fff0ca"))
-	for state in ["normal","hover","pressed","focus"]:cancel_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	cancel_button.mouse_filter=Control.MOUSE_FILTER_STOP
+	for state in ["normal","hover","pressed","focus"]:
+		var skin:=StyleBoxFlat.new();skin.bg_color=Color(.11,.09,.065,.94)
+		skin.border_color=Color("d4b279");skin.set_border_width_all(2);skin.set_corner_radius_all(10)
+		if state=="pressed":skin.bg_color=Color(.28,.19,.10,.98)
+		cancel_button.add_theme_stylebox_override(state,skin)
 	cancel_button.pressed.connect(func():
+		if not active:return
+		cancel_button.disabled=true
 		cancel()
 		canceled.emit())
+	cancel_button.gui_input.connect(_cancel_touch)
 	add_child(cancel_button)
 	advance(0.)
 
@@ -72,3 +81,19 @@ func advance(delta:float) -> void:
 	if age>=3.:
 		active=false
 		finished.emit()
+
+
+func _cancel_touch(event:InputEvent)->void:
+	# Mouse emulation is intentionally disabled; accept native touch across the whole button.
+	if event is InputEventScreenTouch:
+		if event.pressed and cancel_pointer<0 and active:
+			cancel_pointer=event.index
+			cancel_button.set_pressed_no_signal(true)
+		elif not event.pressed and cancel_pointer==event.index:
+			cancel_pointer=-1
+			cancel_button.set_pressed_no_signal(false)
+			if not event.canceled and active and Rect2(Vector2.ZERO,cancel_button.size).has_point(event.position):
+				cancel_button.pressed.emit()
+		cancel_button.accept_event()
+	elif event is InputEventScreenDrag and cancel_pointer==event.index:
+		cancel_button.accept_event()

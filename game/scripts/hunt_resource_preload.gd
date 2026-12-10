@@ -106,7 +106,7 @@ func progress() -> float:
 	for path: String in wanted:
 		# The screen script brings in its own model/art dependency graph. Treating
 		# it like one tiny icon made an equal-count bar jump to 98% and wait.
-		var weight := 64. if path.ends_with("/deer_hunt_screen.gd") else 1.
+		var weight := 64. if path.ends_with("/deer_hunt_screen.gd") else 16. if path.ends_with("/hunt_duel_local_squad.gd") else 1.
 		total += weight
 		if held.has(path):completed += weight
 		elif in_flight.has(path):completed += weight * minf(.98,float(observed_progress.get(path,0.)))

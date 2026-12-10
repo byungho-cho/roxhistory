@@ -61,7 +61,7 @@ func run():
 		hud.sync(3.,90,100,true,true,.1,true);hud.sync(3.,0,100,false,false,.01,false)
 		ck(not hud.ultimate_badge.visible and hud.frame.visible and hud.portrait_feedback_dead,id+' KO overrides hit/charge/cast')
 		hud.sync(1.,100,100,true,true,.5,true);hud.sync(1.,90,100,true,true,.01,true)
-		ck(hud.portrait_feedback_age>0.,id+' hit changes expression')
+		ck(hud.portrait_feedback_age==0. and hud.hit_overlay==null,id+' hit leaves normal portrait unchanged')
 		hud.sync(1.,90,100,true,true,.25,true)
 		ck(hud.portrait_feedback_age==0. and hud.portrait.size==Vector2.ONE*136.,id+' hit recovers without zoom or translation')
 		hud.queue_free();await process_frame
@@ -137,8 +137,10 @@ func run():
 	var slider=load('res://scripts/battle_exit_slider.gd').new();root.add_child(slider);slider.size=Vector2(286,47)
 	var slides=[0];slider.completed.connect(func():slides[0]+=1)
 	slider._press(3,Vector2(20,20));slider._drag(Vector2(120,20));slider._release(3,false)
+	await create_timer(.20).timeout
 	ck(slides[0]==0 and slider.progress==0.,'incomplete slide returns without ending')
 	slider._press(3,Vector2(20,20));slider._drag(Vector2(286,20));slider._release(3,true)
+	await create_timer(.20).timeout
 	ck(slides[0]==0,'canceled full slide never schedules exit')
 	slider._press(3,Vector2(20,20));slider._drag(Vector2(286,20));slider._release(3,false);slider._release(3,false)
 	ck(slides[0]==1,'full slide release completes exactly once')

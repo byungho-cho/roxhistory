@@ -201,8 +201,6 @@ func _ready()->void:
 	linked_outer_glow.reparent(ultimate_badge.disc)
 	linked_outer_glow.position=Vector2.ONE*33.
 	linked_outer_glow.radius=31.5
-	hit_overlay=preload("res://scripts/hud_hit_overlay.gd").new()
-	add_child(hit_overlay)
 	move_child(name_strip,-1)
 	reset("hangyeol")
 
@@ -312,10 +310,7 @@ func enable_portrait_damage_feedback()->void:
 	portrait_feedback_enabled=true
 	var shader:=Shader.new()
 	shader.code="""shader_type canvas_item;
-	uniform float wound = 0.0;
 	uniform bool defeated = false;
-	uniform bool has_hurt_art = false;
-	uniform sampler2D hurt_art : source_color, filter_linear;
 	uniform bool has_defeated_art = false;
 	uniform sampler2D defeated_art : source_color, filter_linear;
 	void fragment(){
@@ -339,31 +334,20 @@ func clear_portrait_damage_feedback()->void:
 	portrait_feedback_age=0.
 	portrait_feedback_dead=false
 	if portrait_feedback_enabled:
-		portrait_feedback_material.set_shader_parameter("wound",0.0)
 		portrait_feedback_material.set_shader_parameter("defeated",false)
 
 func _sync_portrait_damage_feedback(health:int,living:bool,delta:float)->void:
 	if not portrait_feedback_enabled:return
-	portrait_feedback_age=maxf(0.,portrait_feedback_age-maxf(0.,delta))
-	portrait_hit_cooldown=maxf(0.,portrait_hit_cooldown-maxf(0.,delta))
 	portrait_feedback_dead=not living or health<=0
-	if portrait_feedback_dead:portrait_feedback_age=0.
-	elif portrait_feedback_last_hp>health and portrait_hit_cooldown<=0.:
-		portrait_feedback_age=PORTRAIT_WOUND_SECONDS
-		portrait_hit_cooldown=.40
+	portrait_feedback_age=0.;portrait_hit_cooldown=0.
 	portrait_feedback_last_hp=health
-	var wound:=smoothstep(0.,.47,portrait_feedback_age)
-	portrait_feedback_material.set_shader_parameter("wound",wound)
 	portrait_feedback_material.set_shader_parameter("defeated",portrait_feedback_dead)
-	hit_overlay.sample(portrait_feedback_age,not portrait_feedback_dead)
 
 
 func _load_portrait_hurt_art(id:String)->void:
 	if not portrait_feedback_enabled:return
 	portrait_feedback_material.set_shader_parameter("has_defeated_art",true)
 	portrait_feedback_material.set_shader_parameter("defeated_art",DEFEATED[id])
-	portrait_feedback_material.set_shader_parameter("has_hurt_art",true)
-	portrait_feedback_material.set_shader_parameter("hurt_art",HURT[id])
 
 func reset(id:String)->void:
 	normal_border_arc.tint=VFX_COLORS[id][1];badge_border_arc.tint=VFX_COLORS[id][0]

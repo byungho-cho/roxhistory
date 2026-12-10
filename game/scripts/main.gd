@@ -2808,6 +2808,8 @@ func hunt_preparation_paths(stage_id: int, party_override: Array = []) -> Packed
 	paths.append(HUNT_SCREEN_PATH)
 	var story := chapter_one_story_number(stage_id)
 	if story > 0:
+		# Keep the campaign backend in the existing threaded warm queue, not the VS callback.
+		paths.append("res://scripts/hunt_duel_local_squad.gd")
 		for species: String in HUNT_CHAPTER_ONE.encounter(story).prey:
 			var path := HUNT_PREY_PROFILE.model_path(species)
 			if not paths.has(path):paths.append(path)
@@ -2874,6 +2876,7 @@ func _reset_hunt_progress(on_reset: Callable) -> void:
 	if not recruited.is_empty():
 		next["hunt_ch1_recruited"] = recruited
 	next.erase(HUNT_LAST_STAGE_KEY)
+	next.erase("hunt_formation_cells")
 	next["hunt_cleared"] = 0
 	next[HUNT_CHAPTER_ONE.CLEARS_KEY] = {}
 	next.erase(HUNT_CHAPTER_ONE.BEST_STARS_KEY)

@@ -371,7 +371,8 @@ var hunter_health_text: Label
 var transition_elapsed := -1.0
 var keep_prepared_combat_frame := false
 var prepared_combat_transform := Transform2D.IDENTITY
-var prepared_combat_zoom:=1.0
+var prepared_neutral_scale:=Vector2.ONE
+var prepared_ground_rect:=Rect2()
 var preparation_exit_tween:Tween
 var combat_layout := false
 var chapter_record_entry := false
@@ -738,7 +739,13 @@ func _begin_stone_opening() -> void:
 
 
 func _step_stone_opening(delta: float) -> float:
-	if is_instance_valid(stone_opening):return stone_opening.advance(delta)
+	if is_instance_valid(stone_opening):
+		var active=stone_opening
+		var available:float=active.advance(delta)
+		# Recenter and restore scale on the existing VS clock, even while combat is held.
+		battle_recenter_age=minf(active.age,VS_RECENTER_SECONDS)
+		update_camera(0.)
+		return available
 	if running and not result_shown and stone_vs_fade_age>=0.:
 		stone_vs_fade_age+=delta
 		battle_vs_art.modulate.a=StoneOpening.versus_alpha(stone_vs_fade_age)
@@ -1117,7 +1124,7 @@ func build_preparation() -> void:
 	prep_image(prep_bag_button,preload(PREP_02E_DIR+"bag.png"),Rect2(0,0,92,102),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 	prep_image(footer_right,preload(PREP_02E_DIR+"quick-shadow.svg"),Rect2(1073.5,893.5,251,28))
 	prep_image(footer_right,preload(PREP_02E_DIR+"start-shadow.svg"),Rect2(1335.2,893.2,274.6,28.6))
-	var start := prep_action("사냥 시작",Rect2(1335,824,286,90),Rect2(91,19,164,50),30,preload(PREP_02E_DIR+"start-stone.png"),start_combat,Color("572d14"),false)
+	var start := prep_action("전투 시작",Rect2(1335,824,286,90),Rect2(91,19,164,50),30,preload(PREP_02E_DIR+"start-stone.png"),start_combat,Color("572d14"),false)
 	start.name = "StartBattle"
 	var quick := prep_action("빠른 출전",Rect2(1073,824,247,90),Rect2(63,19,149,50),26,preload(PREP_02E_DIR+"quick-stone.png"),quick_deploy,Color("f9ead0"))
 	quick.name="QuickDeploy"
@@ -1964,7 +1971,9 @@ func _cancel_battle_end() -> void:
 		pause_exit_countdown.queue_free()
 	pause_exit_countdown=null
 	if is_instance_valid(pause_continue):pause_continue.show()
-	if is_instance_valid(pause_end):pause_end.show()
+	if is_instance_valid(pause_end):
+		pause_end.clear()
+		pause_end.show()
 
 func _commit_battle_end() -> void:
 	if not is_instance_valid(exit_popup) or not app.application_active or app.modal:
@@ -2383,7 +2392,7 @@ func handle_formation_pointer(event: InputEvent, global_coordinates: bool) -> bo
 	elif event is InputEventMouseMotion:
 		pointer = -1
 	else:return false
-	if start_pending or not arrival_finished or running or transition_elapsed>=0 or not app.application_active or app.modal:
+	if _locked_first_story_deployment() or start_pending or not arrival_finished or running or transition_elapsed>=0 or not app.application_active or app.modal:
 		clear_formation_drag()
 		return false
 	var viewport_position: Vector2 = event.position if global_coordinates else get_global_transform()*event.position
@@ -2441,6 +2450,10 @@ func clear_formation_drag() -> void:
 	dragging = false
 
 
+func _locked_first_story_deployment()->bool:
+	return chapter_story_number==1 and not bool(app.chapter_one_story_completions().get(ChapterOneCatalog.STAGE_KEYS[0],false))
+
+
 func _restore_hunt_formation() -> void:
 	var raw:Variant = app.model.state.get(FORMATION_SAVE_KEY,{})
 	var saved:Dictionary = raw if raw is Dictionary else {}
@@ -2451,7 +2464,9 @@ func _restore_hunt_formation() -> void:
 	# Existing visible hunters keep their committed positions before defaults
 	# or a reserve recruit can claim remaining cells.
 	for i in prep_ally_indices:
-		_restore_hunt_cell(i,saved,reserved)
+		if i==0 and _locked_first_story_deployment():
+			assigned_cells[i]=FRONT_MIDDLE_CELL;reserved.append(FRONT_MIDDLE_CELL)
+		else:_restore_hunt_cell(i,saved,reserved)
 	for i in prep_ally_indices:
 		if assigned_cells[i]<0 and saved.get(FORMATION_HERO_IDS[i], -2) != -1: _choose_hunt_cell(i,reserved)
 	for i in _formation_slot_count():
@@ -2506,6 +2521,7 @@ func _persist_hunt_formation(automatic := false) -> bool:
 
 
 func move_hunter(index: int) -> void:
+	if _locked_first_story_deployment():return
 	if index<0 or index>=ALLY_CELLS.size() or transition_elapsed>=0 or running:return
 	if index==assigned_cells[selected_hunter]:return
 	var occupying := assigned_cells.find(index)
@@ -2584,9 +2600,10 @@ func start_combat(automatic := false) -> void:
 	clear_formation_drag()
 	pan_pointer = -2
 	touch_points.clear()
+	prepared_neutral_scale=Vector2.ONE*_resting_battlefield_zoom()
 	keep_prepared_combat_frame=chapter_story_number>0
 	prepared_combat_transform=battlefield.get_transform()
-	prepared_combat_zoom=zoom
+	prepared_ground_rect=Rect2(ground.position,ground.size)
 	battle_recenter_age=0.0
 	if stage_one_one:
 		# Recenter from the visible frame even if a drag is still easing.
@@ -2596,6 +2613,8 @@ func start_combat(automatic := false) -> void:
 		pan = battle_entry_pan
 	else:
 		pan = Vector2.ZERO
+	if keep_prepared_combat_frame:
+		zoom=1.0;pan=Vector2.ZERO
 	if _uses_independent_first_hunt():
 		han_approach.reset()
 		first_hunt_han_ground = hunters[0].position
@@ -3927,11 +3946,15 @@ func _start_chapter_story_preview() -> void:
 	if is_instance_valid(chapter_story_battle):return
 	# The legacy squad shares this script's layout constants. Late load avoids
 	# introducing a parse-time dependency cycle in the original Hunt scene.
+	var profile_entry:=OS.get_cmdline_user_args().has('--profile-battle-entry')
+	var entry_started:=Time.get_ticks_usec()
 	var backend: GDScript = load("res://scripts/hunt_duel_local_squad.gd")
+	if profile_entry:print('ENTRY481 backend ',Time.get_ticks_usec()-entry_started)
 	if backend == null or not backend.can_instantiate():
 		push_error("Chapter One story backend unavailable")
 		return
 	var battle = backend.new()
+	if profile_entry:print('ENTRY481 constructed ',Time.get_ticks_usec()-entry_started)
 	var encounter:=chapter_story_encounter
 	if not battle.configure_story_encounter(encounter):
 		battle.free()
@@ -3964,7 +3987,9 @@ func _start_chapter_story_preview() -> void:
 		_draw_story_uram_windup, _draw_story_authored_hit, prey_art.draw_charge,
 		prey_art.draw_impact, Callable(), Callable(), 1.15, _draw_story_saebom_hit,
 		_draw_story_saebom_trail, Callable(), Callable(), Callable(), true)
+	if profile_entry:print('ENTRY481 setup ',Time.get_ticks_usec()-entry_started)
 	battle.setup_chapter_charge_fx(prey_art.ring_band)
+	if profile_entry:print('ENTRY481 charge ',Time.get_ticks_usec()-entry_started)
 	if battle.story_han_view == null:
 		battle.story_han_weapon_draw = _draw_story_han_weapon
 	battle.story_uram_entrance_impact.connect(func(): hunt_audio.cue("uram_parry",3))
@@ -4623,7 +4648,7 @@ func _first_stage_formation_center() -> Vector2:
 	return prep_cell_center(FRONT_MIDDLE_CELL, true).lerp(prep_cell_center(FRONT_MIDDLE_CELL, false), .5)
 
 func _resting_battlefield_zoom() -> float:
-	if keep_prepared_combat_frame: return prepared_combat_transform.get_scale().x
+	if keep_prepared_combat_frame: return prepared_neutral_scale.x
 	var frame := PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0
 	if (use_common_meadow and stage_one_one) or (not combat_layout and transition_elapsed < 0.0):
 		frame *= PREP_VIEW_ZOOM
@@ -4632,24 +4657,25 @@ func _resting_battlefield_zoom() -> float:
 
 func update_camera(delta: float) -> void:
 	if keep_prepared_combat_frame and not _cinematic_owns_camera():
-		var camera_scale:=prepared_combat_transform.get_scale()*(zoom/prepared_combat_zoom)
+		var camera_scale:=prepared_neutral_scale*zoom
 		var camera_rotation:=prepared_combat_transform.get_rotation()
 		var center:Vector2=(size*.5-canvas.position)/canvas.scale
-		var centered:=center-Transform2D(camera_rotation,camera_scale,0.,Vector2.ZERO).basis_xform(_first_stage_formation_center())
-		var age:=battle_recenter_age if running else maxf(0.,transition_elapsed)
-		var blend:=smoothstep(0.,VS_RECENTER_SECONDS,age)
-		pan=_clamp_meadow_pan(pan,_meadow_art_rect(zoom))
-		battlefield.scale=camera_scale
-		battlefield.rotation=camera_rotation
-		battlefield.position=prepared_combat_transform.origin.lerp(centered,blend)+pan*blend
-		if is_instance_valid(chapter_story_battle):
-			chapter_story_battle.position=battlefield.position
-			chapter_story_battle.scale=battlefield.scale
-			chapter_story_battle.rotation=battlefield.rotation
-		var art:=_meadow_art_rect(zoom)
-		ground.size=art.size
-		var shift:Vector2=(battlefield.position-prepared_combat_transform.origin)*canvas.scale
-		ground.position=(art.position+shift).clamp(size-art.size,Vector2.ZERO)
+		var goal:=Transform2D(camera_rotation,camera_scale,0.,Vector2.ZERO)
+		goal.origin=center-goal.basis_xform(_first_stage_formation_center())+pan
+		var blend:=smoothstep(0.,VS_RECENTER_SECONDS,battle_recenter_age)
+		var frame:=prepared_combat_transform.interpolate_with(goal,blend)
+		# The painting uses the exact same affine change as actors/rings; no independent zoom pivot.
+		var canvas_frame:=canvas.get_transform()
+		var change:=canvas_frame*frame*(canvas_frame*prepared_combat_transform).affine_inverse()
+		var art:=Rect2(change*prepared_ground_rect.position,prepared_ground_rect.size*change.get_scale().abs())
+		var correction:=art.position.clamp(size-art.size,Vector2.ZERO)-art.position
+		frame.origin+=correction/canvas.scale
+		if blend>=1.:pan+=correction/canvas.scale
+		battlefield.position=frame.origin
+		battlefield.scale=frame.get_scale()
+		battlefield.rotation=frame.get_rotation()
+		ground.position=art.position+correction;ground.size=art.size
+		if is_instance_valid(chapter_story_battle):chapter_story_battle.transform=frame
 		return
 	var camera_center := _battlefield_camera_center()
 	var keep_preparation_frame := use_common_meadow and stage_one_one
