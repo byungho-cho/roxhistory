@@ -120,6 +120,7 @@ var motion_generation := 0
 var outgoing_scene: Control
 var slide: Tween
 var celebration: Tween
+var return_action:Callable
 var selected := 0
 var navigable: Array[int] = []
 var roster: Array[Button] = []
@@ -407,8 +408,7 @@ func play_hero_motion(action: bool, automatic := false) -> void:
 
 func show_hero_when_ready(player: VideoStreamPlayer, generation: int) -> void:
 	while is_instance_valid(player) and player == hero_video and generation == motion_generation:
-		var texture := player.get_video_texture()
-		if player.stream_position >= 1.0 / 24.0 and texture != null and texture.get_width() > 0:
+		if player.stream_position >= 1.0 / 24.0 and has_decoded_hero_frame(player):
 			player.show()
 			hero_frame.hide()
 			hero_frame.texture = null
@@ -417,6 +417,11 @@ func show_hero_when_ready(player: VideoStreamPlayer, generation: int) -> void:
 				play_hero_voice()
 			return
 		await get_tree().process_frame
+
+func has_decoded_hero_frame(player:VideoStreamPlayer)->bool:
+	# Do not retain a decoder texture across await when a result shortcut closes early.
+	var texture:=player.get_video_texture()
+	return texture!=null and texture.get_width()>0
 
 func freeze_hero_frame() -> void:
 	if not hero_video.visible: return
@@ -450,7 +455,7 @@ func _exit_tree() -> void:
 	stop_hero_motion()
 
 func make_header() -> void:
-	back_button = action(board, Rect2(48, 48, 80, 80), "Back", app.go_back)
+	back_button = action(board, Rect2(48, 48, 80, 80), "Back", return_action if return_action.is_valid() else app.go_back)
 	app.picture(back_button, BACK, Rect2(0, 0, 80, 80))
 	screen_title = text_at(board, "영웅 레벨업", Rect2(153, 55, 333, 66), 46, Color("ffe2a7"), HORIZONTAL_ALIGNMENT_LEFT, true)
 

@@ -169,6 +169,7 @@ var page: Control
 var top_group: Control
 var footer: Control
 var chapter_title: Label
+var chapter_number: Label
 var stage_appearances: Dictionary[int, StageAppearance] = {}
 var prepare_button: DemoButton
 var auto_hunt_button: DemoButton
@@ -551,13 +552,26 @@ func draw_page() -> void:
 	art(page,"fog-top-left.png",Rect2(Vector2(left,top),fog_size))
 	top_group=layer(page)
 	footer=layer(page)
-	art(top_group,"chapter-cloud.png",Rect2(575,5,522,141)).name="SelectorTitlePlate"
-	chapter_title = title(top_group,"",Rect2(715.5,65,241,54),35,Color("f5e8ce"),SERIF)
+	# Stable centered title: no cloud, no moving sibling when previous is absent.
+	chapter_number=title(top_group,"제1장",Rect2(690,48,118,54),26,Color("f5e8ce"),SERIF)
+	chapter_title = title(top_group,"",Rect2(808,44,182,60),35,Color("f5e8ce"),SERIF)
 	chapter_title.name = "HuntStageTitle"
+	var title_line:=HBoxContainer.new()
+	title_line.name="CenteredChapterTitle"
+	title_line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	title_line.alignment=BoxContainer.ALIGNMENT_CENTER
+	title_line.add_theme_constant_override("separation",14)
+	title_line.position=Vector2((DESIGN.x-540.)*.5,42)
+	title_line.size=Vector2(540,60)
+	top_group.add_child(title_line)
+	chapter_number.reparent(title_line)
+	chapter_title.reparent(title_line)
 	chapter_title.add_theme_color_override("font_shadow_color",Color(.07,.13,.22,.72))
 	chapter_title.add_theme_constant_override("shadow_offset_y",2)
-	chapter_arrow(-1, Rect2(700,79,26,26), "chapter-prev.png")
-	chapter_arrow(1, Rect2(936,74,36,36), "chapter-next.png")
+	var divider:=ColorRect.new();divider.color=Color("d6bd80");divider.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	divider.position=Vector2((DESIGN.x-540.)*.5,114);divider.size=Vector2(540,1);top_group.add_child(divider)
+	chapter_arrow(-1,Rect2(650,57,36,36),"chapter-prev.png")
+	chapter_arrow(1,Rect2(986,57,36,36),"chapter-next.png")
 	var back := action(top_group,Rect2(30-margin.x,50,65,64),exit_selection)
 	back.name="HuntSelectionBack"
 	back.accessibility_name="뒤로"
@@ -596,14 +610,15 @@ func draw_page() -> void:
 	update_groups()
 
 func update_prepare_button() -> void:
+	chapter_number.text="제%d장"%(chapter+1)
 	_update_enemy_info()
 	var stage: int = app.hunt_stage
 	var story_number := int(app.chapter_one_story_number(stage))
 	var selected_chapter := 0 if story_number > 0 else stage / STAGES_PER_CHAPTER
 	if selected_chapter == chapter:
-		chapter_title.text = "제1장 초원" if chapter==0 else "제2장 숲"
+		chapter_title.text = "초원" if chapter==0 else "숲"
 	else:
-		chapter_title.text = "제%d장 %s" % [chapter + 1, CHAPTERS[chapter]]
+		chapter_title.text = CHAPTERS[chapter]
 	prepare_button.disabled = selected_chapter != chapter or not app.hunt_stage_is_unlocked(stage)
 
 	auto_hunt_button.disabled = prepare_button.disabled or not bool(app.chapter_one_story_completions().get(app._hunt_auto_stage_key(stage), false))
@@ -626,7 +641,8 @@ func chapter_arrow(direction: int, rect: Rect2, asset: String) -> void:
 	)
 	button.disabled=chapter+direction<0 or chapter+direction>=CHAPTERS.size()
 	button.accessibility_name="이전 장" if direction<0 else "다음 장"
-	app.picture(button,preload("res://assets/ui/hunt-selection-00120/chapter_stone_plate.png"),Rect2(Vector2.ZERO,button.size))
+	button.visible=not (direction<0 and chapter==0)
+	button.focus_mode=Control.FOCUS_NONE
 	art(button,asset,Rect2(Vector2(10,10),rect.size))
 
 
@@ -802,24 +818,27 @@ func open_rules() -> void:
 	overlay.resized.connect(fit_panel)
 	fit_panel.call()
 	art(panel,"rules-panel-parchment.png",Rect2(Vector2.ZERO,panel.size))
-	var heading := title(panel,"사냥 규칙",Rect2(30,30,188,58),48,Color("3a2112"),SERIF)
+	var heading := title(panel,"사냥 규칙",Rect2(48,30,320,58),48,Color("3a2112"),SERIF)
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	art(panel,"rules-panel-divider.png",Rect2(30,112,1220,1))
-	var close := action(panel,Rect2(1205,11,64,64),app.close_modal)
+	var close := action(panel,Rect2(1168,27,64,64),app.close_modal)
 	close.name="HuntRulesClose"
 	close.accessibility_name="사냥 규칙 닫기"
 	art(close,"rules-panel-close.png",Rect2(Vector2.ZERO,close.size))
 	var statements := [
-		"[color=#733d18][b]스테이지[/b][/color]를 선택한 뒤 [color=#733d18][b]사냥 준비[/b][/color]를 누르세요.",
-		"완료한 사냥터는 [color=#733d18][b]다시 도전[/b][/color]할 수 있습니다.",
-		"한 스테이지를 완료하면 다음 스테이지가 열립니다. [color=#a32918][b]1-5[/b][/color]는 중간 보스, [color=#a32918][b]1-10[/b][/color]은 최종 보스입니다.",
+		"[b]전장 선택[/b]에서 전장을 고른 뒤 [b]전투 준비[/b]에서 출전할 동료를 배치하세요.",
+		"전장을 클리어하면 다음 전장이 열리고, 클리어한 전장에는 다시 도전할 수 있습니다.",
+		"초원 [b]1-5[/b]에는 강적, [b]1-10[/b]에는 최종 보스가 기다립니다.",
+		"[b]1-1~1-4 첫 도전[/b]은 이야기와 정해진 편성으로 진행됩니다.",
+		"클리어한 전장과 1-4 완료 후의 전장은 보유 동료 [b]1~3명[/b]을 자유롭게 편성합니다.",
+		"[b]패링에 성공[/b]하면 기존 규칙에서 열린 시간 안에 다음 동료의 연계를 입력하세요.",
 	]
 	for index in statements.size():
-		var y := 150.0+index*112.0
+		var y := 150.0+index*88.0
 		var badge := Panel.new()
 		panel.add_child(badge)
 		badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		badge.position=Vector2(30,y)
+		badge.position=Vector2(48,y)
 		badge.size=Vector2(54,44)
 		var style := StyleBoxFlat.new()
 		style.bg_color=Color(.71,.47,.20,.17)
@@ -831,8 +850,8 @@ func open_rules() -> void:
 		var sentence := RichTextLabel.new()
 		sentence.name = "HuntRule%d"%(index+1)
 		panel.add_child(sentence)
-		sentence.position=Vector2(106,y)
-		sentence.size=Vector2(1144,150 if index==2 else 100)
+		sentence.position=Vector2(124,y)
+		sentence.size=Vector2(1108,80)
 		sentence.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		sentence.fit_content=true
 		sentence.bbcode_enabled=true
@@ -840,8 +859,8 @@ func open_rules() -> void:
 		sentence.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		sentence.add_theme_font_override("normal_font",regular_font)
 		sentence.add_theme_font_override("bold_font",bold_font)
-		sentence.add_theme_font_size_override("normal_font_size",36)
-		sentence.add_theme_font_size_override("bold_font_size",36)
+		sentence.add_theme_font_size_override("normal_font_size",28)
+		sentence.add_theme_font_size_override("bold_font_size",28)
 		sentence.add_theme_color_override("default_color",Color("472916"))
 		sentence.text=statements[index]
 
@@ -893,7 +912,7 @@ func _update_enemy_info() -> void:
 		enemy_info=StageInformation.new()
 		# Figma 5329:842: right inset 46, aligned to Rules at x=1626.
 		var extra:=page.position/page.scale
-		enemy_info.position=Vector2(1626+extra.x-StageInformation.PANEL_SIZE.x,130-extra.y)
+		enemy_info.position=Vector2((DESIGN.x-StageInformation.PANEL_SIZE.x)*.5,126-extra.y)
 		page.add_child(enemy_info)
 	enemy_info.show()
 	enemy_info.present(number, information_revealed and not static_motion)
@@ -901,10 +920,10 @@ func _update_enemy_info() -> void:
 		information_revealed = true
 		information_wait = -1.0
 		if not static_motion:
-			var target := enemy_info.position.x
-			enemy_info.position.x = (size.x-page.position.x)/page.scale.x + 16.0
+			var target := enemy_info.position.y
+			enemy_info.position.y -= 28.0
 			information_entry = enemy_info.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			information_entry.tween_property(enemy_info,"position:x",target,INFORMATION_ENTRY_SECONDS)
+			information_entry.tween_property(enemy_info,"position:y",target,INFORMATION_ENTRY_SECONDS)
 
 func advance_information(delta: float) -> void:
 	if not app.application_active or not is_visible_in_tree() or information_wait < 0.0: return

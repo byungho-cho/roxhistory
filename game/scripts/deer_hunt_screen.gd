@@ -1131,7 +1131,7 @@ func build_preparation() -> void:
 
 func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
 	ReadinessArt.sky(parent, not use_common_meadow)
-	var ally := prep_image(parent,PREP_02E_HAN if selected_hunter==0 else hunter_portrait(selected_hunter),Rect2(643,4,105,105),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
+	var ally := prep_image(parent,_latest_power_portrait(selected_hunter),Rect2(643,4,105,105),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 	ally.name = "HuntBattleAllyPortrait" if in_battle else "HuntAllyReadinessPortrait"
 	var enemy_art := preload(PREP_02E_DIR+"deer-portrait.png") if _presented_prey_species()==ChapterOneCatalog.FLOWER else _portrait_for_prey()
 	var enemy := prep_image(parent,enemy_art,Rect2(963,4,120,104),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
@@ -1151,17 +1151,35 @@ func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
 		var x := (1673.0*.5-68.0-10.0-185.0 if index==0 else 1673.0*.5+68.0+10.0) if in_battle else (604.0 if index==0 else 930.0)
 		var plate := prep_image(parent,stones[index],Rect2(x,106,185,41))
 		plate.name = plate_names[index]
+		var value_shade:=TextureRect.new()
+		value_shade.name="PowerValueShade";value_shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var gradient:=Gradient.new()
+		gradient.offsets=PackedFloat32Array([0.,.22,.78,1.])
+		gradient.colors=PackedColorArray([Color(0,0,0,0),Color(0,0,0,.32),Color(0,0,0,.32),Color(0,0,0,0)])
+		var texture:=GradientTexture2D.new();texture.gradient=gradient
+		texture.fill_from=Vector2(0,.5);texture.fill_to=Vector2(1,.5)
+		value_shade.texture=texture;value_shade.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		plate.add_child(value_shade);value_shade.size=plate.size
 		prep_label(plate,MATCH.format_power(ratings[index]),Rect2(0,4,185,38),30,colors[index],PREP_02E_NUMBERS)
 	if in_battle and chapter_story_preview:
 		var planned: Array = ChapterOneCatalog.encounter(chapter_story_number).prey
 		var roster := caption(parent,"적 %d마리" % planned.size() if planned.size() > 1 else _presented_prey_name(),Rect2(),12)
 		roster.name = "ChapterPrepEnemyRosterCaption"
 		roster.hide()
+	if in_battle:
+		var dim:TextureRect=app.picture(parent,preload("res://assets/ui/result-00121/timer-shadow.svg"),Rect2(441.75,32.4867,77,31))
+		dim.name="BattleCountdownShadow"
+		dim.z_as_relative=false
+		dim.z_index=2099
+		for face in [ally,enemy]:face.z_index=1
 	return ally
 
 
 func _free_formation() -> bool:
 	return bool(chapter_story_encounter.get("free_formation", false))
+
+func _latest_power_portrait(index:int)->Texture2D:
+	return SkillHUD.PORTRAITS[["hangyeol","uram","saebom","gahui","bau"][clampi(index,0,4)]]
 
 func _formation_slot_count() -> int:
 	return 5 if _free_formation() else 3
@@ -1405,7 +1423,7 @@ func select_hunter(index: int) -> void:
 	hunt_audio.cue("S02")
 	for i in portrait_frames.size():
 		style_portrait(portrait_frames[i],prep_ally_indices[i]==index)
-	preparation_han_portrait.texture = PREP_02E_HAN if index==0 else hunter_portrait(index)
+	preparation_han_portrait.texture = _latest_power_portrait(index)
 	if prep_ally_portrait:
 		prep_ally_portrait.texture = preparation_han_portrait.texture
 	if duel_ally_portrait:
@@ -1784,13 +1802,14 @@ func _fit_integrated_header()->void:
 	if not combat_layout:return
 	var center:float=combat_safe.get_center().x
 	power_header.position=Vector2(center-480.,combat_safe.position.y-24.)
-	var specs:={"HuntBattleAllyPortrait":Rect2(302.5,46.5,23.343,21.69),"HuntBattleEnemyPortrait":Rect2(634,46.5,24.789,21.484),"HuntBattleStoneVS":Rect2(443.5,13.2367,73.5,69.5),"HuntBattleAllyPowerPlate":Rect2(329.824,46,106.157,23.527),"HuntBattleEnemyPowerPlate":Rect2(524.02,46,106.157,23.527)}
+	var specs:={"HuntBattleAllyPortrait":Rect2(302.381,8.7633,54.8857,51),"HuntBattleEnemyPortrait":Rect2(600.753,8.7633,58.8462,51),"HuntBattleStoneVS":Rect2(443.5,13.2367,73.5,69.5),"HuntBattleAllyPowerPlate":Rect2(329.824,36.2367,106.157,23.527),"HuntBattleEnemyPowerPlate":Rect2(524.02,36.2367,106.157,23.527)}
 	for child in power_header.get_children():
 		if not specs.has(str(child.name)):continue
 		var rect:Rect2=specs[str(child.name)]
 		child.position=rect.position;child.size=rect.size
 		if "PowerPlate" in str(child.name):
 			for label in child.get_children():
+				if label.name=="PowerValueShade":label.size=rect.size
 				if label is Label:
 					label.position=Vector2.ZERO;label.size=rect.size
 					label.add_theme_font_size_override("font_size",18)
@@ -5494,6 +5513,16 @@ func show_result() -> void:
 	deer.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var result := preload("res://scripts/hunt_result.gd").new()
 	result.app = app
+	result.first_story_attempt=chapter_story_number>=1 and chapter_story_number<=4 and not bool(previous_story.get(ChapterOneCatalog.STAGE_KEYS[chapter_story_number-1],false))
+	if is_instance_valid(chapter_story_battle):
+		for i in chapter_story_battle.ally_slots:
+			var unit:Dictionary=chapter_story_battle.units[i]
+			if unit.get("story_dormant",false):continue
+			var id:=str(unit.id);id="han" if id=="hangyeol" else id
+			result.participants.append({"id":id,"dead":unit.hp<=0,"name":{"han":"한결","uram":"우람","saebom":"새봄","gahui":"가희","bau":"바우"}.get(id,id)})
+	else:
+		for i in prep_ally_indices:
+			result.participants.append({"id":FORMATION_HERO_IDS[i],"dead":rules.party_hp[i]<=0,"name":["한결","우람","새봄","가희","바우"][i]})
 	result.won = rules.outcome == "win"
 	if result.won:
 		result.stars=earned_stars

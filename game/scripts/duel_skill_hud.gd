@@ -103,6 +103,8 @@ var portrait_inner:ColorRect
 var normal_inner:ColorRect
 var ultimate_inner:ColorRect
 var normal_dark:TextureRect
+var hit_overlay:Control
+var portrait_hit_cooldown:=0.0
 var ultimate_badge:Control
 var ultimate_dark:TextureRect
 
@@ -199,6 +201,8 @@ func _ready()->void:
 	linked_outer_glow.reparent(ultimate_badge.disc)
 	linked_outer_glow.position=Vector2.ONE*33.
 	linked_outer_glow.radius=31.5
+	hit_overlay=preload("res://scripts/hud_hit_overlay.gd").new()
+	add_child(hit_overlay)
 	move_child(name_strip,-1)
 	reset("hangyeol")
 
@@ -318,10 +322,6 @@ func enable_portrait_damage_feedback()->void:
 		vec4 original=COLOR;
 		if(defeated && has_defeated_art){
 			original=texture(defeated_art,UV);
-		}else if(!defeated && has_hurt_art && wound>0.0){
-			// Supplied states have different chest/face compositions. Show one
-			// authored state at a time instead of ghosting two misaligned faces.
-			original=texture(hurt_art,UV);
 		}
 		vec3 rgb=original.rgb;
 		float luma=dot(rgb, vec3(.2126,.7152,.0722));
@@ -334,6 +334,7 @@ func enable_portrait_damage_feedback()->void:
 	_load_portrait_hurt_art(character)
 
 func clear_portrait_damage_feedback()->void:
+	portrait_hit_cooldown=0.
 	portrait_feedback_last_hp=-1
 	portrait_feedback_age=0.
 	portrait_feedback_dead=false
@@ -344,13 +345,17 @@ func clear_portrait_damage_feedback()->void:
 func _sync_portrait_damage_feedback(health:int,living:bool,delta:float)->void:
 	if not portrait_feedback_enabled:return
 	portrait_feedback_age=maxf(0.,portrait_feedback_age-maxf(0.,delta))
+	portrait_hit_cooldown=maxf(0.,portrait_hit_cooldown-maxf(0.,delta))
 	portrait_feedback_dead=not living or health<=0
 	if portrait_feedback_dead:portrait_feedback_age=0.
-	elif portrait_feedback_last_hp>health:portrait_feedback_age=PORTRAIT_WOUND_SECONDS
+	elif portrait_feedback_last_hp>health and portrait_hit_cooldown<=0.:
+		portrait_feedback_age=PORTRAIT_WOUND_SECONDS
+		portrait_hit_cooldown=.40
 	portrait_feedback_last_hp=health
 	var wound:=smoothstep(0.,.47,portrait_feedback_age)
 	portrait_feedback_material.set_shader_parameter("wound",wound)
 	portrait_feedback_material.set_shader_parameter("defeated",portrait_feedback_dead)
+	hit_overlay.sample(portrait_feedback_age,not portrait_feedback_dead)
 
 
 func _load_portrait_hurt_art(id:String)->void:

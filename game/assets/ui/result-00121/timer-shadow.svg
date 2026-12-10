@@ -1,0 +1,20 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="154" height="62" viewBox="0 0 154 62" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="&#237;&#131;&#128;&#236;&#157;&#180;&#235;&#168;&#184; &#194;&#183; &#235;&#185;&#132;&#236;&#160;&#149;&#237;&#152;&#149;&#236;&#156;&#188;&#235;&#161;&#156; &#237;&#141;&#188;&#236;&#167;&#128;&#235;&#138;&#148; &#234;&#178;&#128;&#236;&#160;&#149; &#236;&#157;&#140;&#236;&#152;&#129;">
+<path id="Vector" d="M76 60C117.974 60 152 47.464 152 32C152 16.536 117.974 4 76 4C34.0264 4 0 16.536 0 32C0 47.464 34.0264 60 76 60Z" fill="url(#paint0_radial_0_4)"/>
+<path id="Vector_2" opacity="0.26" d="M91.2268 49.8443C120.213 45.7705 142.714 35.3744 141.484 26.6238C140.254 17.8733 115.759 14.082 86.7732 18.1557C57.787 22.2295 35.286 32.6256 36.5158 41.3762C37.7456 50.1267 62.2405 53.918 91.2268 49.8443Z" fill="url(#paint1_radial_0_4)"/>
+</g>
+<defs>
+<radialGradient id="paint0_radial_0_4" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(76 32) scale(76 28)">
+<stop stop-opacity="0.49"/>
+<stop offset="0.57" stop-opacity="0.39"/>
+<stop offset="0.83" stop-opacity="0.15"/>
+<stop offset="1" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="paint1_radial_0_4" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(89 34) rotate(-8) scale(53 16)">
+<stop stop-opacity="0.49"/>
+<stop offset="0.57" stop-opacity="0.39"/>
+<stop offset="0.83" stop-opacity="0.15"/>
+<stop offset="1" stop-opacity="0"/>
+</radialGradient>
+</defs>
+</svg>

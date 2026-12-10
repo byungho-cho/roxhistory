@@ -3241,6 +3241,7 @@ func close_hunt() -> void:
 	show_screen("hunt_select")
 
 func go_back() -> void:
+	if is_instance_valid(hunt) and is_instance_valid(hunt.power_result) and hunt.power_result.dismiss_level_up():return
 	if hunt_auto.locked:
 		hunt_power_ui.cancel_drag()
 		return
