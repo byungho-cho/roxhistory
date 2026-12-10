@@ -21,4 +21,13 @@ Root QA: `D:/workspace/roxhistory/build/qa-saebom-veil487`; prior Han entry QA i
 
 Physical Fold cover/unfold, device overdraw/readability, audio and performance are not verified. Internal captures at the corresponding ratios show transparent shells and readable actors/HUD; this is not a hardware claim. Legacy non-story production path is integrated and statically compared to the supplied patch, but full legacy battle playback remains unverified as recorded by the handoff. Public Android baseline470, Windows484/full474/immutable444 channels are preserved. Android compatible PCK only; no Windows publication requested in this scope.
 
-Packed verification and publication evidence will be appended after the final release checks.
+## Packed checks and publication
+
+Published Android0.470.487 from source `48c24bdd8192414d2cb55f48440532a5bb63585d` to the three immutable Android436/433/379 channels with486→487 difference updates. Native436 actual cumulative package: lifecycle11, first-story5, replay manual28 at1× +28 at2×, Han entry33;105 assertions. Legacy433 and379 each lifecycle11 +manual28;39 assertions each. Final nine processes exited0 and all183 packed assertions passed. Existing combat regression195 assertions passed in source, without any script/shader errors.
+
+An initial433 manual run passed all28 assertions then exited with a Windows access violation after the normal user quit/cleanup; its full logs remain `packed-433-manual-1x-shutdown-av.*`. An unchanged-artifact rerun passed28 and exited0. This initial exit failure is not described as a passing process or silently removed. Existing physics-space, ETC2-to-RGBA on this Windows GPU and renderer/ObjectDB cleanup diagnostics remain; physical Android shutdown/performance is not measured here.
+
+GitHub public source, assets/digests/sizes and downloaded catalogs verified. Signed catalog/policy runtime16 assertions and final difference reconstruction3 assertions passed. All six scoped compiled rally/entry/projection payloads/shader match the tested packages on every channel. Native436 whole pack matches the tested pack;433/379 differ only in the previously documented unrelated Han viewer compiler representation. No full-pack byte-identity claim for those two channels.
+
+Signed policy remains compatible-PCK-only; existing clients do not need APK replacement. Android full470, Windows0.470.484/full474 and immutable444 baseline remain unchanged. No APK/EXE or handoff copies created.487 is not a tenth-version cleanup. Public report: root `build/postpublish-verification-0.470.487.json`. Fold hardware and overlapping-shell readability on hardware remain unverified under the user's internal-verification release instruction.
+
