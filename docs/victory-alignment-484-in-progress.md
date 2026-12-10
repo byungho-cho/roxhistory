@@ -1,3 +1,5 @@
+> Historical provisional record. Superseded by [result-hud-followup-484.md](result-hud-followup-484.md) after the user supplied SVGs and added defeat/ultimate scope.
+
 # Victory alignment and centered field information — in progress
 
 2026-12-11 (Asia/Seoul). User requested the approved Figma `4602:904` victory screen be implemented independently of earlier combat fixes, then added the centered battlefield-information placement shown in their screenshot.

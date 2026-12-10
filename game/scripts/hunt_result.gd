@@ -5,6 +5,10 @@ const FAILURE_ROW_WIDTH := 436.0
 const CTA_WIDTH := 152.0
 const VICTORY_CTA_SIZE := Vector2(156,44)
 const VICTORY_CTA_GAP := 14.0
+const TITLE_ART := [preload("res://assets/ui/result-title-00122/defeat-title.svg"),preload("res://assets/ui/result-title-00122/victory-title.svg")]
+const BRUSH_ART := [preload("res://assets/ui/result-title-00122/defeat-brush.svg"),preload("res://assets/ui/result-title-00122/victory-brush.svg")]
+const TITLE_RECTS := [Rect2(780,283,335,167),Rect2(785,270,310,174)]
+const BRUSH_RECTS := [Rect2(735,413,446,67),Rect2(735,415,445,61)]
 const RESULT_SERIF := preload("res://assets/ui/hunt-prep-02e/NotoSerifKR-Bold.ttf")
 const VICTORY_INITIAL_SECONDS := 5.0
 const DEFEAT_INITIAL_SECONDS := 3.0
@@ -15,6 +19,8 @@ var first_story_attempt:=false
 var level_panel:Control
 var smoke:TextureRect
 var result_title:Label
+var result_title_art:TextureRect
+var title_ash:Node2D
 var actor_rect:=Rect2()
 var title_brush:TextureRect
 var stage_label:Label
@@ -71,8 +77,7 @@ void fragment() {
 		// Actor and UI are drawn after this layer and retain their own colours.
 		COLOR = vec4(mix(vec3(.0),vec3(.98,.70,.27),radial*.70), .50-radial*.16);
 	} else {
-		float spot = (1.0-smoothstep(0.0,1.0,length((p-vec2(.26,.40))/vec2(.22,.66))));
-		COLOR = vec4(vec3(.035,.025,.02), .46);
+		COLOR = vec4(vec3(.035,.025,.02), .48);
 	}
 }
 """
@@ -149,55 +154,29 @@ func fit(layout: Control) -> void:
 	layout.size=Vector2(size.x/factor,size.y/factor)
 	layout.scale=Vector2.ONE*factor
 	layout.position=Vector2.ZERO
-	if won:
-		fit_victory(layout)
-		return
-	var axis:=layout.size.x*.6583
-	title_group.position=Vector2(axis-216.,0)
-	stage_label.position=Vector2(0,layout.size.y*.197)
-	result_title.add_theme_font_size_override("font_size",144)
-	result_title.size=Vector2(432,result_title.get_combined_minimum_size().y)
-	result_title.scale=Vector2(1.15 if won else .90,layout.size.y*(.185 if won else .215)/result_title.size.y)
-	result_title.position=Vector2((432.-432.*result_title.scale.x)*.5,layout.size.y*.33-result_title.size.y*result_title.scale.y*.5)
-	title_brush.position=Vector2(76,layout.size.y*.389)
-	title_brush.size=Vector2(280,layout.size.y*(.033 if won else .045))
-	var message=title_group.get_node_or_null("DefeatMessage")
-	if message:message.position=Vector2(0,layout.size.y*.442)
-	var rows=title_group.get_node_or_null("ResultParticipants")
-	if rows:rows.position.y=layout.size.y*.54
-	if is_instance_valid(participants_heading):participants_heading.position.y=layout.size.y*.494
-	header.position=Vector2(24,24)
-	result_actions.position=Vector2(axis-(CTA_WIDTH*2.+16.)*.5,layout.size.y*.786)
-	grade_layer.size=layout.size
-	grade.set_shader_parameter("presentation_size",Vector2.ONE)
-	grade.set_shader_parameter("presentation_offset",Vector2.ZERO)
-	var actor_scale:=minf(layout.size.y/540.*.975,1.32)
-	actor_rect=Rect2(Vector2(layout.size.x*.30-480*actor_scale,layout.size.y*.833-418*actor_scale),Vector2(960,540)*actor_scale)
-	for actor in [result_last,result_first,result_video]:
-		if is_instance_valid(actor):actor.position=actor_rect.position;actor.size=actor_rect.size
-	if is_instance_valid(smoke):
-		var height:=layout.size.y*.82
-		smoke.size=Vector2(height*176./185.,height)
-		smoke.position=Vector2(layout.size.x*.30-smoke.size.x*.5,layout.size.y*.833-height)
-	for i in star_labels.size():star_labels[i].position=title_group.position+Vector2((432.-star_labels.size()*44.)*.5+44*i,layout.size.y*.439)
-	if is_instance_valid(reward_group):reward_group.position=title_group.position+Vector2(113,layout.size.y*.505)
-	if is_instance_valid(progress_note):progress_note.position.y=layout.size.y*.58
+	fit_result(layout)
 
-func fit_victory(layout:Control)->void:
+func fit_result(layout:Control)->void:
 	# The approved image is a 4:3 field contained by a wider Figma frame.
 	# Anchor to the actual game viewport; never reproduce its black side margins.
 	var axis:=layout.size.x*.6556
 	title_group.position=Vector2(axis-216.,0)
 	stage_label.position=Vector2(0,layout.size.y*.196)
 	stage_label.add_theme_font_size_override("font_size",24)
-	# Retain the current title/brush pending the supplied separated approved art.
-	# Their final glyph/texture is not reconstructed from the full-screen image.
-	result_title.add_theme_font_size_override("font_size",144)
-	result_title.size=Vector2(432,result_title.get_combined_minimum_size().y)
-	result_title.scale=Vector2(1.15,layout.size.y*.185/result_title.size.y)
-	result_title.position=Vector2((432.-432.*result_title.scale.x)*.5,layout.size.y*.33-result_title.size.y*result_title.scale.y*.5)
-	title_brush.position=Vector2(76,layout.size.y*.389)
-	title_brush.size=Vector2(280,layout.size.y*.033)
+	var ref_scale:=minf(layout.size.x/1445.,layout.size.y/1089.)
+	var index:=1 if won else 0
+	for pair in [[result_title_art,TITLE_RECTS[index]],[title_brush,BRUSH_RECTS[index]]]:
+		var art:TextureRect=pair[0];var rect:Rect2=pair[1]
+		art.position=Vector2(216.+(rect.position.x-947.5)*ref_scale,rect.position.y*ref_scale)
+		art.size=rect.size*ref_scale
+	result_title.position=result_title_art.position
+	result_title.size=result_title_art.size
+	if is_instance_valid(title_ash):title_ash.scale=result_title_art.size/TITLE_ART[index].get_size()
+	var message=title_group.get_node_or_null("DefeatMessage")
+	if message:message.position=Vector2(0,layout.size.y*.442)
+	var rows=title_group.get_node_or_null("ResultParticipants")
+	if rows:rows.position.y=layout.size.y*.54
+	if is_instance_valid(participants_heading):participants_heading.position.y=layout.size.y*.494
 	header.position=Vector2(24,24)
 	var button_width:=VICTORY_CTA_SIZE.x*2.+VICTORY_CTA_GAP
 	result_actions.position=Vector2(layout.size.x*.664-button_width*.5,layout.size.y*.784)
@@ -213,6 +192,10 @@ func fit_victory(layout:Control)->void:
 	actor_rect=Rect2(Vector2(layout.size.x*.31-480*actor_scale,layout.size.y*.83-418*actor_scale),Vector2(960,540)*actor_scale)
 	for actor in [result_last,result_first,result_video]:
 		if is_instance_valid(actor):actor.position=actor_rect.position;actor.size=actor_rect.size
+	if is_instance_valid(smoke):
+		var height:=layout.size.y*.82
+		smoke.size=Vector2(height*176./185.,height)
+		smoke.position=Vector2(layout.size.x*.31-smoke.size.x*.5,layout.size.y*.83-height)
 	for i in star_labels.size():
 		star_labels[i].size=Vector2(44,41)
 		star_labels[i].horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -254,30 +237,36 @@ func make_title() -> void:
 	write(title_group,stage_caption(),Rect2(0,0,432,34),22,Color("fff0d0"))
 	stage_label=title_group.get_child(title_group.get_child_count()-1) as Label
 	stage_label.name="ResultStageCaption"
-	var brush:=AtlasTexture.new();brush.atlas=preload("res://assets/ui/hunting-match/brush.png")
-	brush.region=Rect2(16,180,2144,380)
-	title_brush=app.picture(title_group,brush,Rect2(76,210,280,28))
+	var index:=1 if won else 0
+	title_brush=app.picture(title_group,BRUSH_ART[index],BRUSH_RECTS[index])
 	title_brush.stretch_mode=TextureRect.STRETCH_SCALE
-	title_brush.name="ResultTitleBrush";title_brush.modulate=Color(.65,.50,.35,.84) if won else Color(0,0,0,.88)
-	result_title=app.label(title_group,"승리" if won else "패배",116,Color("ecd8a8") if won else Color("c7caca"))
+	title_brush.name="ResultTitleBrush"
+	# Keep a semantic label for accessibility; the visible glyphs are the
+	# approved supplied paths, never a newly typeset or stretched font.
+	result_title=app.label(title_group,"승리" if won else "패배",1,Color.TRANSPARENT)
 	result_title.name="BattleResultTitle"
-	result_title.add_theme_color_override("font_outline_color",Color("ecd8a8") if won else Color("c7caca"))
-	result_title.add_theme_constant_override("outline_size",3 if won else 1)
-	result_title.add_theme_font_override("font",preload("res://assets/fonts/NanumBrushScript-Regular.ttf"))
-	result_title.position=Vector2(0,25);result_title.size=Vector2(432,130)
-	result_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	result_title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	apply_text_shadow(result_title)
+	result_title.accessibility_name="승리" if won else "패배"
+	result_title.add_theme_color_override("font_color",Color.TRANSPARENT)
+	result_title.add_theme_color_override("font_outline_color",Color.TRANSPARENT)
+	result_title.add_theme_color_override("font_shadow_color",Color.TRANSPARENT)
+	result_title.add_theme_constant_override("outline_size",0)
+	result_title_art=app.picture(title_group,TITLE_ART[index],TITLE_RECTS[index])
+	result_title_art.name="ResultTitleApprovedSVG"
 	if not won:
 		var ash:=Shader.new()
 		ash.code="""shader_type canvas_item;
 uniform float age=0.;
+varying vec4 tint;
+void vertex(){tint=COLOR;}
 void fragment(){
- vec4 c=COLOR;float edge=1.-smoothstep(.25,.88,c.a);
+ vec4 c=texture(TEXTURE,UV)*tint;float edge=1.-smoothstep(.25,.88,c.a);
  float grain=fract(sin(dot(FRAGCOORD.xy,vec2(12.9898,78.233)))*43758.5453);
- c.a*=1.-edge*grain*.55*smoothstep(.8,2.4,age);COLOR=c;
+ float brief=smoothstep(.22,.42,age)*(1.-smoothstep(.80,1.12,age));
+ c.a*=1.-edge*grain*.55*brief;COLOR=c;
 }"""
-		var material:=ShaderMaterial.new();material.shader=ash;result_title.material=material
+		var material:=ShaderMaterial.new();material.shader=ash;result_title_art.material=material
+		title_ash=preload("res://scripts/result_title_ash_484.gd").new()
+		title_ash.source=TITLE_ART[index];result_title_art.add_child(title_ash)
 
 func build_participants()->void:
 	write(title_group,"캐릭터 레벨업",Rect2(0,0,432,24),14,Color("dfc38f"))
@@ -408,7 +397,8 @@ func update_reveal() -> void:
 	var message=title_group.get_node_or_null("DefeatMessage")
 	if message:message.modulate.a=smoothstep(2.27,2.66,elapsed)
 	if is_instance_valid(smoke):smoke.sample(elapsed,reduced_motion,presentation_skipped)
-	if not won and result_title.material:result_title.material.set_shader_parameter("age",elapsed)
+	if not won and result_title_art.material:result_title_art.material.set_shader_parameter("age",2. if reduced_motion or presentation_skipped else elapsed)
+	if is_instance_valid(title_ash):title_ash.sample(elapsed,reduced_motion or presentation_skipped)
 	var rows=title_group.get_node_or_null("ResultParticipants")
 	if rows:rows.modulate.a=smoothstep(2.3,2.7,elapsed)
 	result_actions.visible=elapsed >= (3.2 if won else 2.74)
@@ -552,7 +542,7 @@ func result_button(parent: Control, value: String, x: float, primary: bool, call
 	button.custom_minimum_size = Vector2.ZERO
 	button.size = Vector2(CTA_WIDTH,40)
 	button.add_theme_font_override("font",RESULT_SERIF)
-	button.add_theme_font_size_override("font_size",22 if won else 19)
+	button.add_theme_font_size_override("font_size",22)
 	button.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	for state in ["normal","hover","pressed","focus"]:
 		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())

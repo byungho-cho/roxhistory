@@ -213,6 +213,9 @@ const INFORMATION_ENTRY_SECONDS := .24
 var information_wait := -1.0
 var information_revealed := false
 var information_entry: Tween
+var information_stone:TextureRect
+var information_loading:=false
+const INFORMATION_STONE_GAP:=80.0
 var sparrow:TextureRect
 var sparrow_flight:Tween
 var next_shine_age:=0.0
@@ -501,6 +504,8 @@ func update_groups() -> void:
 	if footer.visible and chapter == 0 and information_wait < 0.0 and not information_revealed:
 		information_stage = int(app.hunt_stage)
 		information_wait = INFORMATION_DELAY
+	if is_instance_valid(enemy_info) and (information_entry==null or not information_entry.is_running()):
+		enemy_info.position=information_position()
 
 func move_group(group: Control, start: float, shift: float, settled_y := 0.0) -> void:
 	group.visible=elapsed>=start
@@ -532,6 +537,7 @@ func draw_page() -> void:
 		remove_child(page)
 		page.queue_free()
 	stage_appearances.clear()
+	information_stone=null
 	page=layer(self)
 	var unit := minf(size.x/DESIGN.x,size.y/DESIGN.y)
 	skip_hint.visible=not entry_finished
@@ -694,6 +700,9 @@ func add_stage(slot: int) -> void:
 	var at:=Vector2(stone.get_center().x-ink.get_center().x*factor.x,stone.end.y-ink.end.y*factor.y)
 	appearance.rock=app.picture(tile,load(D0097+"stages/"+skin),Rect2(at-tile.position,extent))
 	appearance.rock.name="StageStone"
+	if slot==4:
+		information_stone=appearance.rock
+		information_stone.set_meta("ink_top",ink.position.y*factor.y)
 	appearance.rock.set_meta("state",state)
 	if current and not boss and not midboss:
 		var faces:Array=[]
@@ -901,8 +910,22 @@ func action(parent: Control, rect: Rect2, callback: Callable) -> DemoButton:
 
 const StageInformation := preload("res://scripts/hunt_stage_information.gd")
 
+func information_position()->Vector2:
+	var top:=STONE_RECTS[4].position.y+footer.position.y
+	if is_instance_valid(information_stone):
+		var global_top:=information_stone.get_global_transform()*Vector2(0,float(information_stone.get_meta("ink_top",0.)))
+		top=(page.get_global_transform().affine_inverse()*global_top).y
+	return Vector2((size.x*.5-page.position.x)/page.scale.x-StageInformation.PANEL_SIZE.x*.5,top-INFORMATION_STONE_GAP-StageInformation.PANEL_SIZE.y)
+
+func set_information_loading(active:bool)->void:
+	information_loading=active
+	if active:
+		if information_entry!=null:information_entry.kill()
+		if is_instance_valid(enemy_info):enemy_info.hide()
+	else:_update_enemy_info()
+
 func _update_enemy_info() -> void:
-	if not entry_finished or information_stage != int(app.hunt_stage) or chapter != 0 or information_wait > 0.0:
+	if information_loading or not entry_finished or information_stage != int(app.hunt_stage) or chapter != 0 or information_wait > 0.0:
 		if is_instance_valid(enemy_info):enemy_info.hide()
 		return
 	var number:=int(app.chapter_one_story_number(information_stage))
@@ -910,12 +933,8 @@ func _update_enemy_info() -> void:
 	if is_instance_valid(enemy_info) and enemy_info.get_parent()!=page:enemy_info=null
 	if not is_instance_valid(enemy_info):
 		enemy_info=StageInformation.new()
-		# Center the panel in the open field between the chapter heading and
-		# stage stones, matching the approved overview (centre at 40% height).
-		# Convert the viewport anchor into the existing design page coordinates
-		# so cover/unfolded ratios stay centered without resizing the panel.
-		var centre:=(size*Vector2(.5,.4)-page.position)/page.scale
-		enemy_info.position=centre-StageInformation.PANEL_SIZE*.5
+		# Relative to the visible top of stone5, even when it is locked.
+		enemy_info.position=information_position()
 		page.add_child(enemy_info)
 	enemy_info.show()
 	enemy_info.present(number, information_revealed and not static_motion)

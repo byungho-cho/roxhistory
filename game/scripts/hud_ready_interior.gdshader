@@ -6,6 +6,7 @@ uniform float clock=0.;
 uniform float burst_age=1.;
 uniform int kind=0;
 uniform bool shield_wave=false;
+uniform float energy_gain=1.;
 float wave(float seconds,float r,float angle){
  float q=mod(seconds+.035,1.46);
  float t=q/.72;
@@ -49,5 +50,5 @@ void fragment(){
  float rays=(1.-smoothstep(ray_edge-.10,ray_edge+.10,r))*.45*burst;
  float alpha=halo+ribbons+rays;
  if(shield_wave)alpha=alpha*.31+wave(dt,r,angle)+.42*wave(dt-.25,r,angle);
- COLOR=vec4(mix(energy_color.rgb,head_color.rgb,tint_mix*.40),clip*alpha);
+ COLOR=vec4(mix(energy_color.rgb,head_color.rgb,tint_mix*.40),clip*alpha*energy_gain);
 }

@@ -197,6 +197,12 @@ func _ready()->void:
 	badge.position=Vector2(-5,-10)
 	ultimate_badge=preload("res://scripts/ultimate_badge_00120.gd").new()
 	add_child(ultimate_badge)
+	# The small charge button is hidden after absorption. Its energy must travel
+	# with the enlarged badge too, between the background and transparent icon.
+	ultimate_inner.reparent(ultimate_badge.disc)
+	ultimate_inner.position=Vector2(1.5,1.5);ultimate_inner.size=Vector2(63,63)
+	ultimate_badge.disc.move_child(ultimate_inner,ultimate_badge.icon.get_index())
+	ultimate_inner.material.set_shader_parameter("energy_gain",1.45)
 	linked_outer_glow.reparent(ultimate_badge.disc)
 	linked_outer_glow.position=Vector2.ONE*33.
 	linked_outer_glow.radius=31.5
@@ -455,7 +461,6 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	normal_pulse.sample(normal_pop_age);ultimate_pulse.sample(ultimate_pop_age)
 	_sample_interior(portrait_inner,normal_border_arc.visible,chain_age,ultimate_pop_age,VFX_COLORS[character][1])
 	_sample_interior(normal_inner,badge_border_arc.visible,normal_age,normal_pop_age,VFX_COLORS[character][0])
-	_sample_interior(ultimate_inner,linked_outer_glow.visible,chain_age,ultimate_pop_age,VFX_COLORS[character][1],character=="uram")
 	var actionable:bool=context.get("chain_actionable",false) and not chain_button.disabled and not context.get("paused",false)
 	chain_hint_age=chain_hint_age+visual_delta if actionable else 0.
 	var hint_alpha:=.40+.60*absf(sin(chain_hint_age*TAU*4.)) if actionable else 1.
@@ -471,13 +476,22 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	normal_border_arc.hide()
 	portrait_inner.hide()
 	var covered:bool=ultimate_badge.sample(ultimate_progress,linked and ultimate_open,living,chain_allowed,context.get("paused",false),visual_delta)
+	# Trigger the ready wave at the existing enlargement, not .375s earlier
+	# while the icon is still falling. Reuse the same ready cycle and colours.
+	var active:bool=linked and ultimate_open and ultimate_badge.ready_age>=.375 and is_finite(ultimate_badge.ready_age)
+	var expansion_age:float=ultimate_badge.ready_age-.375 if active else INF
+	_sample_interior(ultimate_inner,active,chain_age,expansion_age,VFX_COLORS[character][1],character=="uram")
+	linked_outer_glow.update_ready(linked and ultimate_open,chain_age,expansion_age)
+	linked_outer_glow.strength=1.18 if active else 1.0
 	background.visible=not covered
 	portrait.get_parent().visible=not covered
 	frame.visible=not covered
 	name_strip.show()
 
 func notify_skill_started(action:String)->void:
-	if action=="chain":ultimate_badge.cast_started()
+	if action=="chain":
+		ultimate_badge.cast_started()
+		ultimate_inner.hide();linked_outer_glow.hide()
 
 
 func _pulse(parent:Control,center:Vector2,radius:float,blue:bool)->Control:

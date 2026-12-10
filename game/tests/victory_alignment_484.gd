@@ -38,6 +38,9 @@ func check_victory(r,label:String):
 	ck(r.reward_group.find_children('*','Label',true,false).size()==1,label+' no meat word label')
 	ck(r.coin_count.get_theme_font('font') is FontVariation,label+' native Figma variable amount font')
 	ck(r.bonus.z_index==4000 and not r.bonus.z_as_relative,label+' existing fireworks stay topmost')
+	ck(r.result_title_art.texture.resource_path.ends_with('victory-title.svg') and r.title_brush.texture.resource_path.ends_with('victory-brush.svg'),label+' supplied SVGs, no substituted font')
+	ck(r.title_brush.get_index()<r.result_title_art.get_index(),label+' SVG title above SVG brush')
+	ck(is_equal_approx(r.result_title_art.size.x/r.result_title_art.size.y,310./174.),label+' SVG title aspect unchanged')
 	for i in 2:
 		var button:Control=r.result_actions.get_child(i)
 		ck(button.size==r.VICTORY_CTA_SIZE,label+' CTA size '+str(i))
@@ -50,8 +53,12 @@ func check_information(selector,label:String):
 	ck(is_instance_valid(panel) and panel.visible,label+' info visible after existing entry delay')
 	if not is_instance_valid(panel):return
 	var centre:=panel.get_global_rect().get_center()
-	ck(centre.distance_to(Vector2(root.size)*Vector2(.5,.4))<.5,label+' field-centred panel')
-	ck(panel.size==Vector2(625,264),label+' existing panel dimensions')
+	ck(absf(centre.x-root.size.x*.5)<.5,label+' horizontal viewport centre')
+	var stone:TextureRect=selector.information_stone
+	var ink:=stone.texture.get_image().get_used_rect()
+	var top:Vector2=stone.get_global_transform()*Vector2(0,ink.position.y*stone.size.y/stone.texture.get_height())
+	ck(absf(top.y-panel.get_global_rect().end.y-80.*selector.page.scale.y)<.5,label+' 80 design pixels above visible stone5')
+	ck(panel.size.is_equal_approx(Vector2(625,264)),label+' existing panel dimensions '+str(panel.size))
 	ck(panel.mouse_filter==Control.MOUSE_FILTER_IGNORE,label+' panel never captures touches')
 	await shot('selection-'+label)
 func run():
@@ -98,19 +105,29 @@ func run():
 	selector=app.stage.get_node('HuntStageSelection');selector.draw_page()
 	await check_information(selector,'1280x720-stage10')
 	selector.choose(C.route_id(1));await frames(8);await shot('selection-1280x720-stage1')
-	# Compare original vs modified defeat over the exact same frozen field.
-	app.hunt_stage=C.route_id(1);app.show_screen('hunt');await frames(2)
-	var h=app.hunt;h.set_process(false);h.advance_arrival(h.arrival_duration);h.rules.outcome='loss';h.show_result();await frames(2)
-	var current=h.power_result;settle_result(current)
-	var changed:=await shot('defeat-current');var old_rect:Rect2=current.actor_rect
-	var old_participants:Array=current.participants.duplicate(true)
-	var old_first:bool=current.first_story_attempt
-	current.queue_free();h.power_result=null;await frames(3)
-	var old=load(OUT+'/original-hunt-result.gd').new();old.app=app;old.won=false;old.first_story_attempt=old_first;old.participants.assign(old_participants)
-	h.add_child(old);old.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);await frames(2);settle_result(old)
-	var original:=await shot('defeat-original')
-	ck(old.actor_rect==old_rect,'defeat actor geometry unchanged')
-	ck(changed.get_data()==original.get_data(),'defeat full-screen pixels unchanged')
+	# Latest request explicitly replaces the old "defeat unchanged" criterion.
+	for dims in [Vector2i(1280,720),Vector2i(1445,1089)]:
+		root.size=dims;await frames(3)
+		app.model.state[C.CLEARS_KEY]=clears
+		app.hunt_stage=C.route_id(1);app.show_screen('hunt');await frames(2)
+		var h=app.hunt;h.set_process(false);h.advance_arrival(h.arrival_duration);h.rules.outcome='loss';h.show_result();await frames(2)
+		var r=h.power_result;settle_result(r)
+		ck(r.result_title_art.texture.resource_path.ends_with('defeat-title.svg') and r.title_brush.texture.resource_path.ends_with('defeat-brush.svg'),'defeat supplied SVGs '+str(dims))
+		ck(r.title_brush.get_index()<r.result_title_art.get_index(),'defeat title above brush')
+		ck(r.result_actions.get_child(0).size==r.VICTORY_CTA_SIZE and r.result_actions.get_child(1).size==r.VICTORY_CTA_SIZE,'common victory/defeat button size')
+		ck(r.smoke.get_index()<r.result_last.get_index() and r.smoke.atlas.atlas.resource_path.ends_with('/result-00121/defeat-aura-10fps.png'),'reuse smoke behind existing actor')
+		ck(r.title_group.get_node_or_null('ResultParticipants')!=null,'replay level-up panel retained')
+		r.elapsed=.5;r.update_reveal();ck(r.title_ash.visible and r.title_ash.points.size()>0,'brief edge ash after initial stamp')
+		r.elapsed=1.3;r.update_reveal();ck(not r.title_ash.visible,'edge ash ends without fading the whole glyph')
+		r.reduced_motion=true;r.elapsed=.5;r.update_reveal();ck(not r.title_ash.visible and float(r.result_title_art.material.get_shader_parameter('age'))==2.,'reduced motion keeps a static opaque title')
+		r.reduced_motion=false;settle_result(r);await shot('game-defeat-'+str(dims.y));r.elapsed=1.5;r.presentation_skipped=false;r.update_reveal();await shot('game-defeat-smoke-'+str(dims.y))
+	for number in range(1,5):
+		app.model.state[C.CLEARS_KEY]={};app.model.state["hunt_cleared"]=0
+		app.hunt_stage=C.route_id(number);app.show_screen('hunt');await frames(2)
+		var h=app.hunt;h.set_process(false);h.advance_arrival(h.arrival_duration);h.rules.outcome='loss';h.show_result();await frames(2)
+		var r=h.power_result
+		ck(r.first_story_attempt and r.title_group.get_node_or_null('ResultParticipants')==null,'first story defeat shortcuts hidden '+str(number))
+		ck(r.find_child('*Gacha*',true,false)==null,'no undefined gacha shortcut '+str(number))
 	FileAccess.open(OUT+'/geometry.json',FileAccess.WRITE).store_string(JSON.stringify(geometry))
 	print('VICTORY484 RESULT ',checks,' checks ',failures,' failures')
 	app.queue_free();await frames(3);quit(int(failures>0))

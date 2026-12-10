@@ -62,6 +62,8 @@ const HUNT_PREP_MODELS := [
 const HUNT_PREP_WAIT_SECONDS := 10.0
 var hunt_preloader := HUNT_PRELOADER.new()
 var hunt_loading:Control
+var hunt_preparation_input:Control
+const HUNT_LOADING_SHOW_DELAY:=.15
 const HUNT_LOADING_UI=preload("res://scripts/hunt_loading_overlay.gd")
 const HUNT_BACKGROUND_DELAY:=2.0
 const HUNT_LAST_STAGE_KEY := "hunt_last_stage"
@@ -2842,6 +2844,8 @@ func _tick_background_hunt_warm(delta:float)->void:
 
 func show_hunt_loading()->void:
 	if is_instance_valid(hunt_loading):return
+	var selector:=stage.get_node_or_null("HuntStageSelection")
+	if is_instance_valid(selector):selector.set_information_loading(true)
 	hunt_loading=HUNT_LOADING_UI.new()
 	stage.add_child(hunt_loading)
 	hunt_loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -2852,6 +2856,12 @@ func close_hunt_loading()->void:
 		hunt_loading.hide()
 		hunt_loading.queue_free()
 	hunt_loading=null
+	if is_instance_valid(stage):
+		var selector:=stage.get_node_or_null("HuntStageSelection")
+		if is_instance_valid(selector):selector.set_information_loading(false)
+	if is_instance_valid(hunt_preparation_input):
+		hunt_preparation_input.hide();hunt_preparation_input.queue_free()
+	hunt_preparation_input=null
 
 # Temporary owner QA entry point. Never call the full save-reset path here.
 func confirm_hunt_progress_reset(on_reset: Callable) -> void:
@@ -3123,6 +3133,13 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: 
 		return
 	hunt_preparing = true
 	hunt_preparation_cancelled = false
+	# Block taps immediately, without drawing anything during a warm/fast entry.
+	# Android Back still reaches the existing cancellation path.
+	hunt_preparation_input=Control.new()
+	hunt_preparation_input.name="HuntPreparationInputBlock"
+	hunt_preparation_input.mouse_filter=Control.MOUSE_FILTER_STOP
+	stage.add_child(hunt_preparation_input)
+	hunt_preparation_input.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	audio.cue("action_click")
 	var paths := hunt_preparation_paths(selected_stage,party_change.get("party",[]))
 	hunt_preloader.set_paths(paths)
@@ -3151,7 +3168,7 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: 
 				succeeded = true
 				break
 			if wait_age >= HUNT_PREP_WAIT_SECONDS:break
-			show_hunt_loading()
+			if wait_age>=HUNT_LOADING_SHOW_DELAY:show_hunt_loading()
 		var frame_start := Time.get_ticks_msec()
 		await get_tree().process_frame
 		if application_active:wait_age += minf(.25,float(Time.get_ticks_msec()-frame_start)*.001)
