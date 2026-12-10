@@ -476,6 +476,7 @@ func _ready() -> void:
 	add_child(hunt_audio)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	ground = app.picture(self,COMMON_MEADOW if use_common_meadow else CLEARING,Rect2())
+	ground.z_as_relative=false;ground.z_index=-2
 	if use_common_meadow:
 		ground.name = "CommonMeadowBackdrop"
 		ground.stretch_mode = TextureRect.STRETCH_SCALE
@@ -606,6 +607,7 @@ func build_scenery() -> void:
 func _add_meadow_corner_haze() -> void:
 	var haze := ColorRect.new()
 	haze.name = "MeadowCornerHaze"
+	haze.z_as_relative=false;haze.z_index=-1
 	haze.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var shader := Shader.new()
 	shader.code = """
@@ -643,7 +645,7 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 	if combat_layout:
 		header_left.position.x = (_combat_left_edge() - canvas.position.x) / fit
 	header_right.position = Vector2(combat_safe.end.x - DESIGN.x, combat_safe.position.y) if combat_layout else Vector2(end.x - DESIGN.x, start.y)
-	preparation_power.position = Vector2(480 - 1673.0 * .5 * PREP_02E_SCALE, start.y)
+	preparation_power.position = Vector2(480 - 1673.0 * .5 * PREP_02E_SCALE, -canvas.position.y/fit)
 	power_header.position = preparation_power.position
 	if combat_layout or chapter_story_number > 0:
 		var center_chrome := _combat_center_header_rect()
@@ -686,6 +688,7 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 		power_lock_button.position = Vector2(chrome.end.x - 60.*fit - _combat_art_bounds(art).end.x, chrome.position.y - _combat_art_bounds(art).position.y)
 	_fit_pause_chrome(safe_area, chrome, fit)
 	_fit_stone_controls(fit)
+	_fit_integrated_header()
 
 
 func _place_stone_control(button: DemoButton, role: String, at: Vector2, fit: float) -> void:
@@ -1061,6 +1064,7 @@ func build_preparation() -> void:
 	footer_left = layer(preparation)
 	footer_right = layer(preparation)
 	preparation_power = layer(preparation)
+	preparation_power.z_as_relative=false;preparation_power.z_index=1200
 	power_header = MATCH.layer(canvas,Vector2.ZERO)
 	# VS, portraits and both ratings remain readable above all cinematic VFX.
 	power_header.z_as_relative = false
@@ -1144,13 +1148,14 @@ func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
 		vs.position.x = (1673.0 * PREP_02E_SCALE - vs.size.x) * .5
 	vs.name = "HuntBattleStoneVS" if in_battle else "HuntPreparationStoneVS"
 	var ratings := _preparation_power_ratings()
-	var stones := [preload("res://assets/ui/d0090/power_ally.svg"),preload("res://assets/ui/d0090/power_enemy.svg")]
+	var stones := [preload("res://assets/ui/result-followup-00121/power-ally.svg"),preload("res://assets/ui/result-followup-00121/power-enemy.svg")]
 	var colors := [Color("72c8ff"),Color("ff7568")]
 	var plate_names := ["HuntBattleAllyPowerPlate","HuntBattleEnemyPowerPlate"] if in_battle else ["HuntAllyPowerPlate","HuntEnemyPowerPlate"]
 	for index in stones.size():
 		var x := (1673.0*.5-68.0-10.0-185.0 if index==0 else 1673.0*.5+68.0+10.0) if in_battle else (604.0 if index==0 else 930.0)
 		var plate := prep_image(parent,stones[index],Rect2(x,106,185,41))
 		plate.name = plate_names[index]
+		plate.flip_h=index==1
 		var value_shade:=TextureRect.new()
 		value_shade.name="PowerValueShade";value_shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		var gradient:=Gradient.new()
@@ -1172,6 +1177,7 @@ func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
 		dim.z_as_relative=false
 		dim.z_index=2099
 		for face in [ally,enemy]:face.z_index=1
+	_layout_match_header(parent,in_battle)
 	return ally
 
 
@@ -1440,7 +1446,7 @@ func build_duel_header() -> void:
 	prep_sound_button.accessibility_name = "소리 설정"
 	prep_sound_button.set_meta("semantic_text",prep_sound_button.accessibility_name)
 	clear_button_art(prep_sound_button)
-	prep_image(prep_sound_button,preload(PREP_02E_DIR+"settings.png"),Rect2(0,0,77,77))
+	prep_image(prep_sound_button,preload("res://assets/ui/combat-stone-00119/settings.png"),Rect2(0,0,77,77))
 	prep_sound_button.hide()
 	prep_camera_button = make_button(header_right,"",prep_rect(Rect2(1442,19,77,77)),_toggle_prep_camera_guide)
 	prep_camera_button.z_as_relative = false
@@ -1448,7 +1454,7 @@ func build_duel_header() -> void:
 	prep_camera_button.name = "HuntPreparationCamera"
 	prep_camera_button.accessibility_name = "카메라 조정 (F7)" if OS.has_feature("windows") else "카메라 조정"
 	clear_button_art(prep_camera_button)
-	prep_image(prep_camera_button,preload(PREP_02E_DIR+"camera.png"),Rect2(0,0,77,77))
+	prep_image(prep_camera_button,preload("res://assets/ui/result-followup-00121/camera-stone.png"),Rect2(0,0,77,77))
 	prep_camera_button.hide()
 	location_brush = prep_image(header_left,preload(PREP_02E_DIR+"title-stone.png"),Rect2(89,29,253,62))
 	var stage_title := preload("res://scripts/hunt_stage_selection.gd").stage_title(int(app.hunt_stage), chapter_story_number)
@@ -1458,7 +1464,7 @@ func build_duel_header() -> void:
 	exit_button.z_index = CHROME_Z
 	exit_button.name = "ExitHunt"
 	clear_button_art(exit_button)
-	prep_back_art = prep_image(exit_button,preload(PREP_02E_DIR+"back.svg"),Rect2(0,0,77,77))
+	prep_back_art = prep_image(exit_button,preload("res://assets/ui/combat-stone-00119/back.png"),Rect2(0,0,77,77))
 	combat_back_art = app.picture(exit_button,preload(PREP_ART+"back-arrow-alpha.svg"),Rect2(0,0,48,48))
 	combat_back_art.hide()
 	battle_header = layer(header)
@@ -1784,7 +1790,6 @@ func _fit_pause_chrome(safe_area: Rect2, chrome: Rect2, fit: float) -> void:
 		var center_chrome := _combat_center_header_rect()
 		battle_countdown.position = Vector2(center_chrome.get_center().x + .25*fit - battle_countdown.size.x*.5*fit, (47.9867-battle_countdown.size.y*.5)*fit)
 		battle_countdown.scale = Vector2.ONE * fit
-		_fit_integrated_header()
 		battle_countdown.z_index = 2100
 	if is_instance_valid(pause_actions):
 		pause_actions.scale = Vector2.ONE * fit
@@ -1798,21 +1803,32 @@ func _fit_pause_chrome(safe_area: Rect2, chrome: Rect2, fit: float) -> void:
 	_fit_stone_pause_controls(fit)
 
 
-func _fit_integrated_header()->void:
-	if not combat_layout:return
-	var center:float=combat_safe.get_center().x
-	power_header.position=Vector2(center-480.,combat_safe.position.y-24.)
-	var specs:={"HuntBattleAllyPortrait":Rect2(302.381,8.7633,54.8857,51),"HuntBattleEnemyPortrait":Rect2(600.753,8.7633,58.8462,51),"HuntBattleStoneVS":Rect2(443.5,13.2367,73.5,69.5),"HuntBattleAllyPowerPlate":Rect2(329.824,36.2367,106.157,23.527),"HuntBattleEnemyPowerPlate":Rect2(524.02,36.2367,106.157,23.527)}
-	for child in power_header.get_children():
+func _layout_match_header(group:Control,in_battle:bool)->void:
+	# Approved 4558:822 preparation and 5622:2232 combat coordinates.
+	# Portrait and lacquer plate share a bottom edge, with the portrait at the outside end.
+	var specs:Dictionary
+	if in_battle:
+		specs={"HuntBattleAllyPortrait":Rect2(302.381,8.7633,54.8857,51),"HuntBattleEnemyPortrait":Rect2(600.753,8.7633,58.8462,51),"HuntBattleStoneVS":Rect2(443.5,13.2367,73.5,69.5),"HuntBattleAllyPowerPlate":Rect2(329.824,36.2367,106.157,23.527),"HuntBattleEnemyPowerPlate":Rect2(524.02,36.2367,106.157,23.527)}
+	else:
+		specs={"HuntAllyReadinessPortrait":prep_rect(Rect2(530.28,6.36,94.623,87.924)),"HuntEnemyReadinessPortrait":prep_rect(Rect2(1044.68,6.36,101.451,87.924)),"HuntPreparationStoneVS":prep_rect(Rect2(773.57,14.07,126.714,119.818)),"HuntAllyPowerPlate":prep_rect(Rect2(577.6,53.72,183.014,40.56)),"HuntEnemyPowerPlate":prep_rect(Rect2(912.39,53.72,183.014,40.56))}
+	for child in group.get_children():
 		if not specs.has(str(child.name)):continue
 		var rect:Rect2=specs[str(child.name)]
 		child.position=rect.position;child.size=rect.size
+		if "Portrait" in str(child.name):child.z_index=1
 		if "PowerPlate" in str(child.name):
 			for label in child.get_children():
 				if label.name=="PowerValueShade":label.size=rect.size
 				if label is Label:
-					label.position=Vector2.ZERO;label.size=rect.size
-					label.add_theme_font_size_override("font_size",18)
+					label.position=Vector2(rect.size.x*.15,0);label.size=Vector2(rect.size.x*.70,rect.size.y)
+					label.add_theme_font_size_override("font_size",17)
+
+
+func _fit_integrated_header()->void:
+	if not combat_layout and chapter_story_number<=0:return
+	var center:float=combat_safe.get_center().x
+	power_header.position=Vector2(center-480.,combat_safe.position.y-24.)
+	_layout_match_header(power_header,true)
 
 
 func _refresh_battle_countdown() -> void:

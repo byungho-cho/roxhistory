@@ -2,7 +2,8 @@ extends Control
 
 const ART := "res://assets/ui/hunt-result/"
 const FAILURE_ROW_WIDTH := 436.0
-const CTA_WIDTH := 170.0
+const CTA_WIDTH := 152.0
+const RESULT_SERIF := preload("res://assets/ui/hunt-prep-02e/NotoSerifKR-Bold.ttf")
 const VICTORY_INITIAL_SECONDS := 5.0
 const DEFEAT_INITIAL_SECONDS := 3.0
 
@@ -13,6 +14,9 @@ var level_panel:Control
 var smoke:TextureRect
 var result_title:Label
 var actor_rect:=Rect2()
+var title_brush:TextureRect
+var stage_label:Label
+var participants_heading:Label
 var won: bool
 var stars := 0
 var reward: Dictionary = {}
@@ -62,7 +66,7 @@ void fragment() {
 	float radial = (1.0-smoothstep(0.0,1.0,length((p-vec2(.25,.46))/vec2(.41,.73))));
 	if (victory) {
 		float warm = radial * .24;
-		COLOR = vec4(mix(vec3(.0),vec3(.98,.73,.30),radial), .16+warm);
+		COLOR = vec4(mix(vec3(.0),vec3(.98,.73,.30),radial), .24+warm);
 	} else {
 		float spot = (1.0-smoothstep(0.0,1.0,length((p-vec2(.26,.40))/vec2(.22,.66))));
 		COLOR = vec4(vec3(.035,.025,.02), .46);
@@ -120,7 +124,7 @@ func _ready() -> void:
 	if won:
 		build_rewards()
 	else:
-		write(title_group,"전력을 정비하고 다시 도전하세요.",Rect2(0,160,432,32),21,Color("f4e7cc"))
+		write(title_group,"전력을 정비하고 다시 도전하세요.",Rect2(0,160,432,32),20,Color("f4e7cc"))
 		title_group.get_child(title_group.get_child_count()-1).name="DefeatMessage"
 		if not first_story_attempt:build_participants()
 	result_audio = AudioStreamPlayer.new()
@@ -142,22 +146,36 @@ func fit(layout: Control) -> void:
 	layout.size=Vector2(size.x/factor,size.y/factor)
 	layout.scale=Vector2.ONE*factor
 	layout.position=Vector2.ZERO
-	var center:=layout.size.x*.5
-	title_group.position=Vector2(center,minf(layout.size.y*.22,layout.size.y-422.))
+	var axis:=layout.size.x*.6583
+	title_group.position=Vector2(axis-216.,0)
+	stage_label.position=Vector2(0,layout.size.y*.197)
+	result_title.add_theme_font_size_override("font_size",144)
+	result_title.size=Vector2(432,result_title.get_combined_minimum_size().y)
+	result_title.scale=Vector2(1.30 if won else .90,layout.size.y*.215/result_title.size.y)
+	result_title.position=Vector2((432.-432.*result_title.scale.x)*.5,layout.size.y*.33-result_title.size.y*result_title.scale.y*.5)
+	title_brush.position=Vector2(76,layout.size.y*.389)
+	title_brush.size=Vector2(280,layout.size.y*.045)
+	var message=title_group.get_node_or_null("DefeatMessage")
+	if message:message.position=Vector2(0,layout.size.y*.442)
+	var rows=title_group.get_node_or_null("ResultParticipants")
+	if rows:rows.position.y=layout.size.y*.54
+	if is_instance_valid(participants_heading):participants_heading.position.y=layout.size.y*.494
 	header.position=Vector2(24,24)
-	result_actions.position=Vector2(center+37,layout.size.y-72)
+	result_actions.position=Vector2(axis-(CTA_WIDTH*2.+16.)*.5,layout.size.y*.786)
 	grade_layer.size=layout.size
 	grade.set_shader_parameter("presentation_size",Vector2.ONE)
 	grade.set_shader_parameter("presentation_offset",Vector2.ZERO)
-	actor_rect=Rect2(Vector2(center-240-480*1.15,layout.size.y-36-418*1.15),Vector2(960,540)*1.15)
+	var actor_scale:=minf(layout.size.y/540.*.975,1.32)
+	actor_rect=Rect2(Vector2(layout.size.x*.30-480*actor_scale,layout.size.y*.833-418*actor_scale),Vector2(960,540)*actor_scale)
 	for actor in [result_last,result_first,result_video]:
 		if is_instance_valid(actor):actor.position=actor_rect.position;actor.size=actor_rect.size
 	if is_instance_valid(smoke):
 		var height:=layout.size.y*.82
 		smoke.size=Vector2(height*176./185.,height)
-		smoke.position=Vector2(center-240-smoke.size.x*.5,layout.size.y-36-height)
-	for i in star_labels.size():star_labels[i].position=title_group.position+Vector2(150+44*i,188)
-	if is_instance_valid(reward_group):reward_group.position=title_group.position+Vector2(105,240)
+		smoke.position=Vector2(layout.size.x*.30-smoke.size.x*.5,layout.size.y*.833-height)
+	for i in star_labels.size():star_labels[i].position=title_group.position+Vector2((432.-star_labels.size()*44.)*.5+44*i,layout.size.y*.439)
+	if is_instance_valid(reward_group):reward_group.position=title_group.position+Vector2(113,layout.size.y*.505)
+	if is_instance_valid(progress_note):progress_note.position.y=layout.size.y*.58
 
 func stage_caption()->String:
 	var number:int=app.chapter_one_story_number(int(app.hunt_stage))
@@ -178,23 +196,30 @@ func build_actions() -> void:
 	result_actions = section(plate,"ResultActions")
 	result_actions.position = Vector2(575,449)
 	var a := result_button(result_actions,"전장 선택" if won else "마을로",0,false,app.close_hunt if won else app.leave_hunt_result_to_village)
-	var b := result_button(result_actions,"이어서 하기" if won else "다시 준비",188,true,app.prepare_next_hunt if won else app.retry_hunt)
+	var b := result_button(result_actions,"이어서 하기" if won else "다시 준비",CTA_WIDTH+16.,true,app.prepare_next_hunt if won else app.retry_hunt)
 	a.name = "ResultStageSelect" if won else "ResultLeave"
 	b.name = "ResultNextStage" if won else "ResultRetry"
 	for item in [a,b]:
 		item.position.y = 0.0
-		item.size = Vector2(170,45)
+		item.size = Vector2(CTA_WIDTH,40)
 		var skin := item.get_child(0) as TextureRect
 		skin.size = item.size
 	if won and app.next_hunt_stage_id() < 0:
 		b.hide()
 
 func make_title() -> void:
-	write(title_group,stage_caption(),Rect2(0,-12,432,42),27,Color("fff0d0"))
-	result_title=app.label(title_group,"승리" if won else "패배",116,Color("ffdf9a") if won else Color("d2d4d6"))
+	write(title_group,stage_caption(),Rect2(0,0,432,34),22,Color("fff0d0"))
+	stage_label=title_group.get_child(title_group.get_child_count()-1) as Label
+	stage_label.name="ResultStageCaption"
+	var brush:=AtlasTexture.new();brush.atlas=preload("res://assets/ui/hunting-match/brush.png")
+	brush.region=Rect2(16,180,2144,380)
+	title_brush=app.picture(title_group,brush,Rect2(76,210,280,28))
+	title_brush.stretch_mode=TextureRect.STRETCH_SCALE
+	title_brush.name="ResultTitleBrush";title_brush.modulate=Color(0,0,0,.88)
+	result_title=app.label(title_group,"승리" if won else "패배",116,Color("ecd8a8") if won else Color("c7caca"))
 	result_title.name="BattleResultTitle"
-	result_title.add_theme_color_override("font_outline_color",Color("ffdf9a") if won else Color("d2d4d6"))
-	result_title.add_theme_constant_override("outline_size",2)
+	result_title.add_theme_color_override("font_outline_color",Color("ecd8a8") if won else Color("c7caca"))
+	result_title.add_theme_constant_override("outline_size",1)
 	result_title.add_theme_font_override("font",preload("res://assets/fonts/NanumBrushScript-Regular.ttf"))
 	result_title.position=Vector2(0,25);result_title.size=Vector2(432,130)
 	result_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -212,6 +237,9 @@ void fragment(){
 		var material:=ShaderMaterial.new();material.shader=ash;result_title.material=material
 
 func build_participants()->void:
+	write(title_group,"캐릭터 레벨업",Rect2(0,0,432,24),14,Color("dfc38f"))
+	participants_heading=title_group.get_child(title_group.get_child_count()-1) as Label
+	participants_heading.name="ResultParticipantsHeading"
 	var row:=section(title_group,"ResultParticipants")
 	row.position=Vector2((432.-(participants.size()*112.-16.))*.5,212)
 	for i in participants.size():
@@ -261,6 +289,8 @@ func build_rewards() -> void:
 	var message := "진행 보상 · 다음 전장 해금" if unlocked else ("진행 보상" if progression_advanced else "이미 완료한 전장입니다.")
 	progress_note = app.label(title_group,message,18,Color("f1daaf"))
 	progress_note.name="ResultProgressNotice"
+	progress_note.add_theme_font_override("font",RESULT_SERIF)
+	progress_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	progress_note.position=Vector2(0,292)
 	progress_note.size=Vector2(432,32)
 	apply_text_shadow(progress_note)
@@ -272,12 +302,17 @@ func build_rewards() -> void:
 		star_labels.append(star)
 	reward_group=section(plate,"ResultRewardReveal")
 	reward_group.position=Vector2(497,239)
+	var chip:=Panel.new();chip.name="RewardChip";chip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var chip_style:=StyleBoxFlat.new();chip_style.bg_color=Color(.17,.10,.045,.53);chip_style.set_corner_radius_all(12)
+	chip.add_theme_stylebox_override("panel",chip_style);chip.size=Vector2(206,36);reward_group.add_child(chip)
 	if int(reward.get("meat",0)) > 0:
-		app.picture(reward_group,DemoArt.icon("meat"),Rect2(0,0,31,31)).name="HuntRewardMeatIcon"
+		app.picture(reward_group,DemoArt.icon("meat"),Rect2(12,2.5,31,31)).name="HuntRewardMeatIcon"
 		coin_count=app.label(reward_group,"고기 +%d" % int(reward.meat),22,Color("fff0d0"))
 		coin_count.name="HuntRewardMeat"
-		coin_count.position=Vector2(41,0)
-		coin_count.size=Vector2(177,34)
+		coin_count.add_theme_font_override("font",RESULT_SERIF)
+		coin_count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		coin_count.position=Vector2(49,0)
+		coin_count.size=Vector2(147,36)
 		apply_text_shadow(coin_count)
 
 func make_actor() -> void:
@@ -432,12 +467,13 @@ func draw_bursts() -> void:
 		var p := (time-2.15)/.40
 		for i in 22:
 			var axis := Vector2.from_angle(i*TAU/22)
-			var at := reward_group.position+Vector2(15.5,15.5)+axis*(5.0+41.0*p)
+			var at := reward_group.position+Vector2(27.5,18.)+axis*(5.0+41.0*p)
 			bonus.draw_circle(at,2.8*(1-p)+.6,Color("ffe59c",1.0-p))
 
 
 func write(parent: Control, value: String, rect: Rect2, font_size: int, color: Color) -> void:
 	var label: Label = app.label(parent,value,font_size,color)
+	label.add_theme_font_override("font",RESULT_SERIF)
 	label.position = rect.position
 	label.size = rect.size
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -465,7 +501,9 @@ func result_button(parent: Control, value: String, x: float, primary: bool, call
 	var button: DemoButton = app.button(parent,value,func(): _leave(callback))
 	button.position = Vector2(x,427)
 	button.custom_minimum_size = Vector2.ZERO
-	button.size = Vector2(CTA_WIDTH,52)
+	button.size = Vector2(CTA_WIDTH,40)
+	button.add_theme_font_override("font",RESULT_SERIF)
+	button.add_theme_font_size_override("font_size",20)
 	for state in ["normal","hover","pressed","focus"]:
 		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	for key in ["font_color","font_hover_color","font_pressed_color"]:

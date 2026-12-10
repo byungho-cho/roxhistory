@@ -10,6 +10,7 @@ static func branch(parent:Control,rect:Rect2,_animated:=false)->TextureRect:
  return picture
 static func sky(parent:Control, include_paint := true)->Control:
  var root:=Control.new();root.name="PowerSkyBackdrop"
+ root.z_as_relative=false;root.z_index=-1
  root.mouse_filter=Control.MOUSE_FILTER_IGNORE
  root.position=Vector2(-480,-10);root.size=Vector2(960,134.222)
  parent.add_child(root)
