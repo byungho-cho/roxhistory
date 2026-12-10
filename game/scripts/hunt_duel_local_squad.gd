@@ -261,6 +261,8 @@ var heavy_events:Array[Dictionary]=[]
 var gong_events:Array[Dictionary]=[]
 var last_gong_cast:=-INF
 var elapsed:=0.0
+var rally_veil := preload("res://scripts/saebom_approved/rally_golden_veil.gd").new()
+var rally_veil_last_clock := 0.0
 var acc:=0.0
 var ended:=false
 const URAM_GUARD_EARLIEST:=.62
@@ -350,6 +352,8 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 	rally_silver_back.name="SaebomRallyWingForeground"
 	add_child(rally_silver_back)
 	rally_silver_back.draw.connect(_paint_rally_silver_wings)
+	add_child(rally_veil)
+	rally_veil.configure(0, 598)
 	paint=Node2D.new();paint.z_index=600;add_child(paint)
 	paint.draw.connect(_paint)
 	bars_paint=Node2D.new();bars_paint.z_index=601;add_child(bars_paint)
@@ -1490,7 +1494,32 @@ func tick_ally_death_outro(delta: float) -> bool:
 		complete = complete and float(u.age) >= float(u.actor.duration) + DeathArt.ALLY_RESULT_HOLD
 	return complete
 
+func _sync_rally_veil() -> void:
+	if not is_instance_valid(rally_veil):
+		return
+	var step := maxf(0.0, elapsed - rally_veil_last_clock)
+	if elapsed < rally_veil_last_clock or not story_outcome.is_empty():
+		rally_veil.clear()
+	rally_veil_last_clock = elapsed
+	if not story_outcome.is_empty():
+		return
+	var feet := PackedVector2Array()
+	var heads := PackedVector2Array()
+	var remaining := PackedFloat32Array()
+	for i in mini(ally_slots, units.size()):
+		var ally := units[i]
+		var foot: Vector2 = ally.feet
+		var active := int(ally.hp) > 0 and not bool(ally.get("story_dormant", false))
+		var time_left := maxf(0.0, float(ally.rally) - elapsed) if active else 0.0
+		feet.append(foot)
+		var head: Vector2 = aim.bone_point(ally.actor, "head") if time_left > 0.0 else foot - Vector2(0, 88)
+		heads.append(head)
+		remaining.append(time_left)
+	rally_veil.present(step, feet, heads, remaining, effect_level)
+
+
 func present_victory(delta: float) -> void:
+	rally_veil.clear()
 	if story_outcome != "win":return
 	if victory_age < 0.0:
 		victory_age = 0.0
@@ -2239,15 +2268,18 @@ func _resolve(i:int)->void:
 		if int(u.hp)<=0 or _target(i)<0:return
 		var arrival_support:=bool(u.get("story_arrival_rally",false))
 		var start := rally_silver_cast_at + SaebomRes071.RALLY_CONTACT/Tempo.rate("saebom","chain") if campaign_saebom != null else elapsed
+		var veil_recipients := PackedVector2Array()
 		for k in ally_slots:
 			if arrival_support and k==i and campaign_saebom==null:continue
 			if units[k].get("story_dormant",false):continue
 			if units[k].hp>0 and (campaign_saebom!=null or arrival_support or not local_melee_polish or units[k].feet.distance_to(u.feet)<=190.0):
 				units[k].rally=start+(5.0 if local_melee_polish else 4.0)
+				veil_recipients.append(units[k].feet)
 				if not local_melee_polish and k!=i and bom_ally_draw.is_valid() and units[k].feet.distance_to(u.feet)<=190.0:
 					group_bom_ally_events.append({"at":elapsed,"unit":k})
 		if not authored_draw.is_valid():glints.append({"at":elapsed,"point":u.feet-Vector2(0,20),"tint":Color("ffc971")})
 		hits.append({"from":i,"target":-1,"type":"rally","result":"support"})
+		rally_veil.launch(veil_recipients, u.feet)
 		if arrival_support:
 			u.erase("story_arrival_rally")
 			return # Arrival support uses only the normal short buff, not the 3SP attack cloud.
@@ -3323,6 +3355,7 @@ func _draw_pose(dt:float)->void:
 		actor.death_effect.modulate.a = 0.0 if hide_effects else 1.0
 
 	_sync_skill_huds(dt)
+	_sync_rally_veil()
 	if is_instance_valid(uram_ground_layer):
 		uram_ground_layer.self_modulate=ambient
 		uram_ground_layer.queue_redraw()

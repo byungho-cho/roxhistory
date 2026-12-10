@@ -2934,6 +2934,7 @@ const PreyFx := preload("res://scripts/hunt_production_prey_effects.gd")
 const RallyFx := preload("res://scripts/hunt_production_saebom_rally_vfx.gd")
 var prey_art := PreyFx.new(HEAVY_HIT)
 var rally_art := RallyFx.new()
+var rally_veil := preload("res://scripts/saebom_approved/rally_golden_veil.gd").new()
 var battle_vfx_under:Node2D
 var battle_vfx_front:Node2D
 var prey_wake: Array = []
@@ -3032,6 +3033,8 @@ func _setup_native_hunt_art(actor_group:Node2D) -> void:
 	battle_vfx_under.draw.connect(_draw_normal_hunt_art.bind(false))
 	battle_vfx_front.draw.connect(_draw_normal_hunt_art.bind(true))
 	rally_art.setup(battlefield, actor_group,hunters[RULES.SAEBOM] as SaebomRig)
+	battlefield.add_child(rally_veil)
+	rally_veil.configure(0, 3)
 
 
 func _update_native_hunt_art(elapsed:float,previous_pose_clock:float) -> void:
@@ -3044,6 +3047,21 @@ func _update_native_hunt_art(elapsed:float,previous_pose_clock:float) -> void:
 		living.append(rules.party_hp[i] > 0)
 	var rally_before:float = rally_art.age
 	rally_art.tick(elapsed,feet,living,rules.rally_remaining)
+	var veil_feet := PackedVector2Array()
+	var veil_heads := PackedVector2Array()
+	var veil_remaining := PackedFloat32Array()
+	for i in hunters.size():
+		var hunter := hunters[i]
+		var foot: Vector2 = hunter.position
+		var head: Vector2 = foot - Vector2(0, 91.0)
+		var remaining := float(rules.rally_remaining[i]) if i < rules.rally_remaining.size() and living[i] else 0.0
+		veil_feet.append(foot)
+		veil_heads.append(head)
+		veil_remaining.append(remaining)
+	if result_shown or not rules.outcome.is_empty():
+		rally_veil.clear()
+	else:
+		rally_veil.present(elapsed, veil_feet, veil_heads, veil_remaining, app.battle_effect_level())
 	if rally_art.active and rally_before<.62 and rally_art.age>=.62:
 		_start_camera_accent("rally",hunters[RULES.SAEBOM].position)
 	for i in range(manual_effects.size()-1,-1,-1):
@@ -4485,6 +4503,10 @@ func _advance_hunt_frame(delta: float) -> void:
 					if rules.party_hp[i] > 0 and positions[RULES.SAEBOM].distance_squared_to(positions[i]) <= RULES.RALLY_RADIUS*RULES.RALLY_RADIUS:
 						affected.append(i)
 				rally_art.release(affected)
+				var veil_recipients := PackedVector2Array()
+				for i in affected:
+					veil_recipients.append(positions[i])
+				rally_veil.launch(veil_recipients, positions[RULES.SAEBOM])
 			impact_pending = false
 			hunt_audio.cue("S20",2)
 		if not move.is_empty():play_pose(move)
@@ -5527,6 +5549,7 @@ func show_result() -> void:
 	ground.self_modulate = Color.WHITE
 	app.sync_audio()
 	rally_art.cancel()
+	rally_veil.clear()
 	rally_cloud_at=-INF
 	rally_cast_notice.clear()
 	manual_guard.cancel()
