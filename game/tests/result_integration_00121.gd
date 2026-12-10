@@ -49,7 +49,8 @@ func run():
 			ck(r.result_title.text==('승리' if r.won else '패배'),'only final result title vocabulary '+variant)
 			ck(r.stage_caption()==('1-10. 초원' if variant=='last' else '1-1. 초원'),'real stage number '+variant)
 			if variant=='win':reference_title=r.result_title.get_global_rect();reference_actions=r.result_actions.get_global_rect()
-			ck(r.result_title.get_global_rect()==reference_title,'common title anchor '+variant)
+			# Victory/defeat glyph widths differ; the approved common contract is their center axis.
+			ck(r.result_title.get_global_rect().get_center().is_equal_approx(reference_title.get_center()),'common title center '+variant)
 			ck(r.result_actions.get_global_rect().position==reference_actions.position,'common CTA anchor '+variant)
 			ck(r.result_actions.get_child(0).size==r.result_actions.get_child(1).size,'equal CTA sizes '+variant)
 			ck(r.bonus.z_index==4000 and r.plate.get_index()==0,'fireworks topmost inside existing presentation')
