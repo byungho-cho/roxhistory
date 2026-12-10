@@ -229,7 +229,7 @@ func build_participants()->void:
 		var rim:=StyleBoxFlat.new();rim.bg_color=Color("172731");rim.border_color=Color("a78c57")
 		rim.set_corner_radius_all(44);rim.set_border_width_all(2)
 		mask.add_theme_stylebox_override("panel",rim)
-		mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
+		mask.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
 		button.add_child(mask)
 		app.picture(mask,portrait,Rect2(0,0,88,88)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		write(button,"↑",Rect2(72,60,24,28),25,Color("ffe1a0"))
