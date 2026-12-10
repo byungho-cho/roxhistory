@@ -8,19 +8,11 @@ const ICONS := {
 }
 const ROUND := preload(DIR + "round_black_base.png")
 const FONT := preload("res://assets/fonts/NotoSansKR.ttf")
-# A PCK-owned policy works even when the installed APK predates this setting.
-const REVIEW_BUILD := true
 var kind := "back"
 var base: TextureRect
 var icon: TextureRect
 var label: Label
 var legacy: Array[CanvasItem] = []
-
-static func review_allowed(configured: bool, debug_build: bool) -> bool:
-	return configured and debug_build
-
-static func review_enabled() -> bool:
-	return review_allowed(REVIEW_BUILD and bool(ProjectSettings.get_setting("roxhistory/testing/stone_hud_review_override", true)), OS.is_debug_build())
 
 static func attach(button: DemoButton, role: String):
 	var art = button.get_node_or_null("StoneControlsArt")
@@ -58,7 +50,7 @@ func _ready() -> void:
 		add_child(label)
 		label.resized.connect(func():label.position.y=58.+(32.-label.size.y)*.5)
 		label.position.y=58.+(32.-label.size.y)*.5
-	show_variant(2)
+	show_variant(1 if kind == "lock" else 2)
 
 func picture(texture: Texture2D) -> TextureRect:
 	var view := TextureRect.new()

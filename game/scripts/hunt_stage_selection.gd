@@ -561,7 +561,7 @@ func draw_page() -> void:
 	var back := action(top_group,Rect2(30-margin.x,50,65,64),exit_selection)
 	back.name="HuntSelectionBack"
 	back.accessibility_name="뒤로"
-	art(back,"back.png",Rect2(Vector2.ZERO,back.size))
+	app.picture(back,preload("res://assets/ui/combat-stone-00119/back.png"),Rect2(Vector2.ZERO,back.size))
 	var reset := action(page,Rect2(46-margin.x,851+margin.y,175,44),confirm_progress_reset)
 	reset.name="HuntSelectionReset"
 	reset.accessibility_name="사냥 초기화"
@@ -570,9 +570,8 @@ func draw_page() -> void:
 	var rules := action(top_group,Rect2(1479+margin.x,61,147,55),open_rules)
 	rules.name="HuntSelectionRules"
 	rules.accessibility_name="사냥 규칙"
-	art(rules,"rules-wood.png",Rect2(Vector2.ZERO,rules.size))
-	art(rules,"rules-book.png",Rect2(17,16,23,23))
-	title(rules,"규칙",Rect2(47,2,87,50),28,Color("fff1d1"))
+	app.picture(rules,preload("res://assets/ui/hunt-selection-00120/rules_stone_plate.png"),Rect2(Vector2.ZERO,rules.size))
+	title(rules,"규칙",Rect2(Vector2.ZERO,rules.size),28,Color("fff1d1"))
 	for slot in 10:
 		add_stage(slot)
 	prepare_button = action(footer,Rect2(830.5,PREPARE_ORIGINAL_Y,286,94),app.prepare_selected_hunt)
@@ -627,6 +626,7 @@ func chapter_arrow(direction: int, rect: Rect2, asset: String) -> void:
 	)
 	button.disabled=chapter+direction<0 or chapter+direction>=CHAPTERS.size()
 	button.accessibility_name="이전 장" if direction<0 else "다음 장"
+	app.picture(button,preload("res://assets/ui/hunt-selection-00120/chapter_stone_plate.png"),Rect2(Vector2.ZERO,button.size))
 	art(button,asset,Rect2(Vector2(10,10),rect.size))
 
 

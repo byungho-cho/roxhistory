@@ -20,9 +20,6 @@ var party_picker: Control
 var party_picker_header_visibility: Array[bool] = []
 const CHROME_Z := 1300
 const StoneControlArt := preload("res://scripts/combat_stone_art.gd")
-var stone_hud_variant := 2
-var stone_compare_button: SettingsSwitch
-var stone_compare_panel: Control
 const StoneOpening := preload("res://scripts/combat_opening_00119/controller.gd")
 var stone_opening: Control
 var stone_vs_fade_age := -1.0
@@ -324,6 +321,7 @@ const COMBAT_TIMER_SIZE := Vector2(90, 25.5)
 var combat_icon_coverage: Dictionary[Texture2D, Rect2] = {}
 var battle_countdown: Label
 var battle_vs_art: TextureRect
+var pause_exit_countdown: Control
 var pause_actions: Control
 var pause_continue: DemoButton
 var pause_end: Control
@@ -699,7 +697,7 @@ func _place_stone_control(button: DemoButton, role: String, at: Vector2, fit: fl
 	button.size = Vector2(48,48) * local_unit
 	var art = StoneControlArt.attach(button,role)
 	art.scale = local_unit * .5
-	art.show_variant(stone_hud_variant)
+	art.show_variant(1 if role == "lock" else 2)
 	art.show_state(rules.auto_enabled,battle_speed)
 
 
@@ -716,54 +714,12 @@ func _fit_stone_controls(fit: float) -> void:
 	speed_indicator.self_modulate.a = 0.0
 	speed_label.hide()
 	_fit_stone_pause_controls(fit)
-	if is_instance_valid(stone_compare_button):
-		stone_compare_panel.position = Vector2(24*fit,size.y-72*fit)
-		stone_compare_panel.scale = Vector2.ONE*fit
-	_refresh_stone_compare_visibility()
 
 
 func _fit_stone_pause_controls(fit: float) -> void:
 	if not combat_layout or not is_instance_valid(exit_popup):return
 	_place_stone_control(pause_back,"back",Vector2(24,24)*fit,fit)
 	_place_stone_control(pause_settings_button,"settings",Vector2(size.x-72*fit,24*fit),fit)
-
-
-func _build_stone_compare_button() -> void:
-	if not StoneControlArt.review_enabled():return
-	stone_compare_panel=Control.new()
-	stone_compare_panel.name="CombatStoneVariantReviewPanel"
-	stone_compare_panel.mouse_filter=Control.MOUSE_FILTER_STOP
-	stone_compare_panel.size=Vector2(102,48)
-	stone_compare_panel.z_as_relative=false
-	stone_compare_panel.z_index=CHROME_Z
-	add_child(stone_compare_panel)
-	caption(stone_compare_panel,"원형 배경",Rect2(0,0,102,18),13,Color("fff2d4"))
-	stone_compare_button = SettingsSwitch.new()
-	stone_compare_button.compact=true
-	stone_compare_button.accessibility_name="교전 조작 HUD 원형 배경"
-	stone_compare_panel.add_child(stone_compare_button)
-	stone_compare_button.custom_minimum_size=Vector2.ZERO
-	stone_compare_button.position=Vector2(0,20)
-	stone_compare_button.size=Vector2(102,28)
-	stone_compare_button.pressed.connect(_toggle_stone_variant)
-	stone_compare_button.name = "CombatStoneVariantReview"
-	stone_compare_button.show_state(false)
-	stone_compare_panel.hide()
-
-
-func _refresh_stone_compare_visibility() -> void:
-	if is_instance_valid(stone_compare_button):
-		stone_compare_panel.visible = StoneControlArt.review_enabled() and combat_layout and running and not result_shown and not chapter_record_entry and not is_instance_valid(exit_popup) and not app.modal and not app.hunt_auto.locked and app.application_active and not is_instance_valid(stone_opening)
-
-
-func _toggle_stone_variant() -> void:
-	if not StoneControlArt.review_enabled() or not combat_layout or not running:return
-	stone_hud_variant = 1 if stone_hud_variant == 2 else 2
-	for button in [exit_button,auto_button,speed_button,battle_settings_button,power_lock_button,pause_back,pause_settings_button]:
-		if is_instance_valid(button):
-			var art = button.get_node_or_null("StoneControlsArt")
-			if art:art.show_variant(stone_hud_variant)
-	if is_instance_valid(stone_compare_button):stone_compare_button.show_state(stone_hud_variant==1)
 
 
 func _begin_stone_opening() -> void:
@@ -1532,7 +1488,6 @@ func build_duel_header() -> void:
 	power_lock_button.pressed.connect(app.lock_hunt_screen)
 	add_child(power_lock_button)
 	app.picture(power_lock_button, PowerEntryArt, Rect2(5, 5, 48, 48))
-	_build_stone_compare_button()
 	update_toggles()
 
 func _can_show_hunt_power_entry() -> bool:
@@ -1548,7 +1503,7 @@ func clear_hunt_power_input() -> void:
 	touch_points.clear()
 	clear_formation_drag()
 	power_lock_button.clear()
-	for button in [battle_settings_button, exit_button, auto_button, speed_button,stone_compare_button]:
+	for button in [battle_settings_button, exit_button, auto_button, speed_button]:
 		if is_instance_valid(button):button.clear()
 	for card in party_cards:
 		card.hud.cancel_touch()
@@ -1778,6 +1733,7 @@ func _make_battle_settings_button(parent: Control) -> DemoButton:
 func open_battle_effect_settings() -> void:
 	if not running or result_shown or chapter_record_entry or app.modal or not app.application_active:
 		return
+	_cancel_battle_end()
 	clear_hunt_power_input()
 	app.show_combat_effect_settings(app.close_modal)
 	app.overlay.z_index = 3100
@@ -1808,7 +1764,7 @@ func _fit_pause_chrome(safe_area: Rect2, chrome: Rect2, fit: float) -> void:
 		battle_settings_button.scale = Vector2.ONE * fit
 		battle_countdown.size = COMBAT_TIMER_SIZE.max(battle_countdown.get_combined_minimum_size())
 		var center_chrome := _combat_center_header_rect()
-		battle_countdown.position = Vector2(center_chrome.get_center().x - battle_countdown.size.x * .5 * fit+1.5*fit,35.2367*fit)
+		battle_countdown.position = Vector2(center_chrome.get_center().x + .25*fit - battle_countdown.size.x*.5*fit, (47.9867-battle_countdown.size.y*.5)*fit)
 		battle_countdown.scale = Vector2.ONE * fit
 		_fit_integrated_header()
 		battle_countdown.z_index = 2100
@@ -1881,6 +1837,7 @@ func request_exit() -> void:
 
 
 func pause_for_background() -> void:
+	_cancel_battle_end()
 	if is_instance_valid(exit_popup):
 		# Android can drop the release while inactive. Require a new, deliberate tap.
 		pause_continue.clear()
@@ -1902,7 +1859,7 @@ func _open_battle_pause(with_cue:bool) -> void:
 	clear_formation_drag()
 	story_cutin_pointer = -2
 	story_cutin_touch = Vector2.INF
-	for control in [battle_settings_button,exit_button,auto_button,speed_button,power_lock_button,stone_compare_button]:
+	for control in [battle_settings_button,exit_button,auto_button,speed_button,power_lock_button]:
 		if is_instance_valid(control):control.clear()
 	# A touch begun before the overlay must not activate an underlying skill.
 	for card in party_cards:card.hud.cancel_touch()
@@ -1956,14 +1913,34 @@ func _open_battle_pause(with_cue:bool) -> void:
 
 func _request_battle_end() -> void:
 	if not is_instance_valid(exit_popup) or not app.application_active:return
-	app.show_modal("전투를 종료할까요?","진행 중인 전투와 이번 보상은 포기합니다.",[
-		{"text":"취소","action":app.close_modal},
-		{"text":"전투 종료","action":func(): app.close_modal(); app.close_hunt(),"primary":true}
-	],false,true,false,Vector2(540,270))
-	app.overlay.z_index = 3100
+	if is_instance_valid(pause_exit_countdown):return
+	pause_exit_countdown=preload("res://scripts/battle_exit_countdown.gd").new()
+	pause_exit_countdown.finished.connect(_commit_battle_end)
+	pause_exit_countdown.canceled.connect(_cancel_battle_end)
+	pause_actions.add_child(pause_exit_countdown)
+	pause_exit_countdown.position=Vector2(-220,6)
+	pause_exit_countdown.size=Vector2(440,145)
+	pause_continue.hide()
+	pause_end.hide()
+
+func _cancel_battle_end() -> void:
+	if is_instance_valid(pause_exit_countdown):
+		pause_exit_countdown.cancel()
+		pause_exit_countdown.queue_free()
+	pause_exit_countdown=null
+	if is_instance_valid(pause_continue):pause_continue.show()
+	if is_instance_valid(pause_end):pause_end.show()
+
+func _commit_battle_end() -> void:
+	if not is_instance_valid(exit_popup) or not app.application_active or app.modal:
+		_cancel_battle_end()
+		return
+	_cancel_battle_end()
+	app.close_hunt()
 
 
 func resume_battle() -> void:
+	_cancel_battle_end()
 	if not is_instance_valid(exit_popup) or not app.application_active:return
 	exit_popup.hide()
 	exit_popup.queue_free()
@@ -2161,8 +2138,7 @@ func _input(event: InputEvent) -> void:
 
 func _integrated_hud_contains(at:Vector2)->bool:
 	if not combat_layout:return false
-	if is_instance_valid(stone_compare_panel) and stone_compare_panel.is_visible_in_tree() and stone_compare_panel.get_global_rect().has_point(at):return true
-	for control in [exit_button,battle_settings_button,power_lock_button,auto_button,speed_button,stone_compare_button]:
+	for control in [exit_button,battle_settings_button,power_lock_button,auto_button,speed_button]:
 		if is_instance_valid(control) and control.is_visible_in_tree() and control.get_global_rect().has_point(at):return true
 	var cards:Array=[]
 	if is_instance_valid(chapter_story_battle):cards=chapter_story_battle.huds
@@ -4185,6 +4161,9 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	return true
 
 func _process(delta: float) -> void:
+	if is_instance_valid(pause_exit_countdown):
+		if not app.application_active or app.modal:_cancel_battle_end()
+		else:pause_exit_countdown.tick()
 	if is_instance_valid(chapter_story_battle):chapter_story_battle.hud_charge_rate=battle_speed*Engine.time_scale
 	if not running and transition_elapsed < 0.0: _refresh_quick_deploy()
 	if is_instance_valid(exit_popup):
@@ -4203,7 +4182,6 @@ func _process(delta: float) -> void:
 			BattleToon.apply(hunters[0].camera, 1.15 if casting else 0.62)
 	_apply_solo_effect_visibility()
 	_update_hunt_power_presentation(delta)
-	_refresh_stone_compare_visibility()
 	if is_instance_valid(chapter_story_battle):
 		for bar in hunter_field_bars: bar.get_parent().hide()
 		prey_hud.hide()

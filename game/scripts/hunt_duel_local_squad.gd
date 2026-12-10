@@ -741,6 +741,8 @@ func _play(u:Dictionary,key:String)->void:
 	if u.id=="saebom" and campaign_saebom!=null and u.move=="chain" and u.contact>=0. and key!="chain":
 		rally_silver_cast_at=-INF
 	u.actor.play(key);u.move=key;u.age=0.0;u.contact=-1.0
+	if int(u.slot)<huds.size() and key in ["chain","counter"]:
+		huds[int(u.slot)].notify_skill_started("chain")
 	if u.id=="saebom" and campaign_saebom!=null and key=="death":u.actor.duration=campaign_saebom.span("death")
 	if local_melee_polish and u.id=="saebom" and key=="chain":rally_silver_cast_at=elapsed
 	if u.id=="saebom" and key not in ["attack","skill"]:

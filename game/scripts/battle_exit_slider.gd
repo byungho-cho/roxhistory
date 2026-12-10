@@ -50,6 +50,14 @@ func _layout() -> void:
 
 func _draw() -> void:
 	draw_style_box(get_theme_stylebox("panel"),Rect2(Vector2.ZERO,size))
+	if progress > 0.0:
+		draw_style_box(_fill_skin(),Rect2(Vector2(2,2),Vector2(maxf(0,thumb.position.x-2),size.y-4)))
+
+func _fill_skin() -> StyleBoxFlat:
+	var fill := StyleBoxFlat.new()
+	fill.bg_color=Color("BE4E25")
+	fill.set_corner_radius_all(21)
+	return fill
 
 func clear() -> void:
 	pointer = -2

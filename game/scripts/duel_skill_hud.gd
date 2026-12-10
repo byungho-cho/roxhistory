@@ -103,6 +103,7 @@ var portrait_inner:ColorRect
 var normal_inner:ColorRect
 var ultimate_inner:ColorRect
 var normal_dark:TextureRect
+var ultimate_badge:Control
 var ultimate_dark:TextureRect
 
 func place_local_combat_hud(center_x:float)->void:
@@ -191,6 +192,14 @@ func _ready()->void:
 	ultimate_pulse=_pulse(chain_frame,Vector2.ONE*30.,29.25,true)
 	badge.move_child(normal_pulse,badge_art.get_index())
 	chain_frame.move_child(ultimate_pulse,chain_foreground.get_index())
+	badge.scale=Vector2.ONE*(109./99.)
+	badge.position=Vector2(-5,-10)
+	ultimate_badge=preload("res://scripts/ultimate_badge_00120.gd").new()
+	add_child(ultimate_badge)
+	linked_outer_glow.reparent(ultimate_badge.disc)
+	linked_outer_glow.position=Vector2.ONE*33.
+	linked_outer_glow.radius=31.5
+	move_child(name_strip,-1)
 	reset("hangyeol")
 
 class SkillInputButton extends Button:
@@ -292,7 +301,7 @@ var portrait_feedback_age:=0.0
 var portrait_feedback_dead:=false
 var portrait_feedback_material:ShaderMaterial
 var portrait_hurt_textures:Dictionary={}
-const PORTRAIT_WOUND_SECONDS:=1.20
+const PORTRAIT_WOUND_SECONDS:=.24
 
 func enable_portrait_damage_feedback()->void:
 	if portrait_feedback_enabled:return
@@ -316,7 +325,7 @@ func enable_portrait_damage_feedback()->void:
 		}
 		vec3 rgb=original.rgb;
 		float luma=dot(rgb, vec3(.2126,.7152,.0722));
-		if(defeated){ rgb=mix(rgb, vec3(luma),.94)*.57; }
+		if(defeated && !has_defeated_art){ rgb=vec3(luma); }
 		COLOR=vec4(rgb,original.a);
 	}"""
 	portrait_feedback_material=ShaderMaterial.new()
@@ -362,6 +371,7 @@ func reset(id:String)->void:
 	linked_outer_glow.peak_tint={"hangyeol":Color("d7faff"),"uram":Color("fff4d2"),"saebom":Color("effcff"),"gahui":Color("ebfffc"),"bau":Color("fff5d2")}[id]
 	normal_border_arc.head_tint=linked_outer_glow.head_tint
 	normal_border_arc.peak_tint=linked_outer_glow.peak_tint
+	ultimate_badge.reset(LINKED[id])
 	character=id;normal_ready=false;chain_ready=false;normal_age=0;chain_age=0;phase=0;normal_entries=0;chain_entries=0
 	near_mode=false
 	state_primed=false;normal_announced=false;ultimate_announced=false
@@ -440,7 +450,7 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	chain_glow.visible=ultimate_open;chain_foreground.visible=ultimate_open;ultimate_off.visible=not (linked and ultimate_open)
 	_countdown(normal_countdown,sp,normal_threshold,normal_open,ordinary)
 	_countdown(ultimate_countdown,sp,chain_threshold,ultimate_open,linked)
-	portrait.modulate=Color.WHITE if living else Color(.5,.5,.5,1)
+	portrait.modulate=Color.WHITE
 	hp.max_value=max_health;hp.value=health
 	_sync_portrait_damage_feedback(health,living,delta)
 	for orb in orbs:orb.hide()
@@ -465,6 +475,23 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	for rim in [normal_border_arc,linked_outer_glow]:rim.modulate.a=hint_alpha
 	for pair in [[normal_border_arc,ultimate_pop_age],[badge_border_arc,normal_pop_age],[linked_outer_glow,ultimate_pop_age]]:
 		pair[0].strength=clampf(float(pair[1])/.08,0.,1.) if is_finite(pair[1]) else 1.
+
+	# Only the portrait remains a live 3SP target; the falling badge never owns input.
+	chain_button.hide()
+	ultimate_aperture.hide()
+	ultimate_countdown.hide()
+	linked_outer_glow.visible=linked and ultimate_open
+	normal_border_arc.hide()
+	portrait_inner.hide()
+	var covered:bool=ultimate_badge.sample(ultimate_progress,linked and ultimate_open,living,chain_allowed,context.get("paused",false),visual_delta)
+	background.visible=not covered
+	portrait.get_parent().visible=not covered
+	frame.visible=not covered
+	name_strip.show()
+
+func notify_skill_started(action:String)->void:
+	if action=="chain":ultimate_badge.cast_started()
+
 
 func _pulse(parent:Control,center:Vector2,radius:float,blue:bool)->Control:
 	var pulse=preload("res://scripts/skill_ready_pulse.gd").new()
