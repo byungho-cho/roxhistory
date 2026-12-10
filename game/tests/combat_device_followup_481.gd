@@ -29,6 +29,7 @@ func run():
   app.show_modal('reset fixture','',[])
   app._reset_hunt_progress(func():pass)
   ck(not app.model.state.has('hunt_formation_cells'),'reset deletes stale cell save '+str(dims))
+  ck(not app.hunt_preparation_paths(Catalog.route_id(1)).has('res://scripts/hunt_duel_local_squad.gd'),'first solo story does not preload unused squad backend')
   app.model.state['hunt_formation_cells']={'han':0}
   app.hunt_stage=Catalog.route_id(1);app.show_screen('hunt');await process_frame
   var h=app.hunt;h.set_process(false);h.advance_arrival(h.arrival_duration);h.settle_age=.3
@@ -79,6 +80,7 @@ func run():
   ck(app.screen=='hunt_select' and app.hunt==null,'no input ends battle after three seconds')
   app.model.state[Catalog.CLEARS_KEY]={'ch1-01':true}
   app.model.state['hunt_formation_cells']={'han':0}
+  ck(app.hunt_preparation_paths(Catalog.route_id(1)).has('res://scripts/hunt_duel_local_squad.gd'),'replay warms the required backend before VS')
   app.show_screen('hunt');await process_frame
   var replay=app.hunt;replay.set_process(false);replay.advance_arrival(replay.arrival_duration)
   ck(replay.assigned_cells[0]==0,'cleared replay restores freely chosen saved cell')

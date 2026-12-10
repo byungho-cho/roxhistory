@@ -2809,7 +2809,8 @@ func hunt_preparation_paths(stage_id: int, party_override: Array = []) -> Packed
 	var story := chapter_one_story_number(stage_id)
 	if story > 0:
 		# Keep the campaign backend in the existing threaded warm queue, not the VS callback.
-		paths.append("res://scripts/hunt_duel_local_squad.gd")
+		if story>=2 or HUNT_FORMATION.free_selection(story,chapter_one_story_completions()):
+			paths.append("res://scripts/hunt_duel_local_squad.gd")
 		for species: String in HUNT_CHAPTER_ONE.encounter(story).prey:
 			var path := HUNT_PREY_PROFILE.model_path(species)
 			if not paths.has(path):paths.append(path)

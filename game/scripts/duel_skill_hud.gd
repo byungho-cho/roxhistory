@@ -17,7 +17,6 @@ const PORTRAITS={"hangyeol":preload(REVIEW_ART+"han_normal_v3_chest.png"),"uram"
 const HUNT_HAN_IDLE := PORTRAITS.hangyeol
 const HUNT_HAN_HIT := preload(REVIEW_ART+"han_hit_v3.png")
 const HUNT_HAN_DEFEATED := preload(REVIEW_ART+"han_ko_v3.png")
-const HURT={"hangyeol":preload(REVIEW_ART+"han_hit_v3.png"),"uram":preload(REVIEW_ART+"uram_hit_v3.png"),"saebom":preload(REVIEW_ART+"saebom_hit_v3.png"),"gahui":preload(REVIEW_ART+"gahui_hit_v3.png"),"bau":preload(REVIEW_ART+"bau_hit_v3.png")}
 const DEFEATED={"hangyeol":preload(REVIEW_ART+"han_ko_v3.png"),"uram":preload(REVIEW_ART+"uram_ko_v3.png"),"saebom":preload(REVIEW_ART+"saebom_ko_v3.png"),"gahui":preload(REVIEW_ART+"gahui_ko_v3.png"),"bau":preload(REVIEW_ART+"bau_ko_v3.png")}
 const ORDINARY={"hangyeol":preload(REVIEW_ART+"han-general.png"),"uram":preload(REVIEW_ART+"uram-general.png"),"saebom":preload(REVIEW_ART+"saebom-general.png"),"gahui":preload(REVIEW_ART+"gahui-general.png"),"bau":preload(REVIEW_ART+"bau-general.png")}
 const LINKED={"hangyeol":preload(REVIEW_ART+"han-ultimate.png"),"uram":preload(REVIEW_ART+"uram-ultimate.png"),"saebom":preload(REVIEW_ART+"saebom-ultimate.png"),"gahui":preload(REVIEW_ART+"gahui-ultimate.png"),"bau":preload(REVIEW_ART+"bau-ultimate.png")}
@@ -303,7 +302,6 @@ var portrait_feedback_age:=0.0
 var portrait_feedback_dead:=false
 var portrait_feedback_material:ShaderMaterial
 var portrait_hurt_textures:Dictionary={}
-const PORTRAIT_WOUND_SECONDS:=.24
 
 func enable_portrait_damage_feedback()->void:
 	if portrait_feedback_enabled:return
