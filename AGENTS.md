@@ -1,5 +1,7 @@
 # RoxHistory development and releases
 
+- Windows **0.470.482** cumulative patch published on 2026-12-11 (Asia/Seoul), source `79cba535ae0910769d31f3253b14d885fff5a826`. Existing444 compatibility channel and both444/474 full EXEs preserved; no new installer. Android482 and full APK470 unchanged. See `docs/windows-patch-0.470.482.md` and root `build/qa-windows482` for assertion counts, actual user-quit checks, and unresolved synthetic-fixture shutdown access violations; do not label those fixture processes as clean passes. This supersedes historical Windows474 latest-version notes below.
+
 - Android **0.470.482** patch-only distributed on 2026-12-10. Source `09d770b16a7215b9d7660769960ef6ac6bf20c6c`; full APK470 and Windows474 unchanged. Corrected existing NotoSerifKR700/900 subset missing glyphs, victory reward icon+quantity/typography and unbacked preparation title. First1-3 demonstrates genuine Uram ordinary3SP then Han3SP; first1-4 holds others during Saebom approach and uses actual Uram parry/counter then Saebom3SP and Han3SP. Demo grants3SP per shown cast and uses the existing3SP cost/request, with ready→tap→pressed→cast UI; no new chain input window. HUD order Uram→Saebom→Han only, deployed cells retained. Fixed reproduced mobile story camera branch transform divergence. Final436 pack924 target checks, final433/379 replays18 each, signed catalogs16 and delta reconstructions3 passed. Obsolete legacy VS-skip/hidden-chain test2 failures remain documented, as do shutdown warnings and unverified Fold/audio. No APK/EXE or E handoff copies. See `docs/victory-story-tutorial-0.470.482.md` and root `build/qa-story482`. This supersedes older latest-version statuses below.
 
 
@@ -56,3 +58,4 @@
 - 공유문·지시문·빌드·검수 자료는 지정된 로컬 공유 작업 폴더에 정리한다. 전달은 대표님이 직접 하므로 다른 담당자에게 도구로 메시지를 보내지 않는다. 완료 채팅에는 복사할 짧은 전달문(작업 폴더 전체 경로와 적용 버전)만 작성한다. 이전의 담당자 직접 전달 허용 지시보다 이 최신 지시가 우선한다.
 
 - Every tenth published version (final version component divisible by 10), after required releases and update verification, clean obsolete Gradle intermediates, temporary exports and hash-verified disposable duplicates once; record D: free space before/after. Preserve source work, originals, saves, backups, signing, published installers, release records, patch chains and rollback.
+
