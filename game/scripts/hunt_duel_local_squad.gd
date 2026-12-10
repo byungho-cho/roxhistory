@@ -3675,6 +3675,11 @@ func _pose_ranged_release(u:Dictionary)->void:
 func _ranged_impact_anchor(u:Dictionary,fallback:Vector2)->Vector2:
 	var view:HybridCharacter=u.actor.preview
 	var sk:Skeleton3D=view.skeleton
+	# Replacement actors expose their live projection without a legacy skeleton.
+	if not is_instance_valid(sk):
+		if view.has_method("campaign_bone_point") or view.has_meta("duel_world"):
+			return aim.bone_point(u.actor,"chest")
+		return fallback
 	var joint:=sk.find_bone("trunk")
 	if joint<0:return fallback
 	var p:=sk.to_global(sk.get_bone_global_pose(joint).origin)
