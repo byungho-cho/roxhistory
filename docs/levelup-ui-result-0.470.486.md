@@ -25,4 +25,11 @@ Root distribution QA: `D:/workspace/roxhistory/build/qa-levelup486`.
 - The existing recruit button has no enabled navigation/callback in this screen. It remains inactive as instructed to preserve behavior. No new recruit screen/ownership behavior was invented.
 - Gahui/Bau retain their existing preview labels and values; no missing chain damage or costs were invented.
 
-Publication and signed-channel verification will be appended after publishing the tested cumulative patch.
+## Published
+
+Published Android0.470.486 cumulative PCK updates to immutable436/433/379 channels from source `84ecfb9b63a9b1e097acd957a7f6463c5a628970`, with485→486 deltas. The actual native-reference-plus-patch runs passed105 level-up and72 result assertions on each of the three channels, all six processes exiting0 through normal user quit. ETC2→RGBA fallback warnings on this Windows GPU and existing physics-space/cleanup diagnostics remain recorded; these are not physical Android performance measurements.
+
+Public GitHub source, asset digests/sizes, signed catalogs and patch-only policy verified; runtime verification16 assertions passed, final delta reconstructions3 passed. All17 scoped exported UI/font/art payloads on each channel exactly match tested packages. Whole-pack comparison differs only in the previously documented unrelated `han_motion_viewer.gdc` exporter representation; no claim of entire-pack byte identity. Cumulative packs:43686,157,516bytes;43387,165,300bytes;379244,115,288bytes. Existing users receive the incremental patch where available; no automatic APK download or reinstall. Android full baseline470 and Windows484/full474/immutable444 channel remain unchanged.
+
+No APK/EXE generated, no handoff copy, and no tenth-version cleanup due for486. Public verification report: root `build/postpublish-verification-0.470.486.json`; per-scope payload evidence and same-aspect Figma comparisons in `build/qa-levelup486`.
+
