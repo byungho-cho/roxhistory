@@ -60,5 +60,3 @@
 - 공유문·지시문·빌드·검수 자료는 지정된 로컬 공유 작업 폴더에 정리한다. 전달은 대표님이 직접 하므로 다른 담당자에게 도구로 메시지를 보내지 않는다. 완료 채팅에는 복사할 짧은 전달문(작업 폴더 전체 경로와 적용 버전)만 작성한다. 이전의 담당자 직접 전달 허용 지시보다 이 최신 지시가 우선한다.
 
 - Every tenth published version (final version component divisible by 10), after required releases and update verification, clean obsolete Gradle intermediates, temporary exports and hash-verified disposable duplicates once; record D: free space before/after. Preserve source work, originals, saves, backups, signing, published installers, release records, patch chains and rollback.
-
-
