@@ -101,6 +101,7 @@ var story_join_slot := -1
 var story_demo:RefCounted
 # Already-mapped native ground positions, in Han / Uram / Saebom order.
 var story_allied_placement := PackedVector2Array()
+var story_allied_cells:Array[int]=[]
 var story_enemy_placement := PackedVector2Array()
 var story_team_forward := Vector2.ZERO
 var battlefield_angles := Hunt.BattlefieldCamera.DEFAULT_ANGLES
@@ -213,6 +214,7 @@ var campaign_echoes: Array[Dictionary] = []
 const NEAR_SAE_2SP=preload("res://assets/ui/saebom-melee/stone-knife-2sp.png")
 var local_melee_polish:=false
 var saebom_distance_drill:=""
+var rear_support
 var ranged_alignment_contact:=Callable()
 var units:Array[Dictionary]=[]
 var huds:Array=[]
@@ -505,6 +507,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			var unit := units[i]
 			unit.feet = _campaign_entry_clear(unit.feet, false)
 		units[0].actor.preview.pivot.rotation.y=float(units[0].team_heading)
+	rear_support=preload("res://scripts/hunt_rear_support.gd").new(self)
 	_setup_opening_lanes()
 	hud_parent=Control.new();hud_parent.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(hud_parent)
 	for i in ally_slots:
@@ -1104,6 +1107,7 @@ func _begin(i:int,key:String,target:int)->void:
 			u.actor.play("chain")
 			u.actor.duration = committed_duration
 	u.victim=target
+	if i>=ally_slots and rear_support!=null:rear_support.remember(i,target)
 	if i >= ally_slots and key=="skill":u.uram_threat_at=elapsed
 	if key=="attack" and target==1:story_uram_opening_targets.erase(i)
 	var dur:float=u.actor.duration
@@ -1210,9 +1214,11 @@ func _enemy_reach(previous_range: float) -> float:
 	return previous_range if story_encounter.is_empty() else _campaign_standoff() + previous_range - 49.0
 
 func _saebom_ranged_gap() -> float:
+	if rear_support!=null and rear_support.enabled():return rear_support.attack_range()
 	return 124.0 if story_encounter.is_empty() else _campaign_standoff() + (124.0 - 59.0)
 
 func _gap(i: int) -> float:
+	if i==2 and rear_support!=null and rear_support.enabled():return rear_support.attack_range()
 	if i == 2 and not bool(units[2].get("bom_close", false)):
 		return _campaign_standoff() if campaign_saebom != null else _saebom_ranged_gap()
 	return _campaign_standoff() if not story_encounter.is_empty() else 59.0 if i in [0, 2] else 49.0
@@ -1226,6 +1232,9 @@ func _within_uram_aggro(i:int)->bool:
 	return units[1].hp>0 and (units[i].feet as Vector2).distance_to(units[1].feet)<=_enemy_reach(AGGRO_ROLE_RADIUS)
 
 func _local_enemy_target(i:int)->int:
+	if rear_support!=null:
+		var guard:int=rear_support.guard(i)
+		if guard>=0:return guard
 	var feet:Vector2=units[i].feet
 	var best:=-1
 	var highest:=-INF
@@ -1341,6 +1350,12 @@ func _setup_opening_lanes()->void:
 			opening_goals[i]={"feet":points[lane],"distance":distance}
 			# Rear actors can run; their real motion is retained, not a new clip.
 			opening_duration=maxf(opening_duration,distance/(campaign_walk_speed*1.5 if team==0 else campaign_walk_speed))
+	if rear_support!=null:rear_support.adjust_opening()
+	opening_duration=0.
+	for i in opening_goals:
+		var distance:float=Vector2(units[i].feet).distance_to(opening_goals[i].feet)
+		opening_goals[i].distance=distance
+		opening_duration=maxf(opening_duration,distance/(campaign_walk_speed*1.5 if i<ally_slots else campaign_walk_speed))
 	opening_duration=maxf(.01,opening_duration)
 	opening_ready=true
 
@@ -2155,6 +2170,7 @@ func _step(dt:float)->void:
 		if han_cinema_active() and (i == 0 or i >= ally_slots):
 			if u.move != "idle": _play(u, "idle")
 			continue
+		if i==2 and rear_support!=null and rear_support.enabled() and rear_support.position_step(target,dt):continue
 		var ordinary_enemy:=i >= ally_slots and saebom_distance_drill.is_empty()
 		var taunt_walk:=i >= ally_slots and target==1 and _story_uram_tank() and float(u.get("uram_taunted_until",0.))>elapsed
 		var first_boar_charge := i == ally_slots and int(story_encounter.get("number", 0)) == 5 and _story_teaching_first_charge()

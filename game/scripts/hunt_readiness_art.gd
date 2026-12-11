@@ -65,7 +65,7 @@ const PREPARATION_FILES := [
 static func preparation_paths(forest_lead: bool) -> PackedStringArray:
  var paths := PackedStringArray()
  for name: String in PREPARATION_FILES:paths.append(ART+name)
- for role in ["ally-melee","ally-tank","ally-ranged","enemy-melee"]:
+ for role in ["ally-melee","ally-tank","ally-ranged","ally-healer","ally-shaman","enemy-melee"]:
   paths.append(ART+"role-badges/role-"+role+".png")
  if forest_lead:paths.append_array(PackedStringArray([ART+"power/Deer-HUD-alpha.png",ART+"vs/Deer-Bust-Extended.png"]))
  return paths
@@ -73,6 +73,9 @@ static func preparation_paths(forest_lead: bool) -> PackedStringArray:
 
 
 const ROLES:=["ally-melee","ally-ranged","ally-healer","ally-shaman","ally-tank","enemy-melee","enemy-ranged"]
+const HERO_ROLES := {"han":"ally-melee","hangyeol":"ally-melee","uram":"ally-tank","saebom":"ally-ranged","gahui":"ally-healer","bau":"ally-shaman"}
+static func hero_role(hero:String)->String:
+ return str(HERO_ROLES.get(hero,"ally-melee"))
 static func role_texture(role:String)->Texture2D:
  if role not in ROLES:return null
  return load(ART+"role-badges/role-"+role+".png")

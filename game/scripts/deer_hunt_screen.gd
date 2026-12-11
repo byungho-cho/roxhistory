@@ -547,7 +547,7 @@ func _ready() -> void:
 	build_duel_header()
 	for i in hunters.size()+1:
 		var tag:=layer(battlefield)
-		build_level(tag,i<hunters.size(),"ally-ranged" if i in [2,3,4] and i<hunters.size() else "ally-tank" if i==1 else "ally-melee" if i<hunters.size() else "enemy-melee", i)
+		build_level(tag,i<hunters.size(),ReadinessArt.hero_role(FORMATION_HERO_IDS[i]) if i<hunters.size() else "enemy-melee", i)
 		prep_tags.append(tag)
 	if chapter_story_preview:
 		_build_chapter_preparation_foes(actors)
@@ -1710,6 +1710,7 @@ func build_level(marker: Control, ally: bool, role:String="", index := 0) -> voi
 	skin.set_corner_radius_all(4)
 	badge.add_theme_stylebox_override("panel",skin)
 	var glyph:TextureRect=app.picture(badge,ReadinessArt.role_texture(role if not role.is_empty() else "ally-melee" if ally else "enemy-melee"),Rect2(0,0,19,19))
+	glyph.name="HuntCombatType";glyph.set_meta("combat_role",role)
 	glyph.material=ReadinessArt.role_material()
 	var label:=caption(marker,"Lv.%d"%(HeroGrowth.read(app.model.state, HeroGrowth.HEROES[index]).level if ally else ChapterOneCatalog.prey_level(chapter_story_number)),Rect2(-4,-9,38,19),11,Color.WHITE)
 	label.name="HuntLevelText"
@@ -3967,6 +3968,7 @@ func _start_chapter_story_preview() -> void:
 		return
 	# Keep the visible foot anchors when switching to the combat canvas.
 	var preparation_to_canvas := canvas.get_global_transform().affine_inverse() * battlefield.get_global_transform()
+	battle.story_allied_cells.assign(assigned_cells)
 	battle.story_team_forward = battle_team_forward
 	battle.battlefield_angles = battlefield_angles
 	battle.story_allied_growth = rules.party_growth
