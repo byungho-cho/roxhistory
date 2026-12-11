@@ -89,12 +89,11 @@ func update_overlay_layout()->void:
 		cost_display.hide();return
 	cost_display.set_world_scale(app.world.get_global_transform_with_canvas().get_scale().x)
 	var extent:=cost_display.screen_extent
-	var top:=bounds.position.y-extent.y-8
+	var top:=bounds.position.y-extent.y+14*ConstructionHudArt.UNIT
 	var below:=top<viewport.position.y
 	var y:=bounds.end.y+8 if below else top
 	var x:=bounds.get_center().x-extent.x*.5
-	var safe_x:=clampf(x,viewport.position.x,maxf(viewport.position.x,viewport.end.x-extent.x))
-	cost_display.position=Vector2(move_toward(x,safe_x,60),y)
+	cost_display.position=ConstructionHudArt.place_group(app,Vector2(x,y),extent)
 	cost_display.visible=moving_key.is_empty()
 	refresh_cost()
 

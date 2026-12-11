@@ -19,6 +19,8 @@ func _init(owner_app: Node, for_gathering:bool=false,for_upgrade:bool=false) -> 
 	app = owner_app;gathering=for_gathering;upgrading=for_upgrade
 
 func _ready() -> void:
+	if not gathering:
+		ready_build_hud();return
 	name="ChiefUpgradeProgress" if upgrading else ("GatheringTimeProgress" if gathering else "ConstructionTimeProgress")
 	z_index=24
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,6 +83,8 @@ func _ready() -> void:
 	visible = false
 
 func _process(delta: float) -> void:
+	if not gathering:
+		process_build_hud(delta);return
 	visible = app.task == ("gather" if gathering else "build") and is_instance_valid(app.world) and (not app.modal or app.camera_modal()) and not app.world_map_open and app.application_active
 	if upgrading:visible=app.screen=="play" and not upgrade_job().is_empty() and is_instance_valid(app.world) and (not app.modal or app.camera_modal()) and not app.world_map_open and app.application_active
 	if not construction_uid.is_empty():visible=app.screen=="play" and not durable_job().is_empty() and is_instance_valid(app.world) and (not app.modal or app.camera_modal()) and not app.world_map_open and app.application_active
@@ -143,6 +147,55 @@ func _process(delta: float) -> void:
 func request_cancel()->void:
 	if upgrading:app.building_workflow.request_cancel_upgrade(building_key)
 	elif not construction_uid.is_empty():app.building_workflow.request_cancel_construction(construction_uid)
+
+func ready_build_hud()->void:
+	name="ChiefUpgradeProgress" if upgrading else "ConstructionTimeProgress";z_index=24;mouse_filter=Control.MOUSE_FILTER_IGNORE
+	size=Vector2(164,71)*ConstructionHudArt.UNIT;scale=Vector2.ONE
+	ConstructionHudArt.blur(self,Rect2(0,0,164,71));ConstructionHudArt.picture(self,"progress-dim.png",Rect2(0,0,164,71))
+	var track:=Panel.new();track.name="GoldProgressTrack";track.position=Vector2(15,42)*ConstructionHudArt.UNIT;track.size=Vector2(135,11.25)*ConstructionHudArt.UNIT;track.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var style:=StyleBoxFlat.new();style.bg_color=Color("191c15ed");style.border_color=Color("8d7b49cc");style.set_border_width_all(1);style.set_corner_radius_all(6);track.add_theme_stylebox_override("panel",style);add_child(track)
+	fill=TextureRect.new();fill.name="GoldProgressFill";fill.position=Vector2(16.7,44)*ConstructionHudArt.UNIT;fill.size=Vector2(131.6,7.2)*ConstructionHudArt.UNIT;fill.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;fill.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var gradient:=GradientTexture2D.new();gradient.gradient=Gradient.new();gradient.gradient.colors=PackedColorArray([Color("ffe08c"),Color("cc8c29")]);gradient.fill_from=Vector2.ZERO;gradient.fill_to=Vector2(0,1);fill.texture=gradient
+	var rounded:=ShaderMaterial.new();rounded.shader=preload("res://shaders/progress_round.gdshader");rounded.set_shader_parameter("corner_radius",3.6*ConstructionHudArt.UNIT);fill.material=rounded;add_child(fill)
+	hammer=ConstructionHudArt.picture(self,"hammer-progress.png",Rect2(15.26,14.5,23.48,26),"ConstructionHammer");hammer.pivot_offset=Vector2(8,23)*ConstructionHudArt.UNIT
+	timer=ConstructionHudArt.caption(self,"",Rect2(40,17,85,21),15.5);timer.name="ConstructionCountdown"
+	if upgrading or not construction_uid.is_empty():
+		cancel_holder=Control.new();cancel_holder.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(cancel_holder)
+		cancel_button=ConstructionHudArt.button(cancel_holder,"cancel-ruby.png",Rect2(121.335,10.835,33.33,33.33),"CancelConstruction")
+		cancel_button.pressed.connect(request_cancel);cancel_button.accessibility_name="공사 취소 · 기존 반환 규칙 적용"
+	visible=false
+
+func process_build_hud(delta:float)->void:
+	visible=is_instance_valid(app.world) and app.screen=="play" and (not app.modal or app.camera_modal()) and not app.world_map_open and app.application_active
+	if visible:
+		if upgrading or not construction_uid.is_empty():visible=not durable_job().is_empty()
+		else:visible=app.task=="build"
+	if not visible:clock=0;cancel_pointer=-2;return
+	clock+=delta
+	var remaining:float=app.task_remaining;var total:float=app.task_total
+	if upgrading or not construction_uid.is_empty():
+		var job:=durable_job();remaining=maxf(0,float(job.finishes_at)-Time.get_unix_time_from_system());total=float(job.get("clock_duration",job.finishes_at-job.started_at))
+	var ratio:=clampf(1.0-remaining/maxf(.001,total),0,1)
+	fill.size.x=maxf(.01,131.6*ConstructionHudArt.UNIT*ratio);fill.material.set_shader_parameter("dimensions",fill.size)
+	var seconds:=maxi(0,int(ceil(remaining)));timer.text="%02d:%02d:%02d"%[seconds/3600,(seconds/60)%60,seconds%60]
+	hammer.rotation=deg_to_rad(8+sin(clock*TAU/.6)*12)
+	var zoom:float=app.world.get_global_transform_with_canvas().get_scale().x
+	var point:Vector2=app.world.get_global_transform_with_canvas()*app.world.site.position
+	var bounds:=Rect2(point-Vector2(0,170*zoom),Vector2(0,170*zoom))
+	if upgrading:
+		var image:=upgrade_sprite()
+		if image==null:hide();return
+		bounds=image.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(image)
+	elif not construction_uid.is_empty():
+		var effect=app.world.get_node_or_null("ConstructionEffects_"+construction_uid.replace(":","_"))
+		if effect and is_instance_valid(effect.scaffold):bounds=effect.scaffold.get_global_transform_with_canvas()*effect.scaffold.get_rect()
+		else:
+			point=app.world.get_global_transform_with_canvas()*DemoConfig.point(durable_job().get("position",[0,0]));bounds.position=point-Vector2(0,170*zoom)
+	if not Rect2(Vector2.ZERO,Vector2(app.w,app.h)).intersects(bounds.grow(4)):hide();return
+	scale=Vector2.ONE
+	var y:=bounds.position.y-size.y+12*ConstructionHudArt.UNIT
+	if y<app.safe.y:y=bounds.end.y+8
+	position=ConstructionHudArt.place_group(app,Vector2(bounds.get_center().x-size.x*.5,y),size)
 func durable_job()->Dictionary:
 	return app.building_workflow.construction_job(construction_uid) if not construction_uid.is_empty() else upgrade_job()
 func upgrade_job()->Dictionary:

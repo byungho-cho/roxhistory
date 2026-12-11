@@ -12,8 +12,8 @@ var final_positions: Array[Vector2] = []
 var layout_bounds:=Rect2()
 var layout_bottom:=-1.0
 static var textures:Dictionary={}
-const ACTION_BUTTON_SIZE := Vector2(96,96)*.8
-const ANCHOR_Y := -35.0 + ACTION_BUTTON_SIZE.y*.5
+const ACTION_BUTTON_SIZE := Vector2(72,82)*ConstructionHudArt.UNIT
+const ANCHOR_Y := -30.0*ConstructionHudArt.UNIT
 const ROOT:="res://assets/ui/building-menu-v001/"
 func _init(owner_app:Node)->void:app=owner_app
 static func art(file:String)->Texture2D:
@@ -43,11 +43,11 @@ func item(title:String,file:String,at:Vector2,diameter:float,callback:Callable)-
 		caption.add_theme_color_override("font_outline_color",Color("231b12"));caption.add_theme_constant_override("outline_size",4);caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	b.enable_art_feedback();return b
 func _ready()->void:
-	name="BuildingMenu";mouse_filter=Control.MOUSE_FILTER_IGNORE;z_index=26;size=Vector2(185,112)
+	name="BuildingMenu";mouse_filter=Control.MOUSE_FILTER_IGNORE;z_index=26;size=Vector2(219.12,113.08)*ConstructionHudArt.UNIT
 	upgrade_button=app.button(self,"",upgrade);upgrade_button.name="Upgrade"
-	IntegratedMenuArt.install(upgrade_button,"upgrade",ACTION_BUTTON_SIZE);upgrade_button.position=Vector2(13,23)
+	ConstructionHudArt.install_action(upgrade_button,"upgrade");upgrade_button.position=Vector2(31.28,17.32)*ConstructionHudArt.UNIT
 	demolish_button=app.button(self,"",demolish);demolish_button.name="Demolish"
-	IntegratedMenuArt.install(demolish_button,"demolish",ACTION_BUTTON_SIZE);demolish_button.position=Vector2(96,23)
+	ConstructionHudArt.install_action(demolish_button,"demolish");demolish_button.position=Vector2(119.28,17.32)*ConstructionHudArt.UNIT
 	for control in [upgrade_button,demolish_button]: final_positions.append(control.position)
 	app.model.changed.connect(func():state_dirty=true)
 	hide()
@@ -107,16 +107,27 @@ func reset_entrance() -> void:
 	for i in final_positions.size():
 		buttons[i].position=final_positions[i]
 		buttons[i].modulate.a=1.0
+		for id in ["ObsidianLayers","ActionIcon","LabelLayers"]:
+			var part:Control=buttons[i].art_feedback.get_node(id)
+			part.scale=Vector2.ONE;part.modulate.a=1.0
+			if part.has_meta("rest_position"):part.position=part.get_meta("rest_position")
 
 func play_entrance() -> void:
 	reset_entrance()
 	entrance=create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var buttons := [upgrade_button,demolish_button]
 	for i in buttons.size():
-		buttons[i].position.y-=13
-		buttons[i].modulate.a=.15
-		entrance.tween_property(buttons[i],"position",final_positions[i],.16).set_delay(i*.032)
-		entrance.tween_property(buttons[i],"modulate:a",1.0,.16).set_delay(i*.032)
+		var plate:Control=buttons[i].art_feedback.get_node("ObsidianLayers")
+		var icon:Control=buttons[i].art_feedback.get_node("ActionIcon")
+		var label:Control=buttons[i].art_feedback.get_node("LabelLayers")
+		var delay:=i*.028
+		plate.pivot_offset=Vector2(35,53)*ConstructionHudArt.UNIT;plate.scale=Vector2(.78,.78);plate.modulate.a=0
+		entrance.tween_property(plate,"scale",Vector2.ONE,.11).set_delay(delay)
+		entrance.tween_property(plate,"modulate:a",1.,.075).set_delay(delay)
+		icon.set_meta("rest_position",icon.position);var target:=icon.position;icon.position.y-=10*ConstructionHudArt.UNIT;icon.modulate.a=0
+		entrance.tween_property(icon,"position",target,.105).set_delay(delay+.065)
+		entrance.tween_property(icon,"modulate:a",1.,.065).set_delay(delay+.065)
+		label.modulate.a=0;entrance.tween_property(label,"modulate:a",1.,.065).set_delay(delay+.15)
 
 func refresh()->void:
 	if state_dirty:refresh_actions()
@@ -135,8 +146,8 @@ func refresh_actions()->void:
 	if owned.get("data",{}).has("upgrade"):demolish_button.hint_text="공사 완료 후 철거할 수 있어요"
 	elif i>=0 and app.model.resident_capacity()-[1,2,3,5][clampi(int(owned.data.get("level",1)),1,4)-1]<app.model.resident_count():demolish_button.hint_text="철거 확인 시 초과 주민이 무작위로 떠나요"
 	elif selected_key!="chief" and (quote.is_empty() or not quote.get("supported",false)):demolish_button.hint_text="이 건물은 지금 철거할 수 없어요"
-	IntegratedMenuArt.refresh(upgrade_button,not upgrade_button.disabled)
-	IntegratedMenuArt.refresh(demolish_button)
+	ConstructionHudArt.refresh_action(upgrade_button)
+	ConstructionHudArt.refresh_action(demolish_button)
 
 func refresh_position()->void:
 	var sprite:=selected_sprite()
@@ -180,8 +191,4 @@ func demolish()->void:
 	close();app.show_demolition_confirmation(key)
 
 func _draw()->void:
-	for step in range(5,0,-1):
-		var shade := StyleBoxFlat.new()
-		shade.bg_color = Color(.12,.08,.03,.035)
-		shade.set_corner_radius_all(18+step*4)
-		draw_style_box(shade,Rect2(9,9,size.x-22,size.y-15).grow(step*4))
+	pass # Each action owns the supplied local dim, shadows and80%-alpha plate.
