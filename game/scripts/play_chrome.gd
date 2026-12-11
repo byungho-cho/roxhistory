@@ -332,5 +332,6 @@ func draw_location_marker(at:Vector2,angle:float=0.0)->void:
 
 static func resource_icon(key:String)->Texture2D:
 	if key=="tokens" or key=="grain":return VillageHudArt.CORN
+	if key=="diamonds":return VillageHudArt.GEM
 	if key=="residents":return RESIDENT_ICON
 	return DemoArt.icon(key)

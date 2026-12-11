@@ -52,6 +52,8 @@ func run():
 		ck(app.stage.get_node("JournalButton/EntryIcon").texture==VillageHudArt.MISSION,"mission single document")
 		ck(app.stage.get_node("QuestRewardEntry/EntryIcon").texture==VillageHudArt.REWARD,"reward pouch")
 		ck(is_equal_approx(app.menu_toggle.size.y,78*k),"toggle full78 target")
+		ck(app.menu_toggle.size.is_equal_approx(Vector2(48,78)*k),"stone target scales in both axes")
+		ck(app.menu_toggle.get_global_rect().end.x<=app.w-VillageHudArt.inset(app).x+.1,"stone right edge honors shared inset")
 		await shot("base-"+str(dims.x)+"-"+str(dims.y))
 		app.toggle_menu();await create_timer(.4).timeout;await frames()
 		ck(not app.menu_expanded and not app.action_row.get_child(0).visible,"collapse finishes and disables hidden menu")
@@ -71,6 +73,12 @@ func run():
 		await tap(q.badge.get_global_rect().get_center());await create_timer(.35).timeout
 		ck(q.pending().is_empty() and not q.badge.visible,"all claim clears3to0 badge")
 		q.hide_sample()
+		q.sample_ids.assign([3,4,5,6,7]);q.reward_sample=true;q.refresh(true)
+		QuestRewards.open(app);await frames(3)
+		var five=app.overlay.get_node("QuestRewardPanel")
+		ck(five.get_node("QuestRewardList").size.y==385,"five reward rows fit final viewport")
+		ck(five.get_node("ClaimAllQuestRewards/ClaimAllCaption").text=="모두받기(5)","separate five reward example uses actual count")
+		await shot("popup-five-"+str(dims.y));app.close_modal();await frames(3);q.hide_sample()
 		# Real save-backed3 rewards are paid exactly once through the same popup.
 		app.model.state.quests_done=FirstQuests.IDS.slice(0,6);app.model.state.quests_claimed=FirstQuests.IDS.slice(0,3)
 		app.update_hud();QuestRewards.open(app);await frames(3)

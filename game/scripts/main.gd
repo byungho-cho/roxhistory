@@ -1733,6 +1733,7 @@ func apply_menu_state(animated:bool=false)->void:
 		var visual:Control=child.get_node("ActionVisual")
 		var shown:bool=menu_expanded and (not child.get_meta("auxiliary_action",false) or not construction_open)
 		var target:=Vector2(stride*i,0) if shown else Vector2(stride*(action_count-1),0)
+		child.custom_minimum_size=Vector2.ZERO
 		child.size=Vector2(82,103)*k
 		visual.scale=Vector2.ONE*k;visual.pivot_offset=Vector2.ZERO
 		child.mouse_filter=Control.MOUSE_FILTER_STOP if shown else Control.MOUSE_FILTER_IGNORE
@@ -1750,6 +1751,7 @@ func apply_menu_state(animated:bool=false)->void:
 	menu_toggle.get_node("ToggleVisual").queue_redraw()
 	menu_toggle.hint_text=""
 	menu_toggle.accessibility_name="메뉴 접기" if menu_expanded else "메뉴 펼치기"
+	menu_toggle.custom_minimum_size=Vector2.ZERO
 	menu_toggle.size=Vector2(48,78)*k;menu_toggle.position=Vector2(545,12)*k
 	menu_toggle.rotation=0.0
 	menu_toggle.visible=not construction_open
