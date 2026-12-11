@@ -30,7 +30,7 @@ func _ready() -> void:
 	size = hunt.size
 	boxes = Domino.new();boxes.hunt=hunt
 	hunt.battlefield.add_child(boxes)
-	boxes.z_index=40
+	boxes.z_index=-1 # Ground layer, below both actor groups.
 	var unit := maxf(.1,minf(size.x/960.,size.y/540.))
 	vfx=VFX.new()
 	vfx.viewport_size=size/unit

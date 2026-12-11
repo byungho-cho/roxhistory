@@ -77,6 +77,14 @@ func show_upgrade_confirmation(key:String,cost:Dictionary,callback:Callable)->vo
 	var current: int=app.model.chief_level() if key=="chief" else int(found.get("data",{}).get("level",1))
 	var title := building_name(str(found.get("kind","chief")))+" 업그레이드"
 	var scroll: ScrollContainer=app.show_modal(title,"",[],false,true,false,Vector2(724,440),false,false,"popup_open","l")
+	var panel=scroll.get_parent().get_parent()
+	var shell:Texture2D=panel.shared_shell
+	var parchment:=AtlasTexture.new();parchment.atlas=shell
+	parchment.region=Rect2(Vector2(shell.get_width()*25./1009.292,shell.get_height()*37./663.016),Vector2(shell.get_width()*959.292/1009.292,shell.get_height()*589.016/663.016))
+	parchment.filter_clip=true;panel.shared_shell=parchment
+	var rounded:=ShaderMaterial.new();rounded.shader=preload("res://shaders/upgrade_parchment_00128.gdshader")
+	panel.material=rounded;panel.resized.connect(func():rounded.set_shader_parameter("extent",panel.size))
+	rounded.set_shader_parameter("extent",panel.size);panel.queue_redraw()
 	var header: HBoxContainer = scroll.get_parent().get_node("ModalHeader")
 	var title_label := header.find_child("ModalTitle",true,false) as Label
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

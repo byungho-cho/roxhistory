@@ -1,0 +1,13 @@
+# Follow-up00128 / Android0.470.494
+
+Authority: E:/shared-handoff/dev/00128-202612120544-건설HUD_전투조작_후속패치/개발-지시문.md and design00126 supplied6 assets. Figma session507f035c-8ecc-4516-8dec-1a52dd37535c; high-fidelity slider5629:6688/instruction5973:822, action5970:129/147, shortage5970:176 and popup3972:3628. Prototype drag navigation is interpreted using the user's explicit release-only completion rule.
+
+Static and animated placement cells share the battlefield camera at z−1, above the ground and below actor containers. Domino JSON, source/goal coordinates,1s commit, curve/speed, VS and all model/action effects remain unchanged.
+
+The existing pause slider dispatches the original close-hunt path once on owning-pointer full release. Reaching end while held, end→reverse, partial release, cancellation, foreign pointer and background loss cannot close the battle. No countdown is created or ticked. Instruction is one white line with distance alpha; overlapped track text hides only while the handle covers actual ink. Supplied thick arrow, continuous red gradient capsule and oversized gold gradient circle cover the final track edge. Rendered textures ignore intrinsic minimum sizes. Regular400 font and explicit geometry follow half-size Figma coordinates at existing viewport fit.
+
+Building action menus render at46, above toast45/resident bubbles, and move to the front sibling for GUI picking. Each action independently selects supplied sapphire ON/obsidian OFF; only the entire disabled button receives80% opacity, with no additional gray/tint. Existing plate→icon→label tween timing and hitboxes remain. Rectangle stone label is behind the upper icon. Crop only the building-upgrade shared parchment texture using the approved viewport ratios and6px rounded corners; shared panel layout, actions and unrelated shells are untouched.
+
+Shortage badges/rings are replaced by a per-resource group (icon+count+count dim). Only deficient groups shake3 logical Figma pixels with decay over0.28s on confirmation; repeated taps restart and all paths restore rest position. Actual owned/required values, valid/invalid terrain gates, spending, job starts and90% cancellation refund remain existing logic. No new sound. Current tests supersede historical three-second countdown/shortage-badge expectations.
+
+Evidence will be in root build/qa-followup494 and build/postpublish-verification-0.470.494.json. Android full baseline470 and Windows493 are preserved. Patch-only, no new APK/EXE or handoff copy. Physical Fold/audio/thermal verification is not performed; internal desktop cover/open aspect checks are reported separately.

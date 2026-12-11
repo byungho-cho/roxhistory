@@ -43,7 +43,7 @@ func item(title:String,file:String,at:Vector2,diameter:float,callback:Callable)-
 		caption.add_theme_color_override("font_outline_color",Color("231b12"));caption.add_theme_constant_override("outline_size",4);caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	b.enable_art_feedback();return b
 func _ready()->void:
-	name="BuildingMenu";mouse_filter=Control.MOUSE_FILTER_IGNORE;z_index=26;size=Vector2(219.12,113.08)*ConstructionHudArt.UNIT
+	name="BuildingMenu";mouse_filter=Control.MOUSE_FILTER_IGNORE;z_index=46;size=Vector2(219.12,113.08)*ConstructionHudArt.UNIT
 	upgrade_button=app.button(self,"",upgrade);upgrade_button.name="Upgrade"
 	ConstructionHudArt.install_action(upgrade_button,"upgrade");upgrade_button.position=Vector2(31.28,17.32)*ConstructionHudArt.UNIT
 	demolish_button=app.button(self,"",demolish);demolish_button.name="Demolish"
@@ -96,6 +96,7 @@ func show_at(screen_point:Vector2)->bool:
 	app.cancel_build_preview();app.build_side.hide();app.navigation.cancel()
 	if not framing_active:saved_camera_offset=app.world.player.camera.offset;framing_active=true
 	selected_key=key;state_dirty=true;layout_bounds=Rect2()
+	get_parent().move_child(self,get_parent().get_child_count()-1) # GUI hit order also precedes resident bubbles.
 	show();refresh()
 	if visible:
 		play_entrance()
@@ -106,7 +107,7 @@ func reset_entrance() -> void:
 	var buttons := [upgrade_button,demolish_button]
 	for i in final_positions.size():
 		buttons[i].position=final_positions[i]
-		buttons[i].modulate.a=1.0
+		buttons[i].modulate.a=.8 if buttons[i].disabled else 1.0
 		for id in ["ObsidianLayers","ActionIcon","LabelLayers"]:
 			var part:Control=buttons[i].art_feedback.get_node(id)
 			part.scale=Vector2.ONE;part.modulate.a=1.0

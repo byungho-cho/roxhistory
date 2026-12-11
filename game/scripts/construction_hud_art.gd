@@ -6,7 +6,7 @@ const ROOT := "res://assets/ui/construction-hud-00127/"
 static var cache:Dictionary={}
 const DIMS := {"icon-dim.png":[Vector2(22,16.5),7.,.29],"amount-dim.png":[Vector2(9.5,4.5),2.5,.58],"progress-dim.png":[Vector2(71,24.5),5.5,.39],"upgrade-dim.png":[Vector2(53.28,40.32),6.5,.32],"demolish-dim.png":[Vector2(51.84,41.76),6.5,.32],"action-label-dim.png":[Vector2(26,7.5),3.,.56]}
 static func texture(file:String)->Texture2D:
-	if not cache.has(file):cache[file]=load(ROOT+file)
+	if not cache.has(file):cache[file]=load(file if file.begins_with("res://") else ROOT+file)
 	return cache[file]
 static func picture(parent:Node,file:String,rect:Rect2,id:String="")->TextureRect:
 	var image:=TextureRect.new();image.name=id if not id.is_empty() else file.get_basename()
@@ -43,22 +43,21 @@ static func button(parent:Node,file:String,rect:Rect2,id:String)->DemoButton:
 static func install_action(control:DemoButton,key:String)->void:
 	control.text="";control.custom_minimum_size=Vector2(72,82)*UNIT;control.size=control.custom_minimum_size;control.set_meta("integrated_art",true)
 	for state in ["normal","hover","pressed","disabled","focus"]:control.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	var dim_rect:=Rect2(-31.28,-17.32,132.56,106.64) if key=="upgrade" else Rect2(-29.84,-13.76,129.68,109.52)
-	blur(control,dim_rect);picture(control,key+"-dim.png",dim_rect,"LocalDim")
+	control.set_meta("action_kind",key)
+	var dim_rect:=Rect2(0,10,72,61)
+	blur(control,dim_rect);picture(control,"icon-dim.png",dim_rect,"LocalDim")
 	var plate:=Control.new();plate.name="ObsidianLayers";plate.mouse_filter=Control.MOUSE_FILTER_IGNORE;control.add_child(plate)
-	picture(plate,"obsidian-ground-shadow.png",Rect2(0,43,72,38),"GroundShadow")
-	picture(plate,"obsidian-base.png",Rect2(5,39.5,60,29),"ObsidianPlate")
-	picture(plate,"obsidian-contact-shadow.png",Rect2(8,39,60,28),"ContactShadow")
-	picture(control,key+".png",Rect2(16,-.025,38,52) if key=="upgrade" else Rect2(14.75,5.505,40.5,46.5),"ActionIcon")
-	control.get_node("ActionIcon").z_index=1
-	var group:=Control.new();group.name="LabelLayers";group.mouse_filter=Control.MOUSE_FILTER_IGNORE;control.add_child(group)
-	group.z_index=2
-	picture(group,"action-label-dim.png",Rect2(3,52.5,64,27),"LabelDim")
-	var label:=caption(group,"업그레이드" if key=="upgrade" else "철거",Rect2(4,57.5,62,17),10.3 if key=="upgrade" else 11.1);label.name="ActionName"
+	picture(plate,"res://assets/ui/followup-00128/stone-label-base.svg",Rect2(3.5,44.75,65,21),"ObsidianPlate")
+	var icon:=picture(control,"res://assets/ui/followup-00128/"+key+"-on.png",Rect2(10 if key=="upgrade" else 10.25,4,52 if key=="upgrade" else 51.5,48),"ActionIcon")
+	icon.z_index=2
+	var group:=Control.new();group.name="LabelLayers";group.z_index=1;group.mouse_filter=Control.MOUSE_FILTER_IGNORE;control.add_child(group)
+	var label:=caption(group,"업그레이드" if key=="upgrade" else "철거",Rect2(3.5,46.5,65,17),10);label.name="ActionName"
+	label.add_theme_color_override("font_color",Color("f1ead9"))
 	control.enable_art_feedback()
 static func refresh_action(control:DemoButton)->void:
-	control.art_feedback.get_node("ActionIcon").modulate=Color(.55,.55,.55) if control.disabled else Color.WHITE
-	control.art_feedback.get_node("LabelLayers").modulate=Color(.65,.65,.65) if control.disabled else Color.WHITE
+	var key:String=control.get_meta("action_kind")
+	control.art_feedback.get_node("ActionIcon").texture=load("res://assets/ui/followup-00128/"+key+("-off.png" if control.disabled else "-on.png"))
+	control.modulate.a=.8 if control.disabled else 1.
 static func place_group(app:Node,desired:Vector2,extent:Vector2)->Vector2:
 	var lower:float=app.h-app.safe.y
 	if is_instance_valid(app.action_row) and app.action_row.is_visible_in_tree():lower=minf(lower,app.action_row.global_position.y-6)

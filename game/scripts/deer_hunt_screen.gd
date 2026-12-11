@@ -319,7 +319,6 @@ const COMBAT_TIMER_SIZE := Vector2(90, 25.5)
 var combat_icon_coverage: Dictionary[Texture2D, Rect2] = {}
 var battle_countdown: Label
 var battle_vs_art: TextureRect
-var pause_exit_countdown: Control
 var pause_actions: Control
 var pause_continue: DemoButton
 var pause_end: Control
@@ -495,6 +494,7 @@ func _ready() -> void:
 	battlefield.add_child(damage_numbers)
 	rules.hp_lost.connect(_show_hunt_hp_loss)
 	placement_grid = layer(battlefield)
+	placement_grid.z_index = -1
 	placement_grid.draw.connect(_draw_prep_grid)
 	var actors := Node2D.new()
 	actors.y_sort_enabled = true
@@ -1956,26 +1956,11 @@ func _open_battle_pause(with_cue:bool) -> void:
 
 
 func _request_battle_end() -> void:
-	if not is_instance_valid(exit_popup) or not app.application_active:return
-	if is_instance_valid(pause_exit_countdown):return
-	pause_exit_countdown=preload("res://scripts/battle_exit_countdown.gd").new()
-	pause_exit_countdown.finished.connect(_commit_battle_end)
-	pause_exit_countdown.canceled.connect(_cancel_battle_end)
-	pause_actions.add_child(pause_exit_countdown)
-	pause_exit_countdown.position=Vector2(-220,6)
-	pause_exit_countdown.size=Vector2(440,145)
-	pause_continue.hide()
-	pause_end.hide()
+	_commit_battle_end()
 
 func _cancel_battle_end() -> void:
-	if is_instance_valid(pause_exit_countdown):
-		pause_exit_countdown.cancel()
-		pause_exit_countdown.queue_free()
-	pause_exit_countdown=null
-	if is_instance_valid(pause_continue):pause_continue.show()
-	if is_instance_valid(pause_end):
-		pause_end.clear()
-		pause_end.show()
+	if is_instance_valid(pause_end):pause_end.clear()
+
 
 func _commit_battle_end() -> void:
 	if not is_instance_valid(exit_popup) or not app.application_active or app.modal:
@@ -4241,9 +4226,6 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	return true
 
 func _process(delta: float) -> void:
-	if is_instance_valid(pause_exit_countdown):
-		if not app.application_active or app.modal:_cancel_battle_end()
-		else:pause_exit_countdown.tick()
 	if is_instance_valid(chapter_story_battle):chapter_story_battle.hud_charge_rate=battle_speed*Engine.time_scale
 	if not running and transition_elapsed < 0.0: _refresh_quick_deploy()
 	if is_instance_valid(exit_popup):
