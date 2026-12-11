@@ -20,7 +20,7 @@ const SERIF := preload(ART + "NotoSerifKR-Black.ttf")
 const SANS := preload("res://assets/fonts/NotoSansKR.ttf")
 const ALPHA := preload("res://shaders/packed_alpha_cutin.gdshader")
 const PREVIEW_FEET := Vector2(503,678)
-const PREVIEW_HEIGHT := 523.0
+const PREVIEW_HEIGHT := 430.0 # Fixed framing includes Bau's overhead totem below the header.
 # The roster rows and selected footer slots use the same approved face crops.
 const ROSTER_FACES := [
 	preload("res://assets/ui/hunt-roster-00110/han_roster.png"),
@@ -158,24 +158,16 @@ func show_preview(index: int, animate := true) -> void:
 	if animate: play_motion()
 
 
-func build_valley_actor(index: int, id: String) -> void:
-	var layout: Array = LEVEL_UP.VALLEY_LAYOUT[index]
-	var unit := PREVIEW_HEIGHT / float(layout[2])
-	var bounds := Rect2(PREVIEW_FEET - Vector2(layout[0], layout[1]) * unit, LEVEL_UP.VALLEY_SOURCE_SIZE * unit)
-	var packed := index in [0,2] or not ResourceLoader.exists(LEVEL_UP.VALLEY_ART + id + "-start.png")
-	looping_preview = packed
-	if index in [0,2]:
-		var framing: Array = LEVEL_UP.CLIP_LAYOUT_OVERRIDES[index]
-		unit = PREVIEW_HEIGHT / (888.0 if index==0 else 598.0)
-		bounds = Rect2(PREVIEW_FEET - framing[1] * unit, framing[0] * unit)
+func build_valley_actor(index: int, _id: String) -> void:
+	var unit := PREVIEW_HEIGHT / LEVEL_UP.CLIP_BODY_HEIGHT
+	var bounds := Rect2(PREVIEW_FEET - LEVEL_UP.CLIP_FOOT * unit, LEVEL_UP.CLIP_SOURCE_SIZE * unit)
+	looping_preview = true
 	var material := ShaderMaterial.new()
 	material.shader = ALPHA
-	var still: Texture2D = null if packed else load(LEVEL_UP.VALLEY_ART + id + "-start.png")
-	poster = picture(preview_layer, still, bounds)
-	poster.material = material
+	poster = picture(preview_layer, LEVEL_UP.CLIP_STARTS[index][0], bounds)
 	video = VideoStreamPlayer.new()
 	video.expand = true
-	video.stream = LEVEL_UP.LEVEL_UP_CLIPS[index][0] if packed else load(LEVEL_UP.VALLEY_ART + id + "-action.ogv")
+	video.stream = LEVEL_UP.LEVEL_UP_CLIPS[index][0]
 	video.position = bounds.position
 	video.size = bounds.size
 	video.material = material
@@ -183,21 +175,13 @@ func build_valley_actor(index: int, id: String) -> void:
 	video.hide()
 	preview_layer.add_child(video)
 	video.finished.connect(finish_motion)
-	if packed:
-		video.loop = true
-		video.play()
+	video.loop = true
+	video.play()
 
 
 func play_motion() -> void:
 	if is_instance_valid(video):
-		if looping_preview:
-			play_packed(true)
-			return
-		video.stop()
-		video.hide()
-		poster.texture = load(LEVEL_UP.VALLEY_ART + str(LABELS[preview_index][1]) + "-start.png")
-		poster.show()
-		video.play()
+		play_packed(true)
 
 
 func play_packed(action: bool) -> void:
@@ -206,7 +190,7 @@ func play_packed(action: bool) -> void:
 	video.hide()
 	video.stop()
 	var clips: Array = LEVEL_UP.LEVEL_UP_CLIPS[preview_index]
-	var clip_index := 1 if action else 2 if clips.size()>2 and video.stream==clips[1] else 0
+	var clip_index := 1 if action else 0
 	video.stream = clips[clip_index]
 	video.loop = not action
 	packed_action_playing = action
@@ -237,6 +221,7 @@ func cache_video_frame() -> void:
 		var frame := texture.get_image()
 		if frame != null and not frame.is_empty():
 			poster.texture = ImageTexture.create_from_image(frame)
+			poster.material = video.material
 
 
 func build_portraits() -> void:

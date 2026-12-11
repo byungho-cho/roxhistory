@@ -37,53 +37,51 @@ const ROSTER_WIDTH := 280.0
 const ROSTER_X := 1342.0
 const GOLD_LOCK := preload("res://assets/ui/d0024/08-ui-padlock-gold.png")
 const VALLEY_ART := ART + "valley/"
+const MOTION_ART := ART + "casual-00122/"
 const LEVEL_UP_CLIPS := [
 	[
-		preload("res://assets/ui/hero-level-up/res064/han-levelup-idle.ogv"),
-		preload("res://assets/ui/hero-level-up/res064/han-action.ogv"),
+		preload(MOTION_ART+"han-levelup-idle.ogv"),
+		preload(MOTION_ART+"han-action.ogv"),
 	],
 	[
-		null, # Uram idle is the approved S40700 transparent illustration.
-		preload("res://assets/ui/hero-level-up/valley/uram-action.ogv"),
+		preload(MOTION_ART+"uram-levelup-idle.ogv"),
+		preload(MOTION_ART+"uram-action.ogv"),
 	],
 	[
-		preload("res://assets/ui/hero-level-up/res064/saebom-levelup-idle.ogv"),
-		preload("res://assets/ui/hero-level-up/res064/saebom-action.ogv"),
+		preload(MOTION_ART+"saebom-levelup-idle.ogv"),
+		preload(MOTION_ART+"saebom-action.ogv"),
 	],
 	[
-		preload("res://assets/ui/hero-level-up/valley/gahui-levelup-idle.ogv"),
-		preload("res://assets/ui/hero-level-up/valley/gahui-action.ogv"),
-		preload("res://assets/ui/hero-level-up/valley/gahui-levelup-post-touch-idle.ogv"),
+		preload(MOTION_ART+"gahui-levelup-idle.ogv"),
+		preload(MOTION_ART+"gahui-action.ogv"),
 	],
 	[
-		preload("res://assets/ui/hero-level-up/valley/bau-levelup-idle.ogv"),
-		preload("res://assets/ui/hero-level-up/valley/bau-action.ogv"),
-		preload("res://assets/ui/hero-level-up/valley/bau-levelup-post-touch-idle.ogv"),
+		preload(MOTION_ART+"bau-levelup-idle.ogv"),
+		preload(MOTION_ART+"bau-action.ogv"),
 	],
+]
+const CLIP_STARTS := [
+	[preload(MOTION_ART+"han-idle-start.png"),preload(MOTION_ART+"han-action-start.png")],
+	[preload(MOTION_ART+"uram-idle-start.png"),preload(MOTION_ART+"uram-action-start.png")],
+	[preload(MOTION_ART+"saebom-idle-start.png"),preload(MOTION_ART+"saebom-action-start.png")],
+	[preload(MOTION_ART+"gahui-idle-start.png"),preload(MOTION_ART+"gahui-action-start.png")],
+	[preload(MOTION_ART+"bau-idle-start.png"),preload(MOTION_ART+"bau-action-start.png")],
 ]
 const VALLEY_TERRAIN := preload("res://assets/ui/hero-level-up/valley/valley.jpg")
 const VALLEY_MIST := preload("res://assets/ui/hero-level-up/valley/mist.png")
 const VALLEY_PACKED_SHADER := preload("res://shaders/packed_alpha_cutin.gdshader")
-const VALLEY_SOURCE_SIZE := Vector2(1112, 834)
-const HAN_SOURCE_SIZE := Vector2(720, 720)
-# Preserve the existing on-screen Han tap footprint when changing only the clip
-# canvas/foot anchor. Gesture thresholds and valley/foreground motion stay intact.
+const CLIP_SOURCE_SIZE := Vector2(960,960)
+const CLIP_FOOT := Vector2(480,880)
+const CLIP_BODY_HEIGHT := 600.0
+const DISPLAY_BODY_HEIGHT := 512.0
+# Padding moves pixels by (120,200); retain Han's existing on-screen tap footprint.
 const HAN_TAP_AREA := Rect2(
-	Vector2(360, 680) + (Vector2(385, 64) - Vector2(670, 973)) * (600.0 / 888.0),
+	CLIP_FOOT + (Vector2(385, 64) - Vector2(670, 973)) * (600.0 / 888.0),
 	Vector2(500, 925) * (600.0 / 888.0))
-# Clip canvases and tap coordinates stay native; S40700 controls display scale.
-const CLIP_LAYOUT_OVERRIDES := {
-	0: [HAN_SOURCE_SIZE, Vector2(360, 680), (512.0 / 600.0)*(720.0/941.0)],
-	1: [VALLEY_SOURCE_SIZE, Vector2(553,748), (454.0 / 535.0)*(720.0/941.0)],
-	2: [Vector2(448, 704), Vector2(194, 634), 400.0 / 598.0],
-}
 const VALLEY_SPAN_RATIO := 366.0 / 960.0
 const HEROES_PER_PANORAMA := 3
 const LEVEL_UP_AURA := preload("res://scripts/village_upgrade_feedback.gd")
 const VALLEY_PANORAMAS := [VALLEY_TERRAIN, preload("res://assets/ui/hero-level-up/valley/riverbend.jpg")]
-# x is the foot centre; y is the first-frame footline. Heights exclude the spear.
-const VALLEY_LAYOUT := [[552, 792, 728], [553, 748, 535], [550, 645, 507], [525, 735, 615], [553, 783, 679]]
-const VALLEY_CROWNS := [Vector2(539, 91), Vector2(562, 214), Vector2(554, 139), Vector2(529, 117), Vector2(500, 103)]
 const DATA := [
 	["한결", "han", "근접", "ally-melee", "han-3sp-A.png"],
 	["우람", "uram", "방어", "ally-tank", "uram-3sp.png"],
@@ -117,7 +115,6 @@ var bag_icon: TextureRect
 var screen_title: Label
 var hero_video: VideoStreamPlayer
 var hero_frame: TextureRect
-var hero_idle_art: TextureRect
 var hero_ground: TextureRect
 var roster_content: Control
 var roster_divider: Panel
@@ -265,20 +262,15 @@ func fit() -> void:
 		background.size = viewport.size
 
 func fit_hero_motion(viewport: Rect2) -> void:
-	var pose: Array = VALLEY_LAYOUT[selected]
-	var layout: Array = CLIP_LAYOUT_OVERRIDES.get(selected, [VALLEY_SOURCE_SIZE, Vector2(pose[0], pose[1]), 400.0 / float(pose[2])])
-	var factor := DESIGN.y / MOTION_SIZE.y * float(layout[2])
-	hero_video.size = Vector2(layout[0]) * factor
-	hero_video.position = hero_footline(viewport) - Vector2(layout[1]) * factor
+	var factor := DISPLAY_BODY_HEIGHT / CLIP_BODY_HEIGHT
+	hero_video.size = CLIP_SOURCE_SIZE * factor
+	hero_video.position = hero_footline(viewport) - CLIP_FOOT * factor
 	hero_frame.position = hero_video.position
 	hero_frame.size = hero_video.size
 	var foot:=hero_footline(viewport)
 	if is_instance_valid(hero_ground):
 		hero_ground.size=Vector2(466 if selected==1 else 446,88)
 		hero_ground.position=foot-Vector2(hero_ground.size.x*.5,53)
-	if is_instance_valid(hero_idle_art):
-		hero_idle_art.size=Vector2(389.484,454)
-		hero_idle_art.position=foot-Vector2(164.7,454)
 
 func make_valley() -> void:
 	valley_view = Control.new()
@@ -389,10 +381,6 @@ func make_hero_motion() -> void:
 	hero_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_frame.hide()
 	active_foreground.add_child(hero_frame)
-	hero_idle_art=null
-	if selected==1:
-		hero_idle_art=app.picture(active_foreground,preload(FINAL_ART+"uram-v3-battle-ready.png"),Rect2())
-		hero_idle_art.name="UramApprovedIdle";hero_idle_art.hide()
 	# Entry, roster selection and committed carousel swipes share this path.
 	# Play the approved action once, then return to idle like a direct hero tap.
 	play_hero_motion(true, true)
@@ -410,19 +398,18 @@ func play_hero_voice() -> void:
 
 func play_hero_motion(action: bool, automatic := false) -> void:
 	auto_voice_pending = automatic
-	if selected==1 and not action:
-		motion_generation+=1;hero_video.stop();hero_video.stream=null;hero_video.hide()
-		hero_frame.hide();hero_frame.texture=null;hero_idle_art.show();return
 	var player := hero_video
 	var clips: Array = LEVEL_UP_CLIPS[selected]
 	var stream: VideoStream = clips[0]
 	if action:
 		stream = clips[1]
-	elif clips.size() > 2 and player.stream == clips[1]:
-		stream = clips[2]
 	motion_generation += 1
 	# Keep the last decoded pose during the stream swap without a separate art layer.
 	freeze_hero_frame()
+	if not hero_frame.visible:
+		hero_frame.texture=CLIP_STARTS[selected][1 if action else 0]
+		hero_frame.material=null # Supplied start stills have native RGBA, not packed alpha.
+		hero_frame.show()
 	player.stop()
 	if player.stream != stream:
 		player.stream = stream
@@ -436,7 +423,6 @@ func show_hero_when_ready(player: VideoStreamPlayer, generation: int) -> void:
 	while is_instance_valid(player) and player == hero_video and generation == motion_generation:
 		if player.stream_position >= 1.0 / 24.0 and has_decoded_hero_frame(player):
 			player.show()
-			if is_instance_valid(hero_idle_art):hero_idle_art.hide()
 			hero_frame.hide()
 			hero_frame.texture = null
 			if auto_voice_pending:
@@ -457,6 +443,7 @@ func freeze_hero_frame() -> void:
 	var pixels := video_texture.get_image()
 	if pixels == null or pixels.is_empty(): return
 	hero_frame.texture = ImageTexture.create_from_image(pixels)
+	hero_frame.material = hero_video.material
 	hero_frame.show()
 
 func _finish_hero_motion(player: VideoStreamPlayer) -> void:
@@ -477,7 +464,6 @@ func stop_hero_motion() -> void:
 		hero_video.hide()
 	hero_video = null
 	hero_frame = null
-	hero_idle_art=null
 	hero_ground=null
 
 func _exit_tree() -> void:
@@ -552,7 +538,7 @@ func make_celebration_caption() -> void:
 	celebration_caption.hide()
 
 func hero_footline(viewport: Rect2) -> Vector2:
-	return viewport.get_center()+Vector2(21.7,227.5) if selected==1 else viewport.get_center()+Vector2(40.5,256.5)
+	return viewport.get_center()+Vector2(40.5,256.5)
 
 func fit_celebration() -> void:
 	if not is_instance_valid(celebration_caption) or not celebration_caption.visible: return
@@ -560,11 +546,7 @@ func fit_celebration() -> void:
 	if is_instance_valid(active_foreground): feet.x += active_foreground.position.x
 	var unit := valley_viewport.size.y / MOTION_SIZE.y
 	# The firework starts above the character's crown, not at the spiral tip.
-	var offset := Vector2(0.0, -448.0) * unit
-	if swipe_follow_hero:
-		var pose: Array = VALLEY_LAYOUT[selected]
-		offset = (VALLEY_CROWNS[selected] - Vector2(pose[0], pose[1])) * (unit * 400.0 / float(pose[2]))
-		offset.y -= 48.0 * unit
+	var offset := Vector2(0.0, -DISPLAY_BODY_HEIGHT-48.0)
 	var origin := feet + offset
 	var left := clampf(origin.x - 175.0, valley_viewport.position.x + 48.0, valley_viewport.end.x - 398.0)
 	var top := maxf(valley_viewport.position.y + 50.0, origin.y - 89.0)
@@ -1039,7 +1021,7 @@ func is_hero_action_point(point: Vector2) -> bool:
 		return true
 	if selected != 0 or not is_instance_valid(hero_video) or hero_video.size.x <= 0.0:
 		return false
-	var source_point := (hero_video.get_global_transform().affine_inverse() * point) * (HAN_SOURCE_SIZE / hero_video.size)
+	var source_point := (hero_video.get_global_transform().affine_inverse() * point) * (CLIP_SOURCE_SIZE / hero_video.size)
 	return HAN_TAP_AREA.has_point(source_point)
 
 func is_swipe_origin(point: Vector2) -> bool:
