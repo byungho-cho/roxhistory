@@ -48,42 +48,29 @@ static func caption(app:Node,parent:Control,value:String,rect:Rect2,font_size:in
 	return label
 
 static func install_entry(app:Node)->Label:
-	var at:=Vector2(app.safe.x,app.action_row.position.y)
-	var journal:=art_button(app,app.stage,"JournalButton",Rect2(at,Vector2(64,77)),app.quest_details)
+	var k:=VillageHudArt.factor(app)
+	var at:=Vector2(VillageHudArt.inset(app).x,VillageHudArt.footer(app)+15*k)
+	var journal:=art_button(app,app.stage,"JournalButton",Rect2(at,Vector2(75,82)*k),app.quest_details)
 	journal.z_index=35
-	entry_art(app,journal,DemoArt.play_icon("scroll"),"임무",219.0/244.0,1.2)
-	var button:=art_button(app,app.stage,"QuestRewardEntry",Rect2(at+Vector2(67,0),Vector2(64,77)),func():
+	entry_art(app,journal,VillageHudArt.MISSION,"임무",1.0)
+	var button:=art_button(app,app.stage,"QuestRewardEntry",Rect2(at+Vector2(79*k,0),Vector2(75,82)*k),func():
 		if not app.modal and not app.world_map_open and not app.map_transition_active:open(app),"")
 	button.z_index=35
-	entry_art(app,button,part(ICONS,BAG),"보상",303.0/310.0)
-	var badge:=Panel.new()
-	badge.position=Vector2(44,0)
-	badge.size=Vector2(22,22)
+	entry_art(app,button,VillageHudArt.REWARD,"보상",1.0)
+	var badge:=Panel.new();badge.position=Vector2(53,0)*k;badge.size=Vector2.ONE*22*k
 	badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var style:=StyleBoxFlat.new()
-	style.bg_color=Color("c9511b")
-	style.set_corner_radius_all(11)
-	badge.add_theme_stylebox_override("panel",style)
+	badge.add_theme_stylebox_override("panel",VillageHudArt.panel(Color("c9511b"),11))
 	button.add_child(badge)
-	return caption(app,badge,"",Rect2(0,0,22,22),14,Color.WHITE)
+	return caption(app,badge,"",Rect2(Vector2.ZERO,badge.size),roundi(14*k),Color.WHITE)
 
-static func entry_art(app:Node,button:DemoButton,icon:Texture2D,title:String,visible_height:float,icon_scale:float=1.0)->void:
-	var trimmed:AtlasTexture=icon if icon is AtlasTexture else IntegratedMenuArt.trimmed(icon,Rect2(Vector2.ZERO,icon.get_size()))
-	var dimensions:=trimmed.get_size()
-	var base_size:=dimensions*minf(54.0/dimensions.x,54.0/dimensions.y)
-	var display_size:=base_size*icon_scale
-	var baseline_offset := visible_height*display_size.y
-	var entry_icon:TextureRect=app.picture(button,trimmed,Rect2(Vector2((64-display_size.x)*.5,68-baseline_offset),display_size))
-	entry_icon.name="EntryIcon"
-	entry_icon.set_meta("visible_baseline",baseline_offset)
-	var brush_texture := AtlasTexture.new()
-	brush_texture.atlas = preload("res://assets/ui/construction-side-v006/brush.png")
-	brush_texture.region = Rect2(0,160,2172,410)
-	brush_texture.filter_clip = true
-	var brush := app.picture(button,brush_texture,Rect2(0,63,64,14)) as TextureRect
-	brush.stretch_mode = TextureRect.STRETCH_SCALE
-	brush.modulate.a=.8
-	caption(app,button,title,Rect2(0,55,64,22),14,CREAM)
+static func entry_art(app:Node,button:DemoButton,icon:Texture2D,title:String,_visible_height:float,_icon_scale:float=1.0)->void:
+	var k:=VillageHudArt.factor(app)
+	app.picture(button,VillageHudArt.PLINTH,Rect2(Vector2(0,30)*k,Vector2(75,52)*k))
+	var dimensions:=Vector2(35.2,42.4) if title=="임무" else Vector2(39.408,40)
+	var at:=Vector2((75-dimensions.x)*.5,57-dimensions.y)
+	var image:TextureRect=app.picture(button,icon,Rect2(at*k,dimensions*k))
+	image.name="EntryIcon";image.set_meta("visible_baseline",dimensions.y*k)
+	caption(app,button,title,Rect2(Vector2(6.5,54)*k,Vector2(62,20)*k),roundi(9.8*k),CREAM)
 
 static func paper_style() -> StyleBoxFlat:
 	var paper := StyleBoxFlat.new()
@@ -171,7 +158,7 @@ static func open(app:Node) -> void:
 	var claim_all := art_button(app,panel,"ClaimAllQuestRewards",Rect2(footer-Vector2(336,55),Vector2(336,55)),func():
 		receive(app,cards,panel.get_node("ClaimAllQuestRewards")),"")
 	sliced_art(claim_all,SharedPopupArt.button_texture("wood","gold"),Rect2(0,0,336,55),28)
-	caption(app,claim_all,"모두 받기",Rect2(0,0,336,55),25,INK)
+	caption(app,claim_all,"모두받기",Rect2(0,0,336,55),25,INK).name="ClaimAllCaption"
 	var badge: TextureRect = app.picture(claim_all,preload("res://assets/ui/d0031/reward-badge.png"),Rect2(300,-13,36,36))
 	badge.name = "PendingBadge"
 	badge.pivot_offset = badge.size * .5
@@ -236,6 +223,7 @@ static func fill_cards(app:Node, cards:VBoxContainer) -> void:
 	var panel_heading := app.overlay.find_child("QuestRewardHeading",true,false) as Label
 	panel_heading.text = "퀘스트 보상 · 테스트" if in_sample(app) else "퀘스트 보상"
 	all_button.disabled = pending_ids.is_empty()
+	all_button.get_node("ClaimAllCaption").text="모두받기(%d)"%pending_ids.size()
 	all_button.modulate.a = .55 if all_button.disabled else 1.0
 	var badge: TextureRect = all_button.get_node("PendingBadge")
 	badge.visible = not pending_ids.is_empty()
@@ -260,7 +248,6 @@ static func fill_cards(app:Node, cards:VBoxContainer) -> void:
 		claim.set_meta("sample_context",in_sample(app))
 		claim.set_meta("semantic_text",FirstQuests.TITLES[index]+" 보상 받기")
 		app.picture(claim,preload("res://assets/ui/d0031/reward-tile.png"),Rect2(0,0,112,67))
-		app.picture(claim,PlayChrome.CORN_ICON,Rect2(33,1,46,49))
-		caption(app,claim,str(FirstQuests.MANUAL_AMOUNT),Rect2(0,44,112,20),16,CREAM)
-		var divider := rule(card,Rect2(0,76,0,1))
-		divider.anchor_right = 1.0
+		app.picture(claim,VillageHudArt.SINGLE_CORN,Rect2(33,1,46,49))
+		caption(app,claim,"+"+str(FirstQuests.MANUAL_AMOUNT),Rect2(0,44,112,20),16,CREAM)
+		

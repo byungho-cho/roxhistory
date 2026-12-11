@@ -1473,13 +1473,13 @@ func play_hud(spread:=false) -> void:
 	stage.add_child(quest_hud)
 	objective=quest_hud.title
 	joystick=DemoJoystick.new();stage.add_child(joystick);joystick.position=Vector2(safe.x,h-safe.y-140);joystick.hide();joystick.set_process_input(false)
-	var action_width:=64.0 if w/h>2.2 else 60.0
+	var action_width:=82.0*VillageHudArt.factor(self)
 	var menu_width: float = (action_width + 8) * VILLAGE_ACTIONS.size() + 56.0
 	menu_backdrop=Panel.new();menu_backdrop.name="MenuBackdrop";menu_backdrop.z_index=30;menu_backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE;stage.add_child(menu_backdrop)
 	var capsule:=StyleBoxFlat.new();capsule.bg_color=Color(.33,.25,.12,.83);capsule.border_color=Color(.83,.68,.38,.9);capsule.set_border_width_all(2);capsule.set_corner_radius_all(30);capsule.shadow_color=Color(0,0,0,.2);capsule.shadow_size=3;menu_backdrop.add_theme_stylebox_override("panel",capsule)
 	action_row=Control.new();action_row.name="Actions";action_row.z_index=31;action_row.mouse_filter=Control.MOUSE_FILTER_IGNORE;stage.add_child(action_row)
-	action_row.position=Vector2(w-safe.x-menu_width,h-safe.y-76);action_row.size=Vector2(menu_width,72)
-	if w<h:action_row.position.y=h-safe.y-220
+	action_row.position=Vector2(w-safe.x-menu_width,VillageHudArt.footer(self));action_row.size=Vector2(menu_width,103*VillageHudArt.factor(self))
+	
 	return_village_button=button(stage,"",return_to_village)
 	return_village_button.name="ReturnToVillage"
 	return_village_button.custom_minimum_size=Vector2.ZERO
@@ -1537,7 +1537,7 @@ void fragment() {
 			b.icon = preload(RELIC_CODEX.ART+"book.png")
 		var visual:=ActionVisual.new(b,b.icon);visual.name="ActionVisual";b.icon=null;b.add_child(visual)
 		if caption == "도감":
-			visual.pedestal.texture = preload(RELIC_CODEX.ART+"village-button-base.png")
+			visual.pedestal.texture = VillageHudArt.PLINTH
 			var badge := Panel.new()
 			badge.name = "CodexNewBadge"
 			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1601,12 +1601,12 @@ void fragment() {
 	world_map = null
 	if spread:await get_tree().process_frame
 	intro_probe_step("hud_map",map_started)
-	map_toggle=button(stage,"",toggle_world_map,false,"","");map_toggle.icon=AssetCatalog.texture("UI-MAP");map_toggle.expand_icon=true;map_toggle.add_theme_constant_override("icon_max_width",48);map_toggle.custom_minimum_size=Vector2.ZERO;map_toggle.position=chrome.gps_rect().position;map_toggle.size=chrome.gps_rect().size;map_toggle.z_index=31
+	map_toggle=button(stage,"",toggle_world_map,false,"","");map_toggle.icon=VillageHudArt.MAP;map_toggle.expand_icon=true;map_toggle.add_theme_constant_override("icon_max_width",48);map_toggle.custom_minimum_size=Vector2.ZERO;map_toggle.position=chrome.gps_rect().position;map_toggle.size=chrome.gps_rect().size;map_toggle.z_index=31
 	for state in ["normal","hover","pressed","focus"]:map_toggle.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	var settings_button:=button(stage,"",pause_game);settings_button.name="SettingsButton";settings_button.z_index=31
-	settings_button.icon=load("res://assets/ui/review-v037/settings-figma.png");settings_button.expand_icon=true
+	settings_button.icon=VillageHudArt.SETTINGS;settings_button.expand_icon=true
 	settings_button.custom_minimum_size=Vector2.ZERO;settings_button.position=chrome.settings_rect().position;settings_button.size=chrome.settings_rect().size
-	settings_button.add_theme_constant_override("icon_max_width",36)
+	settings_button.add_theme_constant_override("icon_max_width",roundi(settings_button.size.x))
 	for state in ["normal","hover","pressed","focus"]:settings_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	quest_reward_count=QuestRewards.install_entry(self)
 	stage.add_child(VillageRewardBoard.new(self))
@@ -1715,55 +1715,47 @@ func toggle_menu()->void:
 func apply_menu_state(animated:bool=false)->void:
 	if not is_instance_valid(action_row):return
 	if menu_tween:menu_tween.kill()
-	var button_width:=64.0 if w/h>2.2 else 60.0
-	var stride:=button_width+8
-	var action_count := VILLAGE_ACTIONS.size()
-	var width := stride * action_count + 56
-	action_row.size=Vector2(width,77);action_row.position.x=w-safe.x-width
+	var k:=VillageHudArt.factor(self)
+	var stride:=91.0*k
+	var action_count:=VILLAGE_ACTIONS.size()
+	var width:=593.0*k
+	action_row.size=Vector2(width,103*k)
+	action_row.position=Vector2(w-VillageHudArt.inset(self).x-width,VillageHudArt.footer(self))
+	var construction_open:=is_instance_valid(build_side) and build_side.visible
 	menu_animating=animated
 	if animated:
 		menu_tween=create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		menu_tween.finished.connect(func():menu_animating=false)
+		menu_tween.finished.connect(func():
+			menu_animating=false
+			apply_menu_state(false))
 	for i in action_count:
 		var child:Control=action_row.get_child(i)
-		var visual: Control = child.get_node("ActionVisual")
-		var auxiliary:bool=child.get_meta("auxiliary_action",false)
-		var construction_open:=is_instance_valid(build_side) and build_side.visible
-		var shown:=menu_expanded and (not auxiliary or not construction_open)
-		var target := Vector2(stride * (i if menu_expanded else action_count - 1),0)
-		child.size=Vector2(button_width,77)
-		child.position=target
-		visual.pivot_offset=child.size*.5
+		var visual:Control=child.get_node("ActionVisual")
+		var shown:bool=menu_expanded and (not child.get_meta("auxiliary_action",false) or not construction_open)
+		var target:=Vector2(stride*i,0) if shown else Vector2(stride*(action_count-1),0)
+		child.size=Vector2(82,103)*k
+		visual.scale=Vector2.ONE*k;visual.pivot_offset=Vector2.ZERO
 		child.mouse_filter=Control.MOUSE_FILTER_STOP if shown else Control.MOUSE_FILTER_IGNORE
-		if animated and shown:
+		if animated and not construction_open:
+			# Retarget from the current position on every tap; no overshoot or scale pop.
+			if shown and not child.visible:child.position=Vector2(stride*(action_count-1),0)
 			child.show()
-			child.modulate.a=0.0
-			child.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			visual.scale=Vector2.ONE*.56
-			var delay := (action_count - 1 - i) * .041
-			menu_tween.tween_property(child,"modulate:a",1.0,.11).set_delay(delay)
-			menu_tween.tween_property(child,"mouse_filter",Control.MOUSE_FILTER_STOP,0.0).set_delay(delay+.055)
-			menu_tween.tween_property(visual,"scale",Vector2.ONE*1.06,.10).set_delay(delay)
-			menu_tween.tween_property(visual,"scale",Vector2.ONE,.055).from(Vector2.ONE*1.06).set_delay(delay+.10)
+			var delay:=float(action_count-1-i if shown else i)*.025
+			menu_tween.tween_property(child,"position",target,.18).set_delay(delay)
+			menu_tween.tween_property(child,"modulate:a",1.0 if shown else 0.0,.18).set_delay(delay)
 		else:
-			visual.scale=Vector2.ONE
-			child.modulate.a=1.0 if shown else 0.0
-			child.visible=shown
-	if animated and not menu_expanded:
-		menu_tween.kill()
-		menu_animating=false
-	menu_toggle.text=""
-	menu_toggle.icon=null
+			child.position=target;child.modulate.a=1.0 if shown else 0.0;child.visible=shown
+	menu_toggle.text="";menu_toggle.icon=null
 	menu_toggle.get_node("ToggleVisual").expanded=menu_expanded
 	menu_toggle.get_node("ToggleVisual").queue_redraw()
-	menu_toggle.hint_text="접기" if menu_expanded else "메뉴 펼치기"
-	menu_toggle.size=Vector2(56,56);menu_toggle.position=Vector2(stride * action_count,10)
-	menu_toggle.pivot_offset=menu_toggle.size*.5
+	menu_toggle.hint_text=""
+	menu_toggle.accessibility_name="메뉴 접기" if menu_expanded else "메뉴 펼치기"
+	menu_toggle.size=Vector2(48,78)*k;menu_toggle.position=Vector2(545,12)*k
 	menu_toggle.rotation=0.0
-	menu_toggle.visible=not (is_instance_valid(build_side) and build_side.visible)
-	build_return_badge.visible=not menu_toggle.visible
-	build_visual.pedestal.self_modulate=Color(1.25,1.08,.72) if build_return_badge.visible else Color.WHITE
-	if not menu_toggle.visible:build_button.position.x=width-button_width
+	menu_toggle.visible=not construction_open
+	build_return_badge.visible=construction_open
+	build_visual.pedestal.self_modulate=Color(1.25,1.08,.72) if construction_open else Color.WHITE
+	if construction_open:build_button.position.x=width-build_button.size.x
 	menu_backdrop.hide()
 
 func inventory_summary() -> void:

@@ -2,10 +2,10 @@ class_name QuestHud
 extends Control
 
 const ROW_HEIGHT := 40.0
-const INK := Color("374438")
-const PAPER := Color("f0edd3e8")
+const INK := Color("f5fae8f0")
+const PAPER := Color("284039a3")
 const CREAM := Color("fff5dc")
-const HEADER := 40.0
+const HEADER := 46.0
 const CHEVRON_UP := preload("res://assets/ui/d0039/chevron-expanded.svg")
 const CHEVRON_DOWN := preload("res://assets/ui/d0039/chevron-collapsed.svg")
 
@@ -43,48 +43,48 @@ func _ready() -> void:
 	name = "QuestPanel"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 40
-	width = minf(288.0,app.w-app.safe.x*2-12)
-	position = app.safe+Vector2(0,123 if app.w<app.h else 79)
+	width = 337.0
+	scale = Vector2.ONE*VillageHudArt.factor(app)
+	position = VillageHudArt.inset(app)+Vector2(0,99.62*VillageHudArt.factor(app))
 	size = Vector2(width,HEADER)
 	body = Control.new()
-	body.position = Vector2(5,HEADER-5)
+	body.z_index=3
+	body.position = Vector2(0,HEADER)
 	body.clip_contents = true
 	body.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(body)
-	var backdrop := paint(self,Rect2(0,0,width,HEADER),Color("343b37"),Color("151a16a1"),3)
+	var backdrop:=paint(self,Rect2(0,0,width,HEADER),Color("263937ba"),Color.TRANSPARENT,16)
+	backdrop.name="QuestGlass"
 	backdrop.z_index=2
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0,.48,1])
-	gradient.colors = PackedColorArray([Color("84908c"),Color("47524c"),Color("343b37")])
-	var sheen := GradientTexture2D.new()
-	sheen.gradient = gradient
-	sheen.fill_to = Vector2(0,1)
-	var background: TextureRect = app.picture(backdrop,sheen,Rect2(1,1,width-2,HEADER-2))
-	background.stretch_mode=TextureRect.STRETCH_SCALE
-	emblem = app.picture(self,null,Rect2(9,6,29,29))
+	var line:=VillageHudArt.sheen(backdrop,Rect2(13,.7,width-26,1.35))
+	line.name="TopSilverSheen"
+	emblem = app.picture(self,null,Rect2(11,7,32,32))
 	emblem.z_index=3
-	title = caption(self,"",Rect2(48,0,width-94,HEADER),16,CREAM)
+	title = caption(self,"",Rect2(50,0,width-100,HEADER),20,Color("ffe5a3"))
 	title.z_index=3
 	title.clip_text=true
 	toggle = QuestRewards.art_button(app,self,"QuestToggle",Rect2(width-50,0,50,HEADER),app.toggle_quest,"")
 	toggle.z_index=3
 	toggle.set_meta("semantic_text","퀘스트 상세 펼침·접힘")
-	arrow = app.picture(toggle,CHEVRON_UP,Rect2(22,11,19,17))
+	arrow = app.picture(toggle,CHEVRON_UP,Rect2(18,17,15,10))
 	arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	badge = QuestRewards.art_button(app,self,"QuestPendingBadge",Rect2(33,-10,24,23),func(): claim(-1),"")
+	badge = QuestRewards.art_button(app,self,"QuestPendingBadge",Rect2(width-137,12,82,23),func(): claim(-1),"")
 	badge.z_index=4
-	app.picture(badge,preload("res://assets/ui/d0039/pending-bubble.svg"),Rect2(0,0,24,23))
+	var all_skin:=VillageHudArt.panel(Color("edcf84"),3)
+	badge.add_theme_stylebox_override("normal",all_skin)
+	badge.add_theme_stylebox_override("pressed",all_skin)
 	badge.pivot_offset = Vector2(10,17)
 	test_tag = caption(self,"테스트",Rect2(width-85,0,33,HEADER),11,Color("ffd487"))
 	test_tag.z_index = 3
 	test_tag.hide()
-	var number := caption(badge,"",Rect2(0,0,24,18),13,Color("fff8df"))
+	var number := caption(badge,"",Rect2(0,0,82,23),12,Color("342b17"))
 	number.name="Count"
 	number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	refresh(true)
 
 func caption(parent: Control,value: String,rect: Rect2,font_size: int,tint := INK) -> Label:
 	var item := FigmaArt.text(parent,value,rect,font_size,FigmaArt.BODY,tint,false)
+	item.add_theme_font_override("font",VillageHudArt.font())
 	item.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return item
 
@@ -109,7 +109,9 @@ func pending() -> Array[int]:
 func update_badge() -> void:
 	var count := pending().size()
 	badge.visible = count > 0
-	badge.get_node("Count").text = str(count)
+	badge.get_node("Count").text = "모두받기(%d)"%count
+	title.size.x=width-(190 if count>0 else 100)
+	title.add_theme_font_size_override("font_size",16 if count>0 else 20)
 	badge.set_meta("semantic_text","미수령 보상 %d건 모두 받기"%count)
 
 func refresh(immediate := false) -> void:
@@ -134,12 +136,12 @@ func draw_body() -> void:
 	app.clear_children(body)
 	rows.clear()
 	title.text = FirstQuests.TITLES[current] if current>=0 else "첫 여정 완료"
-	emblem.texture = QuestRewards.objective_icon(current) if current>=0 else DemoArt.icon("scroll")
+	emblem.texture = DemoArt.play_icon("scroll")
 	detail = Control.new()
-	detail.position.y = 5
+	detail.position.y = 0
 	detail.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	body.add_child(detail)
-	var paper := paint(detail,Rect2(0,-5,width-10,1),PAPER,Color("a49d86"),8)
+	var paper := paint(detail,Rect2(0,0,width,1),Color.TRANSPARENT,Color.TRANSPARENT,0)
 	paper.name = "Paper"
 	var skin := paper.get_theme_stylebox("panel") as StyleBoxFlat
 	skin.corner_radius_top_left = 0
@@ -147,22 +149,23 @@ func draw_body() -> void:
 	skin.border_width_top = 0
 	var y := 7.0
 	if current >= 0:
-		var description := caption(detail,FirstQuests.OBJECTIVES[current],Rect2(10,y,width-30,32),12)
+		var description := caption(detail,FirstQuests.OBJECTIVES[current],Rect2(17,y,width-34,22),14)
 		description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		y += 35
+		if VillageHudArt.font().get_string_size(description.text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x>width-34:description.size.y=44
+		y += description.size.y+6
 	if current >= 0 and current+1 < FirstQuests.IDS.size():
-		var next := paint(detail,Rect2(10,y+5,width-30,36),Color("f6f2dc9e"),Color("b2ba9b"),5)
+		var next := paint(detail,Rect2(15,y,width-30,22),Color.TRANSPARENT,Color.TRANSPARENT,0)
 		next.name = "NextQuestPreview"
-		caption(next,"다음 임무",Rect2(7,0,53,36),11,Color("5c6650"))
-		var preview := caption(next,FirstQuests.TITLES[current+1],Rect2(60,0,next.size.x-67,36),12)
+		caption(next,"다음 ·",Rect2(3,0,37,22),11,Color("b8c9bdd9"))
+		var preview := caption(next,FirstQuests.TITLES[current+1],Rect2(42,0,next.size.x-45,22),11,Color("b8c9bdd9"))
 		preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		preview.clip_text = true
-		y += 46
+		y += 27
 	if not shown_ids.is_empty():
 		caption(detail,"최근 미수령 보상",Rect2(10,y,width-35,22),12)
 		y += 23
 		for index in shown_ids:
-			var row := paint(detail,Rect2(8,y,width-26,ROW_HEIGHT-3),Color("fffbe4d9"),Color("b2bda2"),6)
+			var row := paint(detail,Rect2(15,y,width-30,ROW_HEIGHT-3),Color("ffffff0d"),Color.TRANSPARENT,0)
 			row.name = "PendingQuest%d"%index
 			rows[index] = row
 			app.picture(row,QuestRewards.objective_icon(index),Rect2(5,4,28,28))
@@ -170,19 +173,20 @@ func draw_body() -> void:
 			row_title.clip_text=true
 			var award := QuestRewards.art_button(app,row,"Award",Rect2(row.size.x-59,0,59,row.size.y),claim.bind(index),"")
 			award.set_meta("semantic_text",FirstQuests.TITLES[index]+" 보상 받기")
-			app.picture(award,PlayChrome.CORN_ICON,Rect2(17,1,30,29))
-			paint(award,Rect2(18,22,30,12),Color("45301ab3"),Color.TRANSPARENT,4)
-			var amount := caption(award,str(FirstQuests.MANUAL_AMOUNT),Rect2(18,20,30,13),11,CREAM)
+			app.picture(award,VillageHudArt.SINGLE_CORN,Rect2(17,1,30,29))
+			
+			var amount := caption(award,"+"+str(FirstQuests.MANUAL_AMOUNT),Rect2(24,18,33,16),11,CREAM)
 			amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			y += ROW_HEIGHT
 	body_target = y+4 if y>7 else 0.0
-	detail.get_node("Paper").size.y = body_target+5
+	detail.get_node("Paper").size.y = body_target
 	update_toggle()
 
 func set_body_height(value: float) -> void:
 	body_height = maxf(0.0,value)
-	body.size = Vector2(width-10,body_height+5)
+	body.size = Vector2(width,body_height)
 	size.y = HEADER+body_height
+	get_node("QuestGlass").size.y=size.y
 	body.visible = body_height > .1
 
 func animate_height(target: float, spring: bool) -> void:
@@ -310,7 +314,7 @@ func _input(event: InputEvent) -> void:
 				app.toggle_quest()
 			get_viewport().set_input_as_handled()
 		elif event.pressed and hold_id == -2 and app.quest_preview_enabled and not busy and not app.modal and not app.world_map_open and app.application_active and is_visible_in_tree():
-			var header := Rect2(global_position,Vector2(width,HEADER))
+			var header := Rect2(global_position,Vector2(width,HEADER)*scale)
 			if not header.has_point(event.position) or (badge.visible and badge.get_global_rect().has_point(event.position)): return
 			hold_id = id
 			hold_at = event.position
