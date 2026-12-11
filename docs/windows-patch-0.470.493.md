@@ -1,0 +1,11 @@
+# Windows cumulative patch0.470.493
+
+Published2026-12-12 Asia/Seoul from `4e1a7570e0beceeb4dca7aec32c10a496eefeb78`. Entire game tree matches Android493 functional `0bfbe628ab2e5604deefbc02bb888cfb578f54bb`; this Windows release introduces no gameplay maintenance changes. Catch-up from491 includes construction HUD00127 and Han/Saebom combat retouch00125, approved deer palette and720/4x display density at preserved on-screen size.
+
+Existing immutable `windows-patches-0.442.444`, runtime `godot-4.5.1-windows-444`, exact published444 reference/pin and native444/474 EXEs are preserved. Common displayed version remains0.470.493; full Android baseline470 remains unchanged. No APK/EXE, handoff copy or Android publication. No493 cleanup is due;490 cleanup must not repeat.
+
+Artifact: `Roxhistory_0.442.444_to_0.470.493.pck`, 178910656bytes, SHA256`6707b7d1d3f42ce9e60a7c30b5c27255fd006bedeed1418fee0f00033e439f36`. Difference from previous Windows491: `[{"from_version": "0.470.491", "from_commit": "20287cb238d3aebf6171c5c1ba33c27cc94c6913", "from_sha256": "92376b052b9ffcaad87243ade3668fcac72d6edf9769f1743e50c08dd2a8d95a", "file": "Roxhistory_0.442.444_0.470.491_to_0.470.493.rdx", "size": 1963612, "sha256": "25b326cec54e89fb71e0d13f248dd8f1ce6c69e9165d84346677c72102359b45"}]`. Existing clients update through the signed cumulative channel, without reinstall.
+
+Actual native474 signed startup: combat29, construction80, skill-ending/effect-off32. Actual native444: combat29 at2x and construction80. All five processes exit0,250 assertions. End cases include1x/2x victory and defeat; both references produce exactly4,042 effective resources after tombstones. After publication, fresh public signed native474 combat29 also passes and exits0. Published scoped payloads exactly match tested staging; signed manifest/tamper4 and actual client RDX reconstruction from491 pass before/after publication.
+
+Fresh Windows PCK/delta/catalog GitHub digests and downloads verified; Android493 three catalogs and patch-only APK policy remain unchanged. Report: root `build/postpublish-verification-0.470.493-windows.json`; QA: `build/qa-windows493`. Existing engine physics-space/ObjectDB/RID cleanup diagnostics remain separately recorded; these checks do not certify full-game/audio/thermal behavior.
