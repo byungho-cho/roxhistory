@@ -161,7 +161,7 @@ func set_render_zoom(factor: float) -> void:
 	if factor>=1.5:width=roundi(768*render_size_factor)
 	elif factor<=1.25:width=roundi(384*render_size_factor)
 	var aspect:float=float(get_meta("render_viewport_aspect",.8))
-	if has_meta("render_viewport_aspect"):width=roundi(float(width)*1.25*aspect) # Retain the former480/960 height tiers at the approved aspect.
+	if has_meta("render_viewport_aspect") and (factor>=1.5 or factor<=1.25):width=roundi(float(width)*1.25*aspect) # Retain480/960 tiers without reallocating inside the hysteresis band.
 	width=maxi(width,roundi(float(get_meta("minimum_render_height",0))*aspect))
 	if viewport.size.x==width:return
 	viewport.size=Vector2i(width,roundi(width/aspect) if has_meta("render_viewport_aspect") else width*5/4)
