@@ -262,7 +262,7 @@ func fit() -> void:
 		background.size = viewport.size
 
 func fit_hero_motion(viewport: Rect2) -> void:
-	var factor := DISPLAY_BODY_HEIGHT / CLIP_BODY_HEIGHT
+	var factor := DISPLAY_BODY_HEIGHT / CLIP_BODY_HEIGHT * (1.1 if selected == 2 else 1.0)
 	hero_video.size = CLIP_SOURCE_SIZE * factor
 	hero_video.position = hero_footline(viewport) - CLIP_FOOT * factor
 	hero_frame.position = hero_video.position
