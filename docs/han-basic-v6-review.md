@@ -1,3 +1,5 @@
+Published in combined Android0.470.495 on2026-12-12; the internal review and historical hold below describe the pre-release stage. See combined-combat-0.470.495.md.
+
 # Han basic v6 option 2 — internal review, deployment held
 
 Source handoff: `E:/shared-handoff/design/00127-202612120646-한결_평타v6_1차패치_인계/01_개발_패치_지시문.md`.

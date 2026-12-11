@@ -1,3 +1,5 @@
+Published in combined Android0.470.495 on2026-12-12; the internal review and historical hold below describe the pre-release stage. See combined-combat-0.470.495.md.
+
 # Rear support and combat-type badges — pending internal review
 
 Status: implemented, internally verified, deployment held at the user's request. Public Android and Windows remain **0.470.494**. No version metadata, release notes, APK/EXE/PCK, public channel or handoff copies changed.
