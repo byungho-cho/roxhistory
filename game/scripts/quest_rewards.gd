@@ -250,4 +250,3 @@ static func fill_cards(app:Node, cards:VBoxContainer) -> void:
 		app.picture(claim,preload("res://assets/ui/d0031/reward-tile.png"),Rect2(0,0,112,67))
 		app.picture(claim,VillageHudArt.SINGLE_CORN,Rect2(33,1,46,49))
 		caption(app,claim,"+"+str(FirstQuests.MANUAL_AMOUNT),Rect2(0,44,112,20),16,CREAM)
-		

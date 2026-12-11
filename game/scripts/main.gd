@@ -1479,7 +1479,7 @@ func play_hud(spread:=false) -> void:
 	var capsule:=StyleBoxFlat.new();capsule.bg_color=Color(.33,.25,.12,.83);capsule.border_color=Color(.83,.68,.38,.9);capsule.set_border_width_all(2);capsule.set_corner_radius_all(30);capsule.shadow_color=Color(0,0,0,.2);capsule.shadow_size=3;menu_backdrop.add_theme_stylebox_override("panel",capsule)
 	action_row=Control.new();action_row.name="Actions";action_row.z_index=31;action_row.mouse_filter=Control.MOUSE_FILTER_IGNORE;stage.add_child(action_row)
 	action_row.position=Vector2(w-safe.x-menu_width,VillageHudArt.footer(self));action_row.size=Vector2(menu_width,103*VillageHudArt.factor(self))
-	
+
 	return_village_button=button(stage,"",return_to_village)
 	return_village_button.name="ReturnToVillage"
 	return_village_button.custom_minimum_size=Vector2.ZERO

@@ -174,7 +174,7 @@ func draw_body() -> void:
 			var award := QuestRewards.art_button(app,row,"Award",Rect2(row.size.x-59,0,59,row.size.y),claim.bind(index),"")
 			award.set_meta("semantic_text",FirstQuests.TITLES[index]+" 보상 받기")
 			app.picture(award,VillageHudArt.SINGLE_CORN,Rect2(17,1,30,29))
-			
+
 			var amount := caption(award,"+"+str(FirstQuests.MANUAL_AMOUNT),Rect2(24,18,33,16),11,CREAM)
 			amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			y += ROW_HEIGHT

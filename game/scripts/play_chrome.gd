@@ -334,4 +334,3 @@ static func resource_icon(key:String)->Texture2D:
 	if key=="tokens" or key=="grain":return VillageHudArt.CORN
 	if key=="residents":return RESIDENT_ICON
 	return DemoArt.icon(key)
-
