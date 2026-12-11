@@ -203,7 +203,9 @@ func _draw():
  now=float(battle.elapsed)
  for e in contacts:
   var t=now-float(e.at);var life=1.-smoothstep(.025,.28,t);var p:Vector2=e.p
-  if life>0.:
+  # Below 1% opacity the contact diamond becomes subpixel/degenerate.
+  # Skip invisible tail geometry rather than feeding collapsed points to triangulation.
+  if life>.01:
    draw_texture_rect(soft,Rect2(p-Vector2(31,29),Vector2(62,58)),false,Color(.18,.73,1.,.35*life))
    var direction=Vector2.from_angle(-.7 if e.pass==0 else .65)
    var n=direction.orthogonal();var extent=(18.+t*42.)*life
