@@ -196,6 +196,7 @@ const CampaignSaebomFx := preload("res://scripts/hunt_campaign_saebom_fx.gd")
 const SaebomRes071 := preload("res://scripts/saebom_approved/res071_fx.gd")
 const SaebomRes073 := preload("res://scripts/saebom_approved/res073_fx.gd")
 const CAMPAIGN_URAM_TAUNT := preload("res://assets/ui/d0071-hud/uram-taunt.png")
+var approved_saebom
 var campaign_saebom: CampaignSaebom
 var gold_rally := preload("res://scripts/saebom_approved/party_rally.gd").new()
 var gold_shots := preload("res://scripts/saebom_approved/projectile_fx.gd").new()
@@ -444,7 +445,10 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		if i == 2 and story_encounter.get("party", []).has("saebom"):
 			campaign_saebom = CampaignSaebom.new(actor.preview)
 			campaign_saebom.projection=_project_actor_point
-			gold_shots.install(self)
+			if not campaign_saebom.uses_v3():gold_shots.install(self)
+			if campaign_saebom.uses_v3():
+				approved_saebom=preload("res://scripts/combat_retouch_00125/presentation.gd").new()
+				approved_saebom.install(self)
 			campaign_far_wing = Node2D.new()
 			campaign_far_wing.name = "CampaignSaebomFarWing"
 			add_child(campaign_far_wing)
@@ -754,6 +758,8 @@ func _play(u:Dictionary,key:String)->void:
 		u.bom_shove=false;u.bom_near_skill=false
 
 func _action_rate(unit:Dictionary)->float:
+	# v22 already authors its compressed2.6s clock; battle2X still owns dt once.
+	if approved_saebom!=null and unit.id=="saebom" and unit.move=="skill":return 1.0
 	var parry:bool=unit.id=="uram" and unit.move in ["chain","counter"] and not unit.get("uram_ultimate_active",false)
 	return Tempo.rate(str(unit.id),str(unit.move),parry)
 
@@ -1169,9 +1175,11 @@ func _begin(i:int,key:String,target:int)->void:
 			"attack": u.contact=13./30.
 			"skill":
 				u.contact = ArcReview.HITS[0]/ArcReview.ACTION_FPS
+				if approved_saebom!=null:u.contact/=Tempo.rate("saebom","skill") # Preserve the previous damage snapshot clock.
+				if approved_saebom!=null:u.bom_near_skill=false
 				u.warp_hit=0
 				u.erase("warp_damage")
-				u.actor.duration = SaebomRes071.SKILL_SECONDS/ArcReview.SPEED
+				u.actor.duration = 2.6 if approved_saebom!=null else SaebomRes071.SKILL_SECONDS/ArcReview.SPEED
 			"chain":
 				u.contact = SaebomRes071.RALLY_CONTACT
 				u.actor.duration += SaebomRes071.RALLY_MOTION_START
@@ -1509,13 +1517,14 @@ func _sync_rally_veil() -> void:
 	for i in mini(ally_slots, units.size()):
 		var ally := units[i]
 		var foot: Vector2 = ally.feet
+		if approved_saebom!=null and i==2 and approved_saebom.was_skill:foot=approved_saebom.general.current_ground
 		var active := int(ally.hp) > 0 and not bool(ally.get("story_dormant", false))
 		var time_left := maxf(0.0, float(ally.rally) - elapsed) if active else 0.0
 		feet.append(foot)
-		var head: Vector2 = aim.bone_point(ally.actor, "head") if time_left > 0.0 else foot - Vector2(0, 88)
+		var head: Vector2 = aim.bone_point(ally.actor, "head") if active else foot - Vector2(0, 88)
 		heads.append(head)
 		remaining.append(time_left)
-	rally_veil.present(step, feet, heads, remaining, effect_level)
+	rally_veil.present(step, feet, heads, remaining, effect_level, elapsed)
 
 
 func present_victory(delta: float) -> void:
@@ -2393,6 +2402,12 @@ func _resolve(i:int)->void:
 		if not u.has("warp_damage"):
 			u.warp_damage = damage
 		damage = int(u.warp_damage)
+		if approved_saebom!=null:
+			if float(u.age)<1.8333333333-.000001:
+				u.contact=1.8333333333;return # Snapshot only; no early damage or number.
+			u.warp_hit=5
+			if damage>0:_damage(i,j,damage,"skill")
+			return
 		var beat:int=u.warp_hit
 		# Visual cuts precede a single existing-damage hit at frame 64.
 		if beat<4:u.contact=ArcReview.HITS[beat+1]/ArcReview.ACTION_FPS
@@ -3158,6 +3173,7 @@ func _campaign_cast_lights(index: int, caster: Dictionary) -> bool:
 
 
 func _draw_pose(dt:float)->void:
+	if approved_saebom!=null:approved_saebom.restore()
 	for index in mini(ally_slots,units.size()):
 		var voice_unit:Dictionary=units[index]
 		story_audio_clock.emit(str(voice_unit.id),str(voice_unit.move),float(voice_unit.age))
@@ -3354,6 +3370,7 @@ func _draw_pose(dt:float)->void:
 			u.pearl_fx.modulate.a = 0.0 if hide_effects else 1.0
 		actor.death_effect.modulate.a = 0.0 if hide_effects else 1.0
 
+	if approved_saebom!=null:approved_saebom.sync()
 	_sync_skill_huds(dt)
 	_sync_rally_veil()
 	if is_instance_valid(uram_ground_layer):
@@ -3432,7 +3449,7 @@ func _paint_bars()->void:
 	for i in units.size():
 		var u := units[i]
 		if u.hp<=0:continue
-		if i==2 and (u.move=="skill" and not ArcReview.present(float(u.age)*ArcReview.ACTION_FPS)):continue
+		if i==2 and approved_saebom==null and (u.move=="skill" and not ArcReview.present(float(u.age)*ArcReview.ACTION_FPS)):continue
 		var at:Vector2=u.feet-Vector2(23,76) if story_encounter.is_empty() else _squad_hp_anchor(u) - Vector2(23,0)
 		var back:=Rect2(at,Vector2(46,5))
 		bars_paint.draw_rect(back,Color("211f23"))
@@ -3474,7 +3491,7 @@ func _paint_campaign_wing(layer: Node2D, near: bool) -> void:
 			var remaining:float=float(ally.rally)-now
 			if ally.hp<=0 or remaining<=0. or ally.get("story_dormant",false):continue
 			var marker:=head if i==2 else aim.bone_point(ally.actor,"head")-Vector2(0,14)
-			gold_rally.draw_strength_mark(layer,story_ground_art.soft,marker,5.-remaining)
+			if approved_saebom==null:gold_rally.draw_strength_mark(layer,story_ground_art.soft,marker,5.-remaining)
 		if effect_level == 0 and caster.hp > 0:
 			SaebomRes071.draw_rally(layer, age, feet, neutral_actor_frame, campaign_rally_facing)
 
@@ -3538,7 +3555,7 @@ func _paint()->void:
 					SaebomRes073.draw_blade(paint, frame, m.spirit_palm, m.spirit_floor, neutral_actor_frame)
 			else:
 				var finish: Vector2 = m.get("visual_end", m.destination)
-				gold_shots.flight(paint,m.release,finish,float(m.get("visual_progress",0.)),false)
+				if approved_saebom==null:gold_shots.flight(paint,m.release,finish,float(m.get("visual_progress",0.)),false)
 			continue
 		if weapon_draw.is_valid() and m.from==2:
 			bom_active=true
@@ -3686,6 +3703,8 @@ func _ranged_impact_anchor(u:Dictionary,fallback:Vector2)->Vector2:
 	return view.position+(view.display.position+view.camera.unproject_position(p)*view.display.scale)*view.scale
 
 func _sync_campaign_saebom(u: Dictionary) -> void:
+	if approved_saebom!=null and u.move=="skill":
+		campaign_saebom.sync("idle",0.);return
 	var move:String=u.move
 	var recoil_age:float=elapsed-float(u.get("charge_recoil_at",-INF))
 	if move!="death" and recoil_age<campaign_saebom.span("heavy"):
@@ -3713,6 +3732,7 @@ func _campaign_saebom_facing(u: Dictionary) -> float:
 	return 1.0
 
 func _advance_campaign_throw(u: Dictionary, dt: float) -> void:
+	if approved_saebom!=null:return
 	var target_index: int = u.victim
 	if target_index < ally_slots or units[target_index].hp <= 0 or float(u.contact) < 0.0:
 		return
@@ -3726,6 +3746,8 @@ func _advance_campaign_throw(u: Dictionary, dt: float) -> void:
 			warp_departures.append({"at":elapsed-(float(u.age)-at),"feet":foot,"axis":foot.direction_to(aim),"step":step})
 
 func _paint_campaign_saebom() -> void:
+	if approved_saebom!=null:
+		approved_saebom.draw();return
 	var caster := units[2]
 	if ended or caster.hp <= 0:
 		warp_departures.clear()

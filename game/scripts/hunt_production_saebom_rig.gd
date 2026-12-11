@@ -26,9 +26,11 @@ func _ready() -> void:
 
 func _sync_render_size(multiplier:float) -> void:
  var width := maxi(64,roundi(384.0*render_size_factor*multiplier))
+ width=maxi(width,roundi(float(get_meta("minimum_render_height",0))*768./720.))
  viewport.size = Vector2i(width,roundi(width*720.0/768.0))
  display.scale = Vector2.ONE*(0.46/1.5)*(384.0/float(width))
  display.position = -camera.unproject_position(Vector3.ZERO)*display.scale
+ if has_meta("render_canvas_extent"):load("res://scripts/combat_retouch_00125/quality.gd").finish_resize(self)
 
 func set_render_zoom(factor:float) -> void:
  if viewport == null:return

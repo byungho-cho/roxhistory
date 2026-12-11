@@ -1,7 +1,8 @@
 extends RefCounted
 static func apply(root:Node):
- var shader=load("res://design_han_v3/v3_anime.gdshader")
+ var shader=load("res://scripts/combat_retouch_00125/han.gdshader")
  for mesh in root.find_children("*","MeshInstance3D",true,false):
+  preload("res://scripts/combat_retouch_00125/masks.gd").tag_rest_height(mesh)
   var textures={}
   for si in mesh.mesh.get_surface_count():
    var m=mesh.mesh.surface_get_material(si)

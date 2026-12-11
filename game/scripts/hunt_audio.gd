@@ -71,11 +71,11 @@ func _ready() -> void:
 	for cue_name: String in CAMPAIGN_CUES:
 		var cue_path := CAMPAIGN_SOUND_ROOT + cue_name + ".wav"
 		if ResourceLoader.exists(cue_path): streams["campaign_" + cue_name] = load(cue_path)
-	streams["campaign_bom_skill"] = preload("res://scripts/saebom_approved/spin-four.wav")
+	streams["campaign_bom_skill"] = preload("res://scripts/saebom_approved/spin-four.wav") if preload("res://scripts/hunt_model_selection.gd").legacy else preload("res://scripts/combat_retouch_00125/saebom-general.wav")
 	streams["campaign_uram_ground"] = preload("res://assets/audio/uram-2sp-weight/uram-ground-thump.wav")
 	add_child(han_skill_sound);han_skill_sound.configure(HAN_ATTACK_STREAMS["res070_han_skill"],[0.,.86,1.70,1.80,1.90,2.0])
 	for i in range(2,6): han_skill_sound.events[i]=1.70+float(i-2)*.10/.70
-	add_child(bom_skill_sound);bom_skill_sound.configure(streams["campaign_bom_skill"],[0.,7./48.,16./48.,25./48.,34./48.,43./48.,56./48.,58./48.,60./48.,62./48.,64./48.],-9.)
+	add_child(bom_skill_sound);bom_skill_sound.configure(streams["campaign_bom_skill"],[0.,7./48.,16./48.,25./48.,34./48.,43./48.,56./48.,58./48.,60./48.,62./48.,64./48.] if preload("res://scripts/hunt_model_selection.gd").legacy else [0.,.40,.78,.90,1.25,1.35,1.60,1.70,1.8333333333,2.6],-9.)
 	for index in 6:
 		var player := AudioStreamPlayer.new()
 		add_child(player)

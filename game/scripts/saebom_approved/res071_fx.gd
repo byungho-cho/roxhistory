@@ -75,7 +75,7 @@ static func draw_rally(layer: Node2D, age: float, feet: Vector2, scale: float, f
 		_atlas(layer, RALLY_GUST, gust, Vector2i(1344, 672), Vector2i(3, 3),
 			feet, Vector2(672, 336), scale)
 	var lift := smoothstep(20., 47., frame)
-	var anchor := feet + Vector2(-17. * facing, -28. - 108. * smoothstep(35., 60., pose_frame)) * lift * scale
+	var anchor := feet + Vector2(-17. * facing, -28. - 108. * smoothstep(35., 60., pose_frame)) * lift * scale + Vector2(0,10)*scale
 	var cell := mini(frame - 20, 41)
 	if pose_frame >= 60. and pose_frame <= 66.:
 		cell = roundi(lerpf(41., 48., open))

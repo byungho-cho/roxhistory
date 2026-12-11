@@ -160,10 +160,13 @@ func set_render_zoom(factor: float) -> void:
 	var width:=viewport.size.x
 	if factor>=1.5:width=roundi(768*render_size_factor)
 	elif factor<=1.25:width=roundi(384*render_size_factor)
+	var aspect:float=float(get_meta("render_viewport_aspect",.8))
+	width=maxi(width,roundi(float(get_meta("minimum_render_height",0))*aspect))
 	if viewport.size.x==width:return
-	viewport.size=Vector2i(width,width*5/4)
+	viewport.size=Vector2i(width,roundi(width/aspect) if has_meta("render_viewport_aspect") else width*5/4)
 	display.scale=Vector2.ONE*(0.46/1.5)*(384.0/width)
 	display.position=-camera.unproject_position(Vector3.ZERO)*display.scale
+	if has_meta("render_canvas_extent"):load("res://scripts/combat_retouch_00125/quality.gd").finish_resize(self)
 
 func set_enabled(value: bool) -> void:
 	enabled = value

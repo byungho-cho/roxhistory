@@ -37,9 +37,11 @@ class Han extends "res://scripts/combat_pose_driver.gd":
   resident_sample("idle",0.)
  func _resize_render(mult:float)->void:
   var w:=maxi(64,roundi(384.*render_size_factor*mult))
+  w=maxi(w,roundi(float(get_meta("minimum_render_height",0))*768./720.))
   viewport.size=Vector2i(w,roundi(w*720./768.))
   display.scale=Vector2.ONE*(.46/1.5)*(384./float(w))
   display.position=-camera.unproject_position(Vector3.ZERO)*display.scale
+  if has_meta("render_canvas_extent"):load("res://scripts/combat_retouch_00125/quality.gd").finish_resize(self)
  func set_render_zoom(factor:float)->void:
   if not is_instance_valid(viewport):return
   if factor>=1.5:_resize_render(2.)

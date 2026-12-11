@@ -50,6 +50,7 @@ func _init(actor: HybridCharacter, multiplier := 1.0) -> void:
 		v3_adapter.donor=self
 		mount.add_child(v3_adapter)
 		v3_adapter.create()
+		preload("res://scripts/combat_retouch_00125/quality.gd").configure(view)
 	sync("rest",0.0)
 
 func _height(skeleton:Skeleton3D,head:String,foot:String)->float:

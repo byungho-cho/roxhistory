@@ -18,6 +18,7 @@ func create(donor):
  var model=packed.instantiate()
  # Finish approved materials before inherited scene watchers see the meshes.
  load("res://design_han_v3/style.gd").apply(model)
+ if donor.get_parent() is HybridCharacter:preload("res://scripts/combat_retouch_00125/quality.gd").configure(donor.get_parent())
  donor.duel_model.get_parent().add_child(model)
  model.scale=Vector3(.830792/1.232,.830792,.830792/1.232)
  var rig:Skeleton3D=model.find_children("*","Skeleton3D",true,false)[0]

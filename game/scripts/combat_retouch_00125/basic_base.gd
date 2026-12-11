@@ -1,0 +1,125 @@
+extends "res://scripts/saebom_approved/projectile_fx.gd"
+var battle
+var events=[]
+var launched={}
+var second_done=false
+var previous_age=0.
+var previous_move=""
+var soft_tex:Texture2D
+var second_count=0
+func _init():
+ var im=Image.create(96,96,false,Image.FORMAT_RGBA8)
+ for y in 96:
+  for x in 96:
+   var r=Vector2((x-47.5)/47.5,(y-47.5)/47.5).length()
+   im.set_pixel(x,y,Color(1.,1.,1.,pow(maxf(0.,1.-r*r),3.)))
+ soft_tex=ImageTexture.create_from_image(im)
+func update():
+ if battle==null or battle.campaign_saebom==null:return
+ var now=float(battle.elapsed)
+ var u=battle.units[2]
+ var donor=battle.campaign_saebom
+ for m in battle.missiles:
+  if m.get("campaign_throw",false) and m.get("kind","")=="attack":
+   var key=str(m.launched_at)
+   if not launched.has(key):
+    launched[key]=true
+    events.append({"a":donor.palm(),"b":m.get("visual_end",m.destination),"at":now,"second":false})
+ if u.move!=previous_move or float(u.age)<previous_age:second_done=false
+ if u.move=="attack" and float(u.age)>=.60 and not second_done:
+  var target=int(u.victim)
+  if target>=battle.ally_slots:
+   events.append({"a":donor.palm(),"b":Vector2(battle.units[target].feet)-Vector2(0.,28.),"at":now,"second":true});second_count+=1
+  second_done=true
+ previous_age=float(u.age);previous_move=u.move
+ while not events.is_empty() and now-float(events[0].at)>.65:events.pop_front()
+func gleam(center:Vector2,radius:Vector2,color:Color):
+ fx_canvas.draw_texture_rect(soft_tex,Rect2(center-radius,radius*2.),false,color)
+func feather(points:PackedVector2Array,widths:PackedFloat32Array,alphas:PackedFloat32Array,color:Color):
+ preload("res://scripts/combat_retouch_00125/ribbon.gd").draw(fx_canvas,points,widths,alphas,color,8)
+
+func motion():
+ if battle==null or battle.campaign_saebom==null:return
+ fx_canvas=battle.paint;fx_canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
+ for ev in events:wave(ev)
+ var u=battle.units[2]
+ if u.move!="attack":return
+ var age=float(u.age)
+ var second=age>13./30.
+ var t=clampf((age-(.43 if second else .12))/(.19 if second else .32),0.,1.)
+ var life=sin(PI*t)
+ if life<.005:return
+ var hand:Vector2=battle.campaign_saebom.palm();var axis=Vector2(1.,-.1)
+ if int(u.victim)>=0:axis=(battle.units[int(u.victim)].feet-u.feet).normalized()
+ var side=axis.orthogonal();var center=hand-axis*20.+Vector2(0.,7.)
+ var points=PackedVector2Array();var widths=PackedFloat32Array();var alphas=PackedFloat32Array()
+ var lead=lerpf(.8,-2.5,t) if second else lerpf(-2.5,.8,t)
+ for k in 41:
+  var f=float(k)/40.;var a=lead+(-1. if second else 1.)*(f-1.)*2.1
+  points.append(center+(axis*cos(a)+side*sin(a)*.7)*58.)
+  widths.append(25.*pow(sin(PI*f),.65)*life);alphas.append(pow(sin(PI*f),.45)*.72)
+ feather(points,widths,alphas,Color(1.,.65,.10,.55))
+ for i in widths.size():widths[i]*=.42
+ feather(points,widths,alphas,Color(1.,.97,.73,.9))
+func wave(ev):
+ var age=(float(battle.elapsed)-float(ev.at))*battle.basic_rate
+ var phase=age/.10
+ var a:Vector2=ev.a;var b:Vector2=ev.b
+ var axis=a.direction_to(b);var side=axis.orthogonal()
+ var end=minf(1.,phase)
+ if end<=0.:return
+ # The tail ages first; each section dissolves independently.
+ var pts=PackedVector2Array();var widths=PackedFloat32Array();var alpha=PackedFloat32Array()
+ for i in 41:
+  var u=float(i)/40.*end
+  var local_age=age-u*.10
+  var life=1.-smoothstep(.045,.36+u*.10,local_age)
+  pts.append(a.lerp(b,u)+Vector2(0.,-4.*sin(PI*u)))
+  widths.append((5.+14.*sin(PI*u))*smoothstep(0.,.10,u))
+  alpha.append(life*(.38+.62*u))
+ feather(pts,widths,alpha,Color(1.,.69,.10,.65))
+ for i in widths.size():widths[i]*=.30
+ feather(pts,widths,alpha,Color(1.,.99,.84,.93))
+ if phase<=1.:
+  var point=a.lerp(b,end);var arc=PackedVector2Array();var aw=PackedFloat32Array();var aa=PackedFloat32Array()
+  for i in 41:
+   var f=(float(i)-20.)/20.
+   arc.append(point+axis*(7.-25.*f*f)+side*f*39.)
+   aw.append(12.*pow(maxf(0.,1.-f*f),.6));aa.append(1.-f*f)
+  feather(arc,aw,aa,Color(1.,.77,.18,.78))
+  for i in aw.size():aw[i]*=.33
+  feather(arc,aw,aa,Color(1.,1.,.86,.95))
+  gleam(point,Vector2(38.,24.),Color(1.,.75,.15,.32))
+ ground(ev,age,end)
+ for i in 9:
+  var u=.08+float(i)*.10
+  if u>end:continue
+  var pa=age-u*.10;var life=1.-smoothstep(.04,.40,pa)
+  var off=side*sin(i*4.3)*(5.+22.*pa)
+  gleam(a.lerp(b,u)+off-Vector2(0.,pa*13.),Vector2(2.5,2.5),Color(1.,.92,.51,.55*life))
+ if age>=.10 and age<.36:
+  var life=1.-smoothstep(.11,.36,age)
+  gleam(b,Vector2(33.,29.),Color(1.,.75,.17,.30*life))
+  gleam(b,Vector2(11.,10.),Color(1.,1.,.85,.65*life))
+func ground(ev,age,end):
+ var axis=Vector2(ev.a).direction_to(ev.b);var side=axis.orthogonal()
+ var low=Vector2(battle.units[2].feet)+axis*14.;var high=Vector2(battle.units[maxi(battle.ally_slots,int(battle.units[2].victim))].feet)-axis*10.
+ var pts=PackedVector2Array();var widths=PackedFloat32Array();var alpha=PackedFloat32Array()
+ for i in 29:
+  var u=float(i)/28.*end
+  pts.append(low.lerp(high,u)+side*sin(u*24.)*1.8)
+  widths.append(5.+3.*sin(PI*u));alpha.append((1.-smoothstep(.03,.32+u*.10,age-u*.10))*.22)
+ feather(pts,widths,alpha,Color(.15,.09,.04,.7))
+ for i in 5:
+  var u=.14+float(i)*.16
+  if u>end:continue
+  var life=1.-smoothstep(.04,.34+u*.10,age-u*.10)
+  var p=low.lerp(high,u);var sign_side=-1. if i%2==0 else 1.
+  var q=p+side*sign_side*8.+axis*4.
+  for spread in 3:
+   fx_canvas.draw_line(p,q,Color(.16,.10,.04,[.035,.055,.075][spread]*life),[7.,4.,1.4][spread],true)
+  gleam(q+Vector2(0.,-8.*age),Vector2(14.,7.),Color(.53,.35,.15,.09*life))
+func flight(layer:Node2D,a:Vector2,b:Vector2,phase:float,heavy:bool)->void:
+ if heavy:super.flight(layer,a,b,phase,true)
+func impact(layer:Node2D,a:Vector2,b:Vector2,age:float,heavy:bool)->void:
+ if heavy:super.impact(layer,a,b,age,true)

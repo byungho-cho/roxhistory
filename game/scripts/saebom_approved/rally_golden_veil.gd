@@ -14,6 +14,16 @@ var _sim_clock := 0.0
 var _group_origin := Vector2.ZERO
 var _group_span := Vector2.ZERO
 var _requested_group := false
+var landed_at := -INF
+var stable_heights:Dictionary={}
+var approved_mode:=false
+func begin_cast()->void:
+	landed_at=-INF
+	for shell in _shells:shell.hide()
+func land(now:float)->void:landed_at=now
+func cancel_presentation()->void:
+	landed_at=-INF
+	for shell in _shells:shell.hide()
 
 func configure(ground_z: int, shell_z: int) -> void:
 	if _group != null:
@@ -52,10 +62,10 @@ func launch(feet: PackedVector2Array, origin: Vector2) -> void:
 	_group_span = ((max_pos - min_pos) + Vector2(166.0, 115.0)).clamp(Vector2(168.0, 132.0), Vector2(586.0, 372.0))
 	_group_origin = (min_pos + max_pos) * 0.5 - Vector2(0, _group_span.y * .08)
 	_group_age = 0.0
-	_requested_group = true
+	_requested_group = not approved_mode # v39 has individual spheres only.
 
 func present(delta: float, feet: PackedVector2Array, heads: PackedVector2Array,
-		remaining: PackedFloat32Array, detail: int) -> void:
+		remaining: PackedFloat32Array, detail: int, game_clock:=0.0) -> void:
 	if _group == null:
 		return
 	var step := maxf(0.0, delta)
@@ -74,6 +84,8 @@ func present(delta: float, feet: PackedVector2Array, heads: PackedVector2Array,
 		_requested_group = false
 	for i in _shells.size():
 		var shell := _shells[i]
+		if not stable_heights.has(i) and i<feet.size() and i<heads.size() and heads[i].is_finite():
+			stable_heights[i]=clampf(feet[i].y-heads[i].y+20.,82.,125.)*1.1
 		var active := i < remaining.size() and i < feet.size() and i < heads.size() and remaining[i] > 0.0 and feet[i].is_finite()
 		# No separate hold timer: the shell follows the existing buff for its entire duration.
 		if not active:
@@ -81,19 +93,24 @@ func present(delta: float, feet: PackedVector2Array, heads: PackedVector2Array,
 			shell.hide()
 			continue
 		_shell_time[i] += step
-		shell.visible = detail < 2
+		var fade:float=1.0 if not approved_mode else smoothstep(landed_at+.5,landed_at+1.1,game_clock) if is_finite(landed_at) else 0.0
+		shell.visible = detail < 2 and fade>0.0
 		if not shell.visible:
 			continue
-		var height := clampf(feet[i].y - heads[i].y, 65.0, 121.0) if heads[i].is_finite() else 89.0
-		var rise := height + 16.0
-		var wide := clampf(height * .81, 69.0, 106.0)
-		shell.position = feet[i] - Vector2(0.0, rise * .5 - 6.0)
-		shell.scale = Vector2(wide, rise)
+		var height:float=stable_heights.get(i,110.)
+		shell.position = feet[i] - Vector2(0.0, height * .5 - 4.0)
+		shell.scale = Vector2.ONE*height
+		if not approved_mode:
+			height=clampf(feet[i].y-heads[i].y,65.,121.) if heads[i].is_finite() else 89.
+			shell.position=feet[i]-Vector2(0,(height+16.)*.5-6.)
+			shell.scale=Vector2(clampf(height*.81,69.,106.),height+16.)
 		var mat := shell.material as ShaderMaterial
 		mat.set_shader_parameter("flow_clock", _sim_clock)
-		mat.set_shader_parameter("strength", (.73 if detail == 0 else .50) * smoothstep(0.0, .23, _shell_time[i]))
+		mat.set_shader_parameter("strength", (.73 if detail == 0 else .50) * fade)
+		if not approved_mode:mat.set_shader_parameter("strength",(.73 if detail==0 else .50)*smoothstep(0.,.23,_shell_time[i]))
 
 func clear() -> void:
+	landed_at=-INF;stable_heights.clear()
 	_group_age = GROUP_DURATION
 	_requested_group = false
 	if _group != null:
