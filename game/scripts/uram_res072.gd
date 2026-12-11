@@ -11,10 +11,11 @@ const BULL_HEAD := preload("res://assets/characters/res072/jingak-head.res")
 const BASIC_END := 1.20/1.15
 const BASIC_RELEASE := .44
 const BASIC_CONTACT := .36/1.15
-const TAUNT_CONTACT := 2.06
+const TauntTiming=preload("res://scripts/uram_00129/taunt_timing.gd")
+const TAUNT_CONTACT := 1.42
 const TAUNT_SETTLE := .5
 const TAUNT_SECONDS := 20.0
-const TAUNT_END := 2.95
+const TAUNT_END := 2.31
 const PARRY_HINT := 0.5
 const PARRY_SHOVE := 0.3
 
@@ -107,7 +108,7 @@ func draw(canvas: CanvasItem, now: float, shield: Vector2, waist: Vector2, foot:
 	if is_instance_valid(flare):flare.hide()
 	if is_instance_valid(pressure):pressure.hide()
 	if not taunt.is_empty():
-		var age:=Tempo.event_age(now,taunt)
+		var age:=TauntTiming.source_age(Tempo.event_age(now,taunt))
 		var visual_scale:float=taunt.scale*1.35
 		if age>=0. and age<2.98:
 			flare.visible=true

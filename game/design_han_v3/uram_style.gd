@@ -1,5 +1,5 @@
 extends RefCounted
-const SHADER=preload("res://design_han_v3/uram_anime.gdshader")
+const SHADER=preload("res://scripts/uram_00129/uram.gdshader")
 const Selection=preload("res://scripts/hunt_model_selection.gd")
 static var mesh_cache:Dictionary={}
 static var material_cache:Dictionary={}

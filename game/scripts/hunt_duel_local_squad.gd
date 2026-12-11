@@ -71,6 +71,7 @@ const UramRes072 := preload("res://scripts/uram_res072.gd")
 var uram_res072: UramRes072
 const UramCombatEffects := preload("res://scripts/uram_combat_effects.gd")
 var uram_combat_effects: UramCombatEffects
+var uram_basic_v6
 var approved_parry: RES060Parry
 var approved_parry_event := {}
 var approved_taunt_event := {}
@@ -409,6 +410,9 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 				uram_combat_effects=UramCombatEffects.new()
 				uram_combat_effects.b=self
 				add_child(uram_combat_effects)
+				uram_basic_v6=preload("res://scripts/uram_00129/rich_fists.gd").new()
+				uram_basic_v6.setup(self,i)
+				add_child(uram_basic_v6)
 		if id=="hangyeol" and not story_encounter.is_empty() and actor.preview.has_method("install_han_production_motion"):
 			actor.preview.call("install_han_production_motion")
 			var presentation := StoryHan.new()
@@ -718,6 +722,7 @@ func _play(u:Dictionary,key:String)->void:
 			uram_res072.parry_hint.expected_contact=elapsed
 			uram_res072.parry_hint.cancelled=true
 		if uram_combat_effects != null: uram_combat_effects.clear()
+	if uram_basic_v6!=null and int(u.slot)==1 and key in ["hit","death","skill","chain"]:uram_basic_v6.clear()
 	if int(u.slot)==1 and key!="chain":
 		u.uram_ultimate_active=false
 		if uram_res072 != null: uram_res072.slam.clear()
@@ -1138,6 +1143,7 @@ func _begin(i:int,key:String,target:int)->void:
 	if i == 1 and uram_res072 != null:
 		if key == "attack":
 			u.contact = UramRes072.BASIC_CONTACT
+			if uram_basic_v6!=null:uram_basic_v6.begin()
 			u.uram_combo_hit=0
 			u.erase("uram_combo_total")
 			u.actor.duration = UramRes072.BASIC_END
@@ -3092,7 +3098,7 @@ func _sample_uram_spirit(unit: Dictionary, view: HybridCharacter, age: float) ->
 	var art=view.combat_art
 	match String(unit.move):
 		"attack":art.sample_spirit_bash(age,view.camera)
-		"skill":art.sample_spirit_taunt(age)
+		"skill":art.sample_spirit_taunt(UramRes072.TauntTiming.source_age(age))
 		"chain":
 			if bool(unit.get("uram_ultimate_active",false)):
 				art.sample_review_slam(age)
@@ -3400,6 +3406,7 @@ func _draw_pose(dt:float)->void:
 		_track_uram_spirit_targets()
 		uram_res072.sync_wave(elapsed)
 		if uram_combat_effects!=null:uram_combat_effects.sync()
+		if uram_basic_v6!=null:uram_basic_v6.sync()
 		uram_res072.wave.visible = uram_res072.wave.visible and not hide_effects
 	han_ground_layer.queue_redraw()
 	# Keep foreground wing feathers ahead of foes and behind HP/skill HUD.

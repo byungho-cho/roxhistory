@@ -50,6 +50,8 @@ func sync() -> void:
 			stamp_cued=true
 			if slam or not lab_suppress_guard_ground_sound:
 				b.story_contact_audio.emit("campaign_uram_ground",2)
+	if b.uram_basic_v6!=null:
+		sweeps.clear();hand_paths.clear();queue_redraw();return
 	var age:float=unit.age*1.15
 	start=float(b.uram_res072.basic.get("at",b.elapsed-float(unit.age)))
 	if start!=last_start:spawned.clear();last_start=start
