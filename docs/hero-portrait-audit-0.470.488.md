@@ -30,4 +30,15 @@ Root QA `D:/workspace/roxhistory/build/qa-portraits488`: ten source hashes, befo
 
 Initial fixture incorrectly expected removing/re-adding a hero to preserve an unsorted input list; the existing UI intentionally sorts by hero order. Corrected the fixture expectation without changing gameplay. Initial logs are retained as `source-before-fixture-order-fix.*`. Existing village physics-space and renderer/ObjectDB cleanup diagnostics remain; no claim of a warning-free engine.
 
-Physical Fold and device visual quality are unverified under the user's internal-QA release policy. Full-body Saebom/Bau level-up movies are unchanged and remain the separate previously reported asset task. Windows484 and Android full baseline470 remain unchanged. Final combat regression, packed checks and public release evidence will be appended.
+Physical Fold and device visual quality are unverified under the user's internal-QA release policy. Full-body Saebom/Bau level-up movies are unchanged and remain the separate previously reported asset task. Windows484 and Android full baseline470 remain unchanged. 
+
+## Published and packed verification
+
+Android0.470.488 cumulative compatible PCK updates published to immutable436/433/379 channels from source `296752baa2464ab993dd0c025d42a94fc2b40a42`, with487→488 deltas. No APK/EXE generated. Existing combat regression195 assertions passed; source portrait audit143 passed. Each actual native-reference-plus-cumulative package passed143 assertions, final three processes exit0. All429 packed portrait/selection/state assertions passed; published scoped registry/controller payloads exactly match tested packages. Existing viewer exporter-only differences, where present, are recorded in `payload-verification.json`, not described as entire-pack byte identity.
+
+An initial436 packed run passed143 assertions then encountered a Windows graphics cleanup access violation on normal quit. Retained `packed-436-shutdown-av.*` logs are not labelled a clean pass. An unchanged-package rerun exited0; subsequent433/379 harness runs allowed30frames plus1s of village idle before the same actual user-quit path. This is verification-harness settling, not a game shutdown fix. Physics-space, ETC2-to-RGBA on the PC GPU and renderer/ObjectDB cleanup diagnostics remain separate from gameplay/UI assertions.
+
+Also byte-checked the ten hit/KO PNGs against latest00120 handoff; all match. Those remain unchanged, with KO-only display policy preserved. No mislabeled00124 Bau/Uram file was copied into game assets.
+
+Public source, asset digests/sizes and downloaded catalogs verified. Signed catalogs/policy16 and exact delta reconstruction3 assertions passed. Signed policy is compatible-PCK-only with no forced reinstall. Root public report: `build/postpublish-verification-0.470.488.json`. Android full470 and Windows0.470.484/full474/immutable444 channels unchanged; Windows was not requested in this task. No handoff copies or tenth-version cleanup for488.
+
