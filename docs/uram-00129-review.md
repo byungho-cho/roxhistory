@@ -1,3 +1,5 @@
+Published in Android0.470.496 on2026-12-12. The internal-only status below records the earlier review stage; see uram-0.470.496.md for publication verification.
+
 # Uram design00129 — applied, internal review only
 
 Authority: `E:/shared-handoff/design/00129-202612120732-우람_캐주얼채색_권기_축기08초_확정/01_개발_패치_지시문.md`.
