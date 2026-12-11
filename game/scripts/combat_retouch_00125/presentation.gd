@@ -34,6 +34,12 @@ func install(b):
 	ground.draw.connect(draw_ground.bind(ground))
 func restore():
 	pose.restore();general.restore()
+func end_presentation():
+	restore()
+	active=false;was_skill=false;general.started=-1.;basic.events.clear()
+	if is_instance_valid(ground):ground.hide();ground.queue_redraw()
+	var b=source.get_ref()
+	if b!=null:b.paint.queue_redraw()
 func sync():
 	var b=source.get_ref()
 	if b==null or b.campaign_saebom==null:return
@@ -48,7 +54,7 @@ func sync():
 		# still follows their real expiry even when its caster subsequently dies.
 		if b.ended or not is_finite(b.rally_veil.landed_at):b.rally_veil.cancel_presentation()
 		return
-	ground.show()
+	ground.visible=b.effect_level<2
 	var skill=u.move=="skill" and not u.get("bom_near_skill",false)
 	if skill and (not was_skill or float(u.age)<general.last_age-.05):
 		general.started=context.elapsed-float(u.age);general.home=u.feet
@@ -69,10 +75,12 @@ func sync():
 func draw():
 	if not active:return
 	var b=source.get_ref()
-	if b==null or b.effect_level>=2:return
+	if b==null or b.ended or b.effect_level>=2:return
 	if was_skill:general.motion()
 	else:basic.motion()
 func draw_ground(layer):
+	var b=source.get_ref()
+	if b==null or b.ended or b.effect_level>=2:return
 	if active and was_skill:
 		general.ground_effect(layer);general.contact_shadow(layer)
 func _update_landing(b,u):

@@ -2248,6 +2248,8 @@ func _check_battle_end() -> void:
 				var charge := u.get("charge_fx") as BoarChargeView
 				if charge != null: charge.clear()
 	if ended and campaign_saebom != null:
+		# Restore the temporary dash tilt before sampling result/rest poses.
+		if approved_saebom != null:approved_saebom.end_presentation()
 		var saebom := units[2]
 		if saebom.hp > 0 and saebom.move in ["skill", "chain"]:
 			_play(saebom, "idle")
