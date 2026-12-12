@@ -129,8 +129,12 @@ func _ready() -> void:
 	site = Node2D.new()
 	site.position = DemoConfig.point(DemoConfig.get_data().build_site)
 	add_child(site)
-	for i in maxi(DemoConfig.MAX_RESIDENT_HOMES,model.built_count()):
-		var hut := prop("hut",DemoConfig.BUILD_SITES[i],230,Vector2.ZERO,"QuestHome"+str(i))
+	# Free placement can outgrow the preset sites. Only reserve empty slots here.
+	var built := model.built_count()
+	for i in maxi(DemoConfig.MAX_RESIDENT_HOMES,built):
+		var at := model.home_position(i) if i < built else Vector2.ZERO
+		var hut := prop("hut",at,230,Vector2.ZERO,"QuestHome"+str(i))
+		hut.visible = i < built
 		homes.append(hut)
 	home=homes[0]
 	if spread_startup:
