@@ -1,6 +1,6 @@
 # Android 0.499.499 — village first-pass optimization, source cleanup and HUD00131
 
-Status: implementation/internal verification; full Android build/publication requested by user. Windows is not included. Latest public Android remains498 until publication is verified. No automatic handoff copies.
+Status: **published and publicly verified** on2026-12-12. Android full baseline is **0.499.499**, versionCode500. Windows is not included. No handoff copies were made.
 
 ## Scope
 
@@ -17,3 +17,22 @@ Status: implementation/internal verification; full Android build/publication req
 External QA: `D:/workspace/roxhistory/build/qa-village499`. Targeted review38assertions initially passed but found a missing disabled-button resource in the error log; that run was rejected and the two live PNGs plus import sidecars restored. Final verification/build/publication evidence will be appended; do not equate preliminary assertions with a passing artifact.
 
 PC texture-monitor initial source comparison: about128MiB lower before hunting prefetch, about65MiB lower after prefetch, with unchanged resident sheets. These are renderer counters on desktop ANGLE, not physical Android PSS/thermal/GPU performance. Full APK measurement pending. The intentional appearance changes require captured visual inspection as well as geometry/input checks.
+
+## Final signed artifact and verification
+
+- Functional/build/tag source: `cae77f27a5dbbf2bb8fe0126ffcecabe0980aca6`. Public tag `v0.499.499` and all three compatible PCKs point to this source. It starts from public498 and excludes the unconfirmed Han mist010/edge-dissolve changes preserved on the other branch.
+- APK: [Roxhistory_0.499.499.apk](https://github.com/byungho-cho/roxhistory/releases/download/v0.499.499/Roxhistory_0.499.499.apk),960,522,956bytes; SHA256 `cbfe794991e649b1a0bf4d9a784873bbc08e62677a1189d50f498a4b4775e51e`. Official build/publish scripts used with `-AndroidOnly` and root build output. APK metadata, alignment, existing signer and public upload digest/tag verified.
+- Full470 was879,441,628bytes and predates28approved patches.499 includes those newer approved resources; **do not claim APK499 is smaller than470**. The measured source removal is36,882,124bytes, not the APK size difference versus470.
+- Exact full APK reference: `build/full-baseline-0.499.499/reference`;3,914resource payloads match byte for byte. Removed-source paths are absent from the new APK. Existing model/motion source paths are unchanged versus public498; all9resident PNGs, including the separate training sheet, match public498 hashes.
+- Existing full470 and new499 have the same distribution certificate. Uninstall/reset is unnecessary; install the full499 APK over the current app to replace the old embedded package. Existing436/433/379 clients also receive signed compatible PCK updates, including498→499 RDX. APK policy remains `update_available=false`, so no automatic full-APK download/reinstall is forced. Windows latest494/full474 and immutable444channel remain unchanged.
+- Final native APK:442targeted assertions across village UI/selection/save/entry38, construction128, party/recruitment20, formation78, Han1X84/2X84 and actual parry flow10. Each of3compatibility references+final PCK passes38village and84Han assertions. Total808targeted assertions, plus signed catalog16 and client RDX reconstruction3, pass. Freshly downloaded public catalogs pass the same16signature/tamper/policy/Windows invariant checks and3client reconstructions. A startup guard also confirms a full499 app ignores an older signed498cache rather than downgrading.
+- Full499 APK resource run reproduces PC texture-monitor reduction:1,303,736,846→1,169,140,127bytes before hunt preparation (**128.36MiB lower**);1,951,167,082→1,882,706,584bytes after preparation (**65.29MiB lower**). This is a desktop renderer resource counter, not physical Android memory/frame/thermal proof. Hunting preparation remains enabled. No resident quality increase, polygon change or motion change was made.
+- Video: root `build/qa-village499/Village-HUD-Selection.mp4`; screenshots cover1280×720,1280×966and1600×720. These are actual game views in the desktop renderer, not Fold physical captures. Source video has the same village/HUD code as the signed APK; the pending Han combat-only change in its source checkout is not present in the release.
+
+## Limitations and corrected preliminary runs
+
+- Initial missing disabled-button resources were restored before final export. The final APK and all compatibility runs contain no missing-resource or script errors.
+- Initial formation fixture omitted its required `--formation-review` flag and failed15checks. The fixture invocation was corrected, without changing recruitment/game logic; final78checks pass. Existing legacy490geometry expectations are superseded by the approved1.3× layout and are not claimed passed.
+- Existing ObjectDB/CanvasItem/shutdown resource-in-use diagnostics remain in some test/recording exits. These are retained in raw logs and are not called fixed. The memory fixture quits directly and reports one resource in use at teardown. No claim of full regression approval or physical Fold touch/heat testing is made.
+- The official APK publisher's unfiltered multi-megabyte release-list response failed PowerShell JSON decoding. A QA-only gh query adapter filtered each API page to the matching tag, preserving the publisher's paginated array/duplicate checks; the official publisher and tested APK remained unchanged. An adapter scope/CSV issue was corrected and policy publication was run in a fresh ordinary session. Final public APK, signed channel indices, RDX and patch-only policy are all verified; no incomplete version is reported as released.
+- Detailed records: `build/qa-village499/prepublish-verification.json`, `apk-cleanliness.json`, `signer-continuity.json`, `public-apk.json`, `public-runtime.log`; public summary `build/postpublish-verification-0.499.499.json`. Initial/rejected logs are preserved.499is not a tenth-version cleanup trigger; no D: cleanup or old installer/release deletion was performed.
