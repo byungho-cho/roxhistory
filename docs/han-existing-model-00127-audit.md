@@ -1,3 +1,5 @@
+Follow-up: Android0.470.497 corrects the delayed trajectory/radius issue after explicit user authorization; see han-construction-0.470.497.md. The observations below describe the earlier496 audit and are preserved as history.
+
 # 00127 existing-model priority audit — 2026-12-12
 
 Instruction: `E:/shared-handoff/design/00127-202612120646-한결_평타v6_1차패치_인계/04_기존모델_우선적용_추가지시.md`.
