@@ -27,11 +27,11 @@ func run():
  h._open_party_picker();await process_frame
  var p=h.party_picker
  check(p.preview_index==2 and p.pending==["saebom"],"first entry previews first selected hero, Saebom")
- check(p.video.stream==p.LEVEL_UP.LEVEL_UP_CLIPS[2][0],"Saebom uses existing animated idle")
+ check(p.video.stream==p.level_up_media.LEVEL_UP_CLIPS[2][0],"Saebom uses existing animated idle")
  p.preview_roster_row(0)
- check(p.video.stream==p.LEVEL_UP.LEVEL_UP_CLIPS[0][1],"Han uses original approved action clip, no live 3D preview")
+ check(p.video.stream==p.level_up_media.LEVEL_UP_CLIPS[0][1],"Han uses original approved action clip, no live 3D preview")
  p.finish_motion()
- check(p.video.stream==p.LEVEL_UP.LEVEL_UP_CLIPS[0][0],"Han action returns to original approved idle")
+ check(p.video.stream==p.level_up_media.LEVEL_UP_CLIPS[0][0],"Han action returns to original approved idle")
  for i in 30:await process_frame
  await capture("party-han-animation")
  check(not HeroGrowth.owns(app.model.state,"bau") and not HeroGrowth.owns(app.model.state,"gahui"),"test heroes start locked without an explicit recruit")
