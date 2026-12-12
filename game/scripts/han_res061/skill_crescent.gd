@@ -19,6 +19,10 @@ func _init():
 	soft.fill_to=Vector2(1.,.5)
 	soft.width=64
 	soft.height=64
+
+
+# The current single-cut path never draws the legacy projectile.
+func _build_wave() -> void:
 	var img=Image.create_empty(144,174,false,Image.FORMAT_RGBA8)
 	for y in 174:
 		var v=(y-86.5)/74.
@@ -46,6 +50,7 @@ func arc(center:Vector2,radius:float,start:float,span:float,flatten:float)->Pack
 
 func _draw():
 	if travel>=0. and impact<0.:
+		if wave==null:_build_wave()
 		var p:=travel
 		var size:=Vector2(71.,97.)*lerpf(1.12,.65,smoothstep(.05,1.,p))
 		var angle:=lerpf(-.80,-.58,p)

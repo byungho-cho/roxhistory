@@ -94,11 +94,46 @@ func pending_any(list: PackedStringArray) -> bool:
 		if app.hunt_preloader.state(path)==Preloader.State.PENDING:return true
 	return false
 
+class FrameQueue extends "res://scripts/hunt_resource_preload.gd":
+	var requests := 0
+	var drains := 0
+	var released := false
+	func _cached(_path:String) -> Resource:return null
+	func _exists(_path:String) -> bool:return true
+	func _request(_path:String) -> Error:
+		requests+=1
+		return OK
+	func _status(_path:String) -> int:
+		return ResourceLoader.THREAD_LOAD_LOADED if released else ResourceLoader.THREAD_LOAD_IN_PROGRESS
+	func _collect(_path:String) -> Resource:
+		drains+=1
+		return Resource.new()
+
+func check_optional_frames() -> void:
+	var cache := FrameQueue.new()
+	var effects := PackedStringArray()
+	for i in 20:effects.append("effect%d"%i)
+	cache.set_paths(PackedStringArray(),effects)
+	cache.pump()
+	await process_frame
+	cache.pump()
+	ck(cache.requests==8 and cache.in_flight.size()==8,"slow optional frames stay within the eight-request budget")
+	cache.set_paths(PackedStringArray(),effects)
+	cache.released=true
+	await process_frame
+	cache.pump()
+	ck(cache.requests==16 and cache.drains==8 and cache.held.size()==8,"reselecting retains work without duplicate loads")
+	cache.set_paths(PackedStringArray())
+	await process_frame
+	cache.pump()
+	ck(cache.requests==16 and cache.drains==16 and cache.held.is_empty() and cache.in_flight.is_empty(),"cancellation drops queued frames and drains outstanding requests")
+
 func run() -> void:
 	var safe := OS.get_environment("APPDATA").replace("\\","/").to_lower()
 	if not safe.contains("hunt-preload-qa") or not OS.get_user_data_dir().replace("\\","/").to_lower().begins_with(safe+"/"):
 		quit(90)
 		return
+	await check_optional_frames()
 	app = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
 	await process_frame
@@ -158,7 +193,11 @@ func run() -> void:
 	var prepare_at := button_pos("PrepareHunt")
 	press(prepare_at)
 	press(prepare_at,1)
-	ck(app.screen=="hunt_select" and app.hunt_preparing and is_instance_valid(app.hunt_loading) and fake.requests==1,"fast touch after skip waits on the same screen; duplicate touch does not restart loader")
+	ck(app.screen=="hunt_select" and app.hunt_preparing and is_instance_valid(app.hunt_preparation_input) and not is_instance_valid(app.hunt_loading) and fake.requests==1,"fast double touch is blocked immediately without flashing the loading overlay")
+	# The indicator has an intentional delay; keep the slow resource blocked.
+	await create_timer(app.HUNT_LOADING_SHOW_DELAY + .1, true, false, true).timeout
+	await process_frame
+	ck(app.screen=="hunt_select" and app.hunt_preparing and is_instance_valid(app.hunt_loading) and fake.requests==1,"slow preparation shows the delayed overlay with one request")
 	fake.mode = "ready"
 	actual = await wait_for_prep()
 	ck(is_instance_valid(actual) and actual.stage_one_one and fake.requests==1 and app.hunt_loading==null,"one cold request completes and enters once")

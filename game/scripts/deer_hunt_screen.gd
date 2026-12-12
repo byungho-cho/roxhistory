@@ -835,6 +835,7 @@ func _setup_prep_equipment() -> void:
 	han_view.duel_binding = true
 	han_view.tune_duel_attacks = true
 	han.add_child(han_view)
+	han_view.hunt137 = true
 	if han_view.bind_duel(han.pivot, null, han.camera):
 		prep_han_view = han_view
 		if chapter_story_number > 0:
@@ -3082,19 +3083,21 @@ func _update_native_hunt_art(elapsed:float,previous_pose_clock:float) -> void:
 	battle_vfx_front.queue_redraw()
 
 
+var floor_rings = preload("res://scripts/han137/rings.gd").new()
 func _draw_normal_hunt_art(front:bool) -> void:
+	if not front: floor_rings.reset()
 	if app.hunt_auto.locked: return
 	if not combat_layout:
 		if not front:
 			for i in prep_ally_indices:
 				var actor := hunters[i]
-				prey_art.draw_ground_ring(battle_vfx_under,NativeHud.ground_rect(actor.camera,actor.position,lerpf(PREP_RING_RADIUS,23.,smoothstep(0.,.30,transition_elapsed)) if transition_elapsed>=0.0 else PREP_RING_RADIUS),true)
+				floor_rings.draw(battle_vfx_under,NativeHud.ground_rect(actor.camera,actor.position,lerpf(PREP_RING_RADIUS,23.,smoothstep(0.,.30,transition_elapsed)) if transition_elapsed>=0.0 else PREP_RING_RADIUS),true)
 			if chapter_prep_setup_ok:
 				for actor in chapter_prep_foes:
 					if actor.visible:
-						prey_art.draw_ground_ring(battle_vfx_under, NativeHud.ground_rect(actor.camera, actor.position, PREP_RING_RADIUS), false)
+						floor_rings.draw(battle_vfx_under, NativeHud.ground_rect(actor.camera, actor.position, PREP_RING_RADIUS), false)
 			else:
-				prey_art.draw_ground_ring(battle_vfx_under,NativeHud.ground_rect(deer.camera,deer.position,lerpf(PREP_RING_RADIUS,23.,smoothstep(0.,.30,transition_elapsed)) if transition_elapsed>=0.0 else PREP_RING_RADIUS),false)
+				floor_rings.draw(battle_vfx_under,NativeHud.ground_rect(deer.camera,deer.position,lerpf(PREP_RING_RADIUS,23.,smoothstep(0.,.30,transition_elapsed)) if transition_elapsed>=0.0 else PREP_RING_RADIUS),false)
 		return
 	var dest := battle_vfx_front if front else battle_vfx_under
 	if not front:
@@ -3103,11 +3106,11 @@ func _draw_normal_hunt_art(front:bool) -> void:
 		for i in hunters.size():
 			if rules.party_hp[i] > 0:
 				var floor_rect := _field_ring(hunters[i],i)
-				prey_art.draw_ground_ring(dest,floor_rect,true)
+				floor_rings.draw(dest,floor_rect,true)
 				var ready := _can_take_hunt_input() and _can_hunt_2sp(i)
 				native_hud.draw_ready_ring(dest,floor_rect,3 if _can_submit_manual_chain(i) else 2 if ready else 0,ready_phase[i])
 		if rules.deer_hp > 0:
-			prey_art.draw_ground_ring(dest,_field_ring(deer,3),false)
+			floor_rings.draw(dest,_field_ring(deer,3),false)
 	if app.battle_effect_level() == 2:
 		return
 	if not front:
@@ -3970,8 +3973,45 @@ func _stage_combat_frame()->void:
 		staged_squad=candidate
 	if staged_squad.story_encounter==chapter_story_encounter:
 		staged_squad.battlefield_angles=battlefield_angles
+		if not staged_squad.units.is_empty():return
+		# Between camera settle and the VS handoff, bake only the hidden opening
+		# pose. No input, combat ticks, sound connections or HUD reparenting yet.
+		if keep_prepared_combat_frame and is_instance_valid(stone_opening) \
+				and stone_opening.age >= VS_RECENTER_SECONDS + .06 and stone_opening.age < .88 \
+				and staged_squad.huds.size() == staged_squad.ally_slots:
+			staged_squad.transform = battlefield.get_transform()
+			_setup_story_actors(staged_squad)
+			return
 		staged_squad.stage_next_actor(prey_art.draw_dust)
-		staging_next_frame=Engine.get_process_frames()+4
+		staging_next_frame=Engine.get_process_frames()+2
+
+func _setup_story_actors(battle) -> void:
+	# Keep the visible foot anchors when switching to the combat canvas.
+	var preparation_to_canvas := canvas.get_global_transform().affine_inverse() * battlefield.get_global_transform()
+	battle.story_allied_cells.assign(assigned_cells)
+	battle.story_team_forward = battle_team_forward
+	battle.battlefield_angles = battlefield_angles
+	battle.story_allied_growth = rules.party_growth
+	battle.story_party_stats = story_party_stats
+	battle.pc_prepared_actor_scales = pc_prepared_actor_scales
+	battle.pc_prepared_body_heights = pc_prepared_body_heights
+	battle.neutral_actor_frame = battlefield.scale.x if keep_prepared_combat_frame else _resting_battlefield_zoom() if pc_hunt_frame_locked or stage_one_one else 1.0
+	var first_hunt_zoom := PREP_VIEW_ZOOM * (PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0)
+	battle.campaign_walk_speed = FIRST_HUNT_WALK_SPEED * first_hunt_zoom / battle.neutral_actor_frame
+	var preparation_to_battle: Transform2D = battle.get_transform().affine_inverse() * preparation_to_canvas
+	for i in hunters.size():
+		var feet := hunters[i].position if i in prep_ally_indices else prep_cell_center(assigned_cells[i], true)
+		battle.story_allied_placement.append(preparation_to_battle * feet)
+	for foe in chapter_prep_foes:
+		battle.story_enemy_placement.append(preparation_to_battle * foe.position)
+	if battle.story_enemy_placement.is_empty():
+		battle.story_enemy_placement.append(preparation_to_battle * deer.position)
+	battle.opening_center=preparation_to_battle*_first_stage_formation_center()
+	battle.setup(prey_art.draw_dust, _draw_story_gong, _draw_story_uram_hit,
+		_draw_story_uram_windup, _draw_story_authored_hit, prey_art.draw_charge,
+		prey_art.draw_impact, Callable(), Callable(), 1.15, _draw_story_saebom_hit,
+		_draw_story_saebom_trail, Callable(), Callable(), Callable(), true)
+	battle.setup_chapter_charge_fx(prey_art.ring_band)
 
 func _start_chapter_story_preview() -> void:
 	if is_instance_valid(chapter_story_battle):return
@@ -3996,18 +4036,6 @@ func _start_chapter_story_preview() -> void:
 		battle.free()
 		push_error("Chapter One story roster was rejected")
 		return
-	# Keep the visible foot anchors when switching to the combat canvas.
-	var preparation_to_canvas := canvas.get_global_transform().affine_inverse() * battlefield.get_global_transform()
-	battle.story_allied_cells.assign(assigned_cells)
-	battle.story_team_forward = battle_team_forward
-	battle.battlefield_angles = battlefield_angles
-	battle.story_allied_growth = rules.party_growth
-	battle.story_party_stats = story_party_stats
-	battle.pc_prepared_actor_scales = pc_prepared_actor_scales
-	battle.pc_prepared_body_heights = pc_prepared_body_heights
-	battle.neutral_actor_frame = battlefield.scale.x if keep_prepared_combat_frame else _resting_battlefield_zoom() if pc_hunt_frame_locked or stage_one_one else 1.0
-	var first_hunt_zoom := PREP_VIEW_ZOOM * (PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0)
-	battle.campaign_walk_speed = FIRST_HUNT_WALK_SPEED * first_hunt_zoom / battle.neutral_actor_frame
 	if battle.is_inside_tree():
 		canvas.move_child(battle,-1)
 		battle.process_mode=Node.PROCESS_MODE_INHERIT
@@ -4015,22 +4043,9 @@ func _start_chapter_story_preview() -> void:
 	else:canvas.add_child(battle)
 	chapter_story_battle = battle
 	update_camera(0.0)
-	var preparation_to_battle: Transform2D = battle.get_transform().affine_inverse() * preparation_to_canvas
-	for i in hunters.size():
-		var feet := hunters[i].position if i in prep_ally_indices else prep_cell_center(assigned_cells[i], true)
-		battle.story_allied_placement.append(preparation_to_battle * feet)
-	for foe in chapter_prep_foes:
-		battle.story_enemy_placement.append(preparation_to_battle * foe.position)
-	if battle.story_enemy_placement.is_empty():
-		battle.story_enemy_placement.append(preparation_to_battle * deer.position)
-	battle.opening_center=preparation_to_battle*_first_stage_formation_center()
-	battle.setup(prey_art.draw_dust, _draw_story_gong, _draw_story_uram_hit,
-		_draw_story_uram_windup, _draw_story_authored_hit, prey_art.draw_charge,
-		prey_art.draw_impact, Callable(), Callable(), 1.15, _draw_story_saebom_hit,
-		_draw_story_saebom_trail, Callable(), Callable(), Callable(), true)
+	if battle.units.is_empty():
+		_setup_story_actors(battle)
 	if profile_entry:print('ENTRY481 setup ',Time.get_ticks_usec()-entry_started)
-	battle.setup_chapter_charge_fx(prey_art.ring_band)
-	if profile_entry:print('ENTRY481 charge ',Time.get_ticks_usec()-entry_started)
 	if battle.story_han_view == null:
 		battle.story_han_weapon_draw = _draw_story_han_weapon
 	battle.story_uram_entrance_impact.connect(func(): hunt_audio.cue("uram_parry",3))

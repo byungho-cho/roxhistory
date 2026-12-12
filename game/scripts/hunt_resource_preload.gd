@@ -17,12 +17,23 @@ func finish_pending() -> void:
 		in_flight.erase(path)
 
 
-func set_paths(paths: PackedStringArray) -> void:
+# Limit optional frame uploads per tick. They never gate the progress bar or
+# cause a failed entry. Drop outstanding work on stage exit / memory pressure.
+var optional: Dictionary = {}
+var queue: Array[String] = []
+
+func set_paths(paths: PackedStringArray, effects := PackedStringArray()) -> void:
 	wanted.clear()
+	optional.clear()
+	queue.clear()
+	for path in effects:
+		optional[path] = true
+		if not held.has(path) and not in_flight.has(path):queue.append(path)
+	queue.reverse()
 	for path in paths:
 		wanted[path] = true
 	for path in held.keys():
-		if not wanted.has(path):held.erase(path)
+		if not wanted.has(path) and not optional.has(path):held.erase(path)
 	for path in failed.keys():
 		if not wanted.has(path):failed.erase(path)
 	for path in observed_progress.keys():
@@ -54,7 +65,7 @@ func request(path: String, retry := false) -> bool:
 
 
 func pump() -> void:
-	if in_flight.is_empty():return
+	if in_flight.is_empty() and queue.is_empty():return
 	var frame := Engine.get_process_frames()
 	if last_pump_frame == frame:return
 	last_pump_frame = frame
@@ -67,11 +78,19 @@ func pump() -> void:
 		if status in [ResourceLoader.THREAD_LOAD_LOADED, ResourceLoader.THREAD_LOAD_FAILED]:
 			resource = _collect(path)
 		in_flight.erase(path)
-		if not wanted.has(path):continue
+		if not wanted.has(path) and not optional.has(path):continue
 		if status == ResourceLoader.THREAD_LOAD_LOADED and _is_usable(path,resource):
 			held[path] = resource
 		else:
 			failed[path] = true
+	# No more than eight auxiliary loads pending, even on slow storage.
+	if not queue.is_empty():
+		var budget := 8
+		for path in in_flight:
+			if optional.has(path):budget-=1
+		while budget>0 and not queue.is_empty():
+			request(queue.pop_back())
+			budget-=1
 
 
 func _is_usable(path: String, resource: Resource) -> bool:

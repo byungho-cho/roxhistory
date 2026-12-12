@@ -42,22 +42,29 @@ func setup(actor, lens:Camera3D, project_point:Callable, floor_point:Vector2, re
 	z_as_relative=false; z_index=depth
 	field=get_global_transform_with_canvas().affine_inverse()*get_viewport_rect()
 	unit=field.size.x/1333.
-	var sheet := SHEET.get_image()
-	var cell=Vector2i(sheet.get_size()/2)
-	for i in 4:
-		var im=sheet.get_region(Rect2i(Vector2i(i%2,floori(i/2.))*cell,cell))
-		im.generate_mipmaps()
-		art.append(ImageTexture.create_from_image(im))
-	residue.centered=false
-	residue.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	add_child(residue)
-	armed=ArmedSpirit.new()
-	add_child(armed)
-	armed.setup(sheet)
-	skill_stance=preload("res://scripts/han_hunt_motion/hip_blade_draw.gd").new(model,camera)
-	case3d=HipSheath.new()
-	model.approved_weapon.get_parent().add_child(case3d)
-	case3d.setup(model,camera)
+	if model.hunt137:
+		# Han's blade and frost are drawn in the battle layer. Do not read back
+		# the hidden spirit atlas or build a second sheath for this rig.
+		show_spirit=false
+		add_child(residue)
+		residue.hide()
+	else:
+		var sheet := SHEET.get_image()
+		var cell=Vector2i(sheet.get_size()/2)
+		for i in 4:
+			var im=sheet.get_region(Rect2i(Vector2i(i%2,floori(i/2.))*cell,cell))
+			im.generate_mipmaps()
+			art.append(ImageTexture.create_from_image(im))
+		residue.centered=false
+		residue.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		add_child(residue)
+		armed=ArmedSpirit.new()
+		add_child(armed)
+		armed.setup(sheet)
+		skill_stance=preload("res://scripts/han_hunt_motion/hip_blade_draw.gd").new(model,camera)
+		case3d=HipSheath.new()
+		model.approved_weapon.get_parent().add_child(case3d)
+		case3d.setup(model,camera)
 	var g=Gradient.new()
 	g.offsets=PackedFloat32Array([0.,.25,.62,1.])
 	g.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.8),Color(1,1,1,.15),Color.TRANSPARENT])
@@ -83,7 +90,7 @@ func sample_pose(age:float,pose_actor:=true):
 	var settle:=smoothstep(43.,73.,frame)
 	var cut_clock:=(17.*wind+18.*sweep+5.*settle)/30.
 	var extension:=(.18*wind+.82*sweep)*(1.-settle)
-	if pose_actor:
+	if pose_actor and skill_stance!=null:
 		skill_stance.sample_quickdraw_skill(2.,ready_clock+age,extension,cut_clock,wind*(1.-sweep),settle)
 		skill_stance.skill_follow_through(frame)
 	var left:Vector3=m.bone_world(m.rig.find_bone("LeftFoot")).origin
@@ -111,6 +118,9 @@ func sample_pose(age:float,pose_actor:=true):
 	var materialize=smoothstep(24.,34.,frame)
 	var clear=1.-smoothstep(39.,64.,frame)
 	var lean=smoothstep(29.,35.,frame)*(1.-smoothstep(41.,52.,frame))
+	if armed==null:
+		queue_redraw()
+		return
 	armed.position=spirit_at
 	# Increase the spirit along its actual path, including the glide past the target.
 	var travel_fraction := 0.0

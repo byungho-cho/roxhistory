@@ -232,6 +232,15 @@ var story_han_view: StoryHan
 var story_han_blade: HanBladeAfterglow
 var story_han_crescents: HanCrescents
 var story_han_res070: HanRes070
+const FloorRing = preload("res://scripts/han137/rings.gd")
+const GuardDust = preload("res://scripts/han137/dust.gd")
+const HanFinisher = preload("res://scripts/han137/stage2.gd")
+const HAN_FINISH_HIT := 211. / 60.
+const HAN_FINISH_END := 5.85
+var han_finish
+var guard_dust
+var han_patterns: Array[int] = []
+var pattern_rng := RandomNumberGenerator.new()
 var story_han_basic_v6
 var story_han_trail: HanBasicTrail
 var story_han_contact: HanCutContact
@@ -396,6 +405,7 @@ func _install_rig(actor:Actor,i:int,id:String)->void:
 		presentation.duel_binding = true
 		presentation.tune_duel_attacks = true
 		actor.preview.add_child(presentation)
+		presentation.hunt137 = true
 		if presentation.bind_duel(actor.preview.pivot, null, actor.preview.camera):
 			story_han_view = presentation
 			story_han_grip = HanHuntGrip.new(presentation, actor.preview.camera)
@@ -404,7 +414,7 @@ func _install_rig(actor:Actor,i:int,id:String)->void:
 			story_han_trail = HanBasicTrail.new()
 			story_han_trail.z_index = paint.z_index
 			add_child(story_han_trail)
-			story_han_basic_v6=preload("res://scripts/han_basic_v6/effects.gd").new()
+			story_han_basic_v6=preload("res://scripts/han137/edge.gd").new()
 			story_han_basic_v6.setup(self,i)
 			add_child(story_han_basic_v6)
 			story_han_contact = HanCutContact.new()
@@ -546,7 +556,9 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			if story_ground_art == null: story_ground_art = GroundArt.new()
 			var radius := 23.0 * (1.0 if int(story_encounter.number) == 1 else Hunt.PREP_VIEW_ZOOM)
 			var ring_bounds := StoryFoot.ground_rect(actor.preview.camera, Vector2.ZERO, radius)
-			ring.draw.connect(story_ground_art.draw_ground_ring.bind(ring, ring_bounds, ally))
+			var glow := FloorRing.create(ally)
+			FloorRing.place(glow,ring_bounds)
+			ring.add_child(glow)
 		add_child(ring)
 		var u:Dictionary={"actor":actor,"id":id,"slot":i,"home":home,"feet":home,"hp":MAX_HP,"sp":1.0,"move":"idle","age":0.0,"next":.52+float(i%3)*.17,"contact":-1.0,"victim":-1,"ring":ring,"rally":0.0}
 		if not story_encounter.is_empty():
@@ -829,7 +841,8 @@ func _action_rate(unit:Dictionary)->float:
 	# v22 already authors its compressed2.6s clock; battle2X still owns dt once.
 	if approved_saebom!=null and unit.id=="saebom" and unit.move=="skill":return 1.0
 	var parry:bool=unit.id=="uram" and unit.move in ["chain","counter"] and not unit.get("uram_ultimate_active",false)
-	return Tempo.rate(str(unit.id),str(unit.move),parry)
+	var rate := Tempo.rate(str(unit.id),str(unit.move),parry)
+	return rate * 1.2 if unit.slot == 0 and story_han_view != null and unit.move == "attack" else rate
 
 func _free_to_cast(i:int)->bool:
 	return not input_paused and not story_controls_locked() and not ended and units[i].hp>0 and units[i].move in ["idle","run","walk","attack","hit"]
@@ -1181,16 +1194,24 @@ func _begin(i:int,key:String,target:int)->void:
 	if i == 0 and story_han_view != null:
 		if key == "attack":
 			if story_han_basic_v6!=null:story_han_basic_v6.begin()
-			dur = HanBasicTrail.span(FrontlineActions.recurring_attack_period(dur))
+			if han_patterns.is_empty():
+				var pick := pattern_rng.randi_range(0,1)
+				han_patterns.assign([1-pick,pick])
+			u.pattern = han_patterns.pop_back()
+			u.last_blade_age = 0.
+			dur = 1.63
 			u.actor.duration = dur
-			u.contact = dur * HanBasicTrail.CONTACT / HanBasicTrail.AUTHORED_SPAN
+			u.contact = .333
 			story_han_swish_played = false
 			story_han_cut_origin = Vector2.INF
 		elif key in ["skill", "chain"]:
 			var ultimate := key == "chain"
-			dur = HanRes070.ULTIMATE_END if ultimate else HanRes070.SKILL_END
+			dur = HAN_FINISH_END if ultimate else HanRes070.SKILL_END
 			u.actor.duration = dur
-			u.contact = HanCastMotion.hit_time(ultimate, 0)
+			u.contact = HAN_FINISH_HIT if ultimate else HanCastMotion.hit_time(false, 0)
+			if ultimate:
+				u.single_lock = target
+				u.single_done = false
 			u.erase("han_cast_damage")
 			u.han_cast_hit = 0
 			_start_story_han_res070(u, target, ultimate)
@@ -1480,7 +1501,7 @@ func han_cinema_active() -> bool:
 	return han_cinema != null and han_cinema.active()
 
 func han_res070_ultimate_active() -> bool:
-	return is_instance_valid(story_han_res070) and story_han_res070.active and story_han_res070.ultimate
+	return is_instance_valid(han_finish) and han_finish.visible
 
 func _start_legacy_han_cinema(unit: Dictionary, target: int) -> void:
 	if han_cinema == null:
@@ -1496,6 +1517,14 @@ func _start_story_han_res070(unit: Dictionary, target: int, ultimate: bool) -> v
 	if is_instance_valid(story_han_res070) and story_han_res070.active: story_han_res070.cancel()
 	story_han_blade.clear_history()
 	story_han_crescents.finish_pose()
+	if ultimate:
+		_end_han_finish()
+		han_finish = HanFinisher.new()
+		add_child(han_finish)
+		var point: Vector2 = units[target].feet if target >= ally_slots and target < units.size() else unit.feet
+		han_finish.setup(unit.feet, point)
+		story_contact_audio.emit(HanRes070.ULTIMATE_SOUND,3)
+		return
 	story_han_res070 = HanRes070.new()
 	story_han_res070.approved_hunt_motion = true
 	story_han_cast_motion.reset()
@@ -1760,8 +1789,12 @@ func _start_story_deer_shove()->bool:
 	story_deer_shove_han_end=Vector2(maxf(165.,story_deer_shove_han.x-STORY_SHOVE_AIR_TRAVEL-STORY_SHOVE_GROUND_EXTRA),story_deer_shove_han.y+6.)
 	story_deer_shove_deer=deer.feet
 	if story_han_view != null:
-		story_han_view.sample_han_clip(StoryHan.FLIGHT_CLIP, story_han_view.ap.get_animation(StoryHan.FLIGHT_CLIP).length)
-		han_story_floor = HanStoryStandUp.lowest_support(story_han_view)
+		guard_dust = GuardDust.new()
+		add_child(guard_dust)
+		guard_dust.start = story_deer_shove_han
+		guard_dust.end = story_deer_shove_han_end
+		guard_dust.z_index = int(han.feet.y)-1
+		guard_dust.frame = -1
 	han.actor.play("hit")
 	deer.actor.play("attack")
 	return true
@@ -1830,7 +1863,13 @@ func _tick_story_deer_shove(real_delta:float)->bool:
 	var deer:=units[story_deer_shove_attacker]
 	var away:=story_deer_shove_deer.direction_to(story_deer_shove_han)
 	deer.feet=story_deer_shove_deer+away*24.*smoothstep(.02,STORY_SHOVE_CONTACT,t)*(1.-smoothstep(.38,.81,t))
-	han.feet=_story_han_shove_path(t)
+	var at := clampf((story_deer_shove_wall_clock-STORY_SHOVE_CONTACT)*60.,0.,103.)
+	var slide := lerpf(GuardDust.progress[floori(at)], GuardDust.progress[ceili(at)],at-floorf(at))
+	han.feet=story_deer_shove_han.lerp(story_deer_shove_han_end,slide)
+	if is_instance_valid(guard_dust):
+		guard_dust.frame = floori((story_deer_shove_wall_clock-STORY_SHOVE_CONTACT)*60.)
+		guard_dust.visible = effect_level < 2
+		guard_dust.queue_redraw()
 	if old < STORY_SHOVE_CONTACT and t >= STORY_SHOVE_CONTACT:
 		_play(han, "hit")
 		_clear_story_entry_casts()
@@ -1840,27 +1879,13 @@ func _tick_story_deer_shove(real_delta:float)->bool:
 		deer.actor.sample(lerpf(.03,.78,smoothstep(.01,.64,t))*deer.actor.duration,false)
 	else:
 		_sample_story_deer_idle(t - maxf(old, STORY_SHOVE_CONTACT))
-		if story_han_view != null:
-			story_han_view.sample_han_clip(StoryHan.FLIGHT_CLIP, StoryHan.FLIGHT_LANDING * inverse_lerp(STORY_SHOVE_CONTACT, STORY_SHOVE_HANDOFF, t))
-		else:
-			han.actor.sample(minf(han.actor.duration-.015,minf(t-STORY_SHOVE_CONTACT,.58)*.72),false)
-			_sample_story_han_shove_fly_up(han.actor,t-STORY_SHOVE_CONTACT)
-		# End the flight at the original point; the last stretch of the authored
-		# displacement is now a short grounded slide, not an upright recovery.
-		var air := clampf((t-STORY_SHOVE_CONTACT)/.58,0.,1.)
-		han.actor.preview.position.y -= 68. * 4. * air * (1. - air)
-		if story_han_view != null:
-			var settling := smoothstep(STORY_SHOVE_LAND - .085, STORY_SHOVE_LAND, t)
-			HanStoryStandUp.align_approved_floor(story_han_view, han.actor.preview, han_story_floor, settling)
-		else:
-			han.actor.preview.position.y += 13. * smoothstep(.79,STORY_SHOVE_LAND,t) + 2. * smoothstep(STORY_SHOVE_LAND,.96,t)
-	if t>=STORY_SHOVE_HANDOFF:
+	# Keep the original event handoff, replacing both the flight and recovery.
+	if t>=STORY_SHOVE_HANDOFF and story_deer_shove_wall_clock >= STORY_SHOVE_HANDOFF + .7425 + HanStoryStandUp.STAND_UP.length:
 		deer.feet=story_deer_shove_deer
 		han.feet=story_deer_shove_han_end
 		story_deer_shove_clock=-1.0
-		# Complete the planted get-up before opening the original Uram cut-in.
-		story_han_stand_up = HanStoryStandUp.new(han.actor, han.feet, story_han_view, han_story_floor)
-		story_han_stand_up.sample(0.0)
+		if is_instance_valid(guard_dust): guard_dust.queue_free()
+		_play(han,"idle")
 	return true
 
 
@@ -2529,24 +2554,29 @@ func _resolve(i:int)->void:
 	_damage(i,j,damage,u.move)
 
 func _resolve_story_han_cast(han: Dictionary) -> void:
-	var ultimate: bool = han.move == "chain"
-	var fractions := HanCastMotion.ULTIMATE_FRACTIONS if ultimate else HanCastMotion.SKILL_FRACTIONS
+	if han.move == "chain":
+		han.contact = -1.
+		if han.get("single_done",true): return
+		han.single_done = true
+		var locked := int(han.single_lock)
+		if locked < ally_slots or locked >= units.size() or units[locked].hp <= 0: return
+		var damage := float(_campaign_ally_stats(0).chain)
+		if han.rally > elapsed: damage *= 1.20 if local_melee_polish else 1.25
+		_damage(0,locked,roundi(damage),"chain")
+		return
+	var fractions := HanCastMotion.SKILL_FRACTIONS
 	var hit_index := int(han.han_cast_hit)
 	var primary := int(han.victim)
 	if hit_index == 0:
 		var stats := _campaign_ally_stats(0)
-		var power := float(stats.chain if ultimate else stats.skill)
+		var power := float(stats.skill)
 		if han.rally > elapsed:
 			power *= 1.20 if local_melee_polish else 1.25
 		var totals := {}
-		if ultimate:
-			var targets := _story_skill_targets(primary)
-			for rank in targets.size():
-				totals[targets[rank]] = ChapterEnemyLevels.shared_damage(roundi(power), targets.size(), rank)
-		elif primary >= ally_slots and primary < units.size() and units[primary].hp > 0:
+		if primary >= ally_slots and primary < units.size() and units[primary].hp > 0:
 			totals[primary] = roundi(power)
 		han.han_cast_damage = totals
-		if not ultimate and not totals.is_empty() and is_instance_valid(story_han_res070):
+		if not totals.is_empty() and is_instance_valid(story_han_res070):
 			story_han_res070.hit(elapsed)
 	var remaining := false
 	for target in han.han_cast_damage:
@@ -2554,15 +2584,11 @@ func _resolve_story_han_cast(han: Dictionary) -> void:
 			continue
 		var amount := HanCastMotion.hit_damage(int(han.han_cast_damage[target]), fractions, hit_index)
 		if amount > 0:
-			var kind := "skill" if not ultimate else "chain" if target == primary else "han_chain_splash"
-			_damage(0, target, amount, kind)
+			_damage(0, target, amount, "skill")
 		remaining = remaining or units[target].hp > 0
 	han.han_cast_hit = hit_index + 1
 	if remaining and int(han.han_cast_hit) < fractions.size() - 1:
-		han.contact = HanCastMotion.hit_time(ultimate, int(han.han_cast_hit))
-	elif ultimate and is_instance_valid(story_han_res070):
-		story_han_res070.hit(elapsed)
-
+		han.contact = HanCastMotion.hit_time(false, int(han.han_cast_hit))
 
 func _campaign_ally_stats(index: int) -> Dictionary:
 	if index < story_party_stats.size(): return story_party_stats[index]
@@ -3081,13 +3107,8 @@ func _sample_story_han(u: Dictionary) -> void:
 		if dash_age >= HanBasicTrail.TRACE_BEGIN and not story_han_swish_played:
 			story_han_swish_played = true
 			story_contact_audio.emit(HanRes070.BASIC_SOUND, 3)
-	elif casting and move == "chain" and age <= HanCastMotion.ULTIMATE_POSE_END:
-		var target := Vector2.INF
-		if int(u.victim) >= ally_slots:
-			target = _combat_shoulder(units[int(u.victim)], .76)
-		if story_han_cast_motion.sample_ultimate(story_han_view, story_han_grip, story_han_blade,
-				story_han_crescents, elapsed, age, target):
-			story_contact_audio.emit(HanRes070.BASIC_SOUND, 3)
+	elif move == "chain" and is_instance_valid(han_finish):
+		pass
 	else:
 		story_han_blade.clear_history()
 		story_han_crescents.finish_pose()
@@ -3465,7 +3486,9 @@ func _draw_pose(dt:float)->void:
 			u.pearl_fx.modulate.a = 0.0 if hide_effects else 1.0
 		actor.death_effect.modulate.a = 0.0 if hide_effects else 1.0
 
-	if story_han_basic_v6!=null:story_han_basic_v6.sample()
+	if story_han_basic_v6!=null:
+		story_han_basic_v6.sample()
+		_sample_approved_han(units[0],dt)
 	if approved_saebom!=null:approved_saebom.sync()
 	_sync_skill_huds(dt)
 	_sync_rally_veil()
@@ -3984,3 +4007,68 @@ func _resolve_guest(i: int) -> void:
 	elif target >= ally_slots and target < units.size() and units[target].hp > 0: targets.append(target)
 	for enemy in targets:
 		if damage > 0: _damage(i,enemy,damage,u.move)
+
+func _end_han_finish():
+	if is_instance_valid(han_finish):
+		han_finish.hide()
+		han_finish.queue_free()
+		han_finish = null
+		story_han_blade.clear_history()
+
+func _sample_approved_han(u:Dictionary,dt:float):
+	var adapter = story_han_view.v3_adapter
+	var view:HybridCharacter = u.actor.preview
+	var action:String = u.move
+	var age:float = u.age
+	if action != "chain" or u.hp<=0 or ended: _end_han_finish()
+	if not is_instance_valid(adapter) or not adapter.has_method("pose"):return
+	adapter.battle=true
+	if u.hp<=0:action="death"
+	elif story_deer_shove_clock>=0.:
+		action="guard"
+		age=story_deer_shove_wall_clock-STORY_SHOVE_CONTACT+19./60.
+		view.position=u.feet
+	elif u.has("han_boss_knockdown") or elapsed-float(u.get(HanStrongHitVisual.START,-INF))<StoryHan.APPROVED_HEAVY_RECOIL.length:
+		action="reaction"
+	adapter.pose(action,dt,age,u.get("pattern",0))
+	if ended or u.hp<=0:return
+	var project:Callable=story_han_blade.projection
+	var blade:Transform3D=adapter.blade_transform()
+	if action=="chain" and is_instance_valid(han_finish):
+		var frame:=age*60.
+		var air:=maxf(0.,1.-pow((frame-164.5)/22.5,2.))
+		var drive:=smoothstep(202.,213.,frame)*(1.-smoothstep(259.,289.,frame))
+		var slide:=.16*smoothstep(134.,153.,frame)*(1.-smoothstep(183.,195.,frame))+.18*drive
+		view.position=han_finish.home.lerp(han_finish.goal,slide)-Vector2(0,air*37.)
+		var idx:=0 if frame<72 else 1 if frame<104 else 2 if frame<135 else 3
+		var offset:float=frame-[57,87,118,162][idx]
+		var tip:=(blade*StoryHan.APPROVED_BLADE_TIP)
+		var ends:=PackedVector3Array([(blade*StoryHan.APPROVED_BLADE_EDGE),tip])
+		var stroke:=.157+(offset+6.)*.223/13. if idx<3 else .25 if frame>=142 and frame<187 else .01
+		story_han_blade.sample(age,idx,0.,ends,false,0.,maxf(.001,stroke))
+		han_finish.visible=effect_level<2
+		han_finish.animate(frame,view.position,project.call(tip))
+	elif action=="attack":
+		# Resample the animated blade on fast swings even when render frames are sparse.
+		var last:float=u.get("last_blade_age",age)
+		var steps:=clampi(ceili((age-last)*90.),1,10)
+		for k in range(1,steps+1):
+			var at:=lerpf(last,age,float(k)/steps)
+			var phase:float=preload("res://scripts/han137/tempo.gd").sample(at)
+			if k<steps:
+				if phase<.18 or phase>.98 or (phase>.41 and phase<.73):continue
+			adapter.player.seek(phase,true)
+			adapter.rig.force_update_all_bone_transforms()
+			blade=adapter.blade_transform()
+			story_han_basic_v6.track(phase,project.call((blade*StoryHan.APPROVED_BLADE_TIP)),project.call((blade*StoryHan.APPROVED_BLADE_EDGE)),elapsed-(age-at)/_action_rate(u))
+		u.last_blade_age=age
+	elif action=="skill" and is_instance_valid(story_han_res070):
+		var cast:=story_han_res070
+		var a:=age-.86
+		var r:=smoothstep(.192,.353,a)
+		var drift:=.087*smoothstep(.31,.445,a)
+		var recoil:=.027*smoothstep(.02,.16,a)*(1.-smoothstep(.17,.24,a))
+		view.position=u.feet.lerp(cast.target,(1.54*r+drift)*(1.-smoothstep(.87,.92,a))-recoil)
+		story_han_echo.runner=view.position
+		story_han_echo.queue_redraw()
+		story_han_basic_v6.flash(age,u.feet,cast.target,project.call((blade*StoryHan.APPROVED_BLADE_TIP)))

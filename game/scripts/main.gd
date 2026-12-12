@@ -53,6 +53,8 @@ const HUNT_FORMATION := preload("res://scripts/hunt_formation_policy.gd")
 const HUNT_PRELOADER := preload("res://scripts/hunt_resource_preload.gd")
 const HUNT_READINESS_ART := preload("res://scripts/hunt_readiness_art.gd")
 const HUNT_PREP_MODELS := [
+	"res://scripts/han137/combat.scn",
+	"res://scripts/han137/adapter.gd",
 	"res://assets/runtime/combat470/han-motion.res",
 	"res://battlefield_reset/han_motion/han-action-library.res",
 	"res://battlefield_reset/han_motion/han-approved-stoneblade.glb",
@@ -2827,8 +2829,27 @@ func hunt_preparation_paths(stage_id: int, party_override: Array = []) -> Packed
 	return paths
 
 
+# These short image sequences previously opened hundreds of files in _ready.
+# The fight still owns validation, playback and the synchronous cold fallback.
+var hunt_effect_paths := PackedStringArray()
+
+func _queue_hunt_resources(paths:PackedStringArray) -> void:
+	const Dome = preload("res://scripts/hunt_han_3sp_ground.gd")
+	const Shield = preload("res://scripts/hunt_uram_3sp_combined.gd")
+	const Silver = preload("res://scripts/saebom_rally_silver_vfx.gd")
+	if hunt_effect_paths.is_empty():
+		for sequence in [
+			["res://assets/effects/duel-2sp-authored/han_2sp_impact_%02d.png",11],
+			["res://assets/effects/duel-3sp-authored/hangyeol/192/han_chain_impact_%02d.png",21],
+			[Dome.FRAME_PATH,Dome.FRAME_COUNT],
+			[Shield.PATH,Shield.FRAME_COUNT],
+			[Silver.FRAME_FOLDER+"saebom_buff_silver_%03d.png",Silver.FRAME_COUNT],
+		]:
+			for i in sequence[1]:hunt_effect_paths.append(sequence[0]%i)
+	hunt_preloader.set_paths(paths,hunt_effect_paths)
+
 func warm_hunt_resources(stage_id: int = -1) -> void:
-	hunt_preloader.set_paths(hunt_preparation_paths(hunt_stage if stage_id < 0 else stage_id))
+	_queue_hunt_resources(hunt_preparation_paths(hunt_stage if stage_id < 0 else stage_id))
 
 
 
@@ -3140,7 +3161,7 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: 
 	hunt_preparation_input.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	audio.cue("action_click")
 	var paths := hunt_preparation_paths(selected_stage,party_change.get("party",[]))
-	hunt_preloader.set_paths(paths)
+	_queue_hunt_resources(paths)
 	var retried: Dictionary = {}
 	var wait_age := 0.0
 	var succeeded := false

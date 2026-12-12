@@ -11,6 +11,7 @@ class ApprovedPoseTick extends Node:
 
 const ModelSelection = preload("res://scripts/hunt_model_selection.gd")
 const ApprovedV3 = preload("res://design_han_v3/v3_adapter.gd")
+var hunt137 := false
 var v3_adapter: Node
 var v3_model_enabled := true
 
@@ -526,7 +527,8 @@ func bind_duel(pivot:Node3D,other:Node3D,cam:Camera3D,display_scale := 1.0) -> b
 	ap=AnimationPlayer.new()
 	ap.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	duel_model.add_child(ap)
-	library=(load("res://battlefield_reset/han_motion/han-action-library.res") as AnimationLibrary).duplicate(true) as AnimationLibrary
+	# Per-instance clip keys, shared read-only tracks. Playback state lives on ap.
+	library=(load("res://battlefield_reset/han_motion/han-action-library.res") as AnimationLibrary).duplicate() as AnimationLibrary
 	for key in APPROVED_RETOUCH.get_animation_list():
 		var clip:Animation=DUEL_GUARD_LOOP if tune_duel_attacks and key==&"retouch_guard" else APPROVED_RETOUCH.get_animation(key)
 		library.add_animation(key, clip)
@@ -546,7 +548,7 @@ func bind_duel(pivot:Node3D,other:Node3D,cam:Camera3D,display_scale := 1.0) -> b
 		return false
 	pivot.set_meta("han_visible_rig",rig)
 	if enable_approved_v14 and v3_model_enabled and not ModelSelection.legacy:
-		v3_adapter = ApprovedV3.new()
+		v3_adapter = load("res://scripts/han137/adapter.gd").new() if hunt137 else ApprovedV3.new()
 		add_child(v3_adapter)
 		v3_adapter.install(self)
 		pivot.set_meta("han_visible_rig",v3_adapter.visible_rig())

@@ -76,8 +76,13 @@ func run():
 			await step_to(h,.99)
 			ck(not h.running and not is_instance_valid(h.chapter_story_battle),'backend is not started before 1 second')
 			ck(h.battle_recenter_age>=h.VS_RECENTER_SECONDS and h.battlefield.scale.is_equal_approx(h.prepared_neutral_scale),'default combat zoom restored before commit')
+			var primed=h.staged_squad
+			if not first:
+				ck(is_instance_valid(primed) and not primed.visible and primed.process_mode==Node.PROCESS_MODE_DISABLED and not primed.units.is_empty() and primed.elapsed==0.,'hidden actors ready without gameplay before handoff')
 			var recentered:Transform2D=h.battlefield.get_transform()
 			await step_to(h,1.01)
+			if not first:
+				ck(primed==h.chapter_story_battle and primed.visible and primed.units.size()==primed.ally_slots+primed.story_encounter.prey.size(),'handoff uses one staged squad and one roster')
 			ck(h.running and opening.committed and not h.preparation.visible and not opening.boxes.visible,'one-second callback dismisses UI and initializes native battle')
 			ck(h.assigned_cells==placements,'chosen deployment is not overwritten')
 			ck(h.manual_combat_clock==0. and (not is_instance_valid(h.chapter_story_battle) or h.chapter_story_battle.elapsed==0.),'simulation time does not include the opening')

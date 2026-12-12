@@ -14,11 +14,16 @@ var ix:=PackedInt32Array()
 var actual_tip:=Vector2.ZERO
 var blade_ratio:=1.
 
-func setup(folder:String,reverse_cut:bool):
+var use_atlas := false
+func setup(folder:String,reverse_cut:bool,atlas:=false):
+	use_atlas=atlas
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var names:=["../guardian.png"]
 	if reverse_cut:names.append("backswing.png")
 	for name in names:
+		if use_atlas:
+			textures.append(load(folder.path_join(name)) as Texture2D)
+			continue
 		var sheet:=(load(folder.path_join(name)) as Texture2D).get_image()
 		var cell:=Vector2i(sheet.get_size()/2)
 		for j in 4:
@@ -35,7 +40,11 @@ func setup(folder:String,reverse_cut:bool):
 				ix.append_array(PackedInt32Array([i,i+1,i+COLS+1,i+1,i+COLS+2,i+COLS+1]))
 
 func pose(shot:int,back:Vector2,t:float,blade_vector:Vector2=Vector2.ZERO,thickness:float=1.):
-	texture=textures[shot]
+	if use_atlas:
+		texture=textures[shot/4]
+		material.set_shader_parameter("tile",Vector2(shot%2,(shot/2)%2))
+	else:
+		texture=textures[shot]
 	var waist:Vector2=WAIST[shot]
 	var tail:Vector2=TAIL[shot]
 	var lock:Vector2=get_parent().transform.affine_inverse()*back

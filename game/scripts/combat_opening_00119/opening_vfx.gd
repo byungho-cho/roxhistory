@@ -20,16 +20,16 @@ func _ready():
  rand.seed=847261
  var add=CanvasItemMaterial.new();add.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD;material=add
  dim=ColorRect.new();dim.mouse_filter=Control.MOUSE_FILTER_IGNORE;dim.size=viewport_size;dim.color=Color(0,0,0,0);dim.z_index=-5;add_child(dim)
- burst=ColorRect.new();burst.mouse_filter=Control.MOUSE_FILTER_IGNORE;burst.size=viewport_size;var bm=ShaderMaterial.new();bm.shader=load(ROOT+"/burst.gdshader");bm.set_shader_parameter("viewport_size",viewport_size);bm.set_shader_parameter("origin",center);burst.material=bm;add_child(burst)
+ burst=ColorRect.new();burst.mouse_filter=Control.MOUSE_FILTER_IGNORE;burst.size=viewport_size;var bm=ShaderMaterial.new();bm.shader=preload(ROOT+"/burst.gdshader");bm.set_shader_parameter("viewport_size",viewport_size);bm.set_shader_parameter("origin",center);burst.material=bm;add_child(burst)
  var tex=preload("res://assets/ui/combat-opening-00119/vs-source.png")
- aura=Sprite2D.new();aura.texture=tex;var am=ShaderMaterial.new();am.shader=load(ROOT+"/stone_aura.gdshader");aura.material=am;add_child(aura)
+ aura=Sprite2D.new();aura.texture=tex;var am=ShaderMaterial.new();am.shader=preload(ROOT+"/stone_aura.gdshader");aura.material=am;add_child(aura)
  for i in 3:
   var s=Sprite2D.new();s.texture=tex;s.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-  var m=ShaderMaterial.new();m.shader=load(ROOT+"/stone_light.gdshader");m.set_shader_parameter("letter",float(i));s.material=m;add_child(s)
+  var m=ShaderMaterial.new();m.shader=preload(ROOT+"/stone_light.gdshader");m.set_shader_parameter("letter",float(i));s.material=m;add_child(s)
   if i<2:letters.append(s)
   else:whole=s
- front=Node2D.new();front.set_script(load(ROOT+"/vfx_front.gd"));front.owner_vfx=self;front.material=add;add_child(front)
- debris=Node2D.new();debris.set_script(load(ROOT+"/debris.gd"));debris.owner_vfx=self;add_child(debris)
+ front=Node2D.new();front.set_script(preload(ROOT+"/vfx_front.gd"));front.owner_vfx=self;front.material=add;add_child(front)
+ debris=Node2D.new();debris.set_script(preload(ROOT+"/debris.gd"));debris.owner_vfx=self;add_child(debris)
  for i in 96:
   var a=rand.randf_range(0,TAU);particles.append([Vector2(cos(a),sin(a)),rand.randf_range(200,570),rand.randf_range(.4,1.),rand.randf_range(1.0,3.2),rand.randf_range(-7,7)])
 func set_age(t):

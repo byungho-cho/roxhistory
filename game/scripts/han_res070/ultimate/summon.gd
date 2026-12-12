@@ -19,7 +19,7 @@ const WAIST=[Vector2(281,448),Vector2(321,448),Vector2(205,442),Vector2(264,446)
 const TIP=[Vector2(507,6),Vector2(34,23),Vector2(657,212),Vector2(646,493)]
 const HILT=[Vector2(421,246),Vector2(260,150),Vector2(405,271),Vector2(409,382)]
 const TAIL_EXTENSION := 40.0
-func setup(folder:String,view:Rect2,k:float):
+func setup(folder:String,view:Rect2,k:float,atlas:=false):
 	unit=k
 	field=view
 	smoke=load(folder.path_join("smoke_tail.gd")).new()
@@ -31,7 +31,7 @@ func setup(folder:String,view:Rect2,k:float):
 	add_child(body)
 	drawing=load(folder.path_join("bound_mesh.gd")).new()
 	body.add_child(drawing)
-	drawing.setup(folder,true)
+	drawing.setup(folder,true,atlas)
 	var shade := load(folder.path_join("spirit_belt.gdshader")) as Shader
 	drawing.material=ShaderMaterial.new()
 	drawing.material.shader=shade

@@ -1,9 +1,11 @@
 shader_type canvas_item;
 uniform vec2 belt_at;
+uniform vec2 tile=vec2(-1.);
 uniform float unit = 1.;
 varying vec2 stage;
 varying float cloth;
 void vertex(){
+	if(tile.x>=0.) UV=(clamp(UV,vec2(.001),vec2(.999))+tile)*.5;
 	stage=(MODEL_MATRIX*vec4(VERTEX,0.,1.)).xy;
 	cloth=COLOR.r;
 	COLOR.r=1.;
