@@ -17,6 +17,7 @@ var _requested_group := false
 var landed_at := -INF
 var stable_heights:Dictionary={}
 var approved_mode:=false
+var full_body := false
 func begin_cast()->void:
 	landed_at=-INF
 	for shell in _shells:shell.hide()
@@ -104,6 +105,11 @@ func present(delta: float, feet: PackedVector2Array, heads: PackedVector2Array,
 			height=clampf(feet[i].y-heads[i].y,65.,121.) if heads[i].is_finite() else 89.
 			shell.position=feet[i]-Vector2(0,(height+16.)*.5-6.)
 			shell.scale=Vector2(clampf(height*.81,69.,106.),height+16.)
+		if full_body:
+			var top := minf(heads[i].y-18., feet[i].y-80.)
+			height = feet[i].y-top+10.
+			shell.position = Vector2(feet[i].x, (top+feet[i].y+10.)*.5)
+			shell.scale = Vector2(maxf(70.,height*.82),height)
 		var mat := shell.material as ShaderMaterial
 		mat.set_shader_parameter("flow_clock", _sim_clock)
 		mat.set_shader_parameter("strength", (.73 if detail == 0 else .50) * fade)

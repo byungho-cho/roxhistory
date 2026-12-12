@@ -112,14 +112,26 @@ func fit() -> void:
 	var safe := ViewportLayout.content_rect(size)
 	var scale_factor := minf(safe.size.x / DESIGN.x, safe.size.y / DESIGN.y)
 	content.scale = Vector2.ONE * scale_factor
-	content.position = safe.get_center() - DESIGN * scale_factor * .5
-	footer_back.position.y = content.position.y + 716.0 * scale_factor
-	footer_back.size = Vector2(size.x, size.y - footer_back.position.y)
+	var extra := maxf(0., safe.size.y/scale_factor-DESIGN.y)
+	var unfolded := extra > 40.
+	content.position = safe.position if unfolded else safe.get_center()-DESIGN*scale_factor*.5
+	for item in content.get_children():
+		if not item is Control: continue
+		if not item.has_meta("cover_position"): item.set_meta("cover_position", item.position)
+		var base: Vector2 = item.get_meta("cover_position")
+		var shift := 0.
+		if unfolded:
+			if base.y >= 716.: shift = extra
+			elif item.name not in ["HuntPartyBack", "HuntPartyTitle"]: shift = extra*(115./187.)
+		item.position = base + Vector2(0,shift)
+	footer_back.position.y = content.position.y+(716.+(extra if unfolded else 0.))*scale_factor
+	footer_back.size = Vector2(size.x,size.y-footer_back.position.y)
 
 
 func build_hero() -> void:
-	button(content, "HuntPartyBack", "뒤로가기", Rect2(54,29,62,62), canceled.emit, preload(ART + "05_back_gold.png"))
+	button(content, "HuntPartyBack", "뒤로가기", Rect2(54,29,62,62), canceled.emit, preload("res://assets/ui/combat-stone-00119/back.png"))
 	var title := label(content, chapter_title, Rect2(130,34,610,43), 31, PAPER, roster_bold)
+	title.name = "HuntPartyTitle"
 	title.add_theme_color_override("font_shadow_color", Color("211a12"))
 	title.add_theme_constant_override("shadow_offset_y", 1)
 	picture(content, preload(ART + "21_panel_divider.png"), Rect2(866,88,1,613))
@@ -375,7 +387,7 @@ func build_footer() -> void:
 		name_label.add_theme_color_override("font_outline_color", Color("16211a"))
 		footer_slots.append({"button":slot, "empty":empty, "frame":frame, "face":face, "label":name_label})
 	var back := button(content, "HuntPartyCancel", "취소", Rect2(966,774,154,61), canceled.emit, preload(ART + "23_cancel_silver.png"))
-	label(back,"취소",Rect2(0,10,154,40),20,Color("212117"),bold).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label(back,"취소",Rect2(0,0,154,61),20,Color("212117"),roster_bold).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	complete = button(content, "HuntPartyConfirm", "편성 완료", Rect2(1136,774,247,61), confirm)
 	var skin := NinePatchRect.new()
 	skin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -386,7 +398,7 @@ func build_footer() -> void:
 	skin.patch_margin_bottom = 12
 	complete.add_child(skin)
 	skin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label(complete,"편성 완료",Rect2(0,6,247,48),20,Color("3d210b"),bold).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label(complete,"편성 완료",Rect2(0,0,247,61),20,Color("3d210b"),roster_bold).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func refresh() -> void:

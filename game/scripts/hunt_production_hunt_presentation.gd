@@ -5,6 +5,7 @@ const CAST_SECONDS := .74
 const HP_FADE_SECONDS := .27
 var art: RefCounted
 var cast_frames: Array[StyleBoxFlat] = []
+var round_icons: Dictionary = {}
 
 func _init(prey_art: RefCounted) -> void:
 	art = prey_art
@@ -135,10 +136,11 @@ func _draw_cast_frame(layer:Node2D,center:Vector2,icon:Texture2D,linked:bool,alp
 	var tint:=Color("58b9ff") if linked else Color("ffd179")
 	layer.draw_texture_rect(art.ring_halo,box.grow(13.),false,Color(tint,.72*alpha))
 	var frame:=cast_frames[1 if linked else 0]
+	frame.set_corner_radius_all(64)
 	frame.bg_color.a=.93*alpha
 	frame.border_color.a=alpha
 	layer.draw_style_box(frame,box)
-	layer.draw_texture_rect(icon,box.grow(-2.),false,Color(1.,1.,1.,alpha))
+	layer.draw_texture_rect(round_icon(icon),box.grow(-2.),false,Color(1.,1.,1.,alpha))
 
 static func rally_notice_shape(age:float, remaining:float, fading:float)->Vector3:
 	var p:=clampf(age/CAST_SECONDS,0.,1.)
@@ -203,3 +205,23 @@ func draw_club_glow(layer: Node2D, projected_samples: PackedVector2Array) -> voi
 		_light(layer,mark,Vector2(5,4),Color("ffbc64"),.33)
 
 ## Use one point: held stone or active projectile. Do not draw while prop is hidden.
+
+func draw_round_icon(layer:Node2D,center:Vector2,icon:Texture2D,alpha:float,side:float)->void:
+	_draw_cast_frame(layer,center,icon,false,alpha,side)
+
+func round_icon(icon: Texture2D) -> Texture2D:
+	var key := icon.get_rid()
+	if round_icons.has(key): return round_icons[key]
+	var image := icon.get_image()
+	if image == null: return icon
+	if image.is_compressed(): image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	image.resize(96,96,Image.INTERPOLATE_LANCZOS)
+	for y in 96:
+		for x in 96:
+			var color := image.get_pixel(x,y)
+			color.a *= 1.-smoothstep(46.5,48.,Vector2(x-47.5,y-47.5).length())
+			image.set_pixel(x,y,color)
+	var texture := ImageTexture.create_from_image(image)
+	round_icons[key] = texture
+	return texture

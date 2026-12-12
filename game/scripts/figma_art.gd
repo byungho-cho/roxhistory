@@ -25,6 +25,7 @@ const CROPS := {
 const CONTROL_CROPS:={"spear":Rect2(22,546,362,422),"hut":Rect2(754,558,400,403),"scroll":Rect2(1180,106,348,380),"horn":Rect2(780,124,372,362),"hammer":Rect2(410,550,350,414)}
 
 static func texture(key:String) -> Texture2D:
+	if key == "back": return preload("res://assets/ui/combat-stone-00119/back.png")
 	if cache.has(key):return cache[key]
 	if CONTROL_CROPS.has(key):
 		var control:=AtlasTexture.new();control.atlas=load(ROOT+"023a3.png");control.region=CONTROL_CROPS[key];control.filter_clip=true;cache[key]=control

@@ -216,6 +216,7 @@ const NEAR_SAE_2SP=preload("res://assets/ui/saebom-melee/stone-knife-2sp.png")
 var local_melee_polish:=false
 var saebom_distance_drill:=""
 var rear_support
+var followup
 var ranged_alignment_contact:=Callable()
 var units:Array[Dictionary]=[]
 var huds:Array=[]
@@ -516,6 +517,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			unit.feet = _campaign_entry_clear(unit.feet, false)
 		units[0].actor.preview.pivot.rotation.y=float(units[0].team_heading)
 	rear_support=preload("res://scripts/hunt_rear_support.gd").new(self)
+	followup=preload("res://scripts/hunt_followup_00133.gd").new(self)
 	_setup_opening_lanes()
 	hud_parent=Control.new();hud_parent.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(hud_parent)
 	for i in ally_slots:
@@ -790,12 +792,9 @@ func _request(key:String,i:int,tutorial:=false)->void:
 	units[i].sp-=float(cost)
 	skill_started.emit(str(units[i].id), key, cost)
 	if is_instance_valid(cast_notice_paint):
-		if i==2 and key=="chain":
-			cast_notices.erase(i) # The distinct five-second support badge is drawn by the lab.
-		else:
-			var hud=huds[i]
-			var skill_icon:Texture2D=hud.chain_art.texture if key=="chain" else hud.badge_art.texture
-			cast_notices[i]={"at":elapsed,"linked":key=="chain","icon":skill_icon}
+		var hud=huds[i]
+		var skill_icon:Texture2D=hud.chain_art.texture if key=="chain" else hud.badge_art.texture
+		cast_notices[i]={"at":elapsed,"linked":key=="chain","icon":skill_icon}
 		cast_notice_paint.queue_redraw()
 	if uram_res072 != null and i == 1 and key == "chain":
 		if demonstrated and int(story_encounter.number)==3:_begin_uram_slam(target)
@@ -1082,6 +1081,9 @@ func _target(i:int)->int:
 	return best
 
 func _begin(i:int,key:String,target:int)->void:
+	if i == 2 and followup != null:
+		if key == "attack": followup.first_attack()
+		if key == "skill": units[i].erase("protection_granted")
 	if i==1 and key=="counter" and uram_res072!=null:
 		_begin_uram_slam(target)
 		return
@@ -1386,6 +1388,12 @@ func _opening_step(i:int,dt:float)->bool:
 		for pending in opening_goals.values():
 			if not pending.get("arrived",false):all_arrived=false
 		if all_arrived:opening_goals.clear()
+		if i == 2 and rear_support != null and rear_support.enabled():
+			var target := _target(i)
+			if target >= ally_slots and Vector2(u.feet).distance_to(units[target].feet) <= _gap(i)+2.:
+				opening_goals.erase(i)
+				followup.range_entered()
+				return false
 		return true
 	var rate:float=float(goal.distance)/opening_duration
 	var wait:float=maxf(0.,opening_duration-float(goal.distance)/maxf(.01,campaign_walk_speed)) if i<ally_slots else 0.
@@ -1530,6 +1538,7 @@ func tick_ally_death_outro(delta: float) -> bool:
 	return complete
 
 func _sync_rally_veil() -> void:
+	if followup != null: followup.sync()
 	if not is_instance_valid(rally_veil):
 		return
 	var step := maxf(0.0, elapsed - rally_veil_last_clock)
@@ -1555,12 +1564,13 @@ func _sync_rally_veil() -> void:
 
 
 func present_victory(delta: float) -> void:
+	if story_outcome.is_empty():return
+	if followup != null: followup.finish()
 	rally_veil.clear()
-	if story_outcome != "win":return
 	if victory_age < 0.0:
 		victory_age = 0.0
 		input_paused = true
-		for i in mini(ally_slots,units.size()):
+		for i in units.size():
 			var u:=units[i]
 			if u.hp<=0 or bool(u.get("story_dormant",false)):continue
 			var rig:Skeleton3D=u.actor.preview.skeleton
@@ -1568,9 +1578,7 @@ func present_victory(delta: float) -> void:
 			u.actor.play("idle")
 	else:
 		victory_age += delta
-	if story_han_crescents != null:
-		story_han_crescents.finish_pose()
-		story_han_crescents.advance(_effect_clock())
+	if story_han_crescents != null: story_han_crescents.clear_cast_effects()
 	_sample_story_han_res070(units[0],false)
 	for i:int in victory_allies:
 		var u:=units[i]
@@ -1580,7 +1588,7 @@ func present_victory(delta: float) -> void:
 		u.actor.sample(victory_age,false)
 		if blend<1.0:CastHud.blend_pose(view.skeleton,state.pose,blend)
 		view.pivot.position=(state.pivot as Vector3).lerp(view.pivot.position,blend)
-		view.pivot.rotation.y=float(state.yaw) if i == 0 else lerp_angle(float(state.yaw),0.0,blend)
+		view.pivot.rotation.y=float(state.yaw)
 		if i == 0 and story_han_view != null:
 			story_han_view.v14_attacking=false
 			story_han_trail.clear()
@@ -2196,6 +2204,7 @@ func _step(dt:float)->void:
 			var reach:=_gap(i)+8.0 # Same as the normal basic resolver below.
 			if ours.distance_squared_to(theirs)<=reach*reach:
 				arrival_pending=false
+		if i == 2 and not arrival_pending and followup != null: followup.range_entered()
 		if arrival_pending:
 			# Ordinary campaign travel uses the same gait and pace as the existing walk lane.
 			var gait := "run" if story_encounter.is_empty() else "walk"
@@ -2210,10 +2219,6 @@ func _step(dt:float)->void:
 				han_entry_draw_at = elapsed
 			if u.move != "idle":
 				_play(u, "idle")
-		elif i==2 and campaign_saebom!=null and not u.get("approved_drawn",false):
-			if u.move!="idle":_play(u,"idle")
-			if not u.has("draw_started"):u.draw_started=elapsed
-			if elapsed-float(u.draw_started)>=campaign_saebom.span("draw"):u.approved_drawn=true
 		elif not duel_started and story_encounter.get("party",[])==["saebom"] and units.size()==4:
 			if i==ally_slots and units[2].get("approved_drawn",false) and ours.distance_to(theirs)<=_gap(ally_slots)+8.:
 				duel_started=true
@@ -2293,6 +2298,9 @@ func _check_battle_end() -> void:
 
 func _resolve(i:int)->void:
 	var u:=units[i];var j:int=u.victim
+	if i == 2 and u.move == "skill" and not u.get("protection_granted",false) and u.hp > 0:
+		u.protection_granted = true
+		followup.grant_protection()
 	if i < ally_slots and u.id in ["gahui","bau"]:
 		_resolve_guest(i)
 		return
@@ -2307,22 +2315,10 @@ func _resolve(i:int)->void:
 	if i==2 and u.move=="chain":
 		if int(u.hp)<=0 or _target(i)<0:return
 		var arrival_support:=bool(u.get("story_arrival_rally",false))
-		var start := rally_silver_cast_at + SaebomRes071.RALLY_CONTACT/Tempo.rate("saebom","chain") if campaign_saebom != null else elapsed
-		var veil_recipients := PackedVector2Array()
-		for k in ally_slots:
-			if arrival_support and k==i and campaign_saebom==null:continue
-			if units[k].get("story_dormant",false):continue
-			if units[k].hp>0 and (campaign_saebom!=null or arrival_support or not local_melee_polish or units[k].feet.distance_to(u.feet)<=190.0):
-				units[k].rally=start+(5.0 if local_melee_polish else 4.0)
-				veil_recipients.append(units[k].feet)
-				if not local_melee_polish and k!=i and bom_ally_draw.is_valid() and units[k].feet.distance_to(u.feet)<=190.0:
-					group_bom_ally_events.append({"at":elapsed,"unit":k})
-		if not authored_draw.is_valid():glints.append({"at":elapsed,"point":u.feet-Vector2(0,20),"tint":Color("ffc971")})
-		hits.append({"from":i,"target":-1,"type":"rally","result":"support"})
-		rally_veil.launch(veil_recipients, u.feet)
+		# Enhancement is granted only by a genuine successful parry (00133).
 		if arrival_support:
 			u.erase("story_arrival_rally")
-			return # Arrival support uses only the normal short buff, not the 3SP attack cloud.
+			return # Arrival keeps its authored pose without a separate attack cloud.
 		bom_cloud_origin=u.feet;bom_cloud_at=elapsed
 		for target_index in range(ally_slots,units.size()):
 			var target:=units[target_index]
@@ -2643,6 +2639,8 @@ func _miss(i:int,j:int,key:String)->void:
 func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false) -> void:
 	var target:=units[j]
 	var hp_before := int(target.hp)
+	if j < ally_slots and elapsed < float(target.get("protected_until",0.)):
+		amount = preload("res://scripts/hunt_followup_00133.gd").protected_damage(amount)
 	target.hp=maxi(0,hp_before-amount)
 	if j >= ally_slots and hp_before > 0 and target.hp == 0 and not story_encounter.is_empty():
 		last_defeated_prey = j
@@ -2687,6 +2685,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 			units[i].pearl_fx.reset()
 		if local_melee_polish:target.guarded=true
 		hits.append({"from":i,"target":j,"type":key,"result":"parried"})
+		if followup != null: followup.parry_success(elapsed-float(target.age))
 		if not story_encounter.is_empty() and i == ally_slots and int(story_encounter.number) in [5, 6]:
 			story_taught_parry = true
 		if uram_res072 != null and not uram_res072.parry.is_empty():
@@ -3451,12 +3450,13 @@ func _draw_launch_dust()->void:
 		launch_dust_draw.call(event.origin,_effect_clock()-float(event.at),launch_dust_layer)
 
 func _paint_cast_notices()->void:
+	if not story_outcome.is_empty(): return
+	if followup != null: followup.draw_protection_icon(cast_notice_paint)
 	if effect_level == 2:
 		return
 	for i in cast_notices:
 		var u:=units[i]
 		if u.hp<=0:continue
-		if i==2 and u.move=="skill" and not ArcReview.present(float(u.age)*ArcReview.ACTION_FPS):continue
 		var notice:Dictionary=cast_notices[i]
 		var point:=aim.bone_point(u.actor,"head")
 		# Squad health bars are painted; keep the notice above both the projected head and the bar.

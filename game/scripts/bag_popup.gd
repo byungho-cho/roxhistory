@@ -59,7 +59,7 @@ func _ready() -> void:
 	back.size=Vector2(78,65)
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		back.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	app.picture(back,preload("res://assets/ui/d0030/bag-back-gold@4x.png"),Rect2(13,12,48.96,42.33))
+	app.picture(back,preload("res://assets/ui/combat-stone-00119/back.png"),Rect2(13,12,48.96,42.33))
 	FigmaArt.text(layout,"가방",Rect2(173,SharedPopupArt.INSET,250,60),50,FigmaArt.TITLE,INK,false)
 	count=FigmaArt.text(layout,"",Rect2(983,59,96,28),23,FigmaArt.NOTO,Color("f0e6be"))
 	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT

@@ -26,7 +26,6 @@ var landing_clock=-INF
 var ground:Node2D
 func install(b):
 	source=weakref(b);context.source=source
-	b.rally_veil.approved_mode=true
 	context.campaign_saebom=b.campaign_saebom;context.paint=b.paint;context.ally_slots=b.ally_slots
 	basic.battle=context;general.battle=context
 	if context.campaign_saebom.uses_v3():floor_y=_foot_height(context.campaign_saebom.v3_adapter.rig)
@@ -52,7 +51,7 @@ func sync():
 		ground.hide();ground.queue_redraw()
 		# A pending cast is cancelled; a completed buff on surviving recipients
 		# still follows their real expiry even when its caster subsequently dies.
-		if b.ended or not is_finite(b.rally_veil.landed_at):b.rally_veil.cancel_presentation()
+		if b.ended:b.rally_veil.cancel_presentation()
 		return
 	ground.visible=b.effect_level<2
 	var skill=u.move=="skill" and not u.get("bom_near_skill",false)
@@ -93,16 +92,16 @@ func _update_landing(b,u):
 	if u.move=="chain":
 		if cast!=float(b.rally_silver_cast_at):
 			cast=float(b.rally_silver_cast_at);airborne=false;landing_clock=-INF
-			b.rally_veil.begin_cast()
+			# 00133: body landing no longer owns the parry reward clock.
 		if floor_y==INF:floor_y=foot
 		if foot>floor_y+.09:airborne=true
 		if airborne and landing_clock==-INF and foot<=floor_y+.025:
-			landing_clock=now;b.rally_veil.land(now)
+			landing_clock=now
 		last_chain_age=float(u.age)
 	elif airborne and landing_clock==-INF:
 		if last_chain_age>=float(u.actor.duration)-.10:
-			landing_clock=now;b.rally_veil.land(now)
-		else:b.rally_veil.cancel_presentation()
+			landing_clock=now
+		else:landing_clock=-INF
 		airborne=false
 	elif u.move!="chain":airborne=false
 func _foot_height(rig:Skeleton3D)->float:

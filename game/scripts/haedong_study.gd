@@ -7,7 +7,7 @@ const EMPTY_BOOK := Rect2(350, 230, 972, 500)
 const SPINE := 833.0
 const NAMES := ["해동실록", "해동보감", "해동도감", "해동열전", "해동국록"]
 const BOOK_IDS := ["HaedongSillok", "HaedongBogam", "HaedongDogam", "HaedongYeoljeon", "HaedongGungnok"]
-const BACK_ARROW := preload("res://assets/ui/haedong-study/back-arrow.png")
+const BACK_ARROW := preload("res://assets/ui/combat-stone-00119/back.png")
 const BOOK_ART := [
 	preload("res://assets/ui/haedong-study/cover-sillok-lectern.png"),
 	preload("res://assets/ui/haedong-study/cover-bogam.png"),

@@ -455,7 +455,7 @@ func _paper(value: String, rect: Rect2, points: int, tint := PAPER, align := HOR
 func _header(title: String, subtitle: String) -> void:
 	if selected >= 0:
 		var back := _hit(canvas,"RelicCodexBack","뒤로",Rect2(231,111,60,60),back_from_page)
-		_glyph(back,"icon-back.svg",Rect2(20,20,20,20))
+		study.art(back,STUDY.BACK_ARROW,Rect2(0,0,60,60))
 	_book_close(Rect2(1347,111,60,60))
 	_paper("유물 목록" if selected >= 0 else "장 목록",Rect2(251,114,495,54),40,PAPER,CENTER)
 	_paper(title,Rect2(900,113,443 if selected >= 0 else 492,55),40,PAPER,CENTER)

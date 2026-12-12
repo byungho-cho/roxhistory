@@ -94,7 +94,7 @@ const PREVIEW_SKILLS := {
 		[HUD_ART.LINKED.bau, "화염 문양"],
 	],
 }
-const BACK := preload(FINAL_ART+"battle-back-stone.png")
+const BACK := preload("res://assets/ui/combat-stone-00119/back.png")
 const SILVER_LOCK := preload(FINAL_ART+"lock-silver.png")
 const Readiness := preload("res://scripts/hunt_readiness_art.gd")
 

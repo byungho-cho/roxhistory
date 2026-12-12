@@ -153,7 +153,7 @@ const HEAVY_HIT := preload(IMPACT_ART+"heavy-contact.svg")
 const GROUND_PULSE := preload(IMPACT_ART+"heavy-ground-pulse.svg")
 const PREP_HAN_SCALE := .70
 const PREP_PREY_SCALE := .48
-const VICTORY_RESULT_HOLD := 2.50
+const VICTORY_RESULT_HOLD := .96
 const FirstHuntDrop = preload("res://scripts/model_death_effect.gd")
 var first_hunt_end_age := -1.0
 var first_hunt_drop: Node2D
@@ -1474,7 +1474,7 @@ func build_duel_header() -> void:
 	exit_button.name = "ExitHunt"
 	clear_button_art(exit_button)
 	prep_back_art = prep_image(exit_button,preload("res://assets/ui/combat-stone-00119/back.png"),Rect2(0,0,77,77))
-	combat_back_art = app.picture(exit_button,preload(PREP_ART+"back-arrow-alpha.svg"),Rect2(0,0,48,48))
+	combat_back_art = app.picture(exit_button,preload("res://assets/ui/combat-stone-00119/back.png"),Rect2(0,0,48,48))
 	combat_back_art.hide()
 	battle_header = layer(header)
 	battle_header.hide()
@@ -1948,7 +1948,7 @@ func _open_battle_pause(with_cue:bool) -> void:
 	pause_back.name = "PauseBackToBattle"
 	pause_back.accessibility_name = "계속하기"
 	clear_button_art(pause_back)
-	app.picture(pause_back,preload(PREP_ART+"back-arrow-alpha.svg"),Rect2(0,0,48,48))
+	app.picture(pause_back,preload("res://assets/ui/combat-stone-00119/back.png"),Rect2(0,0,48,48))
 	pause_settings_button = _make_battle_settings_button(exit_popup)
 	_fit_pause_chrome(ViewportLayout.content_rect(size), _combat_chrome_rect(), canvas.scale.x)
 	_refresh_battle_countdown()
@@ -4362,11 +4362,11 @@ func _advance_hunt_frame(delta: float) -> void:
 				rules.party_hp[i] = chapter_story_battle.units[i].hp
 			rules.outcome = outcome
 			var death_outro_done: bool = chapter_story_battle.tick_ally_death_outro(delta)
+			if chapter_story_battle.victory_age < 0.0:
+				battle_settings_button.clear()
+				battle_settings_button.hide()
+			chapter_story_battle.present_victory(delta)
 			if outcome == "win":
-				if chapter_story_battle.victory_age < 0.0:
-					battle_settings_button.clear()
-					battle_settings_button.hide()
-				chapter_story_battle.present_victory(delta)
 				if death_outro_done and chapter_story_battle.victory_age >= VICTORY_RESULT_HOLD:
 					show_result()
 			elif death_outro_done:
@@ -5455,6 +5455,11 @@ func _tick_first_hunt_drop(delta: float) -> void:
 	var han:=hunters[0]
 	if first_hunt_end_age < 0.0:
 		first_hunt_end_age = 0.0
+		if is_instance_valid(first_hunt_res070): first_hunt_res070.cancel()
+		cast_notices = [null,null,null]
+		rally_cast_notice.clear()
+		rally_veil.clear()
+		if first_hunt_crescents != null: first_hunt_crescents.clear_cast_effects()
 		if is_instance_valid(han_hunt_trace):
 			han_hunt_trace.clear()
 		first_hunt_victory_pose=NativeHud.snapshot_pose(han.skeleton)
@@ -5472,8 +5477,7 @@ func _tick_first_hunt_drop(delta: float) -> void:
 	else:
 		first_hunt_end_age += delta
 	if first_hunt_crescents != null:
-		first_hunt_crescents.finish_pose()
-		first_hunt_crescents.advance(manual_combat_clock + first_hunt_end_age)
+		first_hunt_crescents.clear_cast_effects()
 	first_hunt_drop.sample(first_hunt_end_age)
 	deer.modulate.a = FirstHuntDrop.model_alpha(first_hunt_end_age)
 	var progress:=smoothstep(0.0,NativeHud.VICTORY_IDLE_BLEND,first_hunt_end_age)

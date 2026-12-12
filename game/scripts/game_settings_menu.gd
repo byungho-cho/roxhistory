@@ -112,7 +112,7 @@ static func detail_header(app: Node, scroll: ScrollContainer, back_id: String, r
 	back.custom_minimum_size=Vector2.ONE*48
 	for state in ["normal","hover","pressed","focus"]:
 		back.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	var arrow := preload("res://assets/ui/d0024/09-bag-back-charcoal.svg")
+	var arrow := preload("res://assets/ui/combat-stone-00119/back.png")
 	var icon: TextureRect = app.picture(back,arrow,Rect2())
 	icon.name = "Icon"
 	SharedPopupArt.align_header_icon(back,arrow,20.0,true)
