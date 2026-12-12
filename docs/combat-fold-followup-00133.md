@@ -41,3 +41,7 @@
 - final.log,final.err,trace.json,story.log,story.err,story/verified-story-traces.json,veil.log,compile.log.
 
 이전 성능 비교는 build/qa-village499-performance/comparison.md.3회 중앙값상 텍스처 준비 전10.59%/후3.66% 감소,씬 생성+마을 준비7.86% 단축. FPS의 뚜렷한 향상은 확인되지 않았다. Windows 내부 비교이며 Fold 결과가 아니다.
+
+## 2026-12-12 배포 승인 후속
+
+사용자 후속 ‘배포해줘’로 이번 Android 패치 배포를 승인했다. 시작 알림에서 앞서 제안한 우람 감소 후 새봄30% 순차 적용 및 재시전10초 갱신을 확정했다고 명시했다. 위 미배포/정책 대기 기록은 승인 전 검토 이력이다. 배포 버전은0.499.500,풀499기준과 기존 호환 채널/Windows494는 유지한다. 실제 배포 결과는 별도 combat-fold-0.499.500.md에 기록한다.

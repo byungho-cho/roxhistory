@@ -73,6 +73,19 @@ func run():
   ck(b.units.all(func(u):return float(u.rally)<=b.elapsed),"ordinary cast grants no enhancement")
   for pair in [[3,3],[4,3],[7,5],[10,7],[100,70]]:
    var before=b.units[0].hp;b._subtract_hp_and_show(0,pair[0]);ck(before-b.units[0].hp==pair[1],"floor reduction "+str(pair))
+  # Approved500 policy: preserve Uram mitigation, then reduce its remainder.
+  var tank_before=b.units[1].hp
+  b._play(b.units[1],"idle");b.units[1].uram_taunt_guard_until=0.
+  b._damage(b.ally_slots,1,100,"attack")
+  ck(tank_before-b.units[1].hp==49,"Uram70 then protection70 gives49")
+  tank_before=b.units[1].hp;b.units[1].uram_taunt_guard_start=b.elapsed-.1;b.units[1].uram_taunt_guard_until=b.elapsed+1.
+  b._damage(b.ally_slots,1,100,"attack")
+  ck(tank_before-b.units[1].hp==35,"Uram50 then protection70 gives35")
+  b.units[1].uram_taunt_guard_until=0.
+  var old_until=float(sae.protected_until);b.elapsed+=.5;b.followup.grant_protection()
+  ck(is_equal_approx(float(sae.protected_until)-b.elapsed,10.) and sae.protected_until>old_until,"recast refreshes10s without percentage stack")
+  var before_recast=b.units[0].hp;b._subtract_hp_and_show(0,100)
+  ck(before_recast-b.units[0].hp==70,"recast still30percent")
   b._draw_pose(0.);await shot("protection-"+str(int(speed)))
   var deadline=float(sae.protected_until);b.elapsed=deadline-1.4;b._draw_pose(0.);await shot("protection-warning-"+str(int(speed)))
   b.elapsed=deadline;b._draw_pose(0.)
