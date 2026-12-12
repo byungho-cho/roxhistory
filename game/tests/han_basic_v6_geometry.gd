@@ -14,6 +14,7 @@ func _initialize():
   full.points.append_array(PackedVector2Array([Vector2(280,-140),Vector2(-180,120)]))
   full.times.append_array([.18,.24])
   var a=fx.smooth_path(early);var b=fx.smooth_path(full)
+  ck(a.points==b.points and a.times==b.times,"whole curve and width-profile indexing fixed across frames, pass "+str(pass_id))
   ck(a.points[0].distance_to(b.points[0])<.001,"later grip sample does not move existing arc, pass "+str(pass_id))
   var radius=62.*(1.10 if pass_id==0 else 1.27)
   var stable=true
@@ -28,6 +29,9 @@ func _initialize():
      same_time=same_time and a.points[i].distance_to(b.points[j])<.001
   ck(same_time,"shared timestamps preserve delayed trajectory, pass "+str(pass_id))
   ck(b.points[-1].distance_to(b.points[0])>20.,"cut still sweeps rather than collapsing, pass "+str(pass_id))
+  ck(fx.stroke_opacity(early,0.)>0. and fx.stroke_opacity(early,0.)<.2,"pale first frame, pass "+str(pass_id))
+  ck(fx.stroke_opacity(early,.19)>.99,"same curve becomes strong at cut, pass "+str(pass_id))
+  ck(fx.stroke_opacity(early,.35)==0.,"short fade leaves no long curling line, pass "+str(pass_id))
  fx.cut_radius=100.;fx.begin();ck(fx.cut_radius==0.,"new attack resets radius")
  fx.cut_radius=100.;fx.clear();ck(fx.cut_radius==0. and fx.history.is_empty(),"interruption resets radius and remnants")
  ck(is_equal_approx(fx.delay_fx,.23),"approved simulation-time 0.23 delay retained")

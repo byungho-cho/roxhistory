@@ -116,28 +116,20 @@ func contact(now,pass_id):
  var mat=ShaderMaterial.new();mat.shader=load("res://scripts/han_basic_v6/ground.gdshader");mat.set_shader_parameter("phase",float(cycle*2+pass_id));stamp.material=mat
  b.add_child(stamp);ground_stamps.append({"at":now,"sprite":stamp})
 func smooth_path(e):
- var raw:PackedVector2Array=e.points
- var pts=PackedVector2Array([raw[0]]);var times=[e.times[0]]
- var start=raw[0];var start_time=float(e.times[0])
- for j in range(1,raw.size()-1):
-  var corner=raw[j]
-  var finish=corner.lerp(raw[j+1],.5) if j<raw.size()-2 else raw[j+1]
-  var end_time=(float(e.times[j])+float(e.times[j+1]))*.5 if j<raw.size()-2 else float(e.times[j+1])
-  for k in range(1,9):
-   var f=float(k)/8.
-   pts.append(start.lerp(corner,f).lerp(corner.lerp(finish,f),f));times.append(lerpf(start_time,end_time,f))
-  start=finish;start_time=end_time
- # The clear line and delayed mist share the same time-addressed ellipse.
- # Each old vertex keeps its position as later samples arrive.
+ # One complete, immutable curve per cut. Its vertex count and normalized
+ # width profile must not change as weapon samples arrive: even with a fixed
+ # ellipse, a growing array re-normalized the middle and bent the bright line.
+ var pts=PackedVector2Array();var times=[]
  var root:Vector2=e.origin
  var radius=float(e.radius)
  var scale_factor=1.10 if e.pass==0 else 1.27
  var sweep_duration=maxf(.001,float(e.sweep_seconds))
  var start_angle=2.40 if e.pass==0 else -2.25
- for i in pts.size():
-  var progress=clampf((float(times[i])-float(e.times[0]))/sweep_duration,0.,1.)
+ for i in 49:
+  var progress=float(i)/48.
   var theta=start_angle+(-1. if e.pass==0 else 1.)*4.65*progress
-  pts[i]=root+Vector2(cos(theta),sin(theta)*.65)*radius*scale_factor
+  pts.append(root+Vector2(cos(theta),sin(theta)*.65)*radius*scale_factor)
+  times.append(float(e.times[0])+sweep_duration*progress)
  return {"points":pts,"times":times}
 func draw_volume():
  if battle==null or battle.effect_level>0:return
@@ -156,7 +148,7 @@ func draw_volume():
   const STEPS=12
   for i in path.size():
    var u=float(i)/float(path.size()-1);var age=now-float(smooth.times[i])
-   var life=(1.-smoothstep(.09,.55+u*.16,age))*smoothstep(0.,.06,u)*(.35+.65*u)
+   var life=(1.-smoothstep(.09,.55+u*.16,age))*smoothstep(0.,.06,u)*(.35+.65*u) if age>=0. else 0.
    var radial=path[i]-root
    var broad=.57*pow(maxf(0.,sin(PI*u)),.45)+.15
    for j in STEPS+1:
@@ -217,22 +209,26 @@ func draw_stroke():
  if battle==null or battle.effect_level==2:return
  var now=float(battle.elapsed)
  for e in history:
-  if e.points.size()<3:continue
+  if e.points.is_empty():continue
   var smooth=smooth_path(e);var pts:PackedVector2Array=smooth.points
   var path=PackedVector2Array();var widths=PackedFloat32Array();var alphas=PackedFloat32Array()
   for i in pts.size():
    var u=float(i)/maxf(1.,pts.size()-1)
-   var age=now-float(smooth.times[i])
    var taper=pow(maxf(0.,sin(PI*u)),.4)
    var broad=.57*pow(maxf(0.,sin(PI*u)),.45)+.15
    path.append(Vector2(e.origin)+(pts[i]-Vector2(e.origin))*(1.19-broad*.72))
-   widths.append(5.3*(.25+.75*taper));alphas.append((1.-smoothstep(.08,.50,age))*taper)
+   widths.append(5.3*(.25+.75*taper));alphas.append(stroke_opacity(e,now)*taper)
   # A single clear light edge with soft blue sides, rather than another cloud sheet.
   stroke_band(path,widths,alphas,Color(.20,.72,1.,.26),2.05)
   stroke_band(path,widths,alphas,Color(.66,.94,1.,.96),1.0)
   for i in path.size()-1:
    var alpha=minf(alphas[i],alphas[i+1])*.94
    if alpha>.01:stroke_canvas.draw_line(path[i],path[i+1],Color(.95,1.,1.,alpha),maxf(.5,minf(widths[i],widths[i+1])*.38),true)
+func stroke_opacity(e,now:float)->float:
+ var age=now-float(e.times[0]);var span=maxf(.001,float(e.sweep_seconds))
+ if age<0.:return 0.
+ # Same outline: pale lead-in -> strong cut -> short fade, never a slow curl.
+ return lerpf(.12,1.,smoothstep(0.,maxf(.025,span*.65),age))*(1.-smoothstep(span,span+.10,age))
 func stroke_band(points,widths,alphas,tint,factor):
  for i in points.size()-1:
   var axis=points[i].direction_to(points[i+1]);var n=axis.orthogonal()
