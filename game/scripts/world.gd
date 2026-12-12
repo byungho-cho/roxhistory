@@ -326,18 +326,31 @@ func refresh() -> void:
 func exhausted(n: Dictionary) -> bool:
 	return model.state.depleted.get(n.id,0) >= n.charges
 
+# Positions and tier determine the layout. Depletion and reservations remain live.
+var _layout_level := -1
+var _layout_positions:Dictionary={}
+var _layout_nodes:Array=[]
+func resource_layout_view()->Array:
+	var level:=model.chief_level()
+	var positions:Dictionary=model.state.get("node_positions",{})
+	if level!=_layout_level or positions!=_layout_positions:
+		_layout_nodes=model.nodes()
+		_layout_level=level
+		_layout_positions=positions.duplicate(true)
+	return _layout_nodes
+
 func nearest() -> Dictionary:
 	var result := {}
 	var distance := float(DemoConfig.get_data().interact_radius)
-	for n in model.nodes():
+	for n in resource_layout_view():
 		var d := player.position.distance_to(DemoConfig.point(n.position))
-		if not exhausted(n) and model.gather_available(n.id,"hero") and d < distance:
+		if d < distance and not exhausted(n) and model.can_gather_active_node(n,"hero"):
 			distance = d
 			result = n
-	return result
+	return result.duplicate(true)
 
 func near_site() -> bool:
-	return selected_site>=0 and model.site_free(selected_site) and model.built_count()<DemoConfig.MAX_RESIDENT_HOMES and player.position.distance_to(site.position) < 150 and player.position.y >= site.position.y
+	return selected_site>=0 and model.built_count()<DemoConfig.MAX_RESIDENT_HOMES and player.position.distance_to(site.position) < 150 and player.position.y >= site.position.y and model.site_free(selected_site)
 
 func interaction_at(screen_point:Vector2)->bool:
 	var at:=get_global_transform_with_canvas().affine_inverse()*screen_point
@@ -545,7 +558,7 @@ func completed_building_positions()->Array:
 	if model.chief_level()>0:result.append(model.building_position("chief"))
 	for i in model.built_count():result.append(model.home_position(i))
 	for i in model.outposts().size():result.append(model.outpost_position(i))
-	for entry in model.facilities():result.append(model.building_position(str(entry.kind)+":"+str(entry.uid)))
+	for entry in model.state.get("facilities",[]):result.append(model.entry_position(entry))
 	return result
 
 func placement_requirement(kind:String,at:Vector2,ignore_key:String="")->String:

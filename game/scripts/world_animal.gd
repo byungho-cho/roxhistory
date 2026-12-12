@@ -149,7 +149,7 @@ func safe_ground(point:Vector2)->bool:
 	if species=="bear" and not bear_ground_clear(world,point):return false
 	for place in DemoConfig.BUILD_SITES:
 		if ((point-place+Vector2(0,24))/Vector2(160,95)).length()<1:return false
-	for resource in world.model.nodes():
+	for resource in world.resource_layout_view():
 		if not world.exhausted(resource) and point.distance_to(DemoConfig.point(resource.position))<85:return false
 	for animal in world.animals:
 		if animal!=self and point.distance_to(animal.position)<55:return false

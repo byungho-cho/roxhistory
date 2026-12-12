@@ -245,7 +245,7 @@ func _job_tick(delta:float)->bool:
 		var candidates:Array=jobs.model.nodes()
 		candidates.sort_custom(func(a,b):return position.distance_squared_to(DemoConfig.point(a.position))<position.distance_squared_to(DemoConfig.point(b.position)))
 		for node in candidates:
-			if node.kind!=job_kind or int(jobs.model.state.depleted.get(node.id,0))>=int(node.charges) or not jobs.model.gather_available(node.id,resident_id):continue
+			if node.kind!=job_kind or int(jobs.model.state.depleted.get(node.id,0))>=int(node.charges) or not jobs.model.can_gather_active_node(node,resident_id):continue
 			for side in [Vector2(0,65),Vector2(65,0),Vector2(-65,0),Vector2(0,-65)]:
 				if _plan_job_route(DemoConfig.point(node.position)+side) and jobs.model.claim_gather(node.id,resident_id):
 					job_target=node.id;gather_visual_target=DemoConfig.point(node.position);job_phase="travel";break

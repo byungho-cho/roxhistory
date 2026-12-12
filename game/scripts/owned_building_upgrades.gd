@@ -5,15 +5,15 @@ static func lookup(model:GameState,key:String)->Dictionary:
 	for i in model.built_count():
 		if model.home_key(i)==key:
 			return {"collection":"homes","index":i,"data":model.homes()[i],"position":model.home_position(i),"kind":"hut","key":key}
-	var posts:=model.outposts()
+	var posts:Array=model.state.get("outposts",[])
 	for i in posts.size():
 		if "outpost:"+str(posts[i].uid)==key:
-			return {"collection":"outposts","index":i,"data":posts[i],"position":model.outpost_position(i),"kind":"outpost","key":key}
-	var facilities:=model.facilities()
+			return {"collection":"outposts","index":i,"data":posts[i].duplicate(true),"position":model.outpost_position(i),"kind":"outpost","key":key}
+	var facilities:Array=model.state.get("facilities",[])
 	for i in facilities.size():
 		var kind:=str(facilities[i].kind)
 		if kind+":"+str(facilities[i].uid)==key:
-			return {"collection":"facilities","index":i,"data":facilities[i],"position":model.entry_position(facilities[i]),"kind":kind,"key":key}
+			return {"collection":"facilities","index":i,"data":facilities[i].duplicate(true),"position":model.entry_position(facilities[i]),"kind":kind,"key":key}
 	return {}
 
 static func keys(model:GameState)->Array[String]:

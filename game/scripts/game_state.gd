@@ -51,7 +51,7 @@ func outposts() -> Array:
 	return state.get("outposts",[]).duplicate(true)
 
 func outpost_position(index:int) -> Vector2:
-	var list:=outposts()
+	var list:Array=state.get("outposts",[])
 	if index<0 or index>=list.size():return Vector2.INF
 	return entry_position(list[index])
 
@@ -156,9 +156,10 @@ func nodes()->Array:
 		if n.kind=="wood":wood.append(n)
 		else:stone.append(n)
 	var active:Array=[]
-	while active.size()<resource_node_limit() and (not wood.is_empty() or not stone.is_empty()):
+	var limit:=resource_node_limit()
+	while active.size()<limit and (not wood.is_empty() or not stone.is_empty()):
 		if not wood.is_empty():active.append(wood.pop_front())
-		if active.size()<resource_node_limit() and not stone.is_empty():active.append(stone.pop_front())
+		if active.size()<limit and not stone.is_empty():active.append(stone.pop_front())
 	return active+edge
 
 func resource_node_limit()->int:
@@ -393,22 +394,26 @@ func can_build() -> bool:
 	return can_construct("hut")
 
 func homes() -> Array:
-	if state.has("homes"): return state.homes.duplicate(true)
+	return _homes_view().duplicate(true)
+
+# Internal read-only access. Editing callers still get a detached copy via homes().
+func _homes_view() -> Array:
+	if state.has("homes"): return state.homes
 	# Migrate the existing one-home save without rerolling or granting again.
 	return [{"style":int(state.get("hut_style",0)),"claimed":bool(state.get("reward_claimed",false))}] if state.get("built",false) else []
 
-func built_count() -> int: return homes().size()
+func built_count() -> int: return _homes_view().size()
 
 func reward_pending(index: int) -> bool:
 	return false # Copper income rules pending; legacy claimed flags remain preserved.
 
 func home_position(index:int)->Vector2:
-	var list:=homes()
+	var list:=_homes_view()
 	if index<0 or index>=list.size():return Vector2.INF
 	return entry_position(list[index],int(list[index].get("legacy_slot",index)))
 
 func home_key(index:int)->String:
-	var list:=homes()
+	var list:=_homes_view()
 	if index<0 or index>=list.size():return ""
 	return str(list[index].get("uid","legacy-"+str(list[index].get("legacy_slot",index))))
 
@@ -843,10 +848,14 @@ func nearest_home(from:Vector2)->Vector2:
 	return best
 
 func gather_available(target:String,owner:String)->bool:
-	var valid_target:=false
 	for node in nodes():
-		if node.id==target and ResourceStorage.room(self,node.kind)>0 and int(state.depleted.get(target,0))<int(node.charges):valid_target=true;break
-	if not valid_target:return false
+		if node.id==target:return can_gather_active_node(node,owner)
+	return false
+
+# Only for entries already selected from the active catalog. Recheck live constraints.
+func can_gather_active_node(node:Dictionary,owner:String)->bool:
+	var target:String=node.id
+	if ResourceStorage.room(self,node.kind)<=0 or int(state.depleted.get(target,0))>=int(node.charges):return false
 	for claimant in gather_claims:
 		if gather_claims[claimant]==target and gather_actor(claimant)!=gather_actor(owner):return false
 	return true
