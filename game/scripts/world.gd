@@ -171,7 +171,7 @@ func _ready() -> void:
 
 func resume_staged_startup() -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT
-	call_deferred("restore_clear_position")
+	set_physics_process(true)
 	call_deferred("spawn_outer_bears")
 
 func add_wildlife(species:String,at:Vector2,height:float,heading:float)->WorldAnimal:
@@ -228,9 +228,14 @@ func add_resource_art(n:Dictionary)->void:
 	var resource_body:=get_child(get_child_count()-1)
 	resource_body.name="ResourceCollision";resource_body.reparent(root)
 
+# SceneTree.physics_frame also fires while the village is disabled for a hunt.
+# Run once on the world's first active physics tick with an attached player.
+func _physics_process(_delta:float)->void:
+	if not is_instance_valid(player) or not PhysicsServer2D.body_get_space(player.get_rid()).is_valid():return
+	set_physics_process(false)
+	restore_clear_position()
+
 func restore_clear_position() -> void:
-	# Existing saves remain valid when new scenery occupies their old position.
-	await get_tree().physics_frame
 	# The artwork changed the shoreline. Preserve progress, but never strand an old
 	# save on the inaccessible northern bank.
 	if not VillageBounds.rect_for_level(model.chief_level()).grow(-24).has_point(player.position):player.position=DemoConfig.point(DemoConfig.get_data().spawn)

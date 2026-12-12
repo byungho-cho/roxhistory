@@ -2802,7 +2802,9 @@ func remember_hunt_setup() -> bool:
 
 func hunt_preparation_paths(stage_id: int, party_override: Array = []) -> PackedStringArray:
 	# The preparation scene builds three shared rigs even when the story shows one.
-	var paths := PackedStringArray(HUNT_PREP_MODELS)
+	# Queue the selector before the heavier combat scripts, independently of their dependencies.
+	var paths := PackedStringArray([HUNT_SELECTION_PATH])
+	paths.append_array(HUNT_PREP_MODELS)
 	paths.append(HUNT_SCREEN_PATH)
 	var story := chapter_one_story_number(stage_id)
 	if story > 0:

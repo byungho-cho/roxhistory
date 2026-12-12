@@ -271,21 +271,46 @@ func _plan_job_route(target:Vector2)->bool:
 	var target_pose:=transform;target_pose.origin=target
 	if not VillageBounds.rect_for_level(jobs.model.chief_level()).grow(-24).has_point(target) or not VillageLayout.ground_ok(target) or test_move(target_pose,Vector2.ZERO,null,.08,true):return false
 	if not test_move(transform,target-position):job_route=PackedVector2Array([target]);return true
-	var cells:=VillageBounds.navigation_cells()
-	var grid:=AStarGrid2D.new();grid.region=Rect2i(Vector2i.ZERO,cells);grid.cell_size=Vector2.ONE*VillageBounds.NAV_CELL;grid.offset=VillageBounds.WORLD_RECT.position+grid.cell_size*.5;grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES;grid.update()
-	for y in cells.y:
-		for x in cells.x:
-			var cell:=Vector2i(x,y);var point:=grid.get_point_position(cell);var pose:=transform;pose.origin=point
-			grid.set_point_solid(cell,not VillageBounds.rect_for_level(jobs.model.chief_level()).grow(-24).has_point(point) or not VillageLayout.ground_ok(point) or test_move(pose,Vector2.ZERO,null,.08,true))
+	var full:=Rect2i(Vector2i.ZERO,VillageBounds.navigation_cells())
 	var start:=Vector2i(((position-VillageBounds.WORLD_RECT.position)/VillageBounds.NAV_CELL).floor())
 	var finish:=Vector2i(((target-VillageBounds.WORLD_RECT.position)/VillageBounds.NAV_CELL).floor())
-	if not grid.is_in_boundsv(start) or not grid.is_in_boundsv(finish) or grid.is_point_solid(finish):return false
-	grid.set_point_solid(start,false)
-	var result:=grid.get_point_path(start,finish)
+	if not full.has_point(start) or not full.has_point(finish):return false
+	# Start with a local corridor. A path leaving it must travel both the
+	# endpoint separation and two extra margins on at least one axis.
+	var margin:=8
+	var span:=(finish-start).abs()
+	var region:=Rect2i(start.min(finish),span+Vector2i.ONE).grow(margin).intersection(full)
+	var result:=_route_in_region(region,start,finish)
+	if region!=full:
+		var length:=0.0
+		for i in range(1,result.size()):length+=result[i-1].distance_to(result[i])
+		var detour:=2.0*(margin+1)
+		var shortest_exit:=Vector2(mini(span.x,span.y) + detour,maxi(span.x,span.y)).length()
+		if result.is_empty() or length>=shortest_exit*VillageBounds.NAV_CELL-.01:
+			result=_route_in_region(full,start,finish)
 	if result.is_empty():return false
 	var pose:=transform;pose.origin=result[-1]
 	if test_move(pose,target-result[-1]):return false
 	result.remove_at(0);result.append(target);job_route=result;return true
+
+func _route_in_region(region:Rect2i,start:Vector2i,finish:Vector2i)->PackedVector2Array:
+	var grid:=AStarGrid2D.new()
+	grid.region=region
+	grid.cell_size=Vector2.ONE*VillageBounds.NAV_CELL
+	grid.offset=VillageBounds.WORLD_RECT.position+grid.cell_size*.5
+	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	var bounds:=VillageBounds.rect_for_level(jobs.model.chief_level()).grow(-24)
+	var pose:=transform
+	for y in range(region.position.y,region.end.y):
+		for x in range(region.position.x,region.end.x):
+			var cell:=Vector2i(x,y)
+			pose.origin=grid.get_point_position(cell)
+			if not bounds.has_point(pose.origin) or not VillageLayout.ground_ok(pose.origin) or test_move(pose,Vector2.ZERO,null,.08,true):
+				grid.set_point_solid(cell)
+	if grid.is_point_solid(finish):return PackedVector2Array()
+	grid.set_point_solid(start,false)
+	return grid.get_point_path(start,finish)
 
 func _home_exists(at:Vector2)->bool:
 	for i in jobs.model.built_count():

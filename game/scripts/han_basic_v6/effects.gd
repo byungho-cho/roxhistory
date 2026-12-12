@@ -210,6 +210,8 @@ func draw_stroke():
  var now=float(battle.elapsed)
  for e in history:
   if e.points.is_empty():continue
+  var opacity=stroke_opacity(e,now)
+  if opacity<=0.:continue
   var smooth=smooth_path(e);var pts:PackedVector2Array=smooth.points
   var path=PackedVector2Array();var widths=PackedFloat32Array();var alphas=PackedFloat32Array()
   for i in pts.size():
@@ -217,7 +219,7 @@ func draw_stroke():
    var taper=pow(maxf(0.,sin(PI*u)),.4)
    var broad=.57*pow(maxf(0.,sin(PI*u)),.45)+.15
    path.append(Vector2(e.origin)+(pts[i]-Vector2(e.origin))*(1.19-broad*.72))
-   widths.append(5.3*(.25+.75*taper));alphas.append(stroke_opacity(e,now)*taper)
+   widths.append(5.3*(.25+.75*taper));alphas.append(opacity*taper)
   # A single clear light edge with soft blue sides, rather than another cloud sheet.
   stroke_band(path,widths,alphas,Color(.20,.72,1.,.26),2.05)
   stroke_band(path,widths,alphas,Color(.66,.94,1.,.96),1.0)
@@ -230,16 +232,24 @@ func stroke_opacity(e,now:float)->float:
  # Same outline: pale lead-in -> strong cut -> short fade, never a slow curl.
  return lerpf(.12,1.,smoothstep(0.,maxf(.025,span*.65),age))*(1.-smoothstep(span,span+.10,age))
 func stroke_band(points,widths,alphas,tint,factor):
+ # Preserve polygon triangulation and blend order, submit one batch per band.
+ var vertices=PackedVector2Array()
+ var colors=PackedColorArray()
+ var indices=PackedInt32Array()
  for i in points.size()-1:
   var axis=points[i].direction_to(points[i+1]);var n=axis.orthogonal()
   if axis.length_squared()<.5:continue
   for k in 6:
    var a=-1.+float(k)/3.;var z=a+1./3.
    var q=PackedVector2Array([points[i]+n*widths[i]*a*factor,points[i+1]+n*widths[i+1]*a*factor,points[i+1]+n*widths[i+1]*z*factor,points[i]+n*widths[i]*z*factor])
-   var colors=PackedColorArray()
+   var triangles=Geometry2D.triangulate_polygon(q)
+   if triangles.is_empty():continue
+   var first=vertices.size()
+   vertices.append_array(q)
+   for index in triangles:indices.append(first+index)
    for v in [Vector2(a,alphas[i]),Vector2(a,alphas[i+1]),Vector2(z,alphas[i+1]),Vector2(z,alphas[i])]:
     var c=tint;c.a*=pow(maxf(0.,1.-absf(v.x)),1.6)*v.y;colors.append(c)
-   stroke_canvas.draw_polygon(q,colors)
+ if not indices.is_empty():RenderingServer.canvas_item_add_triangle_array(stroke_canvas.get_canvas_item(),indices,vertices,colors)
 
 func setup(owner,index:int):
  owner_ref=weakref(owner);hero_slot=index

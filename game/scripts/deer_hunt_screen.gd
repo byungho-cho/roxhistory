@@ -1464,7 +1464,7 @@ func build_duel_header() -> void:
 	header_left.add_child(location_brush)
 	location_brush.position=prep_rect(Rect2(135,21.5,310,77)).position
 	location_brush.size=prep_rect(Rect2(0,0,310,77)).size
-	var stage_title := "1-%d. 초원"%chapter_story_number if chapter_story_number>0 else preload("res://scripts/hunt_stage_selection.gd").stage_title(int(app.hunt_stage), chapter_story_number)
+	var stage_title:String = "1-%d. 초원"%chapter_story_number if chapter_story_number>0 else load("res://scripts/hunt_stage_selection.gd").stage_title(int(app.hunt_stage), chapter_story_number)
 	location_caption = prep_label(location_brush,stage_title,Rect2(0,0,310,77),33,Color.WHITE)
 	location_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	location_caption.autowrap_mode=TextServer.AUTOWRAP_OFF
@@ -3948,6 +3948,31 @@ func _sample_first_hunt_res070(clock: float) -> void:
 	first_hunt_res070.sample(clock, not _uses_approved_han_hunt())
 	hunters[0].viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
+var staged_squad:Node2D
+var staging_next_frame:=0
+
+func _stage_combat_frame()->void:
+	if not chapter_story_preview or chapter_record_entry or chapter_story_number<1 or running or result_shown or is_instance_valid(chapter_story_battle):return
+	# Leave presentation frames between uploads while the player is choosing.
+	# Starting immediately still uses the VS window and synchronous fallback.
+	if transition_elapsed<0. and Engine.get_process_frames()<staging_next_frame:return
+	if not is_instance_valid(staged_squad):
+		if not arrival_finished and transition_elapsed<0.:return
+		var backend:GDScript=load("res://scripts/hunt_duel_local_squad.gd")
+		if backend==null or not backend.can_instantiate():return
+		var candidate=backend.new()
+		if not candidate.configure_story_encounter(chapter_story_encounter):
+			candidate.free()
+			return
+		candidate.hide()
+		candidate.process_mode=Node.PROCESS_MODE_DISABLED
+		canvas.add_child(candidate)
+		staged_squad=candidate
+	if staged_squad.story_encounter==chapter_story_encounter:
+		staged_squad.battlefield_angles=battlefield_angles
+		staged_squad.stage_next_actor(prey_art.draw_dust)
+		staging_next_frame=Engine.get_process_frames()+4
+
 func _start_chapter_story_preview() -> void:
 	if is_instance_valid(chapter_story_battle):return
 	# The legacy squad shares this script's layout constants. Late load avoids
@@ -3959,10 +3984,15 @@ func _start_chapter_story_preview() -> void:
 	if backend == null or not backend.can_instantiate():
 		push_error("Chapter One story backend unavailable")
 		return
-	var battle = backend.new()
+	var battle = staged_squad
+	staged_squad=null
+	if is_instance_valid(battle) and battle.story_encounter!=chapter_story_encounter:
+		battle.queue_free()
+		battle=null
+	if not is_instance_valid(battle):battle=backend.new()
 	if profile_entry:print('ENTRY481 constructed ',Time.get_ticks_usec()-entry_started)
 	var encounter:=chapter_story_encounter
-	if not battle.configure_story_encounter(encounter):
+	if not battle.is_inside_tree() and not battle.configure_story_encounter(encounter):
 		battle.free()
 		push_error("Chapter One story roster was rejected")
 		return
@@ -3978,7 +4008,11 @@ func _start_chapter_story_preview() -> void:
 	battle.neutral_actor_frame = battlefield.scale.x if keep_prepared_combat_frame else _resting_battlefield_zoom() if pc_hunt_frame_locked or stage_one_one else 1.0
 	var first_hunt_zoom := PREP_VIEW_ZOOM * (PREP_PC_FRAME_ZOOM if pc_hunt_frame_locked else 1.0)
 	battle.campaign_walk_speed = FIRST_HUNT_WALK_SPEED * first_hunt_zoom / battle.neutral_actor_frame
-	canvas.add_child(battle)
+	if battle.is_inside_tree():
+		canvas.move_child(battle,-1)
+		battle.process_mode=Node.PROCESS_MODE_INHERIT
+		battle.show()
+	else:canvas.add_child(battle)
 	chapter_story_battle = battle
 	update_camera(0.0)
 	var preparation_to_battle: Transform2D = battle.get_transform().affine_inverse() * preparation_to_canvas
@@ -4228,6 +4262,7 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	return true
 
 func _process(delta: float) -> void:
+	_stage_combat_frame()
 	if is_instance_valid(chapter_story_battle):chapter_story_battle.hud_charge_rate=battle_speed*Engine.time_scale
 	if not running and transition_elapsed < 0.0: _refresh_quick_deploy()
 	if is_instance_valid(exit_popup):

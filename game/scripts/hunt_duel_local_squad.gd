@@ -325,26 +325,16 @@ var launch_dust_draw:Callable
 var launch_dust_layer:Node2D
 var launch_dust_events:Array[Dictionary]=[]
 
-func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callable=Callable(), windup:Callable=Callable(),authored:Callable=Callable(),silver:Callable=Callable(),impact:Callable=Callable(),ring_projection:Callable=Callable(),weapon:Callable=Callable(),heavy_seconds:=1.15,bom_hit:Callable=Callable(),bom_trail:Callable=Callable(),bom_wings:Callable=Callable(),bom_ally:Callable=Callable(),bom_pose_hook:Callable=Callable(),melee_polish:=false)->void:
-	local_melee_polish=melee_polish
+# Build the same actors over preparation frames. Keep them out of the
+# simulation until the actual formation, camera and clocks are committed.
+var staged_actors:Array[Actor]=[]
+var staging_rig:=false
+
+func _prepare_layers()->void:
+	if paint!=null:return
 	if parry_drill: story_ground_art = GroundArt.new()
 	if story_join_slot >= 1: story_uram_entrance_art = CastArt.new()
 	uram_combined.prepare() # The squad includes Uram; retain textures for this encounter.
-	bom_hit_draw=bom_hit
-	bom_trail_draw=bom_trail
-	bom_wings_draw=bom_wings
-	bom_ally_draw=bom_ally
-	bom_pose=bom_pose_hook
-	weapon_draw=weapon
-	heavy_visual_length=heavy_seconds
-	ring_project=ring_projection
-	silver_draw=silver
-	silver_impact=impact
-	authored_draw=authored
-	heavy_draw=heavy
-	heavy_windup=windup
-	gong_draw=gong
-	launch_dust_draw=dust_draw
 	if launch_dust_draw.is_valid():
 		launch_dust_layer=Node2D.new()
 		add_child(launch_dust_layer)
@@ -374,6 +364,133 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		cast_notice_paint.z_index=603
 		add_child(cast_notice_paint)
 		cast_notice_paint.draw.connect(_paint_cast_notices)
+
+func _create_actor(id:String,dormant:bool)->Actor:
+	var actor:=Actor.new()
+	actor.campaign_dormant=dormant
+	actor.create(self,id)
+	actor.configure(true,battlefield_angles)
+	return actor
+
+func _install_rig(actor:Actor,i:int,id:String)->void:
+	if id=="uram" and (parry_drill or _story_uram_tank()):
+		var tank_view:=actor.preview as HybridCharacter
+		tank_view.enable_campaign_right_shield()
+		if tank_view.combat_art != null:
+			approved_shield_mesh = RES060ShieldMesh.new()
+			approved_shield_mesh.z_index = 599
+			add_child(approved_shield_mesh)
+		if _story_uram_tank():
+			uram_res072 = UramRes072.new()
+			uram_res072.install(paint)
+			uram_combat_effects=UramCombatEffects.new()
+			uram_combat_effects.b=self
+			add_child(uram_combat_effects)
+			uram_basic_v6=preload("res://scripts/uram_00129/rich_fists.gd").new()
+			uram_basic_v6.setup(self,i)
+			add_child(uram_basic_v6)
+	if id=="hangyeol" and not story_encounter.is_empty() and actor.preview.has_method("install_han_production_motion"):
+		actor.preview.call("install_han_production_motion")
+		var presentation := StoryHan.new()
+		presentation.laboratory_reuse_grip = bool(get_meta("laboratory_reuse_grip",false))
+		presentation.duel_binding = true
+		presentation.tune_duel_attacks = true
+		actor.preview.add_child(presentation)
+		if presentation.bind_duel(actor.preview.pivot, null, actor.preview.camera):
+			story_han_view = presentation
+			story_han_grip = HanHuntGrip.new(presentation, actor.preview.camera)
+			story_han_grip.screen_point = func(point: Vector3) -> Vector2:
+				return get_viewport().get_final_transform() * (get_global_transform_with_canvas() * _project_actor_point(actor.preview, point))
+			story_han_trail = HanBasicTrail.new()
+			story_han_trail.z_index = paint.z_index
+			add_child(story_han_trail)
+			story_han_basic_v6=preload("res://scripts/han_basic_v6/effects.gd").new()
+			story_han_basic_v6.setup(self,i)
+			add_child(story_han_basic_v6)
+			story_han_contact = HanCutContact.new()
+			story_han_contact.z_index = paint.z_index
+			add_child(story_han_contact)
+			story_han_echo = HanDashEcho.new()
+			story_han_echo.z_index = paint.z_index
+			add_child(story_han_echo)
+			story_han_blade = HanBladeAfterglow.new()
+			story_han_blade.z_index = paint.z_index
+			story_han_blade.projection = func(point: Vector3) -> Vector2: return _project_actor_point(actor.preview, point)
+			add_child(story_han_blade)
+			story_han_crescents = HanCrescents.new()
+			add_child(story_han_crescents)
+			story_han_blade.readable_basic = true
+		else:
+			presentation.queue_free()
+	if i == 2 and story_encounter.get("party", []).has("saebom"):
+		campaign_saebom = CampaignSaebom.new(actor.preview)
+		campaign_saebom.projection=_project_actor_point
+		if not campaign_saebom.uses_v3():gold_shots.install(self)
+		if campaign_saebom.uses_v3():
+			approved_saebom=preload("res://scripts/combat_retouch_00125/presentation.gd").new()
+			approved_saebom.install(self)
+		campaign_far_wing = Node2D.new()
+		campaign_far_wing.name = "CampaignSaebomFarWing"
+		add_child(campaign_far_wing)
+		campaign_far_wing.draw.connect(_paint_campaign_wing.bind(campaign_far_wing, false))
+
+func _add_skill_hud(i:int)->void:
+	if hud_parent==null:
+		hud_parent=Control.new();hud_parent.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(hud_parent)
+	var hud:=HUD.new()
+	hud.hunt_han_portraits = not story_encounter.is_empty()
+	hud.position=Vector2(359+88*i,437);hud_parent.add_child(hud)
+	hud.enable_duel_ready_feedback();hud.reset(HEROES[i])
+	if i == 1 and _story_uram_tank():
+		hud.badge_art.texture = HUD.ORDINARY.uram
+		hud.badge_button.accessibility_name = "2SP 도발 · 20초"
+	if local_melee_polish:
+		hud.enable_portrait_damage_feedback()
+		hud.place_local_combat_hud(480.+128.*float(i-1))
+	hud.requested.connect(_request.bind(i))
+	huds.append(hud)
+
+func stage_next_actor(dust:Callable)->void:
+	if staged_actors.size()>=ally_slots+story_encounter.prey.size() and not staging_rig:
+		if huds.size()<ally_slots:_add_skill_hud(huds.size())
+		return
+	if paint==null:
+		local_melee_polish=true
+		launch_dust_draw=dust
+		_prepare_layers()
+		return
+	var i:=staged_actors.size()
+	if staging_rig:
+		var actor:=staged_actors.back() as Actor
+		_install_rig(actor,i-1,actor.key)
+		actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+		staging_rig=false
+		return
+	var id:String=HEROES[i] if i<ally_slots else story_encounter.prey[i-ally_slots]
+	var dormant:bool=i<ally_slots and Hunt.FORMATION_HERO_IDS[i] not in story_encounter.get("opening_party",story_encounter.party)
+	var actor:=_create_actor(id,dormant)
+	actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+	staged_actors.append(actor)
+	staging_rig=i<3
+
+func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callable=Callable(), windup:Callable=Callable(),authored:Callable=Callable(),silver:Callable=Callable(),impact:Callable=Callable(),ring_projection:Callable=Callable(),weapon:Callable=Callable(),heavy_seconds:=1.15,bom_hit:Callable=Callable(),bom_trail:Callable=Callable(),bom_wings:Callable=Callable(),bom_ally:Callable=Callable(),bom_pose_hook:Callable=Callable(),melee_polish:=false)->void:
+	local_melee_polish=melee_polish
+	bom_hit_draw=bom_hit
+	bom_trail_draw=bom_trail
+	bom_wings_draw=bom_wings
+	bom_ally_draw=bom_ally
+	bom_pose=bom_pose_hook
+	weapon_draw=weapon
+	heavy_visual_length=heavy_seconds
+	ring_project=ring_projection
+	silver_draw=silver
+	silver_impact=impact
+	authored_draw=authored
+	heavy_draw=heavy
+	heavy_windup=windup
+	gong_draw=gong
+	launch_dust_draw=dust_draw
+	_prepare_layers()
 	var opening_party: Array = story_encounter.get("opening_party", story_encounter.get("party", []))
 	for i in ally_slots+3:
 		var ally:=i < ally_slots
@@ -394,76 +511,22 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		else:
 			var enemy_seat: int = Hunt.ENEMY_FRONT_FILL[i-ally_slots] if not story_encounter.is_empty() else DEER_SLOTS[i-ally_slots]
 			home=Hunt.DEER_SLOT+Vector2(111,-9)+(Hunt.ENEMY_CELLS[enemy_seat]-Hunt.ENEMY_CELLS[4])*.86
-		var actor:=Actor.new()
-		actor.campaign_dormant=dormant
-		actor.create(self,id)
-		actor.configure(true,battlefield_angles)
-		if id=="uram" and (parry_drill or _story_uram_tank()):
-			var tank_view:=actor.preview as HybridCharacter
-			tank_view.enable_campaign_right_shield()
-			if tank_view.combat_art != null:
-				approved_shield_mesh = RES060ShieldMesh.new()
-				approved_shield_mesh.z_index = 599
-				add_child(approved_shield_mesh)
-			if _story_uram_tank():
-				uram_res072 = UramRes072.new()
-				uram_res072.install(paint)
-				uram_combat_effects=UramCombatEffects.new()
-				uram_combat_effects.b=self
-				add_child(uram_combat_effects)
-				uram_basic_v6=preload("res://scripts/uram_00129/rich_fists.gd").new()
-				uram_basic_v6.setup(self,i)
-				add_child(uram_basic_v6)
-		if id=="hangyeol" and not story_encounter.is_empty() and actor.preview.has_method("install_han_production_motion"):
-			actor.preview.call("install_han_production_motion")
-			var presentation := StoryHan.new()
-			presentation.laboratory_reuse_grip = bool(get_meta("laboratory_reuse_grip",false))
-			presentation.duel_binding = true
-			presentation.tune_duel_attacks = true
-			actor.preview.add_child(presentation)
-			if presentation.bind_duel(actor.preview.pivot, null, actor.preview.camera):
-				story_han_view = presentation
-				story_han_grip = HanHuntGrip.new(presentation, actor.preview.camera)
-				story_han_grip.screen_point = func(point: Vector3) -> Vector2:
-					return get_viewport().get_final_transform() * (get_global_transform_with_canvas() * _project_actor_point(actor.preview, point))
-				story_han_trail = HanBasicTrail.new()
-				story_han_trail.z_index = paint.z_index
-				add_child(story_han_trail)
-				story_han_basic_v6=preload("res://scripts/han_basic_v6/effects.gd").new()
-				story_han_basic_v6.setup(self,i)
-				add_child(story_han_basic_v6)
-				story_han_contact = HanCutContact.new()
-				story_han_contact.z_index = paint.z_index
-				add_child(story_han_contact)
-				story_han_echo = HanDashEcho.new()
-				story_han_echo.z_index = paint.z_index
-				add_child(story_han_echo)
-				story_han_blade = HanBladeAfterglow.new()
-				story_han_blade.z_index = paint.z_index
-				story_han_blade.projection = func(point: Vector3) -> Vector2: return _project_actor_point(actor.preview, point)
-				add_child(story_han_blade)
-				story_han_crescents = HanCrescents.new()
-				add_child(story_han_crescents)
-				story_han_blade.readable_basic = true
-				story_han_crescents.configure(story_han_blade.projection, neutral_actor_frame, paint.z_index, paint.z_index, true, true)
-			else:
-				presentation.queue_free()
+		var actor:Actor
+		if i<staged_actors.size():
+			actor=staged_actors[i]
+			actor.configure(true,battlefield_angles)
+			actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+			if staging_rig and i==staged_actors.size()-1:_install_rig(actor,i,id)
+		else:
+			actor=_create_actor(id,dormant)
+			_install_rig(actor,i,id)
+		if i==0 and story_han_crescents!=null:
+			story_han_crescents.configure(story_han_blade.projection, neutral_actor_frame, paint.z_index, paint.z_index, true, true)
 		var visual_multiplier:=Hunt.BATTLEFIELD_MODEL_MULTIPLIER if not story_encounter.is_empty() else 1.0
 		if not story_encounter.is_empty() and id=="juvenile": visual_multiplier *= Hunt.HUNT_JUVENILE_BOAR_MODEL_SCALE
 		actor.preview.scale=Vector2.ONE*([.76588,1.08,.90,.90,.90][i] if ally else .82588)*visual_multiplier
 		if not story_encounter.is_empty() and pc_prepared_actor_scales.size() > i:
 			actor.preview.scale = Vector2.ONE*pc_prepared_actor_scales[i]
-		if i == 2 and story_encounter.get("party", []).has("saebom"):
-			campaign_saebom = CampaignSaebom.new(actor.preview)
-			campaign_saebom.projection=_project_actor_point
-			if not campaign_saebom.uses_v3():gold_shots.install(self)
-			if campaign_saebom.uses_v3():
-				approved_saebom=preload("res://scripts/combat_retouch_00125/presentation.gd").new()
-				approved_saebom.install(self)
-			campaign_far_wing = Node2D.new()
-			campaign_far_wing.name = "CampaignSaebomFarWing"
-			add_child(campaign_far_wing)
-			campaign_far_wing.draw.connect(_paint_campaign_wing.bind(campaign_far_wing, false))
 		if not story_encounter.is_empty() and pc_prepared_body_heights.size() > i:
 			var combat_rig: Skeleton3D = campaign_saebom.rig if i==2 and campaign_saebom!=null else null
 			if i == 0 and story_han_view != null: combat_rig = story_han_view.rig
@@ -511,6 +574,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			u.pearl_fx = pearl
 		units.append(u)
 		_play(u,"idle")
+	staged_actors.clear()
 	if not story_encounter.is_empty():
 		for i in range(ally_slots + story_enemy_placement.size(), units.size()):
 			var unit := units[i]
@@ -519,19 +583,9 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 	rear_support=preload("res://scripts/hunt_rear_support.gd").new(self)
 	followup=preload("res://scripts/hunt_followup_00133.gd").new(self)
 	_setup_opening_lanes()
-	hud_parent=Control.new();hud_parent.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(hud_parent)
 	for i in ally_slots:
-		var hud:=HUD.new()
-		hud.hunt_han_portraits = not story_encounter.is_empty()
-		hud.position=Vector2(359+88*i,437);hud_parent.add_child(hud)
-		hud.enable_duel_ready_feedback();hud.reset(HEROES[i])
-		if i == 1 and _story_uram_tank():
-			hud.badge_art.texture = HUD.ORDINARY.uram
-			hud.badge_button.accessibility_name = "2SP 도발 · 20초"
-		if local_melee_polish:
-			hud.enable_portrait_damage_feedback()
-			hud.place_local_combat_hud(480.+128.*float(i-1))
-		hud.requested.connect(_request.bind(i))
+		if i>=huds.size():_add_skill_hud(i)
+		var hud:HUD=huds[i]
 		if not story_encounter.is_empty():
 			hud.visible = not bool(units[i].get("story_dormant", false))
 			var visible_count := opening_party.size()
@@ -542,7 +596,6 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			elif bool(story_encounter.get("free_replay", false)) and hud.visible and visible_count > 1:
 				var position_in_party := opening_party.find(Hunt.FORMATION_HERO_IDS[i])
 				hud.place_local_combat_hud(480.+128.*(float(position_in_party)-float(visible_count-1)*.5))
-		huds.append(hud)
 	_draw_pose(0.0)
 
 func configure_spotlight(dust:Callable,flash:Callable,stars:Callable,duration:float,strength:float)->void:
