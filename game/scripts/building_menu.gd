@@ -108,7 +108,7 @@ func reset_entrance() -> void:
 	for i in final_positions.size():
 		buttons[i].position=final_positions[i]
 		buttons[i].modulate.a=.8 if buttons[i].disabled else 1.0
-		for id in ["ObsidianLayers","ActionIcon","LabelLayers"]:
+		for id in ["ActionIcon","LabelLayers"]:
 			var part:Control=buttons[i].art_feedback.get_node(id)
 			part.scale=Vector2.ONE;part.modulate.a=1.0
 			if part.has_meta("rest_position"):part.position=part.get_meta("rest_position")
@@ -118,13 +118,11 @@ func play_entrance() -> void:
 	entrance=create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var buttons := [upgrade_button,demolish_button]
 	for i in buttons.size():
-		var plate:Control=buttons[i].art_feedback.get_node("ObsidianLayers")
 		var icon:Control=buttons[i].art_feedback.get_node("ActionIcon")
 		var label:Control=buttons[i].art_feedback.get_node("LabelLayers")
 		var delay:=i*.028
-		plate.pivot_offset=Vector2(35,53)*ConstructionHudArt.UNIT;plate.scale=Vector2(.78,.78);plate.modulate.a=0
-		entrance.tween_property(plate,"scale",Vector2.ONE,.11).set_delay(delay)
-		entrance.tween_property(plate,"modulate:a",1.,.075).set_delay(delay)
+		icon.pivot_offset=icon.size*.5;icon.scale=Vector2(.78,.78)
+		entrance.tween_property(icon,"scale",Vector2.ONE,.11).set_delay(delay)
 		icon.set_meta("rest_position",icon.position);var target:=icon.position;icon.position.y-=10*ConstructionHudArt.UNIT;icon.modulate.a=0
 		entrance.tween_property(icon,"position",target,.105).set_delay(delay+.065)
 		entrance.tween_property(icon,"modulate:a",1.,.065).set_delay(delay+.065)

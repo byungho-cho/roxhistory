@@ -18,7 +18,7 @@ func _ready()->void:
 	z_index=3 # Both the destination ghost and source move marker overlay buildings.
 	ghost=EnvironmentProp.new();ghost.configure("hut",230,Vector2.ZERO);ghost.set_hut_style(1);add_child(ghost)
 	ghost.modulate=Color(1,1,.87,.52)
-	cost_display=BuildCostDisplay.new();app.stage.add_child(cost_display);cost_display.z_index=9;cost_display.hide()
+	cost_display=BuildCostDisplay.new();app.stage.add_child(cost_display);cost_display.z_index=46;cost_display.hide()
 	cost_display.confirm_button.pressed.connect(app.confirm_build_preview);cost_display.confirm_button.unavailable.connect(app.toast)
 	cost_display.cancel_button.pressed.connect(app.cancel_build_preview)
 	hide()

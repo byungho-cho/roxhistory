@@ -14,6 +14,11 @@ var construction_uid:=""
 var cancel_button:DemoButton
 var cancel_holder:Control
 var cancel_pointer:=-2
+var timber_tiles:Array[TextureRect]=[]
+var timber_count:=-1
+var hammer_age:=1.0
+const TIMBER_SLOTS:=10
+const TIMBER_PITCH:=15.6
 
 func _init(owner_app: Node, for_gathering:bool=false,for_upgrade:bool=false) -> void:
 	app = owner_app;gathering=for_gathering;upgrading=for_upgrade
@@ -149,20 +154,18 @@ func request_cancel()->void:
 	elif not construction_uid.is_empty():app.building_workflow.request_cancel_construction(construction_uid)
 
 func ready_build_hud()->void:
-	name="ChiefUpgradeProgress" if upgrading else "ConstructionTimeProgress";z_index=24;mouse_filter=Control.MOUSE_FILTER_IGNORE
-	size=Vector2(164,71)*ConstructionHudArt.UNIT;scale=Vector2.ONE
-	ConstructionHudArt.blur(self,Rect2(0,0,164,71));ConstructionHudArt.picture(self,"progress-dim.png",Rect2(0,0,164,71))
-	var track:=Panel.new();track.name="GoldProgressTrack";track.position=Vector2(15,42)*ConstructionHudArt.UNIT;track.size=Vector2(135,11.25)*ConstructionHudArt.UNIT;track.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var style:=StyleBoxFlat.new();style.bg_color=Color("191c15ed");style.border_color=Color("8d7b49cc");style.set_border_width_all(1);style.set_corner_radius_all(6);track.add_theme_stylebox_override("panel",style);add_child(track)
-	fill=TextureRect.new();fill.name="GoldProgressFill";fill.position=Vector2(16.7,44)*ConstructionHudArt.UNIT;fill.size=Vector2(131.6,7.2)*ConstructionHudArt.UNIT;fill.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;fill.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var gradient:=GradientTexture2D.new();gradient.gradient=Gradient.new();gradient.gradient.colors=PackedColorArray([Color("ffe08c"),Color("cc8c29")]);gradient.fill_from=Vector2.ZERO;gradient.fill_to=Vector2(0,1);fill.texture=gradient
-	var rounded:=ShaderMaterial.new();rounded.shader=preload("res://shaders/progress_round.gdshader");rounded.set_shader_parameter("corner_radius",3.6*ConstructionHudArt.UNIT);fill.material=rounded;add_child(fill)
-	hammer=ConstructionHudArt.picture(self,"hammer-progress.png",Rect2(15.26,14.5,23.48,26),"ConstructionHammer");hammer.pivot_offset=Vector2(8,23)*ConstructionHudArt.UNIT
-	timer=ConstructionHudArt.caption(self,"",Rect2(40,17,85,21),15.5);timer.name="ConstructionCountdown"
+	name="ChiefUpgradeProgress" if upgrading else "ConstructionTimeProgress";z_index=46;mouse_filter=Control.MOUSE_FILTER_IGNORE
+	size=Vector2(178,57)*ConstructionHudArt.UNIT;scale=Vector2.ONE
+	ConstructionHudArt.picture(self,ConstructionHudArt.FINAL+"progress-stone.png",Rect2(0,0,178,57),"IntegratedStone")
+	fill=TextureRect.new();fill.name="TimberProgressFill";fill.position=Vector2(11,39.75)*ConstructionHudArt.UNIT;fill.size=Vector2(.01,10.7*ConstructionHudArt.UNIT);fill.mouse_filter=Control.MOUSE_FILTER_IGNORE;fill.clip_contents=true;add_child(fill)
+	for i in TIMBER_SLOTS:
+		timber_tiles.append(ConstructionHudArt.picture(fill,ConstructionHudArt.FINAL+"progress-timber.png",Rect2(TIMBER_PITCH*i,0,15.75,10.7),"Timber"+str(i)))
+	timer=ConstructionHudArt.caption(self,"",Rect2(11,14,85,21),15.5);timer.name="ConstructionCountdown";timer.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	if upgrading or not construction_uid.is_empty():
 		cancel_holder=Control.new();cancel_holder.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(cancel_holder)
-		cancel_button=ConstructionHudArt.button(cancel_holder,"cancel-ruby.png",Rect2(121.335,10.835,33.33,33.33),"CancelConstruction")
+		cancel_button=ConstructionHudArt.button(cancel_holder,ConstructionHudArt.FINAL+"progress-cancel.png",Rect2(141,6,26,26),"CancelConstruction")
 		cancel_button.pressed.connect(request_cancel);cancel_button.accessibility_name="공사 취소 · 기존 반환 규칙 적용"
+	hammer=ConstructionHudArt.picture(self,ConstructionHudArt.FINAL+"progress-hammer.png",Rect2(0,27,25.2,31.2),"ConstructionHammer");hammer.pivot_offset=Vector2(12.6,25)*ConstructionHudArt.UNIT;hammer.hide()
 	visible=false
 
 func process_build_hud(delta:float)->void:
@@ -170,15 +173,15 @@ func process_build_hud(delta:float)->void:
 	if visible:
 		if upgrading or not construction_uid.is_empty():visible=not durable_job().is_empty()
 		else:visible=app.task=="build"
-	if not visible:clock=0;cancel_pointer=-2;return
+	if not visible:
+		clock=0;cancel_pointer=-2;timber_count=-1;hammer_age=1.;hammer.hide();return
 	clock+=delta
 	var remaining:float=app.task_remaining;var total:float=app.task_total
 	if upgrading or not construction_uid.is_empty():
 		var job:=durable_job();remaining=maxf(0,float(job.finishes_at)-Time.get_unix_time_from_system());total=float(job.get("clock_duration",job.finishes_at-job.started_at))
 	var ratio:=clampf(1.0-remaining/maxf(.001,total),0,1)
-	fill.size.x=maxf(.01,131.6*ConstructionHudArt.UNIT*ratio);fill.material.set_shader_parameter("dimensions",fill.size)
+	update_timber(ratio,delta)
 	var seconds:=maxi(0,int(ceil(remaining)));timer.text="%02d:%02d:%02d"%[seconds/3600,(seconds/60)%60,seconds%60]
-	hammer.rotation=deg_to_rad(8+sin(clock*TAU/.6)*12)
 	var zoom:float=app.world.get_global_transform_with_canvas().get_scale().x
 	var point:Vector2=app.world.get_global_transform_with_canvas()*app.world.site.position
 	var bounds:=Rect2(point-Vector2(0,170*zoom),Vector2(0,170*zoom))
@@ -196,6 +199,23 @@ func process_build_hud(delta:float)->void:
 	var y:=bounds.position.y-size.y+12*ConstructionHudArt.UNIT
 	if y<app.safe.y:y=bounds.end.y+8
 	position=ConstructionHudArt.place_group(app,Vector2(bounds.get_center().x-size.x*.5,y),size)
+func update_timber(ratio:float,delta:float)->void:
+	var count:=clampi(floori(ratio*TIMBER_SLOTS),0,TIMBER_SLOTS)
+	# First visibility/resume reflects the saved job directly, with no replay
+	# of missed strikes. A multi-slot jump produces only the newest strike.
+	if timber_count>=0 and count>timber_count and count<TIMBER_SLOTS:
+		hammer_age=0.
+		hammer.position=Vector2(11+TIMBER_PITCH*(count-1)+15.75*.5-12.6,27)*ConstructionHudArt.UNIT
+	elif timber_count<0 or count<timber_count or count==TIMBER_SLOTS:hammer_age=1.
+	timber_count=count
+	fill.size.x=maxf(.01,((count-1)*TIMBER_PITCH+15.75)*ConstructionHudArt.UNIT) if count>0 else .01
+	for i in timber_tiles.size():timber_tiles[i].visible=i<count
+	hammer_age+=maxf(0.,delta)
+	hammer.visible=count>0 and hammer_age<.26
+	if hammer.visible:
+		var t:=hammer_age/.26
+		hammer.rotation=deg_to_rad(lerpf(-28.,12.,smoothstep(0.,.45,t))-12.*smoothstep(.5,1.,t))
+		hammer.modulate.a=smoothstep(0.,.12,t)*(1.-smoothstep(.7,1.,t))
 func durable_job()->Dictionary:
 	return app.building_workflow.construction_job(construction_uid) if not construction_uid.is_empty() else upgrade_job()
 func upgrade_job()->Dictionary:

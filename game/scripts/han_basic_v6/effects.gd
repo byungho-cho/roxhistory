@@ -10,6 +10,7 @@ var battle:
 const mode=2
 var prior_phase=10.
 var cycle=0
+var cut_radius=0.
 var history=[]
 var contacts=[]
 var hit1=false
@@ -50,6 +51,7 @@ func sample():
   clear();return
  if phase>=0. and (prior_phase<0. or phase<prior_phase):
   cycle+=1;hit1=false;hit2=false
+  cut_radius=0.
  var mapped=phase
  if phase>.53 and phase<1.52:
   var m=b.story_han_view;var rig=m.rig;var original=[]
@@ -78,7 +80,13 @@ func sample():
   var root:Vector2=b.story_han_blade.projection.call(m.bone_world(m.rig.find_bone("Spine")).origin)
   var pass_id=1 if phase>.53 else 0
   var key=cycle*2+pass_id
-  if history.is_empty() or history[-1].key!=key:history.append({"key":key,"points":PackedVector2Array(),"times":[],"born":now,"pass":pass_id,"origin":root})
+  if history.is_empty() or history[-1].key!=key:
+   var initial=(tip-root)*1.58
+   if pass_id==0 or cut_radius<=0.:cut_radius=Vector2(initial.x,initial.y/.65).length()
+   # Freeze one ellipse per cut. Re-estimating its radius from a delayed
+   # subset made the mist detach from the line that had already been drawn.
+   var seconds=(.255 if pass_id==0 else .2857142857)*float(u.actor.duration)/1.56/b._action_rate(u)
+   history.append({"key":key,"points":PackedVector2Array(),"times":[],"born":now,"pass":pass_id,"origin":root,"radius":cut_radius,"sweep_seconds":seconds})
   var e=history[-1];var extended=root+(tip-root)*1.58
   if e.points.is_empty() or e.points[-1].distance_to(extended)>1.:
    e.points.append(extended);e.times.append(now)
@@ -119,26 +127,16 @@ func smooth_path(e):
    var f=float(k)/8.
    pts.append(start.lerp(corner,f).lerp(corner.lerp(finish,f),f));times.append(lerpf(start_time,end_time,f))
   start=finish;start_time=end_time
- # Round the weapon path to a broad projected ellipse, retaining some authored variation.
+ # The clear line and delayed mist share the same time-addressed ellipse.
+ # Each old vertex keeps its position as later samples arrive.
  var root:Vector2=e.origin
- var angles=[];var radius=0.;var previous=0.
- for i in pts.size():
-  var delta:Vector2=pts[i]-root
-  var flat=Vector2(delta.x,delta.y/.65)
-  var angle=flat.angle()
-  if i>0:
-   while angle-previous>PI:angle-=TAU
-   while angle-previous< -PI:angle+=TAU
-  angles.append(angle);previous=angle;radius+=flat.length()
- radius/=maxf(1.,pts.size())
+ var radius=float(e.radius)
  var scale_factor=1.10 if e.pass==0 else 1.27
- var sweep_duration=.255/1.2 if e.pass==0 else (.2857142857/1.2)
- var progress=clampf((float(e.times[-1])-float(e.times[0]))/sweep_duration,0.,1.)
- var sweep=(-1. if e.pass==0 else 1.)*lerpf(.32,4.65,progress)
+ var sweep_duration=maxf(.001,float(e.sweep_seconds))
  var start_angle=2.40 if e.pass==0 else -2.25
  for i in pts.size():
-  var u=float(i)/maxf(1.,pts.size()-1)
-  var theta=start_angle+sweep*u
+  var progress=clampf((float(times[i])-float(e.times[0]))/sweep_duration,0.,1.)
+  var theta=start_angle+(-1. if e.pass==0 else 1.)*4.65*progress
   pts[i]=root+Vector2(cos(theta),sin(theta)*.65)*radius*scale_factor
  return {"points":pts,"times":times}
 func draw_volume():
@@ -250,9 +248,9 @@ func stroke_band(points,widths,alphas,tint,factor):
 func setup(owner,index:int):
  owner_ref=weakref(owner);hero_slot=index
 func begin():
- prior_phase=-1.;hit1=false;hit2=false
+ prior_phase=-1.;hit1=false;hit2=false;cut_radius=0.
 func clear():
- history.clear();contacts.clear();prior_phase=-1.;hit1=false;hit2=false
+ history.clear();contacts.clear();prior_phase=-1.;hit1=false;hit2=false;cut_radius=0.
  for g in ground_stamps:
   if is_instance_valid(g.sprite):g.sprite.queue_free()
  ground_stamps.clear()

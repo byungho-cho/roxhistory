@@ -12,27 +12,22 @@ var confirm_button:DemoButton
 var cancel_button:DemoButton
 var button_holder:Control
 var brush:TextureRect
-var screen_extent:=Vector2(192,84)*ConstructionHudArt.UNIT
-const RESOURCE_WIDTH:=94.0
-const BUTTON_GAP:=0.6
-const POSITIONS=[Vector2(22.35,29.15),Vector2(59.35,21.28)]
+var screen_extent:=Vector2(229,109)*ConstructionHudArt.UNIT
+const POSITIONS=[Vector2(12,46),Vector2(59,12)]
 func _ready()->void:
 	name="PlacementCost";mouse_filter=Control.MOUSE_FILTER_IGNORE;size=screen_extent
-	for at in [Vector2(0,13.2),Vector2(37,3.2),Vector2(83,3.2),Vector2(120,13.2)]:
-		ConstructionHudArt.blur(self,Rect2(at,Vector2(72,61)))
-		var image:=ConstructionHudArt.picture(self,"icon-dim.png",Rect2(at,Vector2(72,61)))
-		if brush==null:brush=image
 	for i in 2:
 		var group:=Control.new();group.name="ResourceWood" if i==0 else "ResourceStone";group.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(group);resource_groups.append(group);shake_tweens.append(null)
-		var icon:=TextureRect.new();icon.name="Wood" if i==0 else "Stone";icon.texture=DemoArt.icon("wood" if i==0 else "stone")
-		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		icon.position=POSITIONS[i]*ConstructionHudArt.UNIT;icon.size=Vector2(27.3,26.1 if i==0 else 21.84)*ConstructionHudArt.UNIT;group.add_child(icon);icons.append(icon)
-		ConstructionHudArt.picture(group,"amount-dim.png",Rect2(21.5+37*i,43.7-10*i,29,19))
-		amounts.append(ConstructionHudArt.caption(group,"",Rect2(20.5+37*i,44.2-10*i,31,18),11.5))
+		var icon:=ConstructionHudArt.picture(group,ConstructionHudArt.FINAL+("confirm-wood.png" if i==0 else "confirm-stone.png"),Rect2(POSITIONS[i],Vector2(45,45)),"Wood" if i==0 else "Stone");icons.append(icon)
+		var center:Vector2=POSITIONS[i]+Vector2(22.5,32.45)
+		var dim:=ConstructionHudArt.picture(group,"amount-dim.png",Rect2(center-Vector2(15,10.5),Vector2(30,21)))
+		if brush==null:brush=dim
+		amounts.append(ConstructionHudArt.caption(group,"",Rect2(center-Vector2(25.5,9),Vector2(51,18)),11.5))
 	button_holder=Control.new();button_holder.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(button_holder)
-	cancel_button=ConstructionHudArt.button(button_holder,"cancel-ruby.png",Rect2(100.8,14,36.4,36.4),"CancelPlacement")
-	confirm_button=ConstructionHudArt.button(button_holder,"confirm-sapphire.png",Rect2(137.8,24,36.4,36.4),"Confirm")
+	cancel_button=ConstructionHudArt.button(button_holder,ConstructionHudArt.FINAL+"confirm-cancel.png",Rect2(123,14,45,45),"CancelPlacement")
+	confirm_button=ConstructionHudArt.button(button_holder,ConstructionHudArt.FINAL+"confirm-ok.png",Rect2(172,48,45,45),"Confirm")
 	confirm_button.set_meta("semantic_text","확인");cancel_button.set_meta("semantic_text","배치 취소")
+	confirm_button.accessibility_name="건설 확인";cancel_button.accessibility_name="배치 취소"
 func set_world_scale(_zoom:float)->void:
 	scale=Vector2.ONE;button_holder.scale=Vector2.ONE
 func update_cost(cost:Dictionary,owned:Dictionary={})->void:
@@ -45,23 +40,21 @@ func update_shortage(cost:Dictionary,owned:Dictionary)->void:
 	for i in 2:
 		var resource:="wood" if i==0 else "stone";var required:=int(cost.get(resource,0));var available:=int(owned.get(resource,required))
 		key[i]=maxi(0,required-available)
-		amounts[i].position=Vector2((11.5 if key[i]>0 else 14)+37*i,44.2-10*i)*ConstructionHudArt.UNIT;amounts[i].size=Vector2(49 if key[i]>0 else 44,18)*ConstructionHudArt.UNIT
+		var center:Vector2=POSITIONS[i]+Vector2(22.5,32.45)
 		var dim:=resource_groups[i].get_node("amount-dim") as TextureRect
-		dim.position.x=(18.5 if key[i]>0 else 21.5)*ConstructionHudArt.UNIT+37*i*ConstructionHudArt.UNIT
-		dim.size.x=(35 if key[i]>0 else 29)*ConstructionHudArt.UNIT
-		dim.material.set_shader_parameter("dimensions",Vector2(35 if key[i]>0 else 29,19))
-		dim.material.set_shader_parameter("radius",Vector2(17.5 if key[i]>0 else 9.5,4.5))
+		var width:=41. if key[i]>0 else 30.
+		dim.position=(center-Vector2(width*.5,10.5))*ConstructionHudArt.UNIT
+		dim.size=Vector2(width,21)*ConstructionHudArt.UNIT
+		dim.material.set_shader_parameter("dimensions",Vector2(width,21))
+		dim.material.set_shader_parameter("radius",Vector2(width*.5-5.5,4.5))
 		if key[i]>0:
 			amounts[i].text="%d/%d"%[available,required]
-		amounts[i].add_theme_color_override("font_color",Color("fdab8d") if key[i]>0 else Color("fff9ea"));fit_amount(amounts[i],roundi((14. if key[i]>0 else 11.5)*ConstructionHudArt.UNIT))
+		amounts[i].add_theme_color_override("font_color",Color("fdab8d") if key[i]>0 else Color("fff9ea"))
+		amounts[i].add_theme_font_size_override("font_size",roundi(11.5*ConstructionHudArt.UNIT))
 	if key!=shortage:
 		flashed=false
 		stop_shakes()
 	shortage=key
-func fit_amount(label:Label,maximum:int)->void:
-	var font:=label.get_theme_font("font");var point:=maximum
-	while point>8 and font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>label.size.x:point-=1
-	label.add_theme_font_size_override("font_size",point)
 func flash_shortage()->void:
 	if shortage==Vector2i.ZERO:return
 	stop_shakes();flashed=true

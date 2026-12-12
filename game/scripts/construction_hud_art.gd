@@ -3,6 +3,7 @@ extends RefCounted
 ## Figma5967:128–130 at1025×579. Screen-space pixels never inherit world zoom.
 const UNIT := 1280.0/1025.0
 const ROOT := "res://assets/ui/construction-hud-00127/"
+const FINAL := "res://assets/ui/construction-hud-final-00130/"
 static var cache:Dictionary={}
 const DIMS := {"icon-dim.png":[Vector2(22,16.5),7.,.29],"amount-dim.png":[Vector2(9.5,4.5),2.5,.58],"progress-dim.png":[Vector2(71,24.5),5.5,.39],"upgrade-dim.png":[Vector2(53.28,40.32),6.5,.32],"demolish-dim.png":[Vector2(51.84,41.76),6.5,.32],"action-label-dim.png":[Vector2(26,7.5),3.,.56]}
 static func texture(file:String)->Texture2D:
@@ -46,17 +47,19 @@ static func install_action(control:DemoButton,key:String)->void:
 	control.set_meta("action_kind",key)
 	var dim_rect:=Rect2(0,10,72,61)
 	blur(control,dim_rect);picture(control,"icon-dim.png",dim_rect,"LocalDim")
-	var plate:=Control.new();plate.name="ObsidianLayers";plate.mouse_filter=Control.MOUSE_FILTER_IGNORE;control.add_child(plate)
-	picture(plate,"res://assets/ui/followup-00128/stone-label-base.svg",Rect2(3.5,44.75,65,21),"ObsidianPlate")
-	var icon:=picture(control,"res://assets/ui/followup-00128/"+key+"-on.png",Rect2(10 if key=="upgrade" else 10.25,4,52 if key=="upgrade" else 51.5,48),"ActionIcon")
+	# Final PNG contains the front-facing icon and its own gold/ruby/obsidian
+	# nameplate. Never add the superseded shared stone plate behind it.
+	var icon:=picture(control,FINAL+key+"-on.png",Rect2(1,0,70,65),"ActionIcon")
 	icon.z_index=2
-	var group:=Control.new();group.name="LabelLayers";group.z_index=1;group.mouse_filter=Control.MOUSE_FILTER_IGNORE;control.add_child(group)
+	var group:=Control.new();group.name="LabelLayers";group.z_index=3;group.mouse_filter=Control.MOUSE_FILTER_IGNORE;control.add_child(group)
 	var label:=caption(group,"업그레이드" if key=="upgrade" else "철거",Rect2(3.5,46.5,65,17),10);label.name="ActionName"
 	label.add_theme_color_override("font_color",Color("f1ead9"))
 	control.enable_art_feedback()
 static func refresh_action(control:DemoButton)->void:
 	var key:String=control.get_meta("action_kind")
-	control.art_feedback.get_node("ActionIcon").texture=load("res://assets/ui/followup-00128/"+key+("-off.png" if control.disabled else "-on.png"))
+	control.art_feedback.get_node("ActionIcon").texture=texture(FINAL+key+("-off.png" if control.disabled else "-on.png"))
+	var label:Label=control.art_feedback.get_node("LabelLayers/ActionName")
+	label.add_theme_color_override("font_color",Color("d4d4d6") if control.disabled else (Color("312006") if key=="upgrade" else Color("fff5eb")))
 	control.modulate.a=.8 if control.disabled else 1.
 static func place_group(app:Node,desired:Vector2,extent:Vector2)->Vector2:
 	var lower:float=app.h-app.safe.y
