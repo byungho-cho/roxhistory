@@ -1,24 +1,34 @@
 shader_type canvas_item;
-render_mode unshaded, blend_add;
+render_mode unshaded, blend_mix;
 uniform float age=0.;
 uniform float seed=0.;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);}
+float gauss(float x){return exp(-x*x);}
 void fragment(){
- vec2 p=UV;float x=p.x;float y=p.y-.5;
- float arc=sin(x*3.14159)*.10;
- float line=exp(-pow((y-arc)/.025,2.))*smoothstep(0.,.08,x)*(1.-smoothstep(.86,1.,x));
- float first=(1.-smoothstep(.10,.26,age))*smoothstep(-.01,.025,age);
- float a=age-.105;
- float n=noise(vec2(x*11.-a*4.,p.y*6.+seed));
- float width=(.075+.19*pow(max(0.,sin(x*3.14159)),.6))*(.65+.6*n);
- float body=exp(-pow((y-arc-a*.025)/max(.02,width),2.)*2.5);
- float mist=exp(-pow((y-arc)/max(.03,width*1.65),2.)*1.3)*(.45+.55*noise(vec2(x*20.-a*5.,p.y*12.)));
- float tail=smoothstep(0.,.12,x)*(1.-smoothstep(.83,1.,x));
- float life=smoothstep(0.,.06,a)*(1.-smoothstep(.14,.55,a));
- float tip=exp(-pow((x-.84)/.12,2.)-pow(y/.22,2.))*life;
- vec3 c=vec3(1.,.78,.31)*line*first*.92;
- c+=(vec3(1.,.26,.035)*body*.85+vec3(1.,.41,.055)*mist*.50)*tail*life;
- c+=vec3(1.,.74,.27)*tip*.55;
- COLOR=vec4(c,clamp(line*first*.9+(body*.6+mist*.4)*tail*life+tip*.3,0.,1.));
+ float heavy=step(1.,seed);
+ float t=age;
+ float front=.18+.67*smoothstep(-.018,.073,t);
+ float v=UV.y-.5;
+ float x=UV.x;
+ float n=noise(vec2(15.*x-t*12.,16.*v+seed));
+ float grain=noise(vec2(53.*x,37.*v+seed));
+ float y=v/(.82+.18*heavy)+.014*(grain-.5);
+ float u=x-front;
+ float r=length(vec2(u*1.88,y))+.033*(n-.5);
+ float life=(1.-smoothstep(.105,.31+heavy*.05,t))*smoothstep(-.01,.024,t);
+ float p=clamp((t-.043)*6.,0.,1.);
+ float core=gauss(r/(.105+.025*heavy))*(1.-smoothstep(.09,.19,t));
+ float edge=gauss((r-.085-p*.29)/.028)*smoothstep(-.09,.04,u)*smoothstep(.03,.08,t);
+ float wake=u+y*y*.97;
+ float wave=gauss((wake+.055)/.064)*gauss(y/.228);
+ float body=gauss((wake+.14)/.164)*gauss(y/.24)*(.54+.59*n);
+ float tail=gauss((wake+.24)/.249)*gauss(y/.162)*(.23+.68*n);
+ float dissolve=smoothstep(.01,.24,grain*.27+x-.93*smoothstep(.10,.32,t));
+ float bloom=gauss(r/.34);
+ float mass=body*.83+tail*.68+wave*.65;
+ vec3 orange=mix(vec3(.88,.19,.019),vec3(1.,.47,.063),min(1.,mass));
+ vec3 color=mix(orange,vec3(1.,.916,.62),clamp(core*1.4+wave*.58+edge*.82,0.,1.));
+ float mask=mass*dissolve+core+edge*.7+bloom*.29;
+ COLOR=vec4(color+vec3(.33,.07,.01)*bloom,life*clamp(mask*(.86+.25*heavy),0.,.99)*smoothstep(0.,.07,x)*(1.-smoothstep(.94,1.,x)));
 }

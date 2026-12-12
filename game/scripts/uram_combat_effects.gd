@@ -29,8 +29,7 @@ func _ready():
 func sync() -> void:
 	if not is_instance_valid(b): return
 	visible=b.effect_level<2 and b.units[1].hp>0
-	earth.visible=b.effect_level==0
-	earth.queue_redraw()
+	earth.sync()
 	stamp_layer.hide()
 	var unit:Dictionary=b.units[1]
 	var slam:bool=bool(unit.get("uram_ultimate_active",false))
@@ -77,7 +76,7 @@ func clear() -> void:
 	sweeps.clear();hand_paths.clear();spawned.clear()
 	stamp_source=-INF;stamp_cued=false;last_start=-INF
 	if is_instance_valid(stamp_layer):stamp_layer.hide()
-	if is_instance_valid(earth):earth.queue_redraw()
+	if is_instance_valid(earth):earth.hide()
 	queue_redraw()
 
 func _draw():

@@ -220,7 +220,30 @@ func _draw_jingak_surface(canvas: CanvasItem, size: Vector2, muzzle: Vector2, fl
 				indices.append_array(PackedInt32Array([i,i+1,i+NX+1,i+1,i+NX+2,i+NX+1]))
 	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),indices,vertices,colors,uvs,PackedInt32Array(),PackedFloat32Array(),BULL_HEAD.get_rid())
 
-func draw_taunt_mark(canvas: CanvasItem, now: float, contact: float, activate: float, expires: float, head: Vector2, visual_scale: float) -> void:
+func draw_taunt_mark(canvas:CanvasItem,now:float,contact:float,activate:float,expires:float,head:Vector2,visual_scale:float)->void:
+	var t=now-contact
+	if t>=.5:
+		_draw_badge(canvas,now,contact,activate-.28,expires,head-Vector2(0,28),visual_scale*1.18)
+		return
+	var scale=(.63+.55*smoothstep(0.,.072,t)-.27*smoothstep(.076,.155,t))*(1.-.42*smoothstep(.36,.5,t))
+	var center=head-Vector2(0,78+6*sin(min(1.,t/.32)*PI))
+	var a=1.-smoothstep(.36,.5,t)
+	for i in 6:
+		var d=Vector2.RIGHT.rotated(-PI*.95+PI*.18*i)
+		var l=smoothstep(.0,.18,t)
+		var origin=center+d*(13.+l*15.)
+		if t<.19:canvas.draw_line(origin,origin+d*(8.-l*6.),Color(1,.63,.16,(1.-l)),2.3,true)
+	canvas.draw_set_transform(center,-.09+.12*smoothstep(0.,.10,t),Vector2.ONE*scale)
+	for i in range(5,0,-1):canvas.draw_circle(Vector2.ZERO,4.*i,Color(1,.29,.01,a*.082))
+	for i in 3:
+		var w=[7.5,5.5,3.2][i]
+		var color=[Color(.32,.085,.018,a),Color(1.,.88,.45,a),Color(1.,.34,.014,a)][i]
+		var y=-20.+i*1.9
+		canvas.draw_colored_polygon(PackedVector2Array([Vector2(-w,y+3),Vector2(-w*.68,y),Vector2(w*.68,y),Vector2(w,y+3),Vector2(w*.51,6.-i*1.5),Vector2(-w*.51,6.-i*1.5)]),color)
+		canvas.draw_circle(Vector2(0,13.),w*.86,color)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+func _draw_badge(canvas: CanvasItem, now: float, contact: float, activate: float, expires: float, head: Vector2, visual_scale: float) -> void:
 	var t := now - contact
 	if now < activate:return
 	if now < activate+.28:

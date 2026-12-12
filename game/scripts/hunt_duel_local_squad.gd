@@ -938,6 +938,7 @@ func _resolve_uram_spirit_taunt() -> void:
 	_play(enemy, "idle")
 	enemy.contact = -1.0
 	enemy.uram_spirit_taunt_hit = elapsed
+	story_contact_audio.emit("campaign_uram_alert",2)
 	enemy.uram_spirit_taunt_scale = cast.scale
 	enemy.uram_spirit_turn_from = enemy.actor.preview.pivot.rotation.y
 	enemy.uram_spirit_taunt_start = elapsed + UramRes072.TAUNT_SETTLE
@@ -2770,6 +2771,8 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		_remember_saebom_proximity(target,_target(2))
 		target.saebom_switch_hit_until=elapsed+OrdinaryHitAccent.END
 		saebom_switch_hit=bool(target.get("saebom_melee_pending",false))
+	if i==1 and key=="attack" and uram_basic_v6!=null:
+		uram_basic_v6.shatter(j, int(units[i].get("uram_combo_hit",1))-1)
 	hits.append({"from":i,"target":j,"type":key,"result":"hit","hp":target.hp})
 	var approved_wildlife := i >= ally_slots and wildlife_audio != null and WildlifeAudio.replaces(units[i].id, key)
 	if approved_wildlife:
@@ -2780,7 +2783,11 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 			var ranged_bom_cue := i==2 and campaign_saebom!=null and ((key=="attack" and not bool(units[i].get("bom_shove",false))) or (key=="skill" and not bool(units[i].get("bom_near_skill",false))))
 			if not approved_wildlife and not ranged_bom_cue and not res070_hit and not (i==0 and key=="attack" and story_han_basic_v6!=null):
 				var cue := source+("_basic" if key=="attack" else "_"+key)
-				story_contact_audio.emit("campaign_"+cue if i==0 or (i==1 and key=="attack") else cue,2)
+				if i==1 and key=="attack" and uram_basic_v6!=null:
+					cue="campaign_uram_left" if units[i].get("uram_combo_hit",1)==2 else "campaign_uram_right"
+				elif i==0 or (i==1 and key=="attack"):
+					cue="campaign_"+cue
+				story_contact_audio.emit(cue,2)
 		if j==0 and target.hp<hp_before:
 			var heavy: bool = i >= ally_slots and key in ["skill","chain"] and target.move in ["idle","run","walk"] and story_deer_shove_clock<0.0
 			story_contact_audio.emit("campaign_han_death" if target.hp<=0 else "campaign_han_heavy_hit" if heavy else "campaign_han_hit",4 if target.hp<=0 else 2 if heavy else 1)
@@ -3141,6 +3148,18 @@ func _draw_uram_spirit() -> void:
 		if joint >= 0:
 			belt = _project_actor_point(view, sk.to_global(sk.get_bone_global_pose(joint).origin))
 	if effect_level == 0:
+		var hit_at:float=uram_res072.slam.get("hit_at",-INF)
+		for index in squad_stuns:
+			var applied:float=squad_stuns[index]
+			var age:=elapsed-applied
+			if index<ally_slots or units[index].hp<=0 or absf(applied-hit_at)>.06 or age<0 or age>=.42:continue
+			var fade:=1.-smoothstep(.11,.42,age)
+			paint.draw_set_transform(units[index].feet,0.,Vector2(1.,.43))
+			var radius:=22.+12.*smoothstep(.0,.19,age)
+			for width in [14.,7.,3.]:
+				paint.draw_arc(Vector2.ZERO,radius,0.,TAU,48,Color(1.,.44,.04,fade*3./width),width,true)
+			paint.draw_arc(Vector2.ZERO,radius,0.,TAU,48,Color(1.,.96,.75,fade),2.,true)
+			paint.draw_set_transform(Vector2.ZERO)
 		uram_res072.draw(paint, elapsed, _uram_spirit_shield(), belt, unit.feet)
 	for i in range(ally_slots, units.size()):
 		var enemy := units[i]

@@ -5,6 +5,9 @@ var battle:
  get:return owner_ref.get_ref() if owner_ref!=null else null
 const AIR=preload("res://scripts/uram_00129/fist.gdshader")
 const GROUND=preload("res://scripts/uram_00129/ground.gdshader")
+const AMBER=preload("res://assets/uram501/amber.png")
+const SHARDS=preload("res://assets/uram501/fracture.png")
+var bursts=[]
 var pool=[]
 var prior=10.0
 var fired=[false,false]
@@ -29,6 +32,8 @@ func sync():
   if t>=[.24,.54][i] and t<.9 and not fired[i]:
    fired[i]=true;emit_pass(i)
  prior=t
+ for i in range(bursts.size()-1,-1,-1):
+  if b.elapsed-bursts[i].t>.54:bursts.remove_at(i)
  for i in range(events.size()-1,-1,-1):
   var e=events[i];var age=float(b.elapsed)-float(e.at)
   if age>1.55:
@@ -52,16 +57,48 @@ func emit_pass(pass_id):
  ground.material.set_shader_parameter("age",0.);ground.material.set_shader_parameter("seed",pass_id*8.)
  pair.merge({"at":float(b.elapsed),"start":start,"end":end,"feet":feet,"prey":prey,"pass":pass_id},true);events.append(pair)
  stats["right" if pass_id==0 else "left"]+=1
+func shatter(target:int,beat:int):
+ if battle.effect_level==2 or beat not in [0,1]:return
+ var foe=battle.units[target]
+ bursts.append({"t":battle.elapsed,"p":battle._combat_shoulder(foe,.72),"foot":foe.feet,"h":beat})
+
 func _draw():
- if battle==null or battle.effect_level>0:return
+ if battle==null or battle.effect_level==2:return
+ var u=battle.units[slot]
+ if u.move=="attack" and u.victim>=battle.ally_slots and u.victim<battle.units.size():
+  var beat=int(u.get("uram_combo_hit",0))
+  if beat<2:
+   var phase=(float(u.age)*1.15-[.36,.66][beat])/.27+1.
+   if phase>0.:
+    var view=u.actor.preview
+    var rig=view.combat_art.skeleton
+    var bone=rig.find_bone("RightHand" if beat==0 else "LeftHand")
+    if bone>=0:
+     var hand:Vector2=battle._project_actor_point(view,rig.to_global(rig.get_bone_global_pose(bone).origin))
+     var end:Vector2=battle._combat_shoulder(battle.units[u.victim],.72)
+     # The rear hand winds up behind the shield. Launch beyond the silhouette.
+     var chest:Vector2=battle._combat_shoulder(u,.72)
+     var axis=chest.direction_to(end)
+     hand+=axis*maxf(0.,22.-(hand-chest).dot(axis))
+     var dir=hand.direction_to(end)
+     var p=hand.lerp(end-dir*(20.+beat*8.),smoothstep(.05,1.,phase))
+     draw_set_transform(p,dir.angle()-.17,Vector2.ONE)
+     draw_texture_rect_region(AMBER,Rect2(-64,-32,96,64),Rect2(clampi(int(phase*5),0,4)*192,beat*128,192,128))
+     draw_set_transform(Vector2.ZERO)
+ for e in bursts:
+  var frame=int((battle.elapsed-e.t)*30.)
+  if frame>=0 and frame<16:
+   draw_texture_rect_region(SHARDS,Rect2(e.p-Vector2(128,96),Vector2(256,192)),Rect2((frame%4)*192,(floori(frame/4.)+4*e.h)*144,192,144))
+ if battle.effect_level>0:return
+ _draw_dust(battle.elapsed)
  for e in events:
   var age=float(battle.elapsed)-float(e.at)
   if age<.16 or age>1.05:continue
   var a=age-.16;var life=1.-smoothstep(.22,.89,a)
   var dir:Vector2=e.start.direction_to(e.end);var perp=dir.orthogonal()
   for i in 9:
-   var u=float(i)/9.;var drift=sin(float(i)*2.4+e.pass)*8.
-   var p:Vector2=e.start.lerp(e.end,u)+perp*(drift+a*(float(i%3)-1.)*15.)+dir*a*22.
+   var fraction=float(i)/9.;var drift=sin(float(i)*2.4+e.pass)*8.
+   var p:Vector2=e.start.lerp(e.end,fraction)+perp*(drift+a*(float(i%3)-1.)*15.)+dir*a*22.
    var color=Color(1.,.57,.16,life*.42)
    draw_line(p-dir*(2.+i%3),p+dir*(2.+i%3),color,.8,true)
 
@@ -69,7 +106,7 @@ func setup(owner,index:int):owner_ref=weakref(owner);slot=index
 func begin():prior=-1.;fired=[false,false]
 func clear():
  for e in pool:e.air.hide();e.ground.hide();e.busy=false
- events.clear();prior=-1.;fired=[false,false];queue_redraw()
+ bursts.clear();events.clear();prior=-1.;fired=[false,false];queue_redraw()
 func _available():
  for pair in pool:
   if not pair.busy:return pair
@@ -79,7 +116,30 @@ func _make_pair():
  for key in ["air","ground"]:
   var sprite=Sprite2D.new();sprite.texture=pixel
   var mat=ShaderMaterial.new();mat.shader=AIR if key=="air" else GROUND;sprite.material=mat
-  if key=="air":add_child(sprite)
+  if key=="air":
+   sprite.show_behind_parent=true
+   add_child(sprite)
   else:battle.add_child(sprite)
   sprite.hide();pair[key]=sprite
  pool.append(pair);return pair
+
+func _draw_dust(clock):
+ for e in bursts:
+  var t=clock-e.t
+  if t<0. or t>.4:continue
+  var h=e.h
+  var r=(22.+h*12.)*sqrt(min(1.,t/.21+.045))
+  var fade=1.-smoothstep(.055,.26,t)
+  var p=e.p
+  for k in 3:
+   draw_arc(p,r,0,TAU,50,Color(1.,.35+k*.21,.056+k*.14,fade*[.13,.32,.86][k]),[9.,4.,1.6][k],true)
+  for i in 12:
+   var d=Vector2.RIGHT.rotated(i*2.399+.22)
+   var v=r*(.78+.55*abs(sin(i*23.)))
+   draw_line(p+d*v,p+d*(v+(.4+h*.6)*fade*(7.+7.*abs(sin(i*7.)))),Color(1.,.68,.23,fade),1.55,true)
+  for i in 18:
+   var f=t/(.27+.12*abs(sin(i*7.)))
+   if f>=1.:continue
+   var pos=e.foot+Vector2((f*(1.6+h*.5)-.5)*(14.+25.*abs(cos(i*8.))),11.*sin(i*12.47)-11.*f*abs(sin(i*7.)))
+   draw_circle(pos,(3.+7.*f)*(.6+.55*abs(sin(i*22.))),Color(.79,.49,.24,(1.-f)*.175))
+   if i%2==0:draw_circle(pos-Vector2(0,14.*sin(PI*f)),1.18*(1.-f),Color(.47,.25,.074,.84*(1.-f)))

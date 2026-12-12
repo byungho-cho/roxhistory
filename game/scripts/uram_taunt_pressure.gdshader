@@ -27,5 +27,6 @@ void fragment(){
 	float dust=ash*.18;
 	vec3 gold=mix(vec3(.97,.37,.065),vec3(1.,.89,.51),clamp(hot+glint,0.,1.));
 	vec3 col=mix(vec3(.39,.29,.19),gold,energy/max(.001,energy+dust));
-	COLOR=vec4(col,clamp(energy+dust,0.,.82));
+	float flash=exp(-age*5.8);
+	COLOR=vec4(col+vec3(.52,.14,.012)*flash,clamp(energy*(1.+.66*flash)+dust,0.,.96));
 }

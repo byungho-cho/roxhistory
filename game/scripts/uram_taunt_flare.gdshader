@@ -37,5 +37,5 @@ void fragment(){
 	float breath=exp(-pow((r-edge)/10.,2.))*push*.20;
 	a+=breath;
 	vec3 col=mix(vec3(.91,.15,.025),vec3(1.,.57,.12),clamp(vein*.7+texture*.42,0.,1.));
-	COLOR=vec4(col,clamp(a,0.,.65));
+	COLOR=vec4(col,clamp(a*(.60+.40*smoothstep(1.91,1.99,age)+.57*exp(-pow(abs(age-2.04)/.115,2.))),0.,.83));
 }

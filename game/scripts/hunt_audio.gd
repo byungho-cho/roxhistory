@@ -72,6 +72,9 @@ func _ready() -> void:
 		var cue_path := CAMPAIGN_SOUND_ROOT + cue_name + ".wav"
 		if ResourceLoader.exists(cue_path): streams["campaign_" + cue_name] = load(cue_path)
 	streams["campaign_bom_skill"] = preload("res://scripts/saebom_approved/spin-four.wav") if preload("res://scripts/hunt_model_selection.gd").legacy else preload("res://scripts/combat_retouch_00125/saebom-general.wav")
+	streams["campaign_uram_right"] = preload("res://assets/uram501/right.wav")
+	streams["campaign_uram_left"] = preload("res://assets/uram501/left.wav")
+	streams["campaign_uram_alert"] = preload("res://assets/uram501/alert.wav")
 	streams["campaign_uram_ground"] = preload("res://assets/audio/uram-2sp-weight/uram-ground-thump.wav")
 	add_child(han_skill_sound);han_skill_sound.configure(HAN_ATTACK_STREAMS["res070_han_skill"],[0.,.86,1.70,1.80,1.90,2.0])
 	for i in range(2,6): han_skill_sound.events[i]=1.70+float(i-2)*.10/.70
