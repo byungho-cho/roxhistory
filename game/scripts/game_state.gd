@@ -321,6 +321,10 @@ func start_new(debug_settings := {}, skip_tutorial := false) -> bool:
 func save_position(pos: Vector2) -> bool:
 	if state.is_empty():
 		return false
+	# An unchanged position needs neither another disk transaction nor a full
+	# village changed notification. Other gameplay commits remain untouched.
+	if state.get("position") == [pos.x,pos.y]:
+		return true
 	var next := state.duplicate(true)
 	next.position = [pos.x,pos.y]
 	return commit(next)

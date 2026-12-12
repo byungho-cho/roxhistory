@@ -309,7 +309,7 @@ func build_participants()->void:
 
 func open_level_up(hero:String)->void:
 	if is_instance_valid(level_panel) or leaving or first_story_attempt:return
-	level_panel=preload("res://scripts/hero_level_up_screen.gd").new()
+	level_panel=load("res://scripts/hero_level_up_screen.gd").new()
 	level_panel.app=app
 	level_panel.selected=HeroGrowth.HEROES.find(hero)
 	level_panel.return_action=dismiss_level_up

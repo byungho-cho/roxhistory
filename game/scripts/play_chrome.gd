@@ -66,7 +66,7 @@ func create_minimap()->void:
 func resource_rail_rect() -> Rect2:
 	var k:=VillageHudArt.factor(app)
 	var edge:=VillageHudArt.inset(app)
-	return Rect2(Vector2(app.w-edge.x-692*k,edge.y+4.77*k),Vector2(627,45)*k)
+	return Rect2(Vector2(app.w-edge.x-720*k,edge.y+4.77*k),Vector2(627,45)*k)
 
 func slot(kind: String) -> Rect2:
 	var index := RESOURCE_KEYS.find(kind)
@@ -119,7 +119,7 @@ func draw_resource_rail(font:Font)->void:
 
 func minimap_center()->Vector2:
 	var k:=VillageHudArt.factor(app)
-	return Vector2(app.w-VillageHudArt.inset(app).x-77.25*k,VillageHudArt.inset(app).y+128.58*k)
+	return Vector2(app.w-VillageHudArt.inset(app).x-77.25*k,VillageHudArt.inset(app).y+138.58*k)
 func settings_rect()->Rect2:
 	var k:=VillageHudArt.factor(app)
 	return Rect2(Vector2(app.w-VillageHudArt.inset(app).x-60.23*k,VillageHudArt.inset(app).y-5.99*k),Vector2.ONE*60.23*k)
@@ -128,7 +128,9 @@ func minimap_hit_rect()->Rect2:
 	return Rect2(minimap_center()-Vector2.ONE*77.25*k,Vector2.ONE*154.5*k)
 func gps_rect()->Rect2:
 	var k:=VillageHudArt.factor(app)
-	return Rect2(minimap_center()+Vector2(-25.7,55)*k,Vector2.ONE*51.4*k)
+	var previous:=Rect2(minimap_center()+Vector2(-25.7,55)*k,Vector2.ONE*51.4*k)
+	# Five percent uses the original button height, not the screen height.
+	return Rect2(previous.get_center()-Vector2(0,previous.size.y*.05)-previous.size*.55,previous.size*1.1)
 
 func layout_refill_targets()->void:
 	for key in refill_targets:

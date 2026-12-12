@@ -13,8 +13,9 @@ const PAPER := Color("fff2d2")
 const MOSS := Color("b7bfab")
 const GOLD := Color("e5c280")
 const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
-const LEVEL_UP := preload("res://scripts/hero_level_up_screen.gd")
-const LABELS := LEVEL_UP.DATA
+const LEVEL_UP_PATH := "res://scripts/hero_level_up_screen.gd"
+const LABELS := preload("res://scripts/hero_presentation_data.gd").DATA
+var level_up_media: Script
 const ROLE_ART := preload("res://scripts/hunt_readiness_art.gd")
 const SERIF := preload(ART + "NotoSerifKR-Black.ttf")
 const SANS := preload("res://assets/fonts/NotoSansKR.ttf")
@@ -68,6 +69,7 @@ static func active_party(state: Dictionary, available: Array) -> Array[String]:
 
 
 func _ready() -> void:
+	level_up_media = load(LEVEL_UP_PATH)
 	name = "HuntPartyPicker"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 100
@@ -137,7 +139,7 @@ func build_hero() -> void:
 func preview_roster_row(index: int) -> void:
 	show_preview(index)
 	preview_voice.stop()
-	preview_voice.stream = LEVEL_UP.TOUCH_VOICES[index]
+	preview_voice.stream = level_up_media.TOUCH_VOICES[index]
 	preview_voice.play()
 
 
@@ -159,15 +161,15 @@ func show_preview(index: int, animate := true) -> void:
 
 
 func build_valley_actor(index: int, _id: String) -> void:
-	var unit := PREVIEW_HEIGHT / LEVEL_UP.CLIP_BODY_HEIGHT
-	var bounds := Rect2(PREVIEW_FEET - LEVEL_UP.CLIP_FOOT * unit, LEVEL_UP.CLIP_SOURCE_SIZE * unit)
+	var unit: float = PREVIEW_HEIGHT / level_up_media.CLIP_BODY_HEIGHT
+	var bounds := Rect2(PREVIEW_FEET - level_up_media.CLIP_FOOT * unit, level_up_media.CLIP_SOURCE_SIZE * unit)
 	looping_preview = true
 	var material := ShaderMaterial.new()
 	material.shader = ALPHA
-	poster = picture(preview_layer, LEVEL_UP.CLIP_STARTS[index][0], bounds)
+	poster = picture(preview_layer, level_up_media.CLIP_STARTS[index][0], bounds)
 	video = VideoStreamPlayer.new()
 	video.expand = true
-	video.stream = LEVEL_UP.LEVEL_UP_CLIPS[index][0]
+	video.stream = level_up_media.LEVEL_UP_CLIPS[index][0]
 	video.position = bounds.position
 	video.size = bounds.size
 	video.material = material
@@ -189,7 +191,7 @@ func play_packed(action: bool) -> void:
 	poster.show()
 	video.hide()
 	video.stop()
-	var clips: Array = LEVEL_UP.LEVEL_UP_CLIPS[preview_index]
+	var clips: Array = level_up_media.LEVEL_UP_CLIPS[preview_index]
 	var clip_index := 1 if action else 0
 	video.stream = clips[clip_index]
 	video.loop = not action

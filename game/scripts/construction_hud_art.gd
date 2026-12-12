@@ -58,8 +58,13 @@ static func install_action(control:DemoButton,key:String)->void:
 static func refresh_action(control:DemoButton)->void:
 	var key:String=control.get_meta("action_kind")
 	control.art_feedback.get_node("ActionIcon").texture=texture(FINAL+key+("-off.png" if control.disabled else "-on.png"))
+	var icon:TextureRect=control.art_feedback.get_node("ActionIcon")
+	if key=="upgrade" and not control.disabled:
+		if icon.material==null:
+			var ink:=ShaderMaterial.new();ink.shader=preload("res://shaders/construction_upgrade_yellow.gdshader");icon.material=ink
+	else:icon.material=null
 	var label:Label=control.art_feedback.get_node("LabelLayers/ActionName")
-	label.add_theme_color_override("font_color",Color("d4d4d6") if control.disabled else (Color("312006") if key=="upgrade" else Color("fff5eb")))
+	label.add_theme_color_override("font_color",Color("d4d4d6") if control.disabled else Color("fff5eb"))
 	control.modulate.a=.8 if control.disabled else 1.
 static func place_group(app:Node,desired:Vector2,extent:Vector2)->Vector2:
 	var lower:float=app.h-app.safe.y

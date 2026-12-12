@@ -32,7 +32,7 @@ static func inset(app:Node)->Vector2:
 	return Vector2(maxf(app.safe.x,31.625*factor(app)),maxf(app.safe.y,31.378*factor(app)))
 
 static func footer(app:Node)->float:
-	return app.h-inset(app).y-97.0*factor(app)
+	return app.h-inset(app).y-97.0*factor(app)*1.3
 
 static func panel(fill:Color,radius:int=12)->StyleBoxFlat:
 	var skin:=StyleBoxFlat.new()

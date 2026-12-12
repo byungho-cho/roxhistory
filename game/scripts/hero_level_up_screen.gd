@@ -82,12 +82,7 @@ const VALLEY_SPAN_RATIO := 366.0 / 960.0
 const HEROES_PER_PANORAMA := 3
 const LEVEL_UP_AURA := preload("res://scripts/village_upgrade_feedback.gd")
 const VALLEY_PANORAMAS := [VALLEY_TERRAIN, preload("res://assets/ui/hero-level-up/valley/riverbend.jpg")]
-const DATA := [
-	["한결", "han", "근접", "ally-melee", "han-3sp-A.png"],
-	["우람", "uram", "방어", "ally-tank", "uram-3sp.png"],
-	["새봄", "saebom", "원거리", "ally-ranged", "saebom-3sp-transparent.png"],
-	["가희", "gahui", "치유", "ally-healer", ""], ["바우", "bau", "주술", "ally-shaman", ""]
-]
+const DATA := preload("res://scripts/hero_presentation_data.gd").DATA
 const ROSTER_PORTRAITS := [HUD_ART.PORTRAITS.hangyeol,HUD_ART.PORTRAITS.uram,HUD_ART.PORTRAITS.saebom,HUD_ART.PORTRAITS.gahui,HUD_ART.PORTRAITS.bau]
 const PREVIEW_SKILLS := {
 	3: [

@@ -7,6 +7,23 @@ const HIT_SIZE:=Vector2(44,44)
 var app:Node
 var signs:Dictionary={}
 var dirty:=true
+var suppressed:=""
+var fades:Dictionary={}
+
+func suppress(key:String)->void:
+	if suppressed==key:return
+	var previous:=suppressed;suppressed=key;dirty=true
+	if signs.has(key):
+		var marker:Control=signs[key]
+		marker.hide();marker.set_meta("restoring",false)
+		if fades.has(key) and fades[key].is_valid():fades[key].kill()
+	if signs.has(previous) and previous!=key:
+		var marker:Control=signs[previous]
+		marker.modulate.a=0.;marker.set_meta("restoring",true)
+		var tween:=create_tween();fades[previous]=tween
+		tween.tween_property(marker,"modulate:a",1.,.4)
+		tween.finished.connect(func():
+			if is_instance_valid(marker):marker.set_meta("restoring",false))
 
 func _init(owner:Node)->void:
 	app=owner
@@ -48,7 +65,7 @@ func hit_key(screen_point: Vector2) -> String:
 	for key in signs:
 		var marker: Control = signs[key]
 		var bounds := marker.get_global_rect()
-		if not marker.is_visible_in_tree() or not bounds.has_point(screen_point):continue
+		if key==suppressed or marker.get_meta("restoring",false) or not marker.is_visible_in_tree() or not bounds.has_point(screen_point):continue
 		if app.resident_panel.hud_occludes(bounds):continue
 		var world_art: Node2D = marker.get_meta("world_art")
 		if world_art.position.y > frontmost:
@@ -66,6 +83,7 @@ func _process(_delta:float)->void:
 	var hit_extent:=maxf(HIT_SIZE.x,visual_extent+4.0)
 	for key in signs:
 		var marker:Control=signs[key]
+		if key==suppressed:marker.hide();continue
 		var sprite:Sprite2D=app.world.building_sprite(key)
 		if not is_instance_valid(sprite) or not sprite.is_visible_in_tree():
 			marker.hide()

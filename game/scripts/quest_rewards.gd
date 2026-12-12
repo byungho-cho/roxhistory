@@ -48,12 +48,12 @@ static func caption(app:Node,parent:Control,value:String,rect:Rect2,font_size:in
 	return label
 
 static func install_entry(app:Node)->Label:
-	var k:=VillageHudArt.factor(app)
-	var at:=Vector2(VillageHudArt.inset(app).x,VillageHudArt.footer(app)+15*k)
-	var journal:=art_button(app,app.stage,"JournalButton",Rect2(at,Vector2(75,82)*k),app.quest_details)
+	var k:=VillageHudArt.factor(app)*1.3
+	var at:=Vector2(VillageHudArt.inset(app).x,VillageHudArt.footer(app))
+	var journal:=art_button(app,app.stage,"JournalButton",Rect2(at,Vector2(82,103)*k),app.quest_details)
 	journal.z_index=35
 	entry_art(app,journal,VillageHudArt.MISSION,"임무",1.0)
-	var button:=art_button(app,app.stage,"QuestRewardEntry",Rect2(at+Vector2(79*k,0),Vector2(75,82)*k),func():
+	var button:=art_button(app,app.stage,"QuestRewardEntry",Rect2(at+Vector2(91*k,0),Vector2(82,103)*k),func():
 		if not app.modal and not app.world_map_open and not app.map_transition_active:open(app),"")
 	button.z_index=35
 	entry_art(app,button,VillageHudArt.REWARD,"보상",1.0)
@@ -64,13 +64,14 @@ static func install_entry(app:Node)->Label:
 	return caption(app,badge,"",Rect2(Vector2.ZERO,badge.size),roundi(14*k),Color.WHITE)
 
 static func entry_art(app:Node,button:DemoButton,icon:Texture2D,title:String,_visible_height:float,_icon_scale:float=1.0)->void:
-	var k:=VillageHudArt.factor(app)
-	app.picture(button,VillageHudArt.PLINTH,Rect2(Vector2(0,30)*k,Vector2(75,52)*k))
+	var k:=VillageHudArt.factor(app)*1.3
+	app.picture(button,VillageHudArt.PLINTH,Rect2(Vector2(3,45)*k,Vector2(75,52)*k))
 	var dimensions:=Vector2(35.2,42.4) if title=="임무" else Vector2(39.408,40)
-	var at:=Vector2((75-dimensions.x)*.5,57-dimensions.y)
+	dimensions*=54.4/dimensions.y
+	var at:=Vector2((82-dimensions.x)*.5,69-dimensions.y)
 	var image:TextureRect=app.picture(button,icon,Rect2(at*k,dimensions*k))
 	image.name="EntryIcon";image.set_meta("visible_baseline",dimensions.y*k)
-	caption(app,button,title,Rect2(Vector2(6.5,54)*k,Vector2(62,20)*k),roundi(9.8*k),CREAM)
+	caption(app,button,title,Rect2(Vector2(9.5,69)*k,Vector2(62,20)*k),roundi(12*k),CREAM)
 
 static func paper_style() -> StyleBoxFlat:
 	var paper := StyleBoxFlat.new()

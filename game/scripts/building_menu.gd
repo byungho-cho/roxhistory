@@ -8,6 +8,7 @@ var saved_camera_offset:=Vector2.ZERO
 var framing_active:=false
 var state_dirty:=true
 var entrance: Tween
+var focus_visual: Control
 var final_positions: Array[Vector2] = []
 var layout_bounds:=Rect2()
 var layout_bottom:=-1.0
@@ -51,12 +52,19 @@ func _ready()->void:
 	for control in [upgrade_button,demolish_button]: final_positions.append(control.position)
 	app.model.changed.connect(func():state_dirty=true)
 	hide()
+	focus_visual=preload("res://scripts/building_selection_focus.gd").new(app)
+	get_parent().add_child.call_deferred(focus_visual)
+	focus_visual.hide();focus_visual.set_process(false)
 func close()->void:
+	if is_instance_valid(focus_visual):focus_visual.release()
+	var signs:Node=app.stage.get_node_or_null("BuildingUpgradeSigns") if is_instance_valid(app.stage) else null
+	if signs:signs.suppress("")
 	reset_entrance()
 	selected_key="";hide()
 	restore_framing()
 	framing_active=false
 func _exit_tree()->void:
+	if is_instance_valid(focus_visual):focus_visual.release();focus_visual.queue_free()
 	restore_framing()
 func restore_framing()->void:
 	if framing_active and is_instance_valid(app.world):
@@ -99,6 +107,9 @@ func show_at(screen_point:Vector2)->bool:
 	get_parent().move_child(self,get_parent().get_child_count()-1) # GUI hit order also precedes resident bubbles.
 	show();refresh()
 	if visible:
+		focus_visual.select(key)
+		var signs:Node=app.stage.get_node_or_null("BuildingUpgradeSigns")
+		if signs:signs.suppress(key)
 		play_entrance()
 		app.audio.cue("building_select")
 	return true

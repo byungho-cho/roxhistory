@@ -44,7 +44,7 @@ var bird_wait := 11.0
 var nature_random := RandomNumberGenerator.new()
 var last_interface_ms := -1000
 const APPROVED := {
-	"debug_click":"menu-stone-tap", "building_select":"building-select", "bird":"bird-calls",
+	"debug_click":"menu-stone-tap", "bird":"bird-calls",
 	"complete":"construction-complete", "reward":"reward-obtain", "river":"river-flow",
 	"hearth":"hearth-fire",
 }
@@ -60,6 +60,7 @@ func _ready() -> void:
 		streams[key] = load("res://assets/audio/"+key+".wav")
 	for key in APPROVED:
 		streams[key] = load("res://assets/audio/d0004-approved/"+APPROVED[key]+".wav")
+	streams["building_select"] = preload("res://assets/audio/village-selection-00132/building-select-b.wav")
 	streams["quest_click"] = preload("res://assets/audio/d0001-approved/quest-click.wav")
 	streams["upgrade_fanfare"] = preload("res://assets/ui/d0027/B-brass-fanfare.mp3")
 	streams["action_click"] = streams["quest_click"]

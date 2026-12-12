@@ -1,0 +1,1202 @@
+{
+  "baseline_commit": "c9e6d01f6dd943d7aff4212f44ba87966bc3250b",
+  "deleted": [
+    {
+      "path": "game/assets/ui/d0020/popup-button-gold-normal-166x44.svg",
+      "bytes": 1641,
+      "sha256": "423008ecf64f61fdd239e193c3bc5e2505d6559e4c7e3f5c6f65bf5791abcfe7",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0020/popup-button-gold-normal-166x44.svg.import",
+      "bytes": 1110,
+      "sha256": "0b172f14ecba9f7d7a65805132c48e8aaa76cf2a9f4efecc4e652019d998e051",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0020/popup-button-sapphire-disabled-192x44.svg",
+      "bytes": 1677,
+      "sha256": "cd0f57589098e2f167b490987976eb392aa9f0382ce89d59d00caaffa515b12b",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0020/popup-button-sapphire-disabled-192x44.svg.import",
+      "bytes": 1128,
+      "sha256": "08be2e4caabf5120eb906ccab6c513e8fa38c01fb13de8b2f10419be2487451d",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0021/popup-button-gold-volume-166x44.svg",
+      "bytes": 2803,
+      "sha256": "ca9897361f058d6ce326ca2f95588371e737984858aac7655f4617aad5778bf7",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0021/popup-button-gold-volume-166x44.svg.import",
+      "bytes": 1109,
+      "sha256": "a09b4dae5e3a2994fc8f9ea691d1b7ffa462dd542ec76993531e7dcbd34c54e3",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0021/popup-button-stone-gray-disabled-192x44.svg",
+      "bytes": 2759,
+      "sha256": "6daad3d52605666250a0eb30a9cbd9c9925789c0624d63d4bbc18d57e220f864",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0021/popup-button-stone-gray-disabled-192x44.svg.import",
+      "bytes": 1133,
+      "sha256": "d0eb7d9125b4abcf1a2357b1f4602778c826ab53b5fcc4e7dd624a7273b56c56",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0024/08-ui-back-button.png",
+      "bytes": 9287,
+      "sha256": "08e573c9cb353ce83272909540ae18344e924d365ded53102f53f28d70a5eef3",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0024/08-ui-back-button.png.import",
+      "bytes": 971,
+      "sha256": "220d2438d88867b6dceb3baa343ea3b0937b4feda76b87b1d84b47ffccd4f9ce",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0026/common-sapphire-default.svg",
+      "bytes": 1257,
+      "sha256": "b025c6ad6d0676650536a49dd19a24cfa0195c7684a063a69059460ece3eb7f8",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0026/common-sapphire-default.svg.import",
+      "bytes": 1086,
+      "sha256": "34c82fdf6a0261abd8d040b811342ea22cfbbc7af8b733b1a19ada6b00437fdb",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0027/approved-three-heads-atlas.png",
+      "bytes": 1801773,
+      "sha256": "7bd58f9b6498a990abf672553dd47ed21c56780cf68c302545be352c9929ec4a",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0027/approved-three-heads-atlas.png.import",
+      "bytes": 998,
+      "sha256": "b14004e414ef803ea6d123a240e67abfcfc6e9edda1e874b94ab201bbc9155e7",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0027/hangeul-portrait.png",
+      "bytes": 27920,
+      "sha256": "8ab44a29575a4f1699b0ec872bf65cea19b348e16726e714a23b98cfdc969738",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0027/hangeul-portrait.png.import",
+      "bytes": 968,
+      "sha256": "81513b3a56ac9bf2a5a4591728dccf80f84b83d133adf6979e27f62a5aa61093",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0027/saebom-portrait.png",
+      "bytes": 26323,
+      "sha256": "8f0e61bd41db92e2586c35f35a2f98e818e93b122f2d50caf2c4307f1478951b",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0027/saebom-portrait.png.import",
+      "bytes": 965,
+      "sha256": "25da1671d13f0345ab2da063b358e07ea887c5af75df62162fc8108bbf3bb4ac",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0027/uram-portrait.png",
+      "bytes": 28838,
+      "sha256": "4c1ab87834442443e199a305b2c7bccea2fd410a3c0f4971ee6507f34037c1b3",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0027/uram-portrait.png.import",
+      "bytes": 958,
+      "sha256": "8e30507abf42b41e29c744508737da761d3f045638639061b02ac560335d0205",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0031/reward-badge.png",
+      "bytes": 7955,
+      "sha256": "2bf2981fccb717bd47884677888cc2d5786babdfff709036eda14abe16d57dd4",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0031/reward-badge.png.import",
+      "bytes": 956,
+      "sha256": "0c5e92beee5b75ad691a019c4d6ef8aeb7b9b487a355f4b7222b2c5bd9d9a21b",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0031/reward-tile.png",
+      "bytes": 24085,
+      "sha256": "cb738191e7c7fd450738bd59e12efcc13fe19dec6b4f128842b4ed703e4f31fd",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0031/reward-tile.png.import",
+      "bytes": 953,
+      "sha256": "ba4c212a4491f6d9d36731064c698a364c069c12f4069286daa2737ca8ff0574",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0039/pending-bubble.svg",
+      "bytes": 632,
+      "sha256": "bb9dadaf6595685ce3bf38b44a7fccbc8369e5a4e61b8f0bfc4a3ac1a680a1c7",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0039/pending-bubble.svg.import",
+      "bytes": 1058,
+      "sha256": "0ec457801fab968a79c08df27b8052d56940edba19cda208c2f1ea17d0a13214",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0048/hud-brush-30@2x.png",
+      "bytes": 3880,
+      "sha256": "fd9ac36357b1a3a501b5cdfa6b641fdff3f94580d15d30bda00039876e91bb7e",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0048/hud-brush-30@2x.png.import",
+      "bytes": 965,
+      "sha256": "956cebfd2c61df2fad6eef665d2fc2bb898094b9a14eca2256448c9eeb9a04a8",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0048/hud-diamond-art@2x.png",
+      "bytes": 13335,
+      "sha256": "b45f6fe003e1f6ca3008ced518b4feb3525d5903a37e5d600ed99b10b9f45c3c",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0048/hud-diamond-art@2x.png.import",
+      "bytes": 974,
+      "sha256": "e5caf045127beac316cdc453f2914b7584d8040cefdffbc3cf1ffa7c65f82995",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0090/pause_slide_arrow.svg",
+      "bytes": 233,
+      "sha256": "ac9c2a07f24ac550ec4dc3458b28db8f908e3fd7d7100c1ad78466b0454c6721",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0090/pause_slide_arrow.svg.import",
+      "bytes": 1068,
+      "sha256": "b024638bb3b5d4412d12ae13d4550d52925fd67632e08c56b9890c7f8b4d346c",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0090/power_ally.svg",
+      "bytes": 2053,
+      "sha256": "ff7517451c70832dd59a0fdb54ea929e2a767f65c91eb41117851b8737a0b589",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0090/power_ally.svg.import",
+      "bytes": 1046,
+      "sha256": "c81d9278d48f6deb19334da49e1b9b24f9a45fecf4e9376d32d0ceab29ed82ed",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0090/power_enemy.svg",
+      "bytes": 2054,
+      "sha256": "6d20b349def0c4b52f53a97ab3a695d9b139d11f01692b5401237a9a49c60ad0",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0090/power_enemy.svg.import",
+      "bytes": 1050,
+      "sha256": "2f15a0888d52eba445f423da4757612febd5919472af873a20b8dad41c7248b3",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/buttons/auto_ready.png",
+      "bytes": 41065,
+      "sha256": "5f63bddb4baab88b88fe4372076484fb144a1f656e9d37c69113d1d561d78de7",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/buttons/auto_ready.png.import",
+      "bytes": 957,
+      "sha256": "261661a385b37c96cc2ebafa003348c0f9153a209ca7effda50bff330612fdd4",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/buttons/prep_ready.png",
+      "bytes": 55864,
+      "sha256": "dbbf5fd8bda92c285e0f7c773bb99f0bfd33279eb23c959751b97fb0628b9899",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/buttons/prep_ready.png.import",
+      "bytes": 958,
+      "sha256": "415ca8599ed1f95fe7242da1088ed4b6d56969db3515022aeedcdb1ddffd68e3",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/han-2sp.png",
+      "bytes": 3994,
+      "sha256": "abe4c0aac2578198d3524d36e325c9735e02acbdafc0cf7373410c0740341e27",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/han-2sp.png.import",
+      "bytes": 953,
+      "sha256": "f6b23c29352555e5248cdb5538f97dee154842589d6156fbe51f22f408e7bb40",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/han-3sp.png",
+      "bytes": 3333,
+      "sha256": "6a87b3ef7beb15eddb83f06dfbb476bf53f1b36789e658233be2291194be766b",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/han-3sp.png.import",
+      "bytes": 952,
+      "sha256": "6eb2847f6e4ebb3f79935d7f550e991fa171027c497c46a410327c0549dd00c8",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/normal-ready-rim.svg",
+      "bytes": 1241,
+      "sha256": "dda53c9de5a87f1a2d1be441f44fde99c8dc44aab690abcc05a01865f99bc6b4",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/normal-ready-rim.svg.import",
+      "bytes": 1076,
+      "sha256": "28699a253e4f94257e5159a23f0789bbe03dfa753f224fea0cd26a7a70ca0d8e",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/portrait-han.png",
+      "bytes": 947741,
+      "sha256": "42043ad755269144840a5a19e3aeab54a632eec65cf2d03b274e03fb41de40c0",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/portrait-han.png.import",
+      "bytes": 968,
+      "sha256": "890c04c37a70e4f383c08e93543133864cf7eaa8e445ed39d45e524dfb450eb7",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/portrait-inner-rim.svg",
+      "bytes": 543,
+      "sha256": "f69b4116665d8b9c1531ba28c3d785b3f141e68c0c2747a9a0e7a80da1bb3ca3",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/portrait-inner-rim.svg.import",
+      "bytes": 1083,
+      "sha256": "072e35f592ffaed6e7f230d48e0f9d26b556ce301be221552c3485f240232814",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/portrait-saebom.png",
+      "bytes": 862662,
+      "sha256": "7276ab068f264fe1e1c85c23cb54ec0a054d5ab44bc9b4306559ee4034c1136d",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/portrait-saebom.png.import",
+      "bytes": 977,
+      "sha256": "3306bc1a2b6ec797425d112a82c54109566bfb0cbec6ff7139b62131cfb60716",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/portrait-uram.png",
+      "bytes": 1354786,
+      "sha256": "ab6c5fba42edbdb723be41cd41fe80460eaa3abca801f31ef25335d917f62966",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/portrait-uram.png.import",
+      "bytes": 971,
+      "sha256": "7d9e2b90051c7c6ac57cb4ca101d567519ce1b2859321056493692fae5fa0329",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/saebom-2sp.png",
+      "bytes": 3495,
+      "sha256": "dc68c65fb0451dc56d4ce541229957cf34e886d4ca4fb00c24879d34aab7c174",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/saebom-2sp.png.import",
+      "bytes": 961,
+      "sha256": "70f93943cc135231ba591a668e00182841564ea77525050c3ba4f9984a8443ca",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/saebom-3sp.png",
+      "bytes": 4392,
+      "sha256": "661921181b34b8811aad1b77a9c6c611aebf47acf5fbc5a2b24f62c05f7e01ee",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/saebom-3sp.png.import",
+      "bytes": 962,
+      "sha256": "cd9407270ffd61c3ba11a48a1944842b5d3ace2331cf39217828d33486da6a03",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/ultimate-ready-rim.svg",
+      "bytes": 1582,
+      "sha256": "ee6b8dd7d51fc4847c2025cccd45963465025f89eef8989147b4bacf46caf5e4",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/ultimate-ready-rim.svg.import",
+      "bytes": 1082,
+      "sha256": "0b501f973bcd3b30ab36b019a8e2b4250c7ae083930099bd408ae38eb458364c",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/uram-2sp.png",
+      "bytes": 7748,
+      "sha256": "ab2024d9aebeb30fa07acaee868c5e2162be677f8a4568a9f92d94ed42c12b43",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/d0097/figma-final/uram-2sp.png.import",
+      "bytes": 956,
+      "sha256": "23db70899b299aadaa29ed7084505955677e395b14f02fc2061c6a9e4d0f527f",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/followup-00128/demolish-off.png",
+      "bytes": 4474,
+      "sha256": "a7e8f84207d2122b8c32459bec7abd2668fcbaf001dc836476db01ac05efb208",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/followup-00128/demolish-off.png.import",
+      "bytes": 964,
+      "sha256": "3f43009d596eca3c8a064ba31ec2b7d3986809e31c479c2dab8229944cc190af",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/followup-00128/demolish-on.png",
+      "bytes": 5675,
+      "sha256": "28ebd2d0c7eed97bc75d6d89b3a3d9a4f0098866155357e743c00d191f576c7c",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/followup-00128/demolish-on.png.import",
+      "bytes": 962,
+      "sha256": "dc1ac26efa982ce4c733fbeae21166182a5b5435b5fe1b602b7773c7bec186c7",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/followup-00128/stone-label-base.svg",
+      "bytes": 417,
+      "sha256": "74194e481fdc87d4921bdcc03be8d00f8d85069da95ae9fe3ea2ff7ca2a56a91",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/followup-00128/stone-label-base.svg.import",
+      "bytes": 1074,
+      "sha256": "232276e9da60f537281e51270e64539dabc7d19c8eae651c5104154913c0b4c1",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/followup-00128/upgrade-off.png",
+      "bytes": 4231,
+      "sha256": "e8233197abe2861fc3f0bdf92dc31df03709e30620c5d3a97cba179108d0374a",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/followup-00128/upgrade-off.png.import",
+      "bytes": 962,
+      "sha256": "c34943ac962745466d7e3de179f21b0bdcda1b81b5968af43162aebb3831fa3d",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/followup-00128/upgrade-on.png",
+      "bytes": 5378,
+      "sha256": "3d74374092c1af58584941cf0509c2f9b63760ee0b09b93d3f828fdd75f372bd",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/followup-00128/upgrade-on.png.import",
+      "bytes": 959,
+      "sha256": "72a3b12c50e4e5ea486ffdb9fd864b4d943b5af74533d5074455119d52170e16",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/res064/han-action.ogv",
+      "bytes": 1294720,
+      "sha256": "60ca58271dd4f28b0960b95850e5bf1df0caecb1189f2e2e39cb891ae32b003b",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/res064/han-action.ogv.uid",
+      "bytes": 19,
+      "sha256": "22d809b4a49a8c8a5faec2668035a350395b83eef17056e4153c02126d6374f8",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/res064/han-levelup-idle.ogv",
+      "bytes": 832240,
+      "sha256": "ff7309807dd6dff93e68dbf8f18a83e940799dd4f784d7da82368bbee027f4e9",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/res064/han-levelup-idle.ogv.uid",
+      "bytes": 20,
+      "sha256": "a7d6e25fef775c6121bf65b89c08f2ab0696c19705209dd88e5824ac3da863d1",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/res064/saebom-action.ogv",
+      "bytes": 1573302,
+      "sha256": "6b1ccf4e0a33d2abe6e12ed69f4700ca7a5a373c2c1bc744dc8da0220c05f148",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/res064/saebom-action.ogv.uid",
+      "bytes": 20,
+      "sha256": "391b12a288d8ef1341f3018a546ad4de1f22e02485a7bbcce105599422d7e8de",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/res064/saebom-levelup-idle.ogv",
+      "bytes": 2474977,
+      "sha256": "ccf3942edbca9691d5ca24a0985c12ea674e3348257087d5c0a85651f0ea41f7",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/res064/saebom-levelup-idle.ogv.uid",
+      "bytes": 20,
+      "sha256": "ee78d438f54d5ec97338ca8c889ea17b6b2a84f41eaa14f2653348af2ba1d211",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/s40700-00124/uram-v3-battle-ready.png",
+      "bytes": 1227931,
+      "sha256": "8892f5eabf65e3559174db97752d47df7aa941e710f3bb1e00a3b04d6f866508",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/s40700-00124/uram-v3-battle-ready.png.import",
+      "bytes": 1001,
+      "sha256": "664dacae190a574f737a09933305ac24933c8aa8b477990435c19a1634383aed",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/valley/bau-levelup-post-touch-idle.ogv",
+      "bytes": 3057824,
+      "sha256": "afd2b672d00d651d4d5daddd5012e33de870aea41f16d765fa87baa22c7d1eff",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/valley/bau-levelup-post-touch-idle.ogv.uid",
+      "bytes": 20,
+      "sha256": "cba8f08ff836acc628cfb67ccaa928b948d74e43edf6e2771bf4fbb80b4500bc",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/valley/bau-start.png",
+      "bytes": 399395,
+      "sha256": "e09f6cab6c17af5e8a3d12c6c09e0b84f5b51ed1bb13b70d6573373590421ab5",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/valley/bau-start.png.import",
+      "bytes": 962,
+      "sha256": "5c0fae4b2277f785220f4814f219d23bcee44551107a2834a11719875d9a880a",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/valley/gahui-levelup-post-touch-idle.ogv",
+      "bytes": 3071180,
+      "sha256": "2007a9e4ca668b6b3cc3186f06badf2068d41972672d5ffa46485d573b7c228f",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/valley/gahui-levelup-post-touch-idle.ogv.uid",
+      "bytes": 20,
+      "sha256": "20daa47f8f8d789fc6b31cde4d4ee00e87426a4d37f306201dfbde4a11332e5a",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/valley/uram-levelup-post-touch-idle.ogv",
+      "bytes": 1611664,
+      "sha256": "802d7eec9d50fd98df206186bc84c67d741607a87ed1eb61e6704601c2847e91",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hero-level-up/valley/uram-levelup-post-touch-idle.ogv.uid",
+      "bytes": 19,
+      "sha256": "d702bb6667fdda34ee91649acf6eb72efd1a33b175682b4567b81d715349272c",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/bau-2sp.png",
+      "bytes": 11249,
+      "sha256": "2313876686247773080fb047f3d7cb51db332429c6f903dd3387a2c21b12497c",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/bau-2sp.png.import",
+      "bytes": 951,
+      "sha256": "effc05eebff4c60ca88f202da95e23e9364615fcd2ad701b8c4e48bd6319ffcb",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/bau-3sp.png",
+      "bytes": 15149,
+      "sha256": "28f358647c0da83f32c463632cae9d7ae6dca9e2973672b115dfff17fa1d31dd",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/bau-3sp.png.import",
+      "bytes": 950,
+      "sha256": "eef0f430fd7f8e58e2db829a51881877a68f10d02195a4907937e0737fbfc225",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/gahui-2sp.png",
+      "bytes": 11506,
+      "sha256": "9d866cdb471edd1d6a15464e9e0f4db577394af58965dfabf670c4fb86c56533",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/gahui-2sp.png.import",
+      "bytes": 956,
+      "sha256": "9fce1f91e4cc90bb619de17a42a6358dfcc5ef086e52640455f64df385ad6811",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/gahui-3sp.png",
+      "bytes": 10304,
+      "sha256": "d0d491c5b011183ace3c967b318480807042c931015bcf0fc54d3f0ef0343e25",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/gahui-3sp.png.import",
+      "bytes": 957,
+      "sha256": "5e0b2513483a640d20d153b55ad2ab7668daa2a633fb200ebc03b4e00f04eec2",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/han-2sp.png",
+      "bytes": 3994,
+      "sha256": "abe4c0aac2578198d3524d36e325c9735e02acbdafc0cf7373410c0740341e27",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/han-2sp.png.import",
+      "bytes": 951,
+      "sha256": "662b5c8f833839b5ea36d4f3baf41f3373d72f9dc89340538dcc5054bdd4f221",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/han-3sp.png",
+      "bytes": 3333,
+      "sha256": "6a87b3ef7beb15eddb83f06dfbb476bf53f1b36789e658233be2291194be766b",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/han-3sp.png.import",
+      "bytes": 951,
+      "sha256": "ff743a9482300d02e2eef2ac79529ec2abd956961f7fb7a552a63d6ad7a4ffc6",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/portrait-bau.png",
+      "bytes": 2157333,
+      "sha256": "d830a91301d91f40ce93f3466d1325227199d52b3ee95f2ce585c55330a04ac4",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/portrait-bau.png.import",
+      "bytes": 966,
+      "sha256": "3c8c1a06bb3467ed392ad1a0a1c704fa6fe466fbbb0914255c6ba68bd7bb9118",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/portrait-gahui.png",
+      "bytes": 1440716,
+      "sha256": "77c58b231cb8049d7493bd99188195aac5c8913dab85537665bc5224c220518b",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/portrait-gahui.png.import",
+      "bytes": 971,
+      "sha256": "0a81f428f9a7d30232536bcd4260b8f2dc97d94913bc4a7da3fb27e7ddcf5a04",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/portrait-han.png",
+      "bytes": 947741,
+      "sha256": "42043ad755269144840a5a19e3aeab54a632eec65cf2d03b274e03fb41de40c0",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/portrait-han.png.import",
+      "bytes": 966,
+      "sha256": "e74cc0807cbe3faa51595417fb2dd92b3a13662eb43579efe730784452953a81",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/portrait-saebom.png",
+      "bytes": 862662,
+      "sha256": "7276ab068f264fe1e1c85c23cb54ec0a054d5ab44bc9b4306559ee4034c1136d",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/portrait-saebom.png.import",
+      "bytes": 975,
+      "sha256": "141a17cc7134fa2fb14bb58decda987527eb1c617032ae08088aec5b57614d18",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/portrait-uram.png",
+      "bytes": 1354786,
+      "sha256": "ab6c5fba42edbdb723be41cd41fe80460eaa3abca801f31ef25335d917f62966",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/portrait-uram.png.import",
+      "bytes": 969,
+      "sha256": "29752ef0beca1e4c9a7c046c54ea2adbb19e4ed2bc472ed1fe13e3a613a789b6",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/saebom-2sp.png",
+      "bytes": 3495,
+      "sha256": "dc68c65fb0451dc56d4ce541229957cf34e886d4ca4fb00c24879d34aab7c174",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/saebom-2sp.png.import",
+      "bytes": 960,
+      "sha256": "48a4faf38304432bc2a33a2878c04cc64a349d065651f79967b4115c992e335a",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/saebom-3sp.png",
+      "bytes": 33648,
+      "sha256": "8b8f6917fb718f26f54039951c6c0a22eaf77dce58af07ef010078d0fa65a9b7",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/saebom-3sp.png.import",
+      "bytes": 960,
+      "sha256": "78992dd1965cc9007caa68a26a94c552804af64f1bc5dcae5c90099e303a9050",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/uram-2sp.png",
+      "bytes": 7748,
+      "sha256": "ab2024d9aebeb30fa07acaee868c5e2162be677f8a4568a9f92d94ed42c12b43",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hud-final-00114/uram-2sp.png.import",
+      "bytes": 954,
+      "sha256": "c2a215d7dc2957681bf2a5c4dc786f838de07a80503fc5a8b046684ce7fc3cbd",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-combat-portraits/han-defeated.png",
+      "bytes": 752390,
+      "sha256": "9c2cf57ac3b5f5013e7235b8fe1c2eeaefcb6ef5d0b7b1fa3926afa298ed2389",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-combat-portraits/han-defeated.png.import",
+      "bytes": 972,
+      "sha256": "efc7d952cabd2528cb7565b5acbc43523f404975bc08f02f21e86e9af29ae553",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-combat-portraits/han-hit.png",
+      "bytes": 952269,
+      "sha256": "80c4425864f91f276f8d653869352cd676de3ee23e2ad9e92746cd24b5942920",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-combat-portraits/han-hit.png.import",
+      "bytes": 956,
+      "sha256": "5f4141acd40c3d06811caff0f65db17ccd33a142d8e21564f927746ce285a850",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-integrated-00117/bau_hit_v3.png",
+      "bytes": 91449,
+      "sha256": "5d2111b94d5fed247cfc2d6426eeafc038b0574ec8f8ec088e02bc25c357d9af",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-integrated-00117/bau_hit_v3.png.import",
+      "bytes": 966,
+      "sha256": "49df9b2db3b28ea29db73b2e3dc4412b36cdd5643d5dfe98c66ccb9864321cea",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-integrated-00117/gahui_hit_v3.png",
+      "bytes": 87645,
+      "sha256": "8c48a4667977a32499efa0b281edfa30c367b5a4cf46edfb544f8d2ac6048ce0",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-integrated-00117/gahui_hit_v3.png.import",
+      "bytes": 972,
+      "sha256": "7aaa939b28171d355c134e35302edf48e7c105559b9dd41703282d2bb2d85acb",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-integrated-00117/saebom_hit_v3.png",
+      "bytes": 92450,
+      "sha256": "e1bc954e5d6395178ae3c54dd1ada90f54a403e7c2258884dc9217008d1b8698",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-integrated-00117/saebom_hit_v3.png.import",
+      "bytes": 975,
+      "sha256": "2d9dc34fa574e7c2692142908818bb51652e1d0661ccbf57ca16022cf77742ca",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-integrated-00117/uram_hit_v3.png",
+      "bytes": 91334,
+      "sha256": "ec38eb79bf1aa8eea86656d75b69e43d2783a12d5163b1848e91ff3253793944",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-integrated-00117/uram_hit_v3.png.import",
+      "bytes": 969,
+      "sha256": "27641ee9979b67b467ee7b973c2ba12ca2a42eae654e86429a307918de4d9604",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-party-02f/12_roster_gahui_locked.png",
+      "bytes": 5182,
+      "sha256": "3008061ee68af1b1386224ab926720a78c97e2384a4b9a5b52ac35b16a9c7d3d",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-party-02f/12_roster_gahui_locked.png.import",
+      "bytes": 995,
+      "sha256": "f5476d30bd64712f836468a078ed17576e1e9e4bc6ebe04398a2b641c315a7b4",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-party-02f/13_roster_bau_locked.png",
+      "bytes": 6470,
+      "sha256": "3dd9bd81c5b38432f0283081585f7d7b1aa6b836c2e9f87c76e8115dfc508a02",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-party-02f/13_roster_bau_locked.png.import",
+      "bytes": 988,
+      "sha256": "86f56ba1d4fd11642ba1d9ab1d353e6e92123f1f868f10dc9fa323916a0ea0c8",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-prep-02e/back.svg",
+      "bytes": 2894,
+      "sha256": "d7430fa723935e14325cd1372ed82169c12463f2c327d89cc1fc7d70653428ba",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-prep-02e/back.svg.import",
+      "bytes": 1036,
+      "sha256": "c70bdb2e2e0c2368e4b285307362f032e6ed6cb9e22f731f5fea015d1c17f7f4",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-prep-02e/camera.png",
+      "bytes": 13754,
+      "sha256": "e0d9c751cfddeba95e64456093808e5b846341dec9f159fcdd187b4d9309cc6d",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-prep-02e/camera.png.import",
+      "bytes": 946,
+      "sha256": "6e67a3138437c744f9d70050fce42467fc8a3d946face6fb71f5097eef7bafba",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-prep-02e/han-portrait.png",
+      "bytes": 947741,
+      "sha256": "42043ad755269144840a5a19e3aeab54a632eec65cf2d03b274e03fb41de40c0",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-prep-02e/han-portrait.png.import",
+      "bytes": 963,
+      "sha256": "5de8c6117ece8d72b381e3b218c44f2e2e6a98e8e7f05c0a2cf5f5ef4d8d8732",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-prep-02e/title-stone.png",
+      "bytes": 68960,
+      "sha256": "be2ea157b49870d17f2e802535b6325c630cdf7b70fe766b83b85133c26ef464",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-prep-02e/title-stone.png.import",
+      "bytes": 961,
+      "sha256": "f671b46cb8367f995bde693740c5c370f9015c9acf6d805340c8b5dca4fb3842",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-selection-00120/chapter_stone_plate.png",
+      "bytes": 6897,
+      "sha256": "167c0972a959e2063a7787efe5d7f38445a80fbb3ab06424ec57a24cd3103166",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunt-selection-00120/chapter_stone_plate.png.import",
+      "bytes": 991,
+      "sha256": "b67ea0a4fc3a509ff15e7a9f95e2a75c668eb0bffcca4bdbe19fcdc3e2e6552c",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunting-combat/svg/skills/orb-active.svg",
+      "bytes": 1647,
+      "sha256": "1310c2f5c9f06006291d236124af9839d46ea651f42896ee6b2b66ef14976027",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunting-combat/svg/skills/orb-active.svg.import",
+      "bytes": 1067,
+      "sha256": "16997d48d01d39a379a723320f807954740832bbf70f8e0b9d8dcc43eabe8d2e",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunting-combat/svg/skills/orb-inactive.svg",
+      "bytes": 1647,
+      "sha256": "2445fc8e851927f4088696be2d888d6f50df6b2b200cc6c8da631f044c499c61",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/hunting-combat/svg/skills/orb-inactive.svg.import",
+      "bytes": 1073,
+      "sha256": "9543212f4bc03c7ab4eb036a74f3309e606240431b6875331ad24a1156d1f299",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/minimap-player-figma-v001.svg",
+      "bytes": 376,
+      "sha256": "ff243d3a2369081a95f6c7a51fad0304a7ebc97a083bf2ee176d45dc07fb9def",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/minimap-player-figma-v001.svg.import",
+      "bytes": 1086,
+      "sha256": "3c0b485aa46631d030eaeafb11877b4f4365bf43724264d164310d027de600f2",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/review-v037/minimap-ring.png",
+      "bytes": 20386,
+      "sha256": "4731a8742d29d9d2aa664e1f32a263dc63b5f5a81b4e337d1eb1c56294eb8c28",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/review-v037/minimap-ring.png.import",
+      "bytes": 962,
+      "sha256": "a5ba7e4d890cf78a5a8ff3f2e15325ede52fb183113466da97b86323ef7136a7",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/review-v037/settings-figma.png",
+      "bytes": 7682,
+      "sha256": "733b779057475254869c8aaec69c6b7a08dfce9be65eefcb7ac1bf797fb85a3e",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/review-v037/settings-figma.png.import",
+      "bytes": 967,
+      "sha256": "bd02ee72129c7985c6d43293df11ac194c5b52ea47e94924089e42dee279c88f",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/bau-2sp-off.png",
+      "bytes": 15846,
+      "sha256": "bc154e4909bad6eac0d964dcfa579caafc1b01dae1efd14912695ed88d61628c",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/bau-2sp-off.png.import",
+      "bytes": 965,
+      "sha256": "539da2b5b5c8f45f7122459fca305af90a813a72a36508eed4224108558becdd",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/bau-3sp-off.png",
+      "bytes": 18188,
+      "sha256": "384c7c401d07fb17e5ad6a3150c7b37a7ffe0ab5aee203ea41c09f0eeb077fe8",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/bau-3sp-off.png.import",
+      "bytes": 966,
+      "sha256": "4723e65bbc75d05b74da3b680117c0679fb756d28d401bd17ae02b49f1f27c81",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/gahui-2sp-off.png",
+      "bytes": 17171,
+      "sha256": "de6a5a4055304c93689ad6cce0554d887cbab9ed894a5019ceee8634b693991e",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/gahui-2sp-off.png.import",
+      "bytes": 972,
+      "sha256": "e2519da3becbafabb0d2c7056b99c462b0430e28bdda155bf0a9d2a41f1b5946",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/gahui-3sp-off.png",
+      "bytes": 16926,
+      "sha256": "3df3cb5b926dbc1346c538e0f5740fa4b5b56eb70a43714ddaa9bd79d021f8e2",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/gahui-3sp-off.png.import",
+      "bytes": 972,
+      "sha256": "af6ceb9791dd8d465331a3856faaf257b144571db5d96cbfe0fbf41758eefedc",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/han-2sp-off.png",
+      "bytes": 17865,
+      "sha256": "52b3537fca1d300868fb6818b03f503c62a457c50887bd40f2c26f1676925a6f",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/han-2sp-off.png.import",
+      "bytes": 966,
+      "sha256": "905e05631a40a222b16e8ca3f829dc77daee10aff8401f638e3782b42f045892",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/han-3sp-off.png",
+      "bytes": 18719,
+      "sha256": "3da3d8eb4bb7d5dd035da0fde58781f0d28d7899b5e1450cd113ba76336fb40f",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/han-3sp-off.png.import",
+      "bytes": 966,
+      "sha256": "59f65bf894a35a8d90eb22a2d456d17fcf57030499dfbff82e9678522275288d",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/saebom-2sp-off.png",
+      "bytes": 18215,
+      "sha256": "bfd3e81b5cd2584ab75c530cdb8865916eafc080c61eb8294ca33c2912ab52f4",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/saebom-2sp-off.png.import",
+      "bytes": 975,
+      "sha256": "ceee18faf2046467c1d651efe49dfede1cea511b1e79380df23e9a3ab7f6c8a9",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/saebom-3sp-off.png",
+      "bytes": 21250,
+      "sha256": "e0bce41014585b162ef359c8f2f8de8db43d7ab112533a46fadd8cf833f7bd2c",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/saebom-3sp-off.png.import",
+      "bytes": 974,
+      "sha256": "b57d3a301f51c9d945030b3c1b1d0041546cc2f766710eb843968f2e932cd639",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/uram-2sp-off.png",
+      "bytes": 27355,
+      "sha256": "6df41099b20a73060bedd553121fa8f8c719fd532dd84551818b2934a6398880",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/uram-2sp-off.png.import",
+      "bytes": 968,
+      "sha256": "98b2d98ce0e786099cb5b87ffd28421e74dabf9669bd86b4c2a0a485ee1d1fb2",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/uram-3sp-off.png",
+      "bytes": 29921,
+      "sha256": "462f6b1bc76ffbf7dc1aa4e3ad02915ba5b79ca5d5fafb6bcb2743682e0a897a",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/skill-charge-final/uram-3sp-off.png.import",
+      "bytes": 968,
+      "sha256": "2b3f6b014765ed8823526c716ba27d02f2143ea9ff8b3f2326ec8efc901fbc6f",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/test-roster/han.png",
+      "bytes": 947741,
+      "sha256": "42043ad755269144840a5a19e3aeab54a632eec65cf2d03b274e03fb41de40c0",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/test-roster/han.png.import",
+      "bytes": 935,
+      "sha256": "e5ad7aaca8e38f7d372f82c1a52167504e92bc03de3c1357d47a3924a394dfcb",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/test-roster/saebom.png",
+      "bytes": 862662,
+      "sha256": "7276ab068f264fe1e1c85c23cb54ec0a054d5ab44bc9b4306559ee4034c1136d",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/test-roster/saebom.png.import",
+      "bytes": 944,
+      "sha256": "3556ddb20735682e55deaf6a691a49cd1f91b327a0e998aa3f2ec1720ff1334b",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/test-roster/uram.png",
+      "bytes": 1354786,
+      "sha256": "ab6c5fba42edbdb723be41cd41fe80460eaa3abca801f31ef25335d917f62966",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/test-roster/uram.png.import",
+      "bytes": 938,
+      "sha256": "5fa0873457cf36fb558b190992e2b67a1793c06be3a76167c53bb60a85f78156",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/v0159/cost-brush.png",
+      "bytes": 915171,
+      "sha256": "5e608f98000c804f91c67e2f01c01ba64f1ff38895c4fb29bd0f100377986ac2",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/v0159/cost-brush.png.import",
+      "bytes": 949,
+      "sha256": "1f3976efc22e3aa9d86143f3722dafe723af99d7fd01427de18157d6fd48abfc",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/v034/chief-portrait.png",
+      "bytes": 1504111,
+      "sha256": "d0b2554d3b6f99f183a66d93df5b1bca7ce096534a0a2c1e0e2e3b40601967bc",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/ui/v034/chief-portrait.png.import",
+      "bytes": 961,
+      "sha256": "ffa6bae526d6571636ef124136426426f920772524d76b5a7c6cb8f144c0c53a",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/design_han_v3/deer_chestnut.gdshader",
+      "bytes": 1500,
+      "sha256": "f0d4164ac9a4dd9d81dd64dc9218ee9f77efa26ff1c1dac8eaff0a6f6e8ece8b",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/design_han_v3/deer_chestnut.gdshader.uid",
+      "bytes": 20,
+      "sha256": "03b9795c377dd67200460958f93fe1ef2769686fd461e855324a49df88107afe",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/design_han_v3/uram_anime.gdshader",
+      "bytes": 1940,
+      "sha256": "27fc38a399d2fdfaaef2d7866eafc051cac1e60d1124544e1c5f782f6b619fb2",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/design_han_v3/uram_anime.gdshader.uid",
+      "bytes": 20,
+      "sha256": "109c702a4b578ebd2e4368fe8ba097b2a0d1ec2f95951fb7990aa82ff4abb056",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/design_han_v3/v3_anime.gdshader",
+      "bytes": 1189,
+      "sha256": "dcb4fbb7b045971dae56b1e5912446bb3a63691030ade65f93964d2c5b9ac5b0",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/design_han_v3/v3_anime.gdshader.uid",
+      "bytes": 18,
+      "sha256": "6fee52958b8b495578349dabcbe9533f0614a69f7bbebf851b866d45bc18f1c8",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/scripts/battle_exit_countdown.gd",
+      "bytes": 3717,
+      "sha256": "44c3e45ab484097cb1df9458c6815d0d8ee4bdbed9cce5d548d48d01fe2a0e47",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/scripts/battle_exit_countdown.gd.uid",
+      "bytes": 20,
+      "sha256": "27cbd9b24548b1476dea8b908ed27f58ba45f0bf7a5255fd388ea4a595f324e4",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/scripts/hud_hit_overlay.gd",
+      "bytes": 535,
+      "sha256": "b521ea6f49bf252f42070dc55e79d6be58ae380ad85e6aa2c19d82d128c7bd83",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/scripts/hud_hit_overlay.gd.uid",
+      "bytes": 19,
+      "sha256": "760e62fae0cd52b1ad59aa4770dd0aa73bd38412f005f02005810e1cf6408130",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/scripts/saebom_v3/atlas.gdshader",
+      "bytes": 921,
+      "sha256": "4f1076df62cd26ad1cfdd75048940b0538182d71e439445b2fd9b564cf3ac0d5",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/scripts/saebom_v3/atlas.gdshader.uid",
+      "bytes": 18,
+      "sha256": "d27ef0ca76a68d3b92af13085eb7cb560bd332f957f756cb14fa9b0b181cfb77",
+      "reason": "unreachable runtime code/class/catalog/formatted-path/transitive resource graph; superseded UI/media/shader; provenance/licenses retained"
+    },
+    {
+      "path": "game/assets/audio/d0004-approved/building-select.wav",
+      "bytes": 176478,
+      "sha256": "9023e43aa392d7118ffeb5a3ed1a34dea1678b31389972d4cb221e5b0bb74eda",
+      "reason": "building_select replaced by exact approved00132 B WAV; old key removed from APPROVED loading map"
+    },
+    {
+      "path": "game/assets/audio/d0004-approved/building-select.wav.import",
+      "bytes": 531,
+      "sha256": "c2c2d23bb154fec125d6fc4d7773845392693c2461255e9be279a22959653a8d",
+      "reason": "building_select replaced by exact approved00132 B WAV; old key removed from APPROVED loading map"
+    }
+  ],
+  "bytes": 36882124,
+  "count": 198,
+  "note": "Only tracked game source resources; external design originals, active resident sheets, approved model/motion/audio, tests, release/installer history untouched.",
+  "retained_dynamic_paths": [
+    "game/assets/ui/d0097/buttons/auto_disabled.png",
+    "game/assets/ui/d0097/buttons/auto_disabled.png.import",
+    "game/assets/ui/d0097/buttons/prep_disabled.png",
+    "game/assets/ui/d0097/buttons/prep_disabled.png.import"
+  ]
+}

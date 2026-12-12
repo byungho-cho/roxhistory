@@ -29,7 +29,8 @@ var parry_work_mode: ProcessMode
 var parry_stage_mode: ProcessMode
 var debug_shortcut:DemoButton
 var debug_shortcut_icon:TextureRect
-const HUNT_SELECTION := preload("res://scripts/hunt_stage_selection.gd")
+const HUNT_SELECTION_PATH := "res://scripts/hunt_stage_selection.gd"
+const HERO_LEVEL_UP_PATH := "res://scripts/hero_level_up_screen.gd"
 var hunt_stage := 0
 const HUNT_CHAPTER_ONE := preload("res://scripts/hunt_chapter_one_catalog.gd")
 # Candidate-only route: disable to restore original deer for every saved stage.
@@ -412,7 +413,8 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 		"chapter": ChapterSelection.new(self).open()
 		"play": await play_hud(spread_hud)
 		"hero_level_up":
-			hero_level_up = preload("res://scripts/hero_level_up_screen.gd").new()
+			# Screen-owned art and clips must not be pinned by Main while in town.
+			hero_level_up = load(HERO_LEVEL_UP_PATH).new()
 			hero_level_up.app = self
 			stage.add_child(hero_level_up)
 			hero_level_up.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -422,7 +424,7 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 			stage.add_child(relic_codex)
 			relic_codex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		"hunt_select":
-			var selection := HUNT_SELECTION.new()
+			var selection: Control = load(HUNT_SELECTION_PATH).new()
 			selection.name="HuntStageSelection"
 			selection.app = self
 			selection.skip_entrance = previous == "hunt"
@@ -1601,7 +1603,7 @@ void fragment() {
 	world_map = null
 	if spread:await get_tree().process_frame
 	intro_probe_step("hud_map",map_started)
-	map_toggle=button(stage,"",toggle_world_map,false,"","");map_toggle.icon=VillageHudArt.MAP;map_toggle.expand_icon=true;map_toggle.add_theme_constant_override("icon_max_width",48);map_toggle.custom_minimum_size=Vector2.ZERO;map_toggle.position=chrome.gps_rect().position;map_toggle.size=chrome.gps_rect().size;map_toggle.z_index=31
+	map_toggle=button(stage,"",toggle_world_map,false,"","");map_toggle.icon=VillageHudArt.MAP;map_toggle.expand_icon=true;map_toggle.add_theme_constant_override("icon_max_width",roundi(chrome.gps_rect().size.x));map_toggle.custom_minimum_size=Vector2.ZERO;map_toggle.position=chrome.gps_rect().position;map_toggle.size=chrome.gps_rect().size;map_toggle.z_index=31
 	for state in ["normal","hover","pressed","focus"]:map_toggle.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	var settings_button:=button(stage,"",pause_game);settings_button.name="SettingsButton";settings_button.z_index=31
 	settings_button.icon=VillageHudArt.SETTINGS;settings_button.expand_icon=true
@@ -1715,7 +1717,7 @@ func toggle_menu()->void:
 func apply_menu_state(animated:bool=false)->void:
 	if not is_instance_valid(action_row):return
 	if menu_tween:menu_tween.kill()
-	var k:=VillageHudArt.factor(self)
+	var k:=VillageHudArt.factor(self)*1.3
 	var stride:=91.0*k
 	var action_count:=VILLAGE_ACTIONS.size()
 	var width:=593.0*k
