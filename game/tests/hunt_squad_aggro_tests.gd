@@ -53,13 +53,15 @@ func go()->void:
  q.units[3].feet=q.units[0].feet
  ck(q._target(3)==0,"point-blank zero distance stays finite and chooses the valid ally")
  ck([q._target(0),q._target(1),q._target(2)]==[3,4,5],"allied target selection unchanged")
- q.units[5].feet=Vector2(548,220)
- q.units[3].feet=Vector2(545,323)
- q.units[4].feet=Vector2(552,270)
+ q.units[0].feet=Vector2(250,100)
+ q.units[2].feet=Vector2(250,400)
+ q.story_encounter=preload("res://scripts/hunt_chapter_one_catalog.gd").encounter(8)
+ for i in range(3,6):q.units[i].feet=q.units[1].feet+q.FORWARD*100.+q.CROSS_AXIS*float(4-i)*45.
  for n in 240:
   for i in range(3,6):q._approach_enemy_slot(i,1,1./120.)
  ck(q._enemy_slot_ready(3,1) and q._enemy_slot_ready(4,1) and q._enemy_slot_ready(5,1),"three local foes reach their distinct tank slots without overlap")
  ck(q.units[3].feet.y>q.units[4].feet.y and q.units[4].feet.y>q.units[5].feet.y,"front and opposing flanks remain stable")
+ q.story_encounter={}
  q._begin(3,"attack",1)
  q.units[1].hp=0
  q.units[0].feet=Vector2(560,315)
@@ -71,10 +73,6 @@ func go()->void:
  ck([q._target(3),q._target(4),q._target(5)]==[2,2,2],"last living ally still targeted")
  q.units[2].hp=0
  ck(q._target(3)==-1 and q._target(4)==-1 and q._target(5)==-1,"does not target any knocked-out ally")
- q.configure_saebom_distance_drill("near")
- ck(q._target(3)==2,"dedicated near drill still attacks only Saebom")
- q.configure_saebom_distance_drill("far")
- ck(q._target(3)==1,"dedicated far drill still starts on Uram")
  q.free()
  print("AGGRO ",checks-bad,"/",checks)
  quit(bad)

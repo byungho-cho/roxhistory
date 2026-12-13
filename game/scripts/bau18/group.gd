@@ -5,8 +5,8 @@ var mid=Vector2.ZERO
 var extent=Vector2.ZERO
 var initial_rng_state
 var base_counts=[]
-func setup(owner_lab):
- super(owner_lab)
+func setup(battle_owner):
+ super(battle_owner)
  initial_rng_state=quake.rng.state
  for pool in [quake.branches,quake.blocks,quake.pebbles,quake.plumes]:
   base_counts.append(pool.size())

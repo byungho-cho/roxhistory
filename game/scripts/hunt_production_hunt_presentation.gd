@@ -38,8 +38,8 @@ const LAB_DEER_BASIC_TEXTURE := preload("res://assets/ui/hunt-impact/basic-conta
 const LAB_DEER_BASIC_SECONDS := .16
 
 
-func draw_lab_deer_basic(layer:Node2D,at:Vector2,age:float)->void:
-	# Exact shared-world Han/deer normal hit from hunt_duel_lab.
+func draw_deer_basic_hit(layer:Node2D,at:Vector2,age:float)->void:
+	# Exact shared-world Han/deer normal hit.
 	if age<0.0 or age>=LAB_DEER_BASIC_SECONDS:return
 	var fade:=1.0-smoothstep(.05,1.0,age/LAB_DEER_BASIC_SECONDS)
 	var extent:=Vector2(22,19)*1.28

@@ -23,10 +23,6 @@ var village_alerts: AndroidVillageNotifications
 var performance_diagnostics := PerformanceDiagnostics.new()
 const PERFORMANCE_HUD:=preload("res://scripts/performance_hud.gd")
 var performance_hud:PanelContainer
-var parry_lab: Control
-var parry_world_mode: ProcessMode
-var parry_work_mode: ProcessMode
-var parry_stage_mode: ProcessMode
 var debug_shortcut:DemoButton
 var debug_shortcut_icon:TextureRect
 const HUNT_SELECTION_PATH := "res://scripts/hunt_stage_selection.gd"
@@ -305,16 +301,12 @@ func install_patch_overlay() -> void:
 	preload("res://scripts/launch_patch_runtime.gd").install(get_tree())
 
 func queue_layout() -> void:
-	if is_instance_valid(parry_lab): return
 	if rebuilding or screen in ["hunt","intro"] or intro_leaving or village_entry_active():
 		return
 	rebuilding = true
 	call_deferred("relayout")
 
 func relayout() -> void:
-	if is_instance_valid(parry_lab):
-		rebuilding = false
-		return
 	if screen in ["hunt","intro","title"]:
 		if screen == "title":
 			update_window_layout()
@@ -1539,7 +1531,7 @@ void fragment() {
 	debug_shortcut.size=Vector2(48,48)
 	debug_shortcut.position=Vector2(w-safe.x-48,action_row.position.y-124)
 	debug_shortcut.z_index=36
-	add_parry_lab_entry(debug_shortcut.position-Vector2(0,57))
+	add_lab_entry(debug_shortcut.position-Vector2(0,57))
 	debug_shortcut_icon=picture(debug_shortcut,preload("res://assets/ui/v0158/debug-bug.svg"),Rect2(9,9,30,30))
 	update_debug_shortcut()
 	for data in VILLAGE_ACTIONS:
@@ -1837,9 +1829,6 @@ func first_construction_locked()->bool:
 func _process(delta: float) -> void:
 	if windows_unfocused_since >= 0:
 		update_windows_idle(Time.get_ticks_msec())
-	if is_instance_valid(parry_lab):
-		performance_diagnostics.tick(self,delta)
-		return
 	performance_diagnostics.tick(self,delta)
 	_tick_hunt_power_auto()
 	hunt_preloader.pump()
@@ -2394,51 +2383,13 @@ func show_development_settings()->void:
 	DevelopmentSettings.open(self)
 	enable_settings_backdrop()
 
-func start_parry_lab() -> void:
-	if can_open_lab():
-		begin_lab(load("res://scripts/d0090_parry_lab.gd").new())
+func show_lab_notice() -> void:
+	if screen == "play" and not modal and application_active:
+		toast("실험실은 준비 중입니다.")
 
-func can_open_lab() -> bool:
-	return screen == "play" and not modal and application_active
-
-func begin_lab(lab: Control) -> void:
-	if gestures: gestures.clear()
-	if is_instance_valid(joystick): joystick.clear()
-	if is_instance_valid(world):
-		world.player.settle_pan(false)
-		parry_world_mode = world.process_mode
-		world.process_mode = Node.PROCESS_MODE_DISABLED
-	if is_instance_valid(building_workflow):
-		parry_work_mode = building_workflow.process_mode
-		building_workflow.process_mode = Node.PROCESS_MODE_DISABLED
-	modal = true
-	parry_stage_mode = stage.process_mode
-	stage.process_mode = Node.PROCESS_MODE_DISABLED
-	stage.hide()
-	mount_parry_lab(lab)
-
-
-func mount_parry_lab(lab: Control) -> void:
-	parry_lab = lab
-	parry_lab.app = self
-	parry_lab.z_index = 57
-	parry_lab.exited.connect(exit_parry_lab)
-	ui.add_child(parry_lab)
-
-func exit_parry_lab() -> void:
-	if parry_lab.has_method("stop_preview_audio"): parry_lab.stop_preview_audio()
-	parry_lab.queue_free()
-	parry_lab = null
-	if is_instance_valid(world): world.process_mode = parry_world_mode
-	if is_instance_valid(building_workflow): building_workflow.process_mode = parry_work_mode
-	stage.process_mode = parry_stage_mode
-	stage.show()
-	modal = false
-	if is_instance_valid(world): world.player.presentation_paused = not application_active
-
-func add_parry_lab_entry(at: Vector2) -> void:
-	var lab := button(stage, "", start_parry_lab, false, "", "")
-	lab.name = "ParryLabEntry"
+func add_lab_entry(at: Vector2) -> void:
+	var lab := button(stage, "", show_lab_notice, false, "", "")
+	lab.name = "LabEntry"
 	lab.set_meta("semantic_text", "실험실")
 	picture(lab, preload("res://assets/ui/d0031/lab-flask.png"), Rect2(8, 8, 32, 32))
 	lab.custom_minimum_size = Vector2.ZERO
@@ -3326,10 +3277,6 @@ func go_back() -> void:
 	if is_instance_valid(hunt_power_ui) and hunt_power_ui.configuring:
 		hunt_power_ui.close_settings()
 		return
-	if is_instance_valid(parry_lab):
-		if parry_lab.has_method("close_results") and parry_lab.get("showing_result"): parry_lab.close_results()
-		else: exit_parry_lab()
-		return
 	if modal and is_instance_valid(overlay) and overlay.has_meta("full_screen_bag"):
 		close_modal()
 		return
@@ -3556,11 +3503,11 @@ func _notification(what: int) -> void:
 		sync_audio()
 		if is_instance_valid(world): world.feedback.clear_transients()
 		if is_instance_valid(joystick): joystick.clear()
-		if not overlay is CharacterGuide and not is_instance_valid(parry_lab):cancel_task()
+		if not overlay is CharacterGuide:cancel_task()
 		if is_instance_valid(world) and screen == "play":
 			world.player.direction = Vector2.ZERO
 			world.player.presentation_paused = true
-			if not was_demolition and not is_instance_valid(parry_lab):model.save_position(world.player.position)
+			if not was_demolition:model.save_position(world.player.position)
 	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		application_active = true
 		if screen=="title":call_deferred("check_title_update")
@@ -3571,7 +3518,7 @@ func _notification(what: int) -> void:
 		if is_instance_valid(world): world.player.presentation_paused = modal
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if screen in ["hunt","hunt_select"] and not remember_hunt_setup(): return
-		if is_instance_valid(world) and not is_instance_valid(parry_lab): model.save_position(world.player.position)
+		if is_instance_valid(world): model.save_position(world.player.position)
 		_quit_after_windows_cleanup()
 
 # Available actions use the selected option-3 gold pedestal; unavailable actions

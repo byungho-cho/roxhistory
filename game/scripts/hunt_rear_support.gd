@@ -6,7 +6,7 @@ var flank_sign=0.0
 func _init(b):source=weakref(b)
 func frontline()->Array[int]:
 	var b=source.get_ref();var result:Array[int]=[]
-	if b==null or not b.story_encounter.get("free_formation",false) or b.parry_drill or b.get_meta("laboratory_reuse_grip",false):return result
+	if b==null or not b.story_encounter.get("free_formation",false):return result
 	for i in [0,1]:
 		if b.units[i].hp>0 and not b.units[i].get("story_dormant",false):result.append(i)
 	return result

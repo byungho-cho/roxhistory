@@ -10,7 +10,6 @@ var hand_paths:Array[Dictionary]=[]
 var stamp_layer:ColorRect
 var stamp_source:=-INF
 var stamp_cued:=false
-var lab_suppress_guard_ground_sound:=false
 func _ready():
 	z_index=600
 	earth=load("res://scripts/uram_ultimate_earthbreak.gd").new()
@@ -47,8 +46,7 @@ func sync() -> void:
 			(stamp_layer.material as ShaderMaterial).set_shader_parameter("age",hit_age)
 		if not stamp_cued and hit_age>=0.:
 			stamp_cued=true
-			if slam or not lab_suppress_guard_ground_sound:
-				b.story_contact_audio.emit("campaign_uram_ground",2)
+			b.story_contact_audio.emit("campaign_uram_ground",2)
 	if b.uram_basic_v6!=null:
 		sweeps.clear();hand_paths.clear();queue_redraw();return
 	var age:float=unit.age*1.15

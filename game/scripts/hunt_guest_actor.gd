@@ -245,7 +245,7 @@ func visual_correction() -> float:
 	var material := display.material as ShaderMaterial
 	if material == null: return 1.0
 	var factor := 1.0
-	for key in ["visual_scale","ally_presentation_scale","focus_scale"]:
+	for key in ["visual_scale","ally_presentation_scale"]:
 		var value: Variant = material.get_shader_parameter(key)
 		if value != null: factor *= float(value)
 	return factor

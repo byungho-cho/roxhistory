@@ -60,7 +60,7 @@ func start(h):
  for frame in 600:
   h._process(1./60.)
   tags_hidden=tags_hidden and h.prep_tags.all(func(t):return not t.visible) and h.chapter_prep_foe_tags.all(func(t):return not t.visible)
-  if h.running:break
+  if h.running and (h.rules.first_hunt or (is_instance_valid(h.chapter_story_battle) and h.chapter_story_battle.battle_elapsed()>0.)):break
  check(h.running,"preparation transitions into running combat")
  check(tags_hidden,"deployment labels never reappear through transition and first HUD")
  await capture("First-Battle" if h.rules.first_hunt else "Replay-Battle")
@@ -73,6 +73,7 @@ func run():
  quick_checks()
  app=load("res://scenes/game.tscn").instantiate();root.add_child(app);app.set_process(false)
  await process_frame
+ app.model=GameState.new(SaveStore.new("user://qa_controls442"))
  app.application_active=true;app.model.start_new({},true)
  var first=await open_hunt(false)
  check(first.prep_ally_indices==[0] and first.rules.manual_only,"first 1-1 remains solo with manual lesson")
@@ -149,19 +150,23 @@ func run():
  var auto_heroes:Array=[]
  auto_battle.skill_started.connect(func(hero,_move,_cost):
   if hero not in auto_heroes:auto_heroes.append(hero))
- await tap(automatic.auto_button)
+ if not automatic.rules.auto_enabled:await tap(automatic.auto_button)
+ check(automatic.rules.auto_enabled,"AUTO enabled at combat start")
  for frame in 3600:
   automatic._process(1./60.)
   if automatic.result_shown:break
   if frame%60==0:await process_frame
  check(automatic.result_shown and auto_battle.story_outcome=="win","AUTO from initial charge wins with no further input")
+ print("AUTO heroes ",auto_heroes)
  check(auto_heroes.size()==3,"AUTO uses skills for all three living deployed heroes")
  var timed:Array=[]
  for rate in [1,2]:
+  seed(442)
   var timed_h=await open_hunt(true)
   await start(timed_h)
-  if rate==2:await tap(timed_h.speed_button)
+  if timed_h.battle_speed!=rate:await tap(timed_h.speed_button)
   var timed_b=timed_h.chapter_story_battle
+  seed(442)
   var at:float=timed_b.battle_elapsed()
   await tick(timed_h,600/rate)
   var game_elapsed:float=timed_b.battle_elapsed()-at
@@ -173,15 +178,3 @@ func run():
  print("CONTROLS442 timing normal=",normal," double=",double," casts=",casts)
  print("CONTROLS442 checks ",checks," failures ",failures)
  app.queue_free();await process_frame;quit(int(failures>0))
-
-
-
-
-
-
-
-
-
-
-
-

@@ -9,6 +9,7 @@ func ck(ok:bool,text:String):
  checks+=1;print('STORY482 ','PASS ' if ok else 'FAIL ',text)
  if not ok:failures+=1
 func shot(name:String):
+ if DisplayServer.get_name()=='headless':return
  await process_frame;await RenderingServer.frame_post_draw
  root.get_texture().get_image().save_png(OUT+'/'+name+'.png')
 func run():
@@ -19,6 +20,7 @@ func run():
   root.size=dims
   for number in [3,4]:
    var app=load('res://scenes/game.tscn').instantiate();root.add_child(app);await process_frame
+   app.model=GameState.new(SaveStore.new('user://qa_story_%d'%number))
    app.application_active=true;app.hunt_background_suppressed=true;app.model.start_new({},true);app.model.state[C.INTRO_SEEN_KEY]=true
    var clears={}
    for i in number-1:clears[C.STAGE_KEYS[i]]=true
@@ -85,5 +87,6 @@ func run():
     var moved=(b.get_global_transform()*p-h.ground.position)/h.ground.size
     ck(uv.distance_to(moved)<.00001 and h.battlefield.get_transform().is_equal_approx(b.get_transform()),'mobile story camera shares terrain/actors/rings affine transform')
    app.queue_free();for i in 6:await process_frame
+ DirAccess.make_dir_recursive_absolute(OUT)
  var f=FileAccess.open(OUT+'/verified-story-traces.json',FileAccess.WRITE);f.store_string(JSON.stringify(traces));f.close()
  print('STORY482 RESULT ',checks,' checks ',failures,' failures');quit(int(failures>0))

@@ -1,113 +1,141 @@
-
 extends SceneTree
-const Rules=preload("res://scripts/deer_hunt_rules.gd")
-var app
+const C=preload("res://scripts/hunt_chapter_one_catalog.gd")
 var checks:=0
-var fails:=0
-func _initialize()->void:call_deferred("run")
-func ck(label:String,ok:bool)->void:
- checks+=1
- print("CH1_URAM ",ok," ",label)
- if not ok:fails+=1
-func prepare(stage:int):
- if app.screen=="hunt":app.close_hunt()
- if app.modal:app.close_modal()
- app.hunt_stage=stage
- app.model.state.hunt_cleared=maxi(stage,int(app.model.state.get("hunt_cleared",0)))
- app.show_screen("hunt_select")
- await app.prepare_selected_hunt()
- await process_frame
- if app.screen!="hunt" or not is_instance_valid(app.hunt):
-  ck("real hunt opened",false)
-  return null
- var hunt:Control=app.hunt
- ck("normal encounter already holds all 59 frames before transition/cast",hunt.uram_nonparry_art_ready and hunt.uram_combined.frames.size()==59)
- hunt.set_process(false)
- hunt.arrival_finished=true
- hunt.transition_elapsed=-1.0
- hunt.assigned_cells.assign([0,5,3])
- hunt.start_combat()
- hunt.advance_transition(hunt.TRANSITION_SECONDS)
- hunt.update_actors(.05)
- hunt.rules.exchange_clock=-100.
- hunt.rules.charges.assign([3.,3.,3.])
- hunt.update_combat_ui()
- return hunt
-func tap(hunt)->bool:
- var button:Button=hunt.party_cards[1].hud.chain_button
- if button.disabled or not button.is_visible_in_tree():return false
- for down in [true,false]:
-  var e:=InputEventMouseButton.new()
-  e.button_index=MOUSE_BUTTON_LEFT
-  e.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
-  e.position=button.get_global_rect().get_center()
-  e.global_position=e.position
-  e.pressed=down
-  root.push_input(e,true)
-  await process_frame
- return hunt.rules.orbs(1)==0
-func incoming(hunt,who:int)->void:
- hunt.rules.hunter_turn=false
- hunt.rules.next_target=who
- hunt.rules.exchange_clock=Rules.AUTO_INTERVAL
- hunt._process(1./60.)
- hunt.rules.exchange_clock=-100.
-func count_strike(hunt,frames:int)->Array:
- var old:int=hunt.rules.deer_hp
- var hits:=0
- var peak:=0.
- for i in frames:
-  hunt._process(1./60.)
-  if int(hunt.rules.deer_hp)<old:
-   hits+=1
-   old=int(hunt.rules.deer_hp)
-  peak=maxf(peak,float(hunt.rules.prey_stun_remaining))
- return [hits,peak]
-func scenario(mode:String,stage:int)->void:
- var h=await prepare(stage)
- if h==null:return
- var initial:int=h.rules.deer_hp
- var ours:int=h.rules.party_hp[1]
- if mode in ["guard","miss","late","other"]:
-  incoming(h,0 if mode=="other" else 1)
-  ck(mode+" preserves actual initial enemy windup",h.pose=="counter" and h.rules.pending_counter and h.rules.attacker==(0 if mode=="other" else 1))
- if mode=="late":
-  for i in range(10):h._process(1./60.)
-  ck("late is beyond original guard window but before enemy impact",not h._guard_can_arm() and h.rules.pending_counter)
- var hp0:int=h.rules.party_hp[0]
- ck(mode+" actual 3SP tap accepted and paid exactly once",await tap(h) and is_zero_approx(float(h.rules.charges[1])))
- if mode=="early":
-  ck("neutral/early starts standalone action immediately with no chain",h.pose==h.URAM_FIELD_CAST and not h.chain_window.active())
- elif mode in ["late","other"]:
-  ck(mode+" queues without clearing incoming or creating ordered chain",h.rules.pending_counter and h.uram_field_reserved and not h.guard_active and not h.chain_window.active())
- else:
-  ck(mode+" starts original guard, not fallback yet",h.guard_active and h.chain_window.actionable()==&"")
- if mode=="miss":h.manual_guard.cancel() # Force no physical intersection, despite real accepted arm.
- var old_deadline:float=h.chain_window.deadline
- var result:Array=await count_strike(h,75)
- if mode=="guard":
-  ck("true shield contact blocks 2 HP and opens only Saebom, keeping deadline",not h.last_guard_contact.is_empty() and h.rules.party_hp[1]==ours and h.chain_window.actionable()==&"saebom" and h.chain_window.deadline==old_deadline)
- else:
-  ck(mode+" cannot create true parry or chain progress",h.last_guard_contact.is_empty() and h.chain_window.actionable()!=&"saebom")
-  if mode in ["miss","late"]:ck(mode+" preserves enemy's 2 damage",h.rules.party_hp[1]==ours-Rules.COUNTER_DAMAGE)
-  if mode=="other":ck("attack targeting another hero lands unaltered",h.rules.party_hp[0]==hp0-Rules.COUNTER_DAMAGE)
- ck(mode+" hits sole prey 18 once and applies nominal 1.15s stun",result[0]==1 and initial-h.rules.deer_hp==18 and result[1]>=1.13 and result[1]<=1.15)
- var events:Array=h.manual_effects.filter(func(e):return e.kind==h.URAM_FIELD_CAST)
- ck(mode+" only one B3 visual event",events.size()==1)
- ck(mode+" verified 192 art enabled only for ordinary cast",events.size()==1 and bool(events[0].ordinary)==(mode!="guard") and h.uram_nonparry_art_ready)
-func run()->void:
- root.size=Vector2i(960,540)
- app=load("res://scenes/game.tscn").instantiate()
- root.add_child(app)
- await process_frame
- for mode in ["early","late","miss","other","guard"]:await scenario(mode,0)
- for mode in ["late","guard"]:await scenario(mode,5)
- var r:=Rules.new()
- r.hunter_turn=false;r.exchange_clock=Rules.AUTO_INTERVAL
- r.prey_stun_remaining=.11
- ck("stun forbids scheduling a fresh enemy windup but still ticks resource clock",r.advance(.05)=="" and not r.pending_counter and r.charges[1]>.0)
- ck("same held turn resumes after stun rather than vanishing",r.advance(.07)=="counter" and r.pending_counter)
- app.queue_free()
- await process_frame
- print("CH1 Uram shield counter: ",checks," checks, ",fails," failures")
- quit(int(fails>0))
+var failures:=0
+func _initialize():run.call_deferred()
+func ck(ok:bool,label:String):
+	checks+=1
+	if not ok:
+		failures+=1
+		push_error(label)
+func run():
+	if "--test-ui" not in OS.get_cmdline_user_args():quit(90);return
+	create_timer(85.).timeout.connect(func():quit(99))
+	root.size=Vector2i(1280,720)
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
+	var app=load("res://scenes/game.tscn").instantiate()
+	root.add_child(app)
+	await process_frame
+	app.application_active=true
+	app.hunt_background_suppressed=true
+	app.model=GameState.new(SaveStore.new("user://regression_uram"))
+	app.model.start_new({},true)
+	app.model.state[C.INTRO_SEEN_KEY]=true
+	var flags={}
+	for j in range(1,11):flags["ch1-%02d"%j]=true
+	app.model.state[C.CLEARS_KEY]=flags
+	app.model.state["hunt_party_selection"]=["han","uram","saebom"]
+	app.model.state["first_combat_controls_learned"]=true
+	await app.enter_game()
+	if app.modal:app.close_modal()
+	var button=app.stage.find_child("LabEntry",true,false)
+	ck(is_instance_valid(button),"village flask missing")
+	if is_instance_valid(button):
+		for i in 2:
+			button.pressed.emit()
+			await process_frame
+			ck(app.screen=="play" and not app.modal and app.toast_label.text=="실험실은 준비 중입니다.","notice only")
+	app.hunt_stage=C.route_id(5)
+	app.show_screen("hunt_select")
+	await process_frame
+	var selection=app.stage.get_node("HuntStageSelection")
+	selection.finish_entry(true)
+	selection._process(.8)
+	await create_timer(.3).timeout
+	app.prepare_selected_hunt()
+	var until=Time.get_ticks_msec()+20000
+	while app.hunt_preparing and Time.get_ticks_msec()<until:
+		app.application_active=true
+		await process_frame
+	if not is_instance_valid(app.hunt):quit(91);return
+	var h=app.hunt
+	h.set_process(false)
+	h.advance_arrival(h.arrival_duration)
+	h.settle_age=.3
+	h.update_actors(0.)
+	await process_frame
+	h.start_combat()
+	for frame in 600:
+		h._process(1./30.)
+		await process_frame
+		if is_instance_valid(h.chapter_story_battle) and h.chapter_story_battle.elapsed>0.:break
+	var b=h.chapter_story_battle
+	if not is_instance_valid(b):quit(92);return
+	b.auto_skills=false
+	ck(b.story_encounter.number==5 and b.units[b.ally_slots].id=="juvenile","1-5 juvenile")
+	ck(b.units.filter(func(u):return u.hp>0).map(func(u):return u.id)==["hangyeol","uram","saebom","juvenile"],"actual party")
+	for speed in [1.,2.]:
+		h.battle_speed=speed
+		var start=b.elapsed
+		for i in 12:h._process(1./60.)
+		ck(absf(b.elapsed-start-.2*speed)<.02,"battle clock "+str(speed))
+	var tank=b.units[1]
+	b._play(tank,"idle")
+	tank.sp=2.5
+	b.huds[1].requested.emit("chain")
+	ck(tank.sp==2.5,"insufficient SP blocks ultimate")
+	b.huds[1].requested.emit("skill")
+	ck(tank.sp==.5 and tank.move=="skill","normal skill keeps fractional SP")
+	for mode in ["ordinary","other","early","late","miss","guard"]:
+		exercise(b,mode)
+	var han=b.story_han_view.v3_adapter
+	ck(b.story_han_view.hunt137 and is_instance_valid(han.blade),"live campaign blade")
+	for pattern in [0,1]:
+		han.pose("attack",.016,0.,pattern)
+		var initial=han.blade_transform()
+		han.pose("attack",.016,.35,pattern)
+		var strike=han.blade_transform()
+		ck(initial.is_finite() and strike.is_finite() and not initial.is_equal_approx(strike),"blade follows attack "+str(pattern))
+	print("PRODUCTION checks ",checks," failures ",failures)
+	app.queue_free()
+	for i in 4:await process_frame
+	quit(int(failures>0))
+
+func exercise(b,mode:String):
+	var j=b.ally_slots
+	var tank=b.units[1]
+	var enemy=b.units[j]
+	b.uram_res072.parry.clear()
+	b.uram_res072.slam.clear()
+	for u in b.units:
+		if u.hp<=0:continue
+		u.hp=u.max_hp
+		u.sp=3.
+		u.age=0.
+		u.guarded=false
+		u.uram_ultimate_active=false
+		u.erase("uram_splash_stun_until")
+		u.erase("uram_taunt_guard_until")
+		b._play(u,"idle")
+	var victim=0 if mode=="other" else 1
+	var delay=.04 if mode=="late" else .85 if mode=="early" else .3
+	if mode!="ordinary":
+		b._begin(j,"skill",victim)
+		enemy.contact=delay
+	var hp=b.units[victim].hp
+	# Ordinary Uram mitigation leaves 70% of the hit. This fixture has no active taunt.
+	if mode!="miss":
+		b.huds[1].requested.emit("chain")
+		ck(tank.sp==0. and tank.move=="chain",mode+" pay 3SP")
+		ck(b.cast_notices.has(1) and b.cast_notices[1].linked,mode+" actual ultimate notice")
+	if mode in ["ordinary","other"]:
+		ck(not b.uram_res072.slam.is_empty(),mode+" standalone slam")
+	if mode!="ordinary":
+		b.elapsed+=delay
+		tank.age=delay
+		b._damage(j,victim,20,"skill")
+		ck(bool(tank.guarded)==(mode=="guard"),mode+" guard")
+		ck((hp==b.units[victim].hp) if mode=="guard" else hp-b.units[victim].hp==(14 if victim==1 else 20),mode+" incoming damage")
+	if mode in ["ordinary","guard"]:
+		var before=enemy.hp
+		b.elapsed+=2.
+		var advance=b._advance_uram_slam if mode=="ordinary" else b._advance_uram_spirit_parry
+		advance.call()
+		var after=enemy.hp
+		advance.call()
+		ck(before-after==int(b._campaign_ally_stats(1).skill) and enemy.hp==after and enemy.get("uram_splash_stun_until",0.)>b.elapsed,mode+" one impact plus stun")
+	if mode=="guard":
+		ck(is_finite(b.followup.last_parry),"contact opens followup")
+		for i in [2,0]:
+			b.huds[i].requested.emit("chain")
+			ck(b.units[i].sp==0. and b.units[i].move=="chain","followup "+str(i))

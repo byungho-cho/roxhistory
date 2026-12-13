@@ -1,7 +1,6 @@
 extends SceneTree
 
 const Hud = preload("res://scripts/duel_skill_hud.gd")
-const RallyBadge = preload("res://scripts/hunt_duel_bom_buff_badge.gd")
 var taps: Array[String] = []
 var failures := 0
 var checks := 0
@@ -29,37 +28,28 @@ func click(screen_point: Vector2) -> void:
 		root.push_input(event, true)
 		await process_frame
 
-
 func run() -> void:
-	for dimensions:Vector2i in [Vector2i(370,465), Vector2i(725,396)]:
-		root.size=dimensions
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
+	root.size=Vector2i(1280,720)
+	for hero in ["hangyeol","uram","saebom","gahui","bau"]:
 		var h := Hud.new()
-		h.position = Vector2(float(dimensions.x)/2.-33.,float(dimensions.y)-125.)
 		root.add_child(h)
-		h.reset("saebom")
-		h.requested.connect(func(action: String): taps.append(action))
+		h.position=Vector2(160,140)
+		h.reset(hero)
+		h.requested.connect(func(action:String): taps.append(action))
 		await process_frame
-		h.sync(3.,33,33,true,false,.01,true)
-		RallyBadge.sync(h,4.1)
-		var portrait_area: Rect2 = h.portrait_button.get_global_rect()
-		var upper: Rect2 = h.chain_button.get_global_rect()
-		var overlap: Rect2 = portrait_area.intersection(h.badge.get_global_rect())
-		ck(overlap.has_area() and not upper.intersects(portrait_area), "ordinary badge overlaps its portrait; chain above is a separate contiguous tap target")
-		ck(h.portrait_button.disabled and not h.chain_button.disabled, "independent acceptance leaves upper 3SP viable")
-		var before := taps.size()
-		await click(portrait_area.get_center())
-		ck(taps.size()==before,"pending combat still disables ordinary portrait")
-		await click(upper.get_center())
-		ck(taps.size()==before+1 and taps[-1]=="chain","actual upper click received during ordinary lock")
-		h.sync(3.,33,33,true,true,.01,false)
-		before=taps.size()
-		await click(upper.get_center())
-		ck(taps.size()==before,"chain stage can reject independently while normal still available")
-		await click(overlap.get_center())
-		ck(taps.size()==before+1 and taps[-1]=="skill","actual overlap click delivers exactly one normal portrait request")
-		h.sync(3.,33,33,true,false,.01)
-		ck(h.portrait_button.disabled and h.chain_button.disabled,"legacy callers retain original six-argument gating")
+		for state in [[3,true,true,true], [2,true,true,true], [3,false,true,true], [3,true,false,true], [3,true,true,false]]:
+			h.sync(state[0],100 if state[3] else 0,100,state[3],state[1],.01,state[2])
+			await process_frame
+			ck(not h.chain_button.visible,hero+" falling badge is visual only")
+			taps.clear()
+			for button in [h.badge_button,h.chain_button,h.portrait_button]:
+				await click(button.get_global_rect().get_center())
+			var expected:Array[String]=[]
+			if state[1] and state[3]: expected.append("skill")
+			if state[0]==3 and state[2] and state[3]: expected.append("chain")
+			ck(taps==expected,hero+" "+str(state)+" taps "+str(taps))
 		h.queue_free()
 		await process_frame
-	print("Chain/portrait real input: ",checks," checks, ",failures," failures")
+	print("HUD ",checks," failures ",failures)
 	quit(int(failures>0))

@@ -21,13 +21,12 @@ func run():
   check(x.tool_3d.get_child_count()==0,"no fake training equipment")
   x.animate(.1,Vector2(1,.3),1.4,true,"",0.,false)
   check(x.feet_world().is_equal_approx(x.global_position),"movement owned by parent")
- h.sample_native("basic",.5)
- var a:Vector2=h.spear_tip_world()
- check(h.has_spear_anchor() and a.is_finite() and a.distance_to(h.global_position)>5.,"real bound chipped spear-tip projected")
- h.sample_native("chain",1.55)
- check(h.spear_tip_world().distance_to(a)>1.,"spear tip tracks animated hand")
+ # The compatibility driver no longer supplies a visible spear. Live blade motion
+ # is checked on the actual campaign actor in hunt_production_uram_3sp_tests.
+ check(not h.has_spear_anchor(),"retired spear not equipped")
+ check(h.contact_point().is_equal_approx(h.feet_world()),"missing tool uses actor origin")
  h.set_render_zoom(2.)
- check(h.spear_tip_world().is_finite(),"zoom keeps valid spear projection")
+ check(h.contact_point().is_equal_approx(h.feet_world()),"zoom keeps fallback anchored")
  u.sample_native("skill",.8)
  check(u.has_club_anchor() and u.has_shield_anchor() and u.club_head_world().distance_to(u.shield_face_world())>5.,"real separate club and shield projected")
  check(u.shield_direction_world().length()>.9,"shield face directional basis")

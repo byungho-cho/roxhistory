@@ -64,20 +64,17 @@ func run():
   h.touch_points.clear();h.pan_pointer=-2
   h.pause_battle()
   var slider=h.pause_end
-  ck(slider.label.get_theme_font('font').variation_opentype.get(0x77676874)==700.,'exit slider text is bold')
+  ck(slider.thumb.get_node('BoldArrow').texture!=null and slider.instruction.text=='끝까지 밀고 놓으면 즉시 종료됩니다.','bold arrow and release instruction')
   slider._press(9,Vector2(20,20));slider._drag(Vector2(150,20))
-  ck(absf(slider.thumb.position.x-(2+(286-47)*slider.progress))<.01,'thumb follows shared progress during drag')
+  ck(absf(slider.thumb.position.x-((slider.size.x-slider.thumb.size.x)*slider.progress))<.01,'thumb follows shared progress during drag')
   slider._release(9,false);await create_timer(.05).timeout
   ck(slider.progress>0. and slider.progress<.55,'incomplete slide animates back rather than teleporting')
-  await create_timer(.2).timeout;ck(slider.progress==0. and h.pause_exit_countdown==null,'incomplete slide ends at paused initial state')
-  for age in [0.,1.05,2.05]:
-   h._request_battle_end();var countdown=h.pause_exit_countdown;countdown.advance(age)
-   ck(countdown.cancel_button.get_theme_stylebox('normal').get_border_width(SIDE_LEFT)==2,'cancel has visible button border '+str(age))
-   if age==0.:await shot('pause-cancel-'+str(dims.y))
-   await tap(countdown.cancel_button.get_global_rect().position+Vector2(12,12))
-   ck(h.pause_exit_countdown==null and is_instance_valid(h.exit_popup) and h.pause_end.visible and h.pause_end.progress==0.,'whole cancel button returns to paused slider at '+str(age))
-  h._request_battle_end();h.pause_exit_countdown.advance(3.01)
-  ck(app.screen=='hunt_select' and app.hunt==null,'no input ends battle after three seconds')
+  await create_timer(.2).timeout;ck(slider.progress==0. and is_instance_valid(h.exit_popup),'incomplete slide stays paused')
+  slider._press(9,slider.thumb.get_rect().get_center())
+  slider._drag(Vector2(slider.size.x,20))
+  ck(slider.progress==1. and is_instance_valid(h.exit_popup),'full slide waits for release')
+  slider._release(9,false)
+  ck(app.screen=='hunt_select' and app.hunt==null,'release ends battle immediately')
   app.model.state[Catalog.CLEARS_KEY]={'ch1-01':true}
   app.model.state['hunt_formation_cells']={'han':0}
   ck(app.hunt_preparation_paths(Catalog.route_id(1)).has('res://scripts/hunt_duel_local_squad.gd'),'replay warms the required backend before VS')
@@ -88,4 +85,3 @@ func run():
   ck(replay.assigned_cells[0]==2,'cleared replay remains freely movable')
   app.queue_free();for i in 6:await process_frame
  print('DEVICE481 RESULT ',checks,' checks ',failures,' failures');quit(int(failures>0))
-

@@ -95,21 +95,9 @@ func run():
 		await shot('battle-'+str(dims.y)+'-'+str(dims.x))
 		h.pause_battle();var before=b.elapsed
 		ck(is_instance_valid(h.exit_popup) and not app.modal,'existing pause opens without separate confirmation')
-		for at in [.01,1.01,2.01]:
-			h._request_battle_end();var pending=h.pause_exit_countdown
-			pending.last_tick_usec-=int(at*1000000.)
-			h._process(at)
-			ck(is_instance_valid(pending) and pending.active and b.elapsed==before,'pause-only countdown at '+str(at))
-			pending.cancel_button.pressed.emit()
-			ck(h.pause_exit_countdown==null and is_instance_valid(h.exit_popup) and not app.modal,'cancel keeps pause without popup')
-			h._process(.01)
-		h._request_battle_end();h._process(.2);h.pause_for_background()
-		ck(h.pause_exit_countdown==null,'background clears pending exit')
-		h._request_battle_end();h._process(.2);h.resume_battle()
-		ck(h.pause_exit_countdown==null and h.exit_popup==null,'resume clears pending exit')
-		h.pause_battle();h._request_battle_end();h.pause_exit_countdown.last_tick_usec-=1100000;h._process(0.)
-		await shot('pause-countdown-'+str(dims.y)+'-'+str(dims.x))
-		h._cancel_battle_end();h.resume_battle()
+		await shot('paused-'+str(dims.y)+'-'+str(dims.x))
+		ck(b.elapsed==before,'pause freezes the battle')
+		h.resume_battle()
 		for u in b.units:u.sp=3.
 		b._sync_skill_huds(.01);b._sync_skill_huds(.65)
 		await shot('ready-'+str(dims.y)+'-'+str(dims.x))
@@ -121,9 +109,13 @@ func run():
 			ck(b.huds[i].ultimate_badge.cast_count==count+1 and b.units[i].sp==0.,'actual '+str(b.units[i].id)+' starts ultimate once with existing cost')
 			b._request('chain',i)
 			ck(b.huds[i].ultimate_badge.cast_count==count+1,'repeat input cannot duplicate cast')
-		h.pause_battle();h._request_battle_end();h.pause_exit_countdown.last_tick_usec-=3100000
-		h._process(0.)
-		ck(app.screen=='hunt_select' and app.hunt==null,'expiry uses existing exit route exactly once')
+		h.pause_battle()
+		var end_slider=h.pause_end
+		end_slider._press(1,end_slider.thumb.get_rect().get_center())
+		end_slider._drag(Vector2(end_slider.size.x,20))
+		ck(is_instance_valid(app.hunt),'drag alone cannot end combat')
+		end_slider._release(1,false)
+		ck(app.screen=='hunt_select' and app.hunt==null,'release immediately exits to selection')
 		await process_frame
 		var selector=app.stage.get_node('HuntStageSelection')
 		selector.finish_entry(true);selector._process(.8)
@@ -145,11 +137,5 @@ func run():
 	slider._press(3,Vector2(20,20));slider._drag(Vector2(286,20));slider._release(3,false);slider._release(3,false)
 	ck(slides[0]==1,'full slide release completes exactly once')
 	slider.queue_free()
-	var countdown=load('res://scripts/battle_exit_countdown.gd').new();root.add_child(countdown)
-	var endings=[0];countdown.finished.connect(func():endings[0]+=1)
-	countdown.advance(2.999);ck(endings[0]==0,'no premature end')
-	countdown.advance(.0011);countdown.advance(3.)
-	ck(endings[0]==1,'real-time expiry emits exactly once')
-	countdown.queue_free()
 	print('FINAL477_SUMMARY ',checks,' checks ',failures,' failures')
 	quit(0 if failures==0 else 1)

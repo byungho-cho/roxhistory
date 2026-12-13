@@ -3166,8 +3166,8 @@ func _draw_normal_hunt_art(front:bool) -> void:
 			ManualHunt.URAM_CLUB_2:
 				if front:
 					manual_front_fx.draw_uram_skill_hit(dest,prey_art.soft,position2,effect.floor,effect.axis,effect.age,1.0)
-			"lab_deer_basic":
-				if front:native_hud.draw_lab_deer_basic(dest,position2,effect.age)
+			"deer_basic_hit":
+				if front:native_hud.draw_deer_basic_hit(dest,position2,effect.age)
 			"forest_han_basic":
 				if front: _draw_han_basic_impact(dest,position2,effect.age)
 			"prey_hit":
@@ -3454,7 +3454,7 @@ func _tick_first_hunt_deer(elapsed:float) -> void:
 			elif is_instance_valid(first_hunt_blade):
 				var spine := battle_han_view.rig.find_bone("Spine")
 				var contact := _project_first_hunt_han(battle_han_view.bone_world(spine).origin)
-				manual_effects.append({"kind": "lab_deer_basic", "age": 0.0, "pos": contact})
+				manual_effects.append({"kind": "deer_basic_hit", "age": 0.0, "pos": contact})
 		# A lethal hit cancels an unlanded action, not an already-recorded hit.
 		if not rules.outcome.is_empty():
 			impact_pending=false
@@ -4084,7 +4084,7 @@ func _draw_story_uram_windup(point: Vector2, progress: float, layer: Node2D) -> 
 	manual_front_fx.draw_uram_skill_windup(layer,prey_art.soft,point,progress,1.0)
 
 
-var story_lab_han_frames := {}
+var story_han_frames := {}
 
 func _draw_han_basic_impact(layer: Node2D, point: Vector2, age: float) -> void:
 	if age < 0.0 or age >= .16: return
@@ -4105,9 +4105,9 @@ func _draw_story_authored_hit(tag: String, point: Vector2, direction: Vector2, a
 	if tag not in ["han_skill","han_chain"] or age<0.0 or age>=count/30.0:return
 	var prefix := "res://assets/effects/duel-2sp-authored/han_2sp_impact_" if tag=="han_skill" else "res://assets/effects/duel-3sp-authored/hangyeol/192/han_chain_impact_"
 	var path := prefix+"%02d.png"%clampi(floori(age*30.0),0,count-1)
-	if not story_lab_han_frames.has(path):
-		story_lab_han_frames[path] = load(path) if ResourceLoader.exists(path) else null
-	var texture:Texture2D=story_lab_han_frames[path]
+	if not story_han_frames.has(path):
+		story_han_frames[path] = load(path) if ResourceLoader.exists(path) else null
+	var texture:Texture2D=story_han_frames[path]
 	if texture==null:return
 	if tag=="han_skill":
 		layer.draw_set_transform(point,direction.angle()+.57)

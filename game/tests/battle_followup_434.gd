@@ -2,8 +2,6 @@ extends SceneTree
 const Info=preload("res://scripts/hunt_stage_information.gd")
 const Charge=preload("res://scripts/hunt_skill_charge.gd")
 const Rules=preload("res://scripts/deer_hunt_rules.gd")
-const Duel=preload("res://scripts/hunt_duel_rules.gd")
-const Hud=preload("res://scripts/duel_skill_hud.gd")
 const Catalog=preload("res://scripts/hunt_chapter_one_catalog.gd")
 var checks:=0
 var failures:=0
@@ -41,19 +39,5 @@ func run():
 	for n in [2,3,4,10,1,8,9,3]:panel.present(n)
 	check(panel.get_instance_id()==identity and panel.shown_number==3 and panel.modulate.a==1.,"rapid last selection keeps common frame opaque")
 	check(Rules.new().charges==[1.,1.,1.],"campaign starts with one SP")
-	for hero in ["hangyeol","uram","saebom","gahui","bau"]:
-		var state=Duel.new();state.reset(hero,"forest")
-		var hud=Hud.new();root.add_child(hud);hud.reset(hero);hud.enable_duel_ready_feedback()
-		check(state.sp==1.,hero+" starts with one SP")
-		state.advance(3.99);check(not state.afford(2),hero+" not ready before 4 seconds")
-		state.advance(.01);hud.sync(state.sp,100,100,true,true,0)
-		check(state.afford(2) and not hud.portrait_button.disabled and hud.normal_age==0.,hero+" input ready immediately as electricity begins")
-		var entries=hud.normal_entries
-		for tick in 120:hud.sync(state.sp,100,100,true,true,1./60.)
-		check(hud.normal_entries==entries,hero+" orb launch never repeats while ready")
-		state.advance(3.);check(state.afford(3),hero+" ultimate at seven seconds")
-		state.spend(2);check(is_equal_approx(state.sp,1.),hero+" remainder maintained")
-		hud.queue_free();await process_frame
-	panel.queue_free();await process_frame
 	print("FOLLOWUP checks ",checks," failures ",failures)
 	quit(0 if failures==0 else 1)

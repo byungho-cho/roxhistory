@@ -80,20 +80,12 @@ var uram_combo := UramCombo.new()
 var approved_parry: RES060Parry
 var approved_parry_event := {}
 var approved_taunt_event := {}
-# Empty is the existing lab mode. A production caller may supply the named
-# Chapter One encounter before setup without routing to the lab screen.
 var story_encounter: Dictionary = {}
 var story_allied_growth: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0]
 var story_party_stats: Array[Dictionary] = []
 var story_outcome := ""
 const WildlifeAudio := preload("res://scripts/hunt_wildlife_audio.gd")
 var wildlife_audio: WildlifeAudio
-var parry_drill := false
-var drill_focus_attacker := -1
-var drill_focus_closed := false
-const DRILL_DIM := .18
-const DRILL_SCALE := 1.10
-const DRILL_ENEMIES := ["forest", "juvenile", "adult"]
 var victory_age := -1.0
 var victory_allies:Dictionary={}
 var last_defeated_prey := -1
@@ -193,7 +185,7 @@ const STEP := 1.0/120.0
 const SaebomMelee=preload("res://scripts/combat_sources/pose_helpers.gd")
 const Knife=preload("res://scripts/duel_saebom_stone_knife.gd")
 var knife_events:Array[Dictionary]=[]
-const HAN_DRILL_3SP_DAMAGE := 38
+const HAN_DEFAULT_3SP_DAMAGE := 38
 const HAN_3SP_SPLASH_FRACTION:=.60
 const CampaignSaebom := preload("res://scripts/saebom_approved/field_rig.gd")
 var arc_echo:Texture2D
@@ -219,7 +211,6 @@ var campaign_bolts: Array[Dictionary] = []
 var campaign_echoes: Array[Dictionary] = []
 const NEAR_SAE_2SP=preload("res://assets/ui/saebom-melee/stone-knife-2sp.png")
 var local_melee_polish:=false
-var saebom_distance_drill:=""
 var rear_support
 var followup
 var ranged_alignment_contact:=Callable()
@@ -346,7 +337,6 @@ var staging_rig:=false
 
 func _prepare_layers()->void:
 	if paint!=null:return
-	if parry_drill: story_ground_art = GroundArt.new()
 	if story_join_slot >= 1: story_uram_entrance_art = CastArt.new()
 	var party: Array = story_encounter.get("party", ["han","uram","saebom"])
 	if "uram" in party:uram_combined.prepare()
@@ -389,7 +379,7 @@ func _create_actor(id:String,dormant:bool)->Actor:
 
 func _install_rig(actor:Actor,i:int,id:String)->void:
 	if actor.campaign_dormant:return
-	if id=="uram" and (parry_drill or _story_uram_tank()):
+	if id=="uram" and _story_uram_tank():
 		var tank_view:=actor.preview as HybridCharacter
 		tank_view.enable_campaign_right_shield()
 		if tank_view.combat_art != null:
@@ -408,7 +398,6 @@ func _install_rig(actor:Actor,i:int,id:String)->void:
 	if id=="hangyeol" and not story_encounter.is_empty() and actor.preview.has_method("install_han_production_motion"):
 		actor.preview.call("install_han_production_motion")
 		var presentation := StoryHan.new()
-		presentation.laboratory_reuse_grip = bool(get_meta("laboratory_reuse_grip",false))
 		presentation.duel_binding = true
 		presentation.tune_duel_attacks = true
 		actor.preview.add_child(presentation)
@@ -515,7 +504,6 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			break
 		var id: String
 		if ally: id = HEROES[i]
-		elif parry_drill: id = DRILL_ENEMIES[i - ally_slots]
 		else: id = "forest" if story_encounter.is_empty() else story_encounter.prey[i - ally_slots]
 		var dormant := not story_encounter.is_empty() and ally and Hunt.FORMATION_HERO_IDS[i] not in opening_party
 		var home:Vector2
@@ -710,29 +698,6 @@ func _paint_parry_front()->void:
 		if index!=spotlight_attacker and int(units[index].hp)>0:
 			parry_stars.call(_deer_tip(units[index])-Vector2(6.,25.),clampf((elapsed-float(squad_stuns[index]))/1.15,0.,1.),parry_front)
 
-func configure_saebom_distance_drill(mode:String)->void:
-	# Preset only: all points, hits, death and target movement still use the squad rules.
-	damage_numbers.clear()
-	saebom_distance_drill=mode
-	units[2].bom_close=false
-	units[2].saebom_melee_pending=false
-	units[2].saebom_switch_hit_until=-INF
-	var far:=mode=="far"
-	var points:=[Vector2.ZERO,Vector2(526,260),Vector2(452,301) if far else Vector2(486,272),Vector2(576,231) if far else Vector2(529,251),Vector2.ZERO,Vector2.ZERO]
-	for i in units.size():
-		var u:=units[i]
-		var included:=i in [2,ally_slots] or (far and i==1)
-		u.home=points[i];u.feet=points[i]
-		u.hp=(roundi(MAX_HP*.5) if i==1 else MAX_HP) if included else 0
-		u.actor.preview.visible=included
-		u.actor.death_effect.hide()
-		_play(u,"idle")
-		if i < ally_slots:
-			huds[i].visible=included
-			huds[i].clear_portrait_damage_feedback()
-	_update_saebom_range()
-	_draw_pose(0.)
-
 func place_bottom_hud(shift:float)->void:
 	if not local_melee_polish:return
 	for hud in huds:hud.position.y=406.+shift
@@ -881,7 +846,7 @@ func _request(key:String,i:int,tutorial:=false)->void:
 		else:_begin_uram_spirit_parry(target)
 	elif local_melee_polish and i==1 and key=="chain":
 		var guard_index:=_squad_guard_candidate()
-		_begin(i, "chain" if guard_index >= 0 else "counter", guard_index if parry_drill and guard_index >= 0 else target)
+		_begin(i, "chain" if guard_index >= 0 else "counter", target)
 		units[i].guard_source = guard_index
 	else:_begin(i,key,target)
 	if i==2 and key=="skill":
@@ -895,42 +860,10 @@ func _squad_guard_candidate(lead:=0.0)->int:
 	for i in range(ally_slots,units.size()):
 		var u:=units[i]
 		var remaining:=float(u.contact)-float(u.age)
-		if parry_drill and (drill_focus_closed or not _valid_drill_charge(i)): continue
 		if u.hp>0 and u.victim==1 and u.move in ["skill","attack"] and remaining>URAM_GUARD_LATEST and remaining<delay:
 			delay=remaining
 			id=i
 	return id
-
-func _valid_drill_charge(index: int) -> bool:
-	var unit := units[index]
-	return not ended and units[1].hp > 0 and unit.hp > 0 and unit.victim == 1 and unit.move == "skill" and (
-		float(unit.contact) >= 0.0 and float(unit.get("uram_splash_stun_until", 0.0)) <= elapsed and
-		(unit.feet as Vector2).distance_to(units[1].feet) <= _gap(index) + 22.0)
-
-
-func _update_drill_focus() -> void:
-	var among_pending := false
-	for i in range(ally_slots, units.size()):
-		among_pending = among_pending or _valid_drill_charge(i)
-	if not among_pending:
-		drill_focus_attacker = -1
-		drill_focus_closed = false
-		return
-	if drill_focus_attacker >= 0 and units[1].move == "chain" and _valid_drill_charge(drill_focus_attacker):
-		return
-	if drill_focus_attacker >= 0:
-		var unit := units[drill_focus_attacker]
-		if not _valid_drill_charge(drill_focus_attacker) or unit.contact - unit.age <= URAM_GUARD_LATEST:
-			drill_focus_attacker = -1
-			drill_focus_closed = true
-	if drill_focus_closed: return
-	var uram := units[1]
-	if uram.move == "chain":
-		var committed := int(uram.get("guard_source", -1))
-		drill_focus_attacker = committed if committed >= ally_slots and _valid_drill_charge(committed) else -1
-	else:
-		drill_focus_attacker = _squad_guard_candidate(URAM_BORDER_LEAD)
-
 
 const URAM_TAUNT_SECONDS := 5.0
 const URAM_TAUNT_RANGE := 99.0
@@ -1141,10 +1074,6 @@ func _advance_uram_spirit_parry() -> void:
 	_apply_uram_story_counter(int(cast.source))
 
 func _target(i:int)->int:
-	if not saebom_distance_drill.is_empty():
-		if i < ally_slots:return ally_slots if units[ally_slots].hp>0 else -1
-		if units[1].hp>0:return 1
-		return 2 if units[2].hp>0 else -1
 	if i >= ally_slots:
 		if _story_uram_tank() and units[1].hp>0 and float(units[i].get("uram_spirit_taunt_start",0.))<=elapsed and float(units[i].get('uram_taunted_until',0.))>elapsed:return 1
 		if story_uram_opening_targets.has(i) and units[1].hp>0:return 1
@@ -1196,7 +1125,7 @@ func _begin(i:int,key:String,target:int)->void:
 		u["floor_pins"]=pins
 		u["floor_y"]=view.pivot.global_position.y
 	_play(u,key)
-	if i==1 and key in ["attack","skill"] and (_story_uram_tank() or parry_drill):
+	if i==1 and key in ["attack","skill"] and _story_uram_tank():
 		var view: HybridCharacter = u.actor.preview
 		if view.combat_art != null:
 			var clip := "10_SingleBash" if key == "attack" else "11_GroundPress"
@@ -2326,7 +2255,7 @@ func _step(dt:float)->void:
 			if u.move != "idle": _play(u, "idle")
 			continue
 		if i==2 and rear_support!=null and rear_support.enabled() and rear_support.position_step(target,dt):continue
-		var ordinary_enemy:=i >= ally_slots and saebom_distance_drill.is_empty()
+		var ordinary_enemy:=i >= ally_slots
 		var taunt_walk:=i >= ally_slots and target==1 and _story_uram_tank() and float(u.get("uram_taunted_until",0.))>elapsed
 		var first_boar_charge := i == ally_slots and int(story_encounter.get("number", 0)) == 5 and _story_teaching_first_charge()
 		# A charge can launch from regular reach without first filling a melee formation slot.
@@ -2479,7 +2408,7 @@ func _resolve(i:int)->void:
 	# The ground strike reaches all living enemies on the existing contact beat.
 	if i == 0 and u.move == "chain":
 		var campaign := not story_encounter.is_empty()
-		var power := float(_campaign_ally_stats(0).chain) if campaign else HAN_DRILL_3SP_DAMAGE * story_allied_growth[0]
+		var power := float(_campaign_ally_stats(0).chain) if campaign else HAN_DEFAULT_3SP_DAMAGE * story_allied_growth[0]
 		if u.rally > elapsed:
 			power *= 1.20 if local_melee_polish else 1.25
 		var amount := roundi(power)
@@ -2810,12 +2739,6 @@ const HanStrongHitVisual = preload("res://scripts/hunt_han_strong_hit_visual.gd"
 func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	var target:=units[j]
 	if target.hp<=0:return
-	if saebom_distance_drill=="far" and i==1:
-		# The tank still performs its genuine attack/contact, but this drill
-		# isolates Saebom's damage and lets the enemy defeat Uram normally.
-		hits.append({"from":i,"target":j,"type":key,"result":"drill_visual_only","hp":target.hp})
-		glints.append({"at":elapsed,"point":target.feet-Vector2(0,23) if stone_impact==Vector2.INF else stone_impact,"tint":Color("ffc971")})
-		return
 	if _story_uram_tank() and j==1 and amount<=0:return
 	if i == 1 and key == "attack" and approved_shield_mesh != null and uram_res072 == null:
 		approved_bash_event = {"point": _deer_tip(target), "forward": (units[i].feet as Vector2).direction_to(target.feet), "at": elapsed}
@@ -2846,7 +2769,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		var new_guard:=absf(cast_at-last_gong_cast)>.03
 		if new_guard:
 			last_gong_cast=cast_at
-			if not story_encounter.is_empty() or parry_drill:story_contact_audio.emit("campaign_uram_parry",3)
+			if not story_encounter.is_empty():story_contact_audio.emit("campaign_uram_parry",3)
 			var shield:Node3D=target.actor.preview.shield
 			var point:Vector2=target.feet-Vector2(0,25)
 			if is_instance_valid(shield):
@@ -3348,10 +3271,8 @@ func _draw_pose(dt:float)->void:
 			spirit.visible = effect_level == 0
 	if story_han_crescents != null: story_han_crescents.advance(_effect_clock())
 	_update_saebom_range()
-	if parry_drill: _update_drill_focus()
-	var focused := parry_drill and drill_focus_attacker >= 0
 	var active_caster := _campaign_cast_caster()
-	var dim := DRILL_DIM if focused else spotlight_dim() if story_encounter.is_empty() else campaign_cast_dim()
+	var dim := spotlight_dim() if story_encounter.is_empty() else campaign_cast_dim()
 	var ambient := Color.WHITE.lerp(Color.BLACK, dim)
 	for i in units.size():
 		var u:=units[i];var actor=u.actor
@@ -3359,7 +3280,7 @@ func _draw_pose(dt:float)->void:
 			u.ring.hide()
 			actor.preview.hide()
 			continue
-		var isolated := (focused and (i == 1 or i == drill_focus_attacker)) or spotlight_attacker == i or spotlight_defender == i or _campaign_cast_lights(i, active_caster)
+		var isolated := spotlight_attacker == i or spotlight_defender == i or _campaign_cast_lights(i, active_caster)
 		var tint:=Color.WHITE if isolated else ambient
 		actor.preview.modulate=tint
 		u.ring.modulate=tint
@@ -3384,9 +3305,6 @@ func _draw_pose(dt:float)->void:
 		if u.id=='adult' and story_encounter.get('number',0)==10:silhouette=2.086/1.1
 		if u.id == "bau" and i < ally_slots: silhouette = actor.preview.silhouette
 		Hunt.ActorSize.apply(actor.preview, u.id, neutral_actor_frame, silhouette)
-		if parry_drill:
-			var visual := actor.preview.display.material as ShaderMaterial
-			visual.set_shader_parameter("focus_scale", DRILL_SCALE if isolated and focused else 1.0)
 		actor.preview.z_index=int(actor.preview.position.y)
 		u.ring.position=u.feet;u.ring.visible=u.hp>0
 		if ring_project.is_valid() and u.ring is Line2D and u.hp>0 and i!=1:
@@ -3650,10 +3568,8 @@ func _paint_bars()->void:
 		var at:Vector2=u.feet-Vector2(27.6,81) if story_encounter.is_empty() else _squad_hp_anchor(u) - Vector2(27.6,0)
 		var back:=Rect2(at,Vector2(55.2,10))
 		bars_paint.draw_rect(back,Color("211f23"))
-		var allied: bool = (u.id != "forest") if story_encounter.is_empty() and not parry_drill else i < ally_slots
+		var allied: bool = (u.id != "forest") if story_encounter.is_empty() else i < ally_slots
 		var color := Color("68c8ff") if allied else Color("ff8176")
-		if parry_drill and drill_focus_attacker >= 0 and i != 1 and i != drill_focus_attacker:
-			color = color.lerp(Color.BLACK, DRILL_DIM)
 		bars_paint.draw_rect(Rect2(at+Vector2.ONE,Vector2(53.2*float(u.hp)/float(u.get("max_hp", MAX_HP)),8)),color)
 
 func _paint_rally_silver_wings()->void:
@@ -3701,9 +3617,6 @@ func _paint()->void:
 		for hit in glints:
 			if hit.get("saebom_projectile",false):continue # Approved projectile owns its contact flash.
 			var age := _effect_clock()-float(hit.at)
-			if hit.get("lab_deer_basic",false):
-				cast_notice_style.draw_lab_deer_basic(paint,hit.point,age)
-				continue
 			if age >= .30:continue
 			var tint: Color = hit.tint
 			tint.a = 1.0-smoothstep(.04,.30,age)
@@ -3873,7 +3786,7 @@ func _project_actor_point(view: HybridCharacter, point: Vector3) -> Vector2:
 
 func _ranged_visible_age(u:Dictionary)->float:
 	var age:float=u.age
-	if (saebom_distance_drill!="far" and campaign_saebom == null) or u.move not in ["attack","skill"] or bool(u.get("bom_shove",false)) or bool(u.get("bom_near_skill",false)):
+	if campaign_saebom == null or u.move not in ["attack","skill"] or bool(u.get("bom_shove",false)) or bool(u.get("bom_near_skill",false)):
 		return age
 	var duration:float=u.actor.duration
 	var launch:=duration*.61

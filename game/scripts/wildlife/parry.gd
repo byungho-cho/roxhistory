@@ -164,7 +164,7 @@ func step(b):
    clear()
    return
   t=-dt
-  if not ok and u.move in ["idle","hit"] and u.actor.preview.combat_art!=null and not u.has("lab_knockdown_at"):
+  if not ok and u.move in ["idle","hit"] and u.actor.preview.combat_art!=null:
    var v=u.actor.preview
    var art=v.combat_art
    var clip="15_Knockdown" if dt<1.0 else "16_Stand"
