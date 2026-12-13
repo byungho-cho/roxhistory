@@ -31,15 +31,28 @@ func _initialize():
 	var bounds := Rect2(-28,-10,56,20)
 	Rings.place(ring,bounds)
 	assert(ring.position == bounds.get_center())
-	assert((ring.scale*ring.texture.get_size()/1.9).is_equal_approx(bounds.size*1.3))
+	assert((ring.scale*ring.texture.get_size()/1.9).is_equal_approx(bounds.size*1.3*1.2))
 	assert(ring.material == Rings.team_material(true))
 	assert(ring.material != Rings.team_material(false))
 	ring.free()
 	var model := Model.instantiate()
+	var body: Mesh = model.find_child("Mesh_0",true,false).mesh
+	var triangles := 0
+	for surface in body.get_surface_count():
+		triangles += body.surface_get_array_index_len(surface) / 3
+	assert(triangles == 11992)
 	var player = model.find_children("*","AnimationPlayer",true,false)[0]
 	for name in ["HanBasicA","HanBasicB","HanGuard","HanSkill","HanUltimate"]:
 		assert(player.has_animation(name))
 	assert(model.find_children("Base_StoneBlade","MeshInstance3D",true,false).size()==1)
+	var rig = model.find_children("*","Skeleton3D",true,false)[0]
+	assert(rig.get_bone_count()==30)
+	for name in player.get_animation_list():
+		var clip = player.get_animation(name)
+		for i in clip.get_track_count():
+			var path = clip.track_get_path(i)
+			if path.get_subname_count()==1 and str(path.get_concatenated_names())==str(model.get_path_to(rig)):
+				assert(rig.find_bone(path.get_subname(0))>=0, str(name, " missing bone ",path))
 	model.free()
 	print("Han137 PASS")
 	quit()

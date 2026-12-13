@@ -45,8 +45,12 @@ func run():
  ck(T.source_age(1.28)==1.92 and is_equal_approx(1.28/1.6,.8),"windup exactly0.8 at1x")
  ck(is_equal_approx(T.source_age(1.42),2.06) and is_equal_approx(T.source_age(2.31),2.95),"single mapping preserves release and ending original poses")
  var skill_at=-1.;var chain_at=-1.;var skill_basics=0;var contact_seen=false;var guard_seen=false;var pictures={};var ended_skill=-1.
+ b.uram_combo.rng.seed=931
+ var punches=[]
+ var patterns=[]
  var cues=[]
  b.story_contact_audio.connect(func(cue,_priority):
+  if cue in ["campaign_uram_right","campaign_uram_left","campaign_uram_rise_right","campaign_uram_rise_left","campaign_uram_heavy"]:punches.append(cue)
   if cue=="campaign_uram_skill":cues.append(b.elapsed)
  )
  for frame in 2400:
@@ -61,6 +65,10 @@ func run():
   if skill_at>=0. and chain_at<0. and basics>=skill_basics+6 and u.sp>=3. and b._free_to_cast(1) and b.elapsed>skill_at+3. and b._squad_guard_candidate(1.05)<0 and b._pending_uram_skill()<0:
    var sp=u.sp;b.huds[1].requested.emit("chain")
    if u.move=="chain":chain_at=b.elapsed;ck(is_equal_approx(sp-u.sp,3.),"existing3SP cost");ck(bool(u.get("uram_ultimate_active",false)),"existing ordinary slam retained")
+  if u.move=="attack" and u.uram_combo_hit==0 and not u.has("qa_recorded"):
+   patterns.append(u.uram_pattern)
+   u.qa_recorded=true
+  if u.move!="attack":u.erase("qa_recorded")
   var old_hp=foe.hp
   h._process(step)
   if old_hp!=foe.hp:trace.append({"t":b.elapsed,"move":u.move,"age":u.age,"loss":old_hp-foe.hp})
@@ -73,7 +81,7 @@ func run():
   if u.move=="skill" and u.age>1.3 and not pictures.has("roar"):pictures.roar=true;await shot("taunt-release")
   if chain_at>=0. and b.elapsed>chain_at+1.5 and not pictures.has("ultimate"):pictures.ultimate=true;await shot("ordinary-ultimate")
   if movie or frame%3==0:await frames()
-  if chain_at>=0. and b.elapsed>chain_at+6.:break
+  if chain_at>=0. and b.elapsed>chain_at+6. and patterns.size()>=10 and u.move!="attack":break
  ck(contact_seen and chain_at>=0.,"complete natural-charge full set")
  ck(ended_skill>skill_at and absf(ended_skill-skill_at-2.31/1.6)<.05,"recovery uses compressed end")
  ck(cues.is_empty(),"no extra taunt sound for unchanged no-target branch")
@@ -82,8 +90,24 @@ func run():
  ck(b.uram_combat_effects.sweeps.is_empty() and b.uram_combat_effects.hand_paths.is_empty(),"old basic ribbons suppressed")
  ck(trace.filter(func(e):return e.move=="skill").is_empty(),"solo no-target taunt damage remains absent")
  var basic_hits=trace.filter(func(e):return e.move=="attack")
- ck(basic_hits.size()>=6,"three complete basic HP sets")
- for pair in 3:ck(basic_hits[pair*2].loss+basic_hits[pair*2+1].loss==int(b._campaign_ally_stats(1).attack),"basic total per set remains existing attack stat")
+ ck(patterns.size()>=10,"ten full basic sets")
+ var cursor=0
+ var expected=[]
+ for mode in patterns.slice(0,10):
+  var amount=0
+  var times=[[.32,.62],[.56],[.24,.65]][mode]
+  for stamp in times:
+   if cursor>=basic_hits.size():break
+   var hit=basic_hits[cursor]
+   ck(absf(hit.age-stamp/1.15)<step*1.5*h.battle_speed+.002,"pattern contact "+str(cursor))
+   amount+=hit.loss
+   cursor+=1
+  expected.append_array([["campaign_uram_right","campaign_uram_left"],["campaign_uram_heavy"],["campaign_uram_rise_left","campaign_uram_rise_right"]][mode])
+  ck(amount==int(b._campaign_ally_stats(1).attack),"total per set "+str(mode))
+ var first=patterns.slice(0,10)
+ ck(first.count(0)==4 and first.count(1)==3 and first.count(2)==3 and cursor==17,"4/3/3 and 17 hits")
+ ck(punches.slice(0,17)==expected and punches.size()==basic_hits.size(),"one approved sound per hit")
+ print("V10 ",first," hits ",cursor," cues ",punches)
  await shot("returned")
  if not movie:
   b._begin(1,"attack",b.ally_slots)

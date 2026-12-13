@@ -72,8 +72,11 @@ func _ready() -> void:
 		var cue_path := CAMPAIGN_SOUND_ROOT + cue_name + ".wav"
 		if ResourceLoader.exists(cue_path): streams["campaign_" + cue_name] = load(cue_path)
 	streams["campaign_bom_skill"] = preload("res://scripts/saebom_approved/spin-four.wav") if preload("res://scripts/hunt_model_selection.gd").legacy else preload("res://scripts/combat_retouch_00125/saebom-general.wav")
-	streams["campaign_uram_right"] = preload("res://assets/uram501/right.wav")
-	streams["campaign_uram_left"] = preload("res://assets/uram501/left.wav")
+	streams["campaign_uram_right"] = preload("res://scripts/uram146/right.res")
+	streams["campaign_uram_left"] = preload("res://scripts/uram146/left.res")
+	streams["campaign_uram_heavy"] = streams["campaign_uram_right"]
+	streams["campaign_uram_rise_right"] = streams["campaign_uram_right"]
+	streams["campaign_uram_rise_left"] = streams["campaign_uram_left"]
 	streams["campaign_uram_alert"] = preload("res://assets/uram501/alert.wav")
 	streams["campaign_uram_ground"] = preload("res://assets/audio/uram-2sp-weight/uram-ground-thump.wav")
 	add_child(han_skill_sound);han_skill_sound.configure(HAN_ATTACK_STREAMS["res070_han_skill"],[0.,.86,1.70,1.80,1.90,2.0])
@@ -110,6 +113,7 @@ func update(audible: bool, held: bool) -> void:
 			for voice in track.players:voice.stop()
 
 
+const FIST_GAIN := {"campaign_uram_right":.42,"campaign_uram_left":.52,"campaign_uram_heavy":.67,"campaign_uram_rise_left":.35,"campaign_uram_rise_right":.61}
 func cue(id: String, priority := 1) -> void:
 	if id=="campaign_bom_cancel":
 		stop_cue("campaign_bom_skill")
@@ -158,7 +162,8 @@ func cue(id: String, priority := 1) -> void:
 	player.bus = &"Combat" if id in COMBAT_CUES or id in DUEL_CONTACT_CUES or id.begins_with("campaign_") else &"SFX"
 	player.stream = streams[id]
 	player.volume_db = -7.0 if id=="campaign_uram_ground" else -9.0 if id in DUEL_CONTACT_CUES or id.begins_with("campaign_") else linear_to_db(.125) if id == "S09" else float(LEVELS.get(id, -12.0))
-	if id in COMBAT_CUES or id in HUNT_PRESENTATION_CUES:
+	if FIST_GAIN.has(id):player.volume_db=linear_to_db(FIST_GAIN[id])
+	elif id in COMBAT_CUES or id in HUNT_PRESENTATION_CUES:
 		player.volume_db += linear_to_db(HUNT_GAIN)
 	player.play()
 

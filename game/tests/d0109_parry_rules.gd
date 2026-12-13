@@ -18,6 +18,8 @@ func make(lab:=true,multiple:=false):
  else:b.story_entry_done=true;b.story_first_charge_resolved=true
  for u in b.units:
   b._play(u,"idle");u.next=INF;u.rally=-INF
+ # Isolate Uram so other allies cannot damage the fixed HP targets.
+ b.units[0].hp=0;b.units[2].hp=0
  b.units[1].sp=3.
  b.units[3].feet=b.units[1].feet+Vector2(b._gap(3)*.8,0)
  b.units[3].hp=1379
@@ -88,10 +90,10 @@ func run():
   var hp=b.units[1].hp;var expected=b._uram_tank_damage(int(b.units[3].skill_damage),70)
   advance(b,.24,speed)
   check(b.units[1].hp==hp-expected and b._lab_knocked_down(),prefix+"no input applies existing mitigated charge damage exactly once")
-  check(is_equal_approx(b.units[1].lab_knockdown_until-b.units[1].lab_knockdown_at,1.),prefix+"knockdown plus stand uses one game second")
+  check(is_equal_approx(b.units[1].lab_knockdown_until-b.units[1].lab_knockdown_at,2.),prefix+"knockdown plus stand uses two game seconds")
   var sp=b.units[1].sp;b._request("chain",1)
   check(b.units[1].sp==sp and b.input_records.is_empty(),prefix+"late input during knockdown never spends or queues")
-  advance(b,1.02,speed)
+  advance(b,2.02,speed)
   check(not b._lab_knocked_down() and b.units[1].move!="chain" and b.units[1].sp>=3.,prefix+"unentered skill does not auto-recast after standing")
   b._request("chain",1)
   check(b.units[1].sp<1. and b.units[1].get("uram_ultimate_active",false),prefix+"new input after recovery is ordinary slam")

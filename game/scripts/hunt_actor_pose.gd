@@ -42,7 +42,7 @@ func resident_sample(id:String,clock:float)->void:
 
 func create(parent:Node, id:String,_comparison_b:=false,_run_variant:="")->void:
 	key=id
-	if key in ["gahui","bau"]:
+	if campaign_dormant or key in ["gahui","bau"]:
 		preview=Guest.new()
 		preview.character=key
 		preview.dormant=campaign_dormant
@@ -60,6 +60,7 @@ func create(parent:Node, id:String,_comparison_b:=false,_run_variant:="")->void:
 	death_effect=DeathEffect.new(not ANIMALS.has(key));parent.add_child(death_effect)
 	preview.tree_exiting.connect(func():
 		if is_instance_valid(death_effect):death_effect.clear();death_effect.queue_free())
+	if campaign_dormant:return
 	preview.set_enabled(true)
 	preview.viewport.size=Vector2i(1536,960)
 	preview.camera.size=7.0*960.0/720.0

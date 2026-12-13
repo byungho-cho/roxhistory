@@ -140,7 +140,6 @@ const ENEMY_CELL := preload("res://assets/ui/hunting-formation/enemy-cell.svg")
 const NativeBoar := preload("res://scripts/hunt_production_boar_actor.gd")
 const APPROVED_BOAR := preload("res://assets/ui/duel-hud/boar-selector.png")
 const APPROVED_DEER := preload("res://assets/ui/hunting-combat/png/common/deer-approved.png")
-const COMBAT_PREVIEW := preload("res://scripts/hunt_combat_preview.gd") # Legacy parry lab import.
 const Frontline := preload("res://scripts/hunt_production_frontline_rig.gd")
 const BATTLEFIELD_MODEL_MULTIPLIER := 1.5
 # Prep badges are taller than compact combat HP bars. Keep the badge clear of antlers.
@@ -501,14 +500,14 @@ func _ready() -> void:
 	battlefield.add_child(actors)
 	for index in _formation_slot_count():
 		var hunter: HybridCharacter
-		if index >= 3:
+		if index >= 3 or index not in prep_ally_indices:
 			hunter = GuestActor.new()
 			hunter.character = FORMATION_HERO_IDS[index]
 			hunter.dormant = index not in prep_ally_indices
 		else: hunter = Frontline.create("uram") if index == 1 else Frontline.create("hangyeol") if index==0 else SaebomRig.new()
 		hunter.render_size_factor = .5
 		actors.add_child(hunter)
-		hunter.set_enabled(true)
+		hunter.set_enabled(index in prep_ally_indices)
 		hunter.camera.position.y = 7.45
 		hunter.camera.look_at(Vector3(0,1.45,0))
 		hunter.display.position = -hunter.camera.unproject_position(Vector3.ZERO)*hunter.display.scale
@@ -830,18 +829,19 @@ static func battlefield_ground_heading(cam:Camera3D,d:Vector2)->float:
 	return atan2(ground.x,ground.y)
 
 func _setup_prep_equipment() -> void:
-	var han := hunters[0]
-	var han_view := HanModel.new()
-	han_view.duel_binding = true
-	han_view.tune_duel_attacks = true
-	han.add_child(han_view)
-	han_view.hunt137 = true
-	if han_view.bind_duel(han.pivot, null, han.camera):
-		prep_han_view = han_view
-		if chapter_story_number > 0:
-			BattleToon.apply(han.camera, .62)
-	else:
-		han_view.queue_free()
+	if 0 in prep_ally_indices:
+		var han := hunters[0]
+		var han_view := HanModel.new()
+		han_view.duel_binding = true
+		han_view.tune_duel_attacks = true
+		han.add_child(han_view)
+		han_view.hunt137 = true
+		if han_view.bind_duel(han.pivot, null, han.camera):
+			prep_han_view = han_view
+			if chapter_story_number > 0:
+				BattleToon.apply(han.camera, .62)
+		else:
+			han_view.queue_free()
 	if 1 in prep_ally_indices:
 		var tank := hunters[1] as Frontline.Uram
 		prep_club_visible = tank.club.visible
@@ -871,7 +871,7 @@ func _end_prep_equipment() -> void:
 		prep_han_view.queue_free()
 		prep_han_view = null
 	var tank := hunters[1] as Frontline.Uram
-	if tank.campaign_right_shield:
+	if is_instance_valid(tank) and tank.campaign_right_shield:
 		tank.disable_campaign_right_shield()
 		tank.club.visible = prep_club_visible
 	if prep_saebom_view != null:
@@ -2952,7 +2952,7 @@ func _field_ring(actor,index:int) -> Rect2:
 		if visual.is_finite():
 			center=battlefield.get_global_transform().affine_inverse()*visual
 	if ring_sizing.size() != 4 or approach<1.0:
-		return NativeHud.ground_rect(actor.camera,center)
+		return NativeHud.ground_rect(actor.camera,center,PREP_RING_RADIUS)
 	return Rect2(center-ring_sizing[index]*.5,ring_sizing[index])
 
 
@@ -2978,8 +2978,8 @@ func _tick_native_hud(elapsed:float) -> void:
 	if ring_sizing.size() != 4 and approach>=1.0:
 		ring_sizing.clear()
 		for hero in hunters:
-			ring_sizing.append(NativeHud.ground_rect(hero.camera,hero.position).size)
-		ring_sizing.append(NativeHud.ground_rect(deer.camera,deer.position).size)
+			ring_sizing.append(NativeHud.ground_rect(hero.camera,hero.position,PREP_RING_RADIUS).size)
+		ring_sizing.append(NativeHud.ground_rect(deer.camera,deer.position,PREP_RING_RADIUS).size)
 	if tracked_party_hp.size()==4:
 		if not is_finite(first_blood_age) and (rules.deer_hp<tracked_party_hp[3] or rules.party_hp[0]<tracked_party_hp[0] or rules.party_hp[1]<tracked_party_hp[1] or rules.party_hp[2]<tracked_party_hp[2]):
 			first_blood_age=0.0
@@ -3091,13 +3091,13 @@ func _draw_normal_hunt_art(front:bool) -> void:
 		if not front:
 			for i in prep_ally_indices:
 				var actor := hunters[i]
-				floor_rings.draw(battle_vfx_under,NativeHud.ground_rect(actor.camera,actor.position,lerpf(PREP_RING_RADIUS,23.,smoothstep(0.,.30,transition_elapsed)) if transition_elapsed>=0.0 else PREP_RING_RADIUS),true)
+				floor_rings.draw(battle_vfx_under,NativeHud.ground_rect(actor.camera,actor.position,PREP_RING_RADIUS),true)
 			if chapter_prep_setup_ok:
 				for actor in chapter_prep_foes:
 					if actor.visible:
 						floor_rings.draw(battle_vfx_under, NativeHud.ground_rect(actor.camera, actor.position, PREP_RING_RADIUS), false)
 			else:
-				floor_rings.draw(battle_vfx_under,NativeHud.ground_rect(deer.camera,deer.position,lerpf(PREP_RING_RADIUS,23.,smoothstep(0.,.30,transition_elapsed)) if transition_elapsed>=0.0 else PREP_RING_RADIUS),false)
+				floor_rings.draw(battle_vfx_under,NativeHud.ground_rect(deer.camera,deer.position,PREP_RING_RADIUS),false)
 		return
 	var dest := battle_vfx_front if front else battle_vfx_under
 	if not front:
@@ -3394,7 +3394,7 @@ func _weapon_metric(index:int) -> Vector3:
 
 
 func _uses_independent_first_hunt() -> bool:
-	return stage_one_one and prep_ally_count==1 and not _prey_is_adult()
+	return stage_one_one and not chapter_story_preview and prep_ally_count==1 and not _prey_is_adult()
 
 
 func _uses_forest_duel_spacing() -> bool:
@@ -4804,6 +4804,7 @@ func _uses_approved_han_hunt() -> bool:
 
 
 func _first_hunt_entry_duration() -> float:
+	if battle_han_view != null and battle_han_view.hunt137:return 0.0
 	return HanHuntGrip.DURATION if _uses_approved_han_hunt() else HanEntryDraw.DURATION
 
 
@@ -4929,7 +4930,7 @@ func _present_approved_han_hunt(hunter: Node2D, walking: bool, waiting: bool, ba
 		HanHuntGrip.ordinary_idle(battle_han_view, manual_combat_clock)
 		return
 	var entry_age := manual_combat_clock - han_entry_draw_at
-	if entry_age < HanHuntGrip.DURATION:
+	if entry_age < _first_hunt_entry_duration():
 		han_hunt_grip.sample(entry_age, manual_combat_clock)
 		return
 	hunter.position = first_hunt_han_ground

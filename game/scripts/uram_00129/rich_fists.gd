@@ -28,8 +28,8 @@ func sync():
   for i in 8:_make_pair()
  var t=float(u.age)*1.15 if u.move=="attack" else -1.0
  if t>=0.0 and (prior<0.0 or t<prior):fired=[false,false]
- for i in 2:
-  if t>=[.24,.54][i] and t<.9 and not fired[i]:
+ for i in times.size():
+  if t>=times[i]-.115 and t<.9 and not fired[i]:
    fired[i]=true;emit_pass(i)
  prior=t
  for i in range(bursts.size()-1,-1,-1):
@@ -44,21 +44,22 @@ func sync():
 func emit_pass(pass_id):
  var b=battle;var u=b.units[slot];var victim=int(u.victim)
  if victim<b.ally_slots:return
- var view=u.actor.preview;var art=view.combat_art;var rig=art.skeleton
- var hand=rig.find_bone("RightHand" if pass_id==0 else "LeftHand")
+ var view=u.actor.preview;var rig=view.combat_art.skeleton
+ var hand=rig.find_bone("RightHand" if (pass_id==0)!=(mode==2) else "LeftHand")
  var start:Vector2=b._project_actor_point(view,rig.to_global(rig.get_bone_global_pose(hand).origin))
  var end:Vector2=b._combat_shoulder(b.units[victim],.72)
  var dir=start.direction_to(end);var length=start.distance_to(end)
  var pair=_available();pair.busy=true
- var air=pair.air;air.show();air.position=(start+end)*.5;air.rotation=dir.angle();air.scale=Vector2(length+32.,90. if pass_id==0 else 104.)
+ var air=pair.air;air.show();air.position=(start+end)*.5;air.rotation=dir.angle();air.scale=Vector2(length+32.,118. if mode==1 else (90. if pass_id==0 else 104.))
  air.material.set_shader_parameter("age",0.);air.material.set_shader_parameter("seed",float(pass_id)*7.)
  var feet:Vector2=u.feet;var prey:Vector2=b.units[victim].feet
  var ground=pair.ground;ground.visible=b.effect_level==0;ground.position=feet.lerp(prey,.55)+Vector2(0,6+pass_id*3);ground.scale=Vector2(feet.distance_to(prey)*1.2+40.,32.);ground.rotation=feet.direction_to(prey).angle()*.45;ground.z_index=int(minf(feet.y,prey.y))-14
  ground.material.set_shader_parameter("age",0.);ground.material.set_shader_parameter("seed",pass_id*8.)
  pair.merge({"at":float(b.elapsed),"start":start,"end":end,"feet":feet,"prey":prey,"pass":pass_id},true);events.append(pair)
- stats["right" if pass_id==0 else "left"]+=1
+ stats["right" if (pass_id==0)!=(mode==2) else "left"]+=1
 func shatter(target:int,beat:int):
  if battle.effect_level==2 or beat not in [0,1]:return
+ if mode==1:beat=1
  var foe=battle.units[target]
  bursts.append({"t":battle.elapsed,"p":battle._combat_shoulder(foe,.72),"foot":foe.feet,"h":beat})
 
@@ -67,12 +68,12 @@ func _draw():
  var u=battle.units[slot]
  if u.move=="attack" and u.victim>=battle.ally_slots and u.victim<battle.units.size():
   var beat=int(u.get("uram_combo_hit",0))
-  if beat<2:
-   var phase=(float(u.age)*1.15-[.36,.66][beat])/.27+1.
+  if beat<times.size():
+   var phase=(float(u.age)*1.15-times[beat])/.115+1.
    if phase>0.:
     var view=u.actor.preview
     var rig=view.combat_art.skeleton
-    var bone=rig.find_bone("RightHand" if beat==0 else "LeftHand")
+    var bone=rig.find_bone("RightHand" if (beat==0)!=(mode==2) else "LeftHand")
     if bone>=0:
      var hand:Vector2=battle._project_actor_point(view,rig.to_global(rig.get_bone_global_pose(bone).origin))
      var end:Vector2=battle._combat_shoulder(battle.units[u.victim],.72)
@@ -83,7 +84,7 @@ func _draw():
      var dir=hand.direction_to(end)
      var p=hand.lerp(end-dir*(20.+beat*8.),smoothstep(.05,1.,phase))
      draw_set_transform(p,dir.angle()-.17,Vector2.ONE)
-     draw_texture_rect_region(AMBER,Rect2(-64,-32,96,64),Rect2(clampi(int(phase*5),0,4)*192,beat*128,192,128))
+     draw_texture_rect_region(AMBER,Rect2(-64,-32,96,64),Rect2(clampi(int(phase*5),0,4)*192,(1 if mode==1 else beat)*128,192,128))
      draw_set_transform(Vector2.ZERO)
  for e in bursts:
   var frame=int((battle.elapsed-e.t)*30.)
@@ -103,7 +104,13 @@ func _draw():
    draw_line(p-dir*(2.+i%3),p+dir*(2.+i%3),color,.8,true)
 
 func setup(owner,index:int):owner_ref=weakref(owner);slot=index
-func begin():prior=-1.;fired=[false,false]
+var mode:=0
+var times:Array=[.32,.62]
+func begin(pattern:int,contacts:Array):
+ mode=pattern
+ times=contacts
+ prior=-1.
+ fired=[false,false]
 func clear():
  for e in pool:e.air.hide();e.ground.hide();e.busy=false
  bursts.clear();events.clear();prior=-1.;fired=[false,false];queue_redraw()

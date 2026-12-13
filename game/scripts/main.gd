@@ -52,16 +52,25 @@ const HUNT_GUEST := preload("res://scripts/hunt_guest_actor.gd")
 const HUNT_FORMATION := preload("res://scripts/hunt_formation_policy.gd")
 const HUNT_PRELOADER := preload("res://scripts/hunt_resource_preload.gd")
 const HUNT_READINESS_ART := preload("res://scripts/hunt_readiness_art.gd")
-const HUNT_PREP_MODELS := [
-	"res://scripts/han137/combat.scn",
-	"res://scripts/han137/adapter.gd",
-	"res://assets/runtime/combat470/han-motion.res",
-	"res://battlefield_reset/han_motion/han-action-library.res",
-	"res://battlefield_reset/han_motion/han-approved-stoneblade.glb",
-	"res://assets/runtime/combat470/han-pose.res",
-	"res://assets/runtime/combat470/uram-pose.res",
-	"res://assets/runtime/combat470/saebom-pose.res",
-]
+const HUNT_PREP_MODELS := {
+	"han": [
+		"res://scripts/han137/combat.scn",
+		"res://scripts/han137/adapter.gd",
+		"res://assets/runtime/combat470/han-motion.res",
+		"res://battlefield_reset/han_motion/han-action-library.res",
+		"res://battlefield_reset/han_motion/han-approved-stoneblade.glb",
+		"res://assets/runtime/combat470/han-pose.res",
+	],
+	"uram": [
+		"res://assets/runtime/combat470/uram-pose.res",
+		"res://scripts/uram146/uram.scn",
+	],
+	"saebom": [
+		"res://assets/runtime/combat470/saebom-pose.res",
+		"res://scripts/saebom83/Saebom-Combat-76.glb",
+		"res://scripts/saebom83/Saebom-Approved-Gold-Dagger-Separate.glb",
+	],
+}
 const HUNT_PREP_WAIT_SECONDS := 10.0
 var hunt_preloader := HUNT_PRELOADER.new()
 var hunt_loading:Control
@@ -1237,7 +1246,7 @@ func preload_intro_assets() -> void:
 	if is_instance_valid(world):return
 	if not intro_preload_started:
 		intro_preload_started = true
-		var paths: Array[String] = ["res://assets/characters/meshy01/hero.glb"]
+		var paths: Array[String] = []
 		for path in WorldAnimal.MODELS.values():paths.append(path)
 		for path in paths:
 			if ResourceLoader.load_threaded_request(path)==OK:
@@ -2803,10 +2812,8 @@ func remember_hunt_setup() -> bool:
 	return true
 
 func hunt_preparation_paths(stage_id: int, party_override: Array = []) -> PackedStringArray:
-	# The preparation scene builds three shared rigs even when the story shows one.
 	# Queue the selector before the heavier combat scripts, independently of their dependencies.
 	var paths := PackedStringArray([HUNT_SELECTION_PATH])
-	paths.append_array(HUNT_PREP_MODELS)
 	paths.append(HUNT_SCREEN_PATH)
 	var story := chapter_one_story_number(stage_id)
 	if story > 0:
@@ -2818,12 +2825,16 @@ func hunt_preparation_paths(stage_id: int, party_override: Array = []) -> Packed
 			if not paths.has(path):paths.append(path)
 	else:
 		paths.append(HUNT_PREY_PROFILE.model_path(_hunt_lead_species(stage_id)))
+	# Include scripted arrivals even when their preparation slot is hidden.
+	var party: Array = HUNT_CHAPTER_ONE.encounter(story).party if story > 0 else HUNT_CHAPTER_ONE.TEAM
 	if HUNT_FORMATION.free_selection(story,chapter_one_story_completions()):
 		var available:Array=[]
 		for id in HUNT_FORMATION.HEROES:
 			if HeroGrowth.owns(model.state,id):available.append(id)
-		var party:Array=party_override if HUNT_FORMATION.valid(party_override,available) else HUNT_FORMATION.active_party(model.state,available)
-		paths.append_array(HUNT_GUEST.preparation_paths(party))
+		party=party_override if HUNT_FORMATION.valid(party_override,available) else HUNT_FORMATION.active_party(model.state,available)
+	for id in party:
+		if HUNT_PREP_MODELS.has(id):paths.append_array(HUNT_PREP_MODELS[id])
+	paths.append_array(HUNT_GUEST.preparation_paths(party))
 	var lead := _hunt_lead_species(stage_id)
 	paths.append_array(HUNT_READINESS_ART.preparation_paths(lead != "adult"))
 	return paths

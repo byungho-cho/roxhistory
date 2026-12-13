@@ -3,7 +3,7 @@ extends RefCounted
 const legacy := false
 const CURRENT_MODELS := {
  "han":"res://design_han_v3/Han-V3-LOD-10000.glb",
- "uram":"res://assets/runtime/combat470/uram-combat.res",
+ "uram":"res://scripts/uram146/uram.scn",
  "saebom":"res://scripts/saebom83/Saebom-Combat-76.glb",
  "gahui":"res://assets/characters/gahui_v3/Gahui-V3-Full-Motion-12000.glb",
  "bau":"res://assets/runtime/combat470/bau-action.res",

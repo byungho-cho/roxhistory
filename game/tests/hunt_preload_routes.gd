@@ -147,7 +147,7 @@ func run() -> void:
 	var s := await open_selector(0)
 	var prep_paths:PackedStringArray = app.hunt_preparation_paths(0)
 	ck(not s.entry_finished and app.hunt_preloader.wanted.has(FOREST),"selector constructor queued actual resources while entry animation is still running")
-	ck(includes_all(prep_paths,app.HUNT_PREP_MODELS) and prep_paths.has(FOREST) and not prep_paths.has(ADULT) and not prep_paths.has(JUVENILE),"cold 1-1 queues real shared rigs and only its actual prey")
+	ck(includes_all(prep_paths,app.HUNT_PREP_MODELS.han) and not prep_paths.has(app.HUNT_PREP_MODELS.uram[0]) and not prep_paths.has(app.HUNT_PREP_MODELS.saebom[0]) and prep_paths.has(FOREST) and not prep_paths.has(ADULT) and not prep_paths.has(JUVENILE),"cold 1-1 queues only Han and only its actual prey")
 	ck(unique(prep_paths) and Array(prep_paths).all(func(path):return not path.contains("success") and not path.contains("failure") and not path.contains("meshy6k")),"first-open manifest deduplicates and excludes result media or generic models")
 	await finish_intro(s)
 	var possible_wait := pending_any(prep_paths)

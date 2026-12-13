@@ -15,32 +15,38 @@ float jag(float x,float seed){
 void fragment(){
  vec2 dir=normalize(axis/SCREEN_PIXEL_SIZE);
  float dist=dot((SCREEN_UV-point)/SCREEN_PIXEL_SIZE,vec2(-dir.y,dir.x))*SCREEN_PIXEL_SIZE.x;
- float x=SCREEN_UV.x;
- float t=amount*smoothstep(210.,213.,f)*(1.-smoothstep(224.,231.,f));
- vec2 normal=vec2(-dir.y,dir.x);
- float radial=abs(x-.508)*2.;
+ // Map the entire tear including its light tips to the middle half.
+ float x=(SCREEN_UV.x-.25)*2.;
+ float ends=1.-smoothstep(.425,.5,abs(x-.5));
+ float sx=(x-.5)*1.5+.5;
+ float radial=abs(x-.5)*3.;
+ float body=smoothstep(.0,.22,1.-radial);
  float taper=pow(max(0.,1.-radial*radial),1.45);
- float open=amount*smoothstep(210.+radial*1.6,213.+radial*1.6,f)*(1.-smoothstep(224.-radial*3.,231.-radial*3.,f));
+ float open=amount*smoothstep(210.+radial*1.6,213.+radial*1.6,f);
  float bend=jag(x*16.,7.)*.013+jag(x*51.,12.)*.006+jag(x*155.,2.)*.002;
- float y=dist-bend*open*taper;
+ float y=dist-bend*open*taper/3.;
  float side=sign(y);
  float seed=side*8.+22.;
  float rip=jag(x*23.,seed)*.010+jag(x*74.,seed+1.)*.006+jag(x*235.,seed+2.)*.0026;
- float width=open*taper*(.021+ .004*cos(15.*(x-.508))+rip);
- vec2 shift=(dir*.044*t+normal*width)*side*SCREEN_PIXEL_SIZE/SCREEN_PIXEL_SIZE.x;
- vec2 uv=abs(1.-abs(1.-(SCREEN_UV-shift)));
- vec3 bg=texture(view_tex,uv).rgb;
+ float width=open*taper*(.021+ .004*cos(15.*(sx-.508))+rip)/3.;
+ vec3 bg=texture(view_tex,SCREEN_UV).rgb;
  float d=abs(y);
  float rim=abs(d-width);
  float gate=1.-smoothstep(0.,.05,x-1.13*smoothstep(206.,211.,f)+.05);
- float n=fracture(vec2(x*115.,dist*620.))*.27+fracture(vec2(x*39.,dist*225.))*.24;
- float loss=1.-smoothstep(0.,.12,(f-231.)/14.-(1.-x)*.76-n+min(rim*48.,.27));
- float k=gate*loss*(.44+.56*sqrt(taper));
+ // The torn profile never closes. Remove fragments of the entire layer in place.
+ float progress=clamp((f-253.)/57.,0.,1.);
+ float grain=.52*fracture(vec2(x*26.,y*112.))+.31*fracture(vec2(x*71.,y*283.))+.17*fracture(vec2(x*183.,y*580.));
+ float erode=grain*.65+.25*(1.-min(1.,2.*abs(x-.5)))+.10*(1.-smoothstep(.0,.012,d));
+ float loss=smoothstep(progress*1.22-.17,progress*1.22+.015,erode);
+ float fade=1.-smoothstep(.03,1.,progress);
+ float visibility=loss*fade;
+ vec3 intact=bg;
+ float k=ends*gate*(.57+.43*sqrt(taper));
  float fleck=fracture(vec2(x*92.,y*245.));
- vec3 abyss=vec3(.002,.004,.024)+vec3(.018,.115,.26)*exp(-rim*194.)*(.6+fleck);
- if(open>.001 && d<width+.001){
+ vec3 abyss=vec3(.002,.004,.024)+vec3(.018,.115,.26)*exp(-rim*528.)*(.6+fleck);
+ if(taper>0. && open>.001 && d<width+.001){
   float dx=x-.512;
-  vec2 q=vec2(dx,dist+.002);
+  vec2 q=vec2(dx,dist*3.+.002);
   float r=length(q);
   float turn=.52*exp(-r*22.)+.022*(f-218.)*exp(-r*10.);
   q=mat2(vec2(cos(turn),sin(turn)),vec2(-sin(turn),cos(turn)))*q;
@@ -56,14 +62,14 @@ void fragment(){
    float bright=(j==0?.72:.34)*smoothstep(.67,1.,star);
    sky+=vec3(.70,.86,1.)*bright*(exp(-radius*15.)+.24*exp(-radius*5.));
   }
-  float throat=length(vec2(dx*.62,dist));
+  float throat=length(vec2(dx*.62,dist*3.));
   sky+=vec3(.12,.22,.46)*exp(-abs(throat-.008)*790.)*(.5+cloud);
-  abyss+=sky*smoothstep(.005,.009,throat)*smoothstep(.0,.005,rim)*open;
+  abyss+=sky*smoothstep(.005,.009,throat)*smoothstep(.0,.005,rim*3.)*open;
  }
- bg=mix(bg*(1.-.18*t),abyss,open* (1.-smoothstep(width-.0006,width+.0006,d)));
+ bg=mix(bg,abyss,ends*open*body* (1.-smoothstep(width-.0006,width+.0006,d)));
  float hot=exp(-rim*(1340.+open*490.))*(2.1+open*(fleck-.6)*2.);
- float bloom=exp(-rim*183.)*(.46+open*fleck);
- float snap=exp(-d*68.)*max(0.,1.-abs(f-231.)*.25);
+ float bloom=exp(-rim*mix(410.,282.,body))*(.38+open*fleck*body*.78);
+ float snap=0.;
  float teeth=0.;
  for(int i=0;i<8;i++){
   float start=.125+float(i)*.103;
@@ -73,5 +79,5 @@ void fragment(){
   float branch=abs(y*s-width-drift);
   teeth+=exp(-branch*1800.)*smoothstep(0.,.12,u)*(1.-smoothstep(.15,1.,u))*step(0.,s*y);
  }
- COLOR=vec4(bg+k*(vec3(.68,.98,1.)*hot+vec3(.07,.53,1.)*bloom+vec3(.42,.79,1.)*snap+vec3(.36,.8,1.)*teeth*open*taper),1.);
+ COLOR=vec4(mix(intact,bg+k*(vec3(.68,.98,1.)*hot+vec3(.07,.53,1.)*bloom+vec3(.42,.79,1.)*snap+vec3(.36,.8,1.)*teeth*open*taper),visibility),1.);
 }

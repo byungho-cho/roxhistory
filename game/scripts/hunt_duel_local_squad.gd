@@ -34,6 +34,8 @@ const HanGroundedDeath := preload("res://scripts/han_res066/grounded_death.gd")
 const HanHuntGrip := preload("res://scripts/han_hunt_motion/hip_blade_draw.gd")
 var story_han_grip: HanHuntGrip
 var han_entry_draw_at := INF
+# R5 already carries the blade. Only settle the final footstep before the first swing.
+const HAN_READY_SETTLE := .10
 const HanBossKnockdown := preload("res://scripts/han_res066/boss_knockdown.gd")
 var han_grounded_death := HanGroundedDeath.new()
 const HanCinema := preload("res://scripts/han_3sp_approved/cinematic.gd")
@@ -73,6 +75,8 @@ var uram_res072: UramRes072
 const UramCombatEffects := preload("res://scripts/uram_combat_effects.gd")
 var uram_combat_effects: UramCombatEffects
 var uram_basic_v6
+const UramCombo = preload("res://scripts/uram146/combo.gd")
+var uram_combo := UramCombo.new()
 var approved_parry: RES060Parry
 var approved_parry_event := {}
 var approved_taunt_event := {}
@@ -377,12 +381,13 @@ func _prepare_layers()->void:
 
 func _create_actor(id:String,dormant:bool)->Actor:
 	var actor:=Actor.new()
-	actor.campaign_dormant=dormant
+	actor.campaign_dormant=dormant and id not in story_encounter.get("story_join", [])
 	actor.create(self,id)
 	actor.configure(true,battlefield_angles)
 	return actor
 
 func _install_rig(actor:Actor,i:int,id:String)->void:
+	if actor.campaign_dormant:return
 	if id=="uram" and (parry_drill or _story_uram_tank()):
 		var tank_view:=actor.preview as HybridCharacter
 		tank_view.enable_campaign_right_shield()
@@ -480,9 +485,9 @@ func stage_next_actor(dust:Callable)->void:
 	var id:String=HEROES[i] if i<ally_slots else story_encounter.prey[i-ally_slots]
 	var dormant:bool=i<ally_slots and Hunt.FORMATION_HERO_IDS[i] not in story_encounter.get("opening_party",story_encounter.party)
 	var actor:=_create_actor(id,dormant)
-	actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+	if not actor.campaign_dormant:actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 	staged_actors.append(actor)
-	staging_rig=i<3
+	staging_rig=i<3 and not actor.campaign_dormant
 
 func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callable=Callable(), windup:Callable=Callable(),authored:Callable=Callable(),silver:Callable=Callable(),impact:Callable=Callable(),ring_projection:Callable=Callable(),weapon:Callable=Callable(),heavy_seconds:=1.15,bom_hit:Callable=Callable(),bom_trail:Callable=Callable(),bom_wings:Callable=Callable(),bom_ally:Callable=Callable(),bom_pose_hook:Callable=Callable(),melee_polish:=false)->void:
 	local_melee_polish=melee_polish
@@ -526,7 +531,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		if i<staged_actors.size():
 			actor=staged_actors[i]
 			actor.configure(true,battlefield_angles)
-			actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+			if not actor.campaign_dormant:actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 			if staging_rig and i==staged_actors.size()-1:_install_rig(actor,i,id)
 		else:
 			actor=_create_actor(id,dormant)
@@ -555,7 +560,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		else:
 			ring = Node2D.new()
 			if story_ground_art == null: story_ground_art = GroundArt.new()
-			var radius := 23.0 * (1.0 if int(story_encounter.number) == 1 else Hunt.PREP_VIEW_ZOOM)
+			var radius := Hunt.PREP_RING_RADIUS
 			var ring_bounds := StoryFoot.ground_rect(actor.preview.camera, Vector2.ZERO, radius)
 			var glow := FloorRing.create(ally)
 			FloorRing.place(glow,ring_bounds)
@@ -579,6 +584,8 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			u.hp = 0 if dormant else u.max_hp
 			u.sp = _story_opening_charge(i) if ally and not dormant else 0.0
 			if i == 2: u.bom_close = false
+		if i==0 and story_han_view!=null and story_han_view.hunt137 and story_join_slot!=1:
+			u.next=0.0 # The entry gate below starts at melee range, independent of spawn distance.
 		if not story_encounter.is_empty() and not ally and ApprovedDeerPose.supports(id):
 			BattleToon.apply(actor.preview.camera, .72)
 			var jade := preload("res://scripts/wildlife/deer.gd").new()
@@ -847,7 +854,7 @@ func _free_to_cast(i:int)->bool:
 
 func _request(key:String,i:int,tutorial:=false)->void:
 	var cost:=2 if key=="skill" else 3
-	if units[i].has("han_boss_knockdown") or (i == 0 and is_finite(han_entry_draw_at) and elapsed < han_entry_draw_at + HanHuntGrip.DURATION):
+	if units[i].has("han_boss_knockdown") or (i == 0 and is_finite(han_entry_draw_at) and story_han_view != null and not story_han_view.hunt137 and elapsed < han_entry_draw_at + HanHuntGrip.DURATION):
 		return
 	var demonstrated:bool=tutorial and story_demo_active() and story_demo.accepts_request(i)
 	if (not demonstrated and (not story_allows(i,key) or not _free_to_cast(i))) or units[i].sp+0.000001<float(cost):return
@@ -1217,10 +1224,15 @@ func _begin(i:int,key:String,target:int)->void:
 		u.contact = UramArt.BASH_IMPACT if key == "attack" else UramArt.TAUNT_IMPACT
 	if i == 1 and uram_res072 != null:
 		if key == "attack":
-			u.contact = UramRes072.BASIC_CONTACT
-			if uram_basic_v6!=null:uram_basic_v6.begin()
+			var pattern:=uram_combo.begin()
+			var times:Array=UramCombo.CONTACTS[pattern]
+			u.uram_pattern=pattern
+			u.contact=times[0]/UramCombo.RATE
+			if uram_basic_v6!=null:uram_basic_v6.begin(pattern,times)
 			u.uram_combo_hit=0
-			u.erase("uram_combo_total")
+			var power:=float(_campaign_ally_stats(i).attack) if not story_encounter.is_empty() else float(RallyCloud.SQUAD_BASE)*float(story_allied_growth[i])
+			if u.rally>elapsed:power*=1.20 if local_melee_polish else 1.25
+			u.uram_combo_total=roundi(power)
 			u.actor.duration = UramRes072.BASIC_END
 			uram_res072.basic = {"at": elapsed, "tempo":Tempo.rate("uram","attack"), "target": target, "point": units[target].feet - Vector2(0, 25), "sign_x": _uram_spirit_direction(target), "scale": _uram_spirit_scale()}
 		elif key == "skill":
@@ -2299,7 +2311,7 @@ func _step(dt:float)->void:
 			if u.move!=gait:_play(u,gait)
 			if formation_aggro:_approach_enemy_slot(i,target,dt)
 			else:_approach(i,theirs,dt)
-		elif i == 0 and story_han_view != null and story_join_slot != 1 and elapsed < han_entry_draw_at + HanHuntGrip.DURATION:
+		elif i == 0 and story_han_view != null and story_join_slot != 1 and elapsed < han_entry_draw_at + (HAN_READY_SETTLE if story_han_view.hunt137 else HanHuntGrip.DURATION):
 			if not is_finite(han_entry_draw_at):
 				han_entry_draw_at = elapsed
 			if u.move != "idle":
@@ -2499,11 +2511,12 @@ func _resolve(i:int)->void:
 	damage = roundi(power)
 	if i==1 and u.move=="attack" and uram_res072!=null:
 		var beat:=int(u.get("uram_combo_hit",0))
-		if not u.has("uram_combo_total"): u.uram_combo_total=damage
+		var times:Array=UramCombo.CONTACTS[u.uram_pattern]
+		if beat>=times.size():return
 		var total:=int(u.uram_combo_total)
 		var first:=floori(total*.5)
-		var part:=first if beat==0 else total-first
-		if beat==0: u.contact=.66/1.15
+		var part:=total if times.size()==1 else (first if beat==0 else total-first)
+		if beat+1<times.size():u.contact=times[beat+1]/UramCombo.RATE
 		u.uram_combo_hit=beat+1
 		if u.feet.distance_to(units[j].feet)>_gap(i)+8.0:
 			_miss(i,j,"attack")
@@ -2739,7 +2752,7 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := fa
 		anchor.y = minf(anchor.y, float(target.feet.y) - 76.0) - 9.0
 		anchor.x = float(target.feet.x)
 	else:
-		var radius := 23.0 * (1.0 if int(story_encounter.number) == 1 else Hunt.PREP_VIEW_ZOOM)
+		var radius := Hunt.PREP_RING_RADIUS
 		var ring := StoryFoot.ground_rect(target.actor.preview.camera, Vector2.ZERO, radius)
 		var side := -1.0 if j < ally_slots else 1.0
 		anchor = Vector2(target.feet) + ring.get_center() + Vector2(side * ring.size.x * .42, ring.size.y * .49 + 5.0)
@@ -2867,7 +2880,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 			if not approved_wildlife and not ranged_bom_cue and not res070_hit and not (i==0 and key=="attack" and story_han_basic_v6!=null):
 				var cue := source+("_basic" if key=="attack" else "_"+key)
 				if i==1 and key=="attack" and uram_basic_v6!=null:
-					cue="campaign_uram_left" if units[i].get("uram_combo_hit",1)==2 else "campaign_uram_right"
+					cue=UramCombo.CUES[units[i].uram_pattern][int(units[i].uram_combo_hit)-1]
 				elif i==0 or (i==1 and key=="attack"):
 					cue="campaign_"+cue
 				story_contact_audio.emit(cue,2)
@@ -3105,7 +3118,7 @@ func _sample_story_han(u: Dictionary) -> void:
 			var remaining := 0.0 if target < 0 else (u.feet as Vector2).distance_to(units[target].feet) - _gap(0)
 			han_approach.sample(story_han_view, u.feet, remaining, campaign_walk_speed, story_han_blade.projection)
 			story_han_grip.walk_pose(han_approach.phase, elapsed)
-		elif move == "idle" and not is_finite(han_entry_draw_at) and story_join_slot != 1:
+		elif move == "idle" and (story_han_view.hunt137 or not is_finite(han_entry_draw_at)) and story_join_slot != 1:
 			HanHuntGrip.ordinary_idle(story_han_view, elapsed)
 		else:
 			var entry_age := elapsed - han_entry_draw_at if move == "idle" and is_finite(han_entry_draw_at) else 2.0
@@ -3157,8 +3170,8 @@ func _sample_approved_uram(u: Dictionary) -> void:
 func _sample_uram_spirit(unit: Dictionary, view: HybridCharacter, age: float) -> bool:
 	var art=view.combat_art
 	match String(unit.move):
-		"attack":art.sample_spirit_bash(age,view.camera)
-		"skill":art.sample_spirit_taunt(UramRes072.TauntTiming.source_age(age))
+		"attack":art.sample_spirit_bash(age,UramCombo.CLIPS[unit.get("uram_pattern",0)])
+		"skill":art.sample_spirit_taunt(age)
 		"chain":
 			if bool(unit.get("uram_ultimate_active",false)):
 				art.sample_review_slam(age)

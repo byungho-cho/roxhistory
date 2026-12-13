@@ -58,7 +58,7 @@ func animate(frame,pos,tip):
  spirit.visible=f<241
  if spirit.visible:spirit.sample(f/60.,Vector2(lerpf(home.x,runner.x,.65)-12.,home.y-87.),tip,0.,1.70)
  flash.visible=false
- plane.visible=f>=204. and f<=252.
+ plane.visible=f>=204. and f<=311.
  if plane.visible:
   var transform_uv=get_global_transform_with_canvas()
   var size_uv=get_viewport_rect().size
