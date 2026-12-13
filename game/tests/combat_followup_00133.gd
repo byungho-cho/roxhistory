@@ -69,7 +69,17 @@ func run():
   b._play(sae,"idle");sae.sp=3.;b._request("skill",2)
   ck(sae.move=="skill" and is_equal_approx(sae.sp,1.),"real HUD request retains 2SP cost")
   await step(h,3./speed)
-  ck(float(sae.get("protected_until",0.))-b.elapsed>7.,"2SP grants ten-second protection")
+  ck(b.units.all(func(u):return float(u.get("protected_until",0.))<=b.elapsed),"2SP never grants protection")
+  var before_skill=b.units[0].hp
+  b._subtract_hp_and_show(0,7)
+  ck(before_skill-b.units[0].hp==7,"2SP leaves incoming damage unchanged")
+  b._play(sae,"idle");sae.sp=3.;b._request("chain",2)
+  ck(sae.move=="chain" and sae.sp==0.,"3SP cost unchanged")
+  await step(h,4./speed)
+  var protections=b.followup.events.filter(func(e):return e.event=="protection")
+  ck(protections.size()==1,"one shield per ultimate")
+  for index in [0,1,2]:
+   ck(is_equal_approx(float(b.units[index].get("protected_until",0.))-protections[0].at,10.),"ten seconds per recipient "+str(index))
   ck(b.units.all(func(u):return float(u.rally)<=b.elapsed),"ordinary cast grants no enhancement")
   for pair in [[3,3],[4,3],[7,5],[10,7],[100,70]]:
    var before=b.units[0].hp;b._subtract_hp_and_show(0,pair[0]);ck(before-b.units[0].hp==pair[1],"floor reduction "+str(pair))
@@ -82,8 +92,17 @@ func run():
   b._damage(b.ally_slots,1,100,"attack")
   ck(tank_before-b.units[1].hp==35,"Uram50 then protection70 gives35")
   b.units[1].uram_taunt_guard_until=0.
-  var old_until=float(sae.protected_until);b.elapsed+=.5;b.followup.grant_protection()
-  ck(is_equal_approx(float(sae.protected_until)-b.elapsed,10.) and sae.protected_until>old_until,"recast refreshes10s without percentage stack")
+  var old_until=float(sae.protected_until)
+  b._play(sae,"idle");sae.sp=2.;b._request("skill",2)
+  ck(sae.move=="skill","warp while protected")
+  await step(h,3./speed)
+  ck(sae.protected_until==old_until and b.followup.protection.get_node("RallyVeil2").visible,"warp returns to existing shield without refreshing it")
+  b._play(sae,"idle");sae.sp=3.;b._request("chain",2)
+  for frame in 300:
+   h._process(1./60.)
+   if sae.protected_until>old_until:break
+  ck(b.followup.events.filter(func(e):return e.event=="protection").size()==2,"second ultimate refreshes once")
+  ck(absf(float(sae.protected_until)-b.elapsed-10.)<speed/60.+.001 and sae.protected_until>old_until,"recast refreshes10s without percentage stack")
   var before_recast=b.units[0].hp;b._subtract_hp_and_show(0,100)
   ck(before_recast-b.units[0].hp==70,"recast still30percent")
   b._draw_pose(0.);await shot("protection-"+str(int(speed)))
@@ -101,7 +120,7 @@ func run():
   ck(b.units.all(func(u):return float(u.rally)<=b.elapsed),"parry attempt alone grants nothing")
   b._damage(b.ally_slots,1,7,"skill")
   ck(b.hits.any(func(e):return e.get("result")=="parried"),"existing successful parry condition")
-  ck(float(sae.rally)-b.elapsed==5.,"parry grants existing five-second enhancement")
+  ck(is_equal_approx(float(sae.rally)-b.elapsed,5.),"parry grants existing five-second enhancement")
   var bonuses=b.followup.events.filter(func(e):return e.event=="parry_bonus").size()
   b.followup.parry_success(b.elapsed-.3)
   ck(b.followup.events.filter(func(e):return e.event=="parry_bonus").size()==bonuses,"same success cannot grant twice")
@@ -127,8 +146,8 @@ func run():
  var guest_h=await battle(1,["saebom","gahui","bau"]);var guest_b=guest_h.chapter_story_battle
  for u in guest_b.units:
   if u.hp>0:u.hp=100000;u.max_hp=100000
- guest_b._play(guest_b.units[2],"idle");guest_b.units[2].sp=2.;guest_b._request("skill",2)
- await step(guest_h,3.)
+ guest_b._play(guest_b.units[2],"idle");guest_b.units[2].sp=3.;guest_b._request("chain",2)
+ await step(guest_h,4.)
  for index in [2,3,4]:
   ck(not guest_b.units[index].get("story_dormant",true),"actual guest party includes "+str(index))
   ck(float(guest_b.units[index].get("protected_until",0.))>guest_b.elapsed,"guest receives protection "+str(index))

@@ -1160,7 +1160,6 @@ func _target(i:int)->int:
 func _begin(i:int,key:String,target:int)->void:
 	if i == 2 and followup != null:
 		if key == "attack": followup.first_attack()
-		if key == "skill": units[i].erase("protection_granted")
 	if i==1 and key=="counter" and uram_res072!=null:
 		_begin_uram_slam(target)
 		return
@@ -2247,6 +2246,10 @@ func _step(dt:float)->void:
 	for i in units.size():
 		if demonstrating and not story_demo.advances(i):continue
 		var u:=units[i];u.age+=dt*_action_rate(u)
+		# Snap accumulated step error at authored Gahui events (21 frames for the single).
+		if u.id == "gahui" and u.move in ["attack","skill","chain"]:
+			if absf(u.age-u.actor.duration) < .000001: u.age=u.actor.duration
+			if absf(u.age-u.contact) < .000001: u.age=u.contact
 		if ended or u.hp<=0:continue
 		if i >= ally_slots and units[1].hp > 0 and float(u.get("uram_spirit_taunt_start", 0.0)) > elapsed:
 			continue
@@ -2414,9 +2417,6 @@ func _check_battle_end() -> void:
 
 func _resolve(i:int)->void:
 	var u:=units[i];var j:int=u.victim
-	if i == 2 and u.move == "skill" and not u.get("protection_granted",false) and u.hp > 0:
-		u.protection_granted = true
-		followup.grant_protection()
 	if i < ally_slots and u.id in ["gahui","bau"]:
 		_resolve_guest(i)
 		return
@@ -2430,6 +2430,8 @@ func _resolve(i:int)->void:
 		story_first_charge_resolved = true
 	if i==2 and u.move=="chain":
 		if int(u.hp)<=0 or _target(i)<0:return
+		# The ultimate has one contact. Parry-only rally remains independent.
+		if followup != null: followup.grant_protection()
 		var arrival_support:=bool(u.get("story_arrival_rally",false))
 		# Enhancement is granted only by a genuine successful parry (00133).
 		if arrival_support:
@@ -2964,6 +2966,9 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 			target.charge_recoil_at=elapsed
 		if resting or (charge_reaction and target.move=="hit"):
 			_play(target,"hit")
+			if target.id == "gahui" and key in ["skill","chain"]:
+				target.actor.motion = "heavy"
+				target.actor.duration = target.actor.span("heavy")
 			if j==2 and campaign_saebom!=null:
 				target.approved_heavy=charge_reaction
 				target.actor.duration=campaign_saebom.span("heavy" if charge_reaction else "hit")
@@ -3343,6 +3348,9 @@ func _draw_pose(dt:float)->void:
 			approved_shield_mesh.modulate = tint
 		actor.preview.position=u.feet
 		if i < ally_slots and u.id in ["gahui","bau"]:
+			if u.id == "gahui":
+				actor.preview.source.rig.combat = true
+				actor.preview.effect_delta = dt
 			var guest_target: int = int(u.victim) if int(u.victim) >= ally_slots else _target(i)
 			actor.preview.target = units[guest_target].feet if guest_target >= ally_slots else Vector2.INF
 			actor.preview.allies.clear()

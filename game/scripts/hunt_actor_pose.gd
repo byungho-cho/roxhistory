@@ -139,8 +139,8 @@ func span(id:String)->float:
 func play(id:String)->void:
 	if preview is Guest:
 		motion=id
-		duration=span(id)
 		preview.start_action(id)
+		duration=span(id)
 		return
 	death_effect.clear();preview.modulate.a=1.0
 	motion=id if supported(id) else "idle"

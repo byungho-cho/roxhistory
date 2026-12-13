@@ -3,16 +3,14 @@ extends Control
 const BASIC_SOUND=preload("res://gahui_trial/combat_retouch/approved_audio/01_basic_approved80.wav")
 const GENERAL_FINAL_SOUND=preload("res://gahui_trial/combat_retouch/approved_audio/02_general_final_stem.wav")
 const HEAL_SOUND=preload("res://gahui_trial/combat_retouch/approved_audio/03_ultimate_approved6s.wav")
-const Rig=preload("res://scripts/gahui_approved/combat_rig.gd")
+const Rig=preload("res://scripts/gahui28/rig.gd")
 const Res073=preload("res://scripts/gahui_approved/res073_fx.gd")
-const Basic=preload("res://scripts/gahui_approved/res073_basic.gd")
+const Basic=preload("res://scripts/gahui28/basic_types.gd")
 const Camera=preload("res://scripts/battlefield_camera.gd")
 const Context=preload("res://scripts/combat_presentation_context.gd")
 const FRAME_RATE=30.
 const VIEW=Vector2(960,540)
 const HEADING=deg_to_rad(126.6)
-const BASIC_RELEASE=.50
-const BASIC_CONTACT=.60
 const BARRAGE_DAMAGE_SHOTS=[0,1,3]
 const PREVIEW_DURATIONS={"barrage":3.0,"heal":4.8}
 # Exact formerly sampled trunk offset; targeting needs no hidden test boar model.
@@ -30,7 +28,8 @@ var cast_dim:=ColorRect.new()
 var prey:=Node3D.new()
 var heal_audio:=AudioStreamPlayer.new()
 var cast_audio:Array[AudioStreamPlayer]=[]
-var motion_data:Dictionary
+var barrage := preload("res://scripts/gahui28/skill18.gd").new()
+var suwol := preload("res://scripts/gahui28/suwol18.gd").new()
 var forward:=Vector3.ZERO
 var hero_foot:=Vector3.ZERO
 var enemy_slot:=Vector3.ZERO
@@ -81,9 +80,12 @@ func _setup_scene() -> void:
 	scene.add_child(prey)
 	scene.add_child(rig)
 	rig.rotation.y = HEADING
-	rig.grip = motion_data.grip
-	rig.cast_grip = motion_data.cast_grip
-	rig.initialize(prey)
+	rig.initialize()
+
+func setup_effects(host:Node2D) -> void:
+	basic.setup(host)
+	barrage.setup(self)
+	suwol.setup(self)
 
 func _texture(image: Texture2D, stretch: TextureRect.StretchMode) -> TextureRect:
 	var result := TextureRect.new()
@@ -93,7 +95,7 @@ func _texture(image: Texture2D, stretch: TextureRect.StretchMode) -> TextureRect
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return result
 
-func _sample_water() -> void:
+func _sample_water(delta:float) -> void:
 	var aim := camera.unproject_position(_aim())
 	var tip := camera.unproject_position(rig.staff_tip())
 	basic.visible = active == "basic" and rig.visible
@@ -101,14 +103,8 @@ func _sample_water() -> void:
 		basic.elapsed = age
 		basic.tip = tip
 		basic.target = aim
-		if age >= BASIC_RELEASE and not basic.launch.is_finite():
-			basic.launch = tip
-			# The original track's first impact is at 1.30s. After release, it
-			# has the same .28s flight as the visible water arrow.
-			_play_approved_audio(BASIC_SOUND)
-		if age >= BASIC_CONTACT and cast_hits == 0:
-			basic.contact = aim
-			_record_water_hit(7)
+		basic.advance(age)
+		basic.ground(age)
 		basic.queue_redraw()
 	if active == "barrage":
 		var head := camera.unproject_position(rig.head())
@@ -127,20 +123,8 @@ func _sample_water() -> void:
 		var fade := smoothstep(.12, .55, age) * (1.0 - smoothstep(PREVIEW_DURATIONS[active] - .65, PREVIEW_DURATIONS[active], age))
 		dim = (.15 if active == "barrage" else .60) * fade
 	cast_dim.color = Color(0, 0, 0, dim)
-	front.queue_redraw()
-
-func _draw_water() -> void:
-	if not rig.visible:
-		return
-	var head := camera.unproject_position(rig.head())
-	if active == "barrage":
-		var aim := camera.unproject_position(_aim())
-		Res073.draw_barrage(front, age, head, aim, water_launches, water_hits,camera.unproject_position(rig.staff_tip()))
-	elif active == "heal":
-		var feet := PackedVector2Array([camera.unproject_position(hero_foot)])
-		for foot in ally_feet:
-			feet.append(camera.unproject_position(foot))
-		Res073.draw_heal(front, age, head, feet)
+	barrage.tick(delta)
+	suwol.tick(delta)
 
 func _play_approved_audio(stream: AudioStream, from_position := 0.0,voice_index:=0) -> void:
 	if app!=null and (not app.application_active or not bool(app.settings.get_value("app","sound",true))):return

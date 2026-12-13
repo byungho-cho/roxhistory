@@ -3,25 +3,13 @@ extends HybridCharacter
 ## No laboratory UI, opponent, HP rules, recruitment or playback clock is run.
 # Heavy character sources are loaded only for a selected, non-dormant actor.
 const SOURCE_PATHS := {"gahui":"res://scripts/hunt_guest_gahui_source.gd", "bau":"res://scripts/hunt_guest_bau_source.gd"}
-const GAHUI_ADAPTER_PATH := "res://scripts/gahui_v3/adapter.gd"
 static func preparation_paths(party:Array) -> PackedStringArray:
 	var paths:=PackedStringArray()
 	for id in party:
 		if SOURCE_PATHS.has(id):paths.append(SOURCE_PATHS[id])
-		if id=="gahui":paths.append(GAHUI_ADAPTER_PATH)
 	return paths
 
-const GAHUI_WALK_START := .30
-const GAHUI_WALK_SPAN := 1.60
-const GAHUI_WALK_PERIOD := 1.05
-var gahui_v3
-var gahui_motion_hook: Callable
-var gahui_walk_phase := 0.0
-var gahui_walk_last_position := Vector2.ZERO
-var gahui_walk_stride := 1.0
-var gahui_last_sample_frame := -1
-var gahui_last_sample_age := -INF
-var gahui_last_sample_key := ""
+var effect_delta := 0.0
 var character := "gahui"
 var dormant := false
 var source
@@ -74,7 +62,6 @@ func _ready() -> void:
 	source.view.background.size = Vector2(960,720)
 	source.view.background.hide()
 	if character == "gahui":
-		source.motion_data = JSON.parse_string(FileAccess.get_file_as_string("res://data/gahui-combat-retouch.json"))
 		for i in 4:
 			var voice := AudioStreamPlayer.new()
 			voice.bus = &"Combat"
@@ -87,7 +74,7 @@ func _ready() -> void:
 		source.field.add_child(source.cast_dim)
 		source.field.add_child(source.front)
 		source.front.add_child(source.basic)
-		source.front.draw.connect(source._draw_water)
+		source.setup_effects(self)
 		pivot = source.rig
 		skeleton = source.rig.sk
 	else:
@@ -112,13 +99,7 @@ func _ready() -> void:
 	camera.size = 7.0
 	Orbit.orbit(camera, Vector3(0,1.45,0), 8.0)
 	if character == "gahui":
-		gahui_v3 = load(GAHUI_ADAPTER_PATH).new()
-		gahui_v3.view = self
-		add_child(gahui_v3)
-		gahui_v3.create()
-		pivot.set_meta("gahui_visible_rig", gahui_v3.rig)
-		gahui_motion_hook = gahui_v3.sample
-		_measure_gahui_stride()
+		pivot.set_meta("gahui_visible_rig", skeleton)
 	display = Sprite2D.new()
 	display.texture = viewport.get_texture()
 	display.centered = false
@@ -134,20 +115,24 @@ func _ready() -> void:
 	if character == "gahui": sample_action("idle", 0.0)
 
 func clip_duration(key: String) -> float:
-	if character == "gahui" and key in ["walk", "run"]: return GAHUI_WALK_PERIOD
-	if character == "gahui": return {"attack":1.6,"skill":3.0,"chain":4.8,"death":3.6,"hit":3.2}.get(key,1.6)
+	if character == "gahui":
+		if source == null: return 1.6
+		if key == "attack": return 1.05 if source.basic.pick == 1 else 1.6
+		if key == "skill": return 3.0
+		if key == "chain": return 4.8
+		return source.rig.player.get_animation(source.rig.CLIPS.get(key,"09_Ready")).length
 	return {"attack":1.8,"skill":3.0,"chain":3.0,"death":3.0,"hit":2.0}.get(key,1.8)
 
 func start_action(key: String) -> void:
 	if source == null: return
 	var completed := authored_age >= clip_duration(action)-.001
+	var prior_action := action
 	action = key
 	authored_age = 0.0
 	if character == "gahui":
-		gahui_last_sample_frame = -1
-		if key in ["walk", "run"]:
-			gahui_walk_phase = 0.0
-			gahui_walk_last_position = position
+		source.rig.stopping = prior_action in ["walk","run"]
+		if key == "attack": source.basic.begin()
+		source.basic.pool.hide()
 		if not completed or key == "death":
 			for voice in source.cast_audio: voice.stop()
 		if key == "death": source.heal_audio.stop()
@@ -180,26 +165,7 @@ func sample_action(key: String, age: float) -> void:
 		source.clock = clock
 		source.hero_foot = Vector3.ZERO
 		source.rig.position = Vector3.ZERO
-		var clip: String = {"idle":"09_CombatReady","walk":"06_Walk","run":"06_Walk","attack":"10_WaterBasic","skill":"11_WaterBarrage2SP","chain":"12_AreaHeal3SP","hit":"14_HeavyHit","death":"17_Death"}.get(key,"09_CombatReady")
-		if not source.rig.player.has_animation(clip): clip = "09_CombatReady"
-		var t := age
-		if key in ["walk", "run"]:
-			var travelled := position.distance_to(gahui_walk_last_position)
-			gahui_walk_last_position = position
-			var forward := pivot.global_basis.z.normalized() * gahui_walk_stride
-			var stride_pixels := camera.unproject_position(forward).distance_to(camera.unproject_position(Vector3.ZERO))
-			stride_pixels *= absf(display.scale.x * scale.x) * visual_correction()
-			gahui_walk_phase += travelled / maxf(.001, stride_pixels)
-			t = GAHUI_WALK_START + fposmod(gahui_walk_phase, 1.0) * GAHUI_WALK_SPAN
-			# Looping must not be mistaken for a backwards seek and restart the blend.
-			source.rig.local_time = t
-		var frame := Engine.get_process_frames()
-		if frame != gahui_last_sample_frame or key != gahui_last_sample_key or not is_equal_approx(t, gahui_last_sample_age):
-			source.rig.sample(clip,t,false,delta,clock)
-			if gahui_motion_hook.is_valid(): gahui_motion_hook.call(key,t,delta)
-			gahui_last_sample_frame = frame
-			gahui_last_sample_key = key
-			gahui_last_sample_age = t
+		source.rig.sample(key, age, source.basic.pick == 1, clock)
 		source.prey.position = world
 		source.prey.hide()
 		source.ally_feet.clear()
@@ -207,7 +173,8 @@ func sample_action(key: String, age: float) -> void:
 			if foot.distance_to(position) < .1: continue
 			var px := ((foot-position)/scale/visual_correction()-display.position)/display.scale
 			source.ally_feet.append(_floor_point(camera,px))
-		source._sample_water()
+		source._sample_water(effect_delta)
+		effect_delta = 0.0
 	else:
 		source.effects.targets[0].position = world
 		if source.approved.handles(source.motion): source.approved.sample(age)
@@ -224,30 +191,15 @@ func animate(delta: float, movement: Vector2, _phase: float, walking: bool, _act
 	sample_action("walk" if walking else "idle",authored_age+delta)
 
 func _exit_tree() -> void:
-	gahui_motion_hook = Callable()
 	if source == null: return
 	if character == "gahui":
 		for voice in source.cast_audio:
 			if is_instance_valid(voice): voice.stop()
 		if is_instance_valid(source.heal_audio): source.heal_audio.stop()
+		if is_instance_valid(source.basic):
+			for voice in source.basic.voices:
+				if is_instance_valid(voice): voice.stop()
 	elif source.approved != null: source.approved.dispose()
-
-func _measure_gahui_stride() -> void:
-	# Measure the approved loop in world units instead of copying capture speed.
-	var low := INF
-	var high := -INF
-	var forward: Vector3 = source.rig.global_basis.z.normalized()
-	for step in 25:
-		var t := GAHUI_WALK_START + GAHUI_WALK_SPAN * float(step) / 24.0
-		source.rig.local_time = t
-		source.rig.sample("06_Walk", t, false, 0.0, 0.0)
-		var foot := skeleton.to_global(skeleton.get_bone_global_pose(skeleton.find_bone("LeftFoot")).origin)
-		var hips := skeleton.to_global(skeleton.get_bone_global_pose(skeleton.find_bone("Hips")).origin)
-		var reach := (foot - hips).dot(forward)
-		low = minf(low, reach)
-		high = maxf(high, reach)
-	gahui_walk_stride = maxf(.1, 2.0 * (high - low) * .75)
-	source.rig.sample("09_CombatReady", 0.0, false, .20, 0.0)
 
 func campaign_bone_point(label: String) -> Vector2:
 	if skeleton == null: return position

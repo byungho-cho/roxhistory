@@ -5,7 +5,7 @@ const RATES := {
 	"hangyeol": {"attack":1.2,"skill":1.3,"chain":1.0},
 	"uram": {"attack":1.5,"skill":1.6,"chain":1.3},
 	"saebom": {"attack":1.25,"skill":1.2,"chain":1.5},
-	"gahui": {"attack":1.7,"skill":1.3,"chain":1.5},
+	"gahui": {"attack":1.5,"skill":1.3,"chain":1.5},
 	"bau": {"attack":2.0,"skill":1.3,"chain":1.1},
 }
 static func rate(hero:String, action:String, parry:=false)->float:
