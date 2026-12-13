@@ -79,7 +79,7 @@ func run():
   var protections=b.followup.events.filter(func(e):return e.event=="protection")
   ck(protections.size()==1,"one shield per ultimate")
   for index in [0,1,2]:
-   ck(is_equal_approx(float(b.units[index].get("protected_until",0.))-protections[0].at,10.),"ten seconds per recipient "+str(index))
+   ck(is_equal_approx(float(b.units[index].get("protected_until",0.))-protections[0].at,20.),"twenty seconds per recipient "+str(index))
   ck(b.units.all(func(u):return float(u.rally)<=b.elapsed),"ordinary cast grants no enhancement")
   for pair in [[3,3],[4,3],[7,5],[10,7],[100,70]]:
    var before=b.units[0].hp;b._subtract_hp_and_show(0,pair[0]);ck(before-b.units[0].hp==pair[1],"floor reduction "+str(pair))
@@ -102,7 +102,7 @@ func run():
    h._process(1./60.)
    if sae.protected_until>old_until:break
   ck(b.followup.events.filter(func(e):return e.event=="protection").size()==2,"second ultimate refreshes once")
-  ck(absf(float(sae.protected_until)-b.elapsed-10.)<speed/60.+.001 and sae.protected_until>old_until,"recast refreshes10s without percentage stack")
+  ck(absf(float(sae.protected_until)-b.elapsed-20.)<speed/60.+.001 and sae.protected_until>old_until,"recast refreshes 20s without percentage stack")
   var before_recast=b.units[0].hp;b._subtract_hp_and_show(0,100)
   ck(before_recast-b.units[0].hp==70,"recast still30percent")
   b._draw_pose(0.);await shot("protection-"+str(int(speed)))

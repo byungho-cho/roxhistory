@@ -905,7 +905,7 @@ func _sync_chapter_preparation_foes() -> void:
 		actor.heading = battlefield_ground_heading(actor.camera, -prep_global_projection.basis_xform(PREP_ALLY_FORWARD))
 		actor.sample_native_phase("idle", fposmod(pose_clock * PREP_PREY_IDLE_RATE + .29 * i, maxf(.01, actor.native.length(NativeBoar.Prey.clips(actor.native_species).idle))))
 		actor.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-		ActorSize.apply(actor, actor.native_species, _resting_battlefield_zoom(),float(ActorSize.SQUAD_PREY_IDLE.get(actor.native_species,0.0)) if chapter_story_preview else 0.0)
+		ActorSize.apply(actor, actor.native_species, _resting_battlefield_zoom(),_prey_idle_size(actor.native_species))
 		tag.position = actor.position + Vector2(0, -actor.world_height * actor.scale.y * ally_display_correction(actor.display) - PREP_PREY_LEVEL_CLEARANCE)
 
 
@@ -5206,7 +5206,7 @@ func update_actors(delta: float) -> void:
 	# Sprite vertices only: keep transform, rig sample and physical sweep unchanged.
 	deer.display.offset=ordinary_prey_visual_offset/(deer.scale*deer.display.scale)
 	if deer is NativeBoar:
-		ActorSize.apply(deer, deer.native_species, _resting_battlefield_zoom(),float(ActorSize.SQUAD_PREY_IDLE.get(deer.native_species,0.0)) if chapter_story_preview else 0.0)
+		ActorSize.apply(deer, deer.native_species, _resting_battlefield_zoom(),_prey_idle_size(deer.native_species))
 	deer.walking = 1.0 if transition_elapsed>=0 and approach>0.0 and approach<1.0 else (movement_beat if running and (charge or basic_recoil>0.0) else 0.0)
 	if deer_close_travel: deer.walking = maxf(deer.walking,.74)
 	deer.heading = battlefield_ground_heading(deer.camera,deer.position.direction_to(hunters[0].position))
@@ -5668,3 +5668,10 @@ func _vs_prey_portrait()->Texture2D:
 	var fitted_height:=minf(410.,380.*rect.size.y/rect.size.x)
 	rect.size.y*=minf(1.,329./fitted_height)
 	return crop(source,rect)
+
+func _prey_idle_size(species: String) -> float:
+	if not chapter_story_preview:
+		return 0.0
+	if chapter_story_number == 10 and species == "adult":
+		return 2.086 / 1.1
+	return float(ActorSize.SQUAD_PREY_IDLE.get(species, 0.0))

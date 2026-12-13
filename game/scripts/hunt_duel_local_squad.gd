@@ -367,7 +367,7 @@ func _prepare_layers()->void:
 	rally_veil.configure(0, 598)
 	paint=Node2D.new();paint.z_index=600;add_child(paint)
 	paint.draw.connect(_paint)
-	bars_paint=Node2D.new();bars_paint.z_index=601;add_child(bars_paint)
+	bars_paint=Node2D.new();bars_paint.self_modulate.a=.8;bars_paint.z_index=601;add_child(bars_paint)
 	bars_paint.draw.connect(_paint_bars)
 	damage_numbers.z_index = 604
 	add_child(damage_numbers)
@@ -566,10 +566,14 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			var glow := FloorRing.create(ally)
 			FloorRing.place(glow,ring_bounds)
 			ring.add_child(glow)
+			if id=='adult' and story_encounter.get('number',0)==10:
+				glow.scale*=1.32
+				glow.modulate=Color(1.,.47,.33,.94)
+				ring.add_child(preload('res://scripts/boss_mark_review.gd').new())
 		add_child(ring)
 		var u:Dictionary={"actor":actor,"id":id,"slot":i,"home":home,"feet":home,"hp":MAX_HP,"sp":1.0,"move":"idle","age":0.0,"next":.52+float(i%3)*.17,"contact":-1.0,"victim":-1,"ring":ring,"rally":0.0}
 		if not story_encounter.is_empty():
-			var team_direction:Vector2=story_team_forward if not story_team_forward.is_zero_approx() else Hunt.DEER_SLOT+Vector2(111,-9)-Hunt.HUNTER_BATTLE_CENTER
+			var team_direction:Vector2=FORWARD
 			u.team_heading=_ground_heading(actor.preview.camera,team_direction if ally else -team_direction)
 			actor.preview.pivot.rotation.y=float(u.team_heading)
 			u.story_dormant = dormant
@@ -948,18 +952,24 @@ func _taunt_target_for_uram()->int:
 		if not ground.is_equal_approx(aim):forward=ground.direction_to(aim)
 	var selected:=-1
 	var distance := _enemy_reach(URAM_TAUNT_RANGE) + .0001
+	var fallback:=-1
+	var fallback_gap:=distance
 	for j in range(ally_slots,units.size()):
 		var enemy:=units[j]
 		if int(enemy.hp)<=0:continue
 		var committed:bool=enemy.move in ["attack","skill","chain","counter"] and float(enemy.contact)>=0.0
 		var current:int=int(enemy.victim) if committed else _target(j)
-		if current==1:continue
 		var offset:Vector2=enemy.feet-ground
 		var gap:=offset.length()
 		if gap>=distance or offset.normalized().dot(forward)<URAM_TAUNT_MIN_DOT:continue
+		if current==1:
+			if gap<fallback_gap:
+				fallback=j
+				fallback_gap=gap
+			continue
 		selected=j
 		distance=gap
-	return selected
+	return selected if selected>=0 else fallback
 
 func _resolve_uram_taunt()->void:
 	if uram_res072 != null:
@@ -998,7 +1008,7 @@ func _resolve_uram_taunt()->void:
 
 func _resolve_uram_spirit_taunt() -> void:
 	var cast := uram_res072.taunt
-	if cast.is_empty():
+	if cast.is_empty() or cast.has("hit_at"):
 		return
 	var index: int = cast.target
 	if index < ally_slots or units[index].hp <= 0:
@@ -1006,7 +1016,8 @@ func _resolve_uram_spirit_taunt() -> void:
 	var enemy := units[index]
 	cast.point = _ranged_impact_anchor(enemy, enemy.feet - Vector2(0, 25))
 	cast.hit_at = elapsed
-	_subtract_hp_and_show(index, int(_campaign_ally_stats(1).attack))
+	var taunt_power:=roundi(float(_campaign_ally_stats(1).skill)*.5)
+	_subtract_hp_and_show(index, taunt_power)
 	story_contact_audio.emit("campaign_uram_skill", 2)
 	if enemy.hp <= 0:
 		_play(enemy, "death")
@@ -1364,9 +1375,9 @@ const AGGRO_CLEARANCE := 34.0
 func _enemy_slot(i:int,target:int)->Vector2:
 	# Hold three fixed lanes on the enemy-facing side. The upper and lower
 	# spawn lanes approach each flank without crossing the middle route.
-	var angle:float=0.0 if int(story_encounter.get("number",0))==5 and i==ally_slots else [.96,0.,-.96][i-ally_slots]
+	var angle:float=0.0 if units.size()==ally_slots+1 else clampf(asin(clampf(Vector2(units[i].feet-units[target].feet).dot(CROSS_AXIS)/_campaign_standoff(),-.58,.52)),-.67,.67)
 	var gap := AGGRO_SLOT_GAP if story_encounter.is_empty() else _campaign_standoff()
-	return (units[target].feet as Vector2)+Vector2.RIGHT.rotated(angle)*gap
+	return (units[target].feet as Vector2)+FORWARD.rotated(angle)*gap
 
 func _enemy_slot_ready(i:int,target:int)->bool:
 	var feet:Vector2=units[i].feet
@@ -1428,6 +1439,9 @@ func _campaign_step(index: int, heading: Vector2, step: float) -> void:
 	var opposed_gap := _campaign_standoff()
 	for angle in [0.0, .50 * side, -.50 * side, .95 * side, -.95 * side, 1.42 * side, -1.42 * side]:
 		var candidate := feet + heading.rotated(angle) * step
+		if index < ally_slots and (candidate-LANE_CENTER).dot(FORWARD) > maxf((feet-LANE_CENTER).dot(FORWARD),-opposed_gap*.22):continue
+		if index >= ally_slots and (candidate-LANE_CENTER).dot(FORWARD) < minf((feet-LANE_CENTER).dot(FORWARD),opposed_gap*.22):continue
+		if candidate.y>maxf(397.,feet.y):continue
 		var clear := true
 		for other in units.size():
 			if other == index or units[other].hp <= 0:
@@ -1451,7 +1465,7 @@ func _setup_opening_lanes()->void:
 		var team:=0 if i<ally_slots else 1
 		teams[team].append(units[i].feet);slots[team].append(i)
 	if teams[0].is_empty() or teams[1].is_empty():return
-	var goals:=preload("res://scripts/hunt_opening_lanes.gd").plan(opening_center,story_team_forward,teams[0],teams[1],_campaign_standoff()+1.,maxf(AGGRO_CLEARANCE+8.,_campaign_standoff()*.8))
+	var goals:=_horizontal_goals(teams)
 	for team in 2:
 		var points:PackedVector2Array=goals.allies if team==0 else goals.enemies
 		for lane in slots[team].size():
@@ -1471,13 +1485,14 @@ func _setup_opening_lanes()->void:
 
 func _opening_step(i:int,dt:float)->bool:
 	if not opening_ready or not opening_goals.has(i):return false
+	if opening_age>opening_duration+.25:opening_goals.clear();return false
 	var u:Dictionary=units[i]
 	# A real skill/hit interrupts the staging goal; never move a committed cast.
 	if u.hp<=0 or u.move not in ["idle","walk","run"]:
 		opening_goals.erase(i);return false
 	var goal:Dictionary=opening_goals[i]
 	var distance:float=u.feet.distance_to(goal.feet)
-	if distance<1.5:
+	if opening_age>opening_duration+.24 or distance<2.:
 		if u.move!="idle":_play(u,"idle")
 		goal.arrived=true
 		var all_arrived:=true
@@ -2331,7 +2346,7 @@ func _step(dt:float)->void:
 				if u.move not in ["walk","run"]:han_approach.reset()
 				gait="run" if Hunt.HanApproach.blend(ours.distance_to(theirs)-_gap(i),campaign_walk_speed)>.5 else "walk"
 			if u.move!=gait:_play(u,gait)
-			if formation_aggro:_approach_enemy_slot(i,target,dt)
+			if formation_aggro or (taunt_walk and units.size()==ally_slots+3):_approach_enemy_slot(i,target,dt)
 			else:_approach(i,theirs,dt)
 		elif i == 0 and story_han_view != null and story_join_slot != 1 and elapsed < han_entry_draw_at + (HAN_READY_SETTLE if story_han_view.hunt137 else HanHuntGrip.DURATION):
 			if not is_finite(han_entry_draw_at):
@@ -2346,6 +2361,13 @@ func _step(dt:float)->void:
 			elif u.move!="idle":_play(u,"idle")
 		elif elapsed>=u.next:
 			var teaching := _story_teaching_first_charge()
+			if u.id=="adult" and story_encounter.get("number",0)==10 and not u.get("first_rush",false):
+				if elapsed>=4.98:
+					u.first_rush=true
+					_begin(i,"skill",target)
+				elif elapsed<3.55:_begin(i,"attack",target)
+				elif u.move!="idle":_play(u,"idle")
+				continue
 			var first_charge := teaching and i == ally_slots
 			if first_charge and int(story_encounter.get("number",0))==5 and units[1].sp+.000001<3.0:
 				if u.move!="idle":_play(u,"idle")
@@ -3260,11 +3282,8 @@ func _draw_uram_spirit() -> void:
 		var enemy := units[i]
 		if enemy.hp <= 0 or unit.hp <= 0 or not enemy.has("uram_spirit_taunt_hit") or elapsed >= float(enemy.uram_taunted_until):
 			continue
-		var head := aim.bone_point(enemy.actor, "head")
-		if enemy.id in ["juvenile", "adult"]:
-			var prey: HybridCharacter = enemy.actor.preview
-			head = _project_actor_point(prey, BoarChargeView.head_anchor(prey.skeleton, prey.camera, enemy.id == "adult", true))
-		uram_res072.draw_taunt_mark(paint, elapsed, float(enemy.uram_spirit_taunt_hit), float(enemy.uram_spirit_taunt_start), float(enemy.uram_taunted_until), head, float(enemy.uram_spirit_taunt_scale))
+		var pose:=status_pose(enemy,'taunt',elapsed-float(enemy.uram_spirit_taunt_hit))
+		uram_res072.draw_taunt_mark(paint,elapsed,float(enemy.uram_spirit_taunt_hit),float(enemy.uram_spirit_taunt_start),float(enemy.uram_taunted_until),Vector2(pose.x,pose.y),pose.z)
 
 
 func _track_uram_spirit_targets() -> void:
@@ -3362,6 +3381,7 @@ func _draw_pose(dt:float)->void:
 			var frame:=float(u.age)*ArcReview.ACTION_FPS
 			actor.preview.position=ArcReview.path(frame,u.feet,units[int(u.victim)].feet)
 		var silhouette := float(Hunt.ActorSize.SQUAD_PREY_IDLE.get(u.id, 0.0))
+		if u.id=='adult' and story_encounter.get('number',0)==10:silhouette=2.086/1.1
 		if u.id == "bau" and i < ally_slots: silhouette = actor.preview.silhouette
 		Hunt.ActorSize.apply(actor.preview, u.id, neutral_actor_frame, silhouette)
 		if parry_drill:
@@ -3508,6 +3528,9 @@ func _draw_pose(dt:float)->void:
 				han_cinema.offset_body(view.display, self)
 		if u.has("charge_fx"):
 			_sample_chapter_charge(u, actor.preview)
+			if u.id=="adult" and story_encounter.get("number",0)==10:
+				var active:bool=u.move=="skill" and u.contact>0 and u.victim>=0
+				u.ring.get_child(1).update_mark(u.age/u.contact if active else -1.,Vector2(units[u.victim].feet)-u.ring.position if active else Vector2.LEFT,elapsed)
 			u.charge_fx.set_effect_level(effect_level)
 		elif silver_draw.is_valid() and i >= ally_slots and not u.has("jade"):
 			var wake:Array=deer_wakes[i-ally_slots]
@@ -3594,32 +3617,44 @@ func _paint_cast_notices()->void:
 		var point:=aim.bone_point(u.actor,"head")
 		# Squad health bars are painted; keep the notice above both the projected head and the bar.
 		point.y=minf(point.y,float(u.feet.y)-76.0)
-		cast_notice_style.draw_cast_notice(cast_notice_paint,point,null,notice.icon,notice.linked,_effect_clock()-float(notice.at))
+		var progress:=clampf((_effect_clock()-float(notice.at))/CastHud.CAST_SECONDS,0.,1.)
+		var alpha:=smoothstep(0.,.08,progress)*(1.-smoothstep(.65,1.,progress))
+		var pose:=status_pose(u,'cast',elapsed-float(notice.at))
+		cast_notice_style._draw_cast_frame(cast_notice_paint,Vector2(pose.x,pose.y),notice.icon,notice.linked,alpha,18.*pose.z)
 
 func _squad_hp_anchor(u: Dictionary) -> Vector2:
-	var view: HybridCharacter = u.actor.preview
-	if u.id in ["juvenile", "adult"] and is_instance_valid(view.skeleton):
-		var point := _project_actor_point(view, BoarChargeView.head_anchor(view.skeleton, view.camera, u.id == "adult", true))
-		if point.is_finite(): return point - Vector2(0, 67)
-	if u.has("jade") and u.move in ["skill","attack"]:
-		var lift:=40.*smoothstep(1.07,1.49,u.age)*(1.-smoothstep(1.86,2.14,u.age)) if u.move=="skill" else 0.
-		return view.position+Vector2(3,(-106. if u.id=="stag" else -94.)-lift)
-	var head := aim.bone_point(u.actor, "head")
-	return head - Vector2(0, 47) if head.is_finite() else (u.feet as Vector2) - Vector2(0, 76)
+	var height:=float({"adult":122.,"juvenile":97.,"forest":106.,"stag":122.,"uram":122.,"bau":122.}.get(u.id,111.))
+	return Vector2(u.feet.x,maxf(50.,u.feet.y-height-5.))
+
+func status_pose(u:Dictionary,kind:String,age:float)->Vector3:
+	var names:Array=[]
+	var slot:=int(u.slot)
+	if slot>=ally_slots and float(u.get("uram_taunted_until",0.))>elapsed and units[1].hp>0:names.append("taunt")
+	if slot==2 and float(u.get("protected_until",0.))>elapsed:names.append("protection")
+	if squad_stuns.has(slot):names.append("stars")
+	if parry_cue!=null and parry_cue.live and slot in [1,parry_cue.source]:names.append("warning")
+	if cast_notices.has(slot):names.append("cast")
+	if not names.has(kind):names.append(kind)
+	var anchor:=_squad_hp_anchor(u)
+	var rise:=1.-pow(1.-clampf(age/.11,0.,1.),3.)
+	var land:=smoothstep(.11,.36,age)
+	var dest:=Vector2(-18.6+21.*names.find(kind),-13.)
+	var pos:=anchor+Vector2(0.,-22.-10.*rise).lerp(dest,land)
+	return Vector3(pos.x,pos.y,2.-land)
 
 func _paint_bars()->void:
 	for i in units.size():
 		var u := units[i]
 		if u.hp<=0:continue
 		if i==2 and approved_saebom==null and (u.move=="skill" and not ArcReview.present(float(u.age)*ArcReview.ACTION_FPS)):continue
-		var at:Vector2=u.feet-Vector2(23,76) if story_encounter.is_empty() else _squad_hp_anchor(u) - Vector2(23,0)
-		var back:=Rect2(at,Vector2(46,5))
+		var at:Vector2=u.feet-Vector2(27.6,81) if story_encounter.is_empty() else _squad_hp_anchor(u) - Vector2(27.6,0)
+		var back:=Rect2(at,Vector2(55.2,10))
 		bars_paint.draw_rect(back,Color("211f23"))
 		var allied: bool = (u.id != "forest") if story_encounter.is_empty() and not parry_drill else i < ally_slots
 		var color := Color("68c8ff") if allied else Color("ff8176")
 		if parry_drill and drill_focus_attacker >= 0 and i != 1 and i != drill_focus_attacker:
 			color = color.lerp(Color.BLACK, DRILL_DIM)
-		bars_paint.draw_rect(Rect2(at+Vector2.ONE,Vector2(44.0*float(u.hp)/float(u.get("max_hp", MAX_HP)),3)),color)
+		bars_paint.draw_rect(Rect2(at+Vector2.ONE,Vector2(53.2*float(u.hp)/float(u.get("max_hp", MAX_HP)),8)),color)
 
 func _paint_rally_silver_wings()->void:
 	if campaign_saebom != null:
@@ -3798,7 +3833,10 @@ func _paint()->void:
 			if enemy.id in ["juvenile", "adult"]:
 				var view: HybridCharacter = enemy.actor.preview
 				head = _project_actor_point(view, BoarChargeView.head_anchor(view.skeleton, view.camera, enemy.id == "adult", true))
-			story_uram_stun_art.draw_stars(paint, story_ground_art.soft, head, elapsed - float(squad_stuns[index]), CAMPAIGN_URAM_STUN_SECONDS)
+			var pose:=status_pose(enemy,'stars',elapsed-float(squad_stuns[index]))
+			paint.draw_set_transform(Vector2(pose.x,pose.y),0.,Vector2(.26,.52)*pose.z)
+			story_uram_stun_art.draw_stars(paint, story_ground_art.soft, Vector2(-4,37), elapsed - float(squad_stuns[index]), CAMPAIGN_URAM_STUN_SECONDS)
+			paint.draw_set_transform(Vector2.ZERO)
 
 
 func _uses_close_basic_pose(u:Dictionary,j:int)->bool:
@@ -4122,3 +4160,38 @@ func _sample_approved_han(u:Dictionary,dt:float):
 		story_han_echo.runner=view.position
 		story_han_echo.queue_redraw()
 		story_han_basic_v6.flash(age,u.feet,cast.target,project.call((blade*StoryHan.APPROVED_BLADE_TIP)))
+
+const LANE_CENTER:=Vector2(479.,264.)
+const FORWARD:=Vector2(.81915204,-.57357644)
+const CROSS_AXIS:=Vector2(.57357644,.81915204)
+func _horizontal_goals(teams:Array)->Dictionary:
+	var gap:=_campaign_standoff()+1.
+	var center:=LANE_CENTER
+	var goals:=preload("res://scripts/hunt_opening_lanes.gd").plan(center,Vector2.RIGHT,teams[0],teams[1],gap,gap*.57)
+	for key in ["allies","enemies"]:
+		var points:PackedVector2Array=goals[key]
+		var other:PackedVector2Array=goals["enemies" if key=="allies" else "allies"]
+		var s:=1. if key=="allies" else -1.
+		for k in points.size():
+			var dy:=absf(points[k].y-center.y)
+			if other.size()==1:
+				points[k].x+=s*(_campaign_standoff()+1.-sqrt(pow(_campaign_standoff()+1.,2)-dy*dy))
+			elif other.size()!=points.size():
+				points[k].x+=s*gap*.019
+			points[k]=center+FORWARD*(points[k].x-center.x)+CROSS_AXIS*(points[k].y-center.y)
+		if key=="enemies" and points.size()==3 and teams[0].size()==3 and units[1].hp>0 and rear_support!=null and rear_support.enabled():
+			var tank:Vector2=goals.allies[1]
+			var high:=0
+			for q in points.size():
+				if points[q].y<points[high].y:high=q
+			var upper:=tank+FORWARD.rotated(-.60)*gap
+			var group:PackedVector2Array=goals.allies
+			group[0]=upper-FORWARD*gap
+			goals.allies=group
+			points[high]=upper
+			var low:=0
+			for q in points.size():
+				if points[q].y>points[low].y:low=q
+			points[low]=tank+FORWARD.rotated(.54)*gap
+		goals[key]=points
+	return goals

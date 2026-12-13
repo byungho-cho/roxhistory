@@ -221,51 +221,17 @@ func _draw_jingak_surface(canvas: CanvasItem, size: Vector2, muzzle: Vector2, fl
 	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),indices,vertices,colors,uvs,PackedInt32Array(),PackedFloat32Array(),BULL_HEAD.get_rid())
 
 func draw_taunt_mark(canvas:CanvasItem,now:float,contact:float,activate:float,expires:float,head:Vector2,visual_scale:float)->void:
-	var t=now-contact
-	if t>=.5:
-		_draw_badge(canvas,now,contact,activate-.28,expires,head-Vector2(0,28),visual_scale*1.18)
-		return
-	var scale=(.63+.55*smoothstep(0.,.072,t)-.27*smoothstep(.076,.155,t))*(1.-.42*smoothstep(.36,.5,t))
-	var center=head-Vector2(0,78+6*sin(min(1.,t/.32)*PI))
-	var a=1.-smoothstep(.36,.5,t)
-	for i in 6:
-		var d=Vector2.RIGHT.rotated(-PI*.95+PI*.18*i)
-		var l=smoothstep(.0,.18,t)
-		var origin=center+d*(13.+l*15.)
-		if t<.19:canvas.draw_line(origin,origin+d*(8.-l*6.),Color(1,.63,.16,(1.-l)),2.3,true)
-	canvas.draw_set_transform(center,-.09+.12*smoothstep(0.,.10,t),Vector2.ONE*scale)
-	for i in range(5,0,-1):canvas.draw_circle(Vector2.ZERO,4.*i,Color(1,.29,.01,a*.082))
-	for i in 3:
-		var w=[7.5,5.5,3.2][i]
-		var color=[Color(.32,.085,.018,a),Color(1.,.88,.45,a),Color(1.,.34,.014,a)][i]
-		var y=-20.+i*1.9
-		canvas.draw_colored_polygon(PackedVector2Array([Vector2(-w,y+3),Vector2(-w*.68,y),Vector2(w*.68,y),Vector2(w,y+3),Vector2(w*.51,6.-i*1.5),Vector2(-w*.51,6.-i*1.5)]),color)
-		canvas.draw_circle(Vector2(0,13.),w*.86,color)
-	canvas.draw_set_transform(Vector2.ZERO)
-
-func _draw_badge(canvas: CanvasItem, now: float, contact: float, activate: float, expires: float, head: Vector2, visual_scale: float) -> void:
-	var t := now - contact
-	if now < activate:return
-	if now < activate+.28:
-		var notice_age:=now-activate
-		var width := 41.0 + 17.0 * smoothstep(0.0, .1, notice_age) - 10.0 * smoothstep(4.0 / 30.0, .4, notice_age)
-		var rise := 25.0 + 7.0 * smoothstep(0.0, 10.0 / 30.0, notice_age)
-		_draw_marker(canvas, NOTICE, head - Vector2(0, rise * visual_scale), width * visual_scale, 1.0 - smoothstep(.18,.28,notice_age))
-	elif now >= activate and now < expires:
-		var age := now - activate
-		var warning := expires - 2.0
-		var blink := .40 + .60 * (.5 + .5 * cos(TAU * age / 1.5))
-		if now >= warning:
-			blink = .16 + .84 * (.5 + .5 * cos(TAU * (now - warning) / .4))
-		var finish := smoothstep(expires - 11.0 / 30.0, expires - 1.0 / 30.0, now)
-		var width := (38.0 + 3.0 * (1.0 - smoothstep(0.0, 7.0 / 30.0, age))) * (1.0 - .24 * finish)
-		_draw_marker(canvas, BADGE, head - Vector2(0, 24.0 * visual_scale), width * visual_scale, (.55 + .45 * smoothstep(0.0, 5.0 / 30.0, age)) * blink * (1.0 - finish))
-
-
-static func _draw_marker(canvas: CanvasItem, texture: Texture2D, bottom: Vector2, width: float, opacity: float) -> void:
-	var size := Vector2(width, width * float(texture.get_height()) / float(texture.get_width()))
-	canvas.draw_texture_rect(texture, Rect2(bottom - Vector2(size.x * .5, size.y), size), false, Color(1, 1, 1, opacity))
-
+	if now<contact or now>=expires:return
+	var side:=18.*visual_scale
+	var box:=Rect2(head-Vector2.ONE*side*.5,Vector2.ONE*side)
+	var strength:=1.-smoothstep(expires-.36,expires-.03,now)
+	if now>=expires-2.:strength*=.55+.45*(.5+.5*cos(TAU*(now-expires)/.4))
+	var swap:=smoothstep(.13,.21,now-contact)
+	for j in range(5,0,-1):
+		canvas.draw_circle(head,(5.+j*1.3)*visual_scale,Color(1.,.37,.03,.058*strength))
+	if swap<1.:canvas.draw_texture_rect(NOTICE,box,false,Color(1.,1.,1.,1.-swap))
+	canvas.draw_texture_rect(BADGE,Rect2(box.position+Vector2(0,1),box.size),false,Color(.17,.06,.03,.8*strength*swap))
+	canvas.draw_texture_rect(BADGE,box,false,Color(1.56,1.33,1.05,strength*swap))
 
 static func _frame(age: float) -> int:
 	return floori(age * 30.0 + .0001) if is_finite(age) else -1
@@ -470,4 +436,3 @@ func _draw_lab_parry_success(canvas:CanvasItem,foot:Vector2,phase:float)->void:
 		pressure.visible=true
 		pressure.position=foot-Vector2(1200,700)
 		(pressure.material as ShaderMaterial).set_shader_parameter("age",phase-PARRY_SHOVE)
-

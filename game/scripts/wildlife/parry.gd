@@ -7,6 +7,8 @@ var focus=ColorRect.new()
 
 var a:Vector2
 var p:Vector2
+var pop_start:=0.
+var pop_scale:=1.
 var mark:Vector2
 var h:Vector2
 var t=0.
@@ -125,6 +127,7 @@ func step(b):
   clear()
  if incoming>=b.ally_slots and not live and (hit<0 or b.elapsed-hit>=.5):
   source=incoming
+  pop_start=b.elapsed
   live=true
   last_lit=false
   hit=-1.
@@ -136,8 +139,11 @@ func step(b):
   t=e.contact-age
   a=u.feet
   p=e.actor.preview.position
-  h=b._squad_hp_anchor(u)-Vector2(0,28)
-  mark=b._squad_hp_anchor(e)-Vector2(0,27)
+  var hu:Vector3=b.status_pose(u,"warning",b.elapsed-pop_start)
+  h=Vector2(hu.x,hu.y)
+  pop_scale=hu.z
+  var he:Vector3=b.status_pose(e,"warning",b.elapsed-pop_start)
+  mark=Vector2(he.x,he.y)
   lit=b._squad_guard_candidate()==source and u.sp>=3. and b._free_to_cast(1) and b.story_allows(1,"chain")
   if u.move=="chain" and u.get("guard_source",-1)==source:lit=true
  elif live:
@@ -264,9 +270,9 @@ func _draw():
   var n=d.orthogonal()*4.
   if x.distance_to(a)<58 or x.distance_to(p)<58:continue
   stroke([x+n-d*4.,x,x-n-d*4.],Color(white,.72*fade),1.45)
- var m=mark+Vector2(0,3.*sin(9.*age)-16.*(1.-q))
- light(m,Vector2(38,36),Color(1,.12,.015,.68))
- draw_set_transform(m,0.,Vector2.ONE*(1.+k*.09))
+ var m=mark
+ light(m,Vector2(22,22),Color(1,.12,.015,.68))
+ draw_set_transform(m,0.,Vector2.ONE*.52*pop_scale)
  var diamond=PackedVector2Array([Vector2(0,-14),Vector2(13,0),Vector2(0,14),Vector2(-13,0),Vector2(0,-14)])
  draw_colored_polygon(diamond,ink)
  stroke(diamond,red,2.8)
@@ -275,7 +281,7 @@ func _draw():
  draw_circle(Vector2(0,5),1.45,white)
  stroke([Vector2(-8,13),Vector2(0,19),Vector2(8,13)],white,2.)
  draw_set_transform(Vector2.ZERO)
- var r=1.+.25*(1.-smoothstep(.0,.16,age))+.18*sin(PI*clampf((.62-t)/.22,0.,1.))
+ var r=.54*pop_scale
  light(h,Vector2(37,37)*r,Color(c,.62))
  draw_set_transform(h,0.,Vector2.ONE*r)
  draw_circle(Vector2.ZERO,16.,Color("202131"))

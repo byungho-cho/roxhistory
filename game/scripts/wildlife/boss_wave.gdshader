@@ -23,10 +23,10 @@ void fragment(){
  }
  float wave=length(offset*vec2(1.,1.18))-(15.+max(0.,-t)*1680.);
  float ring=(exp(-abs(wave)*.14)+.42*exp(-abs(wave+24.)*.038))*smoothstep(-.59,-.11,t)*step(t,0.);
- float intensity=streak*(pre*.39+rush*1.3)*smoothstep(66.,310.,r);
- float shade=edge*pre*.56;
- vec3 c=vec3(.014,.052,.071)*shade+vec3(.47,.97,.81)*(intensity+ring*.75+edge*.14*pre);
- c+=vec3(.84,1.,.94)*pulse*.19;
+ float intensity=streak*(pre*.035+rush*.34)*smoothstep(66.,310.,r);
+ float shade=edge*pre*.26;
+ vec3 c=vec3(.014,.052,.071)*shade+vec3(.47,.97,.81)*(intensity+ring*.75+edge*.04*pre);
+ c+=vec3(.84,1.,.94)*pulse*.11;
  // Let the edge flare frame the timer and skill controls without washing them out.
  float safe=mix(.25,1.,smoothstep(.02,.19,min(UV.y,1.-UV.y)));
  COLOR=vec4(c,clamp(shade+intensity*.55+ring*.24,0.,.9))*safe;

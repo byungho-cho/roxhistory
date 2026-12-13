@@ -1,7 +1,7 @@
 extends RefCounted
 ## Battle-owned clocks; no save, skill cost, attack tempo or parry-window changes.
 const Veil = preload("res://scripts/saebom_approved/rally_golden_veil.gd")
-const SECONDS := 10.0
+const SECONDS := 20.0
 var source: WeakRef
 var protection: Node2D
 var last_parry := -INF
@@ -75,7 +75,8 @@ func draw_protection_icon(layer: Node2D) -> void:
 	if left <= 1.5: alpha = .3 + .7 * absf(cos((1.5-left)*TAU*3.))
 	var head: Vector2 = b.aim.bone_point(u.actor, "head")
 	head.y = minf(head.y, float(u.feet.y)-76.) - 17.
-	b.cast_notice_style.draw_round_icon(layer, head, b.huds[2].chain_art.texture, alpha, 25.)
+	var pose:Vector3=b.status_pose(u,'protection',age)
+	b.cast_notice_style.draw_round_icon(layer,Vector2(pose.x,pose.y),b.huds[2].chain_art.texture,alpha,18.*pose.z)
 
 func range_entered() -> void:
 	var b = source.get_ref()

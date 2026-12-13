@@ -15,7 +15,7 @@ func enabled()->bool:
 	return b!=null and b.approved_saebom!=null and b.units[2].hp>0 and not frontline().is_empty()
 func axis()->Vector2:
 	var b=source.get_ref()
-	return b.story_team_forward.normalized() if not b.story_team_forward.is_zero_approx() else Vector2.RIGHT
+	return Vector2(.81915204,-.57357644)
 func side()->Vector2:
 	var v=axis().orthogonal()
 	return -v if v.y<0 else v
@@ -69,7 +69,14 @@ func goal(enemy:int,opening:=false)->Vector2:
 				score+=minf(80.,body.distance_to(nearest))
 			if sign_value==preferred:score+=4.
 			if score>best:best=score;flank_sign=sign_value
-	return anchor-axis()*depth()+side()*flank()*flank_sign
+	var result:Vector2=anchor-axis()*depth()+side()*flank()*flank_sign
+	result.y=clampf(result.y,139.,379.)
+	if flank_sign>0. and b.units.size()==b.ally_slots+3:
+		var dest:Vector2=_at(enemy,opening)
+		var dy:float=result.y-dest.y
+		var limit:float=attack_range()-5.
+		result.x=maxf(anchor.x-depth()*1.58,dest.x-sqrt(maxf(0.,limit*limit-dy*dy)))
+	return result
 func adjust_opening()->void:
 	var b=source.get_ref()
 	if not enabled() or not b.opening_goals.has(2):return
