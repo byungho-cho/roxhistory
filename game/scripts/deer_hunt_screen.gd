@@ -3180,7 +3180,7 @@ func _can_take_hunt_input() -> bool:
 
 
 func _uses_ordered_chain() -> bool:
-	return chain_window.active() or (rules.party_hp[0] > 0 and rules.party_hp[1] > 0 and rules.party_hp[2] > 0)
+	return chain_window.active() or _guard_can_arm()
 
 
 func _guard_can_arm() -> bool:
@@ -3231,7 +3231,7 @@ func _submit_manual_chain(index: int) -> void:
 		if step.is_empty():
 			return
 		generation = int(step.generation)
-		accepted_finisher = index==0 and bool(step.finished)
+		accepted_finisher = bool(step.full)
 	elif not rules.reserve_manual(index,3):
 		return
 	if index == 1:
@@ -3376,7 +3376,11 @@ func _try_counter_guard(from_clock:float, to_clock:float, last_pose:float) -> vo
 			impact_pending = false
 			guard_active = false
 			uram_field_reserved = false
-			chain_window.confirm_guard(manual_input_clock,guard_generation)
+			var ready := []
+			for role in chain_window.order.slice(1):
+				var slot := MANUAL_OWNERS.find(role)
+				ready.append(slot >= 0 and rules.party_hp[slot] > 0 and rules.orbs(slot) >= 3 and rules.skills_enabled)
+			chain_window.confirm_guard(manual_input_clock,guard_generation,ready)
 			var pos := _stone_render_point(event.point)
 			_land_uram_field(false,pos)
 			hunt_audio.cue("S18",2)
@@ -4397,7 +4401,7 @@ func _advance_hunt_frame(delta: float) -> void:
 		if chapter_story_battle.story_outcome.is_empty() or had_cinema:
 			chapter_story_battle.effect_level = app.battle_effect_level()
 			chapter_story_battle.hud_sound_enabled=hunt_audio.enabled and not hunt_audio.paused
-			chapter_story_battle.tick(delta, false, delta)
+			chapter_story_battle.tick(delta, false, delta, delta / maxf(.0001,battle_speed * Engine.time_scale))
 		if not had_cinema:update_camera(delta)
 		ground.self_modulate = Color.WHITE.lerp(Color.BLACK, chapter_story_battle.campaign_cast_dim() * (chapter_story_battle.parry_cue.dim_weight if chapter_story_battle.parry_cue else 1.0))
 		if had_cinema:
@@ -4442,7 +4446,7 @@ func _advance_hunt_frame(delta: float) -> void:
 				if _can_submit_manual_chain(i): _on_party_skill_requested("chain", i)
 				elif _can_hunt_2sp(i): _on_party_skill_requested("skill", i)
 		var active_visual := delta/maxf(Engine.time_scale,.0001)
-		manual_input_clock += active_visual
+		manual_input_clock += active_visual / battle_speed
 		camera_accent_age += active_visual
 		if first_hunt_crescents == null and pose == ManualHunt.HAN_SPEAR_3 and previous_pose_clock < .40 and pose_clock >= .40:
 			_start_camera_accent("han_chain",hunters[0].position.lerp(deer.position,.52))
@@ -4481,6 +4485,7 @@ func _advance_hunt_frame(delta: float) -> void:
 				_manual_weapon_contact(elapsed)
 		if guard_active and manual_combat_clock >= guard_started + ManualHunt.GUARD_CLOSE:
 			guard_active = false
+			chain_window.fail_guard(guard_generation)
 			manual_guard.cancel()
 		# Tick existing boosts before a contact; a new release starts at a full five seconds.
 		rules.advance_rally_clock(elapsed)
@@ -4660,6 +4665,8 @@ func update_combat_ui(delta := 0.0) -> void:
 		hud.visible=i in prep_ally_indices
 		hud.sync(rules.charges[i],rules.party_hp[i],rules.party_max_hp[i],rules.party_hp[i]>0,_can_take_hunt_input() and _can_hunt_2sp(i),delta,_can_submit_manual_chain(i),{
 			"charge_rate":battle_speed*Engine.time_scale,"sound_enabled":hunt_audio.enabled and not hunt_audio.paused,
+			"chain_focus":i<MANUAL_OWNERS.size() and chain_window.actionable()==MANUAL_OWNERS[i] and (chain_window.guard_confirmed or _guard_can_arm()),
+			"chain_remaining":chain_window.deadline-manual_input_clock if chain_window.active() else -1.,
 			"chain_actionable":i<MANUAL_OWNERS.size() and chain_window.active() and chain_window.guard_confirmed and chain_window.actionable()==MANUAL_OWNERS[i] and _can_submit_manual_chain(i),
 			"normal_unlocked":rules.skills_enabled,
 			"ultimate_unlocked":rules.skills_enabled and hud.chain_allowed,"ended":not rules.outcome.is_empty(),

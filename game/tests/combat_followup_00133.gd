@@ -96,7 +96,7 @@ func run():
   b._play(sae,"idle");sae.sp=2.;b._request("skill",2)
   ck(sae.move=="skill","warp while protected")
   await step(h,3./speed)
-  ck(sae.protected_until==old_until and b.followup.protection.get_node("RallyVeil2").visible,"warp returns to existing shield without refreshing it")
+  ck(sae.protected_until==old_until and b.rally_veil.get_node("RallyVeil2").visible,"warp returns to existing shield without refreshing it")
   b._play(sae,"idle");sae.sp=3.;b._request("chain",2)
   for frame in 300:
    h._process(1./60.)
@@ -108,7 +108,7 @@ func run():
   b._draw_pose(0.);await shot("protection-"+str(int(speed)))
   var deadline=float(sae.protected_until);b.elapsed=deadline-1.4;b._draw_pose(0.);await shot("protection-warning-"+str(int(speed)))
   b.elapsed=deadline;b._draw_pose(0.)
-  ck(b.followup.protection.get_node("RallyVeil2").visible==false,"shield removed at actual expiry")
+  ck(b.rally_veil.get_node("RallyVeil2").visible==false,"shield removed at actual expiry")
   # Normal ultimate keeps its attack but no longer grants enhancement.
   b._play(sae,"idle");sae.sp=3.;b._request("chain",2)
   ck(sae.move=="chain","normal Saebom ultimate still starts")

@@ -19,6 +19,11 @@ const BoarChargeView := preload("res://scripts/res056/boar_charge_view.gd")
 const DeerCollar := preload("res://scripts/res056/deer_basic_collar.gd")
 const DeerMotionRetouch := preload("res://scripts/res067/motion.gd")
 var parry_cue
+const ChainWindow = preload("res://scripts/hunt_production_chain_window.gd")
+var chain_window := ChainWindow.new()
+var input_seconds := 0.0
+var guard_source_slot := -1
+var committing_skill := false
 
 const StoryHan := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const HanBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
@@ -168,6 +173,7 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	if not joins.is_empty(): story_join_slot = opening.size()
 	ally_slots = 5 if free_formation else 3
 	story_encounter = row.duplicate(true)
+	chain_window = ChainWindow.new(row.get("parry_roles",ChainWindow.DEFAULT_ROLES))
 	return true
 
 func story_allows(i: int, move: String) -> bool:
@@ -743,6 +749,9 @@ func grant_sp()->void:
 	_draw_pose(0.0)
 
 func _play(u:Dictionary,key:String)->void:
+	if chain_window.active() and not chain_window.guard_confirmed:
+		if int(u.slot)==guard_source_slot or StringName(u.id)==chain_window.order[0]:
+			chain_window.fail_guard(chain_window.generation)
 	if u.id=="saebom" and campaign_saebom!=null and u.move=="skill" and key!="skill" and u.age<u.actor.duration:
 		story_contact_audio.emit("campaign_bom_cancel",2)
 	if int(u.slot)==1 and key=="idle" and u.move in ["walk","run"]:
@@ -811,7 +820,7 @@ func _play(u:Dictionary,key:String)->void:
 	if u.id=="saebom" and campaign_saebom!=null and key=="death":u.actor.duration=campaign_saebom.span("death")
 	if local_melee_polish and u.id=="saebom" and key=="chain":
 		rally_silver_cast_at=elapsed
-		if approved_saebom!=null and rally_veil.approved_mode:
+		if approved_saebom!=null and rally_veil.approved_mode and (followup==null or not followup.has_protection()):
 			rally_veil.land(elapsed+2.60/Tempo.rate("saebom","chain"))
 	if u.id=="saebom" and key not in ["attack","skill"]:
 		u.bom_shove=false;u.bom_near_skill=false
@@ -826,14 +835,56 @@ func _action_rate(unit:Dictionary)->float:
 func _free_to_cast(i:int)->bool:
 	return not input_paused and not story_controls_locked() and not ended and units[i].hp>0 and units[i].move in ["idle","run","walk","attack","hit"]
 
-func _request(key:String,i:int,tutorial:=false)->void:
+func _role_index(role:StringName)->int:
+	for i in ally_slots:
+		if StringName(units[i].id)==role:return i
+	return -1
+
+func _role_ready(role:StringName)->bool:
+	var index:=_role_index(role)
+	if index<0:return false
+	var u:=units[index]
+	return story_allows(index,chain_window.skills[role]) and u.sp+.000001>=3. and not u.has("han_boss_knockdown") and float(u.get("uram_splash_stun_until",0.))<=elapsed
+
+func _guard_contact(defender:Dictionary,attacker:int,blocked:bool)->void:
+	if not chain_window.active() or chain_window.guard_confirmed or attacker!=guard_source_slot:return
+	var token:=int(defender.get("guard_generation",-1))
+	if not blocked:
+		chain_window.fail_guard(token)
+		return
+	var ready:=[]
+	for role in chain_window.order.slice(1):ready.append(_role_ready(role))
+	chain_window.confirm_guard(input_seconds,token,ready)
+
+func _request(key:String,i:int,tutorial:=false,automatic:=false)->void:
+	if committing_skill or i<0 or i>=ally_slots:return
+	var u:=units[i]
+	var role:=StringName(u.id)
+	var participant:bool=not tutorial and not story_encounter.is_empty() and chain_window.order.has(role) and chain_window.skills.get(role)==key
+	var starter:bool=participant and role==chain_window.order[0]
+	var source:=_squad_guard_candidate() if starter else -1
+	var attempt:bool=starter and (source>=ally_slots or _pending_uram_skill()>=ally_slots)
+	committing_skill=true
+	if participant and (chain_window.active() or attempt):
+		if not automatic or not chain_window.active():
+			var step:=chain_window.accept(role,input_seconds,func(id):return _role_ready(id) and _cast(key,i,false))
+			if step.get("await_guard",false):
+				u.guard_generation=step.generation
+				guard_source_slot=source
+				if source<ally_slots:chain_window.fail_guard(step.generation)
+	else:
+		_cast(key,i,tutorial)
+	committing_skill=false
+	_draw_pose(0.)
+
+func _cast(key:String,i:int,tutorial:bool)->bool:
 	var cost:=2 if key=="skill" else 3
 	if units[i].has("han_boss_knockdown") or (i == 0 and is_finite(han_entry_draw_at) and story_han_view != null and not story_han_view.hunt137 and elapsed < han_entry_draw_at + HanHuntGrip.DURATION):
-		return
+		return false
 	var demonstrated:bool=tutorial and story_demo_active() and story_demo.accepts_request(i)
-	if (not demonstrated and (not story_allows(i,key) or not _free_to_cast(i))) or units[i].sp+0.000001<float(cost):return
+	if (not demonstrated and (not story_allows(i,key) or not _free_to_cast(i))) or units[i].sp+0.000001<float(cost):return false
 	var target:=_target(i)
-	if target<0:return
+	if target<0:return false
 	units[i].sp-=float(cost)
 	skill_started.emit(str(units[i].id), key, cost)
 	if is_instance_valid(cast_notice_paint):
@@ -852,7 +903,7 @@ func _request(key:String,i:int,tutorial:=false)->void:
 	if i==2 and key=="skill":
 		_update_saebom_range()
 		if cast_notices.has(i):cast_notices[i].icon=huds[2].badge_art.texture
-	_draw_pose(0.0)
+	return true
 
 func _squad_guard_candidate(lead:=0.0)->int:
 	var id:=-1
@@ -1512,9 +1563,12 @@ func _sample_story_han_res070(unit: Dictionary, pose_actor := true) -> bool:
 	story_han_res070.sample(_effect_clock(),pose_actor)
 	return story_han_res070.active
 
-func tick(delta:float,paused:bool,real_delta:float=-1.0)->void:
+func tick(delta:float,paused:bool,real_delta:float=-1.0,input_delta:float=-1.0)->void:
 	if paused:return
 	var wall_delta:=delta if real_delta<0.0 else real_delta
+	if not input_paused and not ended:
+		input_seconds += wall_delta if input_delta<0. else input_delta
+		chain_window.advance(input_seconds)
 	if _tick_story_deer_shove(wall_delta) or _tick_story_han_stand_up(wall_delta) or _tick_story_entry(wall_delta):return
 	if story_demo_active():
 		story_demo.tick(wall_delta)
@@ -1597,7 +1651,7 @@ func _sync_rally_veil() -> void:
 		# Allow the small wind-up step. Hide only once the actor leaves the ring.
 		if offset.length_squared() > 12.0 * 12.0 or u.actor.preview.modulate.a < 0.95:
 			away |= 1 << slot
-	if followup != null: followup.sync(away)
+	if followup != null: followup.sync()
 	if not is_instance_valid(rally_veil):
 		return
 	var step := maxf(0.0, elapsed - rally_veil_last_clock)
@@ -1614,7 +1668,7 @@ func _sync_rally_veil() -> void:
 		var foot: Vector2 = ally.feet
 		if approved_saebom!=null and i==2 and approved_saebom.was_skill:foot=approved_saebom.general.current_ground
 		var active := int(ally.hp) > 0 and not bool(ally.get("story_dormant", false))
-		var time_left := maxf(0.0, float(ally.rally) - elapsed) if active else 0.0
+		var time_left := maxf(0.0, maxf(float(ally.rally),float(ally.get("protected_until",0.))) - elapsed) if active else 0.0
 		feet.append(foot)
 		var head: Vector2 = aim.bone_point(ally.actor, "head") if active else foot - Vector2(0, 88)
 		heads.append(head)
@@ -2200,10 +2254,10 @@ func _step(dt:float)->void:
 		if float(u.get("uram_splash_stun_until",0.))>elapsed:continue
 		if i < ally_slots and not demonstrating:
 			u.sp = SkillCharge.advance(u.sp, dt)
-			if auto_skills and _free_to_cast(i):
+			if auto_skills and _free_to_cast(i) and not (chain_window.active() and chain_window.order.has(StringName(u.id))):
 				var chain_ready: bool = u.sp + .000001 >= 3.0 and story_allows(i, "chain")
 				if i == 1: chain_ready = chain_ready and _squad_guard_candidate() >= 0
-				if chain_ready: _request("chain", i)
+				if chain_ready: _request("chain", i, false, true)
 				elif u.sp + .000001 >= 2.0: _request("skill", i)
 		if not demonstrating and _opening_step(i,dt):continue
 		var target:=_target(i)
@@ -2351,6 +2405,7 @@ func _check_battle_end() -> void:
 			for u in units:
 				var charge := u.get("charge_fx") as BoarChargeView
 				if charge != null: charge.clear()
+	if ended and chain_window.active():chain_window.reset()
 	if ended and campaign_saebom != null:
 		# Restore the temporary dash tilt before sampling result/rest poses.
 		if approved_saebom != null:approved_saebom.end_presentation()
@@ -2704,6 +2759,7 @@ func _resolve_saebom_near(i:int,j:int,amount:int,beat:int)->void:
 	if v.hp<=0:_play(v,"death")
 
 func _miss(i:int,j:int,key:String)->void:
+	if j>=0 and j<ally_slots:_guard_contact(units[j],i,false)
 	if wildlife_audio != null and i >= ally_slots: wildlife_audio.cancel(i)
 	hits.append({"from":i,"target":j,"type":key,"result":"miss"})
 
@@ -2750,6 +2806,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 			units[i].jade.reset()
 		if local_melee_polish:target.guarded=true
 		hits.append({"from":i,"target":j,"type":key,"result":"parried"})
+		_guard_contact(target,i,true)
 		if followup != null: followup.parry_success(elapsed-float(target.age))
 		if not story_encounter.is_empty() and i == ally_slots and int(story_encounter.number) in [5, 6]:
 			story_taught_parry = true
@@ -2803,6 +2860,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 				squad_stuns[i]=elapsed
 		if local_melee_polish and new_guard and i >= ally_slots:_apply_uram_field_hit(i if counter_primary else -1)
 		return
+	_guard_contact(target,i,false)
 	var impact_point := stone_impact
 	if impact_point == Vector2.INF:
 		impact_point = target.feet-Vector2(0,23)
@@ -3504,6 +3562,13 @@ func _draw_pose(dt:float)->void:
 		parry_front.queue_redraw()
 
 func _sync_skill_huds(dt:float)->void:
+	var focus := -1
+	if not input_paused and not ended and not story_controls_locked() and not story_encounter.is_empty() and not chain_window.order.is_empty():
+		if chain_window.active():
+			if chain_window.guard_confirmed and _role_ready(chain_window.actionable()):
+				focus=_role_index(chain_window.actionable())
+		elif _pending_uram_skill()>=ally_slots and _squad_guard_candidate()==_pending_uram_skill():
+			focus=_role_index(chain_window.order[0])
 	for i in huds.size():
 		var u:=units[i]
 		huds[i].chain_border_speed=URAM_BORDER_RATE if i==1 and local_melee_polish and not input_paused and not ended and _squad_guard_candidate(URAM_BORDER_LEAD)>=0 else 1.0
@@ -3511,12 +3576,16 @@ func _sync_skill_huds(dt:float)->void:
 		var demonstrated:bool=story_demo_active() and story_demo.is_ready_slot(i)
 		var chain_allowed:=demonstrated or story_encounter.is_empty() or story_allows(i,"chain")
 		huds[i].chain_allowed=chain_allowed
-		var context:={"charge_rate":hud_charge_rate*hud_clock_scale,"paused":input_paused,"sound_enabled":hud_sound_enabled,
+		# A temporarily locked button retains its charge and completed absorption animation.
+		var can_input:=chain_allowed and (_free_to_cast(i) or demonstrated)
+		if not demonstrated and chain_window.active() and chain_window.order.has(StringName(u.id)):
+			can_input=can_input and i==focus
+		var context:={"chain_focus":i==focus,"chain_remaining":chain_window.deadline-input_seconds if chain_window.active() else -1.0,"charge_rate":hud_charge_rate*hud_clock_scale,"paused":input_paused,"sound_enabled":hud_sound_enabled,
 			"normal_unlocked":skill_allowed and not story_controls_locked(),
 			"ultimate_unlocked":chain_allowed and (not story_controls_locked() or demonstrated),
 			"incapacitated":u.has("han_boss_knockdown") or float(u.get("uram_splash_stun_until",0.))>elapsed,
 			"ended":ended}
-		huds[i].sync(u.sp,u.hp,MAX_HP if story_encounter.is_empty() else u.max_hp,u.hp>0,_free_to_cast(i) and skill_allowed,dt,(_free_to_cast(i) or demonstrated) and chain_allowed,context)
+		huds[i].sync(u.sp,u.hp,MAX_HP if story_encounter.is_empty() else u.max_hp,u.hp>0,_free_to_cast(i) and skill_allowed,dt,can_input,context)
 		if not skill_allowed:huds[i].badge.hide()
 
 func _draw_launch_dust()->void:

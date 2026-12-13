@@ -1,22 +1,13 @@
 extends RefCounted
 ## Battle-owned clocks; no save, skill cost, attack tempo or parry-window changes.
-const Veil = preload("res://scripts/saebom_approved/rally_golden_veil.gd")
 const SECONDS := 20.0
 var source: WeakRef
-var protection: Node2D
 var last_parry := -INF
 var finished := false
-var protection_clock := 0.0
 var events: Array[Dictionary] = []
 
 func _init(b):
 	source = weakref(b)
-	protection = Veil.new()
-	protection.name = "SaebomProtection"
-	b.add_child(protection)
-	protection.configure(580, 601)
-	protection.approved_mode = true
-	protection.full_body = true
 
 static func protected_damage(amount: int) -> int:
 	return amount - floori(float(amount) * .30)
@@ -28,7 +19,9 @@ func grant_protection() -> void:
 		var u: Dictionary = b.units[i]
 		if u.hp > 0 and not u.get("story_dormant", false):
 			u.protected_until = b.elapsed + SECONDS
-	protection.land(b.elapsed - .5)
+	b.rally_veil.approved_mode = true
+	if not is_finite(b.rally_veil.landed_at) or b.rally_veil.landed_at > b.elapsed:
+		b.rally_veil.land(b.elapsed - .5)
 	events.append({"event":"protection", "at":b.elapsed})
 
 func parry_success(cast_at: float) -> void:
@@ -46,23 +39,20 @@ func parry_success(cast_at: float) -> void:
 			recipients.append(u.feet)
 	b.rally_veil.approved_mode = true
 	# Let the linked crane animation claim the reveal before drawing the first shell.
-	b.rally_veil.land(b.elapsed if b.approved_saebom!=null else b.elapsed - .5)
+	if not has_protection():
+		b.rally_veil.land(b.elapsed if b.approved_saebom!=null else b.elapsed - .5)
 	b.rally_veil.launch(recipients, caster.feet)
 	events.append({"event":"parry_bonus", "at":b.elapsed, "cast":cast_at})
 
-func sync(away := 0) -> void:
+func has_protection() -> bool:
 	var b = source.get_ref()
-	var feet := PackedVector2Array()
-	var heads := PackedVector2Array()
-	var remaining := PackedFloat32Array()
 	for i in b.ally_slots:
 		var u: Dictionary = b.units[i]
-		feet.append(u.feet)
-		heads.append(b.aim.bone_point(u.actor, "head"))
-		remaining.append(maxf(0., float(u.get("protected_until", 0.))-b.elapsed) if u.hp > 0 and not finished else 0.)
-	var delta := maxf(0., float(b.elapsed)-protection_clock)
-	protection_clock = float(b.elapsed)
-	protection.present(delta, feet, heads, remaining, b.effect_level, b.elapsed, away)
+		if u.hp > 0 and float(u.get("protected_until",0.)) > b.elapsed:return true
+	return false
+
+func sync() -> void:
+	var b = source.get_ref()
 	if is_instance_valid(b.cast_notice_paint): b.cast_notice_paint.queue_redraw()
 
 func draw_protection_icon(layer: Node2D) -> void:
@@ -106,7 +96,6 @@ func finish() -> void:
 	b.rally_silver_cast_at = -INF
 	b.bom_cloud_at = -INF
 	b.rally_veil.clear()
-	protection.clear()
 	if b.approved_saebom != null: b.approved_saebom.end_presentation()
 	for u in b.units:
 		u.rally = 0.

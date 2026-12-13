@@ -105,6 +105,7 @@ var normal_dark:TextureRect
 var hit_overlay:Control
 var portrait_hit_cooldown:=0.0
 var ultimate_badge:Control
+var chain_focus := preload("res://scripts/parry_chain_focus.gd").new()
 var ultimate_dark:TextureRect
 
 func place_local_combat_hud(center_x:float)->void:
@@ -197,6 +198,7 @@ func _ready()->void:
 	badge.position=Vector2(-5,-10)
 	ultimate_badge=preload("res://scripts/ultimate_badge_00120.gd").new()
 	add_child(ultimate_badge)
+	add_child(chain_focus)
 	# The small charge button is hidden after absorption. Its energy must travel
 	# with the enlarged badge too, between the background and transparent icon.
 	ultimate_inner.reparent(ultimate_badge.disc)
@@ -354,6 +356,7 @@ func _load_portrait_hurt_art(id:String)->void:
 	portrait_feedback_material.set_shader_parameter("defeated_art",DEFEATED[id])
 
 func reset(id:String)->void:
+	chain_focus.clear(ultimate_badge)
 	normal_border_arc.tint=VFX_COLORS[id][1];badge_border_arc.tint=VFX_COLORS[id][0]
 	linked_outer_glow.tint=VFX_COLORS[id][1]
 	normal_pulse.tint=VFX_COLORS[id][0];ultimate_pulse.tint=VFX_COLORS[id][1]
@@ -487,6 +490,11 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	portrait.get_parent().visible=not covered
 	frame.visible=not covered
 	name_strip.show()
+	var focus:bool=context.get("chain_focus",false) and not portrait_button.disabled and is_visible_in_tree() and not context.get("paused",false)
+	if focus:
+		chain_focus.present(ultimate_badge, portrait_button.get_rect(), context.chain_remaining, visual_delta)
+	else:
+		chain_focus.clear(ultimate_badge)
 
 func notify_skill_started(action:String)->void:
 	if action=="chain":
