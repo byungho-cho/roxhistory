@@ -30,7 +30,7 @@ var root_bone := 0
 var action := "idle"
 var authored_age := 0.0
 var silhouette := 0.0
-var overlay := Node2D.new()
+var overlay: Node2D
 var target := Vector2.INF
 var allies: Array[Vector2] = []
 const Orbit = preload("res://scripts/battlefield_camera.gd")
@@ -61,6 +61,7 @@ func _ready() -> void:
 	add_child(source)
 	source.set_process(false)
 	source.set_process_unhandled_key_input(false)
+	overlay = Node2D.new()
 	add_child(overlay)
 	overlay.add_child(source.field)
 	source.add_child(source.view)
