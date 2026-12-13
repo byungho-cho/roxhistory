@@ -21,8 +21,7 @@ func check_header(group:Control,battle:bool):
 		ck(bar.texture.resource_path.ends_with('power-ally.svg' if i==0 else 'power-enemy.svg'),'approved lacquer source '+names[i])
 		ck(bar.flip_h==(i==1),'approved enemy mirrored direction '+names[i])
 		ck(face.z_index>bar.z_index,'portrait in front of outside plate '+names[i])
-	var sky=group.get_node('PowerSkyBackdrop')
-	ck(not sky.z_as_relative and sky.z_index==-1 and sky.mouse_filter==Control.MOUSE_FILTER_IGNORE,'atmosphere explicitly behind all UI and ignores input')
+	ck(not group.has_node("PowerSkyBackdrop"),'meadow header leaves the upper battlefield unobscured')
 func run():
 	if '--test-ui' not in OS.get_cmdline_user_args():quit(90);return
 	create_timer(240.).timeout.connect(func():quit(99))

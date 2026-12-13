@@ -9,7 +9,22 @@ var failed: Dictionary = {}
 var last_pump_frame := -1
 var observed_progress: Dictionary = {}
 
+# Keep one owner for each asset job until its worker is joined. A worker
+# writes only its own result. No scene or loader-state access from that thread.
+class AssetJob:
+	var task: int
+	var result: Resource
+
+	func read(path: String) -> void:
+		result = ResourceLoader.load(path)
+
+var asset_jobs: Dictionary = {}
+var deferred: Dictionary = {}
+var background := false
+
 func finish_pending() -> void:
+	deferred.clear()
+	queue.clear()
 	# Drain worker tokens before engine teardown, including requests no longer wanted.
 	for path: String in in_flight.keys():
 		var resource := _collect(path)
@@ -22,7 +37,9 @@ func finish_pending() -> void:
 var optional: Dictionary = {}
 var queue: Array[String] = []
 
-func set_paths(paths: PackedStringArray, effects := PackedStringArray()) -> void:
+func set_paths(paths: PackedStringArray, effects := PackedStringArray(), idle := false) -> void:
+	background = idle
+	deferred.clear()
 	wanted.clear()
 	optional.clear()
 	queue.clear()
@@ -38,12 +55,34 @@ func set_paths(paths: PackedStringArray, effects := PackedStringArray()) -> void
 		if not wanted.has(path):failed.erase(path)
 	for path in observed_progress.keys():
 		if not wanted.has(path):observed_progress.erase(path)
-	for path in paths:request(path)
+	for path in paths:
+		if held.has(path) or in_flight.has(path) or failed.has(path):continue
+		deferred[path] = true
+	_dispatch()
+
+func _dispatch() -> void:
+	if deferred.is_empty():return
+	# Godot scripts share imports. Never start two script graphs together.
+	var script_busy := false
+	for path: String in in_flight:
+		if path.ends_with(".gd"):script_busy=true;break
+	var budget := 2 if background else deferred.size()
+	for path: String in deferred.keys():
+		var script := path.ends_with(".gd")
+		# One required asset worker alongside the script importer. This avoids
+		# competing requests for shared textures. Cache hits need no worker.
+		if script and script_busy:continue
+		if not script and not asset_jobs.is_empty():continue
+		deferred.erase(path)
+		request(path)
+		if script and in_flight.has(path):script_busy=true
+		budget-=1
+		if budget==0:break
 
 
 func state(path: String) -> State:
 	if held.has(path):return State.READY
-	if in_flight.has(path):return State.PENDING
+	if in_flight.has(path) or deferred.has(path):return State.PENDING
 	if failed.has(path):return State.FAILED
 	return State.MISSING
 
@@ -65,7 +104,7 @@ func request(path: String, retry := false) -> bool:
 
 
 func pump() -> void:
-	if in_flight.is_empty() and queue.is_empty():return
+	if deferred.is_empty() and in_flight.is_empty() and queue.is_empty():return
 	var frame := Engine.get_process_frames()
 	if last_pump_frame == frame:return
 	last_pump_frame = frame
@@ -83,9 +122,11 @@ func pump() -> void:
 			held[path] = resource
 		else:
 			failed[path] = true
-	# No more than eight auxiliary loads pending, even on slow storage.
-	if not queue.is_empty():
-		var budget := 8
+	_dispatch()
+	# The screen also imports effect textures. Only start optional requests after
+	# that import completes, keeping at most eight optional uploads in flight.
+	if not queue.is_empty() and deferred.is_empty() and not in_flight.has("res://scripts/deer_hunt_screen.gd"):
+		var budget := 2 if background else 8
 		for path in in_flight:
 			if optional.has(path):budget-=1
 		while budget>0 and not queue.is_empty():
@@ -108,10 +149,20 @@ func _exists(path: String) -> bool:
 
 
 func _request(path: String) -> Error:
-	return ResourceLoader.load_threaded_request(path)
+	# Keep engine progress reporting for the large script dependency graphs.
+	if path.ends_with(".gd"):
+		return ResourceLoader.load_threaded_request(path)
+	var job := AssetJob.new()
+	job.task = WorkerThreadPool.add_task(job.read.bind(path))
+	if job.task < 0:return ERR_CANT_CREATE
+	asset_jobs[path] = job
+	return OK
 
 
 func _status(path: String) -> int:
+	if asset_jobs.has(path):
+		var job: AssetJob = asset_jobs[path]
+		return ResourceLoader.THREAD_LOAD_LOADED if WorkerThreadPool.is_task_completed(job.task) else ResourceLoader.THREAD_LOAD_IN_PROGRESS
 	var progress: Array = []
 	var result := ResourceLoader.load_threaded_get_status(path, progress)
 	if wanted.has(path) and not progress.is_empty():observed_progress[path] = clampf(float(progress[0]),0.,1.)
@@ -133,4 +184,9 @@ func progress() -> float:
 
 
 func _collect(path: String) -> Resource:
+	if asset_jobs.has(path):
+		var job: AssetJob = asset_jobs[path]
+		var err := WorkerThreadPool.wait_for_task_completion(job.task)
+		asset_jobs.erase(path)
+		return job.result if err == OK else null
 	return ResourceLoader.load_threaded_get(path)

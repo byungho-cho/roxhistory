@@ -1,7 +1,4 @@
 extends Node2D
-# Hold the two shared sheets during battle; each pose selects a UV tile.
-const GUARDIAN = preload("res://scripts/han_res070/guardian.png")
-const BACKSWING = preload("res://scripts/han_res070/ultimate/backswing.png")
 var home:Vector2
 var goal:Vector2
 var center:Vector2

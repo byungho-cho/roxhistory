@@ -1,6 +1,5 @@
 extends RefCounted
 ## The 30 FPS layers rendered from the RES-072 source handoff.
-const BASIC_SHIELD_TEXTURES := [preload("res://assets/characters/res072/basic-shield-0.png")]
 const BASIC_SHIELD_FRAMES := [
 	[],
 	[0, 2, 2, 17, 45, -7.023, -21.97, 0],
@@ -15,7 +14,6 @@ const BASIC_SHIELD_FRAMES := [
 	[],
 ]
 
-const BASIC_SPIRIT_TEXTURES := [preload("res://assets/characters/res072/basic-spirit-0.png")]
 const BASIC_SPIRIT_FRAMES := [
 	[],
 	[0, 2, 2, 24, 53, -17.637, -25.241, 0.16667],
@@ -44,7 +42,6 @@ const BASIC_SPIRIT_FRAMES := [
 	[0, 1793, 2, 42, 29, -41.388, -15.83, 4.288],
 ]
 
-const BASIC_HIT_TEXTURES := [preload("res://assets/characters/res072/basic-hit-0.png")]
 const BASIC_HIT_FRAMES := [
 	[0, 2, 2, 69, 69, -34, -34, 0],
 	[0, 75, 2, 67, 67, -33, -33, 0],
@@ -132,7 +129,6 @@ const TAUNT_SPIRIT_FRAMES := [
 	[],
 ]
 
-const TAUNT_HIT_TEXTURES := [preload("res://assets/characters/res072/taunt-hit-0.png")]
 const TAUNT_HIT_FRAMES := [
 	[0, 2, 2, 41, 37, -20.0, -18.588, 0.0],
 	[0, 47, 2, 42, 53, -20.0, -19.588, 0.0],
@@ -151,7 +147,6 @@ const TAUNT_HIT_FRAMES := [
 	[0, 896, 2, 72, 30, -30.0, 7.412, 0.0],
 ]
 
-const PARRY_SUCCESS_TEXTURES := [preload("res://assets/characters/res072/parry-success-0.png")]
 const PARRY_SUCCESS_FRAMES := [
 	[0, 2, 2, 134, 114, -72.391, -112.949, 0],
 	[0, 140, 2, 135, 115, -72.363, -113.505, 0],
@@ -213,7 +208,6 @@ const PARRY_SUCCESS_FRAMES := [
 	[0, 1817, 636, 188, 154, -82.534, -152.931, 0],
 ]
 
-const PARRY_MISS_TEXTURES := [preload("res://assets/characters/res072/parry-miss-0.png")]
 const PARRY_MISS_FRAMES := [
 	[0, 2, 2, 134, 114, -72.246, -112.589, 0],
 	[0, 140, 2, 135, 115, -72.246, -113.589, 0],
@@ -250,7 +244,6 @@ const PARRY_GLINT_FRAMES := [
 	[0, 132, 2, 28, 28, -14, -14, 0],
 ]
 
-const SHOCK_DUST_TEXTURES := [preload("res://assets/characters/res072/shock-dust-0.png")]
 const SHOCK_DUST_FRAMES := [
 	[0, 2, 2, 10, 16, -3, -23, 0],
 	[0, 16, 2, 30, 36, -3, -37, 0],

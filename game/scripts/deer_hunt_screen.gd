@@ -1138,7 +1138,7 @@ func build_preparation() -> void:
 		power_header.hide()
 
 func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
-	ReadinessArt.sky(parent, not use_common_meadow)
+	if not use_common_meadow:ReadinessArt.sky(parent)
 	var ally := prep_image(parent,_latest_power_portrait(selected_hunter),Rect2(643,4,105,105),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 	ally.name = "HuntBattleAllyPortrait" if in_battle else "HuntAllyReadinessPortrait"
 	var enemy_art := preload(PREP_02E_DIR+"deer-portrait.png") if _presented_prey_species()==ChapterOneCatalog.FLOWER else _portrait_for_prey()
@@ -1350,7 +1350,7 @@ func begin_chapter_record_entry(show_reward: bool) -> void:
 	advance_arrival(arrival_duration)
 	chapter_record_entry_duration = CHAPTER_RECORD_RIVER_DURATION
 	chapter_record_river = AudioStreamPlayer.new()
-	chapter_record_river.stream = preload("res://assets/audio/d0004-approved/river-flow.wav")
+	chapter_record_river.stream = load("res://assets/audio/d0004-approved/river-flow.wav")
 	chapter_record_river.bus = &"Environment"
 	chapter_record_river.volume_db = -9.0
 	add_child(chapter_record_river)
@@ -3005,8 +3005,9 @@ func _draw_native_weapon_and_notices(dest:Node2D) -> void:
 
 
 func _setup_native_hunt_art(actor_group:Node2D) -> void:
-	manual_art_ready = manual_front_fx.prepare()
-	uram_nonparry_art_ready = uram_combined.prepare()
+	var party: Array = chapter_story_encounter.get("party", ["han"] if chapter_story_number==1 else ["han","uram"])
+	manual_art_ready = "han" in party and manual_front_fx.prepare()
+	uram_nonparry_art_ready = "uram" in party and uram_combined.prepare()
 	battle_vfx_under = Node2D.new()
 	battle_vfx_front = Node2D.new()
 	battlefield.add_child(battle_vfx_under)

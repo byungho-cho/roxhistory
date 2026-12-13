@@ -56,6 +56,8 @@ const HUNT_PREP_MODELS := {
 	"han": [
 		"res://scripts/han137/combat.scn",
 		"res://scripts/han137/adapter.gd",
+		"res://scripts/han_res070/guardian.png",
+		"res://scripts/han_res070/ultimate/backswing.png",
 		"res://assets/runtime/combat470/han-motion.res",
 		"res://battlefield_reset/han_motion/han-action-library.res",
 		"res://battlefield_reset/han_motion/han-approved-stoneblade.glb",
@@ -77,7 +79,7 @@ var hunt_loading:Control
 var hunt_preparation_input:Control
 const HUNT_LOADING_SHOW_DELAY:=.15
 const HUNT_LOADING_UI=preload("res://scripts/hunt_loading_overlay.gd")
-const HUNT_BACKGROUND_DELAY:=2.0
+const HUNT_BACKGROUND_DELAY:=0.4
 const HUNT_LAST_STAGE_KEY := "hunt_last_stage"
 var hunt_background_age:=0.
 var hunt_background_suppressed:=false
@@ -393,6 +395,10 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 	map_transition_active=false
 	world_map_open=false
 	cancel_build_preview()
+	# The preview lives under the persistent world, but its buttons belong to this HUD.
+	if is_instance_valid(build_preview):
+		build_preview.queue_free()
+		build_preview = null
 	update_window_layout()
 	var previous := screen
 	region_snapshot=region_selection.snapshot() if next=="region" and screen=="region" and is_instance_valid(region_selection) else {}
@@ -1257,7 +1263,10 @@ func preload_intro_assets() -> void:
 			ResourceLoader.THREAD_LOAD_LOADED:
 				intro_preloaded.append(ResourceLoader.load_threaded_get(path))
 				intro_preload_paths.remove_at(index)
-			ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.THREAD_LOAD_FAILED:
+				ResourceLoader.load_threaded_get(path)
+				intro_preload_paths.remove_at(index)
+			ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				intro_preload_paths.remove_at(index)
 
 func prepare_intro_world() -> void:
@@ -2813,7 +2822,18 @@ func remember_hunt_setup() -> bool:
 
 func hunt_preparation_paths(stage_id: int, party_override: Array = []) -> PackedStringArray:
 	# Queue the selector before the heavier combat scripts, independently of their dependencies.
-	var paths := PackedStringArray([HUNT_SELECTION_PATH])
+	# Request shared art before the screen script resolves the same dependencies serially.
+	var paths := PackedStringArray([
+		HUNT_SELECTION_PATH,
+		"res://assets/ui/hunting-formation/clearing-meadow-1.png",
+		"res://assets/ui/hunting-formation/clearing-meadow-wide.png",
+		"res://assets/ui/death-preview/ally-angel-common.png",
+		"res://assets/ui/death-preview/ally-tombstone.png",
+		"res://assets/ui/duel-hud/boar-selector.png",
+		"res://assets/ui/hunting-combat/png/common/deer-approved.png",
+		"res://assets/ui/result-00121/defeat-aura-10fps.png",
+		"res://assets/environment/rock-v018.png",
+	])
 	paths.append(HUNT_SCREEN_PATH)
 	var story := chapter_one_story_number(stage_id)
 	if story > 0:
@@ -2842,22 +2862,29 @@ func hunt_preparation_paths(stage_id: int, party_override: Array = []) -> Packed
 
 # These short image sequences previously opened hundreds of files in _ready.
 # The fight still owns validation, playback and the synchronous cold fallback.
-var hunt_effect_paths := PackedStringArray()
+var hunt_effect_paths: Dictionary = {}
 
-func _queue_hunt_resources(paths:PackedStringArray) -> void:
+func _queue_hunt_resources(paths:PackedStringArray, background:=false) -> void:
 	const Dome = preload("res://scripts/hunt_han_3sp_ground.gd")
 	const Shield = preload("res://scripts/hunt_uram_3sp_combined.gd")
 	const Silver = preload("res://scripts/saebom_rally_silver_vfx.gd")
 	if hunt_effect_paths.is_empty():
 		for sequence in [
-			["res://assets/effects/duel-2sp-authored/han_2sp_impact_%02d.png",11],
-			["res://assets/effects/duel-3sp-authored/hangyeol/192/han_chain_impact_%02d.png",21],
-			[Dome.FRAME_PATH,Dome.FRAME_COUNT],
-			[Shield.PATH,Shield.FRAME_COUNT],
-			[Silver.FRAME_FOLDER+"saebom_buff_silver_%03d.png",Silver.FRAME_COUNT],
+			["han","res://assets/effects/duel-2sp-authored/han_2sp_impact_%02d.png",11],
+			["han","res://assets/effects/duel-3sp-authored/hangyeol/192/han_chain_impact_%02d.png",21],
+			["han",Dome.FRAME_PATH,Dome.FRAME_COUNT],
+			["uram",Shield.PATH,Shield.FRAME_COUNT],
+			["saebom",Silver.FRAME_FOLDER+"saebom_buff_silver_%03d.png",Silver.FRAME_COUNT],
 		]:
-			for i in sequence[1]:hunt_effect_paths.append(sequence[0]%i)
-	hunt_preloader.set_paths(paths,hunt_effect_paths)
+			var frames: PackedStringArray = hunt_effect_paths.get(sequence[0],PackedStringArray())
+			for i in sequence[2]:frames.append(sequence[1]%i)
+			hunt_effect_paths[sequence[0]]=frames
+	var effects := PackedStringArray()
+	# Use the same roster as model preloading, including scripted arrivals.
+	for id in hunt_effect_paths:
+		if paths.has(HUNT_PREP_MODELS[id][0]):
+			effects.append_array(hunt_effect_paths[id])
+	hunt_preloader.set_paths(paths,effects,background)
 
 func warm_hunt_resources(stage_id: int = -1) -> void:
 	_queue_hunt_resources(hunt_preparation_paths(hunt_stage if stage_id < 0 else stage_id))
@@ -2870,7 +2897,7 @@ func _tick_background_hunt_warm(delta:float)->void:
 	if not hunt_preloader.wanted.is_empty():return
 	hunt_background_age+=maxf(0.,delta)
 	if hunt_background_age>=HUNT_BACKGROUND_DELAY:
-		warm_hunt_resources()
+		_queue_hunt_resources(hunt_preparation_paths(hunt_stage),true)
 
 func show_hunt_loading()->void:
 	if is_instance_valid(hunt_loading):return
@@ -3487,6 +3514,14 @@ func _quit_after_windows_cleanup() -> void:
 	# Release the game and video textures before shutting down the Windows GL context.
 	tree.create_timer(0.15).timeout.connect(tree.quit)
 	queue_free()
+
+func _exit_tree() -> void:
+	# Scene replacement and test teardown can bypass the normal quit path.
+	if hunt_preloader != null:
+		hunt_preloader.finish_pending()
+	for path in intro_preload_paths:
+		ResourceLoader.load_threaded_get(path)
+	intro_preload_paths.clear()
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_OS_MEMORY_WARNING and screen=="play" and not hunt_preparing:

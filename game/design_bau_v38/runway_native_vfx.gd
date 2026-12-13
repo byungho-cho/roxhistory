@@ -52,10 +52,8 @@ void fragment(){
 	flame.polygon=PackedVector2Array([Vector2(-240,-130),Vector2(240,-130),Vector2(240,130),Vector2(-240,130)])
 	ground_parent.add_child(flame);ground_parent.move_child(flame,under.get_index());flame.hide()
 	rng.seed=360731
-	for i in 36:
-		var mesh:=MeshInstance3D.new();mesh.mesh=_stone_mesh(i%6)
-		var mat:=ShaderMaterial.new();var rock_shader:=Shader.new()
-		rock_shader.code="""
+	var rock_shader:=Shader.new()
+	rock_shader.code="""
 shader_type spatial;render_mode blend_mix,depth_prepass_alpha,cull_back;
 uniform vec4 tint:source_color=vec4(.77,.55,.31,1.);
 uniform float visibility=1.;
@@ -74,6 +72,12 @@ void fragment(){
  ALBEDO=c;ROUGHNESS=.88;SPECULAR=.20;EMISSION=c*.035;ALPHA=visibility;
 }
 """
+	var shapes:Array[ArrayMesh]=[]
+	for i in 6:shapes.append(_stone_mesh(i))
+	for i in 36:
+		var mesh:=MeshInstance3D.new()
+		mesh.mesh=shapes[i%6]
+		var mat:=ShaderMaterial.new()
 		mat.shader=rock_shader
 		mat.set_shader_parameter("tint",Color(.73+fmod(i*.17,.10),.51+fmod(i*.11,.08),.27+fmod(i*.07,.07)))
 		mesh.material_override=mat;world.add_child(mesh);mesh.hide();pieces.append(mesh)

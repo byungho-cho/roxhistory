@@ -62,8 +62,12 @@ func create(parent:Node, id:String,_comparison_b:=false,_run_variant:="")->void:
 		if is_instance_valid(death_effect):death_effect.clear();death_effect.queue_free())
 	if campaign_dormant:return
 	preview.set_enabled(true)
-	preview.viewport.size=Vector2i(1536,960)
-	preview.camera.size=7.0*960.0/720.0
+	# Guest spell props can cross the whole battlefield inside their 3D view.
+	# Other actors project trails separately. Crop their transparent margins
+	# while preserving the orthographic pixel density and the ground anchor.
+	var extent := Vector2i(1536,960) if preview is Guest else Vector2i(768,768)
+	preview.viewport.size=extent
+	preview.camera.size=7.0*extent.y/720.0
 	configure(false)
 	if key=="saebom":
 		resident_sample("chain",2.72)

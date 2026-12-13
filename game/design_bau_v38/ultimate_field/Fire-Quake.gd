@@ -165,6 +165,11 @@ func present(center:Vector2,elapsed:float):
    q.material.set_shader_parameter("time_s",age)
  queue_redraw()
 
+# Preserve segment order and tint while submitting the fault bands in one draw.
+var fault_vertices:=PackedVector2Array()
+var fault_colors:=PackedColorArray()
+var fault_indices:=PackedInt32Array()
+
 func band(a:Vector2,b:Vector2,na:Vector2,nb:Vector2,left:float,right:float,col:Color):
  var p0:=a+na*left
  var p1:=b+nb*left
@@ -173,10 +178,13 @@ func band(a:Vector2,b:Vector2,na:Vector2,nb:Vector2,left:float,right:float,col:C
  var cross1:=(p1-p0).cross(p2-p0)
  var cross2:=(p2-p0).cross(p3-p0)
  if absf(cross1)<.025 or absf(cross2)<.025:return
+ var start:=fault_vertices.size()
+ fault_vertices.append(p0);fault_vertices.append(p1);fault_vertices.append(p2)
+ fault_colors.append(col);fault_colors.append(col);fault_colors.append(col)
+ fault_indices.append(start);fault_indices.append(start+1);fault_indices.append(start+2)
  if cross1*cross2>0.:
-  draw_colored_polygon(PackedVector2Array([p0,p1,p2,p3]),col)
- else:
-  draw_colored_polygon(PackedVector2Array([p0,p1,p2]),col)
+  fault_vertices.append(p3);fault_colors.append(col)
+  fault_indices.append(start);fault_indices.append(start+2);fault_indices.append(start+3)
 
 func _draw():
  if age<=0. or age>4.1:return
@@ -192,6 +200,7 @@ func _draw():
   var tone:=plate.self_modulate.lightened(.085*pulse)
   tone.a=pulse
   draw_polygon(displaced,PackedColorArray([tone]),block[1],plate.texture)
+ fault_vertices.clear();fault_colors.clear();fault_indices.clear()
  for fault in branches:
   var pts:PackedVector2Array=fault[0]
   for i in range(1,pts.size()):
@@ -210,6 +219,8 @@ func _draw():
    band(a,b,na,nb,-.13,.42,Color(.16,.11,.076,.87*fade))
    var glimmer:float=fault[3][i]*(1.-smoothstep(.10,.74,dt))*spread
    if glimmer>.018:band(a,b,na,nb,.10,.30,Color(1.,.61,.35,glimmer))
+ if not fault_indices.is_empty():
+  RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),fault_indices,fault_vertices,fault_colors)
  draw_impact_clods()
  for item in pebbles:
   var u:float=(age-delay(item[0]))/.57

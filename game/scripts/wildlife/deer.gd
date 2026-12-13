@@ -4,6 +4,9 @@ const STAG = preload("stag01.gd").POSES
 const FLOWER = preload("plant.gd").POSES
 var t=-1.
 var stag=false
+const TUSK_BEND := 9.0
+var tusk=false
+var adult=false
 var heavy=false
 var start:Vector2
 var aim:Vector2
@@ -41,6 +44,62 @@ func reset():
  t=-1.
  sweep.hide()
  queue_redraw()
+func sample_tusk(e,u):
+ tusk=true
+ adult=e.id=="adult"
+ if last!="attack":
+  last="attack"
+  start=e.feet
+  axis=start.direction_to(u.feet)
+  aim=u.feet-axis*12.-Vector2(0,52)
+ body=e.feet
+ t=float(e.age)-e.tusk_contact
+ # Align the lift with contact, then settle by the end of the attack.
+ var phase=.458+t*(.458/maxf(.001,e.tusk_contact) if t<0. else .392/maxf(.001,e.actor.duration-e.tusk_contact))
+ pose_tusk(e.actor.preview,phase)
+ update_sweep()
+ queue_redraw()
+
+func pose_tusk(view,age):
+ var sk:Skeleton3D=view.skeleton
+ var track=preload("adult_lift.gd").FRAMES if adult else preload("tusk_lift.gd").FRAMES
+ var f=track[clampi(roundi(age*120.),0,track.size()-1)]
+ sk.reset_bone_poses()
+ view.pivot.position=Vector3.ZERO
+ Pose._pitch(sk,"trunk",f[0],Vector3(0,f[3],f[4]))
+ Pose._pitch(sk,"neck",f[1])
+ Pose._pitch(sk,"head",f[2])
+ Pose._pitch(sk,"tail",-.45*f[0])
+ for key in Pose.FEET:
+  var idx=sk.find_bone(key)
+  var rest=sk.get_bone_global_rest(idx)
+  var goal=rest.origin
+  if key.begins_with("front"):
+   var phase=age+(.009 if key.ends_with("L") else -.009)
+   var lift=pulse(phase,.323,.479,.68)
+   goal+=(Vector3(0,.20,.154) if adult else Vector3(0,.253,.132))*lift
+   Pose._set_hoof(sk,idx,rest,goal)
+   Pose._pitch(sk,key,.62*lift)
+  else:
+   Pose._set_hoof(sk,idx,rest,goal)
+ sk.force_update_all_bone_transforms()
+ view.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func sweep_origin()->Vector2:
+ if last=="attack" and tusk:return body+axis*(60. if adult else 45.)-Vector2(0,20 if adult else 14)
+ return body+axis*(50. if stag else 44.)-Vector2(0,33)
+
+func update_sweep():
+ sweep.visible=not heavy and t>=-.248 and t<.32
+ if sweep.visible:
+  var source=sweep_origin()
+  var span=aim-source
+  sweep.size=Vector2(span.length()/.62,156)
+  sweep.rotation=span.angle()
+  if tusk:sweep.material.set_shader_parameter("bend",TUSK_BEND*span.normalized().x)
+  sweep.position=source-Vector2(.19*sweep.size.x,78).rotated(sweep.rotation)
+  sweep.material.set_shader_parameter("age",t*1.30 if tusk and t<0. else t)
+
 func sample(e,u):
  stag=e.id=="stag"
  var motion=STAG if stag else FLOWER
@@ -63,15 +122,7 @@ func sample(e,u):
  var f=track[mini(roundi(a*120.),track.size()-1)]
  var advance=f[4]
  body=start+axis*(start.distance_to(u.feet)-(72. if stag else 64.))*advance if heavy else e.feet
- sweep.visible=not heavy and t>=-.248 and t<.32
- if sweep.visible:
-  var source=body+axis*(50. if stag else 44.)-Vector2(0,33)
-  var span=aim-source
-  sweep.size=Vector2(span.length()/.62,156)
-  sweep.rotation=span.angle()
-  sweep.position=source-Vector2(.19*sweep.size.x,78).rotated(sweep.rotation)
-  sweep.material.set_shader_parameter("age",t)
-
+ update_sweep()
  v.position=body
  e.ring.position=body
  sk.reset_bone_poses()
@@ -144,15 +195,16 @@ func _draw():
  if not heavy:
   dust(body+axis*19.,t+.061,.49)
   if t>=-.236 and t<.34:
-   var source=body+axis*(50. if stag else 44.)-Vector2(0,33)
+   var source=sweep_origin()
    var course=aim-source
    var side=course.normalized().rotated(PI*.5)
    for i in 25:
     var x=fposmod(i*.618034+.06,1.)
-    var age=(t+.205-.195*x-fposmod(i*.137,.034))/.258
+    var age=((t*1.30 if tusk and t<0. else t)+.205-.195*x-fposmod(i*.137,.034))/.258
     if age<=0. or age>=1.:continue
     var vel=side*(1. if i%2 else -1.)*(9.+fposmod(i*13.3,25.))+course*.14
     var p=source+course*x+vel*age+Vector2(0,11.*age*age)
+    if tusk:p+=side*TUSK_BEND*course.normalized().x*4.*x*(1.-x)
     var life=(1.-age)*smoothstep(.0,.16,age)
     soft(p,Vector2(6,6),shine(.54*life))
     draw_circle(p,life*1.62,shine(life,true),true,-1,true)
@@ -161,6 +213,7 @@ func _draw():
    for i in 13:
     var dir=Vector2.from_angle(i*2.4)
     var p=aim+dir*(14.+fposmod(i*19.,33.))*sqrt(q)+Vector2(0,21.*q*q)
+    if tusk:p.y-=16.*sqrt(q)
     var shard=dir.rotated(q*(5. if i%2 else -4.))*(1.-q)*(3.+i%4)
     if shard.length()<.45:continue
     var cross=shard.orthogonal()*.54

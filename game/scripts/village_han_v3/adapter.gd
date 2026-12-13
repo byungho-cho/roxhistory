@@ -285,9 +285,24 @@ func orient_grip(side:String,weight:float):
  rotate_world(h,goal*current.inverse())
 
 func add_clothing_mask():
+ # The dummy renderer cannot read blend shapes and never draws clothing.
+ if DisplayServer.get_name()=="headless":return
  for node in model.find_children("*","MeshInstance3D",true,false):
   var original:Mesh=node.mesh;var replacement=ArrayMesh.new();replacement.blend_shape_mode=original.blend_shape_mode
   for index in original.get_blend_shape_count():replacement.add_blend_shape(original.get_blend_shape_name(index))
+  # Resolve the skin palette once, including the hand associated with each forearm.
+  var arms:=PackedByteArray()
+  var upper:=PackedByteArray()
+  var hands:=PackedInt32Array()
+  for bind in node.skin.get_bind_count():
+   var bone=node.skin.get_bind_bone(bind)
+   if bone<0:bone=rig.find_bone(node.skin.get_bind_name(bind))
+   var name_key=String(rig.get_bone_name(bone)) if bone>=0 else ""
+   var is_hand=name_key in ["RightHand","LeftHand","RightForeArm","LeftForeArm"]
+   var is_upper=name_key in ["RightArm","LeftArm"]
+   arms.append(int(is_hand or is_upper or name_key in ["RightShoulder","LeftShoulder"]))
+   upper.append(int(is_upper))
+   hands.append(rig.find_bone("RightHand" if name_key.begins_with("Right") else "LeftHand") if is_hand else -1)
   for si in original.get_surface_count():
    var arr=original.surface_get_arrays(si);var masks=PackedFloat32Array()
    var vertex_index=0
@@ -295,14 +310,15 @@ func add_clothing_mask():
    for pos:Vector3 in arr[Mesh.ARRAY_VERTEX]:
     var arm_weight=0.;var hand_weight=0.;var hand_bone=-1;var upper_arm_weight=0.
     for k in influence_count:
-     var bind=int(arr[Mesh.ARRAY_BONES][vertex_index*influence_count+k]);var bone=node.skin.get_bind_bone(bind)
-     if bone<0:bone=rig.find_bone(node.skin.get_bind_name(bind))
-     var bone_name=String(rig.get_bone_name(bone)) if bone>=0 else ""
-     if bone_name in ["RightArm","RightForeArm","RightHand","LeftArm","LeftForeArm","LeftHand","RightShoulder","LeftShoulder"]:arm_weight+=arr[Mesh.ARRAY_WEIGHTS][vertex_index*influence_count+k]
-     if bone_name in ["RightArm","LeftArm"]:upper_arm_weight+=arr[Mesh.ARRAY_WEIGHTS][vertex_index*influence_count+k]
-     if bone_name in ["RightHand","LeftHand","RightForeArm","LeftForeArm"]:
-      hand_weight+=arr[Mesh.ARRAY_WEIGHTS][vertex_index*influence_count+k]
-      hand_bone=rig.find_bone("RightHand" if bone_name.begins_with("Right") else "LeftHand")
+     var offset=vertex_index*influence_count+k
+     var bind=arr[Mesh.ARRAY_BONES][offset]
+     if not arms[bind]:continue
+     var weight=arr[Mesh.ARRAY_WEIGHTS][offset]
+     arm_weight+=weight
+     if upper[bind]:upper_arm_weight+=weight
+     if hands[bind]>=0:
+      hand_weight+=weight
+      hand_bone=hands[bind]
     var side=smoothstep(.10,.15,-pos.x)*(1.-smoothstep(.32,.39,-pos.x))
     var height=smoothstep(.59,.65,pos.y)*(1.-smoothstep(1.17,1.25,pos.y))
     var depth=smoothstep(-.12,-.07,pos.z)

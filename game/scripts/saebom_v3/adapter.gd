@@ -1,6 +1,6 @@
 extends Node
-const MODEL=preload("res://scripts/saebom83/Saebom-Combat-76.glb")
-const DAGGER=preload("res://scripts/saebom83/Saebom-Approved-Gold-Dagger-Separate.glb")
+const MODEL="res://scripts/saebom83/Saebom-Combat-76.glb"
+const DAGGER="res://scripts/saebom83/Saebom-Approved-Gold-Dagger-Separate.glb"
 const BASIC=["10_arc42","10_Solo44","10_Rise44"]
 const CLIPS={"rest":"01_Idle","idle":"09_CombatReady","walk":"Walk","run":"Run","stop":"08_Stop","skill":"11_Warp","chain":"12_Hunt3","hit":"13_Hit","heavy":"14_HeavyHit","down":"15_Knockdown","stand":"16_Stand","death":"17_Death"}
 var donor
@@ -15,7 +15,7 @@ var heading=0.
 var rng=RandomNumberGenerator.new()
 
 func create():
- model=MODEL.instantiate()
+ model=(load(MODEL) as PackedScene).instantiate()
  donor.mount.add_child(model)
  rig=model.find_children("*","Skeleton3D",true,false)[0]
  mesh=model.find_children("*","MeshInstance3D",true,false)[0]
@@ -26,7 +26,7 @@ func create():
  mesh.set_surface_override_material(0,mat)
  player=model.find_children("*","AnimationPlayer",true,false)[0]
  player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
- var knife=DAGGER.instantiate()
+ var knife=(load(DAGGER) as PackedScene).instantiate()
  blade=knife.find_child("Base_StoneDagger",true,false)
  var socket=BoneAttachment3D.new()
  rig.add_child(socket)

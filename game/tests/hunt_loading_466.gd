@@ -35,8 +35,9 @@ func run():
 	for y in range(270,450,2):
 		for x in range(405,875,2):
 			if before.get_pixel(x,y)!=after.get_pixel(x,y):changed+=1
-	for y in range(390,399):
-		for x in range(444,580):
+	var track:Rect2=ui.paint.get_global_transform_with_canvas()*ui.bar
+	for y in range(ceili(track.position.y),floori(track.end.y)):
+		for x in range(ceili(track.position.x),floori(track.end.x)):
 			if before.get_pixel(x,y)!=after.get_pixel(x,y):bar_changed+=1
 	ck(bar_changed>30,"activity band keeps moving at fixed engine status, independently of the spinner")
 	ck(changed>20,"same loading progress still has a moving orbit, hourglass and sheen")

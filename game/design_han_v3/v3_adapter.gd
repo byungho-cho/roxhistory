@@ -1,5 +1,4 @@
 extends Node
-const APPROVED_MODEL = preload("res://design_han_v3/Han-V3-LOD-10000.glb")
 var donor
 var last_revision := -1
 var last_frame := -1
@@ -13,7 +12,7 @@ var polish_metrics={"wrist_limited_samples":0,"maximum_wrist_degrees":0.0,"elbow
 func _ready():process_priority=20000
 func create(donor):
  if packed==null:
-  packed=APPROVED_MODEL
+  packed=load(model_path) as PackedScene
   assert(packed!=null)
  var model=packed.instantiate()
  # Finish approved materials before inherited scene watchers see the meshes.

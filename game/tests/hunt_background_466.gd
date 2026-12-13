@@ -23,10 +23,15 @@ func run():
 	ck(cache.wanted.is_empty(),"no new background work while app inactive")
 	app.application_active=true;app.modal=true;app._tick_background_hunt_warm(30.)
 	ck(cache.wanted.is_empty(),"modal interaction does not start background preparation")
-	app.modal=false;app._tick_background_hunt_warm(1.)
+	app.modal=false;app._tick_background_hunt_warm(.39)
 	ck(cache.wanted.is_empty(),"first village frame does not force hunt resources into startup")
-	app._tick_background_hunt_warm(1.)
-	ck(cache.held.has(app.HUNT_SCREEN_PATH),"idle village queues the existing preparation manifest")
+	app._tick_background_hunt_warm(.02)
+	ck(cache.wanted.has(app.HUNT_SCREEN_PATH) and cache.lookups==2,"idle village schedules the manifest and starts only two assets")
+	for i in cache.wanted.size():
+		if cache.held.has(app.HUNT_SCREEN_PATH):break
+		await process_frame
+		cache.pump()
+	ck(cache.held.has(app.HUNT_SCREEN_PATH),"idle frames eventually warm the preparation screen")
 	var calls=cache.lookups;app._tick_background_hunt_warm(100.)
 	ck(cache.lookups==calls,"idle frames never duplicate an already requested warm-up")
 	app.hunt_stage=0;app.show_screen("hunt_select");await process_frame

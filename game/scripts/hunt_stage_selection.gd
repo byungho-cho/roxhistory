@@ -282,9 +282,6 @@ func _ready() -> void:
 		information_stage = -1
 	resized.connect(draw_page)
 	draw_page()
-	if not static_motion:
-		for index in range(1,4):
-			ResourceLoader.load_threaded_request(IDLE_ART+"boar-idle-atlas-%02d.png"%index)
 	if not entry_finished:
 		if DisplayServer.get_name()=="headless":
 			entry_presented=true
@@ -550,12 +547,9 @@ func draw_page() -> void:
 	var fog_size := Vector2(320,195)
 	var left := -margin.x
 	var right := DESIGN.x+margin.x-fog_size.x
-	var top := -margin.y
 	var bottom := DESIGN.y+margin.y-fog_size.y
 	art(page,"fog-bottom-right.png",Rect2(Vector2(right,bottom),fog_size))
 	art(page,"fog-bottom-left.png",Rect2(Vector2(left,bottom),fog_size))
-	art(page,"fog-top-right.png",Rect2(Vector2(right,top),fog_size))
-	art(page,"fog-top-left.png",Rect2(Vector2(left,top),fog_size))
 	top_group=layer(page)
 	footer=layer(page)
 	# Stable centered title: no cloud, no moving sibling when previous is absent.

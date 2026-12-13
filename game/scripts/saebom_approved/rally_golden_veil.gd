@@ -67,7 +67,7 @@ func launch(feet: PackedVector2Array, origin: Vector2) -> void:
 	_requested_group = not approved_mode # v39 has individual spheres only.
 
 func present(delta: float, feet: PackedVector2Array, heads: PackedVector2Array,
-		remaining: PackedFloat32Array, detail: int, game_clock:=0.0) -> void:
+		remaining: PackedFloat32Array, detail: int, game_clock:=0.0, away:=0) -> void:
 	if _group == null:
 		return
 	var step := maxf(0.0, delta)
@@ -86,7 +86,7 @@ func present(delta: float, feet: PackedVector2Array, heads: PackedVector2Array,
 		_requested_group = false
 	for i in _shells.size():
 		var shell := _shells[i]
-		if not stable_heights.has(i) and i < remaining.size() and remaining[i] > 0. and i<feet.size() and i<heads.size() and heads[i].is_finite():
+		if (away & (1 << i)) == 0 and not stable_heights.has(i) and i < remaining.size() and remaining[i] > 0. and i<feet.size() and i<heads.size() and heads[i].is_finite():
 			stable_heights[i]=clampf(feet[i].y-heads[i].y+20.,82.,125.)*1.1
 		var active := i < remaining.size() and i < feet.size() and i < heads.size() and remaining[i] > 0.0 and feet[i].is_finite()
 		# No separate hold timer: the shell follows the existing buff for its entire duration.
@@ -96,7 +96,7 @@ func present(delta: float, feet: PackedVector2Array, heads: PackedVector2Array,
 			continue
 		_shell_time[i] += step
 		var fade:float=1.0 if not approved_mode else smoothstep(landed_at+.5,landed_at+1.1,game_clock) if is_finite(landed_at) else 0.0
-		shell.visible = detail < 2 and fade>0.0
+		shell.visible = (away & (1 << i)) == 0 and detail < 2 and fade>0.0
 		if not shell.visible:
 			continue
 		var height:float=stable_heights.get(i,110.)

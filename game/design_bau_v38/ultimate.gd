@@ -14,6 +14,7 @@ var age:=-1.
 var prev:=-1.
 var props:Array[Node3D]=[]
 var source_mesh:MeshInstance3D
+var back_totems:Array[MeshInstance3D]=[]
 var rest_totem:Transform3D
 var center:=Vector3.ZERO
 var anchor:=Vector3.ZERO
@@ -68,6 +69,7 @@ func make_rock(seed_id:int=0)->ArrayMesh:
 func setup(owner_lab):
 	lab=owner_lab;z_index=610
 	for m in lab.model.find_children("*","MeshInstance3D",true,false):
+		if String(m.name).begins_with("Totem"):back_totems.append(m)
 		if String(m.name).begins_with("Totem ") and not String(m.name).contains("tie"):source_mesh=m
 	assert(source_mesh!=null)
 	rest_totem=lab.rig.get_bone_global_rest(lab.rig.find_bone("Totem"))
@@ -158,6 +160,7 @@ void fragment(){
 			mat.set_shader_parameter("has_normal",original.normal_texture!=null)
 			if original.normal_texture!=null:mat.set_shader_parameter("normal_tex",original.normal_texture)
 			mat.set_shader_parameter("flame_emission",.055)
+			mat.set_shader_parameter("clip_floor",variant==1)
 			mesh.set_surface_override_material(j,mat)
 		root_prop.hide();props.append(root_prop)
 	var rock_meshes:Array[ArrayMesh]=[make_rock(0),make_rock(1),make_rock(2),make_rock(3)]
@@ -397,16 +400,9 @@ func base_sample(t:float):
 	lab._set_pose("Bau_Planted_Idle_loop",fposmod(maxf(t,0.),2.8))
 	for prop in props:prop.hide()
 	for rock in rocks:rock.hide()
-	for prop in props:
-		var mesh:MeshInstance3D=prop.get_child(0)
-		for i in mesh.mesh.get_surface_count():mesh.get_surface_override_material(i).set_shader_parameter("clip_floor",variant==1)
-	for m in lab.model.find_children("*","MeshInstance3D",true,false):
-		if String(m.name).begins_with("Totem"):m.show()
+	for m in back_totems:m.visible=not (t>=.12 and t<2.92)
 	if t>=0.:
 		pose(t)
-		var hide_back:=t>=.12 and t<2.92
-		for m in lab.model.find_children("*","MeshInstance3D",true,false):
-			if String(m.name).begins_with("Totem"):m.visible=not hide_back
 		last_hand=hand("R")
 		if t<.48:anchor=last_hand
 		var prop:=props[0]
@@ -483,8 +479,10 @@ func ribbon(points:PackedVector2Array,width:float,alpha:float):
 
 func arc_line(c:Vector2,radius:float,a:float,b:float,width:float,alpha:float,flatten:=.36):
 	var pts:=PackedVector2Array()
-	for i in 48:
-		var angle:=lerpf(a,b,float(i)/47.);pts.append(c+Vector2(cos(angle)*radius,sin(angle)*radius*flatten))
+	# Chord error below half a canvas pixel; keep the original cap.
+	var segments:=clampi(ceili(absf(b-a)*sqrt(maxf(radius,0.))*.55),12,47)
+	for i in segments+1:
+		var angle:=lerpf(a,b,float(i)/segments);pts.append(c+Vector2(cos(angle)*radius,sin(angle)*radius*flatten))
 	ribbon(pts,width,alpha)
 
 func burst(c:Vector2,t:float,power:float):

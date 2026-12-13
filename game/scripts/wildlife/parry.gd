@@ -1,4 +1,5 @@
 extends Node2D
+var boss=preload("boss_parry.gd").new()
 var source=-1
 var event_start=0
 var dim_weight=1.0
@@ -104,6 +105,7 @@ func _ready():
  z_index=1800
 
 func clear():
+ boss.reset()
  live=false
  hit=-1.
  source=-1
@@ -167,6 +169,7 @@ func step(b):
    var pos=p.lerp(e.feet,smoothstep(0.,.32,dt))
    e.actor.preview.position=pos-Vector2(0,14*sin(PI*minf(1.,dt/.32)))
    e.ring.position=pos
+ boss.sync(self,b,e)
  if live and t>.07:last_lit=lit
  for i in 2:
   var halo=halos[i]
@@ -202,6 +205,7 @@ func light(pos,r,c):
 func stroke(points,col,w):
  draw_polyline(PackedVector2Array(points),col,w,true)
 func impact(front):
+ if not front:boss.draw_floor(self)
  if ok or hit<0.:return
  var dt=-t-.20
  if dt<0. or dt>.69:return

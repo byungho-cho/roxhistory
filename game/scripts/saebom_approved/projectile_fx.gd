@@ -15,7 +15,7 @@ func install(owner:Node)->void:
  viewport.transparent_bg=true
  viewport.own_world_3d=true
  owner.add_child(viewport)
- var blade:Node3D=preload("res://assets/characters/saebom-approved/projectile.glb").instantiate()
+ var blade:Node3D=(load("res://assets/characters/saebom-approved/projectile.glb") as PackedScene).instantiate()
  viewport.add_child(blade)
  var camera:=Camera3D.new()
  viewport.add_child(camera)

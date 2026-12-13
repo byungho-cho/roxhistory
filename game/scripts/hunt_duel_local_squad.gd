@@ -348,16 +348,17 @@ func _prepare_layers()->void:
 	if paint!=null:return
 	if parry_drill: story_ground_art = GroundArt.new()
 	if story_join_slot >= 1: story_uram_entrance_art = CastArt.new()
-	uram_combined.prepare() # The squad includes Uram; retain textures for this encounter.
+	var party: Array = story_encounter.get("party", ["han","uram","saebom"])
+	if "uram" in party:uram_combined.prepare()
 	if launch_dust_draw.is_valid():
 		launch_dust_layer=Node2D.new()
 		add_child(launch_dust_layer)
 		launch_dust_layer.draw.connect(_draw_launch_dust)
-	han_ground.prepare()
+	if "han" in party:han_ground.prepare()
 	han_ground_layer = Node2D.new()
 	add_child(han_ground_layer)
 	han_ground_layer.draw.connect(_draw_han_ground)
-	if local_melee_polish:RallySilver.prepare()
+	if local_melee_polish and "saebom" in party:RallySilver.prepare()
 	rally_silver_back=Node2D.new()
 	rally_silver_back.name="SaebomRallyWingForeground"
 	add_child(rally_silver_back)
@@ -591,6 +592,10 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			var jade := preload("res://scripts/wildlife/deer.gd").new()
 			add_child(jade)
 			u.jade = jade
+		elif not story_encounter.is_empty() and id in ["juvenile","adult"]:
+			var sweep := preload("res://scripts/wildlife/deer.gd").new()
+			add_child(sweep)
+			u.tusk_fx = sweep
 		units.append(u)
 		_play(u,"idle")
 	staged_actors.clear()
@@ -1255,6 +1260,9 @@ func _begin(i:int,key:String,target:int)->void:
 		u.contact=float(u.actor.preview.length("req046_skill_anticipation"))+.14
 	if u.has("jade") and key in ["attack", "skill"]:
 		u.deer_contact = u.contact
+	if u.has("tusk_fx") and key=="attack":
+		u.tusk_fx.reset()
+		u.tusk_contact = u.contact
 	if i==2 and key!="chain":u.contact=dur*.61
 	if i==2 and local_melee_polish and target>=0:
 		var gap:float=u.feet.distance_to(units[target].feet)
@@ -1635,7 +1643,18 @@ func tick_ally_death_outro(delta: float) -> bool:
 	return complete
 
 func _sync_rally_veil() -> void:
-	if followup != null: followup.sync()
+	# Use the sampled pose, including the return frame, without pausing either buff.
+	var away := 0
+	for slot in [0, 2]:
+		if slot >= units.size(): continue
+		var u := units[slot]
+		if u.move != "skill" or u.hp <= 0 or u.get("story_dormant", false): continue
+		if slot == 2 and (approved_saebom == null or not approved_saebom.was_skill): continue
+		var offset: Vector2 = u.actor.preview.position - u.feet
+		# Allow the small wind-up step. Hide only once the actor leaves the ring.
+		if offset.length_squared() > 12.0 * 12.0 or u.actor.preview.modulate.a < 0.95:
+			away |= 1 << slot
+	if followup != null: followup.sync(away)
 	if not is_instance_valid(rally_veil):
 		return
 	var step := maxf(0.0, elapsed - rally_veil_last_clock)
@@ -1663,7 +1682,7 @@ func _sync_rally_veil() -> void:
 		elif rally_veil.recipient_ids[i]!=units[i].id:
 			rally_veil.recipient_ids[i]=units[i].id
 			rally_veil.stable_heights.erase(i)
-	rally_veil.present(step, feet, heads, remaining, effect_level, elapsed)
+	rally_veil.present(step, feet, heads, remaining, effect_level, elapsed, away)
 
 
 func present_victory(delta: float) -> void:
@@ -3030,6 +3049,10 @@ func _pose_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
 	# Only the authored boar impact advances the visible floor anchor. The
 	# resolver retains the baseline position through the charge and recovery.
 	var contact := windup + .14
+	if u.victim==1 and u.contact>age and _pending_uram_skill()==int(u.slot):
+		var boss_fx=preload("res://scripts/wildlife/boss_parry.gd")
+		var grade:int=boss_fx.tier(self,u)
+		if grade>0:boss_fx.pose(view,contact-age,grade)
 	var lunge := smoothstep(contact - .09, contact, age) * (1.0 - smoothstep(contact, contact + .16, age))
 	var reach := maxf(0.0, toward.length() - _campaign_standoff() * (85.0 / 160.0))
 	view.position += toward.normalized() * (reach * lunge - minf(72.0, toward.length()) * retreat)
@@ -3380,7 +3403,13 @@ func _draw_pose(dt:float)->void:
 			actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 		elif not show_basic:actor.sample(_ranged_visible_age(u) if i==2 else float(u.age),false)
 		if u.has("charge_fx"): _pose_chapter_charge(u, actor.preview)
-		if u.has("jade"):
+		if u.has("tusk_fx"):
+			u.tusk_fx.visible=not hide_effects and not ended
+			if u.hp>0 and not ended and u.move=="attack" and u.victim>=0 and u.has("tusk_contact"):
+				u.tusk_fx.sample_tusk(u,units[u.victim])
+			elif u.tusk_fx.last!="":
+				u.tusk_fx.reset()
+		elif u.has("jade"):
 			u.jade.visible=not hide_effects and not ended
 			if u.hp>0 and not ended and u.move in ["skill","attack"] and u.victim>=0 and u.has("deer_contact"):
 				u.jade.sample(u,units[u.victim])

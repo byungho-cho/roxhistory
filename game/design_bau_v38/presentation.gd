@@ -120,7 +120,8 @@ func sample(age:float)->void:
  if implicit_stop:
   gait.sample_stop(age,lab.view.fixed_path);return
  lab.actor.position=world_origin
- lab._set_pose(IDLE,age)
+ # Both skills sample their own base pose before applying corrections.
+ if action!=SKILL and action!=ULTIMATE:lab._set_pose(IDLE,age)
  if action==BASIC:
   Arms.pose(lab.rig,age,1)
   var target:=target_pixel()+Vector2(-9,-38)

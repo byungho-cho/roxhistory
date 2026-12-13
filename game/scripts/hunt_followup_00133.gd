@@ -50,7 +50,7 @@ func parry_success(cast_at: float) -> void:
 	b.rally_veil.launch(recipients, caster.feet)
 	events.append({"event":"parry_bonus", "at":b.elapsed, "cast":cast_at})
 
-func sync() -> void:
+func sync(away := 0) -> void:
 	var b = source.get_ref()
 	var feet := PackedVector2Array()
 	var heads := PackedVector2Array()
@@ -62,7 +62,7 @@ func sync() -> void:
 		remaining.append(maxf(0., float(u.get("protected_until", 0.))-b.elapsed) if u.hp > 0 and not finished else 0.)
 	var delta := maxf(0., float(b.elapsed)-protection_clock)
 	protection_clock = float(b.elapsed)
-	protection.present(delta, feet, heads, remaining, b.effect_level, b.elapsed)
+	protection.present(delta, feet, heads, remaining, b.effect_level, b.elapsed, away)
 	if is_instance_valid(b.cast_notice_paint): b.cast_notice_paint.queue_redraw()
 
 func draw_protection_icon(layer: Node2D) -> void:

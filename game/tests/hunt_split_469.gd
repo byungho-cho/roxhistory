@@ -44,6 +44,7 @@ func run():
  Policy.recruit_for_test("gahui");Policy.recruit_for_test("bau")
  app.model.state["hunt_party_selection"]=["han"]
  var before=app.model.state["hunt_party_selection"].duplicate()
+ app.hunt_preloader.finish_pending()
  var fake=Blocked.new();app.hunt_preloader=fake
  var change={"party":["gahui"],"cells":h.assigned_cells.duplicate(),"drag":h.formation_changed,"zoom":h.zoom,"pan":h.pan}
  app._prepare_hunt_stage(app.hunt_stage,false,change);await process_frame
@@ -53,6 +54,7 @@ func run():
  fake.mode="fail";fake.finish_pending()
  app._prepare_hunt_stage(app.hunt_stage,false,change);await wait_ready()
  ck(app.hunt==h and app.model.state["hunt_party_selection"]==before and app.hunt_loading==null,"failed guest retry preserves current party without replacing the screen")
+ app.hunt_preloader.finish_pending()
  app.hunt_preloader=load("res://scripts/hunt_resource_preload.gd").new()
  # Enter a free replay before exercising the actual picker confirmation path.
  app._prepare_hunt_stage(app.hunt_stage);await wait_ready();h=settle()

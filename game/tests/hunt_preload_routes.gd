@@ -109,6 +109,22 @@ class FrameQueue extends "res://scripts/hunt_resource_preload.gd":
 		drains+=1
 		return Resource.new()
 
+func check_dispatch() -> void:
+	var cache := FrameQueue.new()
+	var paths := PackedStringArray(["a.gd","b.gd","one","two","three"])
+	cache.set_paths(paths,PackedStringArray(["effect"]),true)
+	ck(cache.requests==2 and cache.in_flight.has("one"),"idle dispatch skips busy scripts and starts two loads")
+	ck(cache.state("b.gd")==Preloader.State.PENDING,"deferred script gates preparation")
+	cache.set_paths(paths)
+	ck(cache.requests==4 and not cache.in_flight.has("b.gd"),"foreground dispatch promotes assets without overlapping script imports")
+	cache.released=true
+	cache.pump()
+	ck(cache.requests==5 and cache.in_flight.has("b.gd") and cache.drains==4,"second script starts after first collection")
+	cache.set_paths(PackedStringArray(["c.gd"]))
+	cache.set_paths(PackedStringArray())
+	cache.finish_pending()
+	ck(cache.drains==5 and cache.requests==5 and cache.state("c.gd")==Preloader.State.MISSING and cache.held.is_empty(),"exit drains stale imports and cancels deferred work")
+
 func check_optional_frames() -> void:
 	var cache := FrameQueue.new()
 	var effects := PackedStringArray()
@@ -133,6 +149,7 @@ func run() -> void:
 	if not safe.contains("hunt-preload-qa") or not OS.get_user_data_dir().replace("\\","/").to_lower().begins_with(safe+"/"):
 		quit(90)
 		return
+	check_dispatch()
 	await check_optional_frames()
 	app = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
@@ -143,11 +160,14 @@ func run() -> void:
 	await app.enter_game()
 	await frames(30)
 	# Earliest real 1-1 entry in a fresh process, while threaded assets may still be cold.
+	var old_preview: WeakRef = weakref(app.build_preview)
 	var start_ms := Time.get_ticks_msec()
 	var s := await open_selector(0)
+	ck(old_preview.get_ref()==null,"leaving the village releases its world-space construction preview")
 	var prep_paths:PackedStringArray = app.hunt_preparation_paths(0)
 	ck(not s.entry_finished and app.hunt_preloader.wanted.has(FOREST),"selector constructor queued actual resources while entry animation is still running")
 	ck(includes_all(prep_paths,app.HUNT_PREP_MODELS.han) and not prep_paths.has(app.HUNT_PREP_MODELS.uram[0]) and not prep_paths.has(app.HUNT_PREP_MODELS.saebom[0]) and prep_paths.has(FOREST) and not prep_paths.has(ADULT) and not prep_paths.has(JUVENILE),"cold 1-1 queues only Han and only its actual prey")
+	ck(app.hunt_preloader.optional.size()==71,"first 1-1 warms only Han's 71 optional frames")
 	ck(unique(prep_paths) and Array(prep_paths).all(func(path):return not path.contains("success") and not path.contains("failure") and not path.contains("meshy6k")),"first-open manifest deduplicates and excludes result media or generic models")
 	await finish_intro(s)
 	var possible_wait := pending_any(prep_paths)
@@ -172,11 +192,12 @@ func run() -> void:
 	print("MEASURE warm_click_return_ms=",Time.get_ticks_msec()-tap_ms)
 
 	# Select an actual different, unlocked roster; dedup duplicated stag/forest.
-	app.model.state.hunt_cleared=3
+	app.model.state.hunt_cleared=2
 	s = await open_selector(0)
 	await finish_intro(s)
 	press(button_pos("HuntStage2"))
 	ck(app.hunt_stage==2 and app.hunt_preloader.wanted.has(STAG) and app.hunt_preloader.wanted.has(FOREST) and not app.hunt_preloader.wanted.has(JUVENILE),"touching unlocked 1-3 warms only that catalog prey pair")
+	ck(app.hunt_preloader.optional.size()==130,"first 1-3 includes Uram's 59 frames before his arrival")
 	prep_paths = app.hunt_preparation_paths(3) # Current 1-4 roster contains the duplicate flower deer.
 	ck(app.hunt_preparation_paths(2).count(STAG)==1 and prep_paths.count(FOREST)==1,"repeated prey appearances still request each actual resource once")
 	press(button_pos("PrepareHunt"))
@@ -186,6 +207,7 @@ func run() -> void:
 	# Repeatably slow resource: intro skip and repeated press must await one request and not double-enter.
 	var fake := Controlled.new()
 	fake.target = FOREST
+	app.hunt_preloader.finish_pending()
 	app.hunt_preloader = fake
 	s = await open_selector(0)
 	ck(fake.requests==1,"one request queued for actual prey before the opening animation ends")
@@ -195,7 +217,11 @@ func run() -> void:
 	press(prepare_at,1)
 	ck(app.screen=="hunt_select" and app.hunt_preparing and is_instance_valid(app.hunt_preparation_input) and not is_instance_valid(app.hunt_loading) and fake.requests==1,"fast double touch is blocked immediately without flashing the loading overlay")
 	# The indicator has an intentional delay; keep the slow resource blocked.
-	await create_timer(app.HUNT_LOADING_SHOW_DELAY + .1, true, false, true).timeout
+	# The overlay measures wall time. A fixed-FPS test can run faster than real time.
+	var overlay_deadline := Time.get_ticks_msec() + ceili((app.HUNT_LOADING_SHOW_DELAY + .1) * 1000.)
+	while not is_instance_valid(app.hunt_loading) and Time.get_ticks_msec() < overlay_deadline:
+		await process_frame
+		OS.delay_usec(900)
 	await process_frame
 	ck(app.screen=="hunt_select" and app.hunt_preparing and is_instance_valid(app.hunt_loading) and fake.requests==1,"slow preparation shows the delayed overlay with one request")
 	fake.mode = "ready"
@@ -205,6 +231,7 @@ func run() -> void:
 	# Old selection invalidated mid-wait; no stale navigation or pinned off-stage pack after completion.
 	fake = Controlled.new()
 	fake.target = STAG
+	app.hunt_preloader.finish_pending()
 	app.hunt_preloader = fake
 	s = await open_selector(2)
 	await finish_intro(s)
@@ -223,6 +250,7 @@ func run() -> void:
 	# Terminal resource failure has one retry, then a friendly same-screen error and usable Back.
 	fake = Controlled.new()
 	fake.target = FOREST
+	app.hunt_preloader.finish_pending()
 	app.hunt_preloader = fake
 	s = await open_selector(0)
 	await finish_intro(s)
@@ -238,6 +266,7 @@ func run() -> void:
 	# An engine lifecycle pause is separate from dismissing the selector animation.
 	fake = Controlled.new()
 	fake.target = FOREST
+	app.hunt_preloader.finish_pending()
 	app.hunt_preloader = fake
 	s = await open_selector(0)
 	await finish_intro(s)
@@ -253,6 +282,7 @@ func run() -> void:
 	# Physical Back while pending must cancel navigation, not block the next attempt.
 	fake = Controlled.new()
 	fake.target = FOREST
+	app.hunt_preloader.finish_pending()
 	app.hunt_preloader = fake
 	s = await open_selector(0)
 	await finish_intro(s)
@@ -265,6 +295,7 @@ func run() -> void:
 	if "--watchdog" in OS.get_cmdline_user_args():
 		fake = Controlled.new()
 		fake.target = FOREST
+		app.hunt_preloader.finish_pending()
 		app.hunt_preloader = fake
 		s = await open_selector(0)
 		await finish_intro(s)
@@ -276,6 +307,10 @@ func run() -> void:
 		fake.mode = "ready"
 		await frames(8)
 
+	app.show_screen("play")
+	await frames(4)
+	var previews: Array = app.world.get_children().filter(func(child):return child is BuildPreview)
+	ck(previews.size()==1 and previews[0]==app.build_preview and is_instance_valid(app.build_preview.cost_display),"one functional construction preview after returning to village")
 	app.queue_free()
 	await frames(7)
 	print("RESULT ",checks-failures,"/",checks)

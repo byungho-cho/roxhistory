@@ -198,7 +198,7 @@ func _title_page(index:int)->Texture2D:
 	var status:=ResourceLoader.load_threaded_get_status(path)
 	if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return null
 	title_requests.erase(index)
-	if status!=ResourceLoader.THREAD_LOAD_LOADED:return null
+	if status==ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:return null
 	var art:=ResourceLoader.load_threaded_get(path) as Texture2D
 	if is_instance_valid(art):title_pages[index]=art
 	return art
@@ -211,9 +211,17 @@ func _release_title_pages()->void:
 	title_pages.clear()
 	for index in title_requests.keys():
 		var path:String=title_requests[index]
-		if ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_LOADED:
-			ResourceLoader.load_threaded_get(path)
-			title_requests.erase(index)
+		var status:=ResourceLoader.load_threaded_get_status(path)
+		if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
+		if status!=ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:ResourceLoader.load_threaded_get(path)
+		title_requests.erase(index)
+
+func _exit_tree()->void:
+	# Preparation can close before VS ever plays. Pair every successful
+	# threaded request with a get, even for a failed or unused page.
+	for path:String in title_requests.values():
+		ResourceLoader.load_threaded_get(path)
+	title_requests.clear()
 
 func _present_v31(time:float)->bool:
 	if not is_instance_valid(title_sprite):return false

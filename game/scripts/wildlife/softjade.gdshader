@@ -1,6 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded, blend_premul_alpha;
 uniform float age;
+uniform float bend = 0.0;
 uniform vec3 edge_rgb;
 uniform vec3 core_rgb;
 float hash(vec2 p){
@@ -21,7 +22,8 @@ void fragment(){
  float fade=smoothstep(.0,.163,age);
  float life=smoothstep(-.248,-.154,age);
  float tail=max(0.,fly-p.x);
- float y=p.y-4.*sin(f*3.14159);
+ float x=clamp(p.x,0.,1.);
+ float y=p.y-(bend==0. ? 4.*sin(f*3.14159) : bend*4.*x*(1.-x));
  float n=cloud(vec2(p.x*8.-age*13.,y*.098))*.63+cloud(vec2(p.x*21.-age*23.,y*.27))*.37;
  float rad=12.+tail*23.+fade*12.;
  float flow=abs(y-3.-sin(tail*9.+age*11.)*tail*7.-(n-.5)*13.);

@@ -1,0 +1,33 @@
+shader_type canvas_item;
+render_mode unshaded,blend_premul_alpha;
+uniform float time_left;
+uniform vec2 origin;
+uniform vec2 extent;
+float hash(float x){return fract(sin(x*45.813)*7681.57);}
+void fragment(){
+ vec2 offset=(UV-origin)*extent;
+ float r=length(offset);
+ float theta=atan(offset.y,offset.x+.001);
+ float t=time_left;
+ float pre=(1.-smoothstep(.18,1.12,t))*smoothstep(-.19,.04,t);
+ float rush=(1.-smoothstep(.05,.34,t))*smoothstep(-.35,-.015,t);
+ float pulse=exp(-abs(t)*16.);
+ float edge=smoothstep(.12,.63,length(UV-.5));
+ float streak=0.;
+ for(int k=0;k<2;k++){
+  float a=(theta/6.2831853+.5)*(k==0?104.:173.);
+  float n=hash(floor(a));
+  float line=pow(max(0.,1.-abs(fract(a)-.5)*2.),10.);
+  float d=fract(r/(410.+n*240.)-t*(1.2+n)+n);
+  streak+=line*smoothstep(.0,.5,d)*(1.-smoothstep(.54,.6,d))*(.25+n);
+ }
+ float wave=length(offset*vec2(1.,1.18))-(15.+max(0.,-t)*1680.);
+ float ring=(exp(-abs(wave)*.14)+.42*exp(-abs(wave+24.)*.038))*smoothstep(-.59,-.11,t)*step(t,0.);
+ float intensity=streak*(pre*.39+rush*1.3)*smoothstep(66.,310.,r);
+ float shade=edge*pre*.56;
+ vec3 c=vec3(.014,.052,.071)*shade+vec3(.47,.97,.81)*(intensity+ring*.75+edge*.14*pre);
+ c+=vec3(.84,1.,.94)*pulse*.19;
+ // Let the edge flare frame the timer and skill controls without washing them out.
+ float safe=mix(.25,1.,smoothstep(.02,.19,min(UV.y,1.-UV.y)));
+ COLOR=vec4(c,clamp(shade+intensity*.55+ring*.24,0.,.9))*safe;
+}
