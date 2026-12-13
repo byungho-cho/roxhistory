@@ -3203,7 +3203,7 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: 
 	var retried: Dictionary = {}
 	var wait_age := 0.0
 	var succeeded := false
-	while _hunt_request_current(origin_view,origin_screen,origin_stage,selected_stage):
+	while is_instance_valid(origin_view) and _hunt_request_current(origin_view,origin_screen,origin_stage,selected_stage):
 		if application_active:
 			hunt_preloader.pump()
 			var pending := false
@@ -3231,7 +3231,7 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: 
 		if application_active:wait_age += minf(.25,float(Time.get_ticks_msec()-frame_start)*.001)
 	close_hunt_loading()
 	hunt_preparing = false
-	if not _hunt_request_current(origin_view,origin_screen,origin_stage,selected_stage):
+	if not is_instance_valid(origin_view) or not _hunt_request_current(origin_view,origin_screen,origin_stage,selected_stage):
 		if automatic and hunt_auto.locked: hunt_auto.stop("자동 입장이 취소되었습니다.")
 		return
 	if not succeeded:
