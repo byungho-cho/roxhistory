@@ -33,6 +33,8 @@ func build_villager()->void:
 	camera.position=REFERENCE.GAME_CAMERA
 	camera.look_at(REFERENCE.GAME_AIM)
 	animation=model.find_children("*","AnimationPlayer",true,false)[0]
+	if profile_key in ["juvenile","adult"]:
+		preload("res://scripts/wildlife/boar_look.gd").apply(model,animation,profile_key)
 	if not profile_key.is_empty():Profile.install(animation,profile_key)
 	animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	skeleton=model.find_children("*","Skeleton3D",true,false)[0]
