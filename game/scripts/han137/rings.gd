@@ -1,4 +1,5 @@
 extends RefCounted
+const BASE_RING_SCALE = 1.30 * 1.20
 const MASK=preload("mask.png")
 const BLOOM=preload("bloom.gdshader")
 static var materials={}
@@ -23,7 +24,7 @@ static func create(ally:bool)->Sprite2D:
 
 static func place(sprite:Sprite2D,bounds:Rect2):
  sprite.position=bounds.get_center()
- sprite.scale=bounds.size*1.30*1.90/MASK.get_size()
+ sprite.scale=bounds.size*BASE_RING_SCALE*1.90/MASK.get_size()
 
 func reset():
  used=0

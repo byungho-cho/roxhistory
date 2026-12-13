@@ -15,6 +15,7 @@ var _group_origin := Vector2.ZERO
 var _group_span := Vector2.ZERO
 var _requested_group := false
 var landed_at := -INF
+var recipient_ids: Array = []
 var stable_heights:Dictionary={}
 var approved_mode:=false
 var full_body := false
@@ -85,7 +86,7 @@ func present(delta: float, feet: PackedVector2Array, heads: PackedVector2Array,
 		_requested_group = false
 	for i in _shells.size():
 		var shell := _shells[i]
-		if not stable_heights.has(i) and i<feet.size() and i<heads.size() and heads[i].is_finite():
+		if not stable_heights.has(i) and i < remaining.size() and remaining[i] > 0. and i<feet.size() and i<heads.size() and heads[i].is_finite():
 			stable_heights[i]=clampf(feet[i].y-heads[i].y+20.,82.,125.)*1.1
 		var active := i < remaining.size() and i < feet.size() and i < heads.size() and remaining[i] > 0.0 and feet[i].is_finite()
 		# No separate hold timer: the shell follows the existing buff for its entire duration.
@@ -101,6 +102,10 @@ func present(delta: float, feet: PackedVector2Array, heads: PackedVector2Array,
 		var height:float=stable_heights.get(i,110.)
 		shell.position = feet[i] - Vector2(0.0, height * .5 - 4.0)
 		shell.scale = Vector2.ONE*height
+		if approved_mode and not full_body and i < recipient_ids.size():
+			var offset := float({"hangyeol":.28,"han":.28,"uram":.30,"saebom":.345}.get(recipient_ids[i],.32))
+			shell.position = feet[i] - Vector2(0.,height*offset)
+			shell.scale *= 1.44
 		if not approved_mode:
 			height=clampf(feet[i].y-heads[i].y,65.,121.) if heads[i].is_finite() else 89.
 			shell.position=feet[i]-Vector2(0,(height+16.)*.5-6.)

@@ -44,7 +44,9 @@ func parry_success(cast_at: float) -> void:
 		if b.campaign_saebom != null or not b.local_melee_polish or Vector2(u.feet).distance_to(caster.feet) <= 190.:
 			u.rally = b.elapsed + (5.0 if b.local_melee_polish else 4.0)
 			recipients.append(u.feet)
-	b.rally_veil.approved_mode = false
+	b.rally_veil.approved_mode = true
+	# Let the linked crane animation claim the reveal before drawing the first shell.
+	b.rally_veil.land(b.elapsed if b.approved_saebom!=null else b.elapsed - .5)
 	b.rally_veil.launch(recipients, caster.feet)
 	events.append({"event":"parry_bonus", "at":b.elapsed, "cast":cast_at})
 
@@ -116,4 +118,3 @@ func finish() -> void:
 		if int(u.slot) >= b.ally_slots: forward = -forward
 		u.actor.preview.pivot.rotation.y = b._ground_heading(u.actor.preview.camera, forward)
 	if is_instance_valid(b.cast_notice_paint): b.cast_notice_paint.queue_redraw()
-

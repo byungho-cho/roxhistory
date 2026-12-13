@@ -4398,7 +4398,7 @@ func _advance_hunt_frame(delta: float) -> void:
 			chapter_story_battle.hud_sound_enabled=hunt_audio.enabled and not hunt_audio.paused
 			chapter_story_battle.tick(delta, false, delta)
 		if not had_cinema:update_camera(delta)
-		ground.self_modulate = Color.WHITE.lerp(Color.BLACK, chapter_story_battle.campaign_cast_dim())
+		ground.self_modulate = Color.WHITE.lerp(Color.BLACK, chapter_story_battle.campaign_cast_dim() * (chapter_story_battle.parry_cue.dim_weight if chapter_story_battle.parry_cue else 1.0))
 		if had_cinema:
 			var cinema: ApprovedHanCinema = chapter_story_battle.han_cinema
 			ground.self_modulate = cinema.foreground_tint() if cinema.active() else Color.WHITE

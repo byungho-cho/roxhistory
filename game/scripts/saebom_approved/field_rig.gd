@@ -20,12 +20,25 @@ func _init(actor: HybridCharacter, multiplier := 1.0) -> void:
 	for mesh: MeshInstance3D in view.pivot.find_children("*","MeshInstance3D",true,false):
 		mesh.layers = 0
 	view.pivot.add_child(mount)
-	model = MODEL.instantiate()
-	mount.add_child(model)
 	view.camera.get_parent().add_child(rim)
 	rim.rotation_degrees=Vector3(-18.,154.,0.)
 	rim.light_color=Color("ffce79")
 	rim.light_energy=0.
+	if not preload("res://scripts/hunt_model_selection.gd").legacy:
+		v3_adapter=preload("res://scripts/saebom_v3/adapter.gd").new()
+		v3_adapter.donor=self
+		mount.add_child(v3_adapter)
+		v3_adapter.create()
+		preload("res://scripts/combat_retouch_00125/quality.gd").configure(view)
+		model=v3_adapter.model
+		rig=v3_adapter.rig
+		player=v3_adapter.player
+		grip=v3_adapter.blade
+		model.scale=Vector3.ONE*_height(view.skeleton,"head","foot.L")*multiplier*1.23/1.9031790495/mount.global_basis.y.length()
+		sync("rest",0.)
+		return
+	model = MODEL.instantiate()
+	mount.add_child(model)
 	for node:MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
 		if node.mesh==null:continue
 		for slot in node.mesh.get_surface_count():
@@ -45,12 +58,6 @@ func _init(actor: HybridCharacter, multiplier := 1.0) -> void:
 	travel = model.find_child("ReviewTravel",true,false)
 	var scale_factor := _height(view.skeleton,"head","foot.L") / _height(rig,"Head","LeftFoot")
 	mount.scale = Vector3.ONE * scale_factor * multiplier
-	if not preload("res://scripts/hunt_model_selection.gd").legacy:
-		v3_adapter=preload("res://scripts/saebom_v3/adapter.gd").new()
-		v3_adapter.donor=self
-		mount.add_child(v3_adapter)
-		v3_adapter.create()
-		preload("res://scripts/combat_retouch_00125/quality.gd").configure(view)
 	sync("rest",0.0)
 
 func _height(skeleton:Skeleton3D,head:String,foot:String)->float:
@@ -58,9 +65,22 @@ func _height(skeleton:Skeleton3D,head:String,foot:String)->float:
 	return absf((skeleton.global_basis * delta).y)
 
 func span(move:String)->float:
+	if uses_v3():
+		# Preserve the existing simulation window independently of the art clips.
+		if move=="chain":return 4.1
+		if move=="draw":return 0.
+		if move=="attack":return player.get_animation(v3_adapter.BASIC[0]).length
+		return player.get_animation(v3_adapter.CLIPS[move]).length
 	return player.get_animation(CLIPS[move]).length
 
 func sync(move:String,age:float)->void:
+	if uses_v3():
+		pose_revision+=1
+		v3_adapter.sample(move,age)
+		rim.light_energy=0.
+		if move=="skill":rim.light_energy=1.15*smoothstep(0.,8.,age*30.)*(1.-smoothstep(78.,90.,age*30.))
+		if move=="chain":rim.light_energy=.92*smoothstep(38.,61.,age*30.)*(1.-smoothstep(96.,114.,age*30.))
+		return
 	var clip:StringName = CLIPS.get(move,"09_CombatReady")
 	if player.assigned_animation != clip:
 		player.play(clip,0.0)
@@ -90,10 +110,10 @@ func sync(move:String,age:float)->void:
 	var attachment:=grip.get_parent() as BoneAttachment3D
 	if attachment: attachment.on_skeleton_update()
 	pose_revision+=1
-	if v3_adapter!=null:v3_adapter.update_pose()
 	view.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func point(bone:String)->Vector2:
+	if uses_v3():return _project(v3_adapter.rig.to_global(v3_adapter.rig.get_bone_global_pose(v3_adapter.rig.find_bone(bone)).origin))
 	return _project(rig.to_global(rig.get_bone_global_pose(rig.find_bone(bone)).origin))
 
 func palm()->Vector2:

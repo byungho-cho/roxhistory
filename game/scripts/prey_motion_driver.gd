@@ -25,7 +25,7 @@ func _ready()->void:
 func build_villager()->void:
 	var model=(load(model_path) as PackedScene).instantiate()
 	pivot.add_child(model)
-	if profile_key == "forest" or model_path.ends_with("forest-deer-latest.glb"):
+	if profile_key in ["forest", "stag"] or model_path.ends_with("forest-deer-latest.glb") or model_path.ends_with("mountain-stag-latest.glb"):
 		preload("res://design_han_v3/deer_palette.gd").apply(model)
 	model.scale=Vector3.ONE*1.24
 	model.position.y=-.12

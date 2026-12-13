@@ -18,7 +18,8 @@ const Hunt = preload("res://scripts/deer_hunt_screen.gd")
 const BoarChargeView := preload("res://scripts/res056/boar_charge_view.gd")
 const DeerCollar := preload("res://scripts/res056/deer_basic_collar.gd")
 const DeerMotionRetouch := preload("res://scripts/res067/motion.gd")
-const DeerPearlArt := preload("res://scripts/res067/pearl_fx.gd")
+var parry_cue
+
 const StoryHan := preload("res://battlefield_reset/han_motion/han_motion_viewer.gd")
 const HanBladeAfterglow := preload("res://scripts/han_blade_afterglow.gd")
 const HanCrescents := preload("res://scripts/han_res061/crescents.gd")
@@ -579,11 +580,10 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			u.sp = _story_opening_charge(i) if ally and not dormant else 0.0
 			if i == 2: u.bom_close = false
 		if not story_encounter.is_empty() and not ally and ApprovedDeerPose.supports(id):
-			var pearl := DeerPearlArt.new()
-			pearl.z_index = 16
 			BattleToon.apply(actor.preview.camera, .72)
-			add_child(pearl)
-			u.pearl_fx = pearl
+			var jade := preload("res://scripts/wildlife/deer.gd").new()
+			add_child(jade)
+			u.jade = jade
 		units.append(u)
 		_play(u,"idle")
 	staged_actors.clear()
@@ -800,13 +800,7 @@ func _play(u:Dictionary,key:String)->void:
 		story_han_trail.clear()
 		if key == "death":
 			_clear_han_dash_echo()
-	var pearl := u.get("pearl_fx") as DeerPearlArt
-	if pearl != null:
-		var interrupted: bool = key in ["hit", "death"] or (u.move == "skill" and u.age < u.actor.duration)
-		if interrupted:
-			pearl.reset()
-		elif u.move in ["attack", "skill"] or key in ["attack", "skill"]:
-			pearl.reset(true)
+	if u.has("jade") and u.jade.last!="":u.jade.reset()
 	var charge := u.get("charge_fx") as BoarChargeView
 	if charge != null:
 		if key == "skill":
@@ -829,17 +823,21 @@ func _play(u:Dictionary,key:String)->void:
 			u.erase("charge_recoil_at")
 	if u.id=="saebom" and campaign_saebom!=null and u.move=="chain" and u.contact>=0. and key!="chain":
 		rally_silver_cast_at=-INF
+		if approved_saebom!=null and rally_veil.landed_at>elapsed:rally_veil.land(elapsed-.5)
 	u.actor.play(key);u.move=key;u.age=0.0;u.contact=-1.0
 	if int(u.slot)<huds.size() and key in ["chain","counter"]:
 		huds[int(u.slot)].notify_skill_started("chain")
 	if u.id=="saebom" and campaign_saebom!=null and key=="death":u.actor.duration=campaign_saebom.span("death")
-	if local_melee_polish and u.id=="saebom" and key=="chain":rally_silver_cast_at=elapsed
+	if local_melee_polish and u.id=="saebom" and key=="chain":
+		rally_silver_cast_at=elapsed
+		if approved_saebom!=null and rally_veil.approved_mode:
+			rally_veil.land(elapsed+2.60/Tempo.rate("saebom","chain"))
 	if u.id=="saebom" and key not in ["attack","skill"]:
 		u.bom_shove=false;u.bom_near_skill=false
 
 func _action_rate(unit:Dictionary)->float:
 	# v22 already authors its compressed2.6s clock; battle2X still owns dt once.
-	if approved_saebom!=null and unit.id=="saebom" and unit.move=="skill":return 1.0
+	if approved_saebom!=null and unit.id=="saebom" and unit.move in ["skill","attack"]:return 1.0
 	var parry:bool=unit.id=="uram" and unit.move in ["chain","counter"] and not unit.get("uram_ultimate_active",false)
 	var rate := Tempo.rate(str(unit.id),str(unit.move),parry)
 	return rate * 1.2 if unit.slot == 0 and story_han_view != null and unit.move == "attack" else rate
@@ -1243,8 +1241,8 @@ func _begin(i:int,key:String,target:int)->void:
 		u["floor_cast_at"]=-1.0;u["floor_impact_age"]=-1.0
 	if i >= ally_slots and key=="skill":
 		u.contact=float(u.actor.preview.length("req046_skill_anticipation"))+.14
-	if u.has("pearl_fx") and key in ["attack", "skill"]:
-		u.pearl_contact = u.contact
+	if u.has("jade") and key in ["attack", "skill"]:
+		u.deer_contact = u.contact
 	if i==2 and key!="chain":u.contact=dur*.61
 	if i==2 and local_melee_polish and target>=0:
 		var gap:float=u.feet.distance_to(units[target].feet)
@@ -1265,7 +1263,11 @@ func _begin(i:int,key:String,target:int)->void:
 	if i==2 and campaign_saebom!=null and key in ["attack","skill","chain"]:
 		u.actor.duration=campaign_saebom.span(key)
 		match key:
-			"attack": u.contact=13./30.
+			"attack":
+				u.contact=13./30.
+				if approved_saebom!=null:
+					var adapter=campaign_saebom.v3_adapter
+					adapter.style=adapter.rng.randi_range(0,2)
 			"skill":
 				u.contact = ArcReview.HITS[0]/ArcReview.ACTION_FPS
 				if approved_saebom!=null:u.contact/=Tempo.rate("saebom","skill") # Preserve the previous damage snapshot clock.
@@ -1643,6 +1645,12 @@ func _sync_rally_veil() -> void:
 		var head: Vector2 = aim.bone_point(ally.actor, "head") if active else foot - Vector2(0, 88)
 		heads.append(head)
 		remaining.append(time_left)
+	for i in feet.size():
+		if i>=rally_veil.recipient_ids.size():
+			rally_veil.recipient_ids.append(units[i].id)
+		elif rally_veil.recipient_ids[i]!=units[i].id:
+			rally_veil.recipient_ids[i]=units[i].id
+			rally_veil.stable_heights.erase(i)
 	rally_veil.present(step, feet, heads, remaining, effect_level, elapsed)
 
 
@@ -1930,8 +1938,6 @@ func _clear_story_entry_casts() -> void:
 		if prey.hp <= 0: continue
 		_play(prey, "idle")
 		prey.victim = -1
-		var pearl := prey.get("pearl_fx") as DeerPearlArt
-		if pearl != null: pearl.reset()
 		deer_wakes[i - ally_slots].clear()
 	if story_han_crescents != null: story_han_crescents.clear_cast_effects()
 	if is_instance_valid(story_han_res070) and story_han_res070.active:
@@ -2509,8 +2515,8 @@ func _resolve(i:int)->void:
 			u.warp_damage = damage
 		damage = int(u.warp_damage)
 		if approved_saebom!=null:
-			if float(u.age)<1.8333333333-.000001:
-				u.contact=1.8333333333;return # Snapshot only; no early damage or number.
+			if float(u.age)<2.4333333333-.000001:
+				u.contact=2.4333333333;return # Snapshot only; no early damage or number.
 			u.warp_hit=5
 			if damage>0:_damage(i,j,damage,"skill")
 			return
@@ -2761,8 +2767,8 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		if wildlife_audio != null and i >= ally_slots: wildlife_audio.cancel(i)
 		if key == "skill" and units[i].has("charge_fx"):
 			units[i].charge_fx.clear()
-		if units[i].has("pearl_fx"):
-			units[i].pearl_fx.reset()
+		if units[i].has("jade"):
+			units[i].jade.reset()
 		if local_melee_polish:target.guarded=true
 		hits.append({"from":i,"target":j,"type":key,"result":"parried"})
 		if followup != null: followup.parry_success(elapsed-float(target.age))
@@ -2837,8 +2843,6 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if res070_hit and key == "skill" and is_instance_valid(story_han_res070) and target.hp < hp_before:
 		story_han_res070.follow_target(target.feet)
 		story_han_res070.hit(elapsed)
-	if target.hp < hp_before and key in ["attack", "skill"] and units[i].has("pearl_fx"):
-		units[i].pearl_fx.contact(impact_point, key == "skill")
 	if key == "skill" and units[i].has("charge_fx"):
 		units[i].charge_hit_at = elapsed
 	if j == 0 and key != "attack":
@@ -3017,11 +3021,9 @@ func _pose_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
 	var reach := maxf(0.0, toward.length() - _campaign_standoff() * (85.0 / 160.0))
 	view.position += toward.normalized() * (reach * lunge - minf(72.0, toward.length()) * retreat)
 
-func _sample_retouch_deer(u: Dictionary, view: HybridCharacter, dt: float) -> void:
+func _sample_retouch_deer(u: Dictionary, view: HybridCharacter) -> void:
 	var move: String = u.move
 	var age: float = u.age
-	var pearl: DeerPearlArt = u.pearl_fx
-	pearl.advance_tail(dt)
 	if move in ["walk", "run"]:
 		DeerMotionRetouch.gait(view.skeleton, u.id, move, age)
 	elif move == "idle":
@@ -3029,28 +3031,6 @@ func _sample_retouch_deer(u: Dictionary, view: HybridCharacter, dt: float) -> vo
 	elif move == "hit" and squad_stuns.get(int(u.slot), INF) == story_uram_opening_hit_at:
 		view.skeleton.reset_bone_poses()
 		ApprovedDeerPose.apply(view.skeleton, "heavy_hit", .74 * age / maxf(.01, u.actor.duration))
-	elif move in ["attack", "skill"] and u.has("pearl_contact") and int(u.victim) >= 0:
-		var contact: float = u.pearl_contact
-		var target: Vector2 = units[int(u.victim)].feet
-		if move == "attack":
-			if u.id == "stag":
-				DeerMotionRetouch.stag_basic(view.skeleton, age, contact)
-			else:
-				DeerCollar.seat_neck(view.skeleton)
-				DeerMotionRetouch.flower_basic(view.skeleton, age, contact)
-			if u.contact >= 0.0:
-				pearl.sample_bite(age, contact, _deer_tip(u), target - Vector2(0, 23), u.id == "stag")
-		else:
-			DeerMotionRetouch.charge(view.skeleton, u.id, age, contact)
-			var steps := 4.0 * clampf(age / DeerMotionRetouch.RETREAT_SECONDS, 0.0, 1.0)
-			var retreat := (floorf(steps) + smoothstep(0.0, 1.0, fposmod(steps, 1.0))) / 4.0
-			var toward := view.position.direction_to(target)
-			var drive := smoothstep(contact - .24, contact, age)
-			var recovery := 1.0 - smoothstep(contact, contact + .30, age)
-			var reach := maxf(0.0, view.position.distance_to(target) - _campaign_standoff() * (85.0 / 160.0))
-			# Move the rendered model without moving its hit and collision anchor.
-			view.position += toward * (reach * drive * recovery - 60.0 * retreat * (1.0 - drive))
-			pearl.sample_charge(age, view, view.position, _project_actor_point)
 
 
 func _sample_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
@@ -3387,8 +3367,13 @@ func _draw_pose(dt:float)->void:
 			actor.preview.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 		elif not show_basic:actor.sample(_ranged_visible_age(u) if i==2 else float(u.age),false)
 		if u.has("charge_fx"): _pose_chapter_charge(u, actor.preview)
-		if u.has("pearl_fx") and u.hp > 0:
-			_sample_retouch_deer(u, actor.preview, dt)
+		if u.has("jade"):
+			u.jade.visible=not hide_effects and not ended
+			if u.hp>0 and not ended and u.move in ["skill","attack"] and u.victim>=0 and u.has("deer_contact"):
+				u.jade.sample(u,units[u.victim])
+			else:
+				if u.jade.last!="":u.jade.reset()
+				if u.hp>0:_sample_retouch_deer(u, actor.preview)
 		if i==0 and u.move=="run" and not story_encounter.is_empty():
 			var target:=_target(i)
 			if target>=0:
@@ -3474,7 +3459,7 @@ func _draw_pose(dt:float)->void:
 		if u.has("charge_fx"):
 			_sample_chapter_charge(u, actor.preview)
 			u.charge_fx.set_effect_level(effect_level)
-		elif silver_draw.is_valid() and i >= ally_slots and not u.has("pearl_fx"):
+		elif silver_draw.is_valid() and i >= ally_slots and not u.has("jade"):
 			var wake:Array=deer_wakes[i-ally_slots]
 			while not wake.is_empty() and elapsed-float(wake[0].at)>.53:wake.pop_front()
 			if dt>0.0 and u.hp>0 and u.move=="skill" and float(u.age)>=float(actor.preview.length("req046_skill_anticipation")) and u.age<float(actor.preview.length("req046_skill_anticipation"))+.52:
@@ -3482,10 +3467,13 @@ func _draw_pose(dt:float)->void:
 				if wake.is_empty() or tip.distance_squared_to(wake[-1].tip)>2.0:
 					wake.append({"at":elapsed,"foot":u.feet,"tip":tip})
 				if wake.size()>20:wake.pop_front()
-		if u.has("pearl_fx"):
-			u.pearl_fx.modulate.a = 0.0 if hide_effects else 1.0
 		actor.death_effect.modulate.a = 0.0 if hide_effects else 1.0
 
+	if not story_encounter.is_empty() and units.size()>ally_slots and uram_res072!=null:
+		if not parry_cue and _pending_uram_skill()>=ally_slots:
+			parry_cue=preload("res://scripts/wildlife/parry.gd").new()
+			add_child(parry_cue)
+		if parry_cue:parry_cue.step(self)
 	if story_han_basic_v6!=null:
 		story_han_basic_v6.sample()
 		_sample_approved_han(units[0],dt)
@@ -3563,6 +3551,9 @@ func _squad_hp_anchor(u: Dictionary) -> Vector2:
 	if u.id in ["juvenile", "adult"] and is_instance_valid(view.skeleton):
 		var point := _project_actor_point(view, BoarChargeView.head_anchor(view.skeleton, view.camera, u.id == "adult", true))
 		if point.is_finite(): return point - Vector2(0, 67)
+	if u.has("jade") and u.move in ["skill","attack"]:
+		var lift:=40.*smoothstep(1.07,1.49,u.age)*(1.-smoothstep(1.86,2.14,u.age)) if u.move=="skill" else 0.
+		return view.position+Vector2(3,(-106. if u.id=="stag" else -94.)-lift)
 	var head := aim.bone_point(u.actor, "head")
 	return head - Vector2(0, 47) if head.is_finite() else (u.feet as Vector2) - Vector2(0, 76)
 
@@ -3594,6 +3585,8 @@ func _paint_campaign_wing(layer: Node2D, near: bool) -> void:
 	var feet:Vector2=caster.feet
 	var chest:=campaign_saebom.point("Spine")
 	var head:=campaign_saebom.point("Head")-Vector2(0,14)
+	if approved_saebom!=null:
+		age=age*(SaebomRes071.RALLY_CONTACT/2.60) if age<=2.60 else SaebomRes071.RALLY_CONTACT+(age-2.60)*.84
 	var pose_age := age - SaebomRes071.RALLY_MOTION_START
 	var targets:=PackedVector2Array()
 	var chests:=PackedVector2Array()
@@ -3715,12 +3708,12 @@ func _paint()->void:
 	if silver_draw.is_valid():
 		for i in range(ally_slots,units.size()):
 			var u:=units[i]
-			if u.has("charge_fx") or u.has("pearl_fx"): continue
+			if u.has("charge_fx") or u.has("jade"): continue
 			var wind:=maxf(.01,float(u.actor.preview.length("req046_skill_anticipation")))
 			var progress:=clampf(float(u.age)/wind,0.0,1.0) if victory_age < 0.0 and u.hp>0 and u.move=="skill" else -1.0
 			silver_draw.call(u.feet,_deer_tip(u),progress,float(u.contact)>=0.0,deer_wakes[i-ally_slots],_effect_clock(),paint)
 		for event in silver_hits:
-			if not units[int(event.unit)].has("pearl_fx"):
+			if not units[int(event.unit)].has("jade"):
 				silver_impact.call(event,clampf((_effect_clock()-float(event.at))/.67,0,1),paint)
 	for event in heavy_events:
 		heavy_draw.call(event.point,event.ground,event.forward,_effect_clock()-float(event.at),paint)
@@ -3825,8 +3818,11 @@ func _ranged_impact_anchor(u:Dictionary,fallback:Vector2)->Vector2:
 
 func _sync_campaign_saebom(u: Dictionary) -> void:
 	if approved_saebom!=null and u.move=="skill":
-		campaign_saebom.sync("idle",0.);return
+		campaign_saebom.sync("skill",u.age);return
 	var move:String=u.move
+	if approved_saebom!=null and move in ["chain","attack"]:
+		campaign_saebom.sync(move,u.age/_action_rate(u) if move=="attack" else u.age)
+		return
 	var recoil_age:float=elapsed-float(u.get("charge_recoil_at",-INF))
 	if move!="death" and recoil_age<campaign_saebom.span("heavy"):
 		campaign_saebom.sync("heavy",recoil_age)

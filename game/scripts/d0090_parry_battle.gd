@@ -9,7 +9,7 @@ var markers := Node2D.new()
 var lab_counter_count := 0
 var counter_records: Array[Dictionary] = []
 var percentage_counter := false
-const LAB_KNOCKDOWN_SECONDS := 1.0
+const LAB_KNOCKDOWN_SECONDS := 2.0
 var input_records: Array[Dictionary] = []
 
 func install_lab_rules() -> void:
@@ -96,8 +96,8 @@ func _step(dt:float)->void:
 func _sample_uram_spirit(unit:Dictionary,view:HybridCharacter,age:float)->bool:
 	if unit.hp>0 and unit.has("lab_knockdown_at") and unit.move=="hit":
 		var t:=clampf(elapsed-float(unit.lab_knockdown_at),0.,LAB_KNOCKDOWN_SECONDS)
-		var clip:="15_Knockdown" if t<.55 else "16_Stand"
-		var progress:=t/.55 if t<.55 else (t-.55)/.45
+		var clip:="15_Knockdown" if t<1.0 else "16_Stand"
+		var progress:=t if t<1.0 else t-1.0
 		view.combat_art.sample_authored(clip,progress*view.combat_art.authored_length(clip))
 		return true
 	return super._sample_uram_spirit(unit,view,age)
@@ -162,6 +162,7 @@ func _lab_ring_scale(remaining:float)->float:
 	return lerpf(.68,.25,clampf((URAM_GUARD_EARLIEST-remaining)/(URAM_GUARD_EARLIEST-URAM_GUARD_LATEST),0,1))
 
 func _paint_lab_marks() -> void:
+	if parry_cue!=null:return
 	if ended: return
 	for index in range(3,units.size()):
 		var enemy: Dictionary = units[index]

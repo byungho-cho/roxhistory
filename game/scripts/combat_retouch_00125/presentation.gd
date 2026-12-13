@@ -8,13 +8,13 @@ class Context extends RefCounted:
 	var campaign_saebom
 	var paint
 	var ally_slots=3
-	var basic_rate=1.25
+	var basic_rate=1.0
 	var source:WeakRef
 	func _ground_heading(camera,vector):return source.get_ref()._ground_heading(camera,vector)
 var context=Context.new()
-var basic=preload("res://scripts/combat_retouch_00125/basic_fx.gd").new()
+var basic=preload("res://scripts/saebom83/fx44.gd").new()
 var pose=preload("res://scripts/combat_retouch_00125/basic_pose.gd").new()
-var general=preload("res://scripts/combat_retouch_00125/general.gd").new()
+var general=preload("res://scripts/saebom83/general47.gd").new()
 var source:WeakRef
 var active=false
 var was_skill=false
@@ -58,7 +58,7 @@ func sync():
 	if skill and (not was_skill or float(u.age)<general.last_age-.05):
 		general.started=context.elapsed-float(u.age);general.home=u.feet
 		general.prey=b.units[int(u.victim)].feet
-		general.charge_leg_pose.clear()
+		general.current_ground=u.feet
 	was_skill=skill
 	if skill:
 		general.update()
@@ -67,7 +67,8 @@ func sync():
 			ring.position=Vector2.ZERO;ring.points=b.ring_project.call(u.actor.preview,general.current_ground)
 		else:ring.position=general.current_ground
 		ring.visible=true
-	elif u.move=="attack":pose.apply(context)
+	basic.style=b.campaign_saebom.v3_adapter.style
+	if u.move=="attack":u.age=float(u.age)/b._action_rate(u)
 	basic.update()
 	_update_landing(b,u)
 	ground.queue_redraw()

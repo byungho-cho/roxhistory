@@ -1,0 +1,204 @@
+extends Node2D
+const Pose=preload("res://scripts/hunt_deer_approved_pose.gd")
+const STAG = preload("stag01.gd").POSES
+const FLOWER = preload("plant.gd").POSES
+var t=-1.
+var stag=false
+var heavy=false
+var start:Vector2
+var aim:Vector2
+var body:Vector2
+var axis:Vector2
+var last=""
+var glow:GradientTexture2D
+var sweep=ColorRect.new()
+var core=Color("addbc8")
+var edge=Color("51ac8d")
+func shine(a,white=false):
+ var col=core if white else edge
+ return Color(col,a*.64)
+func _ready():
+ var shader=preload("softjade.gdshader")
+ sweep.material=ShaderMaterial.new()
+ sweep.material.shader=shader
+ sweep.material.set_shader_parameter("edge_rgb",Vector3(edge.r,edge.g,edge.b))
+ sweep.material.set_shader_parameter("core_rgb",Vector3(core.r,core.g,core.b))
+ sweep.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ sweep.hide()
+ add_child(sweep)
+ z_index=1500
+ glow=GradientTexture2D.new()
+ glow.fill=GradientTexture2D.FILL_RADIAL
+ glow.fill_from=Vector2(.5,.5)
+ glow.fill_to=Vector2(1.,.5)
+ glow.gradient=Gradient.new()
+ glow.gradient.offsets=PackedFloat32Array([0.,.25,.6,1.])
+ glow.gradient.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.7),Color(1,1,1,.16),Color(1,1,1,0)])
+func pulse(x,a,b,c):
+ return smoothstep(a,b,x)*(1.-smoothstep(b,c,x))
+func reset():
+ last=""
+ t=-1.
+ sweep.hide()
+ queue_redraw()
+func sample(e,u):
+ stag=e.id=="stag"
+ var motion=STAG if stag else FLOWER
+ queue_redraw()
+ if not e.move in ["attack","skill"]:
+  last=""
+  t=-1.
+  return
+ heavy=e.move=="skill"
+ if last!=e.move:
+  start=e.feet
+  axis=start.direction_to(u.feet)
+  aim=u.feet-axis*15.-Vector2(0,34)
+  last=e.move
+ var v=e.actor.preview
+ var sk=v.skeleton
+ var a=float(e.age)
+ t=a-e.deer_contact
+ var track=motion[e.move]
+ var f=track[mini(roundi(a*120.),track.size()-1)]
+ var advance=f[4]
+ body=start+axis*(start.distance_to(u.feet)-(72. if stag else 64.))*advance if heavy else e.feet
+ sweep.visible=not heavy and t>=-.248 and t<.32
+ if sweep.visible:
+  var source=body+axis*(50. if stag else 44.)-Vector2(0,33)
+  var span=aim-source
+  sweep.size=Vector2(span.length()/.62,156)
+  sweep.rotation=span.angle()
+  sweep.position=source-Vector2(.19*sweep.size.x,78).rotated(sweep.rotation)
+  sweep.material.set_shader_parameter("age",t)
+
+ v.position=body
+ e.ring.position=body
+ sk.reset_bone_poses()
+ v.pivot.position=Vector3.ZERO
+ Pose._pitch(sk,"trunk",f[0],Vector3(0,f[3],.036*f[1] if heavy else .117*pulse(a,.376,.58,.824)-.041*pulse(a,.07,.273,.43)))
+ Pose._pitch(sk,"neck",f[1])
+ Pose._pitch(sk,"head",f[2])
+ Pose._pitch(sk,"tail",-.36*f[1])
+ for k in Pose.FEET:
+  var front=k.begins_with("front")
+  var side=1. if k.ends_with("L") else -1.
+  var idx=sk.find_bone(k)
+  var rest=sk.get_bone_global_rest(idx)
+  var goal=rest.origin
+  if not heavy:
+   var lift=pulse(a+side*.024,.145,.336,.53) if front else 0.
+   goal=rest.origin+Vector3(side*.025*lift,((.357+side*.061) if stag else (.285+side*.045))*lift,.12*lift)
+   Pose._set_hoof(sk,idx,rest,goal)
+   if front:Pose._pitch(sk,k,.65*lift)
+   continue
+  var dt=t+side*.025
+  var leap=pulse(dt,-.23,-.087,.012)
+  var land=pulse(dt,.07,.176,.33)
+  var paw=0.
+  if heavy and front and side>0:
+   paw=pulse(a,.25,.47,.645)
+   goal.z+=.19*paw-.115*(pulse(a,.57,.72,.85))
+  goal.y+=.19*paw+(.19 if front else .12)*leap+(.11 if front else .17)*land
+  goal.z+=(.18 if front else (-.255 if stag else -.23))*leap+(.13 if front else -.13)*land
+  goal.z+=.09*pulse(t,-.10,.02,.15)
+  var fold=0.
+  if heavy and front:
+   var x=a+side*.027
+   fold=smoothstep(1.17,1.56,x)*(1.-smoothstep(1.81,2.096,x))
+   var reach=pulse(x,1.28,1.405,1.63)+pulse(x,1.74,1.951,2.134)
+   goal.y+=fold*((1.045+.154*side) if stag else (.96+.138*side))+.093*reach
+   goal.z+=fold*(.136-.078*side)+.177*reach
+   goal.x+=fold*side*.074
+  Pose._set_hoof(sk,idx,rest,goal)
+  if fold>0.: Pose._pitch(sk,k,(.89+.28*side)*fold)
+ sk.force_update_all_bone_transforms()
+ v.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+func soft(p,r,col):
+ draw_texture_rect(glow,Rect2(p-r,2.*r),false,col)
+func dust(p,dt,s):
+ if dt<0 or dt>.48:return
+ var q=dt/.48
+ for i in 17:
+  var vel=Vector2(cos(i*2.4)*29.-13.*axis.x,sin(i*2.4)*10.-8.)
+  var c=p+vel*s*sqrt(q)-Vector2(0,q*8.)
+  soft(c,Vector2(13,8)*s*(.4+q),Color(.94,.69,.41,.46*(1.-q)))
+  if i%2==0:
+   draw_circle(c-Vector2(0,sin(PI*q)*(5+i%9)),s*(1.-q)*1.8,Color(.44,.24,.115,1.-q))
+func _draw():
+ if t< -2.55 or last=="":return
+ var n=axis.orthogonal()
+ if heavy:
+  dust(start-axis*5.,t+2.54-2.086,1.15)
+  for dt in [.64]:
+   dust(start+axis*6.,t+2.54-dt,.62)
+  dust(start-axis*27.,t+.14,1.35)
+  var charge=smoothstep(-.95,-.15,t)*(1.-smoothstep(-.1,.025,t))
+  if charge>0:
+   var tip=body+axis*37.-Vector2(0,35)
+   soft(tip,Vector2(30,27),shine(.64*charge))
+   for i in 13:
+    var q=fposmod(t*2.5+i*.382,1.)
+    var d=Vector2.from_angle(i*2.4)
+    draw_line(tip+d*(1.-q)*45.,tip+d*(1.-q)*36.,shine(sin(PI*q)*charge,true),1.5,true)
+ if not heavy:
+  dust(body+axis*19.,t+.061,.49)
+  if t>=-.236 and t<.34:
+   var source=body+axis*(50. if stag else 44.)-Vector2(0,33)
+   var course=aim-source
+   var side=course.normalized().rotated(PI*.5)
+   for i in 25:
+    var x=fposmod(i*.618034+.06,1.)
+    var age=(t+.205-.195*x-fposmod(i*.137,.034))/.258
+    if age<=0. or age>=1.:continue
+    var vel=side*(1. if i%2 else -1.)*(9.+fposmod(i*13.3,25.))+course*.14
+    var p=source+course*x+vel*age+Vector2(0,11.*age*age)
+    var life=(1.-age)*smoothstep(.0,.16,age)
+    soft(p,Vector2(6,6),shine(.54*life))
+    draw_circle(p,life*1.62,shine(life,true),true,-1,true)
+  if t>=0. and t<.31:
+   var q=t/.31
+   for i in 13:
+    var dir=Vector2.from_angle(i*2.4)
+    var p=aim+dir*(14.+fposmod(i*19.,33.))*sqrt(q)+Vector2(0,21.*q*q)
+    var shard=dir.rotated(q*(5. if i%2 else -4.))*(1.-q)*(3.+i%4)
+    if shard.length()<.45:continue
+    var cross=shard.orthogonal()*.54
+    draw_colored_polygon(PackedVector2Array([p+shard,p+cross,p-shard*.75]),shine(1.-q))
+    draw_colored_polygon(PackedVector2Array([p+shard,p-cross*.65,p-shard*.75]),shine(1.-q,true))
+ if heavy and t>=-.14 and t<.12:
+  var strength=sin(PI*(t+.14)/.26)
+  for j in [-1,1]:
+   var p=body+axis*38.-Vector2(0,32)+n*j*7
+   for i in 12:
+    var r=i/12.
+    var end=p-axis*(77. if heavy else 40.)*r+n*j*8.*r*r
+    soft(end,Vector2(12,5),shine(.32*strength*(1.-r)))
+    draw_line(end,end-axis*(6.5 if heavy else 3.4),shine(strength*(1.-r),true),(3. if heavy else 2.)*(1.-r),true)
+ if t<0:return
+ var s=1.52 if heavy else .75
+ dust(aim+Vector2(0,32),t,s)
+ if t>.34:return
+ var q=t/.34
+ if heavy:
+  for k in 2:
+   var r=16.+sqrt(q)*58.-k*7.
+   var pts=PackedVector2Array()
+   for i in 45:
+    var a=i*TAU/44.
+    pts.append(aim+Vector2(0,31)+Vector2(cos(a)*r,sin(a)*r*.43))
+   draw_polyline(pts,shine(.68*pow(1.-q,2)),(3.-k)*(1.-q),true)
+ soft(aim,Vector2(63,55)*s,shine(.84*pow(1.-q,4)))
+ soft(aim,Vector2(25,22)*s,shine(pow(1.-q,4),true))
+ for i in (21 if heavy else 12):
+  var angle=i*2.4
+  var d=Vector2.from_angle(angle)
+  var r=(21.+fmod(i*17.,36.))*s
+  var p=aim+d*r*sqrt(q)+Vector2(0,18*q*q)
+  var w=(1.-q)*s*(2.+i%3)
+  if w<.24:continue
+  var col=shine(1.-q,i%3!=0)
+  draw_colored_polygon(PackedVector2Array([p+d*w,p+d.orthogonal()*w*.4,p-d*w*4.,p-d.orthogonal()*w*.4]),col)
+ if heavy:
+  for j in [-1,1]:
+   draw_arc(aim,9.+sqrt(q)*42.,j*PI*.52-.94,j*PI*.52+.94,28,shine(pow(1.-q,2),true),3.*(1.-q),true)
