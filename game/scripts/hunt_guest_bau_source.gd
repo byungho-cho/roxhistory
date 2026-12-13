@@ -4,14 +4,12 @@ const Camera=preload("res://scripts/battlefield_camera.gd")
 const HuntArt=preload("res://scripts/hunt_match_art.gd")
 const Context=preload("res://scripts/combat_presentation_context.gd")
 const Targets=preload("res://scripts/combat_effect_targets.gd")
-const V3_PALETTE=preload("res://design_bau_v3/bau_v3_palette.gd")
 const ApprovedV38=preload("res://design_bau_v38/presentation.gd")
-const MODELS=[preload("res://assets/runtime/combat470/bau-action.res"),preload("res://assets/runtime/combat470/bau-travel.res")]
+const BODY=preload("res://scripts/bau18/Bau-Battle14.glb")
+const GEAR=preload("res://scripts/bau18/Gear.tscn")
 const VIEW=Vector2(960,540)
 const CAMERA_AIM=Vector3(.53,.48,-.26)
 const ACTOR_SCALE=.79
-const STOP_START=90./30.
-const COMBAT_IDLE="Bau_Planted_Idle_loop"
 var app:Node
 var view:=Context.new()
 var field:=Control.new()
@@ -21,14 +19,17 @@ var render_viewport:SubViewport
 var shadow:=Node2D.new()
 var animator:AnimationPlayer
 var rig:Skeleton3D
-var models={}
-var players={}
-var clip_names={}
+var gear:Node3D
+var spine:int
+var spine_offset:Transform3D
+var rest_totem:Transform3D
+var hands:Array[int]=[]
+var last_age:=0.
 var model:Node3D
 var effects:Targets
 var approved:ApprovedV38
 var motion:=""
-var uses_v3:=true
+
 
 func _setup_actor() -> void:
 	var viewport := SubViewport.new()
@@ -66,49 +67,46 @@ func _setup_actor() -> void:
 	viewport.add_child(actor)
 	actor.rotation.y = deg_to_rad(126.6)
 	actor.scale = Vector3.ONE * ACTOR_SCALE
-	for scene:PackedScene in MODELS:
-		var source := scene.instantiate() as Node3D
-		actor.add_child(source)
-		source.position.y = .95248
-		source.hide()
-		# Apply after entering the tree: any shared toon watcher has run by then.
-		# Shader materials are preserved by subsequent common styling.
-		V3_PALETTE.apply(source)
-		var player := source.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
-		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		for imported in player.get_animation_list():
-			var clip := COMBAT_IDLE if imported == "Bau_Planted_Idle" else String(imported)
-			models[clip] = source
-			players[clip] = player
-			clip_names[clip] = imported
+	model=BODY.instantiate()
+	actor.add_child(model)
+	rig=model.find_children("*","Skeleton3D",true,false)[0]
+	animator=model.find_children("*","AnimationPlayer",true,false)[0]
+	animator.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	for m:MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
+		var original=m.mesh.surface_get_material(0)
+		if m.name=="Smile":
+			var smile=original.duplicate()
+			smile.cull_mode=BaseMaterial3D.CULL_DISABLED
+			smile.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.material_override=smile
+		else:
+			var ink:=ShaderMaterial.new()
+			if str(m.name).ends_with("Palm"):
+				ink.shader=preload("res://scripts/bau18/Bau-Palm.gdshader")
+			else:
+				ink.shader=preload("res://scripts/bau18/Bau-Body.gdshader")
+				ink.set_shader_parameter("cloth",original.albedo_texture)
+			m.material_override=ink
+	gear=GEAR.instantiate()
+	model.add_child(gear)
+	rest_totem=gear.get_meta("rest")
+	spine=rig.find_bone("Spine")
+	hands=[rig.find_bone("RightHand"),rig.find_bone("LeftHand")]
+	# The old carry meshes were authored relative to the hips, not the floor.
+	spine_offset=rig.get_bone_global_rest(spine).affine_inverse()*Transform3D(Basis.IDENTITY,Vector3(.047,.95248,0))
 
-func _set_pose(clip: String, phase: float) -> void:
-	var visual_clip := "Bau_Idle" if clip in [COMBAT_IDLE,"Bau_10_Basic_Ember","Bau_11_2SP_Crimson_Tiger"] else clip
-	var imported: String = clip_names[visual_clip]
-	if animator == null or animator.assigned_animation != imported:
-		if is_instance_valid(model): model.hide()
-		model = models[visual_clip]
-		model.show()
-		rig = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-		animator = players[visual_clip]
-		animator.stop()
-		rig.reset_bone_poses()
-		animator.play(imported)
-		animator.pause()
-	if clip == "Bau_09_Ready": phase += 3.10
-	if clip == "Bau_08_Stop": phase += STOP_START
-	# Reset unkeyed translation as well as keyed rotations before every correction.
-	if clip in ["Bau_Walk","Bau_Idle",COMBAT_IDLE,"Bau_10_Basic_Ember","Bau_11_2SP_Crimson_Tiger"]:
-		rig.reset_bone_poses()
-	var length := animator.get_animation(imported).length
-	if clip in ["Bau_Walk","Bau_Idle",COMBAT_IDLE,"Bau_10_Basic_Ember","Bau_11_2SP_Crimson_Tiger"]:
-		phase = fposmod(maxf(phase,0.0),length)
-	animator.seek(minf(phase,length),true)
+func palm(index:int,offset:=.09)->Vector3:
+	return rig.to_global(rig.get_bone_global_pose(hands[index])*Vector3(0,offset,0))
+
+func _set_pose(clip:String,phase:float)->void:
+	if animator.assigned_animation!=clip:
+		animator.play(clip,.10 if animator.is_playing() else 0.)
+		last_age=0.
+	var length:=animator.current_animation_length
+	var at:=maxf(0.,phase)
+	if clip in ["Ready","01_Idle","06_Walk","07_Run"]:at=fposmod(at,length)
+	animator.advance(maxf(0.,phase-last_age))
+	animator.seek(minf(at,length),true)
+	last_age=phase
 	rig.force_update_all_bone_transforms()
-	if clip in ["Bau_Idle",COMBAT_IDLE,"Bau_10_Basic_Ember","Bau_11_2SP_Crimson_Tiger"]:
-		var chest := rig.find_bone("Chest")
-		var totem := rig.find_bone("Totem")
-		rig.set_bone_global_pose(totem,rig.get_bone_global_pose(chest)*rig.get_bone_global_rest(chest).affine_inverse()*rig.get_bone_global_rest(totem))
-		rig.force_update_all_bone_transforms()
-
-func _ready()->void:pass
+	gear.global_transform=rig.global_transform*rig.get_bone_global_pose(spine)*spine_offset

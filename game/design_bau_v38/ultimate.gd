@@ -1,5 +1,5 @@
 extends Node2D
-const Arms=preload("res://design_bau_v38/basic/bau_fire_palms.gd")
+
 const Stage=preload("res://scripts/combat_projection.gd")
 const Quake=preload("res://design_bau_v38/ultimate_field/Fire-Quake.gd")
 const Orb=preload("res://design_bau_v38/basic/Bau-Orb-Impact-FX.gd")
@@ -72,7 +72,7 @@ func setup(owner_lab):
 		if String(m.name).begins_with("Totem"):back_totems.append(m)
 		if String(m.name).begins_with("Totem ") and not String(m.name).contains("tie"):source_mesh=m
 	assert(source_mesh!=null)
-	rest_totem=lab.rig.get_bone_global_rest(lab.rig.find_bone("Totem"))
+	rest_totem=lab.rest_totem
 	render_scale=lab.render_viewport.size.x/960.0
 	center=lab.approved._ground_target()
 	direction=(center-lab.actor.position).normalized()
@@ -316,55 +316,13 @@ void fragment(){
 	)
 	quake=Quake.new();ground_plane.add_child(quake)
 	quake.configure(px(center),Vector2(960,540),lab.view.background)
-	quake.add_target(lab.approved.target_pixel()-px(center));quake.hide()
+	quake.hide()
 
-func hand(side:String)->Vector3:
-	return lab.rig.to_global(lab.rig.get_bone_global_pose(lab.rig.find_bone("Hand."+side)).origin)
 func px(p:Vector3)->Vector2:return lab.camera.unproject_position(p)/render_scale
 func curve(a:Vector3,b:Vector3,t:float,lift:float)->Vector3:
 	return a.lerp(b,t)+Vector3.UP*sin(PI*t)*lift
 func gain(t:float,a:float,b:float)->float:return smoothstep(a,b,t)
 func impulse(t:float,a:float,b:float,c:float)->float:return gain(t,a,b)*(1.-gain(t,b,c))
-
-func pose(t:float):
-	var rig:Skeleton3D=lab.rig
-	Arms.blend=gain(t,0.,.16)*(1.-gain(t,2.45,2.92))
-	var wind:=gain(t,.02,.30)*(1.-gain(t,.40,.52))
-	var push:=gain(t,.40,.51)*(1.-gain(t,.72,1.1))
-	var summon:=gain(t,1.28,1.55)*(1.-gain(t,1.66,1.86)) if variant==1 else 0.
-	var slam:=gain(t,1.68,1.86)*(1.-gain(t,2.12,2.55)) if variant==1 else 0.
-	var final_lift:=gain(t,1.80,2.08)*(1.-gain(t,2.18,2.30)) if variant==0 else 0.
-	var final_slam:=gain(t,2.18,2.30)*(1.-gain(t,2.60,2.90)) if variant==0 else 0.
-	var b:=rig.find_bone("Hips");var p:=rig.get_bone_global_pose(b)
-	p.origin.y-=.075*wind+.12*summon+.06*final_lift+.13*final_slam
-	p.basis=Basis(Vector3.UP,-.10*wind+.11*push)*p.basis
-	rig.set_bone_global_pose(b,p);rig.force_update_all_bone_transforms()
-	b=rig.find_bone("Spine");p=rig.get_bone_global_pose(b)
-	p.basis=Basis(Vector3.RIGHT,-.13*wind+.14*summon-.16*slam+.11*push-.10*final_lift+.22*final_slam)*p.basis
-	rig.set_bone_global_pose(b,p);rig.force_update_all_bone_transforms()
-	b=rig.find_bone("Chest");p=rig.get_bone_global_pose(b)
-	p.basis=Basis(Vector3.UP,-.28*wind+.27*push)*p.basis
-	rig.set_bone_global_pose(b,p);rig.force_update_all_bone_transforms()
-	var right:=Vector3(-.31,.05,.05).lerp(Vector3(-.19,.49,-.22),gain(t,.02,.25))
-	right=right.lerp(Vector3(-.17,.35,.65),gain(t,.40,.51))
-	right=right.lerp(Vector3(-.22,.13,.30),gain(t,.71,1.12))
-	var left:=Vector3(.29,.09,.08).lerp(Vector3(.20,.27,.29),gain(t,.02,.30))
-	if variant==0:
-		var orbit:=clampf((t-.70)/1.13,0.,1.)*TAU
-		left+=Vector3(.045*cos(orbit),.04*sin(orbit),.02*sin(orbit))*gain(t,.65,.8)*(1.-gain(t,1.82,1.98))
-		right=right.lerp(Vector3(-.25,.84,.12),final_lift).lerp(Vector3(-.22,-.01,.53),final_slam)
-		left=left.lerp(Vector3(.25,.84,.12),final_lift).lerp(Vector3(.22,-.01,.53),final_slam)
-	else:
-		var waves:=0.
-		for h in [.62,.90,1.18]:waves+=impulse(t,h-.10,h+.03,h+.18)
-		right+=Vector3(0,.16,-.09)*waves
-		left+=Vector3(0,.14,-.06)*waves
-		right=right.lerp(Vector3(-.22,-.02,.31),summon).lerp(Vector3(-.26,.86,.15),slam)
-		left=left.lerp(Vector3(.22,-.02,.31),summon).lerp(Vector3(.26,.86,.15),slam)
-	Arms.arm(rig,"R",right);Arms.arm(rig,"L",left)
-	var tot:=rig.find_bone("Totem")
-	rig.set_bone_global_pose(tot,rig.get_bone_global_pose(b)*rig.get_bone_global_rest(b).affine_inverse()*rest_totem)
-	rig.force_update_all_bone_transforms()
 
 func swirl_point(t:float)->Vector3:
 	var fixed:=center+Vector3.UP*.24
@@ -397,13 +355,11 @@ func sample(t:float,target:Vector3,origin:Vector3)->void:
 func base_sample(t:float):
 	age=t
 	if age<0.:prev=-1.
-	lab._set_pose("Bau_Planted_Idle_loop",fposmod(maxf(t,0.),2.8))
 	for prop in props:prop.hide()
 	for rock in rocks:rock.hide()
 	for m in back_totems:m.visible=not (t>=.12 and t<2.92)
 	if t>=0.:
-		pose(t)
-		last_hand=hand("R")
+		last_hand=lab.palm(0,.085)
 		if t<.48:anchor=last_hand
 		var prop:=props[0]
 		if variant==0:

@@ -23,7 +23,11 @@ var target := Vector2.INF
 var allies: Array[Vector2] = []
 const Orbit = preload("res://scripts/battlefield_camera.gd")
 const GA_KEYS = {"idle":"ready","walk":"walk","run":"run","attack":"basic","skill":"barrage","chain":"heal","hit":"heavy","death":"death"}
-const BA_KEYS = {"idle":"Bau_Planted_Idle_loop","walk":"Bau_Walk","run":"Bau_Walk","attack":"Bau_10_Basic_Ember","skill":"Bau_11_2SP_Crimson_Tiger","chain":"Bau_12_3SP_Totem_Quake","hit":"Bau_14_Heavy","death":"Bau_17_Death"}
+const BA_KEYS = {
+	"idle":"Ready","rest":"01_Idle","walk":"06_Walk","run":"07_Run","stop":"08_Stop","ready":"09_Ready",
+	"attack":"10_Ember","skill":"11_Caldera","chain":"12_Totem","hit":"13_Hit","heavy":"14_HeavyHit",
+	"knockdown":"15_Knockdown","stand":"16_Stand","death":"17_Death"
+}
 
 func _ready() -> void:
 	if dormant:
@@ -80,7 +84,7 @@ func _ready() -> void:
 	else:
 		source._setup_actor()
 		pivot = source.actor
-		source._set_pose("Bau_Planted_Idle_loop",0.0)
+		source._set_pose("Ready",0.0)
 		skeleton = source.rig
 		var anchor := Node3D.new()
 		source.actor.get_parent().add_child(anchor)
@@ -109,10 +113,10 @@ func _ready() -> void:
 	move_child(display,overlay.get_index())
 	for child in source.field.get_children():
 		if child is TextureRect: child.hide() # The sprite above owns the 3D image.
-	if character == "bau": silhouette = _native_silhouette()
+	if character == "bau": silhouette = .78864522 # Same projection as the approved field capture.
 	_cleanup_unused_nodes()
 	start_action("idle")
-	if character == "gahui": sample_action("idle", 0.0)
+	sample_action("idle", 0.0)
 
 func clip_duration(key: String) -> float:
 	if character == "gahui":
@@ -121,7 +125,10 @@ func clip_duration(key: String) -> float:
 		if key == "skill": return 3.0
 		if key == "chain": return 4.8
 		return source.rig.player.get_animation(source.rig.CLIPS.get(key,"09_Ready")).length
-	return {"attack":1.8,"skill":3.0,"chain":3.0,"death":3.0,"hit":2.0}.get(key,1.8)
+	# Preserve the original hit recovery window independently of the visual clip.
+	if key == "hit": return 2.0
+	if source == null: return 1.8
+	return source.animator.get_animation(BA_KEYS.get(key,"Ready")).length
 
 func start_action(key: String) -> void:
 	if source == null: return
@@ -144,11 +151,9 @@ func start_action(key: String) -> void:
 		source.water_hits.clear()
 		if key == "chain": source._play_approved_audio(source.HEAL_SOUND)
 	else:
-		var next: String = BA_KEYS.get(key,"Bau_Planted_Idle_loop")
-		var previous: String = source.motion
+		var next: String = BA_KEYS.get(key,"Ready")
 		source.motion = next
-		if source.approved.handles(next): source.approved.begin(next,previous,source.approved.gait.snapshot(),Vector3.ZERO,completed and key == "idle")
-		else: source.approved.cancel()
+		source.approved.begin(next,Vector3.ZERO,completed and key == "idle")
 
 func sample_action(key: String, age: float) -> void:
 	if source == null: return
@@ -177,8 +182,10 @@ func sample_action(key: String, age: float) -> void:
 		effect_delta = 0.0
 	else:
 		source.effects.targets[0].position = world
-		if source.approved.handles(source.motion): source.approved.sample(age)
-		else: source._set_pose(source.motion,age)
+		if key == "hit" and age >= source.animator.get_animation("13_Hit").length:
+			source._set_pose("Ready",age-source.animator.get_animation("13_Hit").length)
+		else:
+			source.approved.sample(age)
 		skeleton = source.rig
 		rig = skeleton
 	overlay.position = display.position*visual_correction()
@@ -203,7 +210,7 @@ func _exit_tree() -> void:
 
 func campaign_bone_point(label: String) -> Vector2:
 	if skeleton == null: return position
-	var native: String = {"head":"Head","chest":"Chest" if character == "bau" else "Spine","spine":"Chest" if character == "bau" else "Spine","root":"Hips"}.get(label,label)
+	var native: String = {"head":"Head","chest":"Spine","spine":"Spine","root":"Hips"}.get(label,label)
 	var index := skeleton.find_bone(native)
 	if index < 0: index = 0
 	var world := skeleton.to_global(skeleton.get_bone_global_pose(index).origin)
@@ -242,18 +249,6 @@ func visual_correction() -> float:
 		var value: Variant = material.get_shader_parameter(key)
 		if value != null: factor *= float(value)
 	return factor
-
-func _native_silhouette() -> float:
-	var left := INF
-	var right := -INF
-	for mesh: MeshInstance3D in source.model.find_children("*","MeshInstance3D",true,false):
-		var bounds := mesh.get_aabb()
-		for corner in 8:
-			var screen := camera.unproject_position(mesh.to_global(bounds.get_endpoint(corner)))
-			left = minf(left,screen.x)
-			right = maxf(right,screen.x)
-	var ppm := camera.unproject_position(Vector3.ZERO).distance_to(camera.unproject_position(camera.global_basis.x))
-	return maxf(.01,(right-left)/ppm)
 
 static func _floor_point(view_camera:Camera3D, pixel:Vector2) -> Vector3:
 	var origin:=view_camera.project_ray_origin(pixel)

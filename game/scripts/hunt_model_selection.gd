@@ -6,7 +6,7 @@ const CURRENT_MODELS := {
  "uram":"res://scripts/uram146/uram.scn",
  "saebom":"res://scripts/saebom83/Saebom-Combat-76.glb",
  "gahui":"res://assets/characters/gahui28/Gahui-Combat19.glb",
- "bau":"res://assets/runtime/combat470/bau-action.res",
+ "bau":"res://scripts/bau18/Bau-Battle14.glb",
  "forest":"res://assets/animals/res050/forest-deer-latest.glb",
  "stag":"res://assets/animals/res050/mountain-stag-latest.glb",
  "juvenile":"res://assets/animals/res050/juvenile-boar-latest.glb",

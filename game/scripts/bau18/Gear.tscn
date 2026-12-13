@@ -1,0 +1,17 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/runtime/combat470/mesh-67e65feadfb83d55.res" id="1_a4qa4"]
+[ext_resource type="ArrayMesh" path="res://assets/runtime/combat470/mesh-df11e40471e0f7b1.res" id="2_clq1c"]
+[ext_resource type="ArrayMesh" path="res://assets/runtime/combat470/mesh-84ccf449b5307312.res" id="3_02xee"]
+
+[node name="BackGear" type="Node3D"]
+metadata/rest = Transform3D(0.6186671, 0.64619714, -0.44685614, -0.4468561, 0.7572312, 0.47636205, 0.6461971, -0.095029145, 0.757231, -0.038, 0.04399994, -0.33200005)
+
+[node name="Totem tie" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_a4qa4")
+
+[node name="Totem tie_001" type="MeshInstance3D" parent="."]
+mesh = ExtResource("2_clq1c")
+
+[node name="Totem • back carry" type="MeshInstance3D" parent="."]
+mesh = ExtResource("3_02xee")

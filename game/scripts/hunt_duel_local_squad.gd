@@ -2966,9 +2966,9 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 			target.charge_recoil_at=elapsed
 		if resting or (charge_reaction and target.move=="hit"):
 			_play(target,"hit")
-			if target.id == "gahui" and key in ["skill","chain"]:
+			if target.id in ["gahui","bau"] and key in ["skill","chain"]:
 				target.actor.motion = "heavy"
-				target.actor.duration = target.actor.span("heavy")
+				if target.id == "gahui":target.actor.duration = target.actor.span("heavy")
 			if j==2 and campaign_saebom!=null:
 				target.approved_heavy=charge_reaction
 				target.actor.duration=campaign_saebom.span("heavy" if charge_reaction else "hit")
@@ -4018,6 +4018,10 @@ func _guest_contacts(id: String, move: String) -> Array:
 
 func _begin_guest(i: int, key: String, target: int) -> void:
 	var u := units[i]
+	if u.id == "bau":
+		var pv=u.actor.preview
+		pv.target=units[target].feet if target>=ally_slots else Vector2.INF
+		if key=="chain":pv.source.approved.ultimate_fx.prepare(pv,self)
 	_play(u,key)
 	u.victim = target
 	u.guest_hit = 0

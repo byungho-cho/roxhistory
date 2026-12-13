@@ -2,21 +2,21 @@ extends Node2D
 ## Approved Bau presentation only: callers retain their own SP, damage and turn scheduling.
 signal visual_contact(action: String, index: int, world_point: Vector3)
 signal shot_released(index: int)
-const Tempo = preload("res://scripts/combat_action_tempo.gd")
 const SoundTimeline=preload("res://scripts/action_sound_timeline.gd")
-const Ultimate=preload("res://design_bau_v38/ultimate.gd")
-const ULTIMATE="Bau_12_3SP_Totem_Quake"
-const Arms = preload("res://design_bau_v38/basic/bau_fire_palms.gd")
-const Orb = preload("res://design_bau_v38/basic/Bau-Orb-Impact-FX.gd")
+const Ultimate=preload("res://scripts/bau18/group.gd")
+const ULTIMATE="12_Totem"
+const Orb=preload("res://scripts/bau18/embers3.gd")
 const CastSource = preload("res://design_bau_v38/basic/bau_cast_source_fx.gd")
 const NativeFX = preload("res://design_bau_v38/runway_native_vfx.gd")
-const Gait = preload("res://design_bau_v38/gait_controller.gd")
-const BASIC = "Bau_10_Basic_Ember"
-const SKILL = "Bau_11_2SP_Crimson_Tiger"
-const IDLE = "Bau_Planted_Idle_loop"
+const BASIC="10_Ember"
+const SKILL="11_Caldera"
+const IDLE="Ready"
 const RELEASES = [.48, 1.02]
 var lab
-var gait := Gait.new()
+var fire=preload("res://scripts/bau18/amber.gd").new()
+var bag:Array[int]=[]
+var pattern:=-1
+var rng:=RandomNumberGenerator.new()
 var fx
 var basic_audio := AudioStreamPlayer.new()
 var second_basic_audio:=AudioStreamPlayer.new()
@@ -35,21 +35,20 @@ var world_origin := Vector3.ZERO
 var center := Vector3.ZERO
 var origin := Vector3.ZERO
 var render_scale := 1.0
-var implicit_stop := false
+
 var disposed := false
-const variant := 1
 
 func configure(owner_lab) -> void:
  assert(lab == null)
  lab = owner_lab
  z_index = 600
  render_scale = lab.render_viewport.size.x / 960.0
- gait.configure(lab)
+
  fx = NativeFX.new();add_child(fx)
  fx.configure(lab.actor.get_parent(), lab.camera, lab.effects.under, render_scale)
  fx.impact_due.connect(func(i):visual_contact.emit("skill",i,center))
  for i in 2:
-  var ball=Orb.new();add_child(ball);ball.hide();balls.append(ball)
+  var ball=Orb.new();ball.side=-1. if i==0 else 1.;add_child(ball);ball.hide();balls.append(ball)
  cast_source=CastSource.new();add_child(cast_source);cast_source.hide()
  for player in [basic_audio,second_basic_audio]:
   player.bus=&"SFX";add_child(player);player.pitch_scale=1.0
@@ -60,29 +59,46 @@ func configure(owner_lab) -> void:
  add_child(skill_sound);skill_sound.configure(preload("res://design_bau_v38/Bau-General-Runway-Approved.wav"),[0.,.62,.90,1.18,1.86])
  add_child(ultimate_sound);ultimate_sound.configure(preload("res://design_bau_v38/Bau-Ultimate1-Approved.wav"),[0.,.48,.86,1.19,1.52,1.80,2.18,2.30])
  _make_props()
+ add_child(fire)
+ fire.actor=self
+ fire.setup()
+ fire.attach(lab.get_parent())
+ fx.size_multiplier=.61
+ fx.under.modulate=Color(1.,.86,.68,.48)
+ for i in fx.seams.size():
+  var line=fx.seams[i]
+  for j in line.size():line[j]*=.75
+  fx.seams[i]=line
+ fire.sample()
  # Allocate the approved ultimate once, before interactive playback.
  lab._set_pose(IDLE,0.)
  ultimate_fx=Ultimate.new();add_child(ultimate_fx);ultimate_fx.setup(lab)
  _sync_sound()
 
-func handles(clip:String)->bool:
- return clip in [BASIC,SKILL,ULTIMATE,IDLE,"Bau_Idle","Bau_Walk","Bau_08_Stop"]
+func next_pattern()->int:
+ if bag.is_empty():
+  bag.assign([0,1,2])
+  for i in [2,1]:
+   var j=rng.randi_range(0,i)
+   var tmp=bag[i]
+   bag[i]=bag[j]
+   bag[j]=tmp
+  if bag.back()==pattern:
+   bag[2]=bag[0]
+   bag[0]=pattern
+ pattern=bag.pop_back()
+ return pattern
 
-func begin(clip:String,previous_clip:String,before:Dictionary,at:Vector3,keep_audio:=false)->void:
+func begin(clip:String,at:Vector3,keep_audio:=false)->void:
  cancel(keep_audio)
  action=clip;world_origin=at;previous=-1.;origins=[Vector2.INF,Vector2.INF]
- implicit_stop=previous_clip=="Bau_Walk" and clip in [IDLE,"Bau_Idle","Bau_08_Stop"]
- if clip=="Bau_Walk":gait.begin_walk(at,before)
- elif implicit_stop:gait.begin_stop(before)
- if clip in [SKILL,ULTIMATE]:
-  center=_ground_target();origin=at
-  if clip==SKILL:skill_sound.begin()
-  else:
-   if ultimate_fx==null:
-    lab._set_pose(IDLE,0.)
-    ultimate_fx=Ultimate.new();add_child(ultimate_fx);ultimate_fx.setup(lab)
-   ultimate_sound.begin()
- sample(0.)
+ if action==BASIC:
+  next_pattern()
+  for ball in balls:
+   ball.pattern=pattern
+   ball.launch=Vector2.ZERO
+ if action==SKILL:skill_sound.begin()
+ if action==ULTIMATE:ultimate_sound.begin()
 
 func _sync_sound()->void:
  var enabled:bool=lab.app==null or bool(lab.app.settings.get_value("app","sound",true))
@@ -109,32 +125,31 @@ func unit_positions()->Array:
  return result
 
 func px(point:Vector3)->Vector2:return lab.camera.unproject_position(point)/render_scale
-func hand(side:String)->Vector3:
- return lab.rig.to_global(lab.rig.get_bone_global_pose(lab.rig.find_bone("Hand."+side)).origin)
 func gain(t:float,a:float,b:float)->float:return smoothstep(a,b,t)
 func impulse(t:float,a:float,b:float,c:float)->float:return gain(t,a,b)*(1.-gain(t,b,c))
 
 func sample(age:float)->void:
  _sync_sound()
- if action=="Bau_Walk":gait.sample_walk(age,lab.view.fixed_path);return
- if implicit_stop:
-  gait.sample_stop(age,lab.view.fixed_path);return
+ # The guest viewport grows by padding, preserving pixels per world unit.
+ render_scale=lab.render_viewport.size.y*7./(720.*lab.camera.size)
+ ultimate_fx.render_scale=render_scale
+ fx.render_scale=render_scale
  lab.actor.position=world_origin
- # Both skills sample their own base pose before applying corrections.
- if action!=SKILL and action!=ULTIMATE:lab._set_pose(IDLE,age)
+ lab._set_pose(action,age)
+ if previous<0. and action in [SKILL,ULTIMATE]:
+  center=_ground_target()
+  origin=world_origin
  if action==BASIC:
-  Arms.pose(lab.rig,age,1)
   var target:=target_pixel()+Vector2(-9,-38)
   for i in 2:
    var release:float=RELEASES[i]
-   if age<release or not origins[i].is_finite():origins[i]=px(hand("R" if i==0 else "L"))
+   if age<release or not origins[i].is_finite():origins[i]=px(lab.palm(i))
    balls[i].show();balls[i].present(origins[i],target,age-release+Orb.CHARGE)
    if previous<release and age>=release:
     (basic_audio if i==0 else second_basic_audio).play();shot_released.emit(i)
    if previous<release+Orb.FLIGHT and age>=release+Orb.FLIGHT:visual_contact.emit("basic",i,_ground_target())
-  var b:int=lab.rig.find_bone("Totem")
-  var top:Vector3=lab.rig.to_global(lab.rig.get_bone_global_pose(b)*lab.rig.get_bone_global_rest(b).affine_inverse()*Vector3(-.036,.54,-.328))
-  cast_source.present(age,1,px(top),px(hand("R")),px(hand("L")))
+  var top:Vector3=lab.gear.to_global(Vector3(-.036,.54,-.328))
+  cast_source.present(age,1,px(top),px(lab.palm(0)),px(lab.palm(1)))
  elif action==SKILL:
   sample_general(age,center,world_origin,unit_positions())
   skill_sound.sample(age)
@@ -143,17 +158,17 @@ func sample(age:float)->void:
   ultimate_sound.sample(age)
   if previous<2.30 and age>=2.30:visual_contact.emit("ultimate",0,center)
  previous=age
+ if action==SKILL:fire.sample()
 
 func sample_general(age:float,target:Vector3,at:Vector3,units:Array)->void:
  center=target;origin=at
- lab._set_pose(IDLE,maxf(age,0.))
+
  _restore_back_totem()
  for prop in props:prop.hide()
  for plume in plumes:plume.hide()
  if age>=0. and age<3.:
-  pose_general(age)
-  for mesh in lab.model.find_children("*","MeshInstance3D",true,false):
-   if String(mesh.name).begins_with("Totem"):mesh.visible=not(age>=.12 and age<2.92)
+
+  lab.gear.visible=not(age>=.12 and age<2.92)
   _sample_props(age)
  fx.set_units(units)
  fx.sample(age,center,origin)
@@ -163,7 +178,7 @@ func _make_props()->void:
  for mesh in lab.model.find_children("*","MeshInstance3D",true,false):
   if String(mesh.name).begins_with("Totem ") and not String(mesh.name).contains("tie"):source=mesh
  assert(source!=null)
- rest_totem=lab.rig.get_bone_global_rest(lab.rig.find_bone("Totem"))
+ rest_totem=lab.rest_totem
  for i in 4:
   var prop:=Node3D.new();lab.actor.get_parent().add_child(prop)
   var mesh:=MeshInstance3D.new();mesh.mesh=source.mesh;prop.add_child(mesh);mesh.transform=rest_totem.affine_inverse()
@@ -212,11 +227,11 @@ func _sample_props(age:float)->void:
 
 func _restore_back_totem()->void:
  if lab==null or not is_instance_valid(lab.model):return
- for mesh in lab.model.find_children("*","MeshInstance3D",true,false):
-  if String(mesh.name).begins_with("Totem"):mesh.show()
+ lab.gear.show()
 
 func cancel(keep_audio:=false)->void:
  action="";previous=-1.
+ if is_instance_valid(fire) and fire.is_inside_tree():fire.sample()
  if not keep_audio:
   basic_audio.stop();second_basic_audio.stop();skill_sound.cancel();ultimate_sound.cancel()
  if ultimate_fx!=null:ultimate_fx.sample(-1.,center,origin)
@@ -232,50 +247,12 @@ func dispose()->void:
  if disposed:return
  disposed=true;cancel()
  if fx!=null:fx.dispose()
+ if is_instance_valid(fire):
+  for pillar in fire.pillars:
+   if is_instance_valid(pillar):pillar.queue_free()
+  if is_instance_valid(fire.floorfx):fire.floorfx.queue_free()
  for prop in props:
   if is_instance_valid(prop):prop.queue_free()
  props.clear()
 
 func _exit_tree()->void:dispose()
-
-func pose_general(t:float):
- var rig:Skeleton3D=lab.rig
- Arms.blend=gain(t,0.,.16)*(1.-gain(t,2.45,2.92))
- var wind:=gain(t,.02,.30)*(1.-gain(t,.40,.52))
- var push:=gain(t,.40,.51)*(1.-gain(t,.72,1.1))
- var summon:=gain(t,1.28,1.55)*(1.-gain(t,1.66,1.86)) if variant==1 else 0.
- var slam:=gain(t,1.68,1.86)*(1.-gain(t,2.12,2.55)) if variant==1 else 0.
- var final_lift:=gain(t,1.80,2.08)*(1.-gain(t,2.18,2.30)) if variant==0 else 0.
- var final_slam:=gain(t,2.18,2.30)*(1.-gain(t,2.60,2.90)) if variant==0 else 0.
- var b:=rig.find_bone("Hips");var p:=rig.get_bone_global_pose(b)
- p.origin.y-=.075*wind+.12*summon+.06*final_lift+.13*final_slam
- p.basis=Basis(Vector3.UP,-.10*wind+.11*push)*p.basis
- rig.set_bone_global_pose(b,p);rig.force_update_all_bone_transforms()
- b=rig.find_bone("Spine");p=rig.get_bone_global_pose(b)
- p.basis=Basis(Vector3.RIGHT,-.13*wind+.14*summon-.16*slam+.11*push-.10*final_lift+.22*final_slam)*p.basis
- rig.set_bone_global_pose(b,p);rig.force_update_all_bone_transforms()
- b=rig.find_bone("Chest");p=rig.get_bone_global_pose(b)
- p.basis=Basis(Vector3.UP,-.28*wind+.27*push)*p.basis
- rig.set_bone_global_pose(b,p);rig.force_update_all_bone_transforms()
- var right:=Vector3(-.31,.05,.05).lerp(Vector3(-.19,.49,-.22),gain(t,.02,.25))
- right=right.lerp(Vector3(-.17,.35,.65),gain(t,.40,.51))
- right=right.lerp(Vector3(-.22,.13,.30),gain(t,.71,1.12))
- var left:=Vector3(.29,.09,.08).lerp(Vector3(.20,.27,.29),gain(t,.02,.30))
- if variant==0:
-  var orbit:=clampf((t-.70)/1.13,0.,1.)*TAU
-  left+=Vector3(.045*cos(orbit),.04*sin(orbit),.02*sin(orbit))*gain(t,.65,.8)*(1.-gain(t,1.82,1.98))
-  right=right.lerp(Vector3(-.25,.84,.12),final_lift).lerp(Vector3(-.22,-.01,.53),final_slam)
-  left=left.lerp(Vector3(.25,.84,.12),final_lift).lerp(Vector3(.22,-.01,.53),final_slam)
- else:
-  var waves:=0.
-  for h in [.62,.90,1.18]:waves+=impulse(t,h-.10,h+.03,h+.18)
-  right+=Vector3(0,.16,-.09)*waves
-  left+=Vector3(0,.14,-.06)*waves
-  right=right.lerp(Vector3(-.22,-.02,.31),summon).lerp(Vector3(-.26,.86,.15),slam)
-  left=left.lerp(Vector3(.22,-.02,.31),summon).lerp(Vector3(.26,.86,.15),slam)
- Arms.arm(rig,"R",right);Arms.arm(rig,"L",left)
- var tot:=rig.find_bone("Totem")
- rig.set_bone_global_pose(tot,rig.get_bone_global_pose(b)*rig.get_bone_global_rest(b).affine_inverse()*rest_totem)
- rig.force_update_all_bone_transforms()
-
-
