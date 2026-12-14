@@ -10,7 +10,8 @@ const CHAPTERS := ["초원", "숲길", "반구대 물가", "바위산"]
 const BACKGROUNDS := ["", "forest.webp", "Ch03-Bangudae.webp", "Ch04-RockyMountain.webp"]
 var chapter := 1
 var forest_unlocked := false
-var background: Texture2D
+var landscape := TextureRect.new()
+var wind := ShaderMaterial.new()
 var wolf: Array[Texture2D] = []
 const INFO := preload(DIR+"information.webp")
 const FONT := preload("res://assets/ui/hunt-selection-01-final/NotoSerifKR-Black.ttf")
@@ -22,6 +23,12 @@ var notice_time := 0.0
 var elapsed := 0.0
 var frame := -1
 var rocks: Array[AtlasTexture] = []
+const Meadow := preload("res://scripts/hunt_stage_selection.gd")
+var shadow := GradientTexture2D.new()
+var panel := TextureRect.new()
+var reveal := ShaderMaterial.new()
+var info_hidden := false
+var opacity := 1.0
 var padlock: AtlasTexture
 var sparrow: AtlasTexture
 
@@ -38,7 +45,45 @@ func _ready() -> void:
 	padlock = _ink(preload(UI+"selector/lock_silver.png"))
 	sparrow = _ink(preload(UI+"selector/sparrow_source_rgba.png"))
 
+	landscape.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	landscape.show_behind_parent = true
+	landscape.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wind.shader = preload(DIR+"ambient.gdshader")
+	landscape.material = wind
+	add_child(landscape)
+	shadow.gradient = Gradient.new()
+	shadow.gradient.colors = PackedColorArray([Color(.1,.06,.02,.48),Color(.12,.07,.02,0)])
+	shadow.width = 192
+	shadow.height = 32
+	shadow.fill = GradientTexture2D.FILL_RADIAL
+	shadow.fill_from = Vector2(.5,.5)
+	shadow.fill_to = Vector2(1,.5)
+	panel.texture = INFO
+	panel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reveal.shader = preload("res://assets/ui/ch01-hill/info-reveal.gdshader")
+	reveal.set_shader_parameter("straight_alpha",true)
+	panel.material = reveal
+	add_child(panel)
+	resized.connect(_layout_panel)
 	_show_chapter(1)
+
+func _layout_panel() -> void:
+	if landscape.texture:
+		landscape.size = landscape.texture.get_size()*_scale()
+		landscape.position = (size-landscape.size)*.5
+	var unit := _scale()
+	panel.size = Vector2(382,161)*unit
+	panel.position = size*.5-Vector2(191,360-_panel_bottom()+161)*unit
+
+func _panel_bottom() -> float:
+	return 534.-float(Meadow.STONE_WIDTHS[4])*_stone_unit()*rocks[4].get_height()/rocks[4].get_width()-11.-50.
+
+func _stone_unit() -> float:
+	return minf(720./Meadow.DESIGN.y,(size.x/_scale()-92.)/Meadow.DESIGN.x) if _scale()>0 else .7
+
+func _eye(edge:float) -> Rect2:
+	return Rect2(edge-212,26,69,60)
 
 func _show_chapter(index: int) -> void:
 	if index == 0:
@@ -47,23 +92,38 @@ func _show_chapter(index: int) -> void:
 	if index < 0 or index >= CHAPTERS.size(): return
 	chapter = index
 	notice_time = 0.0
-	background = load(DIR+BACKGROUNDS[index])
+	landscape.texture = load(DIR+BACKGROUNDS[index])
+	wind.set_shader_parameter("chapter",index)
 	wolf.clear()
 	if index == 1:
 		for n in 4: wolf.append(load(DIR+"wolf%d.webp"%n))
 	elapsed = 0.0 if index == 1 else LAND
 	frame = -1
-	set_process(index == 1)
+	info_hidden = false
+	opacity = 1.
+	panel.visible = chapter == 1
+	reveal.set_shader_parameter("reveal",opacity)
+	_layout_panel()
+	set_process(true)
 	queue_redraw()
 
 func _process(delta: float) -> void:
 	if notice_time > 0:
 		notice_time = maxf(0.0,notice_time-delta)
 		queue_redraw()
-	if chapter != 1:
-		set_process(notice_time > 0)
-		return
 	elapsed += delta
+	if chapter != 1:
+		var tick := floori(elapsed*20.)
+		if frame != tick:
+			frame = tick
+			queue_redraw()
+		return
+	var target := 0. if info_hidden else 1.
+	if opacity != target:
+		opacity = move_toward(opacity,target,delta/Meadow.INFO_FADE_SECONDS)
+		queue_redraw()
+		panel.visible = opacity>0.
+		reveal.set_shader_parameter("reveal",opacity)
 	var next := int(elapsed*30.0)-17 if elapsed < LAND else 54+floori((elapsed-LAND)*15.0+0.000001)%150
 	if next != frame:
 		frame = next
@@ -84,16 +144,19 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var point: Vector2 = (event.position-size*.5)/_scale()+Vector2(0,360)
 	var edge := minf(950,size.x*.5/_scale())
-	if point.y < 105:
+	if chapter == 1 and _eye(edge).has_point(point):
+		info_hidden = not info_hidden
+		queue_redraw()
+	elif point.y < 105:
 		if point.x < -edge+105:
 			dismissed.emit()
 		elif absf(point.x+160)<36:
 			_show_chapter(chapter-1)
-		elif point.x > edge-150:
+		elif point.x > edge-142:
 			rules_requested.emit()
 		elif absf(point.x-160)<36:
 			_show_chapter(chapter+1)
-	elif (point.y > 442 and point.y < 556) or (point.y > 598 and absf(point.x)<230):
+	elif (point.y > 442 and point.y < 556) or (point.y > 580 and absf(point.x)<230):
 		notice_time = .65
 		set_process(true)
 		queue_redraw()
@@ -105,7 +168,9 @@ func _status() -> String:
 
 func _text(value: String, x: float, y: float, px: int, color: Color, border := 2) -> void:
 	var at := Vector2(x-FONT.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*.5,y+(FONT.get_ascent(px)-FONT.get_descent(px))*.5)
-	if border: draw_string_outline(FONT,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,border,Color("372113"))
+	if border:
+		draw_string(FONT,at+Vector2(0,2),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(.08,.05,.02,.9*color.a))
+		draw_string_outline(FONT,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,border,Color(.12,.075,.04,color.a))
 	draw_string(FONT,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
 func _forest_air() -> void:
@@ -124,47 +189,86 @@ func _forest_air() -> void:
 		if side.length()<.2: continue
 		draw_colored_polygon(PackedVector2Array([pos-v,pos-side,pos+v,pos+side]),Color(.88,.8,.27,.78*sin(PI*u)))
 
+func _hillside() -> void:
+	# Sun glints stay inside the water, in background coordinates.
+	var lake := chapter == 2
+	var center := Vector2(-127,412) if lake else Vector2(-148,468)
+	for i in (30 if lake else 12):
+		var phase := fposmod(elapsed*(.35+.04*(i%5))+i*.618,1.)
+		var pos := center+Vector2(sin(47.*i)*(106. if lake else 33.),cos(23.*i)*(29. if lake else 12.)+phase*4.)
+		var half_width := Vector2(1.+(i%8)*sin(PI*phase),0)
+		var light := Color("dcfffa") if lake else Color("ffdf93")
+		light.a = .7*pow(sin(PI*phase),3)
+		draw_line(pos-half_width,pos+half_width,light,1.5,true)
+	for i in 32:
+		var t := fposmod(elapsed*.12+i*.618,1.)
+		var pos := Vector2(fposmod(i*237.,1400.)-700.+54.*t,476.-t*206.+sin(i*2.+t*7.)*12.)
+		draw_circle(pos,1.4,Color(1,.91,.54,.65*sin(PI*t)),true,-1,true)
+	# A small flock at different depths, away from the chapter title.
+	for i in 4:
+		var x := fposmod(elapsed*36.+222.,2260.)-680.-i*26.
+		var pos := Vector2(x,138.+14.*sin(x*.012)+[0,10,-5,19][i])
+		var wing := Vector2(6.,-2.+3.*sin(elapsed*6.+i))
+		var ink := Color(.11,.16,.19,.58)
+		draw_line(pos,pos+wing,ink,1.65,true)
+		draw_line(pos,pos+Vector2(-wing.x,wing.y),ink,1.65,true)
+
+func _shade(at:Vector2,extent:Vector2) -> void:
+	draw_texture_rect(shadow,Rect2(at-extent*.5,extent),false)
+
 func _draw() -> void:
 	var factor := _scale()
-	if factor <= 0 or background == null: return
-	var extent := background.get_size()*factor
-	draw_rect(Rect2(Vector2.ZERO,size),Color("1c2816"))
-	draw_texture_rect(background,Rect2((size-extent)*.5,extent),false)
+	if factor <= 0 or landscape.texture == null: return
 	draw_set_transform(size*.5-Vector2(0,360)*factor,0,Vector2.ONE*factor)
 	var edge := minf(950,size.x*.5/factor)
 	if chapter == 1: _forest_air()
+	else: _hillside()
 	if chapter == 1 and frame >= 0:
 		var at := Vector2(352,326)
 		if frame < FLIGHT.size():
 			at = FLIGHT[frame]
 			at.x += 352-(780-minf(edge,780))*pow(maxf(0,17-frame)/17.,2)
+		var impact := (elapsed-1.2)/.52
+		if impact>0. and impact<1.:
+			for i in 11:
+				var dust := Vector2(342.+(i-5)*(7.+impact*13.),406.-impact*(7.+(i%4)*5.))
+				draw_circle(dust,(3.+i%3)*(1.+impact),Color(.96,.84,.54,.34*sin(PI*impact)),true,-1,true)
 		var source := Rect2(frame%8*256, (frame%56>>3)*224,256,224)
 		draw_texture_rect_region(wolf[frame/56],Rect2(at-Vector2(128,112),source.size),source)
 	var cream := Color("fff0d7")
 	draw_texture_rect(preload("res://assets/ui/combat-stone-00119/back.png"),Rect2(-edge+26,30,55,55),false)
 	draw_texture_rect(preload("res://assets/ui/hunt-selection-00120/rules_stone_plate.png"),Rect2(edge-134,37,108,38),false)
 	_text("규칙",edge-80,56,18,cream)
+	_shade(Vector2(0,56),Vector2(546,116))
 	_text("제%d장 %s"%[chapter+1,CHAPTERS[chapter]],0,53,32,cream)
 	_text("<",-160,53,23,cream)
 	if chapter+1 < CHAPTERS.size(): _text(">",160,53,23,cream)
 	draw_line(Vector2(-206,87),Vector2(206,87),Color("dbc679"),1)
-	var span := minf(954,2*edge-164)
-	var lock_top := 467 if edge < 540 else 463
 	if chapter == 1:
-		draw_texture_rect(INFO,Rect2(-191,lock_top-50-161,382,161),false)
-	_text(_status(),0,lock_top-31,16,cream.lerp(Color("ffc342"),sin(PI*notice_time/.65)),4)
+		draw_texture_rect(Meadow.EYE_CLOSED if info_hidden else Meadow.EYE_OPEN,_eye(edge).grow_individual(-9,-12,-9,-12),false)
+	var unit := _stone_unit()
+	var x := -(.5*float(Meadow.STONE_WIDTHS.reduce(func(a,b):return a+b))+4.5*Meadow.STONE_GAP)*unit
+	var tint := cream.lerp(Color("ffc342"),sin(PI*notice_time/.65))
+	tint.a = maxf(opacity,clampf(notice_time*6.,0.,1.))
+	var line := _panel_bottom()+21.
+	draw_texture_rect(shadow,Rect2(-196,line-23,392,46),false,Color(1,1,1,tint.a))
+	_text(_status(),0,line,18,tint,4)
 	for j in 10:
-		var x := span*(j/9.0-.5)
 		var boss := j==4 or j==9
-		var width := span/954*(96 if boss or j==0 else 82)
-		var top := float(lock_top+11 if j==4 else (lock_top+4 if j==9 else (475 if j==0 else 489+j%2*5)))
-		var rect := Rect2(x-width*.5,top,width,536-top)
+		var width:float = Meadow.STONE_WIDTHS[j]*unit
+		var height := width*rocks[j].get_height()/rocks[j].get_width()
+		var rect := Rect2(x,534.-height,width,height)
+		var cx := rect.get_center().x
+		x += width+Meadow.STONE_GAP*unit
+		_shade(Vector2(cx,534),Vector2(width*1.32,width*.22))
 		draw_texture_rect(rocks[j],rect,false,Color(.6,.6,.6) if j==0 and (chapter!=1 or not forest_unlocked) else Color.WHITE)
 		if j==0 and chapter==1 and forest_unlocked:
-			draw_texture_rect(sparrow,Rect2(x-20,top-24,35,25),false)
+			draw_texture_rect(sparrow,Rect2(cx-20,rect.position.y-24,35,25),false)
 		else:
-			draw_texture_rect(padlock,Rect2(x-7,top-11,14,19),false)
-		_text(str(j+1),x,rect.get_center().y-2,22,Color("352719"),1)
-		if boss: _text("중간 보스" if j==4 else "최종 보스",x,525,12,cream)
-	draw_texture_rect(preload(UI+"buttons/auto_disabled.png"),Rect2(-214,619,186,66),false)
-	draw_texture_rect(preload(UI+"buttons/prep_disabled.png"),Rect2(8,619,205,66),false)
+			draw_texture_rect(padlock,Rect2(cx-7,rect.position.y-11,14,19),false)
+		_text(str(j+1),cx,rect.get_center().y-2,roundi((29 if boss else 37)*unit),Color("dfc8a9") if boss else Color("241e19"),3 if boss else 0)
+		if boss: _text("중간 보스" if j==4 else "최종 보스",cx,525,12,cream)
+	_shade(Vector2(-120,655),Vector2(213,26))
+	_shade(Vector2(104,655),Vector2(245,26))
+	draw_texture_rect(preload(UI+"buttons/auto_disabled.png"),Rect2(-214,589,189,69),false)
+	draw_texture_rect(preload(UI+"buttons/prep_disabled.png"),Rect2(-4,589,219,69),false)

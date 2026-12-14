@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded, blend_premul_alpha;
+uniform bool straight_alpha = false;
 uniform float reveal : hint_range(0.,1.) = 1.;
 
 float grain(vec2 p){
@@ -11,6 +12,7 @@ float grain(vec2 p){
 void fragment(){
 	// The viewport texture contains premultiplied RGBA for the complete panel.
 	vec4 panel=texture(TEXTURE,UV);
+	if(straight_alpha){panel.rgb*=panel.a;}
 	if(reveal<1.){
 		vec2 p=UV*2.-1.;
 		float edge=abs(p.x)*.78+.10*p.y*p.y;

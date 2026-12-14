@@ -55,6 +55,15 @@ func run() -> void:
 		tap(next)
 		check(p.chapter==1 and p.frame==54,"skip consumes tap")
 		await snap("forest"+str(cleared))
+		var eye := center+Vector2(minf(950.,p.size.x*.5/p._scale())-178,-304)*float(p._scale())
+		tap(eye)
+		p._process(.3)
+		check(not p.panel.visible and p.chapter==1,"forest view without panel")
+		tap(eye)
+		p._process(.3)
+		check(p.panel.visible and p.opacity==1.,"restore forest panel")
+		tap(eye)
+		p._process(.3)
 		if not cleared:
 			p.set_process(false)
 			var start_frame:int=p.frame
@@ -74,7 +83,7 @@ func run() -> void:
 		await snap("rock")
 		tap(prev)
 		tap(prev)
-		check(p.chapter==1,"return to forest")
+		check(p.chapter==1 and p.panel.visible and not p.info_hidden,"return to forest with panel")
 		if cleared: app.go_back()
 		else:
 			tap(prev)
