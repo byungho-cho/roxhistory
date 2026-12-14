@@ -22,17 +22,17 @@ const TAIL_EXTENSION := 40.0
 func setup(folder:String,view:Rect2,k:float,atlas:=false):
 	unit=k
 	field=view
-	smoke=load(folder.path_join("smoke_tail.gd")).new()
+	smoke=preload("smoke_tail.gd").new()
 	add_child(smoke)
 	# The cast owner places this entire summon, including its cut ribbons,
 	# behind the actual caster. Do not escape to an absolute foreground Z.
 	body.z_as_relative=true
 	body.z_index=0
 	add_child(body)
-	drawing=load(folder.path_join("bound_mesh.gd")).new()
+	drawing=preload("bound_mesh.gd").new()
 	body.add_child(drawing)
 	drawing.setup(folder,true,atlas)
-	var shade := load(folder.path_join("spirit_belt.gdshader")) as Shader
+	var shade := preload("spirit_belt.gdshader") as Shader
 	drawing.material=ShaderMaterial.new()
 	drawing.material.shader=shade
 	var g:=Gradient.new()

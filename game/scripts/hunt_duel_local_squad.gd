@@ -265,6 +265,19 @@ const HanFinisher = preload("res://scripts/han137/stage2.gd")
 const HAN_FINISH_HIT := 211. / 60.
 const HAN_FINISH_END := 5.85
 var han_finish
+var finisher_cache
+
+# Direct retries can bypass the selector preloader. Hold only the participating
+# caster's two atlases, and drain requests if the player leaves during entry.
+func _warm_finisher() -> void:
+	if finisher_cache!=null:return
+	preload("res://scripts/han_res070/ultimate/bound_mesh.gd").shared_grid()
+	finisher_cache=preload("res://scripts/hunt_resource_preload.gd").new()
+	finisher_cache.set_paths(PackedStringArray([
+		"res://scripts/han_res070/guardian.png",
+		"res://scripts/han_res070/ultimate/backswing.png"
+	]))
+	tree_exiting.connect(finisher_cache.finish_pending,CONNECT_ONE_SHOT)
 var guard_dust
 var han_patterns: Array[int] = []
 var pattern_rng := RandomNumberGenerator.new()
@@ -434,6 +447,7 @@ func _install_rig(actor:Actor,i:int,id:String)->void:
 		actor.preview.add_child(presentation)
 		presentation.hunt137 = true
 		if presentation.bind_duel(actor.preview.pivot, null, actor.preview.camera):
+			_warm_finisher()
 			story_han_view = presentation
 			story_han_grip = HanHuntGrip.new(presentation, actor.preview.camera)
 			story_han_grip.screen_point = func(point: Vector3) -> Vector2:
@@ -3362,6 +3376,7 @@ func _prepare_wildlife(i:int, u:Dictionary) -> void:
 	u.animal_view.restore()
 
 func _draw_pose(dt:float)->void:
+	if finisher_cache!=null and not finisher_cache.in_flight.is_empty():finisher_cache.pump()
 	if approved_saebom!=null:approved_saebom.restore()
 	for index in mini(ally_slots,units.size()):
 		var voice_unit:Dictionary=units[index]
