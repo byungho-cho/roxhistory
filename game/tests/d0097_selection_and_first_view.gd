@@ -39,7 +39,7 @@ func run():
  check(absf(box.get_global_rect().get_center().x-s.size.x*.5)<1.,"centered information")
  var reset=s.page.get_node("HuntSelectionReset")
  check(reset.position.x<100. and reset.position.y>s.prepare_button.position.y and reset.get_parent()==s.page,"reset stays at bottom left outside header")
- check(s.frame_index==23 and s.boar_frame.atlas==s.BOAR,"settled boar uses Blender landing pose")
+ check(s.frame_index==s.REST_FRAME and s.boar_frame.atlas==s.BOAR,"settled boar uses Blender landing pose")
  check(s.prepare_button.get_node("FooterText").text=="전투 준비" and s.auto_hunt_button.get_node("FooterText").text=="자동 전투","native inset footer text uses approved wording")
  s.choose(Catalog.route_id(2));s.choose(Catalog.route_id(3));s.choose(Catalog.route_id(1))
  check(box==s.enemy_info and box.shown_number==1,"rapid valid changes keep shell and only last information")

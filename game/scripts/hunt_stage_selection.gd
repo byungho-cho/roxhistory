@@ -9,44 +9,21 @@ const MEADOW := Vector2(2000,720)
 const FINAL_FIELD := preload("res://assets/ui/ch01-hill/selection.png")
 const BOAR := preload("res://assets/ui/ch01-hill/landing.png")
 const CELL := Vector2(360,300)
-const ENTRY_DELAY := .22
-const TOUCHDOWN := ENTRY_DELAY + .40
-const ENTRY_END := ENTRY_DELAY + 23.0 / 30.0
+const ENTRY_DELAY := .26
+const ENTRY_FPS := 30.0
+const LAND_FRAME := 20
+const REST_FRAME := 31
+const BREATH_START := REST_FRAME + 1
+const SNORT_START := BREATH_START + 12
+const FLIGHT_TIME := LAND_FRAME / ENTRY_FPS
+const TOUCHDOWN := ENTRY_DELAY + FLIGHT_TIME
+const ENTRY_END := ENTRY_DELAY + REST_FRAME / ENTRY_FPS
 const SERIF := preload(FINAL_ART + "NotoSerifKR-Black.ttf")
 const AUTO_HUNT_FONT := preload(FINAL_ART + "auto-hunt-NotoSerifKR-Black.ttf")
-const MEADOW_IDLE := preload("res://assets/ui/hunt-selection/hunt-meadow-idle-loop.ogv")
-const CAMP_MASK := """
-shader_type canvas_item;
-uniform sampler2D minimum_plate : filter_linear;
-void fragment() {
-	vec2 p=UV*vec2(1280.0,720.0);
-	// Enlarge just the flame around its ground contact, not the whole camp.
-	vec2 flame=vec2(126.0,375.0)+(p-vec2(126.0,375.0))/1.45;
-	vec3 pixel=texture(TEXTURE,flame/vec2(1280.0,720.0)).rgb;
-	// The source plume starts above the old tent roof. Re-anchor its base
-	// to the fire without moving either the source video or its playback clock.
-	float height=clamp((375.0-p.y)/285.0,0.0,1.0);
-	vec2 plume=vec2(126.0+(p.x-126.0)/mix(1.0,1.35,height),(p.y-375.0)/1.8+285.0);
-	vec3 vapour=texture(TEXTURE,plume/vec2(1280.0,720.0)).rgb;
-	vec3 plate=texture(minimum_plate,(plume-vec2(40.0,100.0))/vec2(200.0,300.0)).rgb;
-	float area=smoothstep(70.0,90.0,plume.x)*(1.0-smoothstep(215.0,235.0,plume.x))*smoothstep(125.0,145.0,plume.y)*(1.0-smoothstep(275.0,295.0,plume.y));
-	float chroma=max(vapour.r,max(vapour.g,vapour.b))-min(vapour.r,min(vapour.g,vapour.b));
-	float neutral=1.0-smoothstep(.12,.28,chroma);
-	float light=dot(vapour,vec3(.299,.587,.114));
-	float base=dot(plate,vec3(.299,.587,.114));
-	float change=light-base;
-	float smoke=clamp((change-.035)/max(.15,1.0-base)*.8,0.0,.36)*smoothstep(.035,.09,change)*neutral*area;
-	smoke*=smoothstep(65.0,145.0,p.y)*(1.0-smoothstep(365.0,395.0,p.y));
-	float fire_area=1.0-smoothstep(.65,1.0,length((flame-vec2(126.0,361.0))/vec2(29.0,43.0)));
-	float fire=fire_area*smoothstep(.52,.85,pixel.r)*smoothstep(.08,.30,pixel.r-pixel.b)*smoothstep(.22,.52,dot(pixel,vec3(.299,.587,.114)));
-	float alpha=max(smoke,fire);
-	COLOR=vec4(mix(vec3(.91,.92,.92),pixel,fire/max(.001,fire+smoke)),alpha);
-}
-"""
-const CAMP_SOURCE := Vector2(126,375)
+const CAMP_SHADER := preload("res://assets/ui/ch01-hill/fire.gdshader")
 const PANEL_SCALE := .8
-const CAMP_TARGET := Vector2(473,451)
-const CAMP_SCALE := .52
+const CAMP_OFFSET := Vector2(148,0)
+const LANDSCAPE := preload("res://assets/ui/ch01-hill/breeze.gdshader")
 const ENTRY_AUDIO := preload("res://assets/audio/uram-2sp-weight/uram-ground-thump.wav")
 const BOAR_HOOF_GAIN := .38 * preload("res://scripts/hunt_audio.gd").HUNT_GAIN
 # Coordinates in the approved 1672×941 scene.
@@ -163,7 +140,12 @@ var orbit_shader := Shader.new()
 var selection_halo: GradientTexture2D
 var stone_blend_shader := Shader.new()
 var backdrop: TextureRect
-var camp_idle: VideoStreamPlayer
+var landscape:=ShaderMaterial.new()
+var pollen:Node2D
+var camp_idle: Node2D
+var sparks: Node2D
+var camp_age := 0.0
+var camp_material := ShaderMaterial.new()
 var static_motion := false
 var boar: TextureRect
 var shadow: TextureRect
@@ -213,6 +195,11 @@ func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	clip_contents=true
 	backdrop=app.picture(self,FINAL_FIELD,Rect2())
+	landscape.shader=LANDSCAPE
+	backdrop.material=landscape
+	pollen=Node2D.new()
+	pollen.draw.connect(draw_pollen)
+	add_child(pollen)
 	backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var gradient := Gradient.new()
 	gradient.colors=PackedColorArray([Color(0,0,0,.31),Color(0,0,0,0)])
@@ -271,9 +258,13 @@ func _process(delta: float) -> void:
 			if appearance.rock.has_meta("next_sheen"):
 				var faces:Array=appearance.rock.get_meta("next_faces")
 				for i in faces.size():faces[i].modulate.a=next_face_alpha(next_shine_age,i)
-	if is_instance_valid(camp_idle):camp_idle.paused=not app.application_active
 	voice.stream_paused=not app.application_active
 	if not app.application_active or static_motion:return
+	camp_age+=delta
+	camp_material.set_shader_parameter("age",camp_age)
+	sparks.queue_redraw()
+	landscape.set_shader_parameter("age",camp_age)
+	pollen.queue_redraw()
 	if entry_finished:
 		idle_elapsed+=delta
 		layout_boar()
@@ -288,48 +279,77 @@ func finish_entry(skipped := false) -> void:
 	if entry_finished:return
 	entry_finished=true
 	elapsed=ENTRY_END
+	landscape.set_shader_parameter("arrival",0.)
+	breath_layer.queue_redraw()
 	if skipped:voice.stop()
 	skip_hint.hide()
 	layout_boar()
 	update_groups()
 
 func sync_camp_idle() -> void:
-	var allow_idle := not static_motion and DisplayServer.get_name()!="headless"
-	if not allow_idle:
-		if is_instance_valid(camp_idle):
-			camp_idle.stop()
-			camp_idle.hide()
-		return
 	if not is_instance_valid(camp_idle):
-		camp_idle = VideoStreamPlayer.new()
-		camp_idle.name = "CampfireAndSmoke"
-		camp_idle.stream = MEADOW_IDLE
-		camp_idle.expand = true
-		camp_idle.loop = true
-		camp_idle.volume_db = -80.0
-		camp_idle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		camp_idle.material = camp_material()
+		camp_idle=Node2D.new()
+		camp_idle.name="CampfireAndSmoke"
 		add_child(camp_idle)
 		move_child(camp_idle,backdrop.get_index()+1)
-	camp_idle.show()
-	fit_camp_idle()
-	if not camp_idle.is_playing():camp_idle.play()
-	camp_idle.paused=not app.application_active
-	set_process(true)
+		camp_idle.draw.connect(draw_firepit)
+		var flame:=ColorRect.new()
+		flame.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		flame.position=Vector2(-68,-181)
+		flame.size=Vector2(174,210)
+		camp_material.shader=CAMP_SHADER
+		flame.material=camp_material
+		camp_idle.add_child(flame)
+		sparks=Node2D.new()
+		sparks.draw.connect(draw_sparks)
+		camp_idle.add_child(sparks)
+	var cover:=maxf(size.x/MEADOW.x,size.y/MEADOW.y)
+	var anchor:=Vector2(size.x-boss_anchor(cover).x,size.y*.5+89.*cover)
+	var factor:=minf(1.,size.x/(1300.*cover))
+	landscape.set_shader_parameter("camp_center",(anchor-backdrop.position)/cover)
+	landscape.set_shader_parameter("camp_scale",factor)
+	camp_idle.position=anchor+CAMP_OFFSET*cover*factor
+	camp_idle.scale=Vector2.ONE*cover*factor
 
-func camp_material()->ShaderMaterial:
-	var shader:=Shader.new();shader.code=CAMP_MASK
-	var material:=ShaderMaterial.new();material.shader=shader
-	material.set_shader_parameter("minimum_plate",preload("res://assets/ui/d0061/camp-min.png"))
-	return material
+func boss_anchor(cover:float)->Vector2:
+	return size*.5+Vector2(minf(411.,size.x*.5/cover-135.),31.)*cover
 
-func fit_camp_idle() -> void:
-	if not is_instance_valid(camp_idle):return
-	var cover := maxf(size.x/MEADOW.x,size.y/MEADOW.y)
-	var offset:=backdrop.position
-	offset.x=maxf(offset.x, (.10*size.x-CAMP_TARGET.x*cover))
-	camp_idle.size=MEADOW*CAMP_SCALE*cover
-	camp_idle.position=offset+(CAMP_TARGET-CAMP_SOURCE*CAMP_SCALE)*cover
+func draw_pollen()->void:
+	if static_motion:return
+	for i in 18:
+		var t:=fposmod(camp_age*(.076+.016*sin(i))+i*.618,1.)
+		var at:=size*Vector2(fposmod(i*.382,1.)+.06*t,.91-.55*fposmod(i*.29,1.)-.1*t)
+		at.y+=sin(i*4.+t*TAU)*4.
+		var a:=sin(PI*t)*(.4+.2*sin(t*TAU*2.+i))
+		pollen.draw_circle(at,1.65,Color(1.,.91,.43,a*.34))
+		pollen.draw_circle(at,.78,Color(1.,.98,.72,a),true,-1.,true)
+
+func draw_firepit() -> void:
+	camp_idle.draw_set_transform(Vector2(0,2),0.,Vector2(1,.32))
+	for i in 5:
+		camp_idle.draw_circle(Vector2.ZERO,32.-i*3.,Color(.14,.07,.02,.16))
+	camp_idle.draw_set_transform(Vector2.ZERO)
+	for i in 12:
+		var a:=i*TAU/12.
+		var pos:=Vector2(cos(a)*22.,sin(a)*6.)
+		var r:=3.+sin(i*13.3)
+		camp_idle.draw_circle(pos,r,Color("513a29"))
+		camp_idle.draw_circle(pos-Vector2(0,1.3),r*.87,Color("97714c"))
+	for side in [-1.,1.]:
+		var end:=Vector2(side*16,5)
+		var top:=Vector2(-side*5,-8)
+		camp_idle.draw_line(end,top,Color("492612"),6.,true)
+		camp_idle.draw_line(end-Vector2(0,2),top,Color("bc5321"),1.6,true)
+
+func draw_sparks() -> void:
+	# A small fixed set of staggered emitters. No particle nodes per spark.
+	for i in 9:
+		var t:=fposmod(camp_age*(.57+.14*sin(i*7.))+i*.618,1.)
+		var opacity:=smoothstep(.0,.18,t)*(1.-smoothstep(.46,.95,t))
+		var x:=sin(i*17.)*11.+t*(15.+7.*sin(i+camp_age*3.))
+		var pos:=Vector2(x,-10.-t*(49.+22.*cos(i*3.)))
+		sparks.draw_circle(pos,2.6,Color(1.,.49,.06,.23*opacity))
+		sparks.draw_line(pos,pos+Vector2(-.55,1.9),Color(1.,.93,.48,.98*opacity),1.35,true)
 
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not app.application_active:return
@@ -353,33 +373,58 @@ func _input(event: InputEvent) -> void:
 func layout_boar() -> void:
 	# The plateau spans x=1210..1610 on the original painting.
 	var cover:=maxf(size.x/MEADOW.x,size.y/MEADOW.y)
-	var base:=size*.5+Vector2(minf(411.,size.x*.5/cover-135.),31.)*cover
+	var base:=boss_anchor(cover)
 	var unit:=minf(cover*.89,size.x/1280.)
-	var phase:=clampf((elapsed-ENTRY_DELAY)/.40,0.,1.)
+	var phase:=clampf((elapsed-ENTRY_DELAY)/FLIGHT_TIME,0.,1.)
+	if not entry_finished:
+		landscape.set_shader_parameter("arrival",1.-smoothstep(0.,ENTRY_END,elapsed))
 	var previous_frame:=frame_index
-	var idx:=clampi(roundi((elapsed-ENTRY_DELAY)*30.),0,23)
+	var idx:=clampi(roundi((elapsed-ENTRY_DELAY)*ENTRY_FPS),0,REST_FRAME)
 	var puff:=snort_time()
 	if entry_finished and not static_motion:
 		# 20 snort frames, then four slow breathing cycles before the next snort.
-		idx=36+int(puff*25.) if puff<.8 else 24+int(fposmod(puff-.8,2.3)*12./2.3)
-		if idle_elapsed<.85:idx=23
+		idx=SNORT_START+int(puff*25.) if puff<.8 else BREATH_START+int(fposmod(puff-.8,2.3)*12./2.3)
+		if idle_elapsed<.85:idx=REST_FRAME
 	if idx!=frame_index:
 		frame_index=idx
 		boar_frame.region=Rect2(Vector2(idx%8,floori(idx/8.))*CELL,CELL)
-	var stride:=(size.x+160.*unit-base.x)*(1.-phase)
-	var rise:=4.*phase*(1.-phase)*43.*unit
+	# Approach at a steady pace, then brake during the last quarter of the leap.
+	var remaining:=1.-phase
+	var travel:=remaining*remaining/.5 if remaining<.25 else remaining-.125
+	var stride:=(size.x+135.*unit-base.x)*travel/.875
+	var rise:=4.*phase*(1.-phase)*39.*unit
 	boar.size=CELL*unit
 	boar.position=base+Vector2(stride,-rise)-Vector2(180,250)*unit
-	shadow.size=Vector2(259,47)*unit
+	var contact:=smoothstep(.46,1.,phase)
+	shadow.size=Vector2(259,47)*unit*lerpf(.72,1.,contact)
 	shadow.position=base+Vector2(stride,0)-shadow.size*.5
-	shadow.modulate.a=smoothstep(.58,1.,phase)
-	if idx>=36 or previous_frame>=36:breath_layer.queue_redraw()
+	shadow.modulate.a=contact
+	if idx>=SNORT_START or previous_frame>=SNORT_START or (elapsed>=TOUCHDOWN and previous_frame<=REST_FRAME and idx!=previous_frame):
+		breath_layer.queue_redraw()
 
 func snort_time() -> float:
 	return fposmod(idle_elapsed-.85,10.)
 
+func draw_impact() -> void:
+	var unit:=boar.size.x/CELL.x
+	for i in 18:
+		var rear:=i>=11
+		var t:=clampf((elapsed-TOUCHDOWN-(.092 if rear else 0.))/(.25 if rear else .36),0.,1.)
+		if t<=0. or t>=1.:continue
+		var origin:=Vector2(279,242) if rear else Vector2(159,252)
+		var drift:=Vector2(cos(i*7.3)*(34.+i)*t,-sin(t*PI)*(6.+i*.57))
+		var at:=boar.position+(origin+drift)*unit
+		if i%3==0:
+			breath_layer.draw_line(at,at+Vector2(4.,sin(i+t*TAU)*4.)*unit,Color(.47,.53,.08,.86*(1.-t)),1.3*unit,true)
+		else:
+			for k in 3:
+				breath_layer.draw_circle(at,(4.+t*11.+k*3.)*unit,Color(1.,.82,.53,.095*sin(PI*t)))
+
 func draw_breath() -> void:
-	if not entry_finished or static_motion:return
+	if static_motion:return
+	if not entry_finished:
+		draw_impact()
+		return
 	var t:=snort_time()-.28
 	if t<0. or t>.48:return
 	var u:=boar.size.x/CELL.x
@@ -495,7 +540,6 @@ func draw_page() -> void:
 	update_groups()
 	if preview:
 		move_child(preview,-1)
-		if is_instance_valid(camp_idle): camp_idle.paused = true
 		set_process(false)
 
 func update_prepare_button() -> void:
@@ -527,7 +571,6 @@ func open_chapter_preview() -> void:
 	preview.rules_requested.connect(open_rules)
 	add_child(preview)
 	preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if is_instance_valid(camp_idle): camp_idle.paused = true
 	set_process(false)
 
 func close_chapter_preview() -> void:
