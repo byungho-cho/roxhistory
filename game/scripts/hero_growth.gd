@@ -50,15 +50,16 @@ static func secondary_effect_multiplier(level: int) -> float:
 static func stats_at(id: String, level: int) -> Dictionary:
 	var base: Dictionary = BASE_STATS.get(id, {})
 	if base.is_empty(): return {}
-	var steps := clampi(level, 1, 20) - 1
-	var percent := 100 + mini(steps, 9) * 20 + maxi(steps - 9, 0) * 15
-	var stats := {
-		"hp": Story.scale_base_stat(base.hp, percent),
-		"attack": Story.scale_base_stat(base.attack, percent),
-		"skill": Story.scale_base_stat(base.skill, percent),
-	}
-	if id == Story.ALLY_HAN: stats.chain = Story.scale_base_stat(HAN_CHAIN_DAMAGE, percent)
-	if id == Story.ALLY_URAM: stats.chain = stats.skill
+	# Compute from Lv.1; only round the final value. Feeding still stops at MAX_LEVEL.
+	var steps := clampi(level, 1, 10) - 1
+	var factor := pow(1.30, mini(4, steps)) * pow(1.25, maxi(0, steps - 4))
+	var stats := {}
+	for key in STATS:
+		stats[key] = roundi(base[key] * factor)
+	if id == Story.ALLY_HAN: stats.chain = roundi(HAN_CHAIN_DAMAGE * factor)
+	if id == Story.ALLY_URAM:
+		stats.chain = stats.skill
+		stats.damage_taken_bp = 7000 - 5 * steps
 	return stats
 
 static func needed_at(level: int) -> int:

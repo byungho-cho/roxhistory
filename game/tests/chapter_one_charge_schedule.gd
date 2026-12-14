@@ -15,12 +15,12 @@ func run():
 	if "--test-ui" not in OS.get_cmdline_user_args():
 		quit(90)
 		return
-	for mode in ["middle", "final", "first", "retry", "absent", "fallen", "inside", "outside"]:
+	for mode in ["middle", "final", "normal", "first", "retry", "absent", "fallen", "inside", "outside"]:
 		var stage := 5 if mode == "middle" else 10 if mode == "final" else 6
 		var b := Squad.new()
 		root.add_child(b)
 		var row := Catalog.encounter(stage)
-		row.first_visit = mode != "retry"
+		row.first_visit = mode not in ["retry","normal"]
 		if mode == "absent":
 			row.free_formation = true
 			row.party = ["han", "saebom"]
@@ -31,7 +31,23 @@ func run():
 		b.set_physics_process(false)
 		var i := b.ally_slots
 		var enemy := b.units[i]
-		if stage != 6:
+		if mode == "normal":
+			b.charge_rng.seed = 167
+			for k in 3:
+				b.elapsed = b.next_charge - .01
+				check(not b._enemy_skill_turn(i,enemy),"no early juvenile charge")
+				b.elapsed = b.next_charge
+				check(b._enemy_skill_turn(i,enemy),"ready at deadline")
+				check(not b._enemy_skill_turn(i+1,b.units[i+1]),"deer cannot charge")
+				b._begin(i,"skill",1)
+				var due := b.next_charge
+				if k<2:check(due-b.elapsed >= 20. and due-b.elapsed <= 30.,"from start")
+				b.elapsed += 1.
+				b._play(enemy,"idle")
+				check(b.next_charge == due,"no redraw on interruption")
+			b.elapsed += 31.
+			check(b.charge_count==3 and not b._enemy_skill_turn(i,enemy),"normal cap")
+		elif stage != 6:
 			b.charge_rng.seed = 517
 			b.elapsed = 19.95
 			enemy.uram_splash_stun_until = 21.
@@ -68,6 +84,7 @@ func run():
 				b._play(enemy,"idle")
 				b.units[1].sp=3.
 				b.units[1].uram_splash_stun_until=0.
+				b.elapsed=b.next_charge
 				enemy.next=b.elapsed
 				b._step(1./120.)
 				check(enemy.move=="skill","charge inside actual reach")
@@ -77,9 +94,9 @@ func run():
 				if mode=="fallen" and frame==360:b.units[1].hp=0
 				if b.ended:break
 				b._step(1./120.)
-			check(b.charge_count <= 1 and b.hits.size()>0, "single charge and continuing attacks "+mode)
+			check(b.charge_count <= 3 and b.hits.size()>0, "charge cap and continuing attacks "+mode)
 			check(b.story_auto_parry_used == (mode=="first"), "tutorial only "+mode)
-			if mode in ["first","retry"]:check(b.charge_count==1 and b.story_taught_parry==(mode=="first"),"actual parry "+mode)
+			if mode in ["first","retry"]:check(b.charge_count>=1 and b.story_taught_parry==(mode=="first"),"actual parry "+mode)
 		print("CHARGE ", mode, " count=", b.charge_count, " auto=", b.story_auto_parry_used, " hits=", b.hits.size())
 		b.queue_free()
 		await process_frame

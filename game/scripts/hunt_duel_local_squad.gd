@@ -151,6 +151,9 @@ var charge_interval := 20.0
 var charge_rng := RandomNumberGenerator.new()
 var story_auto_parry_used := false
 
+func _scheduled_charge_stage() -> bool:
+	return story_encounter.get("number", 0) in [5, 6, 7, 8, 9, 10]
+
 func _scheduled_boss() -> bool:
 	return story_encounter.get("number", 0) in [5, 10]
 
@@ -161,18 +164,19 @@ func _finish_charge() -> void:
 
 func _enemy_skill_turn(i:int, u:Dictionary) -> bool:
 	if i < ally_slots or not _story_enemy_can_use_skill(u):return false
-	if _scheduled_boss():
-		return charge_count < 3 and battle_elapsed() + .000001 >= next_charge
-	if story_encounter.get("number",0) == 6:
-		if charge_count != 0:return false
-		if _story_teaching_first_charge():return units[1].sp + .000001 >= 3. and _free_to_cast(1)
-		return battle_elapsed() >= 7.
+	if _scheduled_charge_stage():
+		if charge_count >= 3 or battle_elapsed() + .000001 < next_charge:return false
+		if story_encounter.number == 6 and _story_teaching_first_charge():return units[1].sp + .000001 >= 3. and _free_to_cast(1)
+		return true
 	return int(elapsed*1.45+i)%4==0
 
 func _story_teaching_first_charge() -> bool:
 	if story_encounter.is_empty() or story_first_charge_resolved or units.size() < 4:
 		return false
 	return int(story_encounter.number) in [5, 6] and bool(story_encounter.get("first_visit", true)) and units[1].hp > 0 and units[ally_slots].hp > 0
+
+func _manual_parry_practice() -> bool:
+	return story_auto_parry_used and story_taught_parry and charge_count == 1 and story_encounter.get("number",0) == 6 and units[1].hp > 0 and units[ally_slots].hp > 0
 
 func _story_opening_charge(i: int) -> float:
 	return 1.0
@@ -207,7 +211,7 @@ func story_allows(i: int, move: String) -> bool:
 func _story_enemy_can_use_skill(unit: Dictionary) -> bool:
 	if story_encounter.is_empty():
 		return true
-	if story_encounter.get("number",0) in [5,6,10] and unit.slot != ally_slots:return false
+	if _scheduled_charge_stage() and unit.slot != ally_slots:return false
 	return (story_encounter.enemy_skill == "juvenile_charge" and unit.id == "juvenile") or (story_encounter.enemy_skill == "adult_successive_charge" and unit.id == "adult")
 const HERO_SLOTS := [0,5,3,1,2]
 const DEER_SLOTS := [4,2,3]
@@ -953,7 +957,7 @@ func _squad_guard_candidate(lead:=0.0)->int:
 	var delay:=URAM_GUARD_EARLIEST+lead
 	for i in range(ally_slots,units.size()):
 		var u:=units[i]
-		if story_encounter.get("number",0) in [5,6,10] and u.move != "skill":continue
+		if _scheduled_charge_stage() and u.move != "skill":continue
 		var remaining:=float(u.contact)-float(u.age)
 		if u.hp>0 and u.victim==1 and u.move in ["skill","attack"] and remaining>URAM_GUARD_LATEST and remaining<delay:
 			delay=remaining
@@ -967,8 +971,9 @@ const URAM_TAUNT_MIN_DOT := .45
 func _story_uram_tank()->bool:
 	return not story_encounter.is_empty()
 
-static func _uram_tank_damage(amount:int,percent:int)->int:
-	return maxi(0,floori(maxi(0,amount)*percent/100.0))
+static func _uram_tank_damage(amount:int,taunt:bool,stats:Dictionary)->int:
+	var taken := 5000 if taunt else int(stats.get("damage_taken_bp", 7000))
+	return floori(maxi(0,amount)*taken/10000.0)
 
 func _taunt_target_for_uram()->int:
 	var uram:=units[1]
@@ -1174,6 +1179,12 @@ func _target(i:int)->int:
 		if story_uram_opening_targets.has(i) and units[1].hp>0:return 1
 		if i == ally_slots and _story_teaching_first_charge():
 			return 1
+		# After the demonstration, distribute basic attacks until the manual charge.
+		# A real taunt still wins. Never lock HP, SP or the charge timer.
+		if _manual_parry_practice():
+			if i == ally_slots and battle_elapsed() >= next_charge:return 1
+			for peer in ([0,2,3,4] if i == ally_slots else [2,0,3,4]):
+				if peer < ally_slots and units[peer].hp > 0:return peer
 		return _local_enemy_target(i)
 	if i == 1 and _story_teaching_first_charge():
 		return ally_slots
@@ -1345,8 +1356,12 @@ func _begin(i:int,key:String,target:int)->void:
 	u.next = elapsed + (dur if i == 0 and key == "attack" and story_han_view != null else FrontlineActions.recurring_attack_period(dur))
 	if key=="attack" and (i==2 or (i==ally_slots and story_encounter.get("party",[])==["saebom"] and units.size()==4)):u.next=elapsed+float(u.actor.duration)+(.40 if i==2 else .44)
 	if i==1 and key=="attack" and uram_res072!=null: u.next=elapsed+float(u.actor.duration)+.40
-	if i == ally_slots and key == "skill" and story_encounter.get("number",0) in [5,6,10]:
+	if i == ally_slots and key == "skill" and _scheduled_charge_stage():
 		charge_count += 1
+		# Normal fights measure between starts. Boss cooldown begins in _play.
+		if not _scheduled_boss() and charge_count < 3:
+			charge_interval = charge_rng.randf_range(20., 30.)
+			next_charge = battle_elapsed() + charge_interval
 	if wildlife_audio != null and i >= ally_slots:
 		wildlife_audio.begin(i, u.id, key)
 
@@ -2402,6 +2417,12 @@ func _step(dt:float)->void:
 				_begin(ally_slots,"attack",2)
 			elif u.move!="idle":_play(u,"idle")
 		elif elapsed>=u.next:
+			# Only arm the one-shot delay once movement and attack gates have cleared.
+			if i == ally_slots + 2 and u.id == "stag" and story_encounter.get("number",0) == 9 and not u.has("stag_ready_at"):
+				u.stag_ready_at = elapsed
+				u.next = elapsed + 3.
+				_play(u,"idle")
+				continue
 			_begin(i,"skill" if _enemy_skill_turn(i,u) else "attack",target)
 		elif u.move!="idle":_play(u,"idle")
 	_update_projectiles(dt)
@@ -2845,7 +2866,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if _story_uram_tank() and j==1 and amount<=0:return
 	if i == 1 and key == "attack" and approved_shield_mesh != null and uram_res072 == null:
 		approved_bash_event = {"point": _deer_tip(target), "forward": (units[i].feet as Vector2).direction_to(target.feet), "at": elapsed}
-	if j==1 and target.move=="chain" and (key=="skill" or story_encounter.get("number",0) not in [5,6,10]) and not bool(target.get("uram_ultimate_active",false)) and target.age>URAM_GUARD_LATEST and target.age<minf(URAM_GUARD_EARLIEST,target.actor.duration) and (not local_melee_polish or (not bool(target.get("guarded",false)) and int(target.get("guard_source",-1))==i)):
+	if j==1 and target.move=="chain" and (key=="skill" or not _scheduled_charge_stage()) and not bool(target.get("uram_ultimate_active",false)) and target.age>URAM_GUARD_LATEST and target.age<minf(URAM_GUARD_EARLIEST,target.actor.duration) and (not local_melee_polish or (not bool(target.get("guarded",false)) and int(target.get("guard_source",-1))==i)):
 		if wildlife_audio != null and i >= ally_slots: wildlife_audio.cancel(i)
 		if key == "skill" and units[i].has("charge_fx"):
 			units[i].charge_fx.clear()
@@ -2916,7 +2937,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		if not story_encounter.is_empty():impact_point = _ranged_impact_anchor(target,impact_point)
 	if j == 1 and _story_uram_tank():
 		var taunt_guard := elapsed >= float(target.get("uram_taunt_guard_start", 0.0)) and elapsed < float(target.get("uram_taunt_guard_until", 0.0))
-		amount = _uram_tank_damage(amount, 50 if taunt_guard else 70)
+		amount = _uram_tank_damage(amount, taunt_guard, _campaign_ally_stats(1))
 	if _story_uram_tank() and j==1 and amount<=0:return
 	var hp_before := int(target.hp)
 	var han_cut_index := int(units[i].get("han_cast_hit", -1)) if i == 0 and key == "skill" else -1
@@ -3717,7 +3738,7 @@ func _paint_bars()->void:
 		var color := Color("68c8ff") if allied else Color("ff8176")
 		bars_paint.draw_rect(Rect2(at+Vector2.ONE,Vector2(53.2*float(u.hp)/float(u.get("max_hp", MAX_HP)),8)),color)
 
-		if i == ally_slots and _scheduled_boss() and charge_count < 3 and u.move != "skill" and not ended:
+		if i == ally_slots and (_scheduled_boss() or _manual_parry_practice()) and charge_count < 3 and u.move != "skill" and not ended:
 			_paint_charge_clock(at + Vector2(0,12))
 
 func _paint_charge_clock(at:Vector2)->void:

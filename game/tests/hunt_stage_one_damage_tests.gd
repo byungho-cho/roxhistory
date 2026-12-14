@@ -44,13 +44,13 @@ func run() -> void:
 		opening.han_story_stats = HeroGrowth.stats_at("han", level)
 		opening.queue_attack(int(opening.han_story_stats.attack), 0)
 		opening.resolve_attack()
-		check(1000 - opening.deer_hp == (5 if level == 1 else 9), "Lv.%d opening basic uses base damage" % level)
+		check(1000 - opening.deer_hp == (5 if level == 1 else 14), "Lv.%d opening basic uses base damage" % level)
 		var before := opening.deer_hp
 		opening.queue_attack(int(opening.han_story_stats.skill), 0)
 		opening.resolve_attack()
-		check(before - opening.deer_hp == (93 if level == 1 else 167), "Lv.%d opening 2SP uses base damage" % level)
+		check(before - opening.deer_hp == (93 if level == 1 else 266), "Lv.%d opening 2SP uses base damage" % level)
 		before = opening.deer_hp
 		opening.queue_attack(int(opening.han_story_stats.chain), 0)
 		opening.resolve_attack()
-		check(before - opening.deer_hp == (120 if level == 1 else 216), "Lv.%d 3SP uses campaign damage" % level)
+		check(before - opening.deer_hp == (120 if level == 1 else 343), "Lv.%d 3SP uses campaign damage" % level)
 	quit(failures)
