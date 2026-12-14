@@ -18,7 +18,11 @@ var layout_bounds:=Rect2()
 var layout_bottom:=-1.0
 static var textures:Dictionary={}
 const ACTION_BUTTON_SIZE := Vector2(72,82)*ConstructionHudArt.UNIT
-const ANCHOR_Y := -30.0*ConstructionHudArt.UNIT
+var purpose:Label
+var pointer:Polygon2D
+var layout_info_size:=Vector2.ZERO
+var side_actions:=false
+var action_side:=0.
 const ROOT:="res://assets/ui/building-menu-v001/"
 func _init(owner_app:Node)->void:app=owner_app
 static func art(file:String)->Texture2D:
@@ -57,21 +61,35 @@ func _ready()->void:
 	info=PanelContainer.new()
 	info.name="BuildingInfo";info.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var frame:=StyleBoxFlat.new()
-	frame.bg_color=Color("21180de6");frame.border_color=Color("c9a465")
-	frame.set_border_width_all(1);frame.set_corner_radius_all(8)
-	frame.content_margin_left=14;frame.content_margin_right=14
-	frame.content_margin_top=5;frame.content_margin_bottom=5
+	frame.bg_color=Color("172523ed");frame.border_color=Color("dfb975")
+	frame.set_border_width_all(1);frame.set_corner_radius_all(10)
+	frame.shadow_color=Color("100c0966");frame.shadow_size=4;frame.shadow_offset=Vector2(0,2)
+	frame.content_margin_left=13;frame.content_margin_right=13
+	frame.content_margin_top=7;frame.content_margin_bottom=7
 	info.add_theme_stylebox_override("panel",frame)
 	add_child(info)
+	pointer=Polygon2D.new();pointer.color=frame.border_color
+	pointer.polygon=PackedVector2Array([Vector2(-7,0),Vector2(7,0),Vector2(0,6)])
+	add_child(pointer)
 	var rows:=VBoxContainer.new()
 	rows.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	rows.add_theme_constant_override("separation",1)
+	rows.add_theme_constant_override("separation",3)
 	info.add_child(rows)
-	heading=app.label(rows,"",15,Color("ffe1a0"))
-	detail=app.label(rows,"",13,Color("fff5db"))
-	for line in [heading,detail]:
+	var title:=HBoxContainer.new()
+	title.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	title.alignment=BoxContainer.ALIGNMENT_CENTER
+	title.add_theme_constant_override("separation",9)
+	rows.add_child(title)
+	heading=app.label(title,"",16,Color("ffebbc"))
+	purpose=app.label(title,"",12,Color("ffda94"))
+	var badge:=StyleBoxFlat.new()
+	badge.bg_color=Color("73552c99");badge.set_corner_radius_all(6)
+	badge.content_margin_left=7;badge.content_margin_right=7
+	purpose.add_theme_stylebox_override("normal",badge)
+	purpose.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	detail=app.label(rows,"",13,Color("f2eee1"))
+	for line in [heading,purpose,detail]:
 		line.add_theme_font_override("font",VillageHudArt.font())
-		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	info.resized.connect(position_info)
 	app.model.changed.connect(func():state_dirty=true)
@@ -128,7 +146,7 @@ func show_at(screen_point:Vector2)->bool:
 	if key.is_empty():return false
 	app.cancel_build_preview();app.build_side.hide();app.navigation.cancel()
 	if not framing_active:saved_camera_offset=app.world.player.camera.offset;framing_active=true
-	selected_key=key;state_dirty=true;layout_bounds=Rect2()
+	selected_key=key;state_dirty=true;layout_bounds=Rect2();action_side=0.
 	get_parent().move_child(self,get_parent().get_child_count()-1) # GUI hit order also precedes resident bubbles.
 	show();refresh()
 	if visible:
@@ -166,12 +184,42 @@ func play_entrance() -> void:
 
 func refresh()->void:
 	if state_dirty:refresh_actions()
-	if visible:
-		refresh_position()
-		position_info()
+	if visible:refresh_position()
 
 func position_info()->void:
-	info.global_position=Vector2(roundf((app.w-info.size.x)*.5),app.safe.y+64)
+	if not visible or not layout_bounds.has_area():return
+	var center:=layout_bounds.get_center()
+	var tip:=Vector2(center.x,layout_bounds.position.y-(54. if app.resident_panel.bubbles.has(selected_key) else 10.))
+	var left:=float(app.safe.x)+6.
+	var right:=maxf(left,app.w-left-info.size.x)
+	var top:=float(app.safe.y)+54.
+	var at:=Vector2(clampf(tip.x-info.size.x*.5,left,right),tip.y-info.size.y-6.)
+	var below:=position.y-info.size.y-10.
+	var fixed:Array[Rect2]=app.resident_panel.fixed_hud_rects()
+	var above:=not side_actions and at.y>=top
+	var panel:=Rect2(at,info.size)
+	if above:
+		for hud in fixed:
+			if panel.intersects(hud):above=false;break
+	if not above:
+		var side:=1. if center.x<app.w*.5 else -1.
+		if side_actions:side=signf(position.x+size.x*.5-center.x)
+		var pad:=VillageLayout.foundation_rect(6 if selected_key=="chief" else 4)
+		pad.position+=app.model.building_position(selected_key)
+		var silhouette:=layout_bounds.merge(app.world.get_global_transform_with_canvas()*pad)
+		at.x=silhouette.end.x+12. if side>0 else silhouette.position.x-info.size.x-12.
+		if side_actions:at.x=position.x+(size.x-info.size.x)*.5
+		at.x=clampf(at.x,left,right)
+		at.y=clampf(center.y-info.size.y*.5,top,maxf(top,below))
+		for hud in fixed:
+			if Rect2(at,info.size).intersects(hud) and hud.end.y+6.<=below:
+				at.y=hud.end.y+6.
+		pointer.rotation=side*PI*.5
+		pointer.global_position=Vector2(at.x if side>0 else at.x+info.size.x,clampf(center.y,at.y+10.,at.y+info.size.y-10.)).round()
+	else:
+		pointer.rotation=0.
+		pointer.global_position=Vector2(clampf(tip.x,at.x+12.,at.x+info.size.x-12.),at.y+info.size.y).round()
+	info.global_position=at.round()
 
 func refresh_info(owned:Dictionary)->void:
 	info_elapsed=0.
@@ -196,7 +244,9 @@ func refresh_info(owned:Dictionary)->void:
 		for work in counts:
 			parts.append(work+(" %d명"%counts[work] if ids.size()>1 else ""))
 		status="주민을 배정해 주세요" if ids.is_empty() else " · ".join(parts)
-	heading.text="%s  Lv.%d   |   %s"%[BuildingWorkflow.building_name(kind),level,summary]
+		if parts.size()>2:status=" · ".join(parts.slice(0,2))+"\n"+" · ".join(parts.slice(2))
+	heading.text="%s  Lv.%d"%[BuildingWorkflow.building_name(kind),level]
+	purpose.text=summary;purpose.visible=not summary.is_empty()
 	var reason:=upgrade_button.hint_text
 	if reason.is_empty():
 		var cost:Dictionary=app.model.building_cost(kind,level+1)
@@ -207,10 +257,9 @@ func refresh_info(owned:Dictionary)->void:
 		if not missing.is_empty():reason="업그레이드에 "+" · ".join(missing)+" 부족"
 	var message:=reason if not reason.is_empty() else status
 	if not reason.is_empty() and not status.is_empty():message=status+"\n"+reason
-	if detail.text!=message:
-		detail.text=message
+	detail.text=message
 	detail.visible=not message.is_empty()
-	info.reset_size()
+	if info.size!=info.get_combined_minimum_size():info.reset_size()
 
 func refresh_actions()->void:
 	state_dirty=false
@@ -239,11 +288,34 @@ func refresh_position()->void:
 	var anchor: Vector2 = app.world.get_global_transform_with_canvas() * ground_point
 	var bottom:float=app.h-app.safe.y
 	if is_instance_valid(app.action_row) and app.action_row.is_visible_in_tree():bottom=minf(bottom,app.action_row.global_position.y-8)
-	if bounds.is_equal_approx(layout_bounds) and is_equal_approx(bottom,layout_bottom):return
-	var top:float=app.safe.y+100
+	if bounds.is_equal_approx(layout_bounds) and is_equal_approx(bottom,layout_bottom) and layout_info_size==info.size:return
+	var drop:=absf((app.world.get_global_transform_with_canvas().basis_xform(Vector2(0,plot.size.y*.5))).y)-9.
+	# Keep the roof and the assignment bubble below the resource strip.
+	var top:float=app.safe.y+53.+anchor.y-bounds.position.y
+	if app.resident_panel.bubbles.has(selected_key):top+=43.
 	var left:float=maxf(app.safe.x+size.x*.5,app.safe.x+bounds.size.x*.5)
 	var right:float=minf(app.w-app.safe.x-size.x*.5,app.w-app.safe.x-bounds.size.x*.5-52)
-	var desired:=Vector2(clampf(anchor.x,left,maxf(left,right)),clampf(anchor.y,top,maxf(top,bottom-size.y-ANCHOR_Y)))
+	var max_y:=maxf(app.safe.y+100,bottom-size.y-drop)
+	side_actions=top>max_y and app.w>size.x*2.+bounds.size.x+app.safe.x*2.
+	var y:=clampf(anchor.y,minf(top,max_y),max_y)
+	if side_actions:y=clampf(anchor.y,top,maxf(top,bottom-drop-12.))
+	var half_width:=maxf(size.x*.5,absf(app.world.get_global_transform_with_canvas().basis_xform(Vector2(plot.size.x*.5,0)).x))
+	var roof:=bounds.position.y+y-anchor.y
+	for hud in app.resident_panel.fixed_hud_rects():
+		if hud.end.y<=roof or hud.position.y>=y+drop+size.y:continue
+		if hud.position.x<app.safe.x+24. and hud.end.x<app.w*.5:
+			left=maxf(left,hud.end.x+half_width+6.)
+		elif hud.position.x>app.w*.8 and hud.position.y>app.safe.y+16.:
+			right=minf(right,hud.position.x-half_width-6.)
+	right=minf(right,app.w-app.safe.x-119.-half_width)
+	if not side_actions:action_side=0.
+	elif action_side==0.:action_side=1. if anchor.x<app.w*.5 else -1.
+	var side:=action_side
+	if side_actions:
+		var space:=maxf(size.x,info.size.x)+12.
+		if side>0:right=minf(right,app.w-app.safe.x-119.-space-half_width)
+		else:left=maxf(left,app.safe.x+285.+space+half_width)
+	var desired:=Vector2(clampf(anchor.x,left,maxf(left,right)),y)
 	var shift:=desired-anchor
 	if framing_active and shift.length()>.5:
 		var player: DemoPlayer = app.world.player
@@ -253,9 +325,15 @@ func refresh_position()->void:
 		player.camera.force_update_scroll()
 		bounds=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
 		anchor=app.world.get_global_transform_with_canvas() * ground_point
-	position=(anchor+Vector2(-size.x*.5,ANCHOR_Y)).clamp(app.safe,Vector2(app.w-app.safe.x-size.x,maxf(app.safe.y,bottom-size.y)))
+	var at:=anchor+Vector2(-size.x*.5,drop)
+	if side_actions:
+		at.x+=side*(half_width+12.+maxf(size.x,info.size.x)*.5)
+		at.y=maxf(anchor.y-20.,app.safe.y+64.+info.size.y)
+	position=at.clamp(app.safe,Vector2(app.w-app.safe.x-size.x,maxf(app.safe.y,bottom-size.y)))
 	layout_bounds=bounds
 	layout_bottom=bottom
+	layout_info_size=info.size
+	position_info()
 
 func _process(_delta:float)->void:
 	if not visible:return

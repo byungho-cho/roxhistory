@@ -35,6 +35,13 @@ func run()->void:
 	check(menu.show_at(sprite.get_global_transform_with_canvas()*Vector2.ZERO),"Tap completed house")
 	await frames(20)
 	check(menu.selected_key==key and menu.visible,"Stable home identity")
+	var focus:=menu.focus_visual
+	var plot:Rect2=focus.stones.get_global_transform_with_canvas()*VillageLayout.foundation_rect(4)
+	var facade:Rect2=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
+	var light:Vector2=focus.material.get_shader_parameter("focus")
+	check((focus.get_global_transform_with_canvas()*light).distance_to(plot.merge(facade).get_center())<1.,"Spot follows projected building and foundation")
+	check(not menu.info.get_global_rect().intersects(facade) and menu.pointer.visible,"Tooltip clears the selected house")
+	check(menu.upgrade_button.get_global_rect().position.y>=plot.end.y,"Menu leaves the foundation visible")
 	check(menu.heading.text.contains("Lv.1") and not menu.detail.text.is_empty() and menu.detail.text.contains(menu.upgrade_button.hint_text),"Level and upgrade restriction are visible")
 	check(menu.info.mouse_filter==Control.MOUSE_FILTER_IGNORE and not menu.info.get_global_rect().intersects(menu.upgrade_button.get_global_rect()),"Info leaves controls accessible")
 	check(menu.upgrade_button.disabled and not menu.demolish_button.disabled,"HQ1 limits upgrades, not demolition")

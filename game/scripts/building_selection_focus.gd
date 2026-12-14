@@ -72,8 +72,11 @@ func draw_stones() -> void:
 func _process(_delta: float) -> void:
 	if not is_instance_valid(sprite) or not sprite.is_visible_in_tree():release();return
 	var bounds:Rect2=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
-	material.set_shader_parameter("focus",bounds.get_center())
-	material.set_shader_parameter("radius",maxf(bounds.size.length()*.56,80.))
+	var plot:=VillageLayout.foundation_rect(6 if key=="chief" else 4)
+	stones.position=app.model.building_position(key)
+	var shape:=get_global_transform_with_canvas().affine_inverse() * bounds.merge(stones.get_global_transform_with_canvas()*plot)
+	material.set_shader_parameter("focus",shape.get_center())
+	material.set_shader_parameter("radius",(shape.size*.64).max(Vector2(48,42)))
 	queue_redraw()
 
 func _draw() -> void:

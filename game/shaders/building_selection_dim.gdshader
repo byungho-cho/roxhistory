@@ -1,8 +1,14 @@
 shader_type canvas_item;
 render_mode unshaded;
-uniform vec2 focus = vec2(640.0,360.0);
-uniform float radius = 180.0;
+// Both coordinates are local to the overlay, independent of viewport scaling.
+uniform vec2 focus;
+uniform vec2 radius;
+varying vec2 local_point;
+void vertex(){
+	local_point = VERTEX;
+}
 void fragment(){
-	float distance_to_focus=length(UV/SCREEN_PIXEL_SIZE-focus);
-	COLOR=vec4(0.0,0.0,0.0,0.17*smoothstep(radius,radius*1.65,distance_to_focus));
+	float d = length((local_point-focus)/max(radius,vec2(1.0)));
+	float shade = smoothstep(0.80,1.58,d);
+	COLOR = vec4(0.035,0.061,0.064,0.23*shade);
 }
