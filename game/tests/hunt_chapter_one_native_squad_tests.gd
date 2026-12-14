@@ -42,7 +42,9 @@ func check_stage(number:int)->void:
   var foe=b.units[b.ally_slots]
   ck(foe.id==("juvenile" if number==5 else "adult") and b._story_enemy_can_use_skill(foe),"boss charge eligible")
   ck(b.story_allows(1,"chain"),"ordinary ultimate available outside guard window")
-  b.elapsed=90.1;b._step(1./120.)
+  b.elapsed=data.seconds-.1;b._step(1./120.)
+  ck(not b.ended,"no premature boss timeout")
+  b.elapsed=data.seconds;b._step(1./120.)
   ck(b.story_outcome=="loss" and b.ended,"actual timer defeat")
  b.queue_free()
  await process_frame

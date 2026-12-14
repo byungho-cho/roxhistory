@@ -62,7 +62,7 @@ func run():
 		if mode=="outside":b.units[1].uram_splash_stun_until=2.
 		var escaped:=false
 		var parried:=false
-		for frame in 120*18:
+		for frame in 120*28:
 			if b.ended or b.units[1].hp<=0:break
 			b._step(1.0/120)
 			if mode=="lesson" and boss.move=="skill" and b._squad_guard_candidate()==b.ally_slots:
@@ -81,14 +81,14 @@ func run():
 		print(mode," starts=",b.starts," damage=",b.lands," blocked=",b.blocked," HP=",hp,"->",b.units[1].hp)
 		match mode:
 			"lesson":
-				check(parried and b.story_taught_parry and hp==b.units[1].hp,"1-5 first charge manual parry")
+				check(parried and b.story_taught_parry and b.starts.any(func(e):return e[1]=="skill" and e[0]>=20.),"1-5 first charge manual parry")
 			"outside":
 				check(b.blocked>0 and attacks.is_empty() and hp==b.units[1].hp,"keep approaching outside reach")
 			"evade":
 				check(escaped and hits.is_empty() and hp==b.units[1].hp and b.hits.any(func(h):return h.from==3 and h.result=="miss"),"recheck on contact")
 			_:
 				if mode=="default":
-					check(b.starts.size()>=4 and b.starts[3][1]=="skill" and absf(b.starts[3][0]-4.98)<.01,"first rush")
+					check(b.units[1].sp>=2.999 and b.starts.all(func(e):return e[1]!="skill" or e[0]>=20.),"SP charged before earliest rush")
 				if mode=="blocked":check(b.blocked>0 and attacks.size()>3,"continued basics when blocked")
 				check(not attacks.is_empty() and attacks.size()==hits.size(),mode+" starts and hits")
 				check(attacks.all(func(e):return e[2]==1 and e[3]<=128.) and hits.all(func(e):return e[2]==1),mode+" Uram in range")

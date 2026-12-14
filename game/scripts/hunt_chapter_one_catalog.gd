@@ -27,27 +27,27 @@ const STAGE_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-06",
 const ROUTE_IDS := [0, 1, 2, 3, 4, 12, 13, 14, 15, 5]
 const LEGACY_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-10"]
 # Chapter 1 prey progression in display order, independent of runtime route IDs.
-const PREY_LEVELS := [1, 1, 1, 2, 2, 3, 3, 4, 4, 5]
+const PREY_LEVELS := [1, 1, 1, 1, 2, 2, 3, 3, 4, 5]
 const SQUAD_PREY_BASIC := 11
-const FIRST_STAGE_SECONDS := 50
+const FIRST_STAGE_SECONDS := 90
 const PREY_BASE_STATS := {
 	FLOWER: {"hp": 278, "attack": 3, "skill": 25},
 	STAG: {"hp": 334, "attack": 4, "skill": 33},
 	JUVENILE: {"hp": 417, "attack": 5, "skill": 42},
-	"juvenile_midboss": {"hp": 695, "attack": 7, "skill": 48},
-	ADULT: {"hp": 834, "attack": 10, "skill": 108},
+	"juvenile_midboss": {"hp": 1650, "attack": 4, "skill": 32},
+	ADULT: {"hp": 2336, "attack": 14, "skill": 70},
 }
 const ROWS := [
 	{"party": SOLO, "prey": [FLOWER], "enemy_skill": "none", "lesson": "han_manual_2sp", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 10, "first_clear_stars": 3},
-	{"party": SOLO, "prey": [STAG], "enemy_skill": "none", "lesson": "han_ground_thrust", "rank": "normal", "seconds": 50, "base_meat": 20},
-	{"party": [ALLY_HAN, ALLY_URAM], "opening_party": SOLO, "prey": [STAG, FLOWER], "enemy_skill": "none", "lesson": "uram_taunt", "rank": "normal", "seconds": 50, "base_meat": 30, "story_join": [ALLY_URAM]},
-	{"party": TEAM, "opening_party": [ALLY_HAN, ALLY_URAM], "story_join": [ALLY_SAEBOM], "prey": [STAG, FLOWER, FLOWER], "enemy_skill": "none", "lesson": "saebom_dagger", "rank": "normal", "seconds": 50, "base_meat": 40},
-	{"party": TEAM, "prey": [JUVENILE], "enemy_skill": "juvenile_charge", "lesson": "uram_parry_only", "rank": "midboss", "seconds": 60, "base_meat": 30},
-	{"party": TEAM, "prey": [JUVENILE, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "first_parry_demo_then_chain", "rank": "normal", "seconds": 50, "base_meat": 40},
-	{"party": TEAM, "prey": [JUVENILE, FLOWER, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "parry_chain_practice", "rank": "normal", "seconds": 50, "base_meat": 50},
-	{"party": TEAM, "prey": [JUVENILE, STAG, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "parry_chain_practice", "rank": "normal", "seconds": 50, "base_meat": 60},
-	{"party": TEAM, "prey": [JUVENILE, STAG, STAG], "enemy_skill": "juvenile_charge", "lesson": "parry_chain_practice", "rank": "normal", "seconds": 50, "base_meat": 70},
-	{"party": TEAM, "prey": [ADULT], "enemy_skill": "adult_successive_charge", "lesson": "boss_parry", "rank": "finalboss", "seconds": 90, "base_meat": 90},
+	{"party": SOLO, "prey": [STAG], "enemy_skill": "none", "lesson": "han_ground_thrust", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 20},
+	{"party": [ALLY_HAN, ALLY_URAM], "opening_party": SOLO, "prey": [STAG, FLOWER], "enemy_skill": "none", "lesson": "uram_taunt", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 30, "story_join": [ALLY_URAM]},
+	{"party": TEAM, "opening_party": [ALLY_HAN, ALLY_URAM], "story_join": [ALLY_SAEBOM], "prey": [STAG, FLOWER, FLOWER], "enemy_skill": "none", "lesson": "saebom_dagger", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 40},
+	{"party": TEAM, "prey": [JUVENILE], "enemy_skill": "juvenile_charge", "lesson": "uram_parry_only", "rank": "midboss", "seconds": 120, "base_meat": 30},
+	{"party": TEAM, "prey": [JUVENILE, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "first_parry_demo_then_chain", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 40},
+	{"party": TEAM, "prey": [JUVENILE, FLOWER, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "parry_chain_practice", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 50},
+	{"party": TEAM, "prey": [JUVENILE, STAG, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "parry_chain_practice", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 60},
+	{"party": TEAM, "prey": [JUVENILE, STAG, STAG], "enemy_skill": "juvenile_charge", "lesson": "parry_chain_practice", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 70},
+	{"party": TEAM, "prey": [ADULT], "enemy_skill": "adult_successive_charge", "lesson": "boss_parry", "rank": "finalboss", "seconds": 150, "base_meat": 90},
 ]
 
 
@@ -77,6 +77,9 @@ static func prey_stats(number: int, species: String, base_hp: int = -1, base_att
 	var hp := int(base.hp) if base_hp < 0 else base_hp
 	var attack := int(base.attack) if base_attack < 0 else base_attack
 	var skill := int(base.skill) if base_skill < 0 else base_skill
+	# Shipped boss values are final. Explicit simulation overrides remain level-scaled.
+	if base_hp < 0 and base_attack < 0 and base_skill < 0 and ((number == 5 and species == JUVENILE) or (number == 10 and species == ADULT)):
+		return {"level": prey_level(number), "hp": hp, "attack": attack, "skill": skill, "power": hp * attack if base_power < 0 else base_power}
 	# Power scales once, alongside the three combat stats.
 	return prey_stats_at_level(prey_level(number), hp, attack, skill, hp * attack if base_power < 0 else base_power)
 

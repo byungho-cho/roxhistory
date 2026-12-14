@@ -10,10 +10,10 @@ const HAN_CHAIN_DAMAGE := 120
 const STATS := ["hp", "attack", "skill"]
 const BASE_STATS := {
 	"han": {"hp": 85, "attack": 5, "skill": 93},
-	"uram": {"hp": 94, "attack": 3, "skill": 70},
+	"uram": {"hp": 102, "attack": 3, "skill": 70},
 	"saebom": {"hp": 77, "attack": 4, "skill": 79},
-	"gahui": {"hp": 89, "attack": 5, "skill": 84},
-	"bau": {"hp": 81, "attack": 6, "skill": 102},
+	"gahui": {"hp": 77, "attack": 3, "skill": 84},
+	"bau": {"hp": 77, "attack": 5, "skill": 102},
 }
 
 # S40700 provisional rules for the 0.313.314 review.

@@ -79,6 +79,8 @@ func play(scenario,rate):
   if i%15==0:await process_frame
  var b=h.chapter_story_battle
  b.set_process(false)
+ # Isolate the two-second input window from the campaign boss schedule.
+ b.next_charge = 4.98
  h.battle_speed=float(rate)
  h.rules.auto_enabled=false
  var casts=[]
