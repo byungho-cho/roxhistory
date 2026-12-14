@@ -942,7 +942,7 @@ func _refresh_eye()->void:
 
 func _refresh_panel_visibility()->void:
 	if not is_instance_valid(enemy_info):return
-	enemy_info.modulate.a=smoothstep(0.,1.,info_opacity)
+	enemy_info.set_reveal(info_opacity)
 	enemy_info.visible=info_opacity>0. and not information_loading and information_stage==int(app.hunt_stage)
 
 func set_information_loading(active:bool)->void:
@@ -964,6 +964,7 @@ func _update_enemy_info() -> void:
 		# Relative to the visible top of stone5, even when it is locked.
 		enemy_info.position=information_position()
 		page.add_child(enemy_info)
+		enemy_info.enable_reveal()
 	_refresh_panel_visibility()
 	enemy_info.present(number, information_revealed and not static_motion and info_opacity==1.)
 	information_revealed = true

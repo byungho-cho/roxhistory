@@ -26,6 +26,9 @@ const LV_FONT := preload("res://assets/fonts/NotoSansKR.ttf")
 const PANEL_SIZE := Vector2(625,264)
 const SOURCE_SIZE := Vector2(1273,537)
 const PARRY_GAP := 13.0
+const REVEAL_SHADER := preload("res://assets/ui/ch01-hill/info-reveal.gdshader")
+var composite:SubViewport
+var reveal_material:ShaderMaterial
 var shell: Control
 var content: Control
 var shown_number := -1
@@ -51,6 +54,31 @@ func _ready()->void:
 	shell.scale=PANEL_SIZE/SOURCE_SIZE;add_child(shell)
 	_picture(shell,ART.background,Rect2(Vector2.ZERO,SOURCE_SIZE),true).name="PanelBlack80"
 	_picture(shell,ART.panel,Rect2(Vector2.ZERO,SOURCE_SIZE),true).name="PanelGoldFrame"
+
+# Composite the dark backplate, masked portraits and gold frame before revealing
+# the panel. Only refresh the offscreen texture when the encounter changes.
+func enable_reveal()->void:
+	if composite!=null:return
+	composite=SubViewport.new()
+	composite.size=Vector2i(SOURCE_SIZE)
+	composite.disable_3d=true
+	composite.transparent_bg=true
+	composite.gui_disable_input=true
+	composite.render_target_update_mode=SubViewport.UPDATE_ONCE
+	add_child(composite)
+	shell.reparent(composite,false)
+	shell.scale=Vector2.ONE
+	var surface:=_picture(self,composite.get_texture(),Rect2(Vector2.ZERO,PANEL_SIZE),true)
+	surface.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	reveal_material=ShaderMaterial.new()
+	reveal_material.shader=REVEAL_SHADER
+	surface.material=reveal_material
+
+func set_reveal(amount:float)->void:
+	reveal_material.set_shader_parameter("reveal",amount)
+
+func _cache_final_pose()->void:
+	composite.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _label(parent:Node,text:String,rect:Rect2,px:int,center:=false,level:=false)->Label:
 	var l:=Label.new();parent.add_child(l);l.text=text;l.position=rect.position;l.size=rect.size;l.mouse_filter=MOUSE_FILTER_IGNORE
@@ -141,3 +169,9 @@ func present(number:int,animate:=false)->void:
 	# Keep shell/header stable; replace number/counts/cards in the same frame.
 	if is_instance_valid(content):shell.remove_child(content);content.queue_free()
 	content=next;shown_number=number
+	if composite!=null:
+		if animate:
+			composite.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE
+			portrait_transition.finished.connect(_cache_final_pose,CONNECT_ONE_SHOT)
+		else:
+			_cache_final_pose()
