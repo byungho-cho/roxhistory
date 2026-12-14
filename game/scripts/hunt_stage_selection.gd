@@ -26,13 +26,18 @@ const CAMP_OFFSET := Vector2(148,0)
 const LANDSCAPE := preload("res://assets/ui/ch01-hill/breeze.gdshader")
 const ENTRY_AUDIO := preload("res://assets/audio/uram-2sp-weight/uram-ground-thump.wav")
 const BOAR_HOOF_GAIN := .38 * preload("res://scripts/hunt_audio.gd").HUNT_GAIN
-# Coordinates in the approved 1672×941 scene.
-const STONE_RECTS := [
-	Rect2(172,597,124,86), Rect2(318.5,621,107,74), Rect2(455,615,110,76),
-	Rect2(596.5,628,103,71), Rect2(715.6,596.8,140.7,91.2), Rect2(871.5,624,105,73),
-	Rect2(1008.5,619,107,74), Rect2(1148,626,104,72), Rect2(1283.5,615,109,75),
-	Rect2(1403,558,145.95,126),
-]
+# Visible widths on the 1672-wide design canvas, independent of PNG padding.
+const STONE_GAP := 27.
+const STONE_BASE := 697.
+const STONE_WIDTHS := [108.,108.,108.,108.,121.,108.,108.,108.,108.,129.]
+const IDLE_EXTRA := preload("res://assets/ui/ch01-hill/idle.png")
+
+func stone_rect(slot:int)->Rect2:
+	var x:=(DESIGN.x-float(STONE_WIDTHS.reduce(func(total,width):return total+width))-(STONE_WIDTHS.size()-1)*STONE_GAP)*.5
+	for i in slot:x+=STONE_WIDTHS[i]+STONE_GAP
+	var height:=112. if slot==9 else 79. if slot==4 else 75.
+	return Rect2(x,STONE_BASE-height,STONE_WIDTHS[slot],height)
+
 const D0097 := "res://assets/ui/d0097/"
 const NUMBER_SIZE := 42
 const NUMBER_BOX := Vector2(110, 88)
@@ -81,6 +86,7 @@ class StageAppearance:
 	var rock: TextureRect
 	var number: Label
 	var orbit: TextureRect
+	var contact: TextureRect
 	var halo: TextureRect
 	var marker: TextureRect
 	var dim := Color.WHITE
@@ -92,6 +98,7 @@ class StageAppearance:
 
 	func paint(weight: float) -> void:
 		selection = weight
+		contact.modulate.a=.84+.16*weight
 		if halo != null: halo.modulate.a = weight
 		rock.modulate = dim
 		if rock.material != null and not rock.has_meta("next_sheen"):
@@ -141,6 +148,8 @@ var selection_halo: GradientTexture2D
 var stone_blend_shader := Shader.new()
 var backdrop: TextureRect
 var landscape:=ShaderMaterial.new()
+var planes:Array[ShaderMaterial]=[]
+var contact_gradient:=GradientTexture2D.new()
 var pollen:Node2D
 var camp_idle: Node2D
 var sparks: Node2D
@@ -197,6 +206,20 @@ func _ready() -> void:
 	backdrop=app.picture(self,FINAL_FIELD,Rect2())
 	landscape.shader=LANDSCAPE
 	backdrop.material=landscape
+	planes.append(landscape)
+	for i in [1,2]:
+		var plane:=TextureRect.new()
+		plane.name="Campsite" if i==1 else "NearGrass"
+		plane.texture=FINAL_FIELD
+		plane.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		plane.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		backdrop.add_child(plane)
+		plane.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var mat:=ShaderMaterial.new()
+		mat.shader=LANDSCAPE
+		mat.set_shader_parameter("depth_band",i)
+		planes.append(mat)
+		plane.material=mat
 	pollen=Node2D.new()
 	pollen.draw.connect(draw_pollen)
 	add_child(pollen)
@@ -208,6 +231,15 @@ func _ready() -> void:
 	soft.fill=GradientTexture2D.FILL_RADIAL
 	soft.fill_from=Vector2(.5,.5)
 	soft.fill_to=Vector2(1,.5)
+	var shade:=Gradient.new()
+	shade.offsets=PackedFloat32Array([0.,.5,.78,1.])
+	shade.colors=PackedColorArray([Color(.12,.085,.018,.34),Color(.14,.10,.02,.30),Color(.16,.12,.02,.13),Color(.15,.12,.02,0)])
+	contact_gradient.gradient=shade
+	contact_gradient.width=192
+	contact_gradient.height=32
+	contact_gradient.fill=GradientTexture2D.FILL_RADIAL
+	contact_gradient.fill_from=Vector2(.5,.5)
+	contact_gradient.fill_to=Vector2(1.,.5)
 	shadow=app.picture(self,soft,Rect2())
 	shadow.stretch_mode=TextureRect.STRETCH_SCALE
 	boar=app.picture(self,null,Rect2())
@@ -254,6 +286,11 @@ func reduce_motion() -> bool:
 func _process(delta: float) -> void:
 	if app.application_active:
 		next_shine_age+=delta
+		for button in [auto_hunt_button,prepare_button]:
+			if not is_instance_valid(button):continue
+			var shade:=button.get_node("ContactShadow") as TextureRect
+			var pressed:bool=not button.disabled and (button.is_pressed() or button.finger>=0)
+			shade.scale=shade.scale.lerp(Vector2(.90,.54) if pressed else Vector2.ONE,1.-exp(-delta*35.))
 		for appearance in stage_appearances.values():
 			if appearance.rock.has_meta("next_sheen"):
 				var faces:Array=appearance.rock.get_meta("next_faces")
@@ -263,8 +300,10 @@ func _process(delta: float) -> void:
 	camp_age+=delta
 	camp_material.set_shader_parameter("age",camp_age)
 	sparks.queue_redraw()
-	landscape.set_shader_parameter("age",camp_age)
+	paint_uniform("age",camp_age)
 	pollen.queue_redraw()
+	boar.self_modulate=Color.WHITE*(.98+.02*cos(camp_age*.28+1.2))
+	boar.self_modulate.a=1.
 	if entry_finished:
 		idle_elapsed+=delta
 		layout_boar()
@@ -279,12 +318,15 @@ func finish_entry(skipped := false) -> void:
 	if entry_finished:return
 	entry_finished=true
 	elapsed=ENTRY_END
-	landscape.set_shader_parameter("arrival",0.)
+	paint_uniform("arrival",0.)
 	breath_layer.queue_redraw()
 	if skipped:voice.stop()
 	skip_hint.hide()
 	layout_boar()
 	update_groups()
+
+func paint_uniform(key:StringName,value:Variant)->void:
+	for mat in planes:mat.set_shader_parameter(key,value)
 
 func sync_camp_idle() -> void:
 	if not is_instance_valid(camp_idle):
@@ -304,18 +346,35 @@ func sync_camp_idle() -> void:
 		sparks.draw.connect(draw_sparks)
 		camp_idle.add_child(sparks)
 	var cover:=maxf(size.x/MEADOW.x,size.y/MEADOW.y)
-	var anchor:=Vector2(size.x-boss_anchor(cover).x,size.y*.5+89.*cover)
+	var anchor:=Vector2(size.x-boss_anchor(cover).x,size.y*.5+69.*cover)
 	var factor:=minf(1.,size.x/(1300.*cover))
-	landscape.set_shader_parameter("camp_center",(anchor-backdrop.position)/cover)
-	landscape.set_shader_parameter("camp_scale",factor)
+	paint_uniform("camp_center",(anchor-backdrop.position)/cover)
+	paint_uniform("camp_scale",factor)
 	camp_idle.position=anchor+CAMP_OFFSET*cover*factor
 	camp_idle.scale=Vector2.ONE*cover*factor
 
 func boss_anchor(cover:float)->Vector2:
 	return size*.5+Vector2(minf(411.,size.x*.5/cover-135.),31.)*cover
 
+func draw_flock()->void:
+	# Cross above the horizon below the title, gliding between wing beats.
+	var t:=fposmod(camp_age-1.85,18.)
+	if t>6.8:return
+	var sky:=size.y
+	for i in 3:
+		var f:=(t-.33*i)/6.
+		if f<=0. or f>=1.:continue
+		var center:=Vector2(size.x*lerpf(.245,.763,f),sky*(.237-.049*sin(f*PI)+.012*sin(f*TAU+i)+i*.005))
+		var wing:=sin(t*14.2+i*1.3)*smoothstep(-.4,.42,cos(t*3.5+i))*.55+.32
+		var span:=sky*(.0115-.0016*i)
+		var color:=Color(.15,.235,.29,.72*smoothstep(0.,.13,f)*(1.-smoothstep(.82,1.,f)))
+		for side in [-1.,1.]:
+			var elbow:=center+Vector2(span*side*.49,-span*(.25+.36*wing))
+			pollen.draw_polyline(PackedVector2Array([center,elbow,center+Vector2(side*span,-span*wing)]),color,1.05,true)
+
 func draw_pollen()->void:
 	if static_motion:return
+	draw_flock()
 	for i in 18:
 		var t:=fposmod(camp_age*(.076+.016*sin(i))+i*.618,1.)
 		var at:=size*Vector2(fposmod(i*.382,1.)+.06*t,.91-.55*fposmod(i*.29,1.)-.1*t)
@@ -377,17 +436,23 @@ func layout_boar() -> void:
 	var unit:=minf(cover*.89,size.x/1280.)
 	var phase:=clampf((elapsed-ENTRY_DELAY)/FLIGHT_TIME,0.,1.)
 	if not entry_finished:
-		landscape.set_shader_parameter("arrival",1.-smoothstep(0.,ENTRY_END,elapsed))
+		paint_uniform("arrival",1.-smoothstep(0.,ENTRY_END,elapsed))
 	var previous_frame:=frame_index
 	var idx:=clampi(roundi((elapsed-ENTRY_DELAY)*ENTRY_FPS),0,REST_FRAME)
 	var puff:=snort_time()
 	if entry_finished and not static_motion:
 		# 20 snort frames, then four slow breathing cycles before the next snort.
 		idx=SNORT_START+int(puff*25.) if puff<.8 else BREATH_START+int(fposmod(puff-.8,2.3)*12./2.3)
-		if idle_elapsed<.85:idx=REST_FRAME
+		if idle_elapsed<.02:idx=REST_FRAME
+		var idle_cycle:=fposmod(idle_elapsed-.02,30.)
+		var glance:=idle_cycle if idle_cycle<1.4 else idle_cycle-15.1
+		var scrape:=idle_cycle-6.4 if idle_cycle<20. else idle_cycle-24.
+		if glance>=0. and glance<1.4:idx=64+int(glance/1.4*16.)
+		elif scrape>=0. and scrape<1.15:idx=80+int(scrape/1.15*16.)
 	if idx!=frame_index:
 		frame_index=idx
-		boar_frame.region=Rect2(Vector2(idx%8,floori(idx/8.))*CELL,CELL)
+		boar_frame.atlas=IDLE_EXTRA if idx>=64 else BOAR
+		boar_frame.region=Rect2(Vector2(idx%8,floori((idx%64)/8.))*CELL,CELL)
 	# Approach at a steady pace, then brake during the last quarter of the leap.
 	var remaining:=1.-phase
 	var travel:=remaining*remaining/.5 if remaining<.25 else remaining-.125
@@ -403,7 +468,7 @@ func layout_boar() -> void:
 		breath_layer.queue_redraw()
 
 func snort_time() -> float:
-	return fposmod(idle_elapsed-.85,10.)
+	return fposmod(idle_elapsed-1.85,10.)
 
 func draw_impact() -> void:
 	var unit:=boar.size.x/CELL.x
@@ -456,6 +521,7 @@ func draw_page() -> void:
 	backdrop.texture=FINAL_FIELD
 	var art_scale:=maxf(size.x/MEADOW.x,size.y/MEADOW.y)
 	backdrop.size=MEADOW*art_scale
+	paint_uniform("plane_height",backdrop.size.y)
 	backdrop.position=(size-backdrop.size)*.5
 	backdrop.position.x+=minf(0.,size.x*.5-546.*art_scale)
 	sync_camp_idle()
@@ -521,13 +587,13 @@ func draw_page() -> void:
 	prepare_button = action(footer,Rect2(830.5,PREPARE_ORIGINAL_Y,286,94),app.prepare_selected_hunt)
 	prepare_button.name="PrepareHunt"
 	prepare_button.accessibility_name="전투 준비"
-	art(prepare_button,"prepare-shadow.png",Rect2(6,75,263,17))
+	ground_shadow(prepare_button,Vector2(143,88),Vector2(320,35))
 	app.picture(prepare_button,preload(D0097+"figma-final/prepare-plate.png"),Rect2(0,0,286,90)).name = "FooterPlate"
 	engraved_title(prepare_button,"전투 준비",Rect2(91,19,164,50),32,Color("2a1408"),Color("ffd183"))
 	auto_hunt_button = action(footer, Rect2(555.5, PREPARE_ORIGINAL_Y, 247, 94), app.open_hunt_power_settings)
 	auto_hunt_button.name = "ConfigureAutoHunt"
 	auto_hunt_button.accessibility_name = "자동 전투"
-	app.picture(auto_hunt_button, preload("res://assets/ui/hunt-prep-02e/quick-shadow.svg"), Rect2(3, 75, 241, 17))
+	ground_shadow(auto_hunt_button,Vector2(124,88),Vector2(283,35))
 	var auto_plate: TextureRect = app.picture(auto_hunt_button, preload(D0097+"figma-final/auto-plate.png"), Rect2(0, 0, 247, 90))
 	auto_plate.name = "FooterPlate"
 	auto_plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -580,6 +646,14 @@ func close_chapter_preview() -> void:
 		preview.queue_free()
 		set_process(true)
 
+func ground_shadow(control:DemoButton,center:Vector2,extent:Vector2)->TextureRect:
+	var shade:TextureRect=app.picture(control,contact_gradient,Rect2(center-extent*.5,extent))
+	shade.name="ContactShadow"
+	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	shade.stretch_mode=TextureRect.STRETCH_SCALE
+	shade.pivot_offset=extent*.5
+	return shade
+
 func add_stage(slot: int) -> void:
 	var boss := slot==9
 	var midboss := slot==4
@@ -589,7 +663,7 @@ func add_stage(slot: int) -> void:
 	var done: bool = unlocked and completed.get(HUNT_CHAPTER_ONE.STAGE_KEYS[slot], false) == true
 	var selected: bool = unlocked and stage_id==app.hunt_stage
 	var current := unlocked and HUNT_CHAPTER_ONE.next_number(completed)==slot+1
-	var stone: Rect2 = STONE_RECTS[slot]
+	var stone: Rect2 = stone_rect(slot)
 	var tile := action(footer,stone.grow(7),choose.bind(stage_id))
 	tile.name="HuntStage%d"%stage_id
 	tile.disabled=not unlocked
@@ -600,6 +674,8 @@ func add_stage(slot: int) -> void:
 	tile.accessibility_name="%d단계%s"%[slot+1," 잠김" if not unlocked else ""]
 	var appearance := StageAppearance.new()
 	appearance.tile = tile
+	var foot:=Vector2(stone.get_center().x,stone.end.y)-tile.position
+	appearance.contact=ground_shadow(tile,foot,Vector2(stone.size.x*1.32,stone.size.x*.22))
 	if unlocked:
 		var spread := Vector2(22, 13) * (stone.size.x / 110.0)
 		var halo_rect := Rect2(stone.position - tile.position - spread, stone.size + 2.0 * spread)
@@ -609,9 +685,9 @@ func add_stage(slot: int) -> void:
 		if appearance.halo!=null:appearance.halo.modulate=Color(1,.12,.08,1)
 	var state:="cleared" if done else "next" if current else "locked"
 	var skin:="boss_final_10.png" if boss else "boss_mid_05.png" if midboss else "%s_%02d.png"%[state,slot+1]
-	var extent:=Vector2(164,134)*stone.size.x/118.*(.82 if midboss else 1.)
 	var texture:Texture2D=load(D0097+"stages/"+skin)
 	var ink:=Rect2(texture.get_image().get_used_rect())
+	var extent:=texture.get_size()*(stone.size.x/ink.size.x)
 	var factor:=extent/texture.get_size()
 	var at:=Vector2(stone.get_center().x-ink.get_center().x*factor.x,stone.end.y-ink.end.y*factor.y)
 	appearance.rock=app.picture(tile,load(D0097+"stages/"+skin),Rect2(at-tile.position,extent))
@@ -645,6 +721,16 @@ func add_stage(slot: int) -> void:
 	appearance.shadow_color = Color(.16,.10,.06,.72) if done else Color(.58,.53,.47,.55)
 	appearance.number = title(tile, "", Rect2(number_at - number_pivot, NUMBER_BOX), NUMBER_SIZE)
 	appearance.number.name = "StageNumber"
+	if midboss or boss:
+		# Match the engraved digit centers on the shared 328 x 268 plates.
+		var glyph:=Vector2(156,134) if boss else Vector2(155,169)
+		appearance.number.position=appearance.rock.position+glyph*factor-number_pivot
+		appearance.number.text=str(slot+1)
+		appearance.number.add_theme_font_size_override("font_size",34 if boss else 30)
+		appearance.number_color=Color("ffe8bd") if unlocked else Color("bfae98")
+		appearance.shadow_color=Color("231719")
+		appearance.number.add_theme_color_override("font_outline_color",Color("28191a"))
+		appearance.number.add_theme_constant_override("outline_size",3)
 	appearance.number.pivot_offset = number_pivot
 	appearance.number.add_theme_constant_override("shadow_offset_y",1)
 	appearance.show_selection(selected, false)
@@ -818,7 +904,7 @@ func action(parent: Control, rect: Rect2, callback: Callable) -> DemoButton:
 const StageInformation := preload("res://scripts/hunt_stage_information.gd")
 
 func information_position()->Vector2:
-	var top:=STONE_RECTS[4].position.y+footer.position.y
+	var top:=stone_rect(4).position.y+footer.position.y
 	if is_instance_valid(information_stone):
 		var global_top:=information_stone.get_global_transform()*Vector2(0,float(information_stone.get_meta("ink_top",0.)))
 		top=(page.get_global_transform().affine_inverse()*global_top).y
