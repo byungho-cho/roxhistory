@@ -144,6 +144,9 @@ var story_uram_stun_art := RES060Parry.new()
 var story_first_charge_resolved := false
 var story_taught_parry := false
 
+func _enemy_skill_turn(i:int, u:Dictionary) -> bool:
+	return i >= ally_slots and _story_enemy_can_use_skill(u) and int(elapsed*1.45+i)%4==0
+
 func _story_teaching_first_charge() -> bool:
 	if story_encounter.is_empty() or story_first_charge_resolved or units.size() < 4:
 		return false
@@ -1328,6 +1331,8 @@ const AGGRO_ROLE_RADIUS := 98.0 # Twice the existing 49 px enemy basic standoff.
 const AGGRO_MIN_DISTANCE := .01
 const AGGRO_ROLE_WEIGHTS := {"uram":1.2,"hangyeol":1.1,"saebom":1.0}
 const AGGRO_SLOT_GAP := 48.0
+const FINAL_BOAR_PAUSE_AT := 3.55
+const FINAL_BOAR_FIRST_RUSH_AT := 4.98
 
 func _within_uram_aggro(i:int)->bool:
 	return units[1].hp>0 and (units[i].feet as Vector2).distance_to(units[1].feet)<=_enemy_reach(AGGRO_ROLE_RADIUS)
@@ -2331,6 +2336,18 @@ func _step(dt:float)->void:
 			if u.move!=gait:_play(u,gait)
 			if formation_aggro or (taunt_walk and units.size()==ally_slots+3):_approach_enemy_slot(i,target,dt)
 			else:_approach(i,theirs,dt)
+			# Keep steering toward the slot. Only a basic may start short of it.
+			if ordinary_enemy and u.id == "adult" and story_encounter.get("number", 0) == 10 and elapsed >= u.next:
+				# Preserve the first rush wind-up. If its lane stays blocked, keep
+				# fighting until the normal rush path can take over.
+				if u.get("first_rush", false):
+					if _enemy_skill_turn(i, u):
+						continue
+				elif elapsed >= FINAL_BOAR_PAUSE_AT:
+					if elapsed < FINAL_BOAR_FIRST_RUSH_AT or not ours.is_equal_approx(u.feet):
+						continue
+				if u.feet.distance_to(theirs) <= _gap(i) + 8.0:
+					_begin(i, "attack", target)
 		elif i == 0 and story_han_view != null and story_join_slot != 1 and elapsed < han_entry_draw_at + (HAN_READY_SETTLE if story_han_view.hunt137 else HanHuntGrip.DURATION):
 			if not is_finite(han_entry_draw_at):
 				han_entry_draw_at = elapsed
@@ -2345,17 +2362,17 @@ func _step(dt:float)->void:
 		elif elapsed>=u.next:
 			var teaching := _story_teaching_first_charge()
 			if u.id=="adult" and story_encounter.get("number",0)==10 and not u.get("first_rush",false):
-				if elapsed>=4.98:
+				if elapsed>=FINAL_BOAR_FIRST_RUSH_AT:
 					u.first_rush=true
 					_begin(i,"skill",target)
-				elif elapsed<3.55:_begin(i,"attack",target)
+				elif elapsed<FINAL_BOAR_PAUSE_AT:_begin(i,"attack",target)
 				elif u.move!="idle":_play(u,"idle")
 				continue
 			var first_charge := teaching and i == ally_slots
 			if first_charge and int(story_encounter.get("number",0))==5 and units[1].sp+.000001<3.0:
 				if u.move!="idle":_play(u,"idle")
 				continue
-			_begin(i,"skill" if first_charge or (i >= ally_slots and _story_enemy_can_use_skill(u) and int(elapsed*1.45+i)%4==0) else "attack",target)
+			_begin(i,"skill" if first_charge or _enemy_skill_turn(i, u) else "attack",target)
 		elif u.move!="idle":_play(u,"idle")
 	_update_projectiles(dt)
 	while not campaign_bolts.is_empty() and elapsed - float(campaign_bolts[0].at) > 1.50:
