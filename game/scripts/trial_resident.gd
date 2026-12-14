@@ -174,8 +174,11 @@ func work_status()->String:
 	if jobs.model.chief_level()<=0:return "촌장집 필요"
 	var item:=jobs.entry(resident_id)
 	if not item.cargo.is_empty():
+		var kind:=str(item.cargo.kind)
+		if ResourceStorage.room(jobs.model,kind)<=0:return "창고 가득"
 		if job_phase=="wait":return "전달 대기"
-		return "주민 움집으로 운반 중"
+		return ResourceStorage.delivery_name(jobs.model,kind)+" 운반 중"
+	if item.job in ["wood","stone"] and ResourceStorage.room(jobs.model,item.job)<=0:return "창고 가득"
 	if item.job=="idle":return "미배정"
 	if item.job=="guard":return "초소 근무 중" if job_phase=="guard" else "초소로 이동 중"
 	if item.job=="farmer":

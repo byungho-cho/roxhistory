@@ -2026,6 +2026,10 @@ func cancel_build_preview()->void:
 		var layout := world.get_node_or_null("VillageLayout") as VillageLayout
 		if layout: layout.set_move_grid(false)
 
+func show_build_shortage()->void:
+	build_preview.cost_display.flash_shortage()
+	toast(ResourceStorage.shortage_hint(model,build_preview.cost_display.last_cost))
+
 func confirm_build_preview()->void:
 	if not is_instance_valid(build_preview) or not build_preview.active() or not application_active or modal:return
 	var reason:String=build_preview.block_reason()
@@ -2034,8 +2038,7 @@ func confirm_build_preview()->void:
 	if not build_preview.moving_key.is_empty():return
 	build_preview.refresh_cost()
 	if build_preview.cost_display.shortage != Vector2i.ZERO:
-		toast("",0)
-		build_preview.cost_display.flash_shortage()
+		show_build_shortage()
 		return
 	if not can_build_selected(): return
 	if model.begin_construction(build_kind,at):
@@ -2122,8 +2125,7 @@ func build_action() -> void:
 	if world.selected_site<0:toast("건설할 위치를 선택해 주세요");return
 	build_preview.refresh_cost()
 	if build_preview.cost_display.shortage != Vector2i.ZERO:
-		toast("",0)
-		build_preview.cost_display.flash_shortage()
+		show_build_shortage()
 		return
 	if not can_build_selected(): return
 	build_preview.select_position(DemoConfig.BUILD_SITES[world.selected_site],build_kind)

@@ -35,6 +35,7 @@ func run()->void:
 	check(model.state.wood==before and not jobs.entry(worker.resident_id).cargo.is_empty(),"Remote loaded cargo is not credited")
 	jobs.assign(worker.resident_id,"idle")
 	check(worker.job_depot.is_finite(),"Route to active depot")
+	check("제재소" in worker.work_status(),"Unassigned carrier still indicates actual depot")
 	if worker.job_depot.is_finite():worker.position=worker.job_depot
 	worker._job_tick(.016)
 	check(model.state.wood==before+10 and jobs.entry(worker.resident_id).cargo.is_empty(),"Stopped actor delivers old cargo only at depot")

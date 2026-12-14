@@ -130,9 +130,9 @@ func _ready() -> void:
 	var time := "%d초" % seconds if seconds<60 else "%d분" % (seconds/60)
 	action(Rect2(282,300,176,44),"즉시 업그레이드",str(BuildingRules.INSTANT_DIAMOND_COST),preload(UPDATE_ART+"diamond-premium-illustrated.png"),true)
 	action(Rect2(476,300,176,44),"업그레이드",time,preload(UPDATE_ART+"hourglass-teal-amber-illustrated.png"),false)
-	unsupported_notice=FigmaArt.text(art,"",Rect2(251,249,150,27),16,FigmaArt.BODY,Color("fff4d6"))
-	unsupported_notice.add_theme_color_override("font_outline_color",Color("503016"))
-	unsupported_notice.add_theme_constant_override("outline_size",8)
+	unsupported_notice=FigmaArt.text(art,"",Rect2(0,300,272,44),14,FigmaArt.BODY,Color("553820"))
+	unsupported_notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	unsupported_notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	unsupported_notice.modulate.a=0.0
 	refresh_cost_ink()
 	app.model.changed.connect(refresh_cost_ink)
@@ -180,6 +180,7 @@ func play_shortage() -> bool:
 	refresh_cost_ink()
 	if resource_deficit("wood")<=0 and resource_deficit("stone")<=0: return false
 	app.audio.cue("upgrade_insufficient")
+	show_instant_notice(ResourceStorage.shortage_hint(app.model,costs))
 	if app.reduced_ui_motion(): return true
 	if shortage_motion and shortage_motion.is_valid(): shortage_motion.kill()
 	shortage_motion = create_tween().set_parallel()
@@ -226,7 +227,7 @@ func show_instant_notice(message: String) -> void:
 	if notice_fade and notice_fade.is_valid():notice_fade.kill()
 	unsupported_notice.modulate.a=1.0
 	notice_fade=create_tween()
-	notice_fade.tween_property(unsupported_notice,"modulate:a",0.0,.2).set_delay(1.1)
+	notice_fade.tween_property(unsupported_notice,"modulate:a",0.0,.2).set_delay(2.5)
 
 func fit() -> void:
 	var factor := minf(1.0,minf(size.x/DESIGN_SIZE.x,size.y/DESIGN_SIZE.y))
@@ -234,6 +235,9 @@ func fit() -> void:
 	art.position=Vector2(0,(size.y-art.size.y*factor)*.5)
 	if factor<=0.0 or footer_buttons.size()!=2: return
 	var anchor := (size-art.position)/factor
+	if is_instance_valid(unsupported_notice):
+		unsupported_notice.position=Vector2(0,anchor.y-44)
+		unsupported_notice.size=Vector2(anchor.x-380,44)
 	for i in footer_buttons.size():
 		footer_buttons[i].position = anchor-Vector2(370-194*i,44)
 	header_rule.size.x = anchor.x

@@ -8,6 +8,8 @@ var waiting_overlay: ColorRect
 var assignment_list: VBoxContainer
 var assignment_count: Label
 var assignment_building := ""
+var status_labels:Array[Label]=[]
+var status_elapsed:=0.0
 const JOB_NAMES:={"idle":"미배정","wood":"나무꾼","stone":"석공","farmer":"농부","guard":"보초"}
 func _init(owner_app:Node)->void:app=owner_app
 func _ready()->void:
@@ -139,6 +141,35 @@ func assignment_slot(parent: Control, callback: Callable, texture: Texture2D, re
 		button.focus_mode = Control.FOCUS_NONE
 	return button
 
+func add_delivery_label(parent:Control,id:String)->void:
+	var line:Label=app.label(parent,"",11)
+	line.name="DeliveryStatus"
+	line.position=Vector2(-5,71)
+	line.size=Vector2(80,34)
+	line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	line.set_meta("resident_id",id)
+	status_labels.append(line)
+	update_delivery_label(line)
+
+func update_delivery_label(line:Label)->void:
+	var id:String=line.get_meta("resident_id")
+	var item:=ResidentJobs.new(app.model).entry(id)
+	var message:=""
+	var full:=false
+	if not item.cargo.is_empty():
+		var kind:=str(item.cargo.kind)
+		full=ResourceStorage.room(app.model,kind)==0
+		var resource_name:String={"wood":"목재","stone":"석재","grain":"식량"}[kind]
+		var detail:=status(id)
+		message="%s %d\n%s"%[resource_name,item.cargo.amount,detail]
+	elif item.job in ["wood","stone","farmer"]:
+		message=status(id)
+		full=message=="창고 가득"
+	if line.text!=message:
+		line.text=message
+		line.add_theme_color_override("font_color",Color("992d18") if full else Color("433020"))
+
 func textured_action(parent: Control, caption: String, callback: Callable, texture: Texture2D) -> DemoButton:
 	var button := action(parent,caption,callback)
 	button.get_node("AssignmentActionSkin").hide()
@@ -189,6 +220,7 @@ func refresh_assignment_panel() -> void:
 	if not is_instance_valid(assignment_list) or not is_instance_valid(app.overlay) or not app.overlay.is_ancestor_of(assignment_list):
 		return
 	close_waiting()
+	status_labels.clear()
 	var list := assignment_list
 	for child in list.get_children():
 		list.remove_child(child)
@@ -252,6 +284,10 @@ func refresh_assignment_panel() -> void:
 			slot.reparent(holder,false)
 			slot.position = Vector2.ZERO
 			slot.size = holder.custom_minimum_size
+			if job!="guard" or not item.cargo.is_empty():
+				rail.custom_minimum_size.y=120
+				holder.custom_minimum_size.y=106
+				add_delivery_label(holder,id)
 			var remove := HudButtons.create(holder,false,unassign_resident.bind(id),"UnassignResident")
 			remove.custom_minimum_size = Vector2(18,18)
 			remove.size = Vector2(18,18)
@@ -376,6 +412,10 @@ func show_waiting(job: String, target: String, occupant := "") -> void:
 			callback = choose_replacement.bind(id,selected,replace,slots)
 		var slot := assignment_slot(slots,callback,portrait_for(id),Rect2(9,3,52,52),display_name(id),"picker")
 		slot.set_meta("resident_id",id)
+		if not jobs.entry(id).cargo.is_empty():
+			rail.custom_minimum_size.y=120
+			slot.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
+			add_delivery_label(slot,id)
 
 func choose_replacement(id: String, selected: Array, replace: DemoButton, slots: HBoxContainer) -> void:
 	selected[0] = id
@@ -484,6 +524,13 @@ func open_bubble_assignment(key: String) -> void:
 
 func _process(_delta:float)->void:
 	if not is_instance_valid(app.world):return
+	if not status_labels.is_empty():
+		status_elapsed+=_delta
+		if status_elapsed>=.25:
+			status_elapsed=0.
+			for i in range(status_labels.size()-1,-1,-1):
+				if not is_instance_valid(status_labels[i]):status_labels.remove_at(i)
+				else:update_delivery_label(status_labels[i])
 	var keys:Array[String]=[]
 	if app.model.chief_level()>0:keys.append("chief")
 	for key in OwnedBuildingUpgrades.keys(app.model):

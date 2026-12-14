@@ -64,6 +64,7 @@ func run():
 	var state:Dictionary=app.model.state.duplicate(true);state.wood=int(quote.wood)-3;app.model.commit(state);await frames()
 	var before:Dictionary=app.model.state.duplicate(true);await tap(cost.confirm_button.get_global_rect().get_center());await frames()
 	ck(app.model.construction_jobs().is_empty() and app.model.state.wood==before.wood,"shortage does not spend or start")
+	ck("나무" in app.toast_label.text and "바위" not in app.toast_label.text,"Only missing wood gets gathering guidance")
 	ck(cost.resource_groups.size()==2 and cost.amounts[0].text=="%d/%d"%[int(quote.wood)-3,int(quote.wood)] and cost.flashed,"owned/required without badge; grouped confirmation feedback")
 	ck(cost.find_children("*","Panel",true,false).is_empty(),"no shortage badges or red rings")
 	var wood_group=cost.resource_groups[0];var stone_group=cost.resource_groups[1]
@@ -79,6 +80,7 @@ func run():
 	await tap(cost.confirm_button.get_global_rect().get_center());cost.flash_shortage()
 	for motion in cost.shake_tweens:motion.pause();motion.custom_step(.035)
 	ck(absf(cost.resource_groups[0].position.x)>.1 and absf(cost.resource_groups[1].position.x)>.1,"both deficient groups shake together")
+	ck("나무" in app.toast_label.text and "바위" in app.toast_label.text,"Both missing resources get guidance")
 	ck(app.model.construction_jobs().is_empty() and app.model.state.wood==int(quote.wood)-3 and app.model.state.stone==int(quote.stone)-2,"multiple shortages cannot spend or start")
 	cost.stop_shakes();await shot("multiple-shortage")
 	await tap(cost.cancel_button.get_global_rect().get_center());ck(not app.build_preview.active() and app.model.state.wood==before.wood,"pre-build cancellation spends nothing")
