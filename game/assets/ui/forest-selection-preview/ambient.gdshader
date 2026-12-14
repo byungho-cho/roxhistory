@@ -24,12 +24,12 @@ void fragment(){
 		vec2 q = p-vec2(1374.,271.);
 		float face = 1.-smoothstep(.56,1.,length(vec2(q.x/99.,(q.y+.16*q.x)/39.)));
 		float phase = TIME*(TAU/12.);
-		float sweep = (q.x+.45*q.y+118.*sin(phase))/51.;
+		float sweep = (q.x+.45*q.y+118.*sin(phase))/57.;
 		float sun = face*exp(-sweep*sweep)*smoothstep(-.35,.95,-cos(phase));
 		vec2 offset = vec2(0.,3./720.);
 		float relief = art.r-.5*(texture(TEXTURE,uv+offset).r+texture(TEXTURE,uv-offset).r);
 		float etching = smoothstep(.008,.092,relief)*smoothstep(.48,.7,art.r);
-		art.rgb += vec3(1.,.83,.52)*sun*(.045+.115*etching);
+		art.rgb += vec3(1.,.83,.52)*sun*(.055+.165*etching);
 	}
 	// Warm grazing sunlight on the rock face, in original painting coordinates.
 	if(chapter==3 && p.x>425. && p.x<1100. && p.y>70. && p.y<450.){
