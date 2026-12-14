@@ -86,7 +86,7 @@ func _physics_process(delta:float) -> void:
 	elif next=="build":
 		if str(app.world.selected_site)==id:app.build_action()
 		else:app.toast("건설 부지 선택이 바뀌었어요")
-	elif str(app.world.nearest().get("id",""))==id:app.gather_action(id)
+	elif app.world.in_gather_range(app.world.gather_target(id)):app.gather_action(id)
 	else:app.toast("채집 대상이 바뀌었어요. 다시 선택해 주세요")
 
 func plan_route(destination:Vector2,blocked:Array)->PackedVector2Array:

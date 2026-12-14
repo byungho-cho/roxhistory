@@ -96,7 +96,7 @@ func run()->void:
  app.gestures._input(drag);app.gestures._process(.8)
  check(not app.modal,"Drag cancels demolition hold")
  app.gestures.clear()
- app._process(.01);check(not app.context_panel.visible,"Passive lower hint hidden")
+ app._process(.01);check(app.stage.find_child("ContextPanel",true,false)==null,"Passive lower hint hidden")
  app.toast("저장 오류",2);app._process(.01);check(app.toast_panel.visible,"Required error toast retained")
  app.show_screen("title");await frames()
  var horn:Control=app.stage.get_node("SoundToggle")

@@ -41,8 +41,7 @@ func run()->void:
 	check(app.world.player.position.distance_to(Vector2(1320,910))<5,"A newly blocked waypoint is replanned and the destination is reached")
 	check(app.navigation.action=="" and app.navigation.trail.crumbs.is_empty(),"Replanned arrival leaves no stale action or route")
 	obstacle.queue_free();await frames(2)
-	app.context_panel.show()
-	check(not app.gestures.ui_hit(app.context_panel.get_global_rect().get_center()),"Noninteractive gathering hint does not block resource taps")
+	check(not app.gestures.ui_hit(Vector2(app.w*.5,app.h-140)),"Noninteractive gathering hint does not block resource taps")
 	for size in [Vector2i(370,896),Vector2i(896,370),Vector2i(816,616)]:
 		root.size=size;await frames(10)
 		app.world.player.zoom_at(app.world.player.get_viewport_rect().size*.5,1)

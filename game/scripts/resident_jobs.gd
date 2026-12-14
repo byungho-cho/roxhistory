@@ -109,7 +109,7 @@ func harvest(id:String,node_id:String,now:float=-1.0)->bool:
 		return _commit(next)
 	return false
 
-# Arrival atomically accepts remaining capacity and discards only this load overflow.
+# A full depot leaves the undelivered portion on the worker, including across saves.
 func deposit(id:String)->bool:
 	if model.busy or not available(id):return false
 	var item:=entry(id)
@@ -118,7 +118,11 @@ func deposit(id:String)->bool:
 	if not ResourceStorage.destination(model,kind,Vector2.ZERO).is_finite():return false
 
 	var next:=model.state.duplicate(true)
-	ResourceStorage.receive(model,next,kind,amount);item.cargo={};next.resident_jobs[id]=item
+	var delivered:=ResourceStorage.receive(model,next,kind,amount)
+	if delivered==0:return false
+	if delivered==amount:item.cargo={}
+	else:item.cargo.amount=amount-delivered
+	next.resident_jobs[id]=item
 	return _commit(next)
 
 func assigned_to(building:String)->String:

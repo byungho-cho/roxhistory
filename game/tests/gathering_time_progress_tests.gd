@@ -9,7 +9,7 @@ func frames(n:int)->void:
 	for i in n:await process_frame
 func run()->void:
 	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames(5)
-	app.model=GameState.new(SaveStore.new("user://gather_time_%s"%Time.get_ticks_usec()));app.model.start_new();app.enter_game();app.set_process(false);await frames(15)
+	app.model=GameState.new(SaveStore.new("user://gather_time_%s"%Time.get_ticks_usec()));app.model.start_new({},true);await app.enter_game();app.set_process(false);await frames(15)
 	var construction:ConstructionProgress=app.stage.get_node("ConstructionTimeProgress")
 	check(not app.stage.has_node("GatheringTimeProgress"),"No duplicate upper gathering bar")
 	for kind in ["wood","stone"]:
@@ -28,7 +28,9 @@ func run()->void:
 		app.world.player.position=DemoConfig.point(target.position)+Vector2(30,30)
 		app.gather_action(str(target.id))
 		check(app.task=="gather" and indicator.kind==kind and not app.task_bar.visible,"Gather uses the small resource indicator")
-		app.world.feedback.update_work(app.task_total*.5,app.task_total)
+		app.world.player.action_time=DemoPlayer.VILLAGE_HAN.GATHER_PREPARE_SECONDS
+		app._process(.001)
+		app._process(app.task_total*.5)
 		check(indicator.bar_time>0 and is_equal_approx(indicator.action_progress,.5),"Small bar shows actual gathering progress")
 		if "--capture-gather" in OS.get_cmdline_user_args():
 			await RenderingServer.frame_post_draw
@@ -38,7 +40,9 @@ func run()->void:
 		app.finish_task()
 		check(indicator.bar_time==0 and app.model.state[kind]>paid,"Completion awards resources and clears the indicator")
 		app.gather_action(str(target.id))
-		app.world.feedback.update_work(app.task_total*.5,app.task_total)
+		app.world.player.action_time=DemoPlayer.VILLAGE_HAN.GATHER_PREPARE_SECONDS
+		app._process(.001)
+		app._process(app.task_total*.5)
 		app.cancel_task()
 		check(indicator.bar_time==0,"Cancellation clears the indicator")
 	app.task="build";app.task_total=2;app.task_remaining=1;construction._process(0)

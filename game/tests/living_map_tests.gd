@@ -7,7 +7,7 @@ func check(ok:bool,message:String) -> void:
 	if not ok:failed.append(message);push_error(message)
 func snap(file:String) -> void:
 	await process_frame;await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("res://reports/"+file+".png")
+	root.get_texture().get_image().save_png("user://"+file+".png")
 func run() -> void:
 	var app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await process_frame;app.show_screen("region")
 	var map:RegionSelection=app.region_selection
@@ -92,4 +92,4 @@ func run() -> void:
 	check(map.zoom==1.7,"Environment retains manual camera zoom")
 	app.queue_free();await process_frame;await process_frame
 	var report:={"checks":checks,"failed":failed,"utc":Time.get_datetime_string_from_system(true),"scope":"Native Godot; visual captures require separate review; not Android hardware"}
-	FileAccess.open("res://reports/living-map-tests.json",FileAccess.WRITE).store_string(JSON.stringify(report,"  "));print(JSON.stringify(report));quit(0 if failed.is_empty() else 1)
+	FileAccess.open("user://living-map-tests.json",FileAccess.WRITE).store_string(JSON.stringify(report,"  "));print(JSON.stringify(report));quit(0 if failed.is_empty() else 1)

@@ -11,7 +11,6 @@ var overlay: Control
 var joystick: DemoJoystick
 var objective: Label
 var quest_hud: QuestHud
-var context: Label
 var gather_button: DemoButton
 var build_button: DemoButton
 var build_lock_icon: TextureRect
@@ -184,7 +183,6 @@ var task_target := ""
 var task_site := -1
 var gather_approach:=false
 var danger_move_bubble: Control
-var approach_elapsed:=0.0
 var application_active := true
 var hero_level_up
 var task_remaining := 0.0
@@ -207,7 +205,6 @@ var w := 960.0
 var h := 540.0
 var rebuilding := false
 var audio: DemoSoundscape
-var context_panel: PanelContainer
 var toast_panel: PanelContainer
 var gestures: WorldGestures
 var chrome: PlayChrome
@@ -969,6 +966,7 @@ func cover_intro(covered: Callable, thin_mist := false) -> void:
 
 func show_delayed_village_spinner() -> void:
 	var cloud := intro_cloud
+	if not is_instance_valid(cloud):return
 	var spinner := label(cloud,"◌",23,Color("665846"))
 	spinner.hide()
 	spinner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1529,7 +1527,9 @@ void fragment() {
 	debug_shortcut.name="PerformanceDebugShortcut"
 	debug_shortcut.custom_minimum_size=Vector2.ZERO
 	debug_shortcut.size=Vector2(48,48)
-	debug_shortcut.position=Vector2(w-safe.x-48,action_row.position.y-124)
+	# Reserve the return button's slot even while the camera hides it.
+	var lab_y:=maxf(action_row.position.y-181.,return_village_button.position.y+57.)
+	debug_shortcut.position=Vector2(w-safe.x-48,lab_y+57.)
 	debug_shortcut.z_index=36
 	add_lab_entry(debug_shortcut.position-Vector2(0,57))
 	debug_shortcut_icon=picture(debug_shortcut,preload("res://assets/ui/v0158/debug-bug.svg"),Rect2(9,9,30,30))
@@ -1597,10 +1597,6 @@ void fragment() {
 	building_menu=BuildingMenu.new(self)
 	queued_action_indicator=QueuedActionIndicator.new(self);stage.add_child(queued_action_indicator)
 	build_preview=BuildPreview.new(self);world.add_child(build_preview)
-	var dark:=DemoArt.panel(true)
-	context_panel=PanelContainer.new();stage.add_child(context_panel);context_panel.position=Vector2(w*.5-145,h-safe.y-108);context_panel.size=Vector2(290,32);context_panel.add_theme_stylebox_override("panel",dark);context_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	context=label(context_panel,"",13,Color("fff0cd"));context.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	context_panel.hide()
 	task_bar=ProgressBar.new();task_bar.mouse_filter=Control.MOUSE_FILTER_IGNORE;task_bar.show_percentage=false;task_bar.position=Vector2(w*.5-100,h-safe.y-120);task_bar.size=Vector2(200,7);stage.add_child(task_bar);task_bar.visible=false
 	chrome=PlayChrome.new(self);chrome.z_index=30;stage.add_child(chrome);chrome.size=Vector2(w,h)
 	resident_panel=ResidentPanel.new(self);stage.add_child(resident_panel)
@@ -1706,7 +1702,7 @@ func switch_map_scene()->void:
 		world.player.direction=Vector2.ZERO
 		return_village_button.hide()
 		cancel_build_preview()
-		context_panel.hide();task_bar.hide()
+		task_bar.hide()
 	chrome.queue_redraw()
 
 func recenter_map()->void:
@@ -1879,7 +1875,6 @@ func _process(delta: float) -> void:
 		var closest:=Geometry2D.get_closest_point_to_segment(world.player.position,world.SHORE[i],world.SHORE[i+1])
 		river_distance=minf(river_distance,world.player.position.distance_to(closest))
 	audio.river_proximity=1.0-smoothstep(80,720,river_distance)
-	context_panel.visible = false # Passive lower hints are replaced by world markers/HUD states.
 	var direction := Vector2.ZERO
 	if not modal and application_active and not gestures.blocked and not tutorial.active():
 		if is_instance_valid(joystick): direction = joystick.value
@@ -1891,24 +1886,20 @@ func _process(delta: float) -> void:
 	world.player.direction = direction
 	world.player.presentation_paused = modal or not application_active
 	if task != "" and not modal and application_active:
-		var cancel := false
-		if task == "gather":
-			var n := world.nearest()
-			cancel = cancel or str(n.get("id","")) != task_target or direction.length() > 0.12
-		else:
-			cancel = direction.length() > 0.12
-		if cancel:
+		var reason := ""
+		if direction.length()>0.12:
+			reason="작업 범위를 벗어나 멈췄습니다."
+		elif task=="gather":
+			var target:=world.gather_target(task_target)
+			if target.is_empty() or world.exhausted(target):
+				reason="채집 대상이 사라졌어요"
+			elif not world.in_gather_range(target):
+				reason="작업 범위를 벗어나 멈췄습니다."
+			elif not model.owns_gather(task_target,"hero") or not model.can_gather_active_node(target,"hero"):
+				reason=ResourceStorage.gather_reason(model,task_target)
+		if not reason.is_empty():
 			cancel_task()
-			toast("작업 범위를 벗어나 멈췄습니다.")
-		elif gather_approach:
-			approach_elapsed+=delta
-			if world.player.position.distance_to(world.player.work_destination)<3:
-				gather_approach=false;world.player.work_destination=Vector2.INF
-				world.player.face_target(world.art_nodes[task_target].position)
-				world.player.set_activity("gather");task_bar.visible=false
-				context.text="채집 중… 이동하면 멈춥니다"
-			elif approach_elapsed>1.5:
-				cancel_task();toast("자원 옆의 빈 공간으로 이동해 주세요")
+			toast(reason)
 		elif task=="gather" and world.player.activity=="gather_prepare":
 			if world.player.action_time>=DemoPlayer.VILLAGE_HAN.GATHER_PREPARE_SECONDS:
 				world.player.set_activity("gather")
@@ -1918,10 +1909,9 @@ func _process(delta: float) -> void:
 			world.feedback.update_work(task_total-task_remaining,task_total)
 			task_bar.value = (1.0-task_remaining/task_total)*100
 			if task_remaining <= 0: finish_task()
-	var near := world.nearest()
-	var working_hint := "채집 중… 이동하면 멈춥니다" if task=="gather" else "보금자리 건설 중…"
-	gather_button.hint_text=working_hint if task!="" else ("자원 가까이 이동해 주세요" if near.is_empty() else "작업을 마친 뒤 사용할 수 있어요")
-	build_button.hint_text=working_hint if task!="" else ("완성된 보금자리입니다" if (model.built_count()>=DemoConfig.MAX_RESIDENT_HOMES) else (model.building_requirement("hut") if not model.can_build() else "움집을 선택하고 건설할 부지를 골라 주세요"))
+	# Disabled controls only need a reason during the guide or a modal.
+	gather_button.hint_text="안내를 마친 뒤 채집할 수 있어요"
+	build_button.hint_text="안내를 마친 뒤 건설할 수 있어요"
 	gather_button.set_working(task=="gather");build_button.set_working(task=="build")
 	gather_button.text="채집"
 	build_button.text="건설"
@@ -1932,21 +1922,33 @@ func _process(delta: float) -> void:
 	if build_lock_icon.visible:build_button.hint_text="목재·석재 채집 보상을 받으면 건설할 수 있어요"
 	style_action_state(gather_button)
 	style_action_state(build_button)
-	if task == "":
-		context.text = ""
-		if world.near_site() and not (model.built_count()>=DemoConfig.MAX_RESIDENT_HOMES):
-			context.text = "보금자리 터 · 건설 가능" if model.can_build() else "보금자리 터 · 나무와 돌을 모아 주세요"
-		elif not (model.built_count()>=DemoConfig.MAX_RESIDENT_HOMES) and world.player.position.distance_to(world.site.position) < 150:
-			context.text = "보금자리 터 아래쪽 입구로 이동해 주세요"
-		elif model.can_build():
-			context.text = "재료 준비 완료 · 금빛 터에서 건설"
-		elif not near.is_empty():
-			var ready: bool = model.state[near.kind] >= (DemoConfig.get_data().wood_cost if near.kind == "wood" else DemoConfig.get_data().stone_cost)
-			context.text = ("나무 준비 완료 · 돌을 찾아보세요" if near.kind == "wood" else "돌 준비 완료 · 나무를 찾아보세요") if ready and not (model.built_count()>=DemoConfig.MAX_RESIDENT_HOMES) else ("나무" if near.kind == "wood" else "돌")+" · 채집 버튼을 누르세요"
 	autosave += delta
 	if autosave >= 8 and not modal and task == "":
 		autosave = 0
 		model.save_position(world.player.position)
+
+func _find_gather_route()->bool:
+	var origin:=world.player.position
+	var candidates:Array=[]
+	var full:Dictionary={}
+	var claimed:=false
+	for node in world.resource_layout_view():
+		if world.exhausted(node) or origin.distance_to(DemoConfig.point(node.position))>GATHER_SEARCH_RADIUS:continue
+		if ResourceStorage.room(model,node.kind)==0:
+			full[node.kind]=true
+		elif model.can_gather_active_node(node,"hero"):
+			candidates.append(node)
+		else:claimed=true
+	candidates.sort_custom(func(a,b):return origin.distance_squared_to(DemoConfig.point(a.position))<origin.distance_squared_to(DemoConfig.point(b.position)))
+	for node in candidates:
+		if navigation.start("gather",node.id,world.gather_stand(DemoConfig.point(node.position),node.kind),0,[],true):return true
+	if not candidates.is_empty():toast("채집물까지 이동할 길이 없어요")
+	elif claimed:toast("다른 채집자가 선택한 대상이에요")
+	elif not full.is_empty():
+		var label_text:="목재·석재" if full.size()>1 else ("목재" if full.has("wood") else "석재")
+		toast(label_text+" 저장 공간이 가득 찼어요")
+	else:toast("주변에 채집물이 없어요")
+	return false
 
 func gather_from_menu() -> void:
 	if gather_action():audio.cue("action_click")
@@ -1956,21 +1958,12 @@ func gather_action(selected_id:String="") -> bool:
 	if task!="":
 		reserve_action({"kind":"gather","id":selected_id})
 		return pending_action.get("kind","") == "gather" and pending_action.get("id","") == selected_id
-	var n := world.nearest()
-	if selected_id!="":
-		n={}
-		for candidate in model.nodes():
-			if candidate.id==selected_id and not world.exhausted(candidate):n=candidate;break
-		if n.is_empty():toast("예약한 채집 대상이 사라졌어요");return false
-	if not n.is_empty() and ResourceStorage.room(model,n.kind)<=0:toast("%s 저장 공간이 가득 찼어요"%("목재" if n.kind=="wood" else "석재"));return false
-	if not n.is_empty() and not model.gather_available(n.id,"hero"):
-		toast("다른 채집자가 선택한 대상이에요");return false
-	if n.is_empty():
-		var candidates:=model.nodes().filter(func(c):return model.gather_available(c.id,"hero") and not world.exhausted(c) and world.player.position.distance_to(DemoConfig.point(c.position))<=GATHER_SEARCH_RADIUS)
-		candidates.sort_custom(func(a,b):return world.player.position.distance_squared_to(DemoConfig.point(a.position))<world.player.position.distance_squared_to(DemoConfig.point(b.position)))
-		for candidate in candidates:
-			if navigation.start("gather",candidate.id,world.gather_stand(DemoConfig.point(candidate.position),candidate.kind),0,[],true):return true
-		toast("주변에 접근 가능한 채집물이 없어요");return false
+	var n := world.nearest() if selected_id.is_empty() else world.gather_target(selected_id)
+	if not selected_id.is_empty() and (n.is_empty() or world.exhausted(n)):
+		toast("예약한 채집 대상이 사라졌어요");return false
+	if not n.is_empty() and not model.can_gather_active_node(n,"hero"):
+		toast(ResourceStorage.gather_reason(model,n.id));return false
+	if n.is_empty():return _find_gather_route()
 	if world.player.position.distance_to(DemoConfig.point(n.position))>float(DemoConfig.get_data().interact_radius):
 		return navigation.start("gather",n.id,world.gather_stand(DemoConfig.point(n.position),n.kind))
 	navigation.cancel()
@@ -1979,7 +1972,7 @@ func gather_action(selected_id:String="") -> bool:
 	world.player.face_target(DemoConfig.point(n.position))
 	var target_point:=DemoConfig.point(n.position)
 	# Already inside the accepted interaction radius: keep the player's feet planted.
-	gather_approach=false;approach_elapsed=0
+	gather_approach=false
 	world.player.work_destination=Vector2.INF
 	# The approved draw/ready is presentation before the unchanged three-second job.
 	world.player.external_work_clock=false
@@ -1988,7 +1981,6 @@ func gather_action(selected_id:String="") -> bool:
 	task_total = DemoPlayer.VILLAGE_HAN.GATHER_SECONDS
 	task_remaining = task_total
 	task_bar.visible = false
-	context.text = "자원 옆에 자리 잡는 중" if gather_approach else "채집 중… 이동하면 멈춥니다"
 	return true
 
 func construction_menu()->void:
@@ -2157,7 +2149,7 @@ func cancel_task(clear_reservation:bool=true,preserve_receipt:bool=false) -> voi
 	if model:model.construction_busy=false
 	task_target = ""
 	task_site = -1
-	gather_approach=false;approach_elapsed=0
+	gather_approach=false
 	if is_instance_valid(world):
 		world.player.work_destination=Vector2.INF
 		world.player.set_activity("")
@@ -2273,15 +2265,14 @@ func show_danger_move_hint() -> void:
 	speech.size = text_size
 	danger_move_bubble = bubble
 	position_danger_move_bubble()
-	await get_tree().create_timer(1.8).timeout
-	if not is_instance_valid(bubble): return
-	bubble.queue_free()
-	if not is_instance_valid(player) or player.tutorial_camera_tween != focus_tween:
-		return
-	if was_manual:
-		player.hold_tutorial_camera(previous_center)
-	else:
-		player.release_tutorial_camera()
+	# Leaving the village destroys the bubble and cancels its callback.
+	var lifetime:=bubble.create_tween()
+	lifetime.tween_interval(1.8)
+	lifetime.tween_callback(func():
+		bubble.queue_free()
+		if not is_instance_valid(player) or player.tutorial_camera_tween != focus_tween:return
+		if was_manual:player.hold_tutorial_camera(previous_center)
+		else:player.release_tutorial_camera())
 
 
 func position_danger_move_bubble() -> void:

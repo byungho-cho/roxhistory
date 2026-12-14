@@ -100,7 +100,10 @@ func draw_resource_rail(font:Font)->void:
 		var quantity:=compact_amount(amount)
 		if key!="diamonds":
 			var limit:int=app.model.resident_capacity() if key=="residents" else resource_capacities["grain" if key=="tokens" else key]
-			quantity+="/"+compact_amount(limit)
+			if i<3 and amount>limit:
+				quantity=compact_amount(limit)+" +"+str(amount-limit)
+			else:
+				quantity+="/"+compact_amount(limit)
 			var track:=Rect2(GAUGE_STARTS[i],30,81,6)
 			draw_style_box(VillageHudArt.panel(Color("071a18d9"),3),track)
 			track.size.x*=clampf(float(amount)/maxi(1,limit),0,1)
@@ -113,7 +116,7 @@ func draw_resource_rail(font:Font)->void:
 		while point>8 and font.get_string_size(quantity,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>room:point-=1
 		var at:=Vector2(NUMBER_ENDS[i]-room,22 if i<4 else 28)
 		draw_string_outline(font,at,quantity,HORIZONTAL_ALIGNMENT_RIGHT,room,point,3,Color("081d17de"))
-		draw_string(font,at,quantity,HORIZONTAL_ALIGNMENT_RIGHT,room,point,Color("fff6dc"))
+		draw_string(font,at,quantity,HORIZONTAL_ALIGNMENT_RIGHT,room,point,Color("ffdc86") if quantity.contains("+") else Color("fff6dc"))
 	draw_line(Vector2(521,10),Vector2(521,35),Color("e1ebd366"),1,true)
 	draw_set_transform(Vector2.ZERO)
 

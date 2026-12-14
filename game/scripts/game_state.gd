@@ -862,10 +862,8 @@ func can_gather_active_node(node:Dictionary,owner:String)->bool:
 
 func claim_gather(target:String,owner:String)->bool:
 	if owner.is_empty() or not gather_available(target,owner):return false
-	for node in nodes():
-		if node.id==target and ResourceStorage.room(self,node.kind)>0 and int(state.depleted.get(target,0))<int(node.charges):
-			gather_claims[owner]=target;return true
-	return false
+	gather_claims[owner]=target
+	return true
 
 func release_gather(owner:String)->void:gather_claims.erase(owner)
 func owns_gather(target:String,owner:String)->bool:return gather_claims.get(owner,"")==target

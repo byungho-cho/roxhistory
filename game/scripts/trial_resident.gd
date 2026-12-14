@@ -204,6 +204,8 @@ func _job_tick(delta:float)->bool:
 		job_timer-=delta;return true
 	if not item.cargo.is_empty():
 		jobs.model.release_gather(resident_id)
+		if ResourceStorage.room(jobs.model,str(item.cargo.kind))==0:
+			_job_wait();return true
 		if not depot_home.is_finite() or not ResourceStorage.destination_exists(jobs.model,str(item.cargo.kind),depot_home):
 			depot_home=ResourceStorage.destination(jobs.model,str(item.cargo.kind),position);job_depot=Vector2.INF;job_route.clear()
 		if not depot_home.is_finite():_job_wait();return true

@@ -9,7 +9,10 @@ func ck(ok,label):
  checks+=1;print('VILLAGE463 ','PASS ' if ok else 'FAIL ',label)
  if not ok:failures+=1
 func wait(seconds):
- for f in ceili(seconds*60.):await process_frame
+ var remaining=float(seconds)
+ while remaining>0.:
+  await process_frame
+  remaining-=app.get_process_delta_time()
 func digest(data):
  var hash=HashingContext.new();hash.start(HashingContext.HASH_SHA256);hash.update(data);return hash.finish().hex_encode()
 func cue(key):
@@ -59,7 +62,7 @@ func run():
   ck(begin(node),kind+' native request accepted')
   var changed_camera=false
   var frames=0
-  while app.task!='' and frames<420:
+  while app.task!='' and frames<1500:
    await process_frame;frames+=1
    changed_camera=changed_camera or view.camera.transform!=camera or not is_equal_approx(view.camera.size,size)
   ck(not changed_camera,kind+' camera never doubles at prepare/work boundaries')

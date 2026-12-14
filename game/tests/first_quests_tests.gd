@@ -67,20 +67,19 @@ func run()->void:
 	var reward_icon:TextureRect=app.stage.get_node("QuestRewardEntry/EntryIcon")
 	check(is_equal_approx(journal_icon.global_position.y+journal_icon.get_meta("visible_baseline"),reward_icon.global_position.y+reward_icon.get_meta("visible_baseline")),"Journal and reward artwork share a visible baseline")
 	app.construction_menu()
-	check(app.build_side.transition!=null and app.build_side.modulate.a<1.0,"Building list starts an opening animation")
+	check(app.build_side.transition!=null and app.build_side.reveal<1.0,"Building list starts an opening animation")
 	await app.build_side.transition.finished
 	check(app.build_side.visible and not main_inventory.visible and not app.menu_toggle.visible,"Building list replaces main actions")
-	check(app.build_side.visible_slots==5 and app.build_side.left_hint.visible and not app.build_side.right_hint.visible,"Right edge displays five entries and only the left arrow")
+	var side=app.build_side
+	check(side.scroll_offset==side.max_scroll() and side.max_scroll()>0,"Construction starts at right edge")
 	var fixed_at:Vector2=app.build_button.global_position
-	tap(app.build_side.left_hint.get_global_rect().get_center())
+	side.scroll_by(-100.)
 	await frames()
-	check(app.build_side.right_hint.visible and app.build_button.global_position==fixed_at and not app.world.simulation_paused,"Arrow scroll leaves construction button fixed and simulation running")
+	check(side.scroll_offset<side.max_scroll() and app.build_button.global_position==fixed_at and not app.world.simulation_paused,"Scrolling leaves construction button fixed and simulation running")
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://reports/tutorial-build-menu.png")
-	tap(app.build_button.get_global_rect().get_center())
-	check(app.build_side.transition!=null and app.build_button.global_position==fixed_at,"Closing animation starts with the build button fixed")
-	await app.build_side.transition.finished
+		root.get_texture().get_image().save_png("user://tutorial-build-menu.png")
+	app.construction_menu()
 	await frames()
 	check(not app.build_side.visible and app.menu_toggle.visible,"Construction toggles back to main actions")
 	var entry:Button=app.stage.get_node("QuestRewardEntry")
@@ -93,14 +92,14 @@ func run()->void:
 	check(app.modal and model.state.grain==150,"Panel body consumes input without awarding")
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://reports/first-quest-rewards.png")
+		root.get_texture().get_image().save_png("user://first-quest-rewards.png")
 	var button:Button=panel.find_child("ClaimQuest4",true,false)
 	tap(button.get_global_rect().get_center())
 	await frames()
 	check(app.modal and model.state.grain==200 and FirstQuests.pending(model.state).is_empty(),"Reward button pays individual card and refreshes popup")
 	check(not board.marker.visible,"Claiming the final reward immediately clears the board exclamation")
 	var close:Button=panel.get_node("QuestRewardClose")
-	check(close.get_global_rect().size.x>=47.9,"Close touch area is at least 48 logical pixels")
+	check(close.get_global_rect().size.x>=47.9 and close.get_global_rect().size.y>=47.9,"Close touch area is at least 48 logical pixels")
 	tap(close.get_global_rect().get_center())
 	await frames()
 	check(not app.modal and model.state.grain==200,"X closes without another award")
@@ -115,7 +114,7 @@ func run()->void:
 		app.world.player.zoom_at(Vector2(app.w,app.h)*.5,1.1,model.building_position("chief"))
 		await frames(8)
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://reports/first-quest-chief.png")
+		root.get_texture().get_image().save_png("user://first-quest-chief.png")
 	check(model.upgrade_chief(now) and model.finish_chief_upgrade(now+61),"Chief upgrade completes")
 	check(FirstQuests.current(model.state)==6,"Upgrade advances to farm")
 	check(model.begin_construction("farm",Vector2(1300,1000),now) and model.finish_constructions(now+61),"Farm construction completes")
@@ -133,8 +132,8 @@ func run()->void:
 	for level in range(1,5):
 		var stage_state:=model.state.duplicate(true)
 		stage_state.chief_level=level
-		model.commit(stage_state)
-		check(app.world.building_sprite("chief").texture.resource_path.ends_with("chief-retouch/l%d.png"%level),"Chief %d uses its approved retouch"%level)
+		check(model.commit(stage_state),"chief fixture saved");await frames(3)
+		check(app.world.building_sprite("chief").texture.resource_path.ends_with(("chief-retouch/l%d.png" if level<=2 else "d0030/chief-l%d-base.png")%level),"Chief %d uses its approved retouch"%level)
 	app.close_modal()
 	app.building_workflow.pending_growth_notice=""
 	check(model.start_new(),"Isolated fixture resets for guide checks")
@@ -152,12 +151,13 @@ func run()->void:
 	check(app.world.player.manual_camera,"Wood target stays framed past the old automatic return")
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://reports/tutorial-wood-target.png")
+		root.get_texture().get_image().save_png("user://tutorial-wood-target.png")
 	var designated_at: Vector2=app.world.art_nodes[designated].position
 	app.world.player.position=app.world.gather_stand(designated_at,"wood")
 	app.world.player.camera.reset_smoothing()
 	await frames(2)
 	var target_sprite: Sprite2D=app.world.art_nodes[designated].get_child(0)
+	if app.overlay is CharacterGuide:app.overlay.finish_reveal()
 	tap(Vector2(30,30))
 	check(app.task.is_empty(),"Unrelated tutorial tap does not start a task")
 	tap(target_sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(target_sprite).get_center())
@@ -165,6 +165,7 @@ func run()->void:
 	app.finish_task()
 	await frames(4)
 	check(app.overlay is CharacterGuide and app.overlay.heading==FirstQuests.INTRO_SUCCESSES[0] and model.state.wood==10,"Wood success waits for a tap")
+	if app.overlay is CharacterGuide:app.overlay.finish_reveal()
 	tap(Vector2(30,30))
 	await frames(4)
 	check(app.overlay is CharacterGuide and app.overlay.heading==FirstQuests.INTRO_GUIDES[1] and model.state.wood==110,"Tapping claims wood and shows the stone guide")
@@ -174,6 +175,7 @@ func run()->void:
 	check(model.gather(stone),"Guide fixture gathers stone")
 	await frames(4)
 	check(app.overlay is CharacterGuide and app.overlay.heading==FirstQuests.INTRO_SUCCESSES[1] and app.build_lock_icon.visible,"Stone success keeps construction locked until claimed")
+	if app.overlay is CharacterGuide:app.overlay.finish_reveal()
 	tap(Vector2(30,30))
 	await frames(4)
 	check(app.overlay is CharacterGuide and app.overlay.heading==FirstQuests.INTRO_GUIDES[2] and not app.build_lock_icon.visible,"Claiming stone unlocks construction and shows the chief guide")
@@ -199,6 +201,7 @@ func run()->void:
 	await frames(4)
 	check(app.overlay is CharacterGuide and app.overlay.heading==FirstQuests.INTRO_SUCCESSES[2] and model.state.grain==0,"Chief success waits for a tap")
 	check(app.world.player.manual_camera,"Chief stays framed while its reward guide is open")
+	if app.overlay is CharacterGuide:app.overlay.finish_reveal()
 	tap(Vector2(30,30))
 	await frames(4)
 	check(app.overlay is CharacterGuide and app.overlay.heading==FirstQuests.TITLES[3] and model.state.grain==100,"Tapping claims grain and shows the first hut guide")

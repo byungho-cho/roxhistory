@@ -136,8 +136,10 @@ static func open(app:Node)->void:
 	var heading:=caption(app,panel,"퀘스트 보상",Rect2(30,30,590,59),43,Color("f5d696"))
 	heading.name="QuestRewardHeading";heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	heading.add_theme_font_override("font",preload("res://assets/fonts/NotoSerifKR-Result-Bold.ttf"))
-	var close:=art_button(app,panel,"QuestRewardClose",Rect2(799,15,58,58),app.close_modal)
-	app.picture(close,preload("res://assets/ui/village-hud-00126/quest-close.svg"),Rect2(17,15,24,24))
+	var hit:=Vector2.ONE*maxf(58.,48./factor)
+	var center:=Vector2(828,44)
+	var close:=art_button(app,panel,"QuestRewardClose",Rect2(center-hit*.5,hit),app.close_modal)
+	app.picture(close,preload("res://assets/ui/village-hud-00126/quest-close.svg"),Rect2(hit*.5-Vector2(12,14),Vector2(24,24)))
 	rule(panel,Rect2(30,93,810,1.5)).color=Color("e8e5d424")
 	var scroll:=DevelopmentSettingsScroll.new();scroll.name="QuestRewardList"
 	scroll.position=Vector2(30,105);scroll.size=Vector2(810,385)

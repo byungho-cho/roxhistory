@@ -8,7 +8,10 @@ var spread_startup := false
 var model: GameState
 var simulation_paused:=false
 var player: DemoPlayer
-var selected := ""
+var selected:String:
+	get:
+		var target:=str(model.gather_claims.get("hero",""))
+		return str(_nearest_view().get("id","")) if target.is_empty() else target
 var art_nodes := {}
 var resource_labels := {}
 var selected_site:=0
@@ -224,6 +227,8 @@ func add_resource_art(n:Dictionary)->void:
 	root.add_child(indicator)
 	art_nodes[n.id]=root
 	resource_labels[n.id]=indicator
+	_indicator_zoom=-1.0
+	_shown_claims.clear()
 	rect_body(Rect2(root.position-Vector2(28,24),Vector2(56,24)))
 	var resource_body:=get_child(get_child_count()-1)
 	resource_body.name="ResourceCollision";resource_body.reparent(root)
@@ -335,24 +340,41 @@ func exhausted(n: Dictionary) -> bool:
 var _layout_level := -1
 var _layout_positions:Dictionary={}
 var _layout_nodes:Array=[]
+var _resource_by_id:Dictionary={}
+var _shown_claims:Dictionary={}
+var _indicator_zoom:=-1.0
 func resource_layout_view()->Array:
 	var level:=model.chief_level()
 	var positions:Dictionary=model.state.get("node_positions",{})
 	if level!=_layout_level or positions!=_layout_positions:
 		_layout_nodes=model.nodes()
+		_resource_by_id.clear()
+		for node in _layout_nodes:_resource_by_id[node.id]=node
 		_layout_level=level
 		_layout_positions=positions.duplicate(true)
 	return _layout_nodes
 
+func gather_target(id:String)->Dictionary:
+	resource_layout_view()
+	return _resource_by_id.get(id,{})
+
+func in_gather_range(node:Dictionary)->bool:
+	var radius:=float(DemoConfig.get_data().interact_radius)
+	return not node.is_empty() and player.position.distance_squared_to(DemoConfig.point(node.position))<=radius*radius
+
 func nearest() -> Dictionary:
+	return _nearest_view().duplicate(true)
+
+func _nearest_view() -> Dictionary:
 	var result := {}
-	var distance := float(DemoConfig.get_data().interact_radius)
+	var radius := float(DemoConfig.get_data().interact_radius)
+	var distance := radius*radius
 	for n in resource_layout_view():
-		var d := player.position.distance_to(DemoConfig.point(n.position))
-		if d < distance and not exhausted(n) and model.can_gather_active_node(n,"hero"):
+		var d := player.position.distance_squared_to(DemoConfig.point(n.position))
+		if d <= distance and model.can_gather_active_node(n,"hero"):
 			distance = d
 			result = n
-	return result.duplicate(true)
+	return result
 
 func near_site() -> bool:
 	return selected_site>=0 and model.built_count()<DemoConfig.MAX_RESIDENT_HOMES and player.position.distance_to(site.position) < 150 and player.position.y >= site.position.y and model.site_free(selected_site)
@@ -400,23 +422,22 @@ func _process(delta: float) -> void:
 		if resident_social_timer <= 0.0:
 			resident_social_timer = resident_social_rng.randf_range(6.0, 12.0)
 			start_resident_conversation()
-	var id := str(nearest().get("id",""))
-	if id != selected:
-		selected = id
-		queue_redraw()
-	var reserved_targets:Dictionary={}
-	for owner in model.gather_claims:
-		if model.gather_actor(owner)!="hero":
-			reserved_targets[model.gather_claims[owner]]=true
-	for key in resource_labels:
-		var indicator:ResourceIndicator=resource_labels[key]
-		var icon:Sprite2D=art_nodes[key].get_child(0)
-		var reserved:=reserved_targets.has(key)
-		if indicator.reserved_by_other!=reserved:
-			indicator.reserved_by_other=reserved
-			icon.self_modulate=Color(.86,.88,.94,.86) if reserved else Color.WHITE
-		indicator.update_zoom(player.camera.zoom.x)
-		indicator.visible=art_nodes[key].visible
+	# Indicators inherit the resource parent's visibility. Only zoom and claims change their art.
+	var zoom:=player.camera.zoom.x
+	if zoom!=_indicator_zoom:
+		_indicator_zoom=zoom
+		for indicator:ResourceIndicator in resource_labels.values():indicator.update_zoom(zoom)
+	if _shown_claims!=model.gather_claims:
+		_shown_claims=model.gather_claims.duplicate()
+		var reserved_targets:Dictionary={}
+		for owner in _shown_claims:
+			if model.gather_actor(owner)!="hero":reserved_targets[_shown_claims[owner]]=true
+		for key in resource_labels:
+			var indicator:ResourceIndicator=resource_labels[key]
+			var reserved:=reserved_targets.has(key)
+			if indicator.reserved_by_other!=reserved:
+				indicator.reserved_by_other=reserved
+				art_nodes[key].get_child(0).self_modulate=Color(.86,.88,.94,.86) if reserved else Color.WHITE
 
 func _draw() -> void:
 	if not is_instance_valid(player): return
@@ -467,10 +488,10 @@ func site_available(id:int)->bool:
 
 func select_site(id:int)->bool:
 	if not site_available(id):return false
-	selected_site=id;site.position=DemoConfig.BUILD_SITES[id];queue_redraw();objectives.redraw();return true
+	selected_site=id;site.position=DemoConfig.BUILD_SITES[id];queue_redraw();return true
 
 func clear_site()->void:
-	selected_site=-1;queue_redraw();objectives.redraw()
+	selected_site=-1;queue_redraw()
 
 func gather_stand(target: Vector2, resource_kind: String="wood") -> Vector2:
 	# Keep the short contact stance clear of huts and scenery, without teleporting.
@@ -710,7 +731,6 @@ func refresh_resources()->void:
 			reveal_index+=1
 		elif not alive and was_active:resource_transition(str(n.id),false)
 		elif not alive and not was_active and not resource_tweens.has(n.id):node.hide()
-		if not alive and selected==str(n.id):selected=""
 		resource_labels[n.id].update_amount(float(n.charges)-float(model.state.depleted.get(n.id,0)),float(n.charges))
 	for id in art_nodes:
 		if str(id) in active:continue
