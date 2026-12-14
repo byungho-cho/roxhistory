@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="198" viewBox="0 0 96 66"><defs><linearGradient id="stone" x1="0%" y1="0%" x2="32%" y2="100%"><stop stop-color="#fff2d3"/><stop offset=".54" stop-color="#d6c6ae"/><stop offset="1" stop-color="#aa9a84"/></linearGradient></defs>
+<path transform="translate(0 4)" fill="#483d2e" stroke="#29221b" stroke-width="4" stroke-linejoin="round" fill-rule="evenodd" d="M6 21 L13 16 Q47 54 83 16 L90 21 Q86 27 80 32 L88 41 L82 46 L73 37 Q66 41 62 42 L65 53 L57 55 L54 44 L42 44 L39 55 L31 53 L34 42 Q27 40 23 37 L14 46 L8 41 L16 32 Q10 27 6 21 Z"/>
+<path transform="translate(0 2)" fill="#806f58" stroke="#4f4537" stroke-width="3" stroke-linejoin="round" fill-rule="evenodd" d="M6 21 L13 16 Q47 54 83 16 L90 21 Q86 27 80 32 L88 41 L82 46 L73 37 Q66 41 62 42 L65 53 L57 55 L54 44 L42 44 L39 55 L31 53 L34 42 Q27 40 23 37 L14 46 L8 41 L16 32 Q10 27 6 21 Z"/>
+<path transform="translate(0 0)" fill="url(#stone)" stroke="#514430" stroke-width="2.5" stroke-linejoin="round" fill-rule="evenodd" d="M6 21 L13 16 Q47 54 83 16 L90 21 Q86 27 80 32 L88 41 L82 46 L73 37 Q66 41 62 42 L65 53 L57 55 L54 44 L42 44 L39 55 L31 53 L34 42 Q27 40 23 37 L14 46 L8 41 L16 32 Q10 27 6 21 Z"/>
+<path fill="#fff4d5" d="M10 22 L13 18 Q47 56 83 18 Q50 61 10 22Z"/><path fill="#85755f" d="M37 34 L44 37 L41 41 L43 38 Z M68 33 L72 28 L77 30 L72 31 Z"/>
+</svg>

@@ -172,6 +172,13 @@ var entry_finished := false
 var idle_elapsed := 0.0
 var regular_font := FontVariation.new()
 var bold_font := FontVariation.new()
+const EYE_OPEN := preload("res://assets/ui/ch01-hill/eye-open.svg")
+const EYE_CLOSED := preload("res://assets/ui/ch01-hill/eye-closed.svg")
+const INFO_FADE_SECONDS := .25
+var info_button: DemoButton
+var eye_icon: TextureRect
+var info_hidden := false
+var info_opacity := 1.0
 var enemy_info: Panel
 var information_stage := -1
 var information_revealed := false
@@ -286,6 +293,10 @@ func reduce_motion() -> bool:
 func _process(delta: float) -> void:
 	if app.application_active:
 		next_shine_age+=delta
+		var target:=0.0 if info_hidden else 1.0
+		if info_opacity!=target:
+			info_opacity=move_toward(info_opacity,target,delta/INFO_FADE_SECONDS)
+			_refresh_panel_visibility()
 		for button in [auto_hunt_button,prepare_button]:
 			if not is_instance_valid(button):continue
 			var shade:=button.get_node("ContactShadow") as TextureRect
@@ -578,6 +589,10 @@ func draw_page() -> void:
 	app.picture(reset,preload(D0097+"figma-final/reset-silver.png"),Rect2(Vector2.ZERO,reset.size)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	engraved_title(reset,"사냥 초기화",Rect2(Vector2.ZERO,reset.size),20,Color("171411"),Color("bcaA90"))
 	var rules := action(top_group,Rect2(1479+margin.x,61,147,55),open_rules)
+	info_button=action(top_group,Rect2(rules.position.x-108,46,92,85),_toggle_information)
+	info_button.name="ToggleStageInformation"
+	eye_icon=app.picture(info_button,EYE_OPEN,Rect2(12,19,68,47))
+	_refresh_eye()
 	rules.name="HuntSelectionRules"
 	rules.accessibility_name="사냥 규칙"
 	app.picture(rules,preload("res://assets/ui/hunt-selection-00120/rules_stone_plate.png"),Rect2(Vector2.ZERO,rules.size))
@@ -751,6 +766,7 @@ func choose(stage_id: int) -> void:
 	if previous != null: previous.show_selection(false, false)
 	upcoming.show_selection(true, not static_motion)
 	information_stage = stage_id
+	if changed and info_hidden:_set_information_hidden(false)
 	update_prepare_button()
 	_place_sparrow(changed and not static_motion)
 	if changed: app.warm_hunt_resources(stage_id)
@@ -910,6 +926,25 @@ func information_position()->Vector2:
 		top=(page.get_global_transform().affine_inverse()*global_top).y
 	return Vector2((size.x*.5-page.position.x)/page.scale.x-StageInformation.PANEL_SIZE.x*PANEL_SCALE*.5,top-INFORMATION_STONE_GAP-StageInformation.PANEL_SIZE.y*PANEL_SCALE)
 
+func _toggle_information()->void:
+	if not entry_finished or app.modal or information_loading or has_node("ChapterPreview"):return
+	_set_information_hidden(not info_hidden)
+
+func _set_information_hidden(hidden:bool)->void:
+	info_hidden=hidden
+	if static_motion:info_opacity=0.0 if hidden else 1.0
+	_refresh_eye()
+	_refresh_panel_visibility()
+
+func _refresh_eye()->void:
+	eye_icon.texture=EYE_CLOSED if info_hidden else EYE_OPEN
+	info_button.accessibility_name="전장정보 표시" if info_hidden else "전장정보 숨기기"
+
+func _refresh_panel_visibility()->void:
+	if not is_instance_valid(enemy_info):return
+	enemy_info.modulate.a=smoothstep(0.,1.,info_opacity)
+	enemy_info.visible=info_opacity>0. and not information_loading and information_stage==int(app.hunt_stage)
+
 func set_information_loading(active:bool)->void:
 	information_loading=active
 	if active:
@@ -929,6 +964,6 @@ func _update_enemy_info() -> void:
 		# Relative to the visible top of stone5, even when it is locked.
 		enemy_info.position=information_position()
 		page.add_child(enemy_info)
-	enemy_info.show()
-	enemy_info.present(number, information_revealed and not static_motion)
+	_refresh_panel_visibility()
+	enemy_info.present(number, information_revealed and not static_motion and info_opacity==1.)
 	information_revealed = true
