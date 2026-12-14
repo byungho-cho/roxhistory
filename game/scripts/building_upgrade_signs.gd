@@ -20,10 +20,9 @@ func suppress(key:String)->void:
 	if signs.has(previous) and previous!=key:
 		var marker:Control=signs[previous]
 		marker.modulate.a=0.;marker.set_meta("restoring",true)
-		var tween:=create_tween();fades[previous]=tween
+		var tween:=marker.create_tween();fades[previous]=tween
 		tween.tween_property(marker,"modulate:a",1.,.4)
-		tween.finished.connect(func():
-			if is_instance_valid(marker):marker.set_meta("restoring",false))
+		tween.tween_callback(marker.set_meta.bind("restoring",false))
 
 func _init(owner:Node)->void:
 	app=owner
@@ -44,6 +43,9 @@ func refresh()->void:
 		if reason.is_empty():eligible.append(key)
 	for key in signs.keys():
 		if key not in eligible:
+			if fades.has(key):
+				if fades[key].is_valid():fades[key].kill()
+				fades.erase(key)
 			signs[key].hide()
 			signs[key].queue_free()
 			signs.erase(key)

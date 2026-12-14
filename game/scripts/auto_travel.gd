@@ -66,9 +66,15 @@ func _physics_process(delta:float) -> void:
 	if stuck>1.5:
 		# Moving wildlife or a clipped grid corner can invalidate a previously safe route.
 		# Retry a bounded number of times, excluding the blocked waypoint this request.
-		if retry_count<2 and path.size()>1:
+		if retry_count<2 and not path.is_empty():
 			var kind:=action;var id:=target;var destination:=path[-1]
-			var blocked:=blocked_cells.duplicate();blocked.append(Vector2i(((path[0]-VillageBounds.WORLD_RECT.position)/VillageBounds.NAV_CELL).floor()))
+			var blocked:=blocked_cells.duplicate()
+			# A direct route stores only its destination. Exclude the obstruction
+			# immediately ahead, never the destination cell itself.
+			var step:=player.position.move_toward(path[0],VillageBounds.NAV_CELL) if path.size()==1 else path[0]
+			var cell:=Vector2i(((step-VillageBounds.WORLD_RECT.position)/VillageBounds.NAV_CELL).floor())
+			var goal:=Vector2i(((destination-VillageBounds.WORLD_RECT.position)/VillageBounds.NAV_CELL).floor())
+			if cell!=goal and not blocked.has(cell):blocked.append(cell)
 			if not start(kind,id,destination,retry_count+1,blocked):
 				cancel();app.toast("이동이 막혔어요. 다른 위치를 선택해 주세요")
 		else:

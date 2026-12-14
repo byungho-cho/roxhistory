@@ -8,10 +8,11 @@ func _initialize()->void:call_deferred("run")
 func run()->void:
 	seed(61106)
 	var folder:="user://tests/jobs_%s"%Time.get_ticks_usec()
-	var model:=GameState.new(SaveStore.new(folder));model.start_new()
+	var model:=GameState.new(SaveStore.new(folder));model.start_new({},true)
 	var jobs:=ResidentJobs.new(model)
 	check(not jobs.assign("resident-0","wood"),"No job before family arrival")
-	var next:=model.state.duplicate(true);next.family_joined=true;model.commit(next)
+	check(preload("res://tests/village_jobs_fixture.gd").prepare(model),"Prepare two residents and stores")
+	var next:Dictionary
 	check(not jobs.assign("resident-2","wood"),"No invented residents")
 	check(not jobs.assign("resident-0","hunter"),"Unknown job rejected")
 	check(jobs.assign("resident-0","wood"),"Persistent assignment")
@@ -29,7 +30,7 @@ func run()->void:
 	model.store.blocked=true
 	check(not jobs.deposit("resident-0") and model.state.wood==before and not jobs.entry("resident-0").cargo.is_empty(),"Failed deposit preserves resources and cargo")
 	model.store.blocked=false
-	next=model.state.duplicate(true);next.wood=10000;model.commit(next)
+	next=model.state.duplicate(true);next.wood=ResourceStorage.capacity(model,"wood");model.commit(next)
 	check(not jobs.deposit("resident-0") and not jobs.entry("resident-0").cargo.is_empty(),"Full balance retains cargo")
 	next=model.state.duplicate(true);next.wood=before;model.commit(next)
 	check(jobs.deposit("resident-0") and model.state.wood==before+int(DemoConfig.get_data().gather_yield),"HQ deposit credits once")
@@ -51,4 +52,4 @@ func run()->void:
 	var bad:=model.state.duplicate(true);bad.resident_jobs["resident-2"]={"job":"wood","cargo":{}}
 	check(not ResidentJobs.valid_saved_jobs(bad),"Invalid resident save rejected")
 	var report:={"checks":checks,"failed":failures}
-	print(JSON.stringify(report));FileAccess.open("res://reports/resident-jobs-tests.json",FileAccess.WRITE).store_string(JSON.stringify(report,"  "));quit(0 if failures.is_empty() else 1)
+	print(JSON.stringify(report));FileAccess.open("user://resident-jobs-tests.json",FileAccess.WRITE).store_string(JSON.stringify(report,"  "));quit(0 if failures.is_empty() else 1)

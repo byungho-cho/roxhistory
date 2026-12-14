@@ -12,13 +12,17 @@ func run()->void:
 	var model:=GameState.new(store)
 	check(model.start_new(),"Start isolated new save")
 	check(model.debug_unlimited_builders and model.builder_available(),"Test-period unlimited builders default on")
+	var initial:=model.state.duplicate(true)
+	initial.chief_level=1;initial.chief_position=[1098,600];initial.wood=2000;initial.stone=2000
+	check(model.commit(initial),"Fund the HQ1 village")
+	model.debug_unlimited_buildings=false
 	model.construction_busy=true
 	check(model.can_upgrade_chief(),"Default unlimited allows upgrade during construction")
 	model.debug_unlimited_builders=false
 	check(not model.can_upgrade_chief(),"Turning unlimited off enforces one builder")
 	model.construction_busy=false
 	check(model.home_limit()==1 and model.nodes().size()==5,"HQ1 limits")
-	check(model.build(Vector2.ZERO,0),"First home")
+	check(model.begin_construction("hut",Vector2(650,800),1000) and model.finish_constructions(1005),"First home")
 	check(not model.can_build(),"HQ1 second home locked")
 	check(model.resident_capacity()==1 and model.resident_count()==0,"Home capacity excludes chief and hero")
 	check(not OwnedBuildingUpgrades.start(model,model.home_key(0),1000),"Home cannot exceed HQ")
@@ -26,22 +30,23 @@ func run()->void:
 	for target in [2,3,4]:
 		check(model.can_upgrade_chief(),"HQ upgrade without outpost")
 		check(model.upgrade_chief(now),"Start HQ upgrade")
-		check(model.state.chief_upgrade.finishes_at-now==pow(2,target),"HQ4/8/16 seconds")
+		check(model.state.chief_upgrade.finishes_at-now==5.0,"Debug HQ takes five seconds")
 		check(model.active_builder_jobs()==1 and not model.can_build(),"HQ job occupies builder")
 		check(not OwnedBuildingUpgrades.start(model,model.home_key(0),now),"No simultaneous owned upgrade")
-		check(model.finish_chief_upgrade(now+pow(2,target)),"Finish HQ")
+		check(model.finish_chief_upgrade(now+5.0),"Finish HQ")
 		check(model.home_limit()==mini(target,3),"HQ home count limit")
-		check(model.nodes().size()==[5,10,10,20][target-1],"Active resource tier")
+		var edge := model.all_nodes().filter(func(n):return n.has("edge_level") and n.edge_level<=target)
+		check(model.nodes().size()==[5,10,10,20][target-1]+edge.size(),"Tier resources include unlocked edge nodes")
 		now+=100
 	check(model.building_unlocked("hearth") and model.building_unlocked("shrine") and model.outpost_unlocked(),"HQ unlocks")
-	check(model.build(Vector2.ZERO,1) and model.build(Vector2.ZERO,2),"Three homes")
+	check(model.begin_construction("hut",Vector2(1550,800),now) and model.finish_constructions(now+5) and model.begin_construction("hut",Vector2(1100,1100),now+10) and model.finish_constructions(now+15),"Three homes")
 	check(not model.can_build(),"Absolute new cap3")
-	check(model.join_family() and model.resident_count()==2,"Only actual joined residents counted")
+	check(ResidentAdmission.prepare_visit(model,now) and model.join_family() and model.resident_count()==1,"Only actual joined residents counted")
 	var key:=model.home_key(0)
 	for target in [2,3,4]:
 		check(OwnedBuildingUpgrades.start(model,key,now),"Owned upgrade")
 		check(not model.can_build_outpost(),"Owned upgrade blocks outpost construction")
-		check(OwnedBuildingUpgrades.finish(model,now+pow(2,target)),"Owned finish")
+		check(OwnedBuildingUpgrades.finish(model,now+5.0),"Owned finish")
 		check(model.resident_capacity()==[1,2,3,5][target-1]+2,"Per-level resident capacity")
 		now+=100
 	# Preserve all legacy homes, identities, resources and in-flight jobs.
@@ -69,13 +74,14 @@ func run()->void:
 	var again:=GameState.new(store)
 	for id in saved_positions:check(DemoConfig.point(again.state.node_positions[id]).is_equal_approx(DemoConfig.point(saved_positions[id])),"Seeded positions stable across load")
 	for n in again.nodes():check(VillageBounds.rect_for_level(1).has_point(DemoConfig.point(n.position)),"Active position inside HQ area")
+	var funded:=again.state.duplicate(true);funded.chief_level=1;funded.wood=100;funded.stone=100;again.commit(funded)
 	again.construction_busy=true
 	again.debug_unlimited_builders=false
 	check(not again.can_upgrade_chief(),"Runtime construction occupies builder")
 	again.debug_unlimited_builders=true
 	check(again.can_upgrade_chief(),"Explicit debug unlimited bypass")
 	again.debug_unlimited_builders=false
-	check(GameState.new(store).debug_unlimited_builders,"Reload restores test-period unlimited default")
+	check(not GameState.new(store).debug_unlimited_builders,"Reload respects builder setting")
 	check(again.start_new() and again.debug_unlimited_builders and not again.construction_busy and not again.busy,"New campaign resets runtime builder options")
 	# Clean only the unique test folder we created, not any user's save.
 	for name in DirAccess.get_files_at(folder):DirAccess.remove_absolute(folder.path_join(name))

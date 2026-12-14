@@ -67,8 +67,9 @@ func _exit_tree()->void:
 	if is_instance_valid(focus_visual):focus_visual.release();focus_visual.queue_free()
 	restore_framing()
 func restore_framing()->void:
-	if framing_active and is_instance_valid(app.world):
+	if framing_active and is_instance_valid(app.world) and app.world.is_inside_tree():
 		var player: DemoPlayer = app.world.player
+		if not is_instance_valid(player) or not player.is_inside_tree() or not is_instance_valid(player.camera) or not player.camera.is_inside_tree():return
 		var center := player.camera.get_screen_center_position()-player.camera.offset
 		player.camera.offset=player.limit_camera_offset(saved_camera_offset,center)
 		player.camera.force_update_scroll()
@@ -177,6 +178,7 @@ func refresh_position()->void:
 	var shift:=desired-anchor
 	if framing_active and shift.length()>.5:
 		var player: DemoPlayer = app.world.player
+		if not is_instance_valid(player) or not player.is_inside_tree() or not is_instance_valid(player.camera) or not player.camera.is_inside_tree():return
 		var center := player.camera.get_screen_center_position()-player.camera.offset
 		player.camera.offset=player.limit_camera_offset(player.camera.offset-shift/player.camera.zoom,center)
 		player.camera.force_update_scroll()

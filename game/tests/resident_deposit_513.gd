@@ -11,13 +11,7 @@ func run()->void:
 		if arg.begins_with("--seed="):test_seed=int(arg.trim_prefix("--seed="))
 	seed(test_seed)
 	var model=GameState.new(SaveStore.new("user://tests/job_concurrency_%s"%Time.get_ticks_usec()));model.start_new()
-	var s = model.state.duplicate(true)
-	s.built=true;s.reward_claimed=true;s.chief_level=1;s.chief_position=[1098,600]
-	s.resident_count=2;s.family_joined=true;s.resident_guide_seen=true
-	s.family_next_at=Time.get_unix_time_from_system()+100000;s.pending_family_count=0
-	s.homes=[{'uid':'h1','style':1,'claimed':true,'level':2,'position':[650,800],'cost':{'wood':20,'stone':10}}]
-	s.facilities=[{'uid':'ws','kind':'wood_store','level':2,'position':[1100,1450],'cost':{'wood':20,'stone':20}}, {'uid':'ss','kind':'stone_store','level':2,'position':[1450,1450],'cost':{'wood':20,'stone':20}}]
-	check(model.commit(s),"valid resident fixture");var next:Dictionary
+	check(preload("res://tests/village_jobs_fixture.gd").prepare(model),"Prepare two residents and stores");var next:Dictionary
 	var jobs:=ResidentJobs.new(model)
 	jobs.assign("resident-0","wood");jobs.assign("resident-1","wood")
 	var target:Dictionary={}

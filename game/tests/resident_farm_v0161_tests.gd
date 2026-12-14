@@ -10,6 +10,7 @@ func fixture()->GameState:
 	var s:=model.state.duplicate(true);s.chief_level=4;s.wood=90;s.stone=90;s.grain=0;s.debug_unlimited_buildings=false;s.resident_count=5;s.family_joined=true
 	s.homes=[{"uid":"h1","style":1,"claimed":false,"level":4,"position":[900,900],"cost":{"wood":20,"stone":10}}];s.built=true;s.reward_claimed=false
 	s.facilities=[{"uid":"f1","kind":"farm","level":1,"position":[1300,950],"cost":{"wood":10,"stone":5}}]
+	s.facilities.append({"uid":"ws","kind":"wood_store","level":3,"position":[1100,1450],"cost":{"wood":20,"stone":20}})
 	s.outposts=[{"uid":"p1","level":1,"position":[1500,800],"cost":{"wood":10,"stone":10}}]
 	check(model.commit(s),"Fixture accepted")
 	return model
@@ -27,7 +28,7 @@ func run()->void:
 	check(jobs.assign("resident-1","guard","outpost:p1"),"Assign guard")
 	check(not jobs.assign("resident-2","guard","outpost:p1"),"One guard per post")
 	check(not jobs.assign("resident-2","farmer","outpost:p1"),"Correct building type required")
-	check(jobs.assign("resident-2","wood") and jobs.assign("resident-3","wood") and jobs.assign("resident-4","wood"),"No arbitrary wood worker quota")
+	check(jobs.assign("resident-2","wood") and jobs.assign("resident-3","wood") and jobs.assign("resident-4","wood"),"Level 3 wood store permits three workers")
 	check(jobs.assigned_to("farm:f1")=="resident-0","Shared building assignment lookup")
 	var invalid:=model.state.duplicate(true);invalid.resident_jobs["resident-2"]={"job":"farmer","cargo":{},"building":"farm:f1"}
 	check(not model.store.valid(invalid),"Duplicate saved station assignment rejected")
@@ -68,8 +69,7 @@ func run()->void:
 	check(reloaded.state.grain==123 and reloaded.state.tokens==123 and reloaded.state.copper==0,"Seed balance migrated without erasing old value or inventing copper income")
 	check(not reloaded.claim_reward(0) and not reloaded.state.homes[0].claimed,"Unspecified copper income not invented; legacy claim flags retained")
 	model=reloaded;jobs=ResidentJobs.new(model)
-	var node:Dictionary=model.nodes()[0]
-	while node.kind!="wood":node=model.nodes()[1]
+	var node:Dictionary=model.nodes().filter(func(n):return n.kind=="wood").front()
 	var s:=model.state.duplicate(true);s.depleted[node.id]=int(node.charges)-1;model.commit(s)
 	check(jobs.harvest("resident-2",node.id,1000),"Worker consumes last charge")
 	check(not model.gather(node.id) and not jobs.harvest("resident-3",node.id),"Hero and second worker cannot duplicate exhausted charge")
@@ -77,8 +77,8 @@ func run()->void:
 	var wood:int=model.state.wood
 	check(jobs.deposit("resident-2") and model.state.wood==wood+10 and not jobs.deposit("resident-2"),"Deposit exactly once")
 	model.notification_requested.connect(func(event,payload):events.append({"event":event,"payload":payload}))
-	check(VillageNotifications.setting(model.state,"construction")==null,"Notification default remains unspecified")
-	VillageNotifications.dispatch(model,"construction",{});check(events.is_empty(),"Unconfigured transport does not emit")
+	check(VillageNotifications.setting(model.state,"construction")==true,"Notification enabled by default")
+	VillageNotifications.dispatch(model,"construction",{});check(events.size()==1,"Default transport dispatches once");events.clear()
 	check(VillageNotifications.set_enabled(model,"construction",true),"Notification ON saved")
 	VillageNotifications.dispatch(model,"construction",{"kind":"farm"});check(events.size()==1,"Enabled event dispatched")
 	VillageNotifications.set_enabled(model,"construction",false);VillageNotifications.dispatch(model,"construction",{});check(events.size()==1,"OFF suppresses event")
@@ -95,11 +95,16 @@ func run()->void:
 	check(model.store.valid(model.state),"Departed state valid")
 	model=fixture();jobs=ResidentJobs.new(model)
 	s=model.state.duplicate(true);s.homes.append({"uid":"h2","style":1,"claimed":true,"level":2,"position":[700,900],"cost":{"wood":30,"stone":20}});s.resident_count=7;model.commit(s)
-	for i in 7:jobs.assign("resident-%d"%i,"wood")
+	var assigned:={}
+	for i in 7:
+		var rid:="resident-%d"%i
+		if i<3:check(jobs.assign(rid,"wood"),"Admit gatherer within capacity")
+		else:check(not jobs.assign(rid,"wood"),"Reject worker above store limit")
+		assigned[rid]=jobs.entry(rid).job
 	seed(161);check(model.demolish("h1") and model.resident_count()==2,"Partial capacity reduction")
 	var ids:=ResidentAdmission.ids(model.state)
 	check(ids.size()==2 and model.state.last_departed.size()==5,"Random excess count exact")
-	for id in ids:check(jobs.entry(id).job=="wood","Survivor assignment retained by stable identity")
+	for id in ids:check(jobs.entry(id).job==assigned[id],"Survivor assignment retained by stable identity")
 	check(model.store.valid(model.state),"Sparse resident IDs accepted after random departure")
 	check(model.nearest_home(Vector2(680,900))==Vector2(700,900),"Nearest home is resident dwelling, not chief")
 	check(ActorMovement.direction_to(Vector2.ZERO,Vector2(1000,0),1).x==1.0 and ActorMovement.speed()==DemoConfig.get_data().move_speed,"Shared hero/resident speed")
@@ -135,6 +140,10 @@ func run()->void:
 	event_state=notified.state.duplicate(true);event_state.facilities[0].upgrade=BuildingRules.new_job("farm",1,now,true);notified.commit(event_state)
 	check(OwnedBuildingUpgrades.finish(notified,now+6) and emitted.size()==2 and emitted[-1].event=="upgrade","Owned farm upgrade emits upgrade event")
 	VillageNotifications.set_enabled(notified,"arrival",true)
-	event_state=notified.state.duplicate(true);event_state.resident_count=0;event_state.pending_family_count=1;notified.commit(event_state)
-	check(ResidentAdmission.join(notified,now) and emitted.size()==3 and emitted[-1].event=="arrival","Newly admitted resident emits arrival event")
+	event_state=notified.state.duplicate(true)
+	event_state.resident_count=0;event_state.resident_roster=[];event_state.family_joined=false;event_state.pending_family_count=0
+	event_state.family_next_at=now-1;event_state.quests_done.erase("first_resident")
+	check(notified.commit(event_state),"Empty village for first visit")
+	check(ResidentAdmission.prepare_visit(notified,now) and emitted.size()==3 and emitted[-1].event=="arrival","Visitor arrival dispatches once")
+	check(ResidentAdmission.join(notified,now) and emitted.size()==3,"Admission does not repeat arrival")
 	print(JSON.stringify({"checks":checks,"failures":failures}));quit(0 if failures.is_empty() else 1)

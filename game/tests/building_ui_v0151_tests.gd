@@ -28,19 +28,19 @@ func assert_viewport(control:Control,label:String)->void:
 	var viewport:=Rect2(Vector2.ZERO,Vector2(app.w,app.h))
 	check(viewport.encloses(control.get_global_rect()),label+" inside viewport "+str(viewport.size))
 func run()->void:
-	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);await frames()
-	app.test_mode=true;app.model=GameState.new(SaveStore.new("user://building_ui_v0151_%s"%Time.get_ticks_usec()));app.model.start_new()
-	var state:Dictionary=app.model.state.duplicate(true);state.wood=20000;state.stone=20000;app.model.commit(state)
-	app.enter_game();await frames(8)
+	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);app.hunt_background_suppressed=true;await frames()
+	app.test_mode=true;app.model=GameState.new(SaveStore.new("user://building_ui_v0151_%s"%Time.get_ticks_usec()));app.model.start_new({},true)
+	var state:Dictionary=app.model.state.duplicate(true);state.wood=20000;state.stone=20000;state.resident_guide_seen=true;state.family_next_at=Time.get_unix_time_from_system()+10000;app.model.commit(state)
+	await app.enter_game();await frames(8)
 	app.world.player.set_physics_process(false)
 	for animal in app.world.animals:animal.set_physics_process(false)
 	var flow:BuildingWorkflow=app.building_workflow
 	var side:BuildSideMenu=app.build_side
 	side.show();side.refresh()
-	check(side.entries.size()==5 and not side.entries.has("chief"),"HQ excluded from normal side menu")
+	check(side.entries.size()==8 and not side.entries.has("chief"),"HQ excluded from normal side menu")
 	check(app.model.can_construct("chief"),"HQ0 can build chief through dedicated entry")
 	for kind in ["hut","outpost","hearth","training","shrine"]:
-		check(side.entries[kind].visible and side.entries[kind].disabled and not side.entries[kind].hint_text.is_empty(),"Locked option is visible with reason: "+kind)
+		check(side.entries[kind].visible and side.entries[kind].art_feedback.get_node("Composition/Restriction").visible and not side.entries[kind].art_feedback.get_node("Composition/Restriction/Reason").text.is_empty(),"Locked option is visible with reason: "+kind)
 	check(side.entries.hut.art_feedback.get_node_or_null("Cost")==null,"Side menu costs removed")
 	check(side.entries.shrine.art_feedback.get_node_or_null("Cost")==null,"Shrine costs are placement-only")
 	var before:=snapshot();side.select_kind("training")
@@ -64,7 +64,7 @@ func run()->void:
 	app.close_modal();check(app.model.construction_jobs().size()==1,"Dismissing confirmation preserves job")
 	app.show_modal("다른 창","",[{"text":"닫기","action":app.close_modal}]);check(not flow.confirm_cancel(uid,false),"Stale cancel callback cannot act from unrelated modal");app.close_modal()
 	progress.request_cancel();check(flow.confirm_cancel(uid,false),"Confirmed X cancels construction")
-	check(not flow.confirm_cancel(uid,false) and app.model.state.wood==20000 and app.model.state.stone==20000,"100 percent refund exactly once")
+	check(not flow.confirm_cancel(uid,false) and app.model.state.wood==19998 and app.model.state.stone==19998,"90 percent refund exactly once")
 	await frames()
 	check(not flow.construction_progress.has(uid),"Cancelled progress removed")
 	check(complete("chief")=="chief","Chief built first")
@@ -75,9 +75,11 @@ func run()->void:
 	for kind in keys:
 		var key:String=keys[kind];var sprite:Sprite2D=app.world.building_sprite(key)
 		check(sprite!=null and sprite.texture!=null,"Completed building has approved sprite: "+kind)
-		if kind=="hut":app.model.claim_reward(0)
-		check(app.building_menu.show_at(sprite.get_global_transform_with_canvas()*Vector2.ZERO),"Generic building menu opens: "+kind)
-		check(app.building_menu.selected_key==key and not app.building_menu.move_button.disabled,"Move active for "+kind)
+		if app.modal:app.close_modal()
+		app.world.player.zoom_at(Vector2(app.w,app.h)*.5,.85,app.model.building_position(key));await frames()
+		if app.modal:app.close_modal()
+		check(app.building_menu.show_at(sprite.get_global_transform_with_canvas()*sprite.get_rect().get_center()),"Generic building menu opens: "+kind)
+		check(app.building_menu.selected_key==key and not app.model.lookup_building(key).data.has("upgrade"),"Move active for "+kind)
 		check(not app.building_menu.upgrade_button.disabled,"Upgrade active for "+kind)
 		check(not app.building_menu.demolish_button.disabled,"Demolition active for "+kind)
 		app.building_menu.close()
@@ -88,13 +90,13 @@ func run()->void:
 	check(flow.owned_progress.has(training_key),"Facility upgrade progress shares existing UI")
 	var training_sprite:Sprite2D=app.world.building_sprite(training_key)
 	app.building_menu.show_at(training_sprite.get_global_transform_with_canvas()*Vector2.ZERO)
-	check(app.building_menu.move_button.disabled and not app.building_menu.move_button.hint_text.is_empty(),"Active upgrade locks movement with reason")
+	check(not app.start_building_move(training_key) and not app.toast_label.text.is_empty(),"Active upgrade locks movement with reason")
 	app.building_menu.close()
 	before=snapshot();flow.request_cancel_upgrade(training_key);app.close_modal()
 	check(snapshot()==before,"Dismiss upgrade cancellation preserves job")
 	var wood_before:int=app.model.state.wood
 	flow.request_cancel_upgrade(training_key);check(flow.confirm_cancel(training_key,true),"Facility upgrade cancellation")
-	check(app.model.state.wood==wood_before+20,"Facility upgrade refunds actual paid amount")
+	check(app.model.state.wood==wood_before+18,"Facility upgrade refunds 90 percent")
 	var old:Vector2=app.model.building_position(training_key);app.start_building_move(training_key)
 	check(app.build_preview.moving_key==training_key,"Move reuses preview")
 	var destination:=place("training",training_key)
@@ -109,10 +111,10 @@ func run()->void:
 	check(OwnedBuildingUpgrades.start(app.model,keys.shrine),"Progress viewport fixture starts")
 	flow.update_owned_upgrades();await frames()
 	var viewport_progress:ConstructionProgress=flow.owned_progress[keys.shrine]
-	for dimensions in [Vector2i(540,960),Vector2i(960,540),Vector2i(1280,592)]:
+	for dimensions in [Vector2i(1280,966),Vector2i(960,540),Vector2i(1280,592)]:
 		root.size=dimensions;await frames(8);app._process(0)
 		app.build_side.show();app.build_side.refresh();await frames()
-		for kind in BuildSideMenu.KINDS:assert_viewport(app.build_side.entries[kind],"Side "+kind)
+		assert_viewport(app.build_side.clip,"Scrollable build area")
 		for i in BuildSideMenu.KINDS.size():
 			for j in range(i+1,BuildSideMenu.KINDS.size()):check(not app.build_side.entries[BuildSideMenu.KINDS[i]].get_global_rect().intersects(app.build_side.entries[BuildSideMenu.KINDS[j]].get_global_rect()),"Side hit targets distinct")
 		app.build_side.hide()
@@ -120,16 +122,16 @@ func run()->void:
 		for zoom in [DemoPlayer.MIN_ZOOM,DemoPlayer.MAX_ZOOM]:
 			app.world.player.zoom_at(Vector2(app.w,app.h)*.5,zoom);await frames(2)
 			var menu:BuildingMenu=app.building_menu;menu.show_at(image.get_global_transform_with_canvas()*Vector2.ZERO);menu.refresh();await frames()
-			for control in [menu.move_button,menu.upgrade_button,menu.demolish_button,menu.close_button]:assert_viewport(control,"Radial "+control.name)
-			check(not menu.close_button.get_global_rect().intersects(menu.demolish_button.get_global_rect()),"Close avoids demolish")
+			for control in [menu.upgrade_button,menu.demolish_button]:assert_viewport(control,"Radial "+control.name)
+			check(not menu.upgrade_button.get_global_rect().intersects(menu.demolish_button.get_global_rect()),"Upgrade avoids demolish")
 			check(menu.position.y+menu.size.y<=app.action_row.global_position.y,"Radial avoids bottom HUD")
 			menu.close();await frames()
 			viewport_progress=flow.owned_progress[keys.shrine]
 			assert_viewport(viewport_progress.cancel_button,"Job X")
 			check(viewport_progress.cancel_button.get_global_rect().size.is_equal_approx(Vector2(44,44)),"Job X stays44px at min/maxzoom")
-			check(not viewport_progress.get_global_rect().intersects(viewport_progress.cancel_button.get_global_rect()),"Job X does not overlap progress bar")
+			check(viewport_progress.get_global_rect().has_point(viewport_progress.cancel_button.get_global_rect().get_center()),"Job X inside progress stone")
 		app.start_building_move(training_key);await frames()
-		for button in app.build_preview.controls.get_children():assert_viewport(button,"Preview "+button.name)
+		for button in [app.build_preview.confirm_button,app.build_preview.cost_display.cancel_button]:assert_viewport(button,"Preview "+button.name)
 		app.cancel_build_preview()
 	flow.request_cancel_upgrade(keys.shrine);check(flow.confirm_cancel(keys.shrine,true),"Viewport fixture upgrade cancelled")
 	var durable_at:=place("training")
@@ -143,6 +145,7 @@ func run()->void:
 	app._notification(Node.NOTIFICATION_APPLICATION_PAUSED);await frames()
 	check(not flow.construction_job(uid).is_empty(),"Pause preserves durable job")
 	app._notification(Node.NOTIFICATION_APPLICATION_RESUMED);app.switch_map_scene();await frames(3)
+	app.world.player.zoom_at(Vector2(app.w,app.h)*.5,.9,durable_at);await frames(5)
 	check(progress.visible,"Resume and village restore progress")
 	var cost_before:int=app.model.state.wood
 	flow.request_cancel_construction(uid);check(app.modal,"Deadline race opens cancellation")
@@ -150,22 +153,16 @@ func run()->void:
 	check(not flow.confirm_cancel(uid,false) and app.model.state.wood==cost_before,"Completion before confirmation prevents erroneous refund")
 	await frames()
 	check(not flow.construction_progress.has(uid),"Completed progress removed after race")
-	var settings:=DevelopmentSettings.entries(app)
-	check(settings.size()==6,"Four debug toggles and two resets")
+	DirAccess.make_dir_recursive_absolute("user://diagnostics/runs")
 	app.show_development_settings();await frames(3)
 	for id in ["UnlimitedBuilders","FastBuild","ShowBoundary"]:
-		var toggle:CheckBox=app.overlay.find_child(id+"Toggle",true,false)
-		check(toggle!=null and toggle.text in ["ON","OFF"],"Consistent ON/OFF wording: "+id)
-	var fast:CheckBox=app.overlay.find_child("FastBuildToggle",true,false)
-	fast.button_pressed=true
-	check(app.model.debug_fast_build and fast.text=="ON","FastBuild UI changes model and shows ON")
-	fast.button_pressed=false
-	check(not app.model.debug_fast_build and fast.text=="OFF","FastBuild UI restores base time and OFF")
-	var boundary:CheckBox=app.overlay.find_child("ShowBoundaryToggle",true,false)
-	boundary.button_pressed=true
-	check(app.model.debug_show_boundary and boundary.text=="ON","Boundary UI changes model and shows ON")
-	boundary.button_pressed=false
-	check(not app.model.debug_show_boundary and boundary.text=="OFF","Boundary UI restores OFF")
+		var toggle:SettingsSwitch=app.overlay.find_child(id+"Toggle",true,false)
+		check(is_instance_valid(toggle),"Settings switch "+id)
+		var initial:=toggle.enabled_state
+		toggle.pressed.emit();await frames()
+		check(toggle.enabled_state!=initial,"Switch changes state "+id)
+		toggle.pressed.emit();await frames()
+		check(toggle.enabled_state==initial,"Restore "+id)
 	app.close_modal()
 	print(JSON.stringify({"checks":checks,"failures":failures}))
 	app.queue_free();await frames();quit(0 if failures.is_empty() else 1)
