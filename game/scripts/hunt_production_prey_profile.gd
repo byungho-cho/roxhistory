@@ -5,12 +5,6 @@ extends RefCounted
 const Motion := preload("res://scripts/combat_motion_profile.gd")
 const WildlifeRig := preload("res://scripts/prey_motion_driver.gd")
 const SPECIES := ["forest", "stag", "juvenile", "adult"]
-const FIRST_CHAPTER_FINAL_STAGE := 5
-
-static func encounter_species(stage_id: int, cleared: int, candidate_enabled: bool) -> String:
-	if candidate_enabled and stage_id == FIRST_CHAPTER_FINAL_STAGE and stage_id <= cleared:
-		return "adult"
-	return "forest"
 
 static func model_path(species: String) -> String:
 	return Motion.ANIMAL_MODELS[species] if accepts(species) else ""

@@ -403,9 +403,9 @@ const PrepCameraGuide := preload("res://scripts/hunt_prep_camera_guide.gd")
 func _ready() -> void:
 	rules.external_auto_skills = true
 	chapter_story_number = int(app.chapter_one_story_number(int(app.hunt_stage)))
-	use_common_meadow = chapter_story_number > 0 or int(app.hunt_stage)/6 == 0
+	use_common_meadow = chapter_story_number > 0
 	chapter_story_preview = chapter_story_number >= 2
-	chapter_one_solo = chapter_story_number <= 2 if chapter_story_preview else int(app.hunt_stage)/6==0
+	chapter_one_solo = chapter_story_number <= 2
 	stage_one_one=int(app.hunt_stage)==0
 	battle_toggles_unlocked=int(app.hunt_stage)>=3
 	if chapter_one_solo: prep_ally_count = 1
@@ -1256,8 +1256,7 @@ func _open_party_picker() -> void:
 		picker.eligible.append(id)
 	for i in prep_ally_indices:
 		picker.pending.append(FORMATION_HERO_IDS[i])
-	var chapter := 1 if chapter_story_preview else int(app.hunt_stage) / 6 + 1
-	picker.chapter_title = "사냥 준비 - %02d. %s" % [chapter, "초원" if chapter == 1 else "숲"]
+	picker.chapter_title = "사냥 준비 - 01. 초원"
 	picker.canceled.connect(_close_party_picker)
 	picker.confirmed.connect(_confirm_party)
 	party_picker = picker
@@ -1465,7 +1464,7 @@ func build_duel_header() -> void:
 	header_left.add_child(location_brush)
 	location_brush.position=prep_rect(Rect2(135,21.5,310,77)).position
 	location_brush.size=prep_rect(Rect2(0,0,310,77)).size
-	var stage_title:String = "1-%d. 초원"%chapter_story_number if chapter_story_number>0 else load("res://scripts/hunt_stage_selection.gd").stage_title(int(app.hunt_stage), chapter_story_number)
+	var stage_title:String = "1-%d. 초원"%chapter_story_number if chapter_story_number>0 else "초원"
 	location_caption = prep_label(location_brush,stage_title,Rect2(0,0,310,77),33,Color.WHITE)
 	location_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	location_caption.autowrap_mode=TextServer.AUTOWRAP_OFF

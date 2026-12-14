@@ -1,10 +1,6 @@
 extends Control
 
-## Visual slots are separate from the six playable encounters in each saved chapter.
-const STAGES_PER_CHAPTER := 6
 const HUNT_CHAPTER_ONE := preload("res://scripts/hunt_chapter_one_catalog.gd")
-const CHAPTERS := ["초원","숲"]
-const TOTAL_STAGES := STAGES_PER_CHAPTER*2
 const ART := "res://assets/ui/d0024/"
 const FINAL_ART := "res://assets/ui/hunt-selection-01-final/"
 const DESIGN := Vector2(1672,941)
@@ -45,7 +41,6 @@ void fragment() {
 }
 """
 const BOAR_DISPLAY_SCALE := .86
-const FIELD := preload(ART+"02-meadow-background.png")
 const CAMP_SOURCE := Vector2(126,375)
 const CAMP_TARGET := Vector2(113,391)
 const CAMP_SCALE := .52
@@ -186,7 +181,6 @@ var frames: Array = []
 var hold_index := 42
 var hold_at := Vector2(204,217)
 var frame_index := -1
-var chapter := 0
 var elapsed := 0.0
 var entry_presented := false
 var audio_clock_started := false
@@ -241,8 +235,7 @@ func _ready() -> void:
 	app.warm_hunt_resources()
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	clip_contents=true
-	chapter=0 if int(app.chapter_one_story_number(int(app.hunt_stage))) > 0 else int(app.hunt_stage)/STAGES_PER_CHAPTER
-	backdrop=app.picture(self,FINAL_FIELD if chapter==0 else FIELD,Rect2())
+	backdrop=app.picture(self,FINAL_FIELD,Rect2())
 	backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var gradient := Gradient.new()
 	gradient.colors=PackedColorArray([Color(0,0,0,.31),Color(0,0,0,0)])
@@ -370,7 +363,7 @@ func play_reveal() -> void:
 
 
 func sync_camp_idle() -> void:
-	var allow_idle := chapter==0 and not static_motion and DisplayServer.get_name()!="headless"
+	var allow_idle := not static_motion and DisplayServer.get_name()!="headless"
 	if not allow_idle:
 		if is_instance_valid(camp_idle):
 			camp_idle.stop()
@@ -426,7 +419,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func layout_boar() -> void:
-	if chapter == 0 and (static_motion or entry_finished):
+	if (static_motion or entry_finished):
 		var design_cover := maxf(size.x/DESIGN.x,size.y/DESIGN.y)
 		boar.texture=STILL_BOAR
 		boar.position=(size-DESIGN*design_cover)*.5+Vector2(280,303)*design_cover
@@ -436,7 +429,7 @@ func layout_boar() -> void:
 	shadow.show()
 	var cover := maxf(size.x/MEADOW.x,size.y/MEADOW.y)
 	var offset := (size-MEADOW*cover)*.5
-	if entry_finished and chapter == 0 and not idle_frames.is_empty() and not static_motion:
+	if entry_finished and not idle_frames.is_empty() and not static_motion:
 		boar.texture = idle_frames[int(idle_elapsed * idle_fps) % idle_frames.size()]
 		boar.position = offset + idle_origin * cover
 		boar.size = idle_extent * cover
@@ -498,7 +491,7 @@ func update_groups() -> void:
 	move_group(top_group,TOP_ENTRY,-18.0,header_top)
 	var footer_shift := extra.y
 	move_group(footer,FOOTER_ENTRY,20.0,footer_shift)
-	if footer.visible and chapter == 0 and information_wait < 0.0 and not information_revealed:
+	if footer.visible and information_wait < 0.0 and not information_revealed:
 		information_stage = int(app.hunt_stage)
 		information_wait = INFORMATION_DELAY
 	if is_instance_valid(enemy_info) and (information_entry==null or not information_entry.is_running()):
@@ -511,9 +504,6 @@ func move_group(group: Control, start: float, shift: float, settled_y := 0.0) ->
 	group.position.y=settled_y+shift*(1.0-Tween.interpolate_value(0.0,1.0,phase,1.0,Tween.TRANS_BACK,Tween.EASE_OUT))
 	group.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_ENABLED if phase>=.32 else Control.MOUSE_BEHAVIOR_DISABLED
 
-func progress() -> int:
-	return int(app.model.state.get("hunt_cleared",0))
-
 func layer(parent: Control) -> Control:
 	var group := Control.new()
 	group.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -524,9 +514,10 @@ func screen_margin() -> float:
 	return 48.0 / get_viewport().get_stretch_transform().get_scale().y
 
 func draw_page() -> void:
+	var preview := get_node_or_null("ChapterPreview")
 	if size.x <= 0 or size.y <= 0: return
 	if information_entry != null: information_entry.kill()
-	backdrop.texture=FINAL_FIELD if chapter == 0 else FIELD
+	backdrop.texture=FINAL_FIELD
 	backdrop.size=size
 	sync_camp_idle()
 	layout_boar()
@@ -608,68 +599,62 @@ func draw_page() -> void:
 	update_prepare_button()
 	_place_sparrow(false)
 	update_groups()
+	if preview:
+		move_child(preview,-1)
+		if is_instance_valid(camp_idle): camp_idle.paused = true
+		set_process(false)
 
 func update_prepare_button() -> void:
-	chapter_number.text="제%d장"%(chapter+1)
+	chapter_number.text="제1장"
 	_update_enemy_info()
 	var stage: int = app.hunt_stage
-	var story_number := int(app.chapter_one_story_number(stage))
-	var selected_chapter := 0 if story_number > 0 else stage / STAGES_PER_CHAPTER
-	if selected_chapter == chapter:
-		chapter_title.text = "초원" if chapter==0 else "숲"
-	else:
-		chapter_title.text = CHAPTERS[chapter]
-	prepare_button.disabled = selected_chapter != chapter or not app.hunt_stage_is_unlocked(stage)
-
+	chapter_title.text = "초원"
+	prepare_button.disabled = not app.hunt_stage_is_unlocked(stage)
 	auto_hunt_button.disabled = prepare_button.disabled or not bool(app.chapter_one_story_completions().get(app._hunt_auto_stage_key(stage), false))
 	for button in [prepare_button, auto_hunt_button]:
 		button.get_node("FooterPlate").texture = load(D0097+"buttons/"+("auto_" if button==auto_hunt_button else "prep_")+"disabled.png") if button.disabled else load(D0097+"figma-final/"+("auto-plate.png" if button==auto_hunt_button else "prepare-plate.png"))
 		button.get_node("FooterPlate").self_modulate = Color.WHITE
 		for label in ["FooterText","EngravedDepth","EngravedLight"]:button.get_node(label).visible=not button.disabled
 
-static func stage_title(stage: int, story_number: int) -> String:
-	var chapter_index := 0 if story_number > 0 else stage / STAGES_PER_CHAPTER
-	var slot := stage % STAGES_PER_CHAPTER
-	var number := story_number if story_number > 0 else (10 if slot == STAGES_PER_CHAPTER - 1 else slot + 1)
-	return "%d-%d. %s" % [chapter_index + 1, number, CHAPTERS[chapter_index]]
-
 func chapter_arrow(direction: int, rect: Rect2, asset: String) -> void:
-	var button := action(top_group,rect.grow(10),Callable())
-	button.pressed.connect(func():
-		if chapter+direction==1 and not app.hunt_stage_is_unlocked(STAGES_PER_CHAPTER):_locked_stage_feedback(button)
-		else:change_chapter(direction)
-	)
-	button.disabled=chapter+direction<0 or chapter+direction>=CHAPTERS.size()
-	button.accessibility_name="이전 장" if direction<0 else "다음 장"
-	button.visible=not (direction<0 and chapter==0)
+	if direction < 0: return
+	var button := action(top_group,rect.grow(10),open_chapter_preview)
+	button.name="NextChapter"
+	button.accessibility_name="다음 장 미리보기"
 	button.focus_mode=Control.FOCUS_NONE
 	art(button,asset,Rect2(Vector2(10,10),rect.size))
 
+func open_chapter_preview() -> void:
+	if app.modal or not entry_finished or has_node("ChapterPreview"): return
+	var preview = load("res://scripts/hunt_chapter_preview.gd").new()
+	preview.name = "ChapterPreview"
+	preview.forest_unlocked = app.forest_entry_unlocked()
+	preview.dismissed.connect(close_chapter_preview)
+	preview.rules_requested.connect(open_rules)
+	add_child(preview)
+	preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if is_instance_valid(camp_idle): camp_idle.paused = true
+	set_process(false)
 
-# Saved IDs are dense; displayed stages temporarily have unimplemented slots.
-static func are_adjacent_playable_slots(current: int, next: int) -> bool:
-	var chapter_size := STAGES_PER_CHAPTER
-	var current_slot := current % chapter_size
-	var next_slot := next % chapter_size
-	var current_display := 9 if current_slot == chapter_size - 1 else current_slot
-	var next_display := 9 if next_slot == chapter_size - 1 else next_slot
-	return next == current + 1 and (next_display == current_display + 1 or (current_display == 9 and next_display == 0))
-
+func close_chapter_preview() -> void:
+	var preview := get_node_or_null("ChapterPreview")
+	if preview:
+		preview.hide()
+		preview.queue_free()
+		set_process(true)
 
 func add_stage(slot: int) -> void:
 	var boss := slot==9
 	var midboss := slot==4
-	var story := chapter == 0 and bool(app.chapter_one_preview_enabled())
-	var real := story or slot<5 or boss
-	var stage_id := HUNT_CHAPTER_ONE.route_id(slot+1) if story else chapter*STAGES_PER_CHAPTER+(STAGES_PER_CHAPTER-1 if boss else slot)
-	var unlocked := real and bool(app.hunt_stage_is_unlocked(stage_id))
-	var completed: Dictionary = app.chapter_one_story_completions() if story else {}
-	var done: bool = unlocked and (completed.get(HUNT_CHAPTER_ONE.STAGE_KEYS[slot], false) == true if story else stage_id<progress())
+	var stage_id := HUNT_CHAPTER_ONE.route_id(slot+1)
+	var unlocked := bool(app.hunt_stage_is_unlocked(stage_id))
+	var completed: Dictionary = app.chapter_one_story_completions()
+	var done: bool = unlocked and completed.get(HUNT_CHAPTER_ONE.STAGE_KEYS[slot], false) == true
 	var selected: bool = unlocked and stage_id==app.hunt_stage
-	var current := unlocked and (HUNT_CHAPTER_ONE.next_number(completed)==slot+1 if story else stage_id==progress())
+	var current := unlocked and HUNT_CHAPTER_ONE.next_number(completed)==slot+1
 	var stone: Rect2 = STONE_RECTS[slot]
-	var tile := action(footer,stone.grow(7),choose.bind(stage_id) if real else Callable())
-	tile.name="HuntStage%d"%stage_id if real else "UnavailableSlot%d"%(slot+1)
+	var tile := action(footer,stone.grow(7),choose.bind(stage_id))
+	tile.name="HuntStage%d"%stage_id
 	tile.disabled=not unlocked
 	if not unlocked:
 		for connection in tile.unavailable.get_connections():
@@ -781,14 +766,6 @@ func _locked_stage_feedback(tile: Control) -> void:
 	if bool(app.settings.get_value("app","sound",true)):
 		app.audio.cue("upgrade_insufficient")
 
-func change_chapter(direction: int) -> void:
-	information_stage = -1
-	information_wait = -1.0
-	information_revealed = false
-	chapter=clampi(chapter+direction,0,CHAPTERS.size()-1)
-	draw_page()
-	sync_camp_idle()
-
 func exit_selection() -> void:
 	app.show_screen("play")
 
@@ -796,7 +773,6 @@ func confirm_progress_reset() -> void:
 	app.confirm_hunt_progress_reset(refresh_after_reset)
 
 func refresh_after_reset() -> void:
-	chapter = 0
 	app.warm_hunt_resources(app.hunt_stage)
 	draw_page()
 
@@ -919,7 +895,7 @@ func set_information_loading(active:bool)->void:
 	else:_update_enemy_info()
 
 func _update_enemy_info() -> void:
-	if information_loading or not entry_finished or information_stage != int(app.hunt_stage) or chapter != 0 or information_wait > 0.0:
+	if information_loading or not entry_finished or information_stage != int(app.hunt_stage) or information_wait > 0.0:
 		if is_instance_valid(enemy_info):enemy_info.hide()
 		return
 	var number:=int(app.chapter_one_story_number(information_stage))

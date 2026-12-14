@@ -29,7 +29,6 @@ const HERO_LEVEL_UP_PATH := "res://scripts/hero_level_up_screen.gd"
 var hunt_stage := 0
 const HUNT_CHAPTER_ONE := preload("res://scripts/hunt_chapter_one_catalog.gd")
 # Candidate-only route: disable to restore original deer for every saved stage.
-const HUNT_STAGE5_ADULT_CANDIDATE := true
 const HUNT_PREY_PROFILE := preload("res://scripts/hunt_production_prey_profile.gd")
 var hunt_prey_id := "forest"
 const HUNT_SCREEN_PATH := "res://scripts/deer_hunt_screen.gd"
@@ -2922,13 +2921,12 @@ func prepare_selected_hunt() -> void:
 	if screen == "hunt_select":
 		_prepare_hunt_stage(hunt_stage)
 
-func chapter_one_preview_enabled() -> bool:
-	return not ("--test-ui" in OS.get_cmdline_user_args() and "--legacy-hunt-regression" in OS.get_cmdline_user_args())
-
-
 func chapter_one_story_number(stage_id: int) -> int:
-	return HUNT_CHAPTER_ONE.story_number(stage_id) if chapter_one_preview_enabled() else 0
+	return HUNT_CHAPTER_ONE.story_number(stage_id)
 
+func forest_entry_unlocked() -> bool:
+	# Eligibility is independent of whether a battle is implemented.
+	return chapter_one_story_completions().get(HUNT_CHAPTER_ONE.STAGE_KEYS.back(),false) == true
 
 func hunt_recruitment_clears() -> Dictionary:
 	# Legacy stage counters unlock navigation, not characters the player never recruited.
@@ -2942,8 +2940,6 @@ func chapter_one_story_completions() -> Dictionary:
 
 
 func hunt_stage_is_unlocked(stage_id: int) -> bool:
-	if not chapter_one_preview_enabled():
-		return stage_id == HUNT_CHAPTER_ONE.route_id(1)
 	return HUNT_CHAPTER_ONE.is_unlocked(HUNT_CHAPTER_ONE.story_number(stage_id), chapter_one_story_completions())
 
 func next_hunt_stage_id() -> int:
@@ -2975,7 +2971,7 @@ func _hunt_lead_species(stage_id: int) -> String:
 	var story := chapter_one_story_number(stage_id)
 	if story > 0:
 		return HUNT_CHAPTER_ONE.encounter(story).prey[0]
-	return HUNT_PREY_PROFILE.encounter_species(stage_id, int(model.state.get("hunt_cleared", 0)), HUNT_STAGE5_ADULT_CANDIDATE)
+	return ""
 
 func _ensure_hunt_power_ui() -> void:
 	if is_instance_valid(hunt_power_ui):
@@ -3252,9 +3248,6 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 			var base := int(HUNT_CHAPTER_ONE.encounter(story).get("base_meat",0))
 			var multipliers := [1.0,1.5,2.0]
 			meat_awarded = model.credit_hunt_meat(next, roundi(base * multipliers[stars-1]))
-	elif hunt_stage == int(model.state.get("hunt_cleared", 0)):
-		next.hunt_cleared = hunt_stage + 1
-		progress = true
 	if (progress or best_improved or meat_awarded > 0) and not model.commit(next):
 		toast("사냥 결과를 저장하지 못했습니다.")
 		return {}
@@ -3320,6 +3313,8 @@ func go_back() -> void:
 			close_modal()
 	elif screen == "relic_codex":
 		relic_codex.back_from_page()
+	elif screen == "hunt_select" and stage.has_node("HuntStageSelection/ChapterPreview"):
+		stage.get_node("HuntStageSelection").close_chapter_preview()
 	elif screen in ["hunt_select","hero_level_up"]:
 		show_screen("play")
 	elif screen == "play" and is_instance_valid(build_side) and build_side.visible:

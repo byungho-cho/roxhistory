@@ -218,7 +218,7 @@ func fit_result(layout:Control)->void:
 func stage_caption()->String:
 	var number:int=app.chapter_one_story_number(int(app.hunt_stage))
 	if number>0:return "1-%d. 초원"%number
-	return "%d-%d. %s"%[int(app.hunt_stage)/6+1,int(app.hunt_stage)%6+1,"초원" if int(app.hunt_stage)<6 else "숲"]
+	return "초원"
 
 func build_header() -> void:
 	header = section(plate,"Res065StageHeader")
