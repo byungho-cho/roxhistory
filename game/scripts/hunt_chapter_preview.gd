@@ -10,6 +10,7 @@ const CHAPTERS := ["초원", "숲길", "반구대 물가", "바위산"]
 const BACKGROUNDS := ["", "forest.webp", "Ch03-Bangudae.webp", "Ch04-RockyMountain.webp"]
 var chapter := 1
 var forest_unlocked := false
+var whale := TextureRect.new()
 var landscape := TextureRect.new()
 var wind := ShaderMaterial.new()
 var wolf: Array[Texture2D] = []
@@ -51,6 +52,20 @@ func _ready() -> void:
 	wind.shader = preload(DIR+"ambient.gdshader")
 	landscape.material = wind
 	add_child(landscape)
+	# Keep the painted rock fixed. Only the transparent carving bends.
+	var carving := preload(DIR+"whale.png")
+	wind.set_shader_parameter("carving",carving)
+	whale.texture = carving
+	whale.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	whale.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tail := ShaderMaterial.new()
+	tail.shader = preload(DIR+"tail.gdshader")
+	whale.material = tail
+	landscape.add_child(whale)
+	whale.anchor_left = 560./2000.
+	whale.anchor_top = 200./720.
+	whale.anchor_right = 820./2000.
+	whale.anchor_bottom = 300./720.
 	shadow.gradient = Gradient.new()
 	shadow.gradient.colors = PackedColorArray([Color(.1,.06,.02,.48),Color(.12,.07,.02,0)])
 	shadow.width = 192
@@ -91,6 +106,7 @@ func _show_chapter(index: int) -> void:
 		return
 	if index < 0 or index >= CHAPTERS.size(): return
 	chapter = index
+	whale.visible = chapter == 3
 	notice_time = 0.0
 	landscape.texture = load(DIR+BACKGROUNDS[index])
 	wind.set_shader_parameter("chapter",index)
