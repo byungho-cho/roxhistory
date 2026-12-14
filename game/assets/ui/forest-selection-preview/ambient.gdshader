@@ -19,5 +19,22 @@ void fragment(){
 		float ray = sin(.048*(p.x+p.y*.48)+TIME*.38);
 		art.rgb += vec3(1.,.96,.65)*.05*pow(.5+.5*ray,5.)*(1.-smoothstep(60.,460.,length(p-vec2(585.,180.))));
 	}
+	// Warm grazing sunlight on the rock face, in original painting coordinates.
+	if(chapter==3 && p.x>425. && p.x<1100. && p.y>70. && p.y<450.){
+		vec2 q = p-vec2(746.,265.);
+		float face = 1.-smoothstep(.55,1.,length(vec2(q.x/316.,(q.y+.12*q.x)/176.)));
+		float phase = TIME*(TAU/10.);
+		float sun = .5-.5*cos(phase);
+		float axis = q.x+.48*q.y+11.*sin(.031*q.y);
+		float distance_to_ray = (axis-310.*sin(phase-PI))*.006;
+		float light = exp(-distance_to_ray*distance_to_ray)*sun;
+		float luma = dot(art.rgb,vec3(.299,.587,.114));
+		// Preserve dark recessed figures while catching the painted bevels.
+		float lip = smoothstep(.61,.81,luma);
+		float rock = smoothstep(.23,.58,luma);
+		vec3 warmth = vec3(1.,.80,.46);
+		art.rgb *= 1.-face*(.095*(1.-sun)+.18*(1.-rock));
+		art.rgb += face*warmth*(.08*lip+light*(.115*rock+.23*lip));
+	}
 	COLOR = art;
 }
