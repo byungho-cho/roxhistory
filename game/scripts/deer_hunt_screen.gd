@@ -253,6 +253,7 @@ var first_hunt_duel_direction := FOREST_DUEL_LANE.normalized()
 var first_hunt_prey_ground := DEER_SLOT
 const FIRST_DEER_VISIBLE_DELAY := .50
 var first_hunt_deer_ready := INF
+var flower_view
 var first_hunt_deer_age := INF
 var first_hunt_deer_hit_pending := false
 var first_hunt_victory_pose:Array[Transform3D]=[]
@@ -3446,6 +3447,7 @@ func _tick_first_hunt_deer(elapsed:float) -> void:
 		if _uses_approved_han_hunt():
 			_han_hunt_contact_effect().mark(_first_hunt_deer_bite_target(), true)
 		rules.resolve_independent_prey_basic(0)
+		if rules.party_hp[0]<hp and is_instance_valid(flower_view):flower_view.landed(manual_combat_clock,_first_hunt_deer_bite_target()+Vector2(0,37))
 		if rules.party_hp[0] < hp and is_instance_valid(first_hunt_deer_pearl):
 			first_hunt_deer_pearl.contact(_first_hunt_deer_bite_target(), false)
 		if not _uses_approved_han_hunt() and rules.party_hp[0] < hp and rules.party_hp[0] > 0:
@@ -5178,6 +5180,7 @@ func update_actors(delta: float) -> void:
 		ActorSize.apply(hunters[i], FORMATION_HERO_IDS[i], _resting_battlefield_zoom(),hunters[i].silhouette if hunters[i] is GuestActor else 0.0)
 	if is_instance_valid(prep_saebom_knife): prep_saebom_knife.queue_redraw()
 	var independent_prey := independent_first_hunt
+	if is_instance_valid(flower_view):flower_view.restore()
 	var charge_clock := first_hunt_deer_age if independent_prey else pose_clock
 	var charge := running and (charge_clock<RULES.POSE_SECONDS if independent_prey else pose=="counter")
 	var deer_motion := Vector2(-29,-8) if charge else Vector2.ZERO if independent_prey or basic_attack or (_uses_independent_first_hunt() and pose==ManualHunt.HAN_SPEAR_2) or rules.prey_stun_remaining>0.0 else Vector2(23,-8)
@@ -5259,6 +5262,13 @@ func update_actors(delta: float) -> void:
 	if charge and rules.attacker == 1 and guard_prey_origin.is_finite(): _align_uram_guard()
 	if is_instance_valid(first_hunt_hit_strokes):
 		first_hunt_hit_strokes.sample(manual_combat_clock - first_hunt_han_hit_at, first_hunt_hit_point, first_hunt_hit_direction)
+	if forest_duel and independent_prey and running and is_instance_valid(deer.native) and first_hunt_end_age<0.:
+		if not is_instance_valid(flower_view):
+			flower_view=preload("res://scripts/wildlife164/presentation.gd").new()
+			deer.get_parent().add_child(flower_view)
+			flower_view.setup(deer,deer.native,"forest",0,true)
+		var movement="walk" if deer.position.distance_to(flower_view.d.last)>.05 else "idle"
+		flower_view.sample(manual_combat_clock,"attack" if charge else movement,charge_clock,IMPACT_SECONDS,_first_hunt_deer_bite_target()+Vector2(0,37),app.battle_effect_level()<2)
 	var prey_visual_anchor := deer.position+ordinary_prey_visual_offset
 	prey_hud.position = prey_visual_anchor + Vector2(0,-deer.world_height*deer.scale.y-15)
 	prey_hud.visible = arrival_finished
@@ -5536,8 +5546,11 @@ func _tick_first_hunt_drop(delta: float) -> void:
 		first_hunt_end_age += delta
 	if first_hunt_crescents != null:
 		first_hunt_crescents.clear_cast_effects()
-	first_hunt_drop.sample(first_hunt_end_age)
-	deer.modulate.a = FirstHuntDrop.model_alpha(first_hunt_end_age)
+	if is_instance_valid(flower_view):
+		flower_view.death(first_hunt_end_age,first_hunt_drop)
+	else:
+		first_hunt_drop.sample(first_hunt_end_age)
+		deer.modulate.a = FirstHuntDrop.model_alpha(first_hunt_end_age)
 	var progress:=smoothstep(0.0,NativeHud.VICTORY_IDLE_BLEND,first_hunt_end_age)
 	han.resident_sample("idle",han.clock+first_hunt_end_age)
 	if progress<1.0:NativeHud.blend_pose(han.skeleton,first_hunt_victory_pose,progress)

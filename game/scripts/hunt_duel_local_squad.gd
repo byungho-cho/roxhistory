@@ -1251,6 +1251,7 @@ func _begin(i:int,key:String,target:int)->void:
 		u["floor_cast_at"]=-1.0;u["floor_impact_age"]=-1.0
 	if i >= ally_slots and key=="skill":
 		u.contact=float(u.actor.preview.length("req046_skill_anticipation"))+.14
+	if i >= ally_slots and key in ["attack","skill"]:u.visual_contact=maxf(.05,u.contact)
 	if u.has("jade") and key in ["attack", "skill"]:
 		u.deer_contact = u.contact
 	if u.has("tusk_fx") and key=="attack":
@@ -1737,6 +1738,10 @@ func _present_story_prey_death(u: Dictionary) -> void:
 	if not u.has("story_death_at"):return
 	var death_age := maxf(0.0,_effect_clock()-float(u.story_death_at))
 	var actor = u.actor
+	if u.has("animal_view"):
+		actor.death_effect.z_index=598
+		u.animal_view.death(death_age,actor.death_effect,self)
+		return
 	actor.preview.modulate.a = DeathArt.model_alpha(death_age)
 	actor.death_effect.position = u.story_death_point
 	actor.death_effect.z_index = 598
@@ -2823,6 +2828,8 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 			units[i].jade.reset()
 		if local_melee_polish:target.guarded=true
 		hits.append({"from":i,"target":j,"type":key,"result":"parried"})
+		if units[i].has("animal_view"):
+			units[i].animal_view.parried(_effect_clock(),units[i].feet,target.feet.direction_to(units[i].feet))
 		_guard_contact(target,i,true)
 		if followup != null: followup.parry_success(elapsed-float(target.age))
 		if not story_encounter.is_empty() and i == ally_slots and int(story_encounter.number) in [5, 6]:
@@ -2888,6 +2895,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if _story_uram_tank() and j==1 and amount<=0:return
 	var hp_before := int(target.hp)
 	var han_cut_index := int(units[i].get("han_cast_hit", -1)) if i == 0 and key == "skill" else -1
+	if amount>0 and units[i].has("animal_view"):units[i].animal_view.landed(_effect_clock(),target.feet)
 	_subtract_hp_and_show(j, amount, han_cut_index, i==2 and campaign_saebom!=null and key=="skill" and not bool(units[i].get("bom_near_skill",false)))
 	if uram_res072 != null and i == 1 and key == "attack" and not uram_res072.basic.is_empty() and target.hp < hp_before:
 		uram_res072.basic.hit_at = elapsed
@@ -3326,6 +3334,22 @@ func _campaign_cast_lights(index: int, caster: Dictionary) -> bool:
 	return index == int(caster.victim) and units[index].hp > 0
 
 
+const WildlifeView = preload("res://scripts/wildlife164/presentation.gd")
+
+# Forest encounters explicitly supply species in prey order. Combat roles stay in the encounter.
+func _prepare_wildlife(i:int, u:Dictionary) -> void:
+	if not u.has("animal_view"):
+		var species:String = u.id
+		var forest:Array = story_encounter.get("forest_species",[])
+		if i-ally_slots < forest.size() and WildlifeView.FOREST.has(forest[i-ally_slots]):
+			species = forest[i-ally_slots]
+		var grade := 2 if story_encounter.number==10 else (1 if story_encounter.number==5 else 0)
+		var view := WildlifeView.new()
+		add_child(view)
+		view.setup(u.actor.preview,u.actor.preview,species,grade)
+		u.animal_view=view
+	u.animal_view.restore()
+
 func _draw_pose(dt:float)->void:
 	if approved_saebom!=null:approved_saebom.restore()
 	for index in mini(ally_slots,units.size()):
@@ -3361,6 +3385,7 @@ func _draw_pose(dt:float)->void:
 		u.ring.modulate=tint
 		if i == 1 and approved_shield_mesh != null:
 			approved_shield_mesh.modulate = tint
+		if i>=ally_slots and not story_encounter.is_empty():_prepare_wildlife(i,u)
 		actor.preview.position=u.feet
 		if i < ally_slots and u.id in ["gahui","bau"]:
 			if u.id == "gahui":
@@ -3533,13 +3558,21 @@ func _draw_pose(dt:float)->void:
 				if wake.is_empty() or tip.distance_squared_to(wake[-1].tip)>2.0:
 					wake.append({"at":elapsed,"foot":u.feet,"tip":tip})
 				if wake.size()>20:wake.pop_front()
+		if u.has("animal_view") and u.hp>0:u.animal_view.squad(self,u)
 		actor.death_effect.modulate.a = 0.0 if hide_effects else 1.0
 
 	if not story_encounter.is_empty() and units.size()>ally_slots and uram_res072!=null:
 		if not parry_cue and _pending_uram_skill()>=ally_slots:
 			parry_cue=preload("res://scripts/wildlife/parry.gd").new()
 			add_child(parry_cue)
-		if parry_cue:parry_cue.step(self)
+		if parry_cue:
+			parry_cue.step(self)
+			for halo in parry_cue.halos:
+				halo.z_as_relative=false
+				halo.z_index=12
+			if is_instance_valid(parry_cue.boss.wave):
+				parry_cue.boss.wave.z_as_relative=false
+				parry_cue.boss.wave.z_index=18
 	if story_han_basic_v6!=null:
 		story_han_basic_v6.sample()
 		_sample_approved_han(units[0],dt)
@@ -3628,7 +3661,7 @@ func _paint_cast_notices()->void:
 
 func _squad_hp_anchor(u: Dictionary) -> Vector2:
 	var height:=float({"adult":122.,"juvenile":97.,"forest":106.,"stag":122.,"uram":122.,"bau":122.}.get(u.id,111.))
-	return Vector2(u.feet.x,maxf(50.,u.feet.y-height-5.))
+	return Vector2(u.feet.x,maxf(50.,u.feet.y-height-5.))+u.get("visual_offset",Vector2.ZERO)
 
 func status_pose(u:Dictionary,kind:String,age:float)->Vector3:
 	var names:Array=[]

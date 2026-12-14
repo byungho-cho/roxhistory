@@ -1,0 +1,313 @@
+extends Node2D
+
+# Render-only companion. Never write back simulation positions or attack times.
+const FOREST = {
+	"Weasel":[1.48,49.016379,.648,"fff0a6"],
+	"RedFox":[1.27,77.651728,.735,"ff873e"],
+	"Boar":[1.40,76.683629,.99,"ff701a"],
+	"Wolf":[1.94,124.795600,1.21,"27afff"]
+}
+const PROGRAMS = {
+	"polish":preload("polish.gdshader"), "spark":preload("spark.gdshader"),
+	"vanish":preload("vanish.gdshader")
+}
+var track_data
+var indices=[]
+var d={}
+var holder
+var player
+var clips=[]
+var saved=[]
+var walk_start=-INF
+var last_clock=-1.
+var recoil_at=-INF
+var impact_at=-INF
+var impact_point=Vector2.ZERO
+var skid=Vector2.ZERO
+var origin=Vector2.ZERO
+var dust_age=INF
+var gone=false
+var enabled_fx=true
+
+func quad(prog,z):
+	var panel=ColorRect.new()
+	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	panel.material=ShaderMaterial.new()
+	panel.material.shader=PROGRAMS[prog]
+	panel.z_index=z-z_index
+	add_child(panel)
+	panel.hide()
+	return panel
+
+func setup(v,rig,id,grade,solo=false):
+	var tint
+	z_index=0 if solo else 3
+	if FOREST.has(id):
+		var spec=FOREST[id]
+		tint=Color(spec[3])
+		var scene=load("res://assets/animals/forest164/"+id+".glb").instantiate()
+		holder=Node3D.new()
+		rig.pivot.get_parent().add_child(holder)
+		holder.add_child(scene)
+		holder.scale=Vector3.ONE*spec[0]
+		player=scene.find_child("AnimationPlayer",true,false)
+		player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		var prefix="redfox_" if id=="RedFox" else "enemy_"
+		for suffix in ["idle","walk","bite","charge","gust","fall","recoil"]:clips.append(prefix+suffix)
+		if id=="Weasel":clips=["req046_idle","walk","req046_basic_attack","req046_skill_anticipation","req046_skill_execute","req046_common_death","parry_recoil"]
+		rig.pivot.hide()
+		grade=2 if id=="Wolf" else (1 if id=="Boar" else 0)
+	else:
+		tint=Color({"adult":"ff8432","juvenile":"ffbb56","forest":"8aefd1","stag":"9ddffe"}[id])
+		track_data=JSON.parse_string(FileAccess.get_file_as_string("res://data/wildlife164_"+id+".json"))
+		for bone in track_data.bones:indices.append(rig.skeleton.find_bone(bone))
+	var ring=quad("polish",-4 if solo else 4)
+	var arc=quad("polish",-1 if solo else 30)
+	var light=quad("spark",17 if solo else 587)
+	ring.material.set_shader_parameter("ring",true)
+	ring.material.set_shader_parameter("underfoot",true)
+	ring.material.set_shader_parameter("tint",tint)
+	light.material.set_shader_parameter("tone",tint)
+	arc.material.set_shader_parameter("tint",tint)
+	arc.material.set_shader_parameter("ice",id=="Wolf")
+	arc.material.set_shader_parameter("heavy",grade>0)
+	d={"id":id,"v":v,"rig":rig,"sk":rig.skeleton,"ring":ring,"light":light,"arc":arc,"last":v.position,"step":.06,"move":"","prev":[],"mix":1.,"grade":grade}
+	var shade=Node2D.new()
+	add_child(shade)
+	shade.z_index=-3 if solo else 2
+	shade.draw.connect(_shade)
+	d.shade=shade
+
+func _shade():
+	d.shade.draw_set_transform(Vector2.ZERO,-.10,Vector2(1,.32))
+	for k in range(1,10):d.shade.draw_circle(Vector2.ZERO,k*(3.6+1.15*d.grade),Color(.18,.065,.02,.028))
+
+func parried(clock,feet,away):
+	recoil_at=clock
+	origin=feet+Vector2(-22,7)
+	skid=Vector2(signf(away.x) if absf(away.x)>.01 else 1.,clampf(away.y,-.22,.22)).normalized()*(82.+13.*d.grade)
+
+func landed(clock,point):
+	impact_at=clock
+	impact_point=point
+
+func _draw():
+	if not enabled_fx or dust_age>=2.8:return
+	var t=1.-pow(1.-clampf(dust_age/.667,0.,1.),3.)
+	var fade=1.-smoothstep(2.,2.8,dust_age)
+	for side in [-1,1]:
+		var start=origin+Vector2(0,7)*side
+		for j in 18:
+			var u=j/18.
+			if u>=t:break
+			var at=start+skid*u
+			draw_line(at,start+skid*minf(t,u+.056),Color(.29,.12,.04,.42*fade),2.4,true)
+			var age=dust_age-.667*(1.-pow(1.-u,1./3.))
+			if age<.65:
+				draw_circle(at+Vector2(sin(j*27.)*7.,-26.+8.*side)*age,2.+age*11.,Color(.99,.76,.43,.38*(1.-age/.65)),true,-1.,true)
+
+func restore():
+	for j in saved.size():d.sk.set_bone_pose(j,saved[j])
+	saved.clear()
+
+func pose(d,key,t,strength=1.):
+	var track=track_data;var sk=d.sk
+	var seq=track[key];var sample=clampf(t,0.,1.)*(seq.size()-1)
+	var f=floori(sample);var weight=sample-f
+	var live=key in ["swing","gather"]
+	if not live:sk.reset_bone_poses()
+	for a in range(1,5 if live else track.bones.size()):
+		var ix=indices[a]
+		var x=seq[f][a];var y=seq[mini(f+1,seq.size()-1)][a]
+		var rot=Quaternion(x[3],x[4],x[5],x[6]).normalized().slerp(Quaternion(y[3],y[4],y[5],y[6]).normalized(),weight)
+		if live:
+			var bend=sk.get_bone_global_pose(ix)
+			var delta=rot.get_euler().x
+			if a in [2,3]:delta-=seq[f][a-1][3]*2.
+			bend.basis=Basis(Vector3.RIGHT,delta*strength)*bend.basis
+			sk.set_bone_global_pose(ix,bend)
+		else:
+			var pos=Vector3(x[0],x[2],-x[1]).lerp(Vector3(y[0],y[2],-y[1]),weight)
+			sk.set_bone_global_pose(ix,Transform3D(Basis(rot)*sk.get_bone_global_rest(ix).basis,pos))
+
+func forest_pose(method,age,clock,contact,dist,direction,b):
+	var spec=FOREST[d.id]
+	var index=0
+	var phase=fposmod(clock,2.6)/2.6
+	if method=="walk":
+		index=1
+		if d.id in ["Wolf","RedFox"] and clock-walk_start<.06:
+			d.step=.026
+		elif dist<45.:d.step=fposmod(d.step+dist/spec[1],1.)
+		phase=d.step
+	elif method=="settle":
+		index=5
+		phase=age/.74
+	elif method=="brace":
+		index=6
+		phase=age/1.33
+	elif method=="attack":
+		index=2
+		phase=.54*age/contact
+	elif method=="skill":
+		index=3 if age<contact-.14 else 4
+		phase=age/maxf(.01,contact-.14) if index==3 else (age-contact+.14)/.56
+	if direction.length_squared()>.01:holder.rotation.y=b._ground_heading(d.rig.camera,-direction)
+	var clip=clips[index]
+	if player.current_animation!=clip:player.play(clip,.08 if index in [0,1,3] else 0.)
+	player.seek(clampf(phase,0.,.999)*player.current_animation_length,true)
+	d.rig.pivot.hide()
+
+func squad(b,u):
+	var clock=b._effect_clock()
+	var victim=int(u.victim)
+	var dst=b.units[victim].feet if victim>=0 else u.feet-Vector2(100,0)
+	var off=Vector2.ZERO
+	var age=clock-recoil_at
+	var method=u.move
+	if age<2.8 and not b.ended and not (method in ["attack","skill"]):
+		off=skid*(1.-pow(1.-clampf(age/.667,0.,1.),3.))*(1.-smoothstep(1.83,2.8,age))
+		method="brace" if age<1.4 else ("idle" if age<1.83 else "walk")
+	u.visual_offset=off
+	d.v.position+=off
+	u.ring.position+=off
+	u.ring.z_index=8
+	if player!=null:
+		u.ring.scale=Vector2.ONE*FOREST[d.id][2] if u.ring.position!=Vector2.ZERO else Vector2.ONE
+	for key in ["jade","tusk_fx"]:
+		if u.has(key):
+			u[key].z_index=32
+			u[key].sweep.modulate.a=.54
+			if player!=null:u[key].hide()
+	if u.has("charge_fx"):
+		u.charge_fx._ground.z_index=4
+		u.charge_fx.fx.shell.modulate.a=0. if player!=null else (.84 if d.grade==2 else .69)
+	sample(clock,method,u.age,u.get("visual_contact",.3),dst,b.effect_level<2 and not b.ended,b)
+
+func sample(clock,method,age,contact,dst,fx,b=null):
+	var dt=maxf(0.,clock-last_clock)
+	last_clock=clock
+	enabled_fx=fx
+	if dust_age<2.8 or clock-recoil_at<2.8:
+		dust_age=clock-recoil_at
+		queue_redraw()
+	var feet=d.v.position
+	var distance=feet.distance_to(d.last)
+	if method in ["run","approach"]:method="walk"
+	if method!=d.move:
+		if method=="walk":walk_start=clock
+		d.move=method
+		d.mix=0.
+		d.start=d.prev
+	if player!=null:
+		forest_pose(method,clock-recoil_at if method=="brace" else age,clock,contact,distance,feet-dst,b)
+	else:
+		var sk=d.sk
+		saved.clear()
+		for j in sk.get_bone_count():saved.append(sk.get_bone_pose(j))
+		if method=="walk":
+			var org=sk.to_global(Vector3.ZERO)
+			var axis=sk.to_global(Vector3.FORWARD)
+			var span=((d.rig.camera.unproject_position(axis)-d.rig.camera.unproject_position(org))*d.rig.display.scale*d.v.scale).length()
+			if b!=null:span=b._project_actor_point(d.v,org).distance_to(b._project_actor_point(d.v,axis))
+			if distance<45.:d.step=fposmod(d.step+distance/maxf(1.,span*track_data.stride),1.)
+			pose(d,"walk",d.step)
+		elif method=="idle":pose(d,"idle",fposmod(clock/2.6+d.step,1.))
+		elif method=="brace":pose(d,"recoil",(clock-recoil_at)/1.33)
+		elif method=="settle":pose(d,"settle",age/.733)
+		elif method in ["attack","skill"]:
+			pose(d,"gather" if method=="skill" else "swing",age/maxf(.15,contact*(1. if method=="skill" else 1.85)),.82)
+		d.mix=minf(1.,d.mix+dt*(14.4 if method in ["attack","skill","walk"] else 8.7))
+		d.prev=[]
+		for j in sk.get_bone_count():
+			var p=sk.get_bone_pose(j)
+			if d.mix<1. and d.start.size()>j:
+				p=d.start[j].interpolate_with(p,smoothstep(0.,1.,d.mix))
+				sk.set_bone_pose(j,p)
+			d.prev.append(p)
+		sk.force_update_all_bone_transforms()
+	d.rig.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+	d.shade.position=feet
+	d.shade.visible=fx and d.v.visible
+	d.last=feet
+	d.light.hide()
+	d.ring.hide()
+	d.arc.hide()
+	if fx:effects(clock,method,age,contact,dst,feet)
+
+func effects(clock,method,time,contact,dst,feet):
+	var power=d.grade
+	var skill=method=="skill"
+	var delta=time-contact
+	var source=feet+feet.direction_to(dst)*(32.+power*7)-Vector2(0,22)
+	dst-=Vector2(0,37)
+	if method in ["attack","skill"]:
+		if skill:
+			var gain=smoothstep(0.,.23,time)*(1.-smoothstep(-.29,-.04,delta))
+			disk(d,feet,gain,Vector2(122,55)*(1.+power*.21),time*.27)
+		if player!=null:
+			forest_arc(source,dst,delta,skill)
+		elif not skill and delta>=-.235 and delta<.26:
+			var t=clampf((delta+.235)/.235,0.,1.)
+			var age=maxf(delta/.26,0.)
+			var dir=(dst-source).normalized()
+			var at=source.lerp(dst,t*(.62+.38*t))+dir.orthogonal()*sin(PI*t)*8.
+			var span=Vector2(71,84)*(1.+power*.21)*(.74+.26*t+.12*age)
+			d.arc.size=span;d.arc.rotation=dir.angle()-.17
+			d.arc.position=at-(span*.5).rotated(d.arc.rotation)
+			d.arc.material.set_shader_parameter("phase",t+age)
+			d.arc.material.set_shader_parameter("power",(.78+.17*power)*smoothstep(0.,.29,t)*(1.-age*age))
+			d.arc.material.set_shader_parameter("t",age);d.arc.show()
+
+	var t=(clock-impact_at)/(.233 if player!=null else .178)
+	if t>=0. and t<1.:
+		d.light.size=Vector2(72,64)*(.89+.23*power)*(.7+.59*t)
+		d.light.position=impact_point-Vector2(0,37)-d.light.size*.5
+		d.light.material.set_shader_parameter("age",t)
+		d.light.show()
+		disk(d,impact_point,.43*(1.-t),Vector2(105,50)*(.38+sqrt(t)),t*.58)
+
+func forest_arc(origin_point,target,delta,big):
+	var flight=.333 if big else .233
+	if delta< -flight or delta>=.433:return
+	var dir=(target-origin_point).normalized()
+	var u=clampf(1.+delta/flight,0.,1.)
+	var t=maxf(delta/.433,0.)
+	var arc=d.arc
+	arc.material.set_shader_parameter("phase",u+t)
+	arc.material.set_shader_parameter("heavy",big)
+	var cold=d.id=="Wolf"
+	var sz=Vector2(121,136)*(1.32 if big else 1.)*(1.13 if cold else 1.)*(.72+.28*u+.13*t)
+	var at=origin_point.lerp(target,u*(.83+.17*u))+dir*((10. if cold else 3.)*(1.-u)+12.*t-.135*sz.x)
+	arc.size=sz
+	arc.rotation=dir.angle()+(.29 if cold else .17)*(1.-u)-(.28 if cold else .05)
+	arc.position=at-(sz*.5).rotated(arc.rotation)
+	arc.material.set_shader_parameter("t",t)
+	arc.material.set_shader_parameter("power",smoothstep(0.,.23,u)*(1.-t*t)*1.16)
+	arc.show()
+
+func death(age,drop,b=null):
+	if not gone:
+		gone=true
+		d.dead_clock=last_clock
+		var mat=ShaderMaterial.new()
+		mat.shader=PROGRAMS.vanish
+		for param in ["foot_origin","visual_scale","ally_presentation_scale","focus_scale"]:
+			if d.rig.display.material!=null:
+				var value=d.rig.display.material.get_shader_parameter(param)
+				if value!=null:mat.set_shader_parameter(param,value)
+		d.rig.display.material=mat
+	d.v.position=d.last
+	d.v.visible=age<.80
+	d.v.modulate.a=1.-smoothstep(.50,.80,age)
+	d.rig.display.material.set_shader_parameter("t",smoothstep(.267,.80,age))
+	if age<.8 or visible:
+		sample(d.dead_clock+age,"settle",age,1.,d.last,false,b)
+		visible=age<.8
+	drop.position=d.last
+	drop.sample(age-.467)
+
+func disk(d,at,alpha,sz,t):
+	if alpha<.01:return
+	d.ring.size=sz;d.ring.position=at-sz*.5
+	d.ring.material.set_shader_parameter("power",alpha);d.ring.material.set_shader_parameter("t",t);d.ring.show()
