@@ -35,6 +35,8 @@ func run()->void:
 	check(menu.show_at(sprite.get_global_transform_with_canvas()*Vector2.ZERO),"Tap completed house")
 	await frames(20)
 	check(menu.selected_key==key and menu.visible,"Stable home identity")
+	check(menu.heading.text.contains("Lv.1") and not menu.detail.text.is_empty() and menu.detail.text.contains(menu.upgrade_button.hint_text),"Level and upgrade restriction are visible")
+	check(menu.info.mouse_filter==Control.MOUSE_FILTER_IGNORE and not menu.info.get_global_rect().intersects(menu.upgrade_button.get_global_rect()),"Info leaves controls accessible")
 	check(menu.upgrade_button.disabled and not menu.demolish_button.disabled,"HQ1 limits upgrades, not demolition")
 	check(not menu.upgrade_button.get_global_rect().intersects(menu.demolish_button.get_global_rect()),"Separate action areas")
 	menu.demolish()

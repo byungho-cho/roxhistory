@@ -187,13 +187,21 @@ func work_status()->String:
 	return {"travel":"자원으로 이동 중","harvest":"채집 중","wait":"자원·경로 대기"}.get(job_phase,"작업 준비 중")
 
 # A stopped/reassigned worker first delivers the existing load, never discards it.
+var waiting_for_space:=false
 func _job_tick(delta:float)->bool:
 	var item:=jobs.entry(resident_id)
 	if not jobs.available(resident_id):jobs.model.release_gather(resident_id);return false
 	if item.job!=job_kind:
 		jobs.model.release_gather(resident_id)
 		job_kind=item.job;job_route.clear();job_phase="idle";job_timer=0;farm_stand=Vector2.INF
-	if item.cargo.is_empty() and job_kind in ["wood","stone"] and ResourceStorage.room(jobs.model,job_kind)<=0:_job_wait();return true
+	var delivery_kind:=str(item.cargo.get("kind",job_kind))
+	if delivery_kind in ["wood","stone","grain"] and ResourceStorage.room(jobs.model,delivery_kind)<=0:
+		if not waiting_for_space or job_phase!="wait":_job_wait()
+		waiting_for_space=true
+		return true
+	if waiting_for_space:
+		waiting_for_space=false
+		job_timer=0.;job_phase="idle"
 	if job_kind in ["wood","stone"] and job_phase in ["travel","harvest"] and not jobs.model.owns_gather(job_target,resident_id):
 		job_route.clear();job_phase="idle";job_timer=0
 	if jobs.model.chief_level()<=0:
@@ -207,8 +215,6 @@ func _job_tick(delta:float)->bool:
 		job_timer-=delta;return true
 	if not item.cargo.is_empty():
 		jobs.model.release_gather(resident_id)
-		if ResourceStorage.room(jobs.model,str(item.cargo.kind))==0:
-			_job_wait();return true
 		if not depot_home.is_finite() or not ResourceStorage.destination_exists(jobs.model,str(item.cargo.kind),depot_home):
 			depot_home=ResourceStorage.destination(jobs.model,str(item.cargo.kind),position);job_depot=Vector2.INF;job_route.clear()
 		if not depot_home.is_finite():_job_wait();return true
@@ -247,15 +253,7 @@ func _job_tick(delta:float)->bool:
 			else:_job_wait()
 		return true
 	elif job_route.is_empty():
-		var candidates:Array=jobs.model.nodes()
-		candidates.sort_custom(func(a,b):return position.distance_squared_to(DemoConfig.point(a.position))<position.distance_squared_to(DemoConfig.point(b.position)))
-		for node in candidates:
-			if node.kind!=job_kind or int(jobs.model.state.depleted.get(node.id,0))>=int(node.charges) or not jobs.model.can_gather_active_node(node,resident_id):continue
-			for side in [Vector2(0,65),Vector2(65,0),Vector2(-65,0),Vector2(0,-65)]:
-				if _plan_job_route(DemoConfig.point(node.position)+side) and jobs.model.claim_gather(node.id,resident_id):
-					job_target=node.id;gather_visual_target=DemoConfig.point(node.position);job_phase="travel";break
-			if not job_route.is_empty():break
-		if job_route.is_empty():_job_wait();return true
+		if not _choose_gather_route():_job_wait();return true
 	if job_route.is_empty():return true
 	var offset:=job_route[0]-position
 	if offset.length()<=3:
@@ -268,7 +266,32 @@ func _job_tick(delta:float)->bool:
 	if job_stuck>1.5:job_route.clear();_job_wait()
 	return true
 
+func _choose_gather_route()->bool:
+	var choices:Array=[]
+	for node in jobs.model.nodes():
+		if node.kind!=job_kind or not jobs.model.can_gather_active_node(node,resident_id):continue
+		var center:=DemoConfig.point(node.position)
+		for side in [Vector2(0,65),Vector2(65,0),Vector2(-65,0),Vector2(0,-65)]:
+			var stand:Vector2=center+side
+			choices.append([position.distance_to(stand),node.id,center,stand])
+	choices.sort_custom(func(a,b):return a[0]<b[0])
+	var best:=INF
+	var winner:=[]
+	var route:=PackedVector2Array()
+	for choice in choices:
+		if choice[0]>=best:break
+		if not _plan_job_route(choice[3]):continue
+		var distance:=AutoTravel.travel_distance(position,job_route)
+		if distance<best:
+			best=distance;winner=choice;route=job_route
+	job_route=PackedVector2Array()
+	if winner.is_empty() or not jobs.model.claim_gather(winner[1],resident_id):return false
+	job_target=winner[1];gather_visual_target=winner[2];job_route=route;job_phase="travel"
+	return true
+
 func _job_wait()->void:
+	job_route.clear()
+	velocity=Vector2.ZERO
 	jobs.model.release_gather(resident_id)
 	job_phase="wait";job_timer=2.0;job_stuck=0
 

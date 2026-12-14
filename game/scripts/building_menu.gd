@@ -7,6 +7,10 @@ var demolish_button:DemoButton
 var saved_camera_offset:=Vector2.ZERO
 var framing_active:=false
 var state_dirty:=true
+var info:PanelContainer
+var heading:Label
+var detail:Label
+var info_elapsed:=0.
 var entrance: Tween
 var focus_visual: Control
 var final_positions: Array[Vector2] = []
@@ -50,6 +54,26 @@ func _ready()->void:
 	demolish_button=app.button(self,"",demolish);demolish_button.name="Demolish"
 	ConstructionHudArt.install_action(demolish_button,"demolish");demolish_button.position=Vector2(119.28,17.32)*ConstructionHudArt.UNIT
 	for control in [upgrade_button,demolish_button]: final_positions.append(control.position)
+	info=PanelContainer.new()
+	info.name="BuildingInfo";info.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var frame:=StyleBoxFlat.new()
+	frame.bg_color=Color("21180de6");frame.border_color=Color("c9a465")
+	frame.set_border_width_all(1);frame.set_corner_radius_all(8)
+	frame.content_margin_left=14;frame.content_margin_right=14
+	frame.content_margin_top=5;frame.content_margin_bottom=5
+	info.add_theme_stylebox_override("panel",frame)
+	add_child(info)
+	var rows:=VBoxContainer.new()
+	rows.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	rows.add_theme_constant_override("separation",1)
+	info.add_child(rows)
+	heading=app.label(rows,"",15,Color("ffe1a0"))
+	detail=app.label(rows,"",13,Color("fff5db"))
+	for line in [heading,detail]:
+		line.add_theme_font_override("font",VillageHudArt.font())
+		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	info.resized.connect(position_info)
 	app.model.changed.connect(func():state_dirty=true)
 	hide()
 	focus_visual=preload("res://scripts/building_selection_focus.gd").new(app)
@@ -94,7 +118,7 @@ func hit_key(at:Vector2)->String:
 	for key in keys:
 		var sprite:Sprite2D=app.world.building_sprite(key)
 		if not is_instance_valid(sprite) or not sprite.is_visible_in_tree():continue
-		if sprite.get_rect().has_point(sprite.to_local(at)):return key
+		if sprite.is_pixel_opaque(sprite.to_local(at)):return key
 		if Geometry2D.is_point_in_polygon(at-app.model.building_position(key),EnvironmentProp.hut_footprint(340 if key=="chief" else 230)):return key
 	return ""
 func show_at(screen_point:Vector2)->bool:
@@ -142,7 +166,51 @@ func play_entrance() -> void:
 
 func refresh()->void:
 	if state_dirty:refresh_actions()
-	if visible:refresh_position()
+	if visible:
+		refresh_position()
+		position_info()
+
+func position_info()->void:
+	info.global_position=Vector2(roundf((app.w-info.size.x)*.5),app.safe.y+64)
+
+func refresh_info(owned:Dictionary)->void:
+	info_elapsed=0.
+	if owned.is_empty():return
+	var kind:=str(owned.kind)
+	var level:=int(owned.data.get("level",1))
+	var summary:String={"chief":"마을 성장","home":"주민 수용","hut":"주민 수용","farm":"식량 생산","outpost":"마을 경비","wood_store":"목재 채집","stone_store":"석재 채집","training":"훈련","hearth":"불 피우기","shrine":"제사"}.get(kind,"")
+	var status:=""
+	if kind in ["home","hut"]:
+		status="마을 주민 %d/%d명"%[app.model.resident_count(),app.model.resident_capacity()]
+	elif ResidentJobs.BUILDING_JOBS.has(kind):
+		var jobs:=ResidentJobs.new(app.model)
+		var ids:=jobs.assigned_ids(selected_key)
+		var job:String=ResidentJobs.BUILDING_JOBS[kind]
+		var limit:=jobs.gatherer_limit(job) if job in ["wood","stone"] else 1
+		summary+="  ·  배정 %d/%d명"%[ids.size(),limit]
+		var counts:={}
+		for id in ids:
+			var work:String=app.resident_panel.status(id)
+			counts[work]=counts.get(work,0)+1
+		var parts:=PackedStringArray()
+		for work in counts:
+			parts.append(work+(" %d명"%counts[work] if ids.size()>1 else ""))
+		status="주민을 배정해 주세요" if ids.is_empty() else " · ".join(parts)
+	heading.text="%s  Lv.%d   |   %s"%[BuildingWorkflow.building_name(kind),level,summary]
+	var reason:=upgrade_button.hint_text
+	if reason.is_empty():
+		var cost:Dictionary=app.model.building_cost(kind,level+1)
+		var missing:=PackedStringArray()
+		for resource in ["wood","stone"]:
+			var amount:=int(cost.get(resource,0))-int(app.model.state.get(resource,0))
+			if amount>0:missing.append("%s %d"%["목재" if resource=="wood" else "석재",amount])
+		if not missing.is_empty():reason="업그레이드에 "+" · ".join(missing)+" 부족"
+	var message:=reason if not reason.is_empty() else status
+	if not reason.is_empty() and not status.is_empty():message=status+"\n"+reason
+	if detail.text!=message:
+		detail.text=message
+	detail.visible=not message.is_empty()
+	info.reset_size()
 
 func refresh_actions()->void:
 	state_dirty=false
@@ -159,6 +227,7 @@ func refresh_actions()->void:
 	elif selected_key!="chief" and (quote.is_empty() or not quote.get("supported",false)):demolish_button.hint_text="이 건물은 지금 철거할 수 없어요"
 	ConstructionHudArt.refresh_action(upgrade_button)
 	ConstructionHudArt.refresh_action(demolish_button)
+	refresh_info(owned)
 
 func refresh_position()->void:
 	var sprite:=selected_sprite()
@@ -191,6 +260,11 @@ func refresh_position()->void:
 func _process(_delta:float)->void:
 	if not visible:return
 	if app.modal or app.world_map_open or not app.application_active or app.screen!="play":close();return
+	info_elapsed+=_delta
+	if not state_dirty and info_elapsed>=.5:
+		info_elapsed=0.
+		if ResidentJobs.BUILDING_JOBS.has(selected_key.get_slice(":",0)):
+			refresh_info(app.model.lookup_building(selected_key))
 	refresh()
 func upgrade()->void:
 	var key:=selected_key

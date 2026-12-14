@@ -48,4 +48,6 @@ func run()->void:
 	app.task="build";app.task_total=2;app.task_remaining=1;construction._process(0)
 	check(construction.visible,"Construction keeps its own timer")
 	app.cancel_task()
+	app.show_screen("title");await frames(40)
+	app.queue_free();await frames(20)
 	print(JSON.stringify({"checks":checks,"failures":failures}));quit(0 if failures.is_empty() else 1)

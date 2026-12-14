@@ -18,6 +18,17 @@ func run()->void:
 	var worker:TrialResident=world.residents[0];var jobs:=worker.jobs
 	check(worker.resident_id=="resident-0","Stable actor ID")
 	jobs.assign(worker.resident_id,"wood")
+	worker._job_tick(.016)
+	check(worker.job_phase=="travel" and model.owns_gather(worker.job_target,worker.resident_id),"Worker reserves a reachable resource")
+	var original_wood:=int(model.state.wood)
+	next=model.state.duplicate(true);next.wood=500;model.commit(next)
+	worker._job_tick(.016)
+	check(worker.waiting_for_space and worker.job_route.is_empty() and not model.owns_gather(worker.job_target,worker.resident_id),"Full store clears route and releases claim")
+	next=model.state.duplicate(true);next.wood=original_wood;model.commit(next)
+	worker._job_tick(.016)
+	check(not worker.waiting_for_space and worker.job_phase=="travel" and model.owns_gather(worker.job_target,worker.resident_id),"Space immediately reopens gathering")
+	model.release_gather(worker.resident_id)
+	worker.job_route.clear();worker.job_phase="idle";worker.job_timer=0
 	# Exhaust every active matching node and prove search sleeps between retries.
 	next=model.state.duplicate(true)
 	for node in model.nodes():

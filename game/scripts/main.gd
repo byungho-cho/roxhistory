@@ -1945,9 +1945,7 @@ func _find_gather_route()->bool:
 		elif model.can_gather_active_node(node,"hero"):
 			candidates.append(node)
 		else:claimed=true
-	candidates.sort_custom(func(a,b):return origin.distance_squared_to(DemoConfig.point(a.position))<origin.distance_squared_to(DemoConfig.point(b.position)))
-	for node in candidates:
-		if navigation.start("gather",node.id,world.gather_stand(DemoConfig.point(node.position),node.kind),0,[],true):return true
+	if not candidates.is_empty() and navigation.start_best_gather(candidates):return true
 	if not candidates.is_empty():toast("채집물까지 이동할 길이 없어요")
 	elif claimed:toast("다른 채집자가 선택한 대상이에요")
 	elif not full.is_empty():
@@ -2303,7 +2301,7 @@ func world_tap(screen_point:Vector2) -> void:
 	if choosing_plot:
 		build_preview.select_position(at,build_kind,build_preview.moving_key)
 		return
-	if world.visitor_hit(at):
+	if world.visitor_hit(at) and (building_menu.hit_key(at).is_empty() or world.visitor_hit(at,true)):
 		family.request()
 		return
 	for i in model.built_count():

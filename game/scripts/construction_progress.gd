@@ -5,6 +5,7 @@ extends Control
 var app: Node
 var fill: TextureRect
 var timer: Label
+var percent:Label
 var hammer: TextureRect
 var clock := 0.0
 var gathering:=false
@@ -160,6 +161,7 @@ func ready_build_hud()->void:
 	fill=TextureRect.new();fill.name="TimberProgressFill";fill.position=Vector2(11,39.75)*ConstructionHudArt.UNIT;fill.size=Vector2(.01,10.7*ConstructionHudArt.UNIT);fill.mouse_filter=Control.MOUSE_FILTER_IGNORE;fill.clip_contents=true;add_child(fill)
 	for i in TIMBER_SLOTS:
 		timber_tiles.append(ConstructionHudArt.picture(fill,ConstructionHudArt.FINAL+"progress-timber.png",Rect2(TIMBER_PITCH*i,0,15.75,10.7),"Timber"+str(i)))
+	percent=ConstructionHudArt.caption(self,"",Rect2(96,14,42,21),12);percent.name="ConstructionPercent"
 	timer=ConstructionHudArt.caption(self,"",Rect2(11,14,85,21),15.5);timer.name="ConstructionCountdown";timer.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	if upgrading or not construction_uid.is_empty():
 		cancel_holder=Control.new();cancel_holder.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(cancel_holder)
@@ -181,6 +183,7 @@ func process_build_hud(delta:float)->void:
 		var job:=durable_job();remaining=maxf(0,float(job.finishes_at)-Time.get_unix_time_from_system());total=float(job.get("clock_duration",job.finishes_at-job.started_at))
 	var ratio:=clampf(1.0-remaining/maxf(.001,total),0,1)
 	update_timber(ratio,delta)
+	percent.text="%d%%"%clampi(floori(ratio*100),0,99 if remaining>0 else 100)
 	var seconds:=maxi(0,int(ceil(remaining)));timer.text="%02d:%02d:%02d"%[seconds/3600,(seconds/60)%60,seconds%60]
 	var zoom:float=app.world.get_global_transform_with_canvas().get_scale().x
 	var point:Vector2=app.world.get_global_transform_with_canvas()*app.world.site.position

@@ -19,7 +19,7 @@ func cancel() -> void:
 	if is_instance_valid(app.world):
 		app.world.player.work_destination=Vector2.INF
 		app.world.player.travel_waypoints.clear()
-func start(kind:String,id:String,destination:Vector2,retry:int=0,blocked:Array=[],quiet:bool=false) -> bool:
+func start(kind:String,id:String,destination:Vector2,retry:int=0,blocked:Array=[],quiet:bool=false,route:=PackedVector2Array()) -> bool:
 	if not is_instance_valid(trail):
 		trail=TravelTrail.new(self);app.world.add_child(trail)
 	if not destination.is_finite():return false
@@ -35,7 +35,7 @@ func start(kind:String,id:String,destination:Vector2,retry:int=0,blocked:Array=[
 		if player.test_move(pose,Vector2.ZERO,null,.08,true):
 			if not quiet: app.toast("이곳으로 이동할 수 없어요")
 			return false
-	var planned:=plan_route(destination,blocked)
+	var planned:=plan_route(destination,blocked) if route.is_empty() else route.duplicate()
 	if planned.is_empty():
 		if not quiet:app.toast("이곳으로 가는 길이 막혀 있어요")
 		return false
@@ -95,21 +95,57 @@ func _physics_process(delta:float) -> void:
 	elif app.world.in_gather_range(app.world.gather_target(id)):app.gather_action(id)
 	else:app.toast("채집 대상이 바뀌었어요. 다시 선택해 주세요")
 
-func plan_route(destination:Vector2,blocked:Array)->PackedVector2Array:
+# Score the waypoints actually walked (the first grid point is discarded).
+static func travel_distance(origin:Vector2,route:PackedVector2Array)->float:
+	var distance:=0.
+	for point in route:
+		distance+=origin.distance_to(point)
+		origin=point
+	return distance
+
+func start_best_gather(candidates:Array)->bool:
+	var origin:Vector2=app.world.player.position
+	var choices:Array=[]
+	for node in candidates:
+		var stand:Vector2=app.world.gather_stand(DemoConfig.point(node.position),node.kind)
+		if stand.is_finite():choices.append([origin.distance_to(stand),node.id,stand])
+	var best:=best_gather_route(origin,choices)
+	return not best.is_empty() and start("gather",best.id,best.stand,0,[],true,best.route)
+
+func best_gather_route(origin:Vector2,choices:Array)->Dictionary:
+	choices.sort_custom(func(a,b):return a[0]<b[0])
+	var best:=INF
+	var winner:=[]
+	var route:=PackedVector2Array()
+	# Same world snapshot for this click only. Avoid rebuilding a grid for every tree.
+	var grid:=AStarGrid2D.new()
+	for choice in choices:
+		if choice[0]>=best:break
+		var planned:=plan_route(choice[2],[],grid)
+		if planned.is_empty():continue
+		var distance:=travel_distance(origin,planned.slice(1))+planned[-1].distance_to(choice[2])
+		if planned.size()==1:distance=choice[0]
+		if distance<best:
+			best=distance;winner=choice;route=planned
+	return {} if winner.is_empty() else {"id":winner[1],"stand":winner[2],"route":route}
+
+func plan_route(destination:Vector2,blocked:Array,shared_grid:AStarGrid2D=null)->PackedVector2Array:
 	var player:DemoPlayer=app.world.player
 	# A precise short/open route must not fail merely because its grid-cell
 	# center touches scenery. Swept body collision still protects obstacles.
 	if blocked.is_empty() and segment_ground_ok(player.position,destination) and not player.test_move(player.global_transform,destination-player.global_position):
 		return PackedVector2Array([player.position,destination])
 	var cells:=VillageBounds.navigation_cells()
-	var grid:=AStarGrid2D.new();grid.region=Rect2i(Vector2i.ZERO,cells);grid.cell_size=Vector2.ONE*VillageBounds.NAV_CELL;grid.offset=VillageBounds.WORLD_RECT.position+grid.cell_size*.5;grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES;grid.update()
-	for y in cells.y:
-		for x in cells.x:
-			var point:=grid.get_point_position(Vector2i(x,y))
-			var pose:=player.global_transform;pose.origin=point
-			grid.set_point_solid(Vector2i(x,y),not app.world.playable_rect().grow(-24).has_point(point) or not VillageLayout.ground_ok(point) or player.test_move(pose,Vector2.ZERO,null,.08,true))
-	for cell in blocked:
-		if grid.is_in_boundsv(cell):grid.set_point_solid(cell,true)
+	var grid:=shared_grid if shared_grid!=null else AStarGrid2D.new()
+	if grid.region.size==Vector2i.ZERO:
+		grid.region=Rect2i(Vector2i.ZERO,cells);grid.cell_size=Vector2.ONE*VillageBounds.NAV_CELL;grid.offset=VillageBounds.WORLD_RECT.position+grid.cell_size*.5;grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES;grid.update()
+		for y in cells.y:
+			for x in cells.x:
+				var point:=grid.get_point_position(Vector2i(x,y))
+				var pose:=player.global_transform;pose.origin=point
+				grid.set_point_solid(Vector2i(x,y),not app.world.playable_rect().grow(-24).has_point(point) or not VillageLayout.ground_ok(point) or player.test_move(pose,Vector2.ZERO,null,.08,true))
+		for cell in blocked:
+			if grid.is_in_boundsv(cell):grid.set_point_solid(cell,true)
 	var from:=Vector2i(((player.position-VillageBounds.WORLD_RECT.position)/VillageBounds.NAV_CELL).floor())
 	var to:=Vector2i(((destination-VillageBounds.WORLD_RECT.position)/VillageBounds.NAV_CELL).floor())
 	if not grid.is_in_boundsv(from):return PackedVector2Array()

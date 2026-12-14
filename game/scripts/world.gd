@@ -389,10 +389,14 @@ func interaction_at(screen_point:Vector2)->bool:
 		if model.reward_pending(i) and reward_hit(i,at):return true
 	return false
 
-func visitor_hit(at:Vector2)->bool:
+func visitor_hit(at:Vector2,over_building:bool=false)->bool:
 	if not model.family_available():return false
 	for visitor in visitors:
-		if visitor.visible and visitor_bounds(visitor).has_point(at):return true
+		if not visitor.visible:continue
+		var bounds:=visitor_bounds(visitor)
+		# Keep the generous target on empty ground, but not over a roof.
+		if over_building:bounds=bounds.grow_individual(-10,-22,-10,-4)
+		if bounds.has_point(at):return true
 	return false
 
 func visitor_bounds(visitor:Node2D)->Rect2:

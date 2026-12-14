@@ -1,4 +1,10 @@
 extends SceneTree
+class DetourTravel extends AutoTravel:
+	func plan_route(destination:Vector2,_blocked:Array,_grid:AStarGrid2D=null)->PackedVector2Array:
+		if destination.x==5:return PackedVector2Array()
+		if destination.x==10:return PackedVector2Array([Vector2.ZERO,Vector2(0,30),destination])
+		return PackedVector2Array([Vector2.ZERO,destination])
+
 var app:Node
 var failed:Array[String]=[]
 var checks:=0
@@ -13,6 +19,10 @@ func finger(id:int,pressed:bool,p:Vector2)->void:
 func drag(id:int,p:Vector2)->void:
 	var e:=InputEventScreenDrag.new();e.index=id;e.position=p;app.gestures._input(e)
 func run()->void:
+	var planner:=DetourTravel.new(null)
+	var best:=planner.best_gather_route(Vector2.ZERO,[[10.,"detour",Vector2(10,0)],[20.,"direct",Vector2(20,0)],[5.,"blocked",Vector2(5,0)]])
+	check(best.get("id")=="direct","Prefer a shorter actual walk over a nearer blocked or winding approach")
+	planner.free()
 	app=load("res://scenes/game.tscn").instantiate();root.add_child(app);app.hunt_background_suppressed=true;await frames(3);seed(123);app.model.start_new({},true);await app.enter_game();app.close_modal();await frames(5)
 	check(is_equal_approx(float(DemoConfig.get_data().move_speed),181.5),"Speed is an additional twenty percent over v0.1.26")
 	check(HeroMotion.step(PI*1.5,1).y>.16 and HeroMotion.step(PI*1.5,-1).y==0,"Swing foot lifts while opposite foot supports")
