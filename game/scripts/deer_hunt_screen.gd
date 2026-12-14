@@ -127,7 +127,8 @@ const PREP_02E_BLACK := preload(PREP_02E_DIR+"NotoSerifKR-Black.ttf")
 const PREP_02E_BOLD := preload(PREP_02E_DIR+"NotoSerifKR-Bold.ttf")
 const PREP_02E_NUMBERS := preload(PREP_02E_DIR+"Jua-Numbers.ttf")
 const CLEARING := preload("res://assets/ui/hunting-formation/clearing-meadow-1.png")
-const COMMON_MEADOW := preload("res://assets/ui/hunting-formation/clearing-meadow-wide.png")
+const COMMON_MEADOW := preload("res://assets/ui/ch01-hill/01-meadow.png")
+const MEADOW_CAMERA_EXTENT := Vector2(2172,724)
 const MEADOW_VIEW_CENTER := Vector2(1086,363)
 const MEADOW_VIEW_HEIGHT := 570.0
 const FIRST_HUNT_PAN_LIMIT := Vector2(.20,.10)
@@ -4691,9 +4692,9 @@ func _start_camera_accent(source:String,point:Vector2) -> bool:
 
 func _meadow_art_rect(art_zoom: float) -> Rect2:
 	# Keep the same vertical view on wider displays until the full width of the painting is needed.
-	var crop_scale := maxf(size.y / MEADOW_VIEW_HEIGHT, size.x / COMMON_MEADOW.get_width())
+	var crop_scale := maxf(size.y / MEADOW_VIEW_HEIGHT, size.x / MEADOW_CAMERA_EXTENT.x)
 	var art_scale := crop_scale * maxf(1.0, art_zoom)
-	var painted_size := COMMON_MEADOW.get_size() * art_scale
+	var painted_size := MEADOW_CAMERA_EXTENT * art_scale
 	var origin := (size * .5 - MEADOW_VIEW_CENTER * art_scale).clamp(size - painted_size, Vector2.ZERO)
 	return Rect2(origin, painted_size)
 
@@ -4793,8 +4794,11 @@ func update_camera(delta: float) -> void:
 		# Move over the painted overscan. Its horizon stays level at every model angle.
 		var neutral_position := camera_center.lerp(neutral_focus,anchor_weight)-neutral_focus*battlefield.scale
 		var art_pan := (battlefield.position-neutral_position)*canvas.scale
-		ground.size = meadow_art.size
-		ground.position = (meadow_art.position + art_pan).clamp(size - meadow_art.size, Vector2.ZERO)
+		# Preserve logical camera limits independently of the replacement painting.
+		var extent:=COMMON_MEADOW.get_size()
+		var fit:=maxf(size.y/extent.y,size.x/extent.x)
+		ground.size=extent*fit*maxf(1.,battlefield.scale.x/resting_zoom)
+		ground.position=((size-ground.size)*.5+art_pan).clamp(size-ground.size,Vector2.ZERO)
 	elif hunt_map != null and ground.material == hunt_map:
 		ground.scale = Vector2.ONE
 		ground.position = Vector2.ZERO

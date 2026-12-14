@@ -22,7 +22,7 @@ func run():
  app.hunt_stage=Catalog.route_id(1)
  app.model.state[Catalog.CLEARS_KEY]={Catalog.STAGE_KEYS[0]:true,Catalog.STAGE_KEYS[1]:true}
  var s=await selector()
- check(s.chapter_title.text=="제1장 초원","chapter title does not change with selected stage")
+ check(s.chapter_number.text=="제1장" and s.chapter_title.text=="초원","chapter title does not change with selected stage")
  check(s.auto_hunt_button.accessibility_name=="자동 전투" and s.prepare_button.accessibility_name=="전투 준비","footer actions use approved wording")
  check(s.stage_appearances[Catalog.route_id(1)].rock.texture.resource_path.ends_with("cleared_01.png"),"stage 1 uses baked cleared obsidian")
  check(s.stage_appearances[Catalog.route_id(2)].rock.texture.resource_path.ends_with("cleared_02.png"),"stage 2 uses baked cleared obsidian")
@@ -32,17 +32,14 @@ func run():
  var locked=s.footer.get_node("HuntStage%d"%Catalog.route_id(4))
  check(locked.get_node("StageLockedIcon").texture.resource_path.ends_with("lock_silver.png"),"locked stone has separate silver lock")
  var before=app.hunt_stage;s._locked_stage_feedback(locked);check(app.hunt_stage==before and not app.modal,"locked stone feedback keeps selection and opens no modal")
- s.finish_entry(true);s.advance_information(.49)
- check(not is_instance_valid(s.enemy_info) or not s.enemy_info.visible,"information does not appear before footer delay")
- s.advance_information(.02)
- check(is_instance_valid(s.enemy_info) and s.enemy_info.visible and s.enemy_info.shown_number==1,"skipped entrance still automatically shows selected information")
- if s.information_entry!=null:s.information_entry.custom_step(.3)
+ check(s.enemy_info.visible and s.frame_index==0,"information appears before entry")
+ s.finish_entry(true)
+ check(s.enemy_info.shown_number==1 and s.entry_finished,"skip settles immediately")
  var box=s.enemy_info
- var rules=s.top_group.get_node("HuntSelectionRules")
- check(box.size==Vector2(625,264) and is_equal_approx(box.position.x+box.size.x,rules.position.x+rules.size.x),"fixed panel aligns with rules right edge")
+ check(absf(box.get_global_rect().get_center().x-s.size.x*.5)<1.,"centered information")
  var reset=s.page.get_node("HuntSelectionReset")
  check(reset.position.x<100. and reset.position.y>s.prepare_button.position.y and reset.get_parent()==s.page,"reset stays at bottom left outside header")
- check(s.boar.texture.resource_path.ends_with("boar-approved.png"),"settled boar uses approved Figma pose")
+ check(s.frame_index==23 and s.boar_frame.atlas==s.BOAR,"settled boar uses Blender landing pose")
  check(s.prepare_button.get_node("FooterText").text=="전투 준비" and s.auto_hunt_button.get_node("FooterText").text=="자동 전투","native inset footer text uses approved wording")
  s.choose(Catalog.route_id(2));s.choose(Catalog.route_id(3));s.choose(Catalog.route_id(1))
  check(box==s.enemy_info and box.shown_number==1,"rapid valid changes keep shell and only last information")
@@ -50,7 +47,7 @@ func run():
  var cleared={}
  for key in Catalog.STAGE_KEYS:cleared[key]=true
  app.model.state[Catalog.CLEARS_KEY]=cleared
- s=await selector();s.finish_entry(true);s.advance_information(.51)
+ s=await selector();s.finish_entry(true)
  for number in [5,8,10]:
   s.choose(Catalog.route_id(number))
   check(s.enemy_info.shown_number==number,"select stage %d information"%number)

@@ -2773,7 +2773,7 @@ func hunt_preparation_paths(stage_id: int, party_override: Array = []) -> Packed
 	var paths := PackedStringArray([
 		HUNT_SELECTION_PATH,
 		"res://assets/ui/hunting-formation/clearing-meadow-1.png",
-		"res://assets/ui/hunting-formation/clearing-meadow-wide.png",
+		"res://assets/ui/ch01-hill/01-meadow.png",
 		"res://assets/ui/death-preview/ally-angel-common.png",
 		"res://assets/ui/death-preview/ally-tombstone.png",
 		"res://assets/ui/duel-hud/boar-selector.png",

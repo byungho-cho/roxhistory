@@ -1,14 +1,17 @@
 extends Control
 
 const HUNT_CHAPTER_ONE := preload("res://scripts/hunt_chapter_one_catalog.gd")
-const ART := "res://assets/ui/d0024/"
 const FINAL_ART := "res://assets/ui/hunt-selection-01-final/"
 const DESIGN := Vector2(1672,941)
 const PREPARE_ORIGINAL_Y := 769.0
 const PREPARE_VISIBLE_HEIGHT := 92.0
-const MEADOW := Vector2(1280,720)
-const FINAL_FIELD := preload(FINAL_ART + "background.png")
-const STILL_BOAR := preload("res://assets/ui/d0097/figma-final/boar-approved.png")
+const MEADOW := Vector2(2000,720)
+const FINAL_FIELD := preload("res://assets/ui/ch01-hill/selection.png")
+const BOAR := preload("res://assets/ui/ch01-hill/landing.png")
+const CELL := Vector2(360,300)
+const ENTRY_DELAY := .22
+const TOUCHDOWN := ENTRY_DELAY + .40
+const ENTRY_END := ENTRY_DELAY + 23.0 / 30.0
 const SERIF := preload(FINAL_ART + "NotoSerifKR-Black.ttf")
 const AUTO_HUNT_FONT := preload(FINAL_ART + "auto-hunt-NotoSerifKR-Black.ttf")
 const MEADOW_IDLE := preload("res://assets/ui/hunt-selection/hunt-meadow-idle-loop.ogv")
@@ -40,24 +43,12 @@ void fragment() {
 	COLOR=vec4(mix(vec3(.91,.92,.92),pixel,fire/max(.001,fire+smoke)),alpha);
 }
 """
-const BOAR_DISPLAY_SCALE := .86
 const CAMP_SOURCE := Vector2(126,375)
-const CAMP_TARGET := Vector2(113,391)
+const PANEL_SCALE := .8
+const CAMP_TARGET := Vector2(473,451)
 const CAMP_SCALE := .52
-const BOAR := preload(ART+"03-boar-entrance-atlas.png")
-const HOLD := preload(ART+"05-boar-settled-pose.png")
-const ENTRY_AUDIO := preload("res://assets/ui/d0027/boar-entry-sync.wav")
-const REVEAL_AUDIO := preload("res://assets/ui/d0024/07-sfx-parchment-swipe.wav")
-const BOAR_HOOF_GAIN := .50 * preload("res://scripts/hunt_audio.gd").HUNT_GAIN
-const BOAR_HOOF_START_GAIN := .32
-const BOAR_HOOF_RAMP_START := .41
-const BOAR_HOOF_RAMP_END := 1.48
-const BOAR_HOOF_TAIL_END := 1.93
-const TOP_ENTRY := 1.99
-const FOOTER_ENTRY := 2.29
-const ENTRY_END := 2.56
-const ENTRY_AUDIO_LEAD := .30
-const IDLE_ART := "res://assets/ui/d0031/"
+const ENTRY_AUDIO := preload("res://assets/audio/uram-2sp-weight/uram-ground-thump.wav")
+const BOAR_HOOF_GAIN := .38 * preload("res://scripts/hunt_audio.gd").HUNT_GAIN
 # Coordinates in the approved 1672×941 scene.
 const STONE_RECTS := [
 	Rect2(172,597,124,86), Rect2(318.5,621,107,74), Rect2(455,615,110,76),
@@ -176,37 +167,23 @@ var camp_idle: VideoStreamPlayer
 var static_motion := false
 var boar: TextureRect
 var shadow: TextureRect
+var breath_layer: Control
 var boar_frame := AtlasTexture.new()
-var frames: Array = []
-var hold_index := 42
-var hold_at := Vector2(204,217)
 var frame_index := -1
 var elapsed := 0.0
 var entry_presented := false
-var audio_clock_started := false
-var audio_clock_active := false
 var voice := AudioStreamPlayer.new()
-var reveal_audio := AudioStreamPlayer.new()
-var reveal_played := false
 var skip_hint: Label
 var skip_mouse := false
 var skip_touch := -1
 var skip_entrance := false
 var entry_finished := false
 var idle_elapsed := 0.0
-var idle_frames: Array[AtlasTexture] = []
-var idle_origin := Vector2(207,228)
-var idle_extent := Vector2(281,176)
-var idle_fps := 24.0
 var regular_font := FontVariation.new()
 var bold_font := FontVariation.new()
 var enemy_info: Panel
 var information_stage := -1
-const INFORMATION_DELAY := .5
-const INFORMATION_ENTRY_SECONDS := .24
-var information_wait := -1.0
 var information_revealed := false
-var information_entry: Tween
 var information_stone:TextureRect
 var information_loading:=false
 const INFORMATION_STONE_GAP:=80.0
@@ -250,20 +227,13 @@ func _ready() -> void:
 	boar.stretch_mode=TextureRect.STRETCH_SCALE
 	boar_frame.atlas=BOAR
 	boar_frame.filter_clip=true
-	var metadata: Variant=JSON.parse_string(FileAccess.get_file_as_string("res://data/d0024-boar-entrance.json"))
-	if metadata is Dictionary:
-		frames=metadata.get("frames",[])
-		hold_index=int(metadata.get("hold_frame",42))
-		var origin: Array=metadata.get("hold_pose_source_top_left_xy",[204,217])
-		hold_at=Vector2(origin[0],origin[1])
+	boar.texture=boar_frame
+	breath_layer=layer(self)
+	breath_layer.draw.connect(draw_breath)
 	voice.bus=&"SFX"
 	voice.stream=ENTRY_AUDIO
-	voice.volume_db = linear_to_db(BOAR_HOOF_GAIN * BOAR_HOOF_START_GAIN)
+	voice.volume_db=linear_to_db(BOAR_HOOF_GAIN)
 	add_child(voice)
-	reveal_audio.bus = &"SFX"
-	reveal_audio.stream = REVEAL_AUDIO
-	reveal_audio.volume_db = -20.0 + linear_to_db(.5)
-	add_child(reveal_audio)
 	skip_hint=title(self,"스킵",Rect2(),23)
 	skip_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	skip_hint.add_theme_color_override("font_outline_color",Color("432e1c"))
@@ -301,46 +271,18 @@ func _process(delta: float) -> void:
 			if appearance.rock.has_meta("next_sheen"):
 				var faces:Array=appearance.rock.get_meta("next_faces")
 				for i in faces.size():faces[i].modulate.a=next_face_alpha(next_shine_age,i)
-	advance_information(delta)
 	if is_instance_valid(camp_idle):camp_idle.paused=not app.application_active
-	reveal_audio.stream_paused = not app.application_active
+	voice.stream_paused=not app.application_active
+	if not app.application_active or static_motion:return
 	if entry_finished:
-		return
-	if not entry_presented:return
-	if not app.application_active:
-		voice.stream_paused=true
-		reveal_audio.stream_paused=true
-		return
-	voice.stream_paused=false
-	reveal_audio.stream_paused=false
-	if not audio_clock_started:
-		audio_clock_started=true
-		audio_clock_active = not AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX"))
-		if audio_clock_active:voice.play()
-		return
-	if voice.playing:
-		var mixed_position := voice.get_playback_position()
-		# Start interpolation only after the driver has mixed this stream.
-		var audible_position := mixed_position
-		if mixed_position>0.0:
-			audible_position += AudioServer.get_time_since_last_mix()-AudioServer.get_output_latency()
-		# Shape the three hoof beats and mute both baked swipes before the separate UI cue.
-		var ramp := smoothstep(BOAR_HOOF_RAMP_START, BOAR_HOOF_RAMP_END, mixed_position)
-		var tail := 1.0 - smoothstep(BOAR_HOOF_TAIL_END - .08, BOAR_HOOF_TAIL_END, mixed_position)
-		var gain := BOAR_HOOF_GAIN * lerpf(BOAR_HOOF_START_GAIN, 1.0, ramp) * tail
-		voice.volume_db = linear_to_db(maxf(.0001, gain))
-		elapsed=maxf(elapsed,audible_position-ENTRY_AUDIO_LEAD)
-	else:
-		if audio_clock_active:
-			# The playback cursor resets at EOF while the queued tail still drains.
-			audio_clock_active = false
-			elapsed = maxf(elapsed,ENTRY_AUDIO.get_length()-AudioServer.get_output_latency()-ENTRY_AUDIO_LEAD)
+		idle_elapsed+=delta
+		layout_boar()
+	elif entry_presented:
+		var prev:=elapsed
 		elapsed+=delta
-	layout_boar()
-	update_groups()
-	if elapsed >= FOOTER_ENTRY + .10:
-		play_reveal()
-	if elapsed>=ENTRY_END:finish_entry()
+		if prev<TOUCHDOWN and elapsed>=TOUCHDOWN:voice.play()
+		if elapsed>=ENTRY_END:finish_entry()
+		else:layout_boar()
 
 func finish_entry(skipped := false) -> void:
 	if entry_finished:return
@@ -350,17 +292,6 @@ func finish_entry(skipped := false) -> void:
 	skip_hint.hide()
 	layout_boar()
 	update_groups()
-	sync_camp_idle()
-	play_reveal()
-	_update_enemy_info()
-
-
-func play_reveal() -> void:
-	if reveal_played:
-		return
-	reveal_played = true
-	reveal_audio.play()
-
 
 func sync_camp_idle() -> void:
 	var allow_idle := not static_motion and DisplayServer.get_name()!="headless"
@@ -395,7 +326,8 @@ func camp_material()->ShaderMaterial:
 func fit_camp_idle() -> void:
 	if not is_instance_valid(camp_idle):return
 	var cover := maxf(size.x/MEADOW.x,size.y/MEADOW.y)
-	var offset:=(size-MEADOW*cover)*.5
+	var offset:=backdrop.position
+	offset.x=maxf(offset.x, (.10*size.x-CAMP_TARGET.x*cover))
 	camp_idle.size=MEADOW*CAMP_SCALE*cover
 	camp_idle.position=offset+(CAMP_TARGET-CAMP_SOURCE*CAMP_SCALE)*cover
 
@@ -419,90 +351,49 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func layout_boar() -> void:
-	if (static_motion or entry_finished):
-		var design_cover := maxf(size.x/DESIGN.x,size.y/DESIGN.y)
-		boar.texture=STILL_BOAR
-		boar.position=(size-DESIGN*design_cover)*.5+Vector2(280,303)*design_cover
-		boar.size=Vector2(319,208)*design_cover
-		shadow.hide()
-		return
-	shadow.show()
-	var cover := maxf(size.x/MEADOW.x,size.y/MEADOW.y)
-	var offset := (size-MEADOW*cover)*.5
-	if entry_finished and not idle_frames.is_empty() and not static_motion:
-		boar.texture = idle_frames[int(idle_elapsed * idle_fps) % idle_frames.size()]
-		boar.position = offset + idle_origin * cover
-		boar.size = idle_extent * cover
-		frame_index = -1
-		return
-	var index := mini(hold_index,int(elapsed*24.0))
-	var origin := hold_at
-	var extent := HOLD.get_size()
-	if not frames.is_empty():
-		var data: Dictionary=frames[clampi(index,0,frames.size()-1)]
-		var cut: Array=data.atlas_rect_xywh
-		var at: Array=data.source_top_left_xy
-		origin=Vector2(at[0],at[1])
-		extent=Vector2(cut[2],cut[3])
-		if index!=frame_index:
-			boar_frame.region=Rect2(cut[0],cut[1],cut[2],cut[3])
-			boar.texture=boar_frame
-	else:
-		boar.texture=HOLD
-	frame_index=index
-	var display_extent := extent*BOAR_DISPLAY_SCALE
-	var display_origin := origin+Vector2((extent.x-display_extent.x)*.5,extent.y-display_extent.y-13)
-	boar.position=offset+display_origin*cover
-	boar.size=display_extent*cover
-	shadow.position=offset+(display_origin+Vector2(display_extent.x*.08,display_extent.y-15))*cover
-	shadow.size=Vector2(display_extent.x*.87,30)*cover
+	# The plateau spans x=1210..1610 on the original painting.
+	var cover:=maxf(size.x/MEADOW.x,size.y/MEADOW.y)
+	var base:=size*.5+Vector2(minf(411.,size.x*.5/cover-135.),31.)*cover
+	var unit:=minf(cover*.89,size.x/1280.)
+	var phase:=clampf((elapsed-ENTRY_DELAY)/.40,0.,1.)
+	var previous_frame:=frame_index
+	var idx:=clampi(roundi((elapsed-ENTRY_DELAY)*30.),0,23)
+	var puff:=snort_time()
+	if entry_finished and not static_motion:
+		# 20 snort frames, then four slow breathing cycles before the next snort.
+		idx=36+int(puff*25.) if puff<.8 else 24+int(fposmod(puff-.8,2.3)*12./2.3)
+		if idle_elapsed<.85:idx=23
+	if idx!=frame_index:
+		frame_index=idx
+		boar_frame.region=Rect2(Vector2(idx%8,floori(idx/8.))*CELL,CELL)
+	var stride:=(size.x+160.*unit-base.x)*(1.-phase)
+	var rise:=4.*phase*(1.-phase)*43.*unit
+	boar.size=CELL*unit
+	boar.position=base+Vector2(stride,-rise)-Vector2(180,250)*unit
+	shadow.size=Vector2(259,47)*unit
+	shadow.position=base+Vector2(stride,0)-shadow.size*.5
+	shadow.modulate.a=smoothstep(.58,1.,phase)
+	if idx>=36 or previous_frame>=36:breath_layer.queue_redraw()
 
-func load_boar_idle() -> bool:
-	var paths: Array[String] = []
-	for index in range(1,4):
-		var path := IDLE_ART+"boar-idle-atlas-%02d.png"%index
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_LOADED:
-			return false
-		paths.append(path)
-	var atlas_pages: Array[Texture2D] = []
-	for path in paths:
-		atlas_pages.append(ResourceLoader.load_threaded_get(path))
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/d0031-boar-idle.json"))
-	if not data is Dictionary:
-		return false
-	var at: Array = data.source_top_left_xy
-	var cell: Array = data.frame_cell_size_px
-	idle_origin = Vector2(at[0],at[1])
-	idle_extent = Vector2(cell[0],cell[1])
-	idle_fps = float(data.fps)
-	for entry in data.frames:
-		var cut: Array = entry.rect_xywh
-		var frame := AtlasTexture.new()
-		frame.atlas = atlas_pages[int(entry.atlas)]
-		frame.region = Rect2(cut[0],cut[1],cut[2],cut[3])
-		frame.filter_clip = true
-		idle_frames.append(frame)
-	return not idle_frames.is_empty()
+func snort_time() -> float:
+	return fposmod(idle_elapsed-.85,10.)
+
+func draw_breath() -> void:
+	if not entry_finished or static_motion:return
+	var t:=snort_time()-.28
+	if t<0. or t>.48:return
+	var u:=boar.size.x/CELL.x
+	for i in 6:
+		var f:=clampf((t-.024*i)/.34,0.,1.)
+		var at:=boar.position+Vector2(72.-54.*f,184.-f*(17.+i*4.))*u
+		breath_layer.draw_circle(at,(4.+10.*f)*u,Color(1.,.95,.78,.18*sin(f*PI)),true,-1.,true)
 
 func update_groups() -> void:
-	# Preserve the approved reference coordinates; extend edge anchors for other ratios.
-	var extra := page.position / page.scale
-	var header_top := -extra.y
-	move_group(top_group,TOP_ENTRY,-18.0,header_top)
-	var footer_shift := extra.y
-	move_group(footer,FOOTER_ENTRY,20.0,footer_shift)
-	if footer.visible and information_wait < 0.0 and not information_revealed:
-		information_stage = int(app.hunt_stage)
-		information_wait = INFORMATION_DELAY
-	if is_instance_valid(enemy_info) and (information_entry==null or not information_entry.is_running()):
-		enemy_info.position=information_position()
-
-func move_group(group: Control, start: float, shift: float, settled_y := 0.0) -> void:
-	group.visible=elapsed>=start
-	var phase := 1.0 if entry_finished else clampf((elapsed-start)/.30,0,1)
-	group.modulate.a=smoothstep(0,.32,phase)
-	group.position.y=settled_y+shift*(1.0-Tween.interpolate_value(0.0,1.0,phase,1.0,Tween.TRANS_BACK,Tween.EASE_OUT))
-	group.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_ENABLED if phase>=.32 else Control.MOUSE_BEHAVIOR_DISABLED
+	var extra:=page.position/page.scale
+	top_group.position.y=-extra.y
+	footer.position.y=extra.y
+	page.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_ENABLED if entry_finished else Control.MOUSE_BEHAVIOR_DISABLED
+	if is_instance_valid(enemy_info):enemy_info.position=information_position()
 
 func layer(parent: Control) -> Control:
 	var group := Control.new()
@@ -516,9 +407,12 @@ func screen_margin() -> float:
 func draw_page() -> void:
 	var preview := get_node_or_null("ChapterPreview")
 	if size.x <= 0 or size.y <= 0: return
-	if information_entry != null: information_entry.kill()
+	information_stage=int(app.hunt_stage)
 	backdrop.texture=FINAL_FIELD
-	backdrop.size=size
+	var art_scale:=maxf(size.x/MEADOW.x,size.y/MEADOW.y)
+	backdrop.size=MEADOW*art_scale
+	backdrop.position=(size-backdrop.size)*.5
+	backdrop.position.x+=minf(0.,size.x*.5-546.*art_scale)
 	sync_camp_idle()
 	layout_boar()
 	if is_instance_valid(page):
@@ -885,17 +779,16 @@ func information_position()->Vector2:
 	if is_instance_valid(information_stone):
 		var global_top:=information_stone.get_global_transform()*Vector2(0,float(information_stone.get_meta("ink_top",0.)))
 		top=(page.get_global_transform().affine_inverse()*global_top).y
-	return Vector2((size.x*.5-page.position.x)/page.scale.x-StageInformation.PANEL_SIZE.x*.5,top-INFORMATION_STONE_GAP-StageInformation.PANEL_SIZE.y)
+	return Vector2((size.x*.5-page.position.x)/page.scale.x-StageInformation.PANEL_SIZE.x*PANEL_SCALE*.5,top-INFORMATION_STONE_GAP-StageInformation.PANEL_SIZE.y*PANEL_SCALE)
 
 func set_information_loading(active:bool)->void:
 	information_loading=active
 	if active:
-		if information_entry!=null:information_entry.kill()
 		if is_instance_valid(enemy_info):enemy_info.hide()
 	else:_update_enemy_info()
 
 func _update_enemy_info() -> void:
-	if information_loading or not entry_finished or information_stage != int(app.hunt_stage) or information_wait > 0.0:
+	if information_loading or information_stage != int(app.hunt_stage):
 		if is_instance_valid(enemy_info):enemy_info.hide()
 		return
 	var number:=int(app.chapter_one_story_number(information_stage))
@@ -903,25 +796,10 @@ func _update_enemy_info() -> void:
 	if is_instance_valid(enemy_info) and enemy_info.get_parent()!=page:enemy_info=null
 	if not is_instance_valid(enemy_info):
 		enemy_info=StageInformation.new()
+		enemy_info.scale=Vector2.ONE*PANEL_SCALE
 		# Relative to the visible top of stone5, even when it is locked.
 		enemy_info.position=information_position()
 		page.add_child(enemy_info)
 	enemy_info.show()
 	enemy_info.present(number, information_revealed and not static_motion)
-	if not information_revealed:
-		information_revealed = true
-		information_wait = -1.0
-		if not static_motion:
-			var target := enemy_info.position.y
-			enemy_info.position.y -= 28.0
-			information_entry = enemy_info.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			information_entry.tween_property(enemy_info,"position:y",target,INFORMATION_ENTRY_SECONDS)
-
-func advance_information(delta: float) -> void:
-	if not app.application_active or not is_visible_in_tree() or information_wait < 0.0: return
-	information_wait = maxf(0.0, information_wait-delta)
-	if information_wait == 0.0 and entry_finished: _update_enemy_info()
-
-func _exit_tree() -> void:
-	information_wait = -1.0
-	if information_entry != null: information_entry.kill()
+	information_revealed = true

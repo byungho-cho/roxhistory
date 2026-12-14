@@ -62,7 +62,7 @@ func _ready() -> void:
 	source.view.fixed_path = true
 	source.view.background = TextureRect.new()
 	source.add_child(source.view.background)
-	source.view.background.texture = preload("res://assets/ui/hunting-formation/clearing-meadow-wide.png")
+	source.view.background.texture = preload("res://assets/ui/ch01-hill/01-meadow.png")
 	source.view.background.size = Vector2(960,720)
 	source.view.background.hide()
 	if character == "gahui":
