@@ -783,11 +783,14 @@ func start_resident_conversation() -> void:
 	for offset in waiting.size():
 		var speaker := waiting[(start + offset) % waiting.size()]
 		for partner in waiting:
-			if partner == speaker or speaker.position.distance_squared_to(partner.position) > 150.0 * 150.0:
+			var distance:=speaker.position.distance_squared_to(partner.position)
+			if partner==speaker or distance<44.*44. or distance>150.*150.:continue
+			if speaker.test_move(speaker.transform,partner.position-speaker.position):
 				continue
 			speaker.play_idle_gesture("speak", partner)
 			partner.play_idle_gesture("speak" if resident_social_rng.randf() < .35 else "listen", speaker)
 			partner.rest_time = maxf(partner.rest_time, speaker.rest_time)
+			speaker.rest_time = partner.rest_time
 			return
 
 func refresh_residents()->void:
@@ -824,11 +827,17 @@ func refresh_residents()->void:
 		visitor.position=Vector2(1570+index*40,920-index%2*30);add_child(visitor)
 		visitor.collision_layer=0;visitor.collision_mask=0;visitor.set_physics_process(false);visitors.append(visitor)
 
-func resident_spawn_position(index:int)->Vector2:
+func resident_spawn_position(index:int,actor:TrialResident=null)->Vector2:
 	var center:=model.home_position(index%model.built_count()) if model.built_count()>0 else DemoConfig.point(model.state.position)
 	for radius in [100.0,150.0,210.0,280.0]:
 		for step in 16:
 			var at:Vector2=center+Vector2.from_angle((step+index)*TAU/16.0)*radius
-			var pose:=player.transform;pose.origin=at
-			if playable_rect().grow(-32).has_point(at) and not player.test_move(pose,Vector2.ZERO,null,.08,true):return at
-	return DemoConfig.point(model.state.position)
+			var body:CharacterBody2D=actor if actor else player
+			var pose:=body.transform;pose.origin=at
+			if not playable_rect().grow(-32).has_point(at) or not VillageLayout.ground_ok(at) or body.test_move(pose,Vector2.ZERO,null,.08,true):continue
+			var occupied:=false
+			for other in residents:
+				if other!=actor and other.position.distance_to(at)<TrialResident.IDLE_SPACING:
+					occupied=true;break
+			if not occupied:return at
+	return actor.position if actor else DemoConfig.point(model.state.position)

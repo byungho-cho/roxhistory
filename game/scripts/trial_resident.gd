@@ -44,7 +44,7 @@ func _ready()->void:
 	collision_layer=RESIDENT_LAYER
 	collision_mask=1
 	jobs=ResidentJobs.new(get_parent().model)
-	origin=position;destination=position;rng.seed=abs(resident_id.hash())+122;rest_time=2.0+float(abs(resident_id.hash())%30)/10.0
+	origin=position;destination=position;rng.seed=abs(resident_id.hash())+122;rest_time=rng.randf_range(1.4,5.8)
 	var shape:=CollisionShape2D.new();var circle:=CircleShape2D.new();circle.radius=12;shape.shape=circle;add_child(shape)
 	if variant in ["female", "sturdy_male"]:
 		resident_sprite=RESIDENT_SPRITE.new()
@@ -105,31 +105,71 @@ func _update_gesture(delta: float, travelled: float) -> void:
 		conversation_partner = null
 		conversation_facing = Vector2.ZERO
 		idle_time = 0.0
+const IDLE_SPACING:=54.
+var stroll_speed:=.6
+var stretch_cooldown:=0.
+var strolling:=false
+var spawn_checked:=false
+
+func _clear_stroll(world:DemoWorld,point:Vector2)->bool:
+	# Do not block working residents with physical collisions. Reserve only idle walks.
+	for other in world.residents:
+		if other==self:continue
+		if point.distance_squared_to(other.position)<IDLE_SPACING*IDLE_SPACING:return false
+		var nearest:=Geometry2D.get_closest_point_to_segment(other.position,position,point)
+		if nearest.distance_squared_to(other.position)<minf(38.*38.,position.distance_squared_to(other.position))-.01:return false
+		if other.strolling:
+			if point.distance_to(other.destination)<IDLE_SPACING:return false
+			if Geometry2D.segment_intersects_segment(position,point,other.position,other.destination)!=null:return false
+	return true
+
+func _begin_stroll(world:DemoWorld)->bool:
+	# A released worker may be far from home. Wander locally rather than
+	# walking straight across the village through an obstructed work route.
+	if position.distance_to(origin)>190.:origin=position
+	for i in 12:
+		var point:=origin+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(45.,122.)
+		if position.distance_to(point)<46. or not world.playable_rect().grow(-24).has_point(point):continue
+		if not VillageLayout.ground_ok(point) or not _clear_stroll(world,point):continue
+		var pose:=transform;pose.origin=point
+		if test_move(pose,Vector2.ZERO,null,.08,true) or test_move(transform,point-position):continue
+		destination=point;stroll_speed=rng.randf_range(.52,.72);strolling=true
+		return true
+	return false
+
+func _idle_tick(world:DemoWorld,delta:float,before:Vector2)->void:
+	stretch_cooldown=maxf(0.,stretch_cooldown-delta)
+	if not strolling:
+		velocity=Vector2.ZERO
+		rest_time-=delta
+		if rest_time<=0 and not _begin_stroll(world):rest_time=rng.randf_range(1.5,3.)
+		return
+	ActorMovement.move(self,ActorMovement.direction_to(position,destination,delta,stroll_speed),stroll_speed)
+	if position.distance_to(destination)>3. and position.distance_to(before)>=.01:return
+	strolling=false;velocity=Vector2.ZERO
+	rest_time=rng.randf_range(3.,6.5)
+	if stretch_cooldown<=0 and rng.randf()<.22 and play_idle_gesture("stretch"):
+		stretch_cooldown=18.
+	if visual:visual.ambient_offset=fposmod(visual.ambient_offset+9.7,26.0)
+
 func _physics_process(delta:float)->void:
 	var world:DemoWorld=get_parent()
 	if world.simulation_paused:
 		if visual:visual.viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		return
+	# Building colliders may not be registered yet when the world is created.
+	if not spawn_checked:
+		spawn_checked=true
+		if test_move(transform,Vector2.ZERO,null,.08,true):
+			position=world.resident_spawn_position(int(resident_id.trim_prefix("resident-")),self)
+			origin=position;destination=position
 	duty_clock+=delta
 	var before:=position
 	if _job_tick(delta):
-		pass
-	elif rest_time>0:
-		rest_time-=delta;velocity=Vector2.ZERO
-		if rest_time<=0:
-			for i in 12:
-				var point:=origin+Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(30,70)
-				var pose:=transform;pose.origin=point
-				if world.playable_rect().grow(-24).has_point(point) and not test_move(pose,Vector2.ZERO,null,.08,true) and not test_move(transform,point-position):destination=point;break
+		if strolling:
+			strolling=false;rest_time=rng.randf_range(1.,2.)
 	else:
-		var offset:=destination-position
-		ActorMovement.move(self,ActorMovement.direction_to(position,destination,delta) if offset.length()>3 else Vector2.ZERO)
-		if offset.length()<3 or position.distance_to(before)<.01:
-			rest_time=rng.randf_range(2.5,5.0)
-			if rng.randf() < .16:
-				velocity = Vector2.ZERO
-				play_idle_gesture("stretch")
-			if visual:visual.ambient_offset=fposmod(visual.ambient_offset+9.7,26.0)
+		_idle_tick(world,delta,before)
 	queue_redraw()
 	var travelled:=position.distance_to(before)
 	var stride:=visual.stride_world_length()*visual.scale.x if visual else DemoPlayer.STRIDE*(1.08 if variant=="female" else 1.16)

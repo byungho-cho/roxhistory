@@ -17,9 +17,27 @@ func run()->void:
 	world.player.set_physics_process(false);world.player.collision_layer=0
 	var worker:TrialResident=world.residents[0];var jobs:=worker.jobs
 	check(worker.resident_id=="resident-0","Stable actor ID")
+	var neighbor:TrialResident=world.residents[1]
+	worker._physics_process(.016);neighbor._physics_process(.016)
+	check(not worker.test_move(worker.transform,Vector2.ZERO,null,.08,true),"Spawn clears newly registered buildings")
+	check(worker.position.distance_to(neighbor.position)>=TrialResident.IDLE_SPACING,"Idle spawns have room")
+	check(not worker._clear_stroll(world,neighbor.position),"Avoid a neighbor's standing place")
+	var fixed:=worker.position
+	var previous:=neighbor.position
+	worker.position=Vector2(1000,900);neighbor.position=Vector2(1060,840)
+	neighbor.strolling=true;neighbor.destination=Vector2(1060,960)
+	check(not worker._clear_stroll(world,Vector2(1120,900)),"Avoid crossing a reserved stroll")
+	neighbor.strolling=false;worker.position=fixed;neighbor.position=previous
+	worker.rest_time=0
+	worker._physics_process(.016)
+	check(worker.strolling and worker.destination.distance_to(fixed)>=46.,"Choose a meaningful stroll")
+	world.simulation_paused=true
+	worker._physics_process(.1)
+	check(worker.position==fixed and worker.strolling,"Pause preserves the walk")
+	world.simulation_paused=false
 	jobs.assign(worker.resident_id,"wood")
-	worker._job_tick(.016)
-	check(worker.job_phase=="travel" and model.owns_gather(worker.job_target,worker.resident_id),"Worker reserves a reachable resource")
+	worker._physics_process(.016)
+	check(not worker.strolling and worker.job_phase=="travel" and model.owns_gather(worker.job_target,worker.resident_id),"Worker reserves a reachable resource")
 	var original_wood:=int(model.state.wood)
 	next=model.state.duplicate(true);next.wood=500;model.commit(next)
 	worker._job_tick(.016)
