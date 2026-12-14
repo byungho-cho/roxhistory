@@ -32,11 +32,18 @@ func run():
 		await process_frame
 		cache.pump()
 	ck(cache.held.has(app.HUNT_SCREEN_PATH),"idle frames eventually warm the preparation screen")
+	ck(not cache.wanted.has(app.HAN_DRIVER) and not cache.wanted.has(app.HAN_GRIP) and cache.optional.is_empty(),"idle village skips donor textures and effect frames")
 	var calls=cache.lookups;app._tick_background_hunt_warm(100.)
 	ck(cache.lookups==calls,"idle frames never duplicate an already requested warm-up")
 	app.hunt_stage=0;app.show_screen("hunt_select");await process_frame
 	await app.show_screen("play");await process_frame
 	ck(cache.held.has(app.HUNT_SCREEN_PATH),"returning from selection to village retains the reusable resource cache")
+	app._tick_background_hunt_warm(app.HUNT_RETURN_GRACE-.1)
+	ck(cache.wanted.has(app.HAN_DRIVER) and cache.wanted.has(app.HAN_GRIP) and not cache.optional.is_empty(),"quick return keeps the full preparation")
+	app._tick_background_hunt_warm(.2)
+	ck(not cache.wanted.has(app.HAN_DRIVER) and not cache.wanted.has(app.HAN_GRIP) and cache.held.has(app.HUNT_SCREEN_PATH) and cache.optional.is_empty(),"long village stay releases heavy resources only")
+	app.warm_hunt_resources()
+	ck(cache.wanted.has(app.HAN_DRIVER) and cache.wanted.has(app.HAN_GRIP) and not cache.optional.is_empty(),"reopening restores combat and effect requests")
 	app.notification(Node.NOTIFICATION_OS_MEMORY_WARNING)
 	ck(cache.held.is_empty() and cache.wanted.is_empty() and app.hunt_background_suppressed,"OS memory pressure releases optional idle cache")
 	app._tick_background_hunt_warm(100.)

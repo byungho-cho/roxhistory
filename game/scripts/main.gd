@@ -47,13 +47,16 @@ const HUNT_GUEST := preload("res://scripts/hunt_guest_actor.gd")
 const HUNT_FORMATION := preload("res://scripts/hunt_formation_policy.gd")
 const HUNT_PRELOADER := preload("res://scripts/hunt_resource_preload.gd")
 const HUNT_READINESS_ART := preload("res://scripts/hunt_readiness_art.gd")
+# Both resources pin the same large donor textures. Warm together on selector entry.
+const HAN_DRIVER := HUNT_PRELOADER.HAN_DRIVER
+const HAN_GRIP := "res://design_han_v14/Han-v14-Masked-HoldRight.res"
 const HUNT_PREP_MODELS := {
 	"han": [
 		"res://scripts/han137/combat.scn",
 		"res://scripts/han137/adapter.gd",
 		"res://scripts/han_res070/guardian.png",
 		"res://scripts/han_res070/ultimate/backswing.png",
-		"res://assets/runtime/combat470/han-motion.res",
+		HAN_DRIVER, HAN_GRIP,
 		"res://battlefield_reset/han_motion/han-action-library.res",
 		"res://battlefield_reset/han_motion/han-approved-stoneblade.glb",
 		"res://assets/runtime/combat470/han-pose.res",
@@ -75,6 +78,7 @@ var hunt_preparation_input:Control
 const HUNT_LOADING_SHOW_DELAY:=.15
 const HUNT_LOADING_UI=preload("res://scripts/hunt_loading_overlay.gd")
 const HUNT_BACKGROUND_DELAY:=0.4
+const HUNT_RETURN_GRACE:=10.0
 const HUNT_LAST_STAGE_KEY := "hunt_last_stage"
 var hunt_background_age:=0.
 var hunt_background_suppressed:=false
@@ -390,6 +394,8 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 		build_preview = null
 	update_window_layout()
 	var previous := screen
+	if next=="play" and previous in ["hunt_select","hunt"]:
+		hunt_background_age=0.
 	region_snapshot=region_selection.snapshot() if next=="region" and screen=="region" and is_instance_valid(region_selection) else {}
 	if is_instance_valid(joystick):
 		joystick.clear()
@@ -2806,7 +2812,7 @@ func hunt_preparation_paths(stage_id: int, party_override: Array = []) -> Packed
 # The fight still owns validation, playback and the synchronous cold fallback.
 var hunt_effect_paths: Dictionary = {}
 
-func _queue_hunt_resources(paths:PackedStringArray, background:=false) -> void:
+func _queue_hunt_resources(paths:PackedStringArray) -> void:
 	const Dome = preload("res://scripts/hunt_han_3sp_ground.gd")
 	const Shield = preload("res://scripts/hunt_uram_3sp_combined.gd")
 	const Silver = preload("res://scripts/saebom_rally_silver_vfx.gd")
@@ -2826,7 +2832,7 @@ func _queue_hunt_resources(paths:PackedStringArray, background:=false) -> void:
 	for id in hunt_effect_paths:
 		if paths.has(HUNT_PREP_MODELS[id][0]):
 			effects.append_array(hunt_effect_paths[id])
-	hunt_preloader.set_paths(paths,effects,background)
+	hunt_preloader.set_paths(paths,effects)
 
 func warm_hunt_resources(stage_id: int = -1) -> void:
 	_queue_hunt_resources(hunt_preparation_paths(hunt_stage if stage_id < 0 else stage_id))
@@ -2836,10 +2842,20 @@ func warm_hunt_resources(stage_id: int = -1) -> void:
 func _tick_background_hunt_warm(delta:float)->void:
 	if screen!="play" or not application_active or modal or hunt_preparing or hunt_background_suppressed:return
 	if not is_instance_valid(world) or model.state.is_empty() or village_entry_active():return
-	if not hunt_preloader.wanted.is_empty():return
-	hunt_background_age+=maxf(0.,delta)
-	if hunt_background_age>=HUNT_BACKGROUND_DELAY:
-		_queue_hunt_resources(hunt_preparation_paths(hunt_stage),true)
+	if not hunt_preloader.wanted.is_empty():
+		# Keep quick round trips warm. Retire only the full combat pins after
+		# settling in the village. The preloader still drains pending jobs.
+		if hunt_preloader.background:return
+		hunt_background_age+=maxf(0.,delta)
+		if hunt_background_age<HUNT_RETURN_GRACE:return
+	else:
+		hunt_background_age+=maxf(0.,delta)
+		if hunt_background_age<HUNT_BACKGROUND_DELAY:return
+	var paths:=hunt_preparation_paths(hunt_stage)
+	for path in [HAN_DRIVER,HAN_GRIP]:
+		var index:=paths.find(path)
+		if index>=0:paths.remove_at(index)
+	hunt_preloader.set_paths(paths,PackedStringArray(),true)
 
 func show_hunt_loading()->void:
 	if is_instance_valid(hunt_loading):return

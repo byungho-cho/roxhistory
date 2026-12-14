@@ -1,5 +1,6 @@
 extends RefCounted
 ## Queues resources only. Never creates or moves scene nodes on a worker thread.
+const HAN_DRIVER := "res://assets/runtime/combat470/han-motion.res"
 enum State { MISSING, PENDING, READY, FAILED }
 
 var wanted: Dictionary = {}
@@ -72,7 +73,7 @@ func _dispatch() -> void:
 		# One required asset worker alongside the script importer. This avoids
 		# competing requests for shared textures. Cache hits need no worker.
 		if script and script_busy:continue
-		if not script and not asset_jobs.is_empty():continue
+		if not script and (not asset_jobs.is_empty() or in_flight.has(HAN_DRIVER)):continue
 		deferred.erase(path)
 		request(path)
 		if script and in_flight.has(path):script_busy=true
@@ -149,8 +150,9 @@ func _exists(path: String) -> bool:
 
 
 func _request(path: String) -> Error:
-	# Keep engine progress reporting for the large script dependency graphs.
-	if path.ends_with(".gd"):
+	# The motion scene imports materials and animation libraries. Let Godot
+	# join that dependency graph on exit, not a blocking custom worker.
+	if path.ends_with(".gd") or path==HAN_DRIVER:
 		return ResourceLoader.load_threaded_request(path)
 	var job := AssetJob.new()
 	job.task = WorkerThreadPool.add_task(job.read.bind(path))

@@ -526,7 +526,7 @@ func bind_duel(pivot:Node3D,other:Node3D,cam:Camera3D,display_scale := 1.0) -> b
 	# Ship the already approved readable mesh. Rebuilding its morph and hashing
 	# renderer readback arrays on each device must not gate model installation.
 	grip_mesh=duel_model.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
-	grip_mesh.mesh=preload("res://design_han_v14/Han-v14-Masked-HoldRight.res")
+	grip_mesh.mesh=load("res://design_han_v14/Han-v14-Masked-HoldRight.res")
 	grip_mesh.set_meta("paint_mask",true)
 	_setup_approved_equipment()
 	if enable_approved_v14 and not _install_approved_v14(pivot):

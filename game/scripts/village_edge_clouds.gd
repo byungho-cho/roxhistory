@@ -21,11 +21,17 @@ func _ready()->void:
 		cloud.scale=Vector2.ONE*180.0/texture.region.size.x
 		cloud.set_meta("visible_height",texture.region.size.y*cloud.scale.y)
 		add_child(cloud)
+var last_size:=Vector2(-1,-1)
+var last_zoom:=-1.0
 func _process(_delta:float)->void:
 	if not is_instance_valid(player):return
 	# Cancel camera zoom/pan so every aspect ratio retains a subtle 20px edge.
-	global_transform=get_viewport().get_canvas_transform().affine_inverse()
+	var inverse:=get_viewport().get_canvas_transform().affine_inverse()
+	if global_transform!=inverse:global_transform=inverse
 	var size:=get_viewport_rect().size
+	if last_size==size and last_zoom==player.zoom_factor:return
+	last_size=size
+	last_zoom=player.zoom_factor
 	for i in get_child_count():
 		var cloud:Sprite2D=get_child(i)
 		var half_height:=float(cloud.get_meta("visible_height"))*.5
