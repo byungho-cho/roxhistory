@@ -227,5 +227,5 @@ func run():
 	ck(not panel.shared_shell is AtlasTexture,"unrelated popup shell unchanged")
 	app.close_modal()
 	print("CONSTRUCTION497 RESULT ",checks," checks ",failures," failures")
-	app.show_screen("title");await frames(3);app.queue_free();await frames(3);quit(int(failures>0))
+	app.show_screen("title");await frames(40);app.queue_free();await frames(20);quit(int(failures>0))
 

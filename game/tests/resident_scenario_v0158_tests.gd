@@ -10,6 +10,7 @@ func run()->void:
 	var folder:="user://tests/resident_v0158_%s"%Time.get_ticks_usec()
 	var model:=GameState.new(SaveStore.new(folder));check(model.start_new(),"Fresh save")
 	var next:=model.state.duplicate(true)
+	next.facilities=[{"uid":"ws","kind":"wood_store","level":2,"position":[1100,1450],"cost":{"wood":20,"stone":20}},{"uid":"ss","kind":"stone_store","level":2,"position":[1450,1450],"cost":{"wood":20,"stone":20}}]
 	next.chief_level=2;next.chief_position=[1098,600]
 	next.homes=[{"uid":"test-home","style":1,"claimed":true,"position":[1390,1000],"level":2,"cost":{"wood":20,"stone":10}}]
 	next.built=true;next.reward_claimed=true;next.pending_family_count=2
@@ -23,7 +24,7 @@ func run()->void:
 		if node.kind=="wood":target=node;break
 	var before:=int(model.state.wood)
 	check(jobs.harvest("resident-0",target.id,1000),"One load gathered")
-	check(int(model.state.wood)==before and int(jobs.entry("resident-0").cargo.amount)==10,"One gather does not credit before return")
+	check(int(model.state.wood)==before and int(jobs.entry("resident-0").cargo.get("amount",0))==10,"One gather does not credit before return")
 	check(not jobs.harvest("resident-0",target.id,1000),"Loaded worker cannot gather a second load")
 	var loaded:=GameState.new(SaveStore.new(folder));var loaded_jobs:=ResidentJobs.new(loaded)
 	check(loaded_jobs.entry("resident-0").cargo.get("kind")=="wood" and int(loaded_jobs.entry("resident-0").cargo.get("amount",0))==10,"Cargo survives save and reload")
@@ -59,7 +60,7 @@ func run()->void:
 	worker.set_physics_process(false)
 	check(carried and not invalid_credit,"Visible harvest enters return phase without remote credit")
 	check(int(model.state.wood)==balance+10,"Actor deposits exactly one load after walking")
-	check(worker.position.distance_to(model.nearest_home(worker.position))<=110,"Deposit occurs at closest resident home doorway")
+	check(worker.position.distance_to(ResourceStorage.destination(model,"wood",worker.position))<=110,"Deposit occurs at wood depot")
 	# The second profession also follows a complete return trip in the live world.
 	var stone_target:Dictionary={}
 	for node in model.nodes():
@@ -75,7 +76,7 @@ func run()->void:
 		if int(model.state.stone)>stone_before:break
 	stone_worker.set_physics_process(false)
 	check(stone_carried and int(model.state.stone)==stone_before+10,"Stone worker completes independent gather and return")
-	check(stone_worker.position.distance_to(model.nearest_home(stone_worker.position))<=110,"Stone worker also delivers to resident home")
+	check(stone_worker.position.distance_to(ResourceStorage.destination(model,"stone",stone_worker.position))<=110,"Stone worker also delivers to the stone depot")
 	jobs.assign(worker.resident_id,"idle")
 	check(worker.work_status()=="미배정","Idle assignment reflected in status")
 	print(JSON.stringify({"checks":checks,"failed":failures,"phase":worker.job_phase,"position":[worker.position.x,worker.position.y]}))

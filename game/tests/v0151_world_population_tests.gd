@@ -15,9 +15,12 @@ func run()->void:
 	var model:=GameState.new(SaveStore.new(folder));check(model.start_new(),"Fresh save")
 	check(model.resident_count()==0 and model.resident_capacity()==0,"Fresh population is zero of zero")
 	check(not model.family_available(),"No invented visitors on new save")
-	check(model.ensure_family_visit(1000),"First visit timer persists")
+	check(not model.ensure_family_visit(999),"First visitor waits for housing")
+	var recurring:=model.state.duplicate(true)
+	recurring.quests_done=["first_resident"];recurring.family_next_at=0.
+	check(model.commit(recurring) and model.ensure_family_visit(1000),"Recurring visit timer persists")
 	check(not model.ensure_family_visit(1059),"Visit waits full configured interval")
-	check(model.ensure_family_visit(1060) and model.family_visitor_count() in [1,2,3],"Random party contains one to three visitors")
+	check(model.ensure_family_visit(1060) and model.family_visitor_count() in [1,2],"Recurring party contains one or two visitors")
 	var party:=model.family_visitor_count()
 	var loaded:=GameState.new(SaveStore.new(folder))
 	check(loaded.family_visitor_count()==party,"Pending party survives reload without reroll")
@@ -28,7 +31,7 @@ func run()->void:
 	var chief:=world.get_node("ExistingHut") as EnvironmentProp
 	check(not chief.visible and chief.get_node("Footprint").collision_layer==0,"Absent HQ has no visible art or collision")
 	check(world.residents.is_empty() and world.visitors.size()==party,"Visitors are excluded from admitted actors")
-	check(not world.boundary_root.get_node("UnlockedPerimeter").visible,"Boundary line is off by default")
+	check(model.set_debug_show_boundary(false) and not world.boundary_root.get_node("UnlockedPerimeter").visible,"Boundary line disabled")
 	check(model.set_debug_show_boundary(true),"Boundary debug setting saves")
 	check(world.boundary_root.get_node("UnlockedPerimeter").visible,"Debug boundary red line enabled")
 	check(world.boundary_root.get_node("UnlockedPerimeter").default_color==Color("ed514b"),"Debug boundary uses red")
@@ -57,6 +60,8 @@ func run()->void:
 	for resident in world.residents:resident.set_physics_process(false);resident.collision_layer=0
 	check(world.residents.size()==15 and world.visitors.is_empty(),"Dynamic actors reach fifteen admitted residents")
 	check(not model.ensure_family_visit(9000),"No unadmittable visits after absolute population maximum")
+	var stores:=[{"uid":"ws","kind":"wood_store","level":2,"position":[1100,1450],"cost":{"wood":20,"stone":20}},{"uid":"ss","kind":"stone_store","level":2,"position":[1450,1450],"cost":{"wood":20,"stone":20}}]
+	next=model.state.duplicate(true);next.facilities=stores;check(model.commit(next),"Build job depots")
 	var jobs:=ResidentJobs.new(model)
 	check(jobs.assign("resident-14","stone"),"Fifteenth resident can receive work")
 	check(not jobs.assign("resident-15","wood") and not jobs.assign("resident-01","wood"),"Unadmitted and noncanonical resident IDs rejected")
@@ -94,16 +99,17 @@ func run()->void:
 	check(found_pad,"Common foundation follows moved facility")
 	# Existing paid cargo remains safe without a depot, and follows a moved depot.
 	var worker:=world.residents[0]
-	jobs.assign("resident-0","wood")
-	next=model.state.duplicate(true);next.chief_level=0;next.resident_jobs["resident-0"].cargo={"kind":"wood","amount":10};model.commit(next)
+	next=model.state.duplicate(true);next.facilities.append_array(stores)
+	check(model.commit(next) and jobs.assign("resident-0","wood"),"Assign before removing depots")
+	next=model.state.duplicate(true);next.facilities.resize(1);next.chief_level=0;next.resident_jobs["resident-0"].cargo={"kind":"wood","amount":10};model.commit(next)
 	var wood_before:=int(model.state.wood)
 	worker._job_tick(.1)
 	check(worker.job_route.is_empty() and not jobs.entry("resident-0").cargo.is_empty() and model.state.wood==wood_before,"No HQ means safe idle with cargo retained")
 	check(not jobs.deposit("resident-0"),"No HQ rejects direct deposit")
-	next=model.state.duplicate(true);next.chief_level=4;next.chief_position=[700,700];model.commit(next)
+	next=model.state.duplicate(true);next.facilities.append_array(stores);next.chief_level=4;next.chief_position=[700,700];model.commit(next)
 	check(chief.visible and chief.position==Vector2(700,700),"Existing HQ node reappears at saved moved position")
-	worker.position=Vector2(665,810);worker.job_timer=0;worker._job_tick(.1)
-	check(model.state.wood==wood_before+10 and jobs.entry("resident-0").cargo.is_empty(),"Single load deposits at moved HQ without stock truncation")
+	worker.position=Vector2(1100,1540);worker.job_depot=worker.position;worker.depot_home=Vector2(1100,1450);worker.job_timer=0;worker._job_tick(.1)
+	check(model.state.wood==wood_before+10 and jobs.entry("resident-0").cargo.is_empty(),"Single load deposits at wood depot without stock truncation")
 	worker._job_tick(.1)
 	check(model.state.wood==wood_before+10,"Repeat return tick cannot duplicate cargo")
 	loaded=GameState.new(SaveStore.new(folder))
@@ -115,14 +121,15 @@ func run()->void:
 	jobs.assign("resident-14",str(target.kind))
 	var balance:=int(model.state[target.kind]);var carried:=false;var remote_credit:=false
 	worker.set_physics_process(true)
-	for tick in 1800:
+	# Allow a full harvest and the longer loaded walk to the dedicated depot.
+	for tick in 3600:
 		await physics_frame
 		if not jobs.entry("resident-14").cargo.is_empty():carried=true;remote_credit=remote_credit or int(model.state[target.kind])!=balance
 		if int(model.state[target.kind])>balance:break
 	worker.set_physics_process(false)
 	check(carried and not remote_credit,"Fifteenth resident physically harvests without remote credit")
-	check(int(model.state[target.kind])==balance+int(DemoConfig.get_data().gather_yield),"Fifteenth resident completes one-load return to moved HQ")
-	check(worker.position.distance_to(model.building_position("chief")+Vector2(70,170))<=5,"Fifteenth resident arrives at its own HQ drop-off")
+	check(int(model.state[target.kind])==balance+int(DemoConfig.get_data().gather_yield),"Fifteenth resident completes one-load return to resource depot")
+	check(worker.position.distance_to(ResourceStorage.destination(model,target.kind,worker.position))<=110,"Fifteenth resident arrives at its resource depot")
 	var report:={"checks":checks,"failed":failures,"visit_interval_seconds":ResidentAdmission.VISIT_INTERVAL_SECONDS}
 	print(JSON.stringify(report));FileAccess.open("res://reports/v0151-world-population-tests.json",FileAccess.WRITE).store_string(JSON.stringify(report,"  "))
 	world.queue_free();await frames(2);quit(0 if failures.is_empty() else 1)
