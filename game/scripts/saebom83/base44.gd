@@ -39,6 +39,50 @@ func gleam(center:Vector2,radius:Vector2,color:Color):
 func feather(points:PackedVector2Array,widths:PackedFloat32Array,alphas:PackedFloat32Array,color:Color):
  preload("res://scripts/combat_retouch_00125/ribbon.gd").draw(fx_canvas,points,widths,alphas,color,8)
 
+# Both layers follow the same tangent. Keep the core after the full halo
+# in index order, so a curved trail does not paint over its own bright edge.
+static var paired_strips:Dictionary={}
+func feather_pair(points:PackedVector2Array,widths:PackedFloat32Array,alphas:PackedFloat32Array,halo:Color,ratio:float,core:Color)->void:
+ var count:=points.size()
+ if count<2:return
+ var stride:=count*3
+ if not paired_strips.has(count):
+  var uv:=PackedVector2Array()
+  var indices:=PackedInt32Array()
+  for layer in 2:
+   for i in count:
+    uv.append(Vector2(.5/9.,.5))
+    uv.append(Vector2(.5,.5))
+    uv.append(Vector2(8.5/9.,.5))
+    if i==0:continue
+    for k in 2:
+     var j:=layer*stride+i*3+k
+     indices.append_array(PackedInt32Array([j-3,j,j+1,j-3,j+1,j-2]))
+  paired_strips[count]=[uv,indices]
+ var layout:Array=paired_strips[count]
+ var vertices:=PackedVector2Array()
+ var colors:=PackedColorArray()
+ vertices.resize(stride*2)
+ colors.resize(stride*2)
+ for i in count:
+  var center:=points[i]
+  var tangent:=points[mini(count-1,i+1)]-points[maxi(0,i-1)]
+  var side:=tangent.normalized().orthogonal()*widths[i]
+  var outer:=Color(halo,halo.a*alphas[i])
+  var inner:=Color(core,core.a*alphas[i])
+  var j:=i*3
+  vertices[j]=center-side
+  vertices[j+1]=center
+  vertices[j+2]=center+side
+  vertices[j+stride]=center-side*ratio
+  vertices[j+stride+1]=center
+  vertices[j+stride+2]=center+side*ratio
+  for k in 3:
+   colors[j+k]=outer
+   colors[j+stride+k]=inner
+ var profile=preload("res://scripts/combat_retouch_00125/ribbon.gd").prepare(8)
+ RenderingServer.canvas_item_add_triangle_array(fx_canvas.get_canvas_item(),layout[1],vertices,colors,layout[0],PackedInt32Array(),PackedFloat32Array(),profile.get_rid())
+
 func motion():
  if battle==null or battle.campaign_saebom==null:return
  fx_canvas=battle.paint;fx_canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -60,9 +104,7 @@ func motion():
   var f=float(k)/40.;var a=lead+(-1. if second else 1.)*(f-1.)*2.1
   points.append(center+(axis*cos(a)+side*sin(a)*.7).rotated(-.74 if style==1 else (.22 if second else -.22))*(66. if style==1 else 58.))
   widths.append(25.*pow(sin(PI*f),.65)*life);alphas.append(pow(sin(PI*f),.45)*.72)
- feather(points,widths,alphas,Color(1.,.65,.10,.55))
- for i in widths.size():widths[i]*=.42
- feather(points,widths,alphas,Color(1.,.97,.73,.9))
+ feather_pair(points,widths,alphas,Color(1.,.65,.10,.55),.42,Color(1.,.97,.73,.9))
 func cutpath(ev,u):
  var a:Vector2=ev.a
  var b:Vector2=ev.b
@@ -90,18 +132,14 @@ func wave(ev):
   pts.append(cutpath(ev,u))
   widths.append((5.+10.*sin(PI*u))*smoothstep(0.,.10,u))
   alpha.append(life*(.38+.62*u))
- feather(pts,widths,alpha,Color(1.,.80,.24,.72) if ev.second else Color(1.,.55,.045,.76))
- for i in widths.size():widths[i]*=.30
- feather(pts,widths,alpha,Color(1.,.99,.84,.93))
+ feather_pair(pts,widths,alpha,Color(1.,.80,.24,.72) if ev.second else Color(1.,.55,.045,.76),.30,Color(1.,.99,.84,.93))
  if phase<=1.:
   var point=cutpath(ev,end);var arc=PackedVector2Array();var aw=PackedFloat32Array();var aa=PackedFloat32Array()
   for i in 41:
    var f=(float(i)-20.)/20.
    arc.append(point+axis*(7.-25.*f*f+(-18. if ev.second != (ev.style==2) else 18.)*f)+side*f*39.)
    aw.append(12.*pow(maxf(0.,1.-f*f),.6));aa.append(1.-f*f)
-  feather(arc,aw,aa,Color(1.,.77,.18,.78))
-  for i in aw.size():aw[i]*=.33
-  feather(arc,aw,aa,Color(1.,1.,.86,.95))
+  feather_pair(arc,aw,aa,Color(1.,.77,.18,.78),.33,Color(1.,1.,.86,.95))
   gleam(point,Vector2(38.,24.),Color(1.,.75,.15,.32))
  ground(ev,age,end)
  for i in 9:

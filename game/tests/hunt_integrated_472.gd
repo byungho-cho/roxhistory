@@ -24,9 +24,10 @@ func run():
 	DirAccess.make_dir_recursive_absolute(output)
 	root.size=Vector2i(1280,966);root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
 	var bg:=ColorRect.new();bg.color=Color("5e5945");bg.size=Vector2(1280,966);root.add_child(bg)
+	var panel:=Control.new();root.add_child(panel)
 	var cards:Array=[]
 	for id in ["hangyeol","uram","saebom","gahui","bau"]:
-		var h=HUD.new();root.add_child(h);h.reset(id);h.enable_portrait_damage_feedback()
+		var h=HUD.new();panel.add_child(h);h.reset(id);h.enable_portrait_damage_feedback()
 		h.position=Vector2(50+cards.size()*247,180)
 		cards.append(h);h.requested.connect(func(action):actions.append([id,action]))
 		h.sync(1.,100,100,true,true,0.)
@@ -45,7 +46,10 @@ func run():
 		before=actions.size()
 		for b in [h.portrait_button,h.chain_button,h.badge_button]:touch(b,true)
 		ck(actions.size()==before,id+" drag across and back never casts")
-		ck(h.normal_border_arc.visible and h.linked_outer_glow.visible,id+" 3SP upper and portrait synchronized")
+		# 00120 replaces the upper ring with a falling badge and one portrait glow.
+		ck(h.ultimate_badge.visible and h.ultimate_badge.was_ready and h.linked_outer_glow.visible and not h.normal_border_arc.visible,id+" 3SP badge and portrait glow synchronized")
+		for tick in 7:h.sync(3.,100,100,true,true,.1)
+		ck(not h.frame.visible and is_equal_approx(h.ultimate_badge.disc.scale.x,144./66.),id+" landed badge covers portrait")
 		h.sync(3.,100,100,true,false,0.,false,{"paused":true})
 		for b in [h.portrait_button,h.chain_button,h.badge_button]:touch(b)
 		ck(actions.size()==before,id+" pause blocks all inputs")
@@ -79,7 +83,7 @@ func run():
 	ck(HUD.CIRCLE_ART_SHADER.contains("COLOR.a*.25") and not HUD.CIRCLE_ART_SHADER.contains("vec3(gray)"),"closed icon keeps original colour at exactly 25 percent opacity")
 	h.reset("hangyeol");h.sync(1.,100,100,true,true,0.)
 	h.sync(1.5,100,100,true,true,.1)
-	ck(h.normal_aperture.visible and h.ultimate_aperture.visible,"white aperture rims visible only while opening")
+	ck(h.normal_aperture.visible and not h.ultimate_aperture.visible and h.ultimate_badge.visible and h.ultimate_badge.disc.scale.x<1.,"2SP aperture and charging 3SP badge")
 	h.sync(3.,100,100,true,true,.1)
 	ck(not h.normal_aperture.visible and not h.ultimate_aperture.visible and h.normal_pulse.visible and h.ultimate_pulse.visible,"completion removes white rims and triggers a single existing pop")
 	h.sync(3.,100,100,true,true,.6)
@@ -99,12 +103,12 @@ func run():
 	for card in cards:card.hide()
 	h=cards[0];h.reset("hangyeol");h.sync(3.,100,100,true,true,0.,true,{"sound_enabled":true})
 	await process_frame
-	ck(root.get_node_or_null("HUDReadyAudio")==null,"initial ready state is silent")
+	ck(panel.get_node_or_null("HUDReadyAudio")==null,"initial ready state is silent")
 	h.sync(1.,100,100,true,true,0.,true,{"sound_enabled":true})
 	h.sync(2.,100,100,true,true,.1,true,{"sound_enabled":true})
 	h.sync(3.,100,100,true,true,.1,true,{"sound_enabled":true})
 	await process_frame
-	var audio=root.get_node("HUDReadyAudio")
+	var audio=panel.get_node("HUDReadyAudio")
 	ck(audio.played==[3],"same update readiness cues collapse to ultimate priority")
 	h.sync(1.,100,100,true,true,0.)
 	h.sync(2.,100,100,true,true,.1,true,{"sound_enabled":true});await process_frame
@@ -114,6 +118,7 @@ func run():
 	h.sync(3.,100,100,true,false,0.,false,{"paused":true})
 	h.sync(3.,100,100,true,true,0.,true,{"sound_enabled":true});await process_frame
 	ck(audio.played==[3,2,3],"resume cannot replay ready cue")
+	panel.free()
 	for counts in [Vector2i(1,1),Vector2i(2,2),Vector2i(3,3),Vector2i(3,1),Vector2i(2,1),Vector2i(3,2)]:
 		var a:=PackedVector2Array();var e:=PackedVector2Array()
 		for i in counts.x:a.append(Vector2(100,100+i*50))

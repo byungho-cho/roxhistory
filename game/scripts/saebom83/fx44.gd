@@ -19,9 +19,7 @@ func wave(ev):
    var offset=sign_side*sin(PI*u)*(8.+age*12.)+sin(u*9.+lane*2.)*4.
    pts.append(cutpath(ev,u)+side*offset-Vector2(0.,age*6.))
    widths.append((8.+7.*sin(PI*u))*(1.+age*.6));alpha.append(.31*life)
-  feather(pts,widths,alpha,Color(1.,.73,.16,.65))
-  for i in widths.size():widths[i]*=.22
-  feather(pts,widths,alpha,Color(1.,.98,.77,.84))
+  feather_pair(pts,widths,alpha,Color(1.,.73,.16,.65),.22,Color(1.,.98,.77,.84))
  super.wave(ev)
  # Two expanding crescent afterimages continue separating as the main cut fades.
  for echo in 2:
@@ -37,9 +35,7 @@ func wave(ev):
    var f=(float(i)-16.)/16.
    points.append(front+axis*(8.-27.*f*f+(-22. if ev.second != (ev.style==2) else 22.)*f)+side*f*span)
    widths.append((8.+t*8.)*pow(maxf(0.,1.-f*f),.65));alphas.append((1.-f*f)*life*.48)
-  feather(points,widths,alphas,Color(1.,.84,.37,.70))
-  for i in widths.size():widths[i]*=.25
-  feather(points,widths,alphas,Color(1.,1.,.87,.80))
+  feather_pair(points,widths,alphas,Color(1.,.84,.37,.70),.25,Color(1.,1.,.87,.80))
  # Sparks travel outward from individually-aged sections instead of blinking off together.
  for i in 24:
   var u=.04+float(i%12)*.081

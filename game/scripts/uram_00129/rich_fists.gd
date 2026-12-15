@@ -14,7 +14,31 @@ var fired=[false,false]
 var events=[]
 var pixel:Texture2D
 var stats={"right":0,"left":0,"three_layers":true,"damage_added":false}
+static var dust_disc:GradientTexture2D
+# Geometry shared by both impacts. The radius and opacity still follow combat time.
+static var ring:=PackedVector2Array()
+static var rays_start:=PackedVector2Array()
+static var rays_delta:=PackedVector2Array()
+static var grains:=PackedVector4Array()
 func _ready():
+ if ring.is_empty():
+  for i in 50:ring.append(Vector2.from_angle(TAU*i/49.))
+  for i in 12:
+   var direction:=Vector2.from_angle(i*2.399+.22)
+   rays_start.append(direction*(.78+.55*absf(sin(i*23.))))
+   rays_delta.append(direction*(7.+7.*absf(sin(i*7.))))
+  for i in 18:
+   grains.append(Vector4(absf(sin(i*7.)),14.+25.*absf(cos(i*8.)),11.*sin(i*12.47),.6+.55*absf(sin(i*22.))))
+ if dust_disc==null:
+  dust_disc=GradientTexture2D.new()
+  dust_disc.width=32
+  dust_disc.height=32
+  dust_disc.fill=GradientTexture2D.FILL_RADIAL
+  dust_disc.fill_from=Vector2(.5,.5)
+  dust_disc.fill_to=Vector2(1.,.5)
+  dust_disc.gradient=Gradient.new()
+  dust_disc.gradient.offsets=PackedFloat32Array([0.,.90,1.])
+  dust_disc.gradient.colors=PackedColorArray([Color.WHITE,Color.WHITE,Color(1.,1.,1.,0.)])
  z_index=590
  var im=Image.create(1,1,false,Image.FORMAT_RGBA8);im.fill(Color.WHITE);pixel=ImageTexture.create_from_image(im)
 func sync():
@@ -144,18 +168,25 @@ func _draw_dust(clock):
   var fade=1.-smoothstep(.055,.26,t)
   var p=e.p
   if fade>0.:
+   var circle:=Transform2D(0.,Vector2.ONE*r,0.,p)*ring
    for k in 3:
-    draw_arc(p,r,0,TAU,50,Color(1.,.35+k*.21,.056+k*.14,fade*[.13,.32,.86][k]),[9.,4.,1.6][k],true)
+    draw_polyline(circle,Color(1.,.35+k*.21,.056+k*.14,fade*[.13,.32,.86][k]),[9.,4.,1.6][k],true)
    var rays:=PackedVector2Array()
+   var stretch:float=(.4+h*.6)*fade
    for i in 12:
-    var d=Vector2.RIGHT.rotated(i*2.399+.22)
-    var v=r*(.78+.55*abs(sin(i*23.)))
-    rays.append(p+d*v)
-    rays.append(p+d*(v+(.4+h*.6)*fade*(7.+7.*abs(sin(i*7.)))))
+    var tip:Vector2=p+rays_start[i]*r
+    rays.append(tip)
+    rays.append(tip+rays_delta[i]*stretch)
    draw_multiline(rays,Color(1.,.68,.23,fade),1.55,true)
   for i in 18:
-   var f=t/(.27+.12*abs(sin(i*7.)))
+   var g:=grains[i]
+   var f=t/(.27+.12*g.x)
    if f>=1.:continue
-   var pos=e.foot+Vector2((f*(1.6+h*.5)-.5)*(14.+25.*abs(cos(i*8.))),11.*sin(i*12.47)-11.*f*abs(sin(i*7.)))
-   draw_circle(pos,(3.+7.*f)*(.6+.55*abs(sin(i*22.))),Color(.79,.49,.24,(1.-f)*.175))
-   if i%2==0:draw_circle(pos-Vector2(0,14.*sin(PI*f)),1.18*(1.-f),Color(.47,.25,.074,.84*(1.-f)))
+   var pos=e.foot+Vector2((f*(1.6+h*.5)-.5)*g.y,g.z-11.*f*g.x)
+   _dust_disc(pos,(3.+7.*f)*g.w,Color(.79,.49,.24,(1.-f)*.175))
+   if i%2==0:_dust_disc(pos-Vector2(0,14.*sin(PI*f)),1.18*(1.-f),Color(.47,.25,.074,.84*(1.-f)))
+
+# Use one shared stamp so dust and grains keep painter order in the same batch.
+func _dust_disc(center:Vector2,radius:float,ink:Color)->void:
+ var r:=Vector2.ONE*(radius/.95)
+ draw_texture_rect(dust_disc,Rect2(center-r,2.*r),false,ink)

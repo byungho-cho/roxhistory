@@ -429,7 +429,7 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 		var ultimate_edge:=ultimate_now and not ultimate_announced
 		if normal_edge and not context.get("paused",false):normal_pop_age=0.;normal_entries+=1
 		if ultimate_edge and not context.get("paused",false):ultimate_pop_age=0.;chain_entries+=1
-		if not muted and (normal_edge or ultimate_edge):ReadyAudio.submit(get_tree(),3 if ultimate_edge else 2)
+		if not muted and (normal_edge or ultimate_edge):ReadyAudio.submit(get_parent(),3 if ultimate_edge else 2)
 	normal_announced=normal_now;ultimate_announced=ultimate_now;state_primed=true
 	normal_ready=ordinary;chain_ready=linked
 	badge.show();chain_button.visible=chain_allowed

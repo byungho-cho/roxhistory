@@ -13,7 +13,8 @@ var aim:Vector2
 var body:Vector2
 var axis:Vector2
 var last=""
-var glow:GradientTexture2D
+static var glow:GradientTexture2D
+static var fleck:GradientTexture2D
 var sweep=ColorRect.new()
 var core=Color("addbc8")
 var edge=Color("51ac8d")
@@ -30,6 +31,8 @@ func _ready():
  sweep.hide()
  add_child(sweep)
  z_index=1500
+ # All animals use the same immutable halo and small particle stamp.
+ if glow!=null:return
  glow=GradientTexture2D.new()
  glow.fill=GradientTexture2D.FILL_RADIAL
  glow.fill_from=Vector2(.5,.5)
@@ -37,6 +40,15 @@ func _ready():
  glow.gradient=Gradient.new()
  glow.gradient.offsets=PackedFloat32Array([0.,.25,.6,1.])
  glow.gradient.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.7),Color(1,1,1,.16),Color(1,1,1,0)])
+ fleck=GradientTexture2D.new()
+ fleck.width=32
+ fleck.height=32
+ fleck.fill=GradientTexture2D.FILL_RADIAL
+ fleck.fill_from=Vector2(.5,.5)
+ fleck.fill_to=Vector2(1.,.5)
+ fleck.gradient=Gradient.new()
+ fleck.gradient.offsets=PackedFloat32Array([0.,.74,1.])
+ fleck.gradient.colors=PackedColorArray([Color.WHITE,Color.WHITE,Color(1,1,1,0)])
 func pulse(x,a,b,c):
  return smoothstep(a,b,x)*(1.-smoothstep(b,c,x))
 func reset():
@@ -170,12 +182,16 @@ func soft(p,r,col):
 func dust(p,dt,s):
  if dt<0 or dt>.48:return
  var q=dt/.48
+ var grains:=PackedVector2Array()
  for i in 17:
   var vel=Vector2(cos(i*2.4)*29.-13.*axis.x,sin(i*2.4)*10.-8.)
   var c=p+vel*s*sqrt(q)-Vector2(0,q*8.)
   soft(c,Vector2(13,8)*s*(.4+q),Color(.94,.69,.41,.46*(1.-q)))
   if i%2==0:
-   draw_circle(c-Vector2(0,sin(PI*q)*(5+i%9)),s*(1.-q)*1.8,Color(.44,.24,.115,1.-q))
+   grains.append(c-Vector2(0,sin(PI*q)*(5+i%9)))
+ var radius=Vector2.ONE*s*(1.-q)*2.06
+ for point in grains:
+  draw_texture_rect(fleck,Rect2(point-radius,radius*2.),false,Color(.44,.24,.115,1.-q))
 func _draw():
  if t< -2.55 or last=="":return
  var n=axis.orthogonal()
@@ -198,6 +214,7 @@ func _draw():
    var source=sweep_origin()
    var course=aim-source
    var side=course.normalized().rotated(PI*.5)
+   var motes:=PackedVector3Array()
    for i in 25:
     var x=fposmod(i*.618034+.06,1.)
     var age=((t*1.30 if tusk and t<0. else t)+.205-.195*x-fposmod(i*.137,.034))/.258
@@ -207,9 +224,18 @@ func _draw():
     if tusk:p+=side*TUSK_BEND*course.normalized().x*4.*x*(1.-x)
     var life=(1.-age)*smoothstep(.0,.16,age)
     soft(p,Vector2(6,6),shine(.54*life))
-    draw_circle(p,life*1.62,shine(life,true),true,-1,true)
+    motes.append(Vector3(p.x,p.y,life))
+   # Draw the pinpoints as one texture run after their soft halos.
+   for mote in motes:
+    var radius=Vector2.ONE*(mote.z*1.86+.68)
+    draw_texture_rect(fleck,Rect2(Vector2(mote.x,mote.y)-radius,radius*2.),false,shine(mote.z,true))
   if t>=0. and t<.31:
    var q=t/.31
+   var chips:=PackedVector2Array()
+   var shades:=PackedColorArray()
+   var dark=shine(1.-q)
+   var light=shine(1.-q,true)
+   var facet_colors:=PackedColorArray([dark,dark,dark,light,light,light])
    for i in 13:
     var dir=Vector2.from_angle(i*2.4)
     var p=aim+dir*(14.+fposmod(i*19.,33.))*sqrt(q)+Vector2(0,21.*q*q)
@@ -217,8 +243,10 @@ func _draw():
     var shard=dir.rotated(q*(5. if i%2 else -4.))*(1.-q)*(3.+i%4)
     if shard.length()<.45:continue
     var cross=shard.orthogonal()*.54
-    draw_colored_polygon(PackedVector2Array([p+shard,p+cross,p-shard*.75]),shine(1.-q))
-    draw_colored_polygon(PackedVector2Array([p+shard,p-cross*.65,p-shard*.75]),shine(1.-q,true))
+    chips.append_array(PackedVector2Array([p+shard,p+cross,p-shard*.75,p+shard,p-cross*.65,p-shard*.75]))
+    shades.append_array(facet_colors)
+   if not chips.is_empty():
+    RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),PackedInt32Array(),chips,shades)
  if heavy and t>=-.14 and t<.12:
   var strength=sin(PI*(t+.14)/.26)
   for j in [-1,1]:
@@ -243,6 +271,9 @@ func _draw():
    draw_polyline(pts,shine(.68*pow(1.-q,2)),(3.-k)*(1.-q),true)
  soft(aim,Vector2(63,55)*s,shine(.84*pow(1.-q,4)))
  soft(aim,Vector2(25,22)*s,shine(pow(1.-q,4),true))
+ var points:=PackedVector2Array()
+ var indices:=PackedInt32Array()
+ var colors:=PackedColorArray()
  for i in (21 if heavy else 12):
   var angle=i*2.4
   var d=Vector2.from_angle(angle)
@@ -251,7 +282,12 @@ func _draw():
   var w=(1.-q)*s*(2.+i%3)
   if w<.24:continue
   var col=shine(1.-q,i%3!=0)
-  draw_colored_polygon(PackedVector2Array([p+d*w,p+d.orthogonal()*w*.4,p-d*w*4.,p-d.orthogonal()*w*.4]),col)
+  var v:=points.size()
+  points.append_array(PackedVector2Array([p+d*w,p+d.orthogonal()*w*.4,p-d*w*4.,p-d.orthogonal()*w*.4]))
+  colors.append_array(PackedColorArray([col,col,col,col]))
+  indices.append_array(PackedInt32Array([v,v+1,v+2,v,v+2,v+3]))
+ if not indices.is_empty():
+  RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),indices,points,colors)
  if heavy:
   for j in [-1,1]:
    draw_arc(aim,9.+sqrt(q)*42.,j*PI*.52-.94,j*PI*.52+.94,28,shine(pow(1.-q,2),true),3.*(1.-q),true)

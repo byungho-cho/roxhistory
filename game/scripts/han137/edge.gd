@@ -115,16 +115,21 @@ func track(t,tip,edge,now):
   history.append({"alt":alt,"key":key,"points":PackedVector2Array(),"edges":PackedVector2Array(),"times":[],"born":now,"pass":p,"origin":battle._combat_shoulder(battle.units[0],.66),"speed":battle._action_rate(battle.units[hero_slot]),"sweep_seconds":stop-start})
  var e=history[-1]
  e.points.append(tip);e.edges.append(edge);e.times.append(now)
-func smooth_path(e):
+# The trail grows only at its tip. Once the second cut has bloomed its path is static.
+func smooth_path(e, count:int=-1):
+ if count<0:count=e.points.size()
+ var time_key=0.
+ if e.pass==1 and not e.alt:time_key=minf(battle.elapsed,e.times[count-1]+.068)
+ if e.get("cached_count",-1)==count and e.cached_time==time_key:return e.cached_path
  var pts=PackedVector2Array();var times=[];var bases=PackedVector2Array()
- for i in e.points.size()-1:
-  var a=maxi(0,i-1);var z=mini(e.points.size()-1,i+2)
-  for j in 4:
-   var f=j*.25
+ for i in count-1:
+  var a=maxi(0,i-1);var z=mini(count-1,i+2)
+  for j in 2:
+   var f=j*.5
    pts.append(e.points[i].cubic_interpolate(e.points[i+1],e.points[a],e.points[z],f))
    bases.append(e.edges[i].cubic_interpolate(e.edges[i+1],e.edges[a],e.edges[z],f))
    times.append(lerpf(e.times[i],e.times[i+1],f))
- pts.append(e.points[-1]);bases.append(e.edges[-1]);times.append(e.times[-1])
+ pts.append(e.points[count-1]);bases.append(e.edges[count-1]);times.append(e.times[count-1])
  if e.pass==1 and not e.alt:
   for i in pts.size():
    var u=clampf((times[i]-e.times[0])*e.speed/e.sweep_seconds,0.,1.)
@@ -134,30 +139,30 @@ func smooth_path(e):
    var bloom=smoothstep(0.,.068,battle.elapsed-times[i])
    pts[i]=pts[i].lerp(arc,bloom*.7)
    bases[i]=pts[i]-normal*13.5
- return {"points":pts,"times":times,"bases":bases}
+ e.cached_count=count
+ e.cached_time=time_key
+ e.cached_path={"points":pts,"times":times,"bases":bases}
+ return e.cached_path
+
 func draw_volume():
  if battle==null or battle.effect_level>0:return
  var now=float(battle.elapsed)-delay_fx
  for e in history:
   if e.points.size()<3 or now-float(e.times[-1])>=.71:continue
-  var visible=e.duplicate();visible.points=PackedVector2Array();visible.edges=PackedVector2Array();visible.times=[]
-  for k in e.points.size():
-   if float(e.times[k])<=now:
-    visible.points.append(e.points[k]);visible.edges.append(e.edges[k]);visible.times.append(e.times[k])
-  if visible.points.size()<3:continue
-  var smooth=smooth_path(visible);var path:PackedVector2Array=smooth.points
+  if e.times[2]>now:continue
+  var smooth=smooth_path(e,e.times.bsearch(now,false));var path:PackedVector2Array=smooth.points
   var verts=PackedVector2Array();var uv=PackedVector2Array();var colors=PackedColorArray();var indices=PackedInt32Array()
-  var root:Vector2=e.origin
-  const STEPS=12
+  const STEPS=5
   for i in path.size():
    var u=float(i)/float(path.size()-1);var age=now-float(smooth.times[i])
    var life=(1.-smoothstep(.09,.55+u*.16,age))*smoothstep(0.,.06,u)*(.35+.65*u) if age>=0. else 0.
    var radial=path[i]-smooth.bases[i]
 
    var broad=.57*pow(maxf(0.,sin(PI*u)),.45)+.15
+   var drift=sin(u*43.-now*8.)*.009
    for j in STEPS+1:
     var v=float(j)/STEPS
-    var flutter=sin(u*21.+now*6.+v*3.)*.018+sin(u*43.-now*8.)*.009
+    var flutter=sin(u*21.+now*6.+v*3.)*.018+drift
     var r=1.19-broad*(1.-v)+flutter+age*.025
     verts.append(path[i]+radial*((r-.93)*3.5)-Vector2(0.,age*4.))
     uv.append(Vector2(u,v));colors.append(Color(1.,1.,1.,life*.98))
@@ -170,19 +175,16 @@ func _draw():
  var now=float(battle.elapsed)-delay_fx
  for e in history:
   if e.points.size()<3 or now-float(e.times[-1])>=.71:continue
-  var visible=e.duplicate();visible.points=PackedVector2Array();visible.edges=PackedVector2Array();visible.times=[]
-  for k in e.points.size():
-   if float(e.times[k])<=now:
-    visible.points.append(e.points[k]);visible.edges.append(e.edges[k]);visible.times.append(e.times[k])
-  if visible.points.size()<3:continue
+  if e.times[2]>now:continue
   var smooth=smooth_path(e);var pts:PackedVector2Array=smooth.points
   # Soft blue atmosphere around the broad sheet; no bright outline enclosing the whole arc.
-  for i in range(0,pts.size(),5):
+  for i in range(0,pts.size(),3):
    var u=float(i)/float(pts.size()-1);var age=now-float(smooth.times[i]);var life=1.-smoothstep(.06,.60+u*.1,age)
    if age<0.:continue
    var q=e.origin+(pts[i]-e.origin)*.91
    var span=Vector2(28.,23.)*VISUAL_SCALE*(.6+.4*sin(PI*u))
    draw_texture_rect(soft,Rect2(q-span,span*2.),false,Color(.14,.54,1.,life*.055))
+  var batch := preload("res://scripts/combat_stroke_batch.gd").new()
   for i in 12:
    var u=.12+float(i)/14.;var ix=mini(pts.size()-1,roundi(u*(pts.size()-1)))
    var age=now-float(smooth.times[ix]);var life=1.-smoothstep(.10,.46+float(i%4)*.04,age)
@@ -191,8 +193,9 @@ func _draw():
    var q=pts[ix]+ray*(4.+age*(25.+i%3*12.))-Vector2(0,age*(12.+i%3*7.))
    var size=(1.3+i%3*.4)*life*VISUAL_SCALE
    if i%3==0:
-    draw_polyline(PackedVector2Array([q-tangent*size*2.,q+ray*size*2.,q+tangent*size*2.,q-ray*size,q-tangent*size*2.]),Color(.72,.95,1.,life*.75),.75,true)
-   else:draw_line(q-tangent*size*2.,q+tangent*size,Color(.68,.94,1.,life*.8),maxf(.5,size*.6),true)
+    batch.stroke(PackedVector2Array([q-tangent*size*2.,q+ray*size*2.,q+tangent*size*2.,q-ray*size,q-tangent*size*2.]),.75,Color(.72,.95,1.,life*.75))
+   else:batch.stroke(PackedVector2Array([q-tangent*size*2.,q+tangent*size]),maxf(.5,size*.6),Color(.68,.94,1.,life*.8))
+  batch.submit(self)
  now=float(battle.elapsed)
  for e in contacts:
   var t=now-float(e.at);var life=1.-smoothstep(.025,.28,t);var p:Vector2=e.p
@@ -203,10 +206,12 @@ func _draw():
    var direction=Vector2.from_angle(-.7 if e.pass==0 else .65)
    var n=direction.orthogonal();var extent=(18.+t*42.)*life
    draw_colored_polygon(PackedVector2Array([p-direction*extent,p+n*3.*life,p+direction*extent,p-n*3.*life]),Color(.9,1.,1.,life*.95))
+  var batch := preload("res://scripts/combat_stroke_batch.gd").new()
   for i in 14:
    var angle=float(i)*2.39996+e.pass*.7;var d=Vector2(cos(angle),sin(angle)*.7)
    var q=p+d*(5.+t*(65.+float(i%4)*14.));var fade=1.-smoothstep(.07,.35+float(i%3)*.05,t)
-   if fade>.01:draw_line(q-d*3.*fade,q+d*2.*fade,Color(.46,.91,1.,.75*fade),1.2,true)
+   if fade>.01:batch.stroke(PackedVector2Array([q-d*3.*fade,q+d*2.*fade]),1.2,Color(.46,.91,1.,.75*fade))
+  batch.submit(self)
 
 func draw_stroke():
  if battle==null or battle.effect_level==2:return
@@ -218,17 +223,18 @@ func draw_stroke():
   var smooth=smooth_path(e);var pts:PackedVector2Array=smooth.points
   var path=PackedVector2Array();var widths=PackedFloat32Array();var alphas=PackedFloat32Array()
   for i in pts.size():
-   var u=float(i)/maxf(1.,pts.size()-1)
    var taper=pow(maxf(0.,sin(PI*clampf((smooth.times[i]-e.times[0])/e.sweep_seconds,0.,1.))),.45)
-   var broad=.57*pow(maxf(0.,sin(PI*u)),.45)+.15
    path.append(pts[i].lerp(smooth.bases[i],.10))
    widths.append(5.3*VISUAL_SCALE*(.25+.75*taper));alphas.append(taper)
   # A single clear light edge with soft blue sides, rather than another cloud sheet.
   stroke_band(path,widths,alphas,Color(.20,.72,1.,.26),2.05,e,now)
   stroke_band(path,widths,alphas,Color(.66,.94,1.,.96),1.0,e,now)
+  # Submit all tapered segments together, retaining per-segment fade and width.
+  var batch := preload("res://scripts/combat_stroke_batch.gd").new()
   for i in path.size()-1:
    var alpha=minf(alphas[i],alphas[i+1])*.94*center_alpha
-   if alpha>.01:stroke_canvas.draw_line(path[i],path[i+1],Color(.95,1.,1.,alpha),maxf(.5,minf(widths[i],widths[i+1])*.38),true)
+   if alpha>.01:batch.stroke(PackedVector2Array([path[i],path[i+1]]),maxf(.5,minf(widths[i],widths[i+1])*.38),Color(.95,1.,1.,alpha))
+  batch.submit(stroke_canvas)
 func stroke_opacity(e,now:float,edge:float=0.)->float:
  var age=now-float(e.times[0]);var span=maxf(.001,float(e.sweep_seconds))
  if age<0.:return 0.
