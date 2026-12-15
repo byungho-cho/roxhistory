@@ -74,11 +74,16 @@ func _ready() -> void:
 		var cue_path := CAMPAIGN_SOUND_ROOT + cue_name + ".wav"
 		if ResourceLoader.exists(cue_path): streams["campaign_" + cue_name] = load(cue_path)
 	streams["campaign_bom_skill"] = preload("res://scripts/saebom_approved/spin-four.wav") if preload("res://scripts/hunt_model_selection.gd").legacy else preload("res://scripts/combat_retouch_00125/saebom-general.wav")
-	streams["campaign_uram_right"] = preload("res://scripts/uram146/right.res")
-	streams["campaign_uram_left"] = preload("res://scripts/uram146/left.res")
-	streams["campaign_uram_heavy"] = streams["campaign_uram_right"]
-	streams["campaign_uram_rise_right"] = streams["campaign_uram_right"]
-	streams["campaign_uram_rise_left"] = streams["campaign_uram_left"]
+	streams["campaign_uram_right"] = preload("res://scripts/retouch170/right.wav")
+	streams["campaign_uram_left"] = preload("res://scripts/retouch170/left.wav")
+	streams["campaign_uram_rise_right"] = preload("res://scripts/retouch170/rise_right.wav")
+	streams["campaign_uram_rise_left"] = preload("res://scripts/retouch170/rise_left.wav")
+	streams["campaign_uram_heavy"] = preload("res://scripts/retouch170/heavy.wav")
+	streams["campaign_uram_skill"] = preload("res://scripts/retouch170/skill.wav")
+	streams["campaign_uram_swing"] = preload("res://scripts/retouch170/swing.wav")
+	streams["campaign_uram_up"] = preload("res://scripts/retouch170/up.wav")
+	streams["campaign_uram_weight"] = preload("res://scripts/retouch170/weight.wav")
+	streams["campaign_uram_breath"] = preload("res://scripts/retouch170/breath.wav")
 	streams["campaign_uram_alert"] = preload("res://assets/uram501/alert.wav")
 	streams["campaign_uram_ground"] = preload("res://assets/audio/uram-2sp-weight/uram-ground-thump.wav")
 	add_child(han_skill_sound);han_skill_sound.configure(HAN_ATTACK_STREAMS["res070_han_skill"],[0.,.86,1.70,1.80,1.90,2.0])

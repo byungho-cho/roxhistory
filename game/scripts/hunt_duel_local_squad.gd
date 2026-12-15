@@ -1277,6 +1277,7 @@ func _begin(i:int,key:String,target:int)->void:
 			var pattern:=uram_combo.begin()
 			var times:Array=UramCombo.CONTACTS[pattern]
 			u.uram_pattern=pattern
+			story_contact_audio.emit(["campaign_uram_swing","campaign_uram_weight","campaign_uram_up"][pattern],1)
 			u.contact=times[0]/UramCombo.RATE
 			if uram_basic_v6!=null:uram_basic_v6.begin(pattern,times)
 			u.uram_combo_hit=0
@@ -1286,6 +1287,7 @@ func _begin(i:int,key:String,target:int)->void:
 			u.actor.duration = UramRes072.BASIC_END
 			uram_res072.basic = {"at": elapsed, "tempo":Tempo.rate("uram","attack"), "target": target, "point": units[target].feet - Vector2(0, 25), "sign_x": _uram_spirit_direction(target), "scale": _uram_spirit_scale()}
 		elif key == "skill":
+			story_contact_audio.emit("campaign_uram_breath",1)
 			u.contact = UramRes072.TAUNT_CONTACT
 			u.actor.duration = UramRes072.TAUNT_END
 			var selected := _taunt_target_for_uram()

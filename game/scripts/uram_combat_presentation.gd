@@ -21,12 +21,14 @@ var spine: int
 var right: int
 var left: int
 
+var guard_curve=preload("res://scripts/retouch170/guard.json").data
 func _ready() -> void:
 	var model := (load(MODEL) as PackedScene).instantiate()
 	add_child(model)
 	model.scale = Vector3.ONE*.935
 	skeleton = model.find_children("*","Skeleton3D",true,false)[0]
 	animation = model.find_children("*","AnimationPlayer",true,false)[0]
+	preload("res://scripts/retouch170/clips.gd").bind(animation,skeleton,preload("res://scripts/retouch170/uram.res"),true)
 	animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	body = model.find_child("Mesh_0",true,false)
 	shield = model.find_child("Uram_Large_Shield",true,false)
@@ -167,6 +169,11 @@ func sample_review_parry(age:float,phase:float,successful:bool,anticipating:bool
 	elif not anticipating:guard*=1.-smoothstep(1.10,1.55,age)
 	var recoil:=smoothstep(0.,.09,phase)*(1.-smoothstep(.17,.29,phase)) if successful else 0.
 	var drive:=smoothstep(.18,.31,phase)*(1.-smoothstep(.43,.92,phase)) if successful else 0.
+	if successful and phase>=0. and phase<1.2:
+		var t:=phase*60.
+		var f:=floori(t)
+		recoil=lerpf(guard_curve[f][0],guard_curve[f+1][0],t-f)
+		drive=lerpf(guard_curve[f][1],guard_curve[f+1][1],t-f)
 	var forward:Vector3=(skeleton.global_basis.inverse()*(get_parent() as Node3D).global_basis.z).normalized()
 	var up:Vector3=(skeleton.global_basis.inverse()*Vector3.UP).normalized()
 	var axis:=up.cross(forward).normalized()
