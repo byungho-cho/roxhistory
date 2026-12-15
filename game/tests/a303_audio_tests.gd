@@ -85,11 +85,10 @@ func run() -> void:
 	check(audio.bgm.playing and audio.bgm.get_playback_position()<audio.bgm.stream.get_length()*.5,"Music wraps its real playback boundary without stopping")
 	app.show_screen("title");await create_timer(.65).timeout
 	var title_music: AudioStreamPlayer = audio.scene_music_players["title"]
-	check(not audio.bgm.playing and title_music.playing,"Title uses its own track and releases region music")
-	var title_position := title_music.get_playback_position()
+	check(not audio.bgm.playing and not title_music.playing,"Title releases region and scene players for the intro timeline")
 	app.sync_audio()
 	await create_timer(.1).timeout
-	check(title_music.get_playback_position() > title_position,"Title audio sync preserves position")
+	check(not title_music.playing and not audio.bgm.playing,"Sync never restarts an overlapping title track")
 	check(not audio.river.playing and not audio.wind.playing,"Title stops region-only ambience")
 	audio.configure(true,true,false,false,false);await create_timer(.65).timeout
 	check(not audio.bgm.playing and not title_music.playing and not audio.river.playing and not audio.wind.playing,"Leaving both menu screens fades music out and stops region ambience")

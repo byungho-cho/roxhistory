@@ -10,17 +10,18 @@ const SPEAKER_EDGE_INSET := 8
 const BGM_REFERENCE_GAIN := .90 # D0029's pre-reduction -0.91515 dB reference.
 const BGM_MIX := .70
 
-static func apply(prefs: ConfigFile) -> void:
+static func apply(prefs: ConfigFile, hunting:=false) -> void:
 	var master: bool = prefs.get_value("app", "sound", true)
 	for channel in CHANNELS:
 		var level := clampf(float(prefs.get_value("app", channel[0] + "_volume", 100)), 0, 100)
-		apply_channel(channel, master and prefs.get_value("app", channel[0], true), level)
+		apply_channel(channel, master and prefs.get_value("app", channel[0], true), level, hunting)
 
-static func apply_channel(channel: Array, enabled: bool, level: float) -> void:
+static func apply_channel(channel: Array, enabled: bool, level: float, hunting:=false) -> void:
 	for bus in channel[3]:
 		var index := AudioServer.get_bus_index(bus)
 		var profile_gain := BGM_REFERENCE_GAIN*BGM_MIX if bus == &"BGM" else 1.0
-		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(level / 100, .0001)*profile_gain))
+		var trim := -6.5 if hunting and bus==&"Combat" else 0.0
+		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(level / 100, .0001)*profile_gain)+trim)
 		AudioServer.set_bus_mute(index, not enabled or level == 0)
 
 
@@ -126,13 +127,13 @@ static func open(app: Node, return_action := Callable()) -> void:
 		slider.value_changed.connect(func(value: float):
 			amount.text = "%d%%" % value
 			if slider.get_meta("dragging", false):
-				apply_channel(channel, true, value)
+				apply_channel(channel, true, value, app.screen=="hunt")
 			else:
 				app.set_audio_preference(key + "_volume", int(value)))
 		slider.drag_ended.connect(func(changed: bool):
 			slider.set_meta("dragging", false)
 			if changed and not app.set_audio_preference(key + "_volume", int(slider.value)):
-				apply(app.settings))
+				apply(app.settings,app.screen=="hunt"))
 
 	refresh.call()
 

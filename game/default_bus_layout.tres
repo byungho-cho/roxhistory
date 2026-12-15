@@ -1,5 +1,15 @@
 [gd_resource type="AudioBusLayout" format=3]
 
+[sub_resource type="AudioEffectPanner" id="pan_home"]
+
+[sub_resource type="AudioEffectPanner" id="pan_fire"]
+
+[sub_resource type="AudioEffectPanner" id="pan_leaves"]
+
+[sub_resource type="AudioEffectPanner" id="pan_call0"]
+
+[sub_resource type="AudioEffectPanner" id="pan_call2"]
+
 [resource]
 bus/1/name = &"BGM"
 bus/1/solo = false
@@ -26,3 +36,28 @@ bus/4/mute = false
 bus/4/bypass_fx = false
 bus/4/volume_db = 0.0
 bus/4/send = &"Master"
+
+bus/5/name = &"Town_home"
+bus/5/send = &"Environment"
+bus/5/effect/0/effect = SubResource("pan_home")
+bus/5/effect/0/enabled = true
+
+bus/6/name = &"Town_fire"
+bus/6/send = &"Environment"
+bus/6/effect/0/effect = SubResource("pan_fire")
+bus/6/effect/0/enabled = true
+
+bus/7/name = &"Town_leaves"
+bus/7/send = &"Environment"
+bus/7/effect/0/effect = SubResource("pan_leaves")
+bus/7/effect/0/enabled = true
+
+bus/8/name = &"Town_call0"
+bus/8/send = &"Environment"
+bus/8/effect/0/effect = SubResource("pan_call0")
+bus/8/effect/0/enabled = true
+
+bus/9/name = &"Town_call2"
+bus/9/send = &"Environment"
+bus/9/effect/0/effect = SubResource("pan_call2")
+bus/9/effect/0/enabled = true

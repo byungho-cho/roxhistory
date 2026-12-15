@@ -12,7 +12,7 @@ const SCENE_MUSIC := {
 	"hunt_preparation": preload("res://assets/audio/d0002-bgm/RoxHistory_Hunt_Preparation_BGM_edit_candidate_v01.ogg"),
 	"hunt_battle": preload("res://assets/audio/d0002-bgm/RoxHistory_Hunt_Battle_BGM_edit_candidate_v01.ogg"),
 }
-const SCENE_MUSIC_DB := {"village": -12.0, "world_map": -12.0, "title": -10.0, "hunt_preparation": -8.0, "hunt_battle": -10.0}
+const SCENE_MUSIC_DB := {"village": -12.0, "world_map": -12.0, "title": -10.0, "hunt_preparation": -13.0, "hunt_battle": -14.0}
 var scene_music_players: Dictionary[String, AudioStreamPlayer] = {}
 var scene_music := ""
 const HUNT_VS_RAMP_LEAD_SECONDS := 2.0
@@ -29,7 +29,20 @@ var ducked := false
 var voices: Array[AudioStreamPlayer] = []
 var resource_receipt_voices: Dictionary[String, AudioStreamPlayer] = {}
 
-const RESOURCE_RECEIPT_DB := {"gain":-2.0,"reward_confirm":0.0,"reward_grain":4.0,"reward_stone":-1.0,"reward_wood":0.0}
+const RESOURCE_RECEIPT_DB := {"gain":-2.0,"reward_confirm":-2.0,"reward_grain":-8.0,"reward_stone":-8.0,"reward_wood":-8.0}
+const TOWN_DIR := "res://assets/audio/town171/"
+const TOWN_UI := ["action_click","bag_close","bag_open","building_select","construction_close","construction_open","guide_dismiss","guide_open","map_close","map_open","popup_close","popup_open","quest_click","ui"]
+const TOWN_VARIANTS := ["ui","quest_click","action_click","wood","stone","break","build"]
+const PAGE_AUDIO := ["folio_open","leaf_next","leaf_back","folio_close","folio_shift","hero_shift","study_in"]
+const PARTY_AUDIO := ["pick_on","pick_off","deploy"]
+const TOWN_GAIN := {"quest_arrive":-11.0,"hero_rise":-10.0,"upgrade_fanfare":-12.5,"unlock_once":-12.0}
+const SPATIAL_DB := {"home":-25.0,"fire":-25.0,"leaves":-27.0}
+var town_sources := {}
+var town_players: Dictionary[String,AudioStreamPlayer] = {}
+var town_pans: Dictionary[String,AudioEffectPanner] = {}
+var rotation := {}
+var reply_left := 0.0
+var town_zoom := 1.0
 var recorded_work:AudioStreamPlayer
 var river: AudioStreamPlayer
 var hearth: AudioStreamPlayer
@@ -38,14 +51,13 @@ var wind: AudioStreamPlayer
 var bgm: AudioStreamPlayer
 var streams := {}
 var events: Array[String] = []
-var variant := 0
 var river_proximity := 0.5
 var bird_wait := 11.0
 var nature_random := RandomNumberGenerator.new()
 var last_interface_ms := -1000
 const APPROVED := {
 	"debug_click":"menu-stone-tap", "bird":"bird-calls",
-	"complete":"construction-complete", "reward":"reward-obtain", "river":"river-flow",
+	"reward":"reward-obtain", "river":"river-flow",
 	"hearth":"hearth-fire",
 }
 const REGION_MUSIC_DB := -10.0
@@ -62,7 +74,6 @@ func _ready() -> void:
 		streams[key] = load("res://assets/audio/d0004-approved/"+APPROVED[key]+".wav")
 	streams["building_select"] = preload("res://assets/audio/village-selection-00132/building-select-b.wav")
 	streams["quest_click"] = preload("res://assets/audio/d0001-approved/quest-click.wav")
-	streams["upgrade_fanfare"] = preload("res://assets/ui/d0027/B-brass-fanfare.mp3")
 	streams["action_click"] = streams["quest_click"]
 	streams["ui"] = streams["quest_click"]
 	streams["popup_open"] = preload("res://assets/audio/d0001-approved/popup-open.mp3")
@@ -72,9 +83,6 @@ func _ready() -> void:
 	streams["upgrade_diamond_complete"] = preload("res://assets/audio/d0046/upgrade-diamond-complete-3B.wav")
 	streams["upgrade_spend"] = preload("res://assets/audio/d0045/upgrade-spend-2A.wav")
 	streams["reward_confirm"] = reward_confirmation(streams["reward"])
-	streams["reward_grain"] = preload("res://assets/audio/d0043/reward-grain-gather.wav")
-	streams["reward_stone"] = preload("res://assets/audio/d0043/reward-stone-gather.wav")
-	streams["reward_wood"] = preload("res://assets/audio/d0043/reward-wood-gather.wav")
 	streams["bag_open"] = preload("res://assets/ui/d0024/07-sfx-parchment-swipe.wav")
 	streams["bag_close"] = streams["bag_open"]
 	streams["construction_open"] = preload("res://assets/audio/d0004-approved/popup-open.wav")
@@ -82,10 +90,6 @@ func _ready() -> void:
 	streams["popup_close"] = preload("res://assets/audio/d0001-approved/popup-close.mp3")
 	streams["map_open"] = preload("res://assets/audio/d0001-approved/map-open.mp3")
 	streams["map_close"] = preload("res://assets/audio/d0001-approved/map-close.mp3")
-	streams["recorded_wood"] = preload("res://assets/audio/recorded-actions-v001/wood-hit.wav")
-	streams["recorded_stone"] = preload("res://assets/audio/village-sfx-v02/stone-gather-v02.wav")
-	streams["recorded_demolish"] = preload("res://assets/audio/d0006-approved/demolition-b.mp3")
-	streams["recorded_build"] = preload("res://assets/audio/d0006-approved/construction-a.mp3")
 	streams["wind"] = preload("res://assets/audio/village-sfx-v02/village-wind-b02.wav")
 	streams["hunt_impact"] = streams["stone_0"]
 	recorded_work=AudioStreamPlayer.new();recorded_work.name="RecordedActionVoice";recorded_work.bus=&"SFX";add_child(recorded_work)
@@ -93,6 +97,26 @@ func _ready() -> void:
 		var voice := AudioStreamPlayer.new()
 		voice.bus = &"SFX"
 		add_child(voice); voices.append(voice)
+	for key in ["action_click", "air", "bag_close", "bag_open", "break", "build", "building_select", "call0", "call2", "complete", "construction_close", "construction_open", "deploy", "fire", "folio_close", "folio_open", "folio_shift", "gear_bau", "gear_gahui", "gear_han", "gear_saebom", "gear_uram", "guide_dismiss", "guide_open", "hero_rise", "hero_shift", "home", "journey", "leaf_back", "leaf_next", "leaves", "map_close", "map_open", "pick_off", "pick_on", "popup_close", "popup_open", "quest_arrive", "quest_click", "reward_grain", "reward_stone", "reward_wood", "stone", "study_in", "ui", "unlock_once", "upgrade_fanfare", "wood"]:
+		var prefix: String = "town_" if key in TOWN_UI or key in TOWN_VARIANTS or key in ["air","fire","leaves","home","call0","call2"] else ""
+		for i in (3 if key in TOWN_VARIANTS else 1):
+			var file: String = key + (str(i) if key in TOWN_VARIANTS else "")
+			streams[prefix+file] = load(TOWN_DIR+file+".wav")
+	for key in ["air","home","fire","leaves","call0","call2"]:
+		var bus := &"Environment"
+		if key != "air":
+			bus = StringName("Town_"+key)
+			town_pans[key] = AudioServer.get_bus_effect(AudioServer.get_bus_index(bus),0)
+		if key in ["call0","call2"]:
+			var call_player := AudioStreamPlayer.new()
+			call_player.stream = streams["town_"+key]
+			call_player.bus = bus
+			call_player.pitch_scale = .925 if key=="call2" else 1.
+			add_child(call_player)
+			town_players[key]=call_player
+			town_pans[key].pan = .41 if key=="call2" else -.32
+		else:
+			town_players[key]=ambience("town_"+key,-60,bus)
 	for key: String in RESOURCE_RECEIPT_DB:
 		var receipt := AudioStreamPlayer.new()
 		receipt.bus = &"SFX"
@@ -166,7 +190,7 @@ func configure(sound: bool, foreground: bool, playing: bool, popup: bool, region
 		hunt_vs_tail = 0.0
 		hunt_vs_gain_progress = 1.0
 	sync_scene_music()
-	if popup or not playing:stop_work()
+	if popup or not playing or world_map:stop_work()
 	if not was_nature and (in_region or in_world): bird_wait = nature_random.randf_range(9,14)
 	if enabled and active and not was_audible: last_interface_ms = -1000
 	if not enabled or not active:
@@ -182,16 +206,14 @@ func configure(sound: bool, foreground: bool, playing: bool, popup: bool, region
 				bgm.volume_db = -60
 				bgm.play()
 		elif bgm.stream_paused: bgm.stop()
-	if not enabled or not active or not (in_world or in_region):
+	if not enabled or not active or not (scene_music=="world_map" or in_region):
 		if river: river.stop(); wind.stop()
 	elif river and not river.playing:
 		river.volume_db = -55; wind.volume_db = -55
 		river.play()
-	if wind:
-		if enabled and active and in_world:
-			if not wind.playing: wind.volume_db = -55; wind.play()
-		else: wind.stop() # The region map uses one quiet water bed beneath the music.
-	if not enabled or not active or not in_world: hearth.stop()
+	if not town_audible():
+		for layer in town_players.values(): layer.stop()
+		reply_left = 0.
 	trace_status("configure")
 
 func trace_status(reason: String) -> void:
@@ -205,10 +227,12 @@ func stop_effects() -> void:
 	for voice in voices: voice.stop()
 	for receipt in resource_receipt_voices.values(): receipt.stop()
 
+func stop_build()->void:
+	if recorded_work.stream and recorded_work.stream.resource_path.begins_with(TOWN_DIR+"build"):
+		recorded_work.stop()
+
 func stop_work() -> void:
 	if recorded_work:recorded_work.stop()
-	for voice in voices:
-		if voice.get_meta("work",false): voice.stop()
 
 func interface_time_ms() -> int:
 	return Time.get_ticks_msec()
@@ -220,42 +244,48 @@ func cue(key: String) -> void:
 		remember_cue(key)
 		return
 	if key in ["wood","stone","build","demolish"]:
-		if not in_world or ducked:return
-		# One work voice: never stack the five-second listening arrangements.
-		recorded_work.stop();recorded_work.stream=streams["recorded_"+key]
-		recorded_work.volume_db = -2.0 if key in ["wood","stone"] else -8.0
+		if not town_audible() or ducked:return
+		recorded_work.stop()
+		recorded_work.stream = town_clip("break" if key=="demolish" else key)
+		recorded_work.volume_db = -2.0 if key in ["wood","stone"] else -10.0
 		recorded_work.pitch_scale = 1.0
 		recorded_work.play()
 		remember_cue("recorded_"+key)
 		return
-	if key in ["ui","select","building_select"]:
+	if key=="construction_close" and scene_music=="world_map":return
+	var local_ui := key in TOWN_UI and (in_world or key in ["bag_open","bag_close"])
+	var short_tap := key in ["ui","select","building_select"] or (in_world and key in ["quest_click","action_click"])
+	if short_tap:
 		var now := interface_time_ms()
 		if now-last_interface_ms < INTERFACE_GAP_MS: return
 		last_interface_ms = now
 		# UI and region cues share one audible slot, even after the rate gate.
 		# Replace their previous tail instead of stacking up to four 250ms cues.
 		for previous in voices:
-			if previous.stream in [streams.get("ui"),streams.get("select"),streams.get("building_select")]:previous.stop()
+			if previous.get_meta("short_tap",false):previous.stop()
 	if key in ACTION_CUES:
 		for previous in voices:
 			if previous.has_meta("action_cue") and previous.get_meta("action_cue"):
 				previous.stop()
-	var work := key in ["wood","stone","build"]
-	if work:
-		variant = (variant+1)%2
-		key += "_"+str(variant)
-	if not streams.has(key): return
+	if not local_ui and not streams.has(key):return
+	var group := "page" if key in PAGE_AUDIO else ("party" if key in PARTY_AUDIO else "")
+	if not group.is_empty():
+		for old in voices:
+			if old.get_meta("group","")==group: old.stop()
 	var voice: AudioStreamPlayer = null
 	for candidate in voices:
 		if not candidate.playing: voice = candidate; break
 	if voice == null: return # Bounded pool; never stack unbounded effects.
-	voice.stream = streams[key]
+	voice.stream = town_clip(key) if local_ui else streams[key]
 	voice.bus = &"Environment" if key == "bird" else &"SFX"
-	voice.set_meta("work",work)
+	voice.set_meta("short_tap",short_tap)
+	voice.set_meta("group",group)
 	voice.set_meta("action_cue",key in ACTION_CUES)
-	voice.volume_db = -8 if work else (-20 if key == "bird" else -12)
-	if key in ["bag_close","construction_close"]: voice.volume_db -= 5.0
+	voice.volume_db = -20.0 if key == "bird" else float(TOWN_GAIN.get(key,-12.0))
+	if not local_ui and key in ["bag_close","construction_close"]: voice.volume_db -= 5.0
 	voice.pitch_scale = nature_random.randf_range(.96,1.02) if key == "bird" else 1.0
+	if key in ["leaf_next","leaf_back","hero_shift"]:
+		voice.pitch_scale=[1.0,1.065,.967,1.024][rotate_index(key,4)]
 	voice.play()
 	remember_cue(key)
 	if key in ["ui","select","bird"]: trace_status(key)
@@ -326,7 +356,16 @@ func fade_scene_music(delta: float) -> void:
 			continue
 		var selected := key == scene_music
 		var target := float(SCENE_MUSIC_DB[key]) - (6.0 if ducked else 0.0) if selected else -60.0
-		if selected and key == "hunt_battle" and (hunt_vs_visual_active or hunt_vs_gain_progress < 1.0):
+		if selected and key=="village":
+			target = -16.0 if ducked else -12.0
+			if player.volume_db < -16.1:
+				player.volume_db=linear_to_db(lerpf(db_to_linear(player.volume_db),db_to_linear(target),1.-exp(-delta*4.5)))
+			else:
+				player.volume_db=move_toward(player.volume_db,target,delta*(20.0 if ducked else 8.0))
+		elif key in ["village","hunt_preparation"] and scene_music in ["village","hunt_preparation"]:
+			player.volume_db=linear_to_db(lerpf(db_to_linear(player.volume_db),db_to_linear(target),1.-exp(-delta*4.5)))
+			if not selected and player.volume_db < -59.: player.stop()
+		elif selected and key == "hunt_battle" and (hunt_vs_visual_active or hunt_vs_gain_progress < 1.0):
 			var progress := smoothstep(0.0, 1.0, hunt_vs_gain_progress)
 			player.volume_db = linear_to_db(lerpf(db_to_linear(HUNT_VS_BGM_DB), db_to_linear(target), progress))
 		else:
@@ -345,18 +384,60 @@ func _process(delta: float) -> void:
 		var water_level := REGION_WATER_DB if in_region else lerpf(-36.0206,-26.0206,river_proximity)
 		river.volume_db = move_toward(river.volume_db,water_level+duck,delta*22)
 
-		if wind.playing:
-			var variation := sin(TAU*wind.get_playback_position()/wind.stream.get_length())*1.5
-			wind.volume_db = move_toward(wind.volume_db,-39+duck+variation,delta*22)
-	if in_world and hearth_proximity > 0.0 and not hearth.playing:
-		hearth.volume_db = -60.0
-		hearth.play()
-	if hearth.playing:
-		var fire_db := lerpf(-60.0,-24.0,hearth_proximity) - (8.0 if ducked else 0.0)
-		hearth.volume_db = move_toward(hearth.volume_db,fire_db,delta*35)
-		if hearth_proximity <= 0.0 and hearth.volume_db <= -59.9: hearth.stop()
-	if (in_region or in_world) and not ducked:
-		bird_wait -= minf(delta,.1)
-		if bird_wait <= 0:
+	if town_audible(): mix_town(delta)
+	elif in_region and not ducked:
+		bird_wait-=delta
+		if bird_wait<=0:
 			cue("bird")
-			bird_wait = nature_random.randf_range(22,36)
+			bird_wait=nature_random.randf_range(22,36)
+
+func rotate_index(key:String,count:int)->int:
+	var i:=int(rotation.get(key,0))
+	rotation[key]=(i+1)%count
+	return i
+
+func town_clip(key:String)->AudioStream:
+	return streams["town_"+key+(str(rotate_index(key,3)) if key in TOWN_VARIANTS else "")]
+
+func town_audible()->bool:
+	return in_world and scene_music=="village" and active and enabled
+
+func position_town(cam:Camera2D, points:Dictionary)->void:
+	var center:=cam.get_screen_center_position()
+	town_zoom=cam.zoom.x
+	town_sources.clear()
+	for key in points:
+		var best:=INF
+		for pos:Vector2 in points[key]:
+			var offset:Vector2=(pos-center)*cam.zoom
+			if offset.length_squared()<best:
+				best=offset.length_squared()
+				town_sources[key]=offset
+
+func mix_town(delta:float)->void:
+	var drop:float=-5. if ducked else 0.
+	var weight:=1.-exp(-delta*7.)
+	for key in ["air","home","fire","leaves"]:
+		var player:=town_players[key]
+		if key!="air" and not town_sources.has(key):
+			player.stop()
+			continue
+		if not player.playing:
+			player.volume_db=-60.
+			player.play()
+		var target:float=-34.-3.*(town_zoom-1.)
+		if key!="air":
+			var offset:Vector2=town_sources[key]
+			target=float(SPATIAL_DB[key])-26.*smoothstep(48.,545.,offset.length())+clampf((town_zoom-1.45)*6.,-4.,2.)
+			town_pans[key].pan=lerpf(town_pans[key].pan,clampf(offset.x/650.,-.56,.56),weight)
+		player.volume_db=lerpf(player.volume_db,target+drop,weight)
+	town_players.call0.volume_db=-19.5+drop
+	town_players.call2.volume_db=-25.8+drop
+	if reply_left>0.:
+		reply_left-=delta
+		if reply_left<=0.:town_players.call2.play()
+	bird_wait-=delta
+	if bird_wait<=0. and not ducked:
+		town_players.call0.play()
+		reply_left=2.44
+		bird_wait=nature_random.randf_range(22,36)

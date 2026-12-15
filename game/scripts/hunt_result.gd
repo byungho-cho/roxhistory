@@ -136,6 +136,8 @@ func _ready() -> void:
 		title_group.get_child(title_group.get_child_count()-1).name="DefeatMessage"
 		if not first_story_attempt:build_participants()
 	result_audio = AudioStreamPlayer.new()
+	result_audio.bus=&"SFX"
+	result_audio.volume_db=-5.5
 	result_audio.name = "Res065OneShot"
 	var sound_file := "defeat-final.ogg"
 	if won:

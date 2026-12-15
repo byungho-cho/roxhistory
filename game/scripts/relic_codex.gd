@@ -189,6 +189,7 @@ func _open_study_book(index: int, direction := 0) -> void:
 	if animating or is_instance_valid(player) or index == current_book: return
 	_cancel_book_pointer()
 	animating = true
+	app.audio.cue("folio_shift" if current_book>=0 or app.reduced_ui_motion() else "folio_open")
 	var previous := current_book
 	var outgoing: Control
 	if previous >= 0 and not app.reduced_ui_motion():
@@ -259,6 +260,7 @@ func _show_entry(next_selected: int, backwards := false, next_chapter := -1) -> 
 	if next_chapter < 0: next_chapter = chapter
 	if animating or is_instance_valid(player) or not _chapter_available(next_chapter): return
 	if selected == next_selected and chapter == next_chapter: return
+	app.audio.cue("folio_shift" if app.reduced_ui_motion() else ("leaf_back" if backwards else "leaf_next"))
 	chapter = next_chapter
 	var detail_change := selected >= 0 or next_selected >= 0
 	selected = next_selected
@@ -309,6 +311,7 @@ func _show_entry(next_selected: int, backwards := false, next_chapter := -1) -> 
 	animating = false
 
 func _ready() -> void:
+	app.audio.cue("study_in")
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	surface_shader.code = SURFACE_SHADER
 	mono_shader.code = MONO
@@ -415,6 +418,7 @@ func _close_book() -> void:
 	remove_child(canvas)
 	canvas.queue_free()
 	canvas = null
+	app.audio.cue("folio_close")
 	current_book = -1
 	study_shade.color.a = 0.0
 	study.set_book_open(-1)
@@ -422,6 +426,7 @@ func _close_book() -> void:
 
 func _leave_study() -> void:
 	if not animating:
+		app.audio.cue("ui")
 		app.show_screen("play")
 
 func _book_close(rect: Rect2) -> void:
@@ -960,7 +965,8 @@ func back_from_page() -> void:
 		_close_book()
 
 func _hit(parent: Control, id: String, caption: String, rect: Rect2, action: Callable) -> DemoButton:
-	var item: DemoButton = app.button(parent,"",action)
+	var custom:=id.begins_with("HaedongBook") or id.begins_with("RelicCard") or id.begins_with("CodexChapter") or id in ["HaedongSillok","HaedongBogam","HaedongDogam","HaedongYeoljeon","HaedongGungnok","RelicCodexClose","RelicCodexBack","RelicPagePrevious","RelicPageNext","RelicRelated","HaedongStudyBack"]
+	var item: DemoButton = app.button(parent,"",action,false,"","" if custom else "ui")
 	item.name = id
 	item.accessibility_name = caption
 	item.custom_minimum_size = Vector2.ZERO

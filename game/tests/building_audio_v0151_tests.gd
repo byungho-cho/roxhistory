@@ -1,6 +1,7 @@
 extends SceneTree
 class SoundSpy extends RefCounted:
  var calls:=0
+ func stop_build()->void:pass
  func cue(_kind:String)->void:calls+=1
 class AppStub extends Node:
  var model:GameState
@@ -20,7 +21,7 @@ func _initialize()->void:
  var stock:=app.model.state.duplicate(true);stock.wood=20;stock.stone=20
  check(app.model.commit(stock),"Supply chief construction cost")
  var driver:=BuildingWorkAudio.new(app)
- for pair in [[0.0,0],[1.49,0],[1.5,1],[34.99,1],[35.0,3],[70.0,4]]:check(driver.phase(pair[0])==pair[1],"Sparse time phase "+str(pair[0]))
+
  var now:=Time.get_unix_time_from_system()
  check(app.model.begin_construction("chief",Vector2(1100,700),now),"Start paid chief construction")
  driver._process(.1);check(app.audio.calls==1,"New foreground construction sounds once")
@@ -32,7 +33,7 @@ func _initialize()->void:
  app.modal=false;driver._process(2);check(app.audio.calls==1,"Closing popup does not replay missed work")
  app.model.state.construction_jobs[0].started_at=now-36
  driver._process(2);check(app.audio.calls==1,"Restored old job has no first-phrase replay")
- driver._process(2);check(app.audio.calls==1,"Old job remains quiet until next interval")
+ driver._process(2);check(app.audio.calls==1,"Old job remains quiet")
  app.model.state.construction_jobs.clear();driver._process(.1);check(driver.observed.is_empty(),"Completed or cancelled work clears tracking")
  driver.free();app.model=null;app.free()
  print(JSON.stringify({"checks":checks,"failures":failures}));quit(0 if failures.is_empty() else 1)

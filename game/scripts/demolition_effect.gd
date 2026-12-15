@@ -2,7 +2,6 @@ class_name DemolitionEffect
 extends Node2D
 ## The model commits once. The retained art and sound are presentation only.
 const HAMMER := preload("res://assets/effects/construction-hammer.png")
-const HIT := preload("res://assets/audio/d0006-approved/demolition-b.mp3")
 const DUST := preload("res://assets/ui/d0019/ground-dust-soft.png")
 const HIT_INTERVAL := .46
 const HIT_COUNT := 3
@@ -12,7 +11,6 @@ const GRIP := Vector2(.28,.89) * HAMMER_SIZE
 const HEAD := Vector2(.57,.30) * HAMMER_SIZE
 var ghost: Sprite2D
 var app: Node
-var voice := AudioStreamPlayer.new()
 var hammer := Node2D.new()
 var ground := Node2D.new()
 var age := 0.0
@@ -32,9 +30,6 @@ func _init(image: Sprite2D, owner_app: Node, building_kind: String, building_lev
 	visibility_layer = 2
 	z_index = 2
 	side = -1.0 if randf() < .5 else 1.0
-	voice.stream = HIT
-	voice.bus = &"SFX"
-	add_child(voice)
 	ground.visibility_layer = 2
 	add_child(ground)
 	ground.draw.connect(draw_foundation)
@@ -54,11 +49,6 @@ func _process(delta: float) -> void:
 	if hits < HIT_COUNT and age >= (hits + 1) * HIT_INTERVAL:
 		hits += 1
 		last_hit = age
-		voice.stop()
-		voice.volume_db = randf_range(-16,-12)
-		voice.pitch_scale = randf_range(.94,1.06)
-		if not AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")):
-			voice.play()
 	var end := HIT_INTERVAL * HIT_COUNT + FADE_OUT
 	var alpha := 1.0 - smoothstep(HIT_INTERVAL, end, age)
 	var impact := 1.0 - clampf((age - last_hit) / .17,0,1)

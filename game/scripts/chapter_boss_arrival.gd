@@ -16,8 +16,13 @@ func configure(is_bear: bool):
 func _ready():
  mouse_filter=MOUSE_FILTER_IGNORE
  material=ShaderMaterial.new()
- material.shader=preload(DIR+"boss_rim.gdshader")
- material.set_shader_parameter("mountain",bear)
+ if bear:
+  material.shader=preload(DIR+"mountain_coat.gdshader")
+  material.set_shader_parameter("style",.95)
+  material.set_shader_parameter("variant",2)
+ else:
+  material.shader=preload(DIR+"coat.gdshader")
+  material.set_shader_parameter("animal",3)
  var g=Gradient.new()
  g.offsets=PackedFloat32Array([0.,.32,.64,1.])
  g.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.72),Color(1,1,1,.26),Color(1,1,1,0)])
@@ -70,13 +75,13 @@ func _draw():
  if f>=348:f=48+(f-48)%300
  # First 48 poses at 30 fps, then a 150-pose idle loop at 15 fps.
  var idx:=f if f<48 else 48+((f-48)>>1)
- var region:=Rect2((idx%6)*320,((idx%42)/6)*240,320,240)
+ var region:=Rect2((idx%6)*400,((idx%42)/6)*300,400,300)
  var page:=idx/42
  if bear:
   # Full rate during entry and the windup/slam. Slow breathing uses every other pose.
   if f>=110:idx=79+f-110 if f<194 else 163+((f-194)>>1)
   page=idx/49
-  region=Rect2((idx%7)*272,((idx%49)/7)*272,272,272)
+  region=Rect2((idx%7)*352,((idx%49)/7)*352,352,352)
  var u:=clampf((clock-15.)/27.,0.,1.)
  var travel:=((edge-base_x)/fit+(182. if bear else 164.))*(1.-u)*(1.-.74*u)
  var altitude:=(1.-u)*((58.+151.*u) if bear else (37.+320.*u))
@@ -90,7 +95,7 @@ func _draw():
  var pad:=foot+Vector2(-51.,-11.)
  var strength:=smoothstep(-.22,.23,roar)*(1.-smoothstep(.8,1.47,roar)) if f>=120 else 0.
  if bear:
-  glow(foot+Vector2(travel+35.*rise,-7),146.-19.*ground-40.*rise,29.-6.*ground,Color(.115,.073,.012,.79*ground))
+  glow(foot+Vector2(travel+35.*rise,-7),161.-19.*ground-40.*rise,34.-6.*ground,Color(.115,.073,.012,.665*ground))
   if stamp>=0. and stamp<1.:
    for j in 3:
     var ph:=clampf((stamp-j*.058)*1.72,0.,1.)
@@ -100,14 +105,14 @@ func _draw():
   for pos in [Vector2(-82,-15),Vector2(-20,0),Vector2(54,-19),Vector2(112,-7)]:
    var contact:=smoothstep(-.1,.04,a-(.28 if pos.x>0 else 0.))
    if pos.x<0:contact*=1.-rise
-   glow(foot+pos,30.,8.5,Color(.09,.045,.01,.8*contact))
-  glow(center+Vector2(-16,93-76*rise),150,121,Color(1.,.67,.21,.065+.15*strength))
+   glow(foot+pos,34.,9.5,Color(.09,.045,.01,.72*contact))
+  glow(center+Vector2(-16,93-76*rise),150,121,Color(1.,.67,.21,.028+.085*strength))
  else:
-  glow(foot+Vector2(travel,-7),123.-19.*ground,26.-6.*ground,Color(.115,.073,.012,.66*ground))
+  glow(foot+Vector2(travel,-7),135.-19.*ground,30.-6.*ground,Color(.115,.073,.012,.57*ground))
   for pos in [Vector2(-80,-6),Vector2(-52,1),Vector2(11,-14),Vector2(39,-9)]:
    var contact:=smoothstep(-.1,.04,a-(.28 if pos.x>0 else 0.))
-   glow(foot+pos,23.,6.6,Color(.09,.045,.01,.8*contact))
-  glow(center+Vector2(-16,-12),150,121,Color(1.,.67,.21,.065+.15*strength))
+   glow(foot+pos,25.,7.3,Color(.09,.045,.01,.8*contact))
+  glow(center+Vector2(-16,-12),150,121,Color(1.,.67,.21,.023+.095*strength))
  for j in 2:
   var dust:=clampf((a-j*.28)/.71,0.,1.)
   if dust>0. and dust<1.:

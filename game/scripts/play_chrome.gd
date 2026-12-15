@@ -216,6 +216,8 @@ func quest_reward_effect(origins: PackedVector2Array,total: int,preview: bool) -
 func resource_burst(kind: String, origins: PackedVector2Array, world_space: bool, delayed_credit: int, reward := false, reward_sound := false) -> void:
 	if origins.is_empty(): return
 	if app.reduced_ui_motion():
+		if reward_sound:app.audio.cue("reward_"+("grain" if kind=="tokens" else kind))
+		if reward and not world_space and kind=="tokens":app.audio.cue("quest_arrive")
 		pulse[kind]=1.0
 		queue_redraw()
 		return
@@ -246,6 +248,8 @@ func advance_quest_flights(delta: float) -> bool:
 			app.audio.cue("reward_"+kind)
 		var end := burst_lifetime(batch)
 		if previous<end and batch.age>=end:
+			if batch.reward and not batch.world_space and batch.kind=="tokens" and app.audio.in_world:
+				app.audio.cue("quest_arrive")
 			pulse[batch.kind]=1.0
 			if int(batch.total)>0:
 				held_quest_grain-=int(batch.total)

@@ -169,6 +169,7 @@ var transition_tap_pointer := NONE
 var transition_tap_origin := Vector2.ZERO
 var transition_tap_dragged := false
 var transition_tap_pending := false
+var gear:=preload("res://scripts/hero_gear_audio.gd").new()
 var touch_voice := AudioStreamPlayer.new()
 var auto_voice_pending := false
 var valley_waiting_for_hero := false
@@ -199,6 +200,7 @@ func _ready() -> void:
 	touch_voice.name = "HeroTouchVoice"
 	touch_voice.bus = &"SFX"
 	add_child(touch_voice)
+	add_child(gear)
 	bold.base_font = FigmaArt.NOTO
 	bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -389,9 +391,11 @@ func activate_hero_motion() -> void:
 func play_hero_voice() -> void:
 	touch_voice.stop()
 	touch_voice.stream = TOUCH_VOICES[selected]
+	touch_voice.volume_db=gear.VOICE[HeroGrowth.HEROES[selected]]
 	touch_voice.play()
 
 func play_hero_motion(action: bool, automatic := false) -> void:
+	gear.arm(HeroGrowth.HEROES[selected] if action else "",app.audio)
 	auto_voice_pending = automatic
 	var player := hero_video
 	var clips: Array = LEVEL_UP_CLIPS[selected]
@@ -450,6 +454,7 @@ func _resume_hero_idle(player: VideoStreamPlayer, generation: int) -> void:
 		play_hero_motion(false)
 
 func stop_hero_motion() -> void:
+	gear.cancel()
 	auto_voice_pending = false
 	touch_voice.stop()
 	motion_generation += 1
@@ -750,6 +755,8 @@ func cycle(direction: int, fixed_forest := false) -> void:
 
 func choose(index: int, direction := 0, fixed_forest := false) -> void:
 	if index == selected or index not in navigable: return
+	if swipe_follow_hero and valley_anim and valley_anim.is_running():return
+	app.audio.cue("hero_shift")
 	if swipe_follow_hero:
 		choose_valley(index, direction)
 		return
@@ -798,6 +805,7 @@ func choose_valley(index: int, direction: int) -> void:
 	if valley_anim and valley_anim.is_running(): return
 	auto_voice_pending = false
 	touch_voice.stop()
+	gear.cancel()
 	clear_transition_tap()
 	valley_waiting_for_hero = true
 	stop_hold()
@@ -1119,6 +1127,8 @@ func hero_video_can_play() -> bool:
 
 func _process(delta: float) -> void:
 	var can_play := hero_motion_can_play()
+	gear.follow(hero_video,can_play)
+	touch_voice.stream_paused=not can_play
 	if is_instance_valid(hero_video):
 		hero_video.paused = not hero_video_can_play()
 	if held == NONE: return
@@ -1138,7 +1148,10 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_EXIT_TREE]:
-		if is_instance_valid(touch_voice): touch_voice.stop()
+		if is_instance_valid(touch_voice):
+			if what==NOTIFICATION_EXIT_TREE:touch_voice.stop()
+			else:touch_voice.stream_paused=true
+		if is_instance_valid(gear):gear.stream_paused=true
 		reset_swipe()
 		roster_touch = NONE
 		roster_dragging = false
@@ -1158,6 +1171,7 @@ func feed(amount: int = 1) -> void:
 		stop_hold()
 		return
 	if result.after.level > result.before.level:
+		app.audio.cue("hero_rise")
 		cancel_celebration()
 		var id: String = HeroGrowth.HEROES[selected]
 		var from := HeroGrowth.stats_at(id, result.before.level)

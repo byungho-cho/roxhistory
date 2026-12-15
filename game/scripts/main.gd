@@ -229,6 +229,23 @@ var building_menu:BuildingMenu
 var farm_tick:=0.0
 var resident_panel:ResidentPanel
 
+var town_anchors:Dictionary={}
+var town_refresh:=0.
+func refresh_town_audio(delta:float)->void:
+	town_refresh-=delta
+	if town_refresh<=0.:
+		town_refresh=.5
+		town_anchors={"home":[DemoConfig.CHIEF_POSITION],"fire":[],"leaves":[]}
+		for i in model.built_count():
+			town_anchors.home.append(model.home_position(i))
+		for facility in model.facilities():
+			if facility.kind=="hearth":
+				town_anchors.fire.append(model.building_position("hearth:"+str(facility.uid)))
+		for resource in model.nodes():
+			if resource.kind=="wood":
+				town_anchors.leaves.append(DemoConfig.point(resource.position))
+	audio.position_town(world.player.camera,town_anchors)
+
 func camera_modal()->bool:
 	return modal and is_instance_valid(overlay) and overlay.name=="CompactUpgradeOverlay"
 
@@ -404,6 +421,7 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 	clear_children(ui)
 	overlay = null
 	modal = false
+	if next=="play":town_refresh=0.
 	screen = next
 	refresh_viewport_metrics()
 	stage = Control.new()
@@ -465,6 +483,8 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 		var info:=label(stage,"버전 "+str(ProjectSettings.get_setting("application/config/version"))+" · 생성일자 "+str(ProjectSettings.get_setting("application/config/build_date","")),12,Color("fff0d0"))
 		info.position=Vector2(safe.x,h-safe.y-15);info.add_theme_constant_override("outline_size",3);info.add_theme_color_override("font_outline_color",Color("30271b"))
 	sync_audio()
+	if (previous=="play" and next=="hunt_select") or (previous in ["hunt","hunt_select"] and next=="play"):
+		audio.cue("journey")
 	if next != previous and next != "title" and not from_chapter_record and not is_instance_valid(intro_cloud):
 		var fade := ColorRect.new()
 		fade.color = Color("302d26")
@@ -1869,12 +1889,7 @@ func _process(delta: float) -> void:
 		farm_tick+=delta
 		if farm_tick>=1.0:
 			FarmProduction.tick(model,farm_tick);farm_tick=0.0
-			var hearth_distance := INF
-			for facility in model.facilities():
-				if facility.kind == "hearth":
-					var at := model.building_position("hearth:"+str(facility.uid))
-					hearth_distance = minf(hearth_distance,world.player.position.distance_to(at))
-			audio.hearth_proximity = 1.0-smoothstep(60,430,hearth_distance)
+		refresh_town_audio(delta)
 	var river_distance:=INF
 	for i in world.SHORE.size()-1:
 		var closest:=Geometry2D.get_closest_point_to_segment(world.player.position,world.SHORE[i],world.SHORE[i+1])
@@ -2236,7 +2251,7 @@ func confirm_demolition(key:String)->void:
 			world.add_child(effect)
 			ghost.global_transform=ghost_transform
 			effect.rest_position=ghost.position
-		else:audio.cue("demolish")
+		audio.cue("demolish")
 		toast("나무 %d개 · 돌 %d개 반환"%[quote.wood,quote.stone],2)
 	elif is_instance_valid(ghost):ghost.free()
 
@@ -2691,10 +2706,10 @@ func retire_modal(closing: Control) -> void:
 
 func sync_audio() -> void:
 	var sound: bool = settings.get_value("app", "sound", true)
-	SoundSettings.apply(settings)
+	SoundSettings.apply(settings,screen=="hunt")
 	sync_intro_music()
 	if not is_instance_valid(audio):return
-	var hunt_music := ""
+	var hunt_music := "hunt_preparation" if screen=="hunt_select" else ""
 	var hunt_popup := false
 	if screen == "hunt" and is_instance_valid(hunt):
 		if hunt.result_shown:

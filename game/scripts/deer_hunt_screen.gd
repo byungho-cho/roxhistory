@@ -1236,9 +1236,10 @@ func quick_deploy() -> void:
 	var previous: Array = []
 	for i in prep_ally_indices: previous.append(FORMATION_HERO_IDS[i])
 	if selected != previous:
+		app.audio.cue("deploy")
 		_confirm_party(selected)
 		return
-	hunt_audio.cue("S04")
+	app.audio.cue("deploy")
 	update_actors(0.0)
 	_refresh_quick_deploy()
 
@@ -2519,7 +2520,7 @@ func move_hunter(index: int) -> void:
 	assigned_cells[selected_hunter] = index
 	formation_changed=true
 	_refresh_quick_deploy()
-	hunt_audio.cue("S04")
+	app.audio.cue("deploy")
 
 func _show_hunt_hp_loss(victim:int,before:int,after:int)->void:
 	var ally := victim != RULES.PREY_VICTIM

@@ -56,6 +56,7 @@ var roster_layer: Control
 var recruit_target := ""
 var poster: TextureRect
 var video: VideoStreamPlayer
+var gear:=preload("res://scripts/hero_gear_audio.gd").new()
 var preview_voice := AudioStreamPlayer.new()
 var packed_action_playing := false
 var looping_preview := false
@@ -97,6 +98,7 @@ func _ready() -> void:
 	preview_voice.name = "HuntPartyPreviewVoice"
 	preview_voice.bus = &"SFX"
 	add_child(preview_voice)
+	add_child(gear)
 	build_portraits()
 	build_hero()
 	roster_layer = Control.new()
@@ -152,11 +154,13 @@ func preview_roster_row(index: int) -> void:
 	show_preview(index)
 	preview_voice.stop()
 	preview_voice.stream = level_up_media.TOUCH_VOICES[index]
+	preview_voice.volume_db=gear.VOICE[HeroGrowth.HEROES[index]]
 	preview_voice.play()
 
 
 func show_preview(index: int, animate := true) -> void:
 	if index != preview_index:
+		gear.cancel()
 		preview_voice.stop()
 		if is_instance_valid(video): video.stop()
 		for child in preview_layer.get_children():
@@ -207,11 +211,13 @@ func play_packed(action: bool) -> void:
 	var clip_index := 1 if action else 0
 	video.stream = clips[clip_index]
 	video.loop = not action
+	gear.arm(HeroGrowth.HEROES[preview_index] if action else "",app.audio)
 	packed_action_playing = action
 	video.play()
 
 
 func _process(_delta: float) -> void:
+	gear.follow(video,app.application_active)
 	preview_voice.stream_paused = not app.application_active
 	if not is_instance_valid(video): return
 	video.paused = not app.application_active
@@ -422,7 +428,7 @@ func refresh() -> void:
 
 
 func select_from_check(id: String, index: int) -> void:
-	show_preview(index)
+	show_preview(index,false)
 	toggle(id)
 
 
@@ -431,8 +437,10 @@ func toggle(id: String) -> void:
 		return
 	if id in pending:
 		pending.erase(id)
+		app.audio.cue("pick_off")
 	elif pending.size() < LIMIT:
 		pending.append(id)
+		app.audio.cue("pick_on")
 		pending.sort_custom(func(a: String, b: String) -> bool: return HeroGrowth.HEROES.find(a) < HeroGrowth.HEROES.find(b))
 	refresh()
 
@@ -464,7 +472,8 @@ func label(parent: Control, text: String, rect: Rect2, pixels: int, color: Color
 
 
 func button(parent: Control, key: String, accessible_name: String, rect: Rect2, action: Callable, texture: Texture2D = null) -> Button:
-	var control: Button = app.button(parent, "", action)
+	var custom:=key.begins_with("HuntPartyRow_") or key.begins_with("HuntPartyCheck_") or key.begins_with("HuntPartySlot") or key in ["HuntPartyHanMotion","HuntPartyConfirm"]
+	var control: Button = app.button(parent, "", action,false,"","" if custom else "ui")
 	control.name = key
 	control.accessibility_name = accessible_name
 	control.custom_minimum_size = Vector2.ZERO

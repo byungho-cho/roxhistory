@@ -137,7 +137,8 @@ func update_scaffold()->void:
 		scaffold.modulate.a=smoothstep(0,.12,progress)
 func _process(delta:float)->void:
 	if not pending_growth_notice.is_empty() and app.screen=="play" and not app.modal and not app.choosing_plot and not app.world_map_open and app.application_active:
-		app.show_character_guide(pending_growth_notice,"넓어진 마을에서 채집하고 새로운 건물을 지어 보세요.")
+		app.show_character_guide(pending_growth_notice,"넓어진 마을에서 채집하고 새로운 건물을 지어 보세요.",Callable(),false)
+		app.audio.cue("unlock_once")
 		pending_growth_notice=""
 	scaffold_fade_left=maxf(0,scaffold_fade_left-delta);update_scaffold()
 	retry_after=maxf(0,retry_after-delta)

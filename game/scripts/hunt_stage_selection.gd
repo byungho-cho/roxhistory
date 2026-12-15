@@ -24,8 +24,6 @@ const CAMP_SHADER := preload("res://assets/ui/ch01-hill/fire.gdshader")
 const PANEL_SCALE := .8
 const CAMP_OFFSET := Vector2(148,0)
 const LANDSCAPE := preload("res://assets/ui/ch01-hill/breeze.gdshader")
-const ENTRY_AUDIO := preload("res://assets/audio/uram-2sp-weight/uram-ground-thump.wav")
-const BOAR_HOOF_GAIN := .38 * preload("res://scripts/hunt_audio.gd").HUNT_GAIN
 # Visible widths on the 1672-wide design canvas, independent of PNG padding.
 const STONE_GAP := 27.
 const STONE_BASE := 697.
@@ -163,7 +161,7 @@ var boar_frame := AtlasTexture.new()
 var frame_index := -1
 var elapsed := 0.0
 var entry_presented := false
-var voice := AudioStreamPlayer.new()
+var wildlife:=preload("res://scripts/chapter_selection_audio.gd").new()
 var skip_hint: Label
 var skip_mouse := false
 var skip_touch := -1
@@ -232,9 +230,12 @@ func _ready() -> void:
 	add_child(pollen)
 	backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var gradient := Gradient.new()
-	gradient.colors=PackedColorArray([Color(0,0,0,.31),Color(0,0,0,0)])
+	gradient.offsets=PackedFloat32Array([0.,.5,1.])
 	var soft := GradientTexture2D.new()
+	gradient.colors=PackedColorArray([Color(.16,.083,.041,.67),Color(.23,.12,.04,.29),Color(.23,.12,.04,0)])
 	soft.gradient=gradient
+	soft.width=256
+	soft.height=64
 	soft.fill=GradientTexture2D.FILL_RADIAL
 	soft.fill_from=Vector2(.5,.5)
 	soft.fill_to=Vector2(1,.5)
@@ -256,10 +257,10 @@ func _ready() -> void:
 	boar.texture=boar_frame
 	breath_layer=layer(self)
 	breath_layer.draw.connect(draw_breath)
-	voice.bus=&"SFX"
-	voice.stream=ENTRY_AUDIO
-	voice.volume_db=linear_to_db(BOAR_HOOF_GAIN)
-	add_child(voice)
+	boar.material=ShaderMaterial.new()
+	boar.material.shader=preload("res://assets/ui/forest-selection-preview/coat.gdshader")
+	add_child(wildlife)
+	wildlife.configure(1)
 	skip_hint=title(self,"스킵",Rect2(),23)
 	skip_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	skip_hint.add_theme_color_override("font_outline_color",Color("432e1c"))
@@ -268,6 +269,7 @@ func _ready() -> void:
 	if static_motion or skip_entrance:
 		entry_finished = true
 		elapsed = ENTRY_END
+		wildlife.skip(ENTRY_END)
 		information_stage = -1
 	resized.connect(draw_page)
 	draw_page()
@@ -306,7 +308,7 @@ func _process(delta: float) -> void:
 			if appearance.rock.has_meta("next_sheen"):
 				var faces:Array=appearance.rock.get_meta("next_faces")
 				for i in faces.size():faces[i].modulate.a=next_face_alpha(next_shine_age,i)
-	voice.stream_paused=not app.application_active
+	wildlife.pause(not app.application_active)
 	if not app.application_active or static_motion:return
 	camp_age+=delta
 	camp_material.set_shader_parameter("age",camp_age)
@@ -317,11 +319,11 @@ func _process(delta: float) -> void:
 	boar.self_modulate.a=1.
 	if entry_finished:
 		idle_elapsed+=delta
+		wildlife.advance(ENTRY_END+idle_elapsed)
 		layout_boar()
 	elif entry_presented:
-		var prev:=elapsed
 		elapsed+=delta
-		if prev<TOUCHDOWN and elapsed>=TOUCHDOWN:voice.play()
+		wildlife.advance(elapsed)
 		if elapsed>=ENTRY_END:finish_entry()
 		else:layout_boar()
 
@@ -331,7 +333,7 @@ func finish_entry(skipped := false) -> void:
 	elapsed=ENTRY_END
 	paint_uniform("arrival",0.)
 	breath_layer.queue_redraw()
-	if skipped:voice.stop()
+	if skipped:wildlife.skip(ENTRY_END)
 	skip_hint.hide()
 	layout_boar()
 	update_groups()
@@ -462,6 +464,7 @@ func layout_boar() -> void:
 		elif scrape>=0. and scrape<1.15:idx=80+int(scrape/1.15*16.)
 	if idx!=frame_index:
 		frame_index=idx
+		boar.material.set_shader_parameter("rows",4. if idx>=64 else 8.)
 		boar_frame.atlas=IDLE_EXTRA if idx>=64 else BOAR
 		boar_frame.region=Rect2(Vector2(idx%8,floori((idx%64)/8.))*CELL,CELL)
 	# Approach at a steady pace, then brake during the last quarter of the leap.
@@ -472,9 +475,9 @@ func layout_boar() -> void:
 	boar.size=CELL*unit
 	boar.position=base+Vector2(stride,-rise)-Vector2(180,250)*unit
 	var contact:=smoothstep(.46,1.,phase)
-	shadow.size=Vector2(259,47)*unit*lerpf(.72,1.,contact)
+	shadow.size=Vector2(278,51)*unit*lerpf(.72,1.,contact)
 	shadow.position=base+Vector2(stride,0)-shadow.size*.5
-	shadow.modulate.a=contact
+	shadow.modulate.a=contact*.96
 	if idx>=SNORT_START or previous_frame>=SNORT_START or (elapsed>=TOUCHDOWN and previous_frame<=REST_FRAME and idx!=previous_frame):
 		breath_layer.queue_redraw()
 
@@ -650,6 +653,7 @@ func open_chapter_preview() -> void:
 	preview.forest_unlocked = app.forest_entry_unlocked()
 	preview.dismissed.connect(close_chapter_preview)
 	preview.rules_requested.connect(open_rules)
+	wildlife.stop()
 	add_child(preview)
 	preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	set_process(false)
@@ -659,6 +663,8 @@ func close_chapter_preview() -> void:
 	if preview:
 		preview.hide()
 		preview.queue_free()
+		wildlife.configure(1)
+		wildlife.skip(ENTRY_END+idle_elapsed)
 		set_process(true)
 
 func ground_shadow(control:DemoButton,center:Vector2,extent:Vector2)->TextureRect:
