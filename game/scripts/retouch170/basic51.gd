@@ -41,4 +41,3 @@ func jet(idx,start,travel,h,w):
 			halo51(pos,rad*2.,.4*alpha)
 			bead(pos,rad*.68,alpha)
 		else:crystal(pos,rad,v.angle()+k*5.,alpha,true)
-

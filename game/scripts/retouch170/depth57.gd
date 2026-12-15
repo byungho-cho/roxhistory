@@ -129,4 +129,3 @@ func near_arcs():
     front.draw_line(prev,p,Color(1.,.43,.04,.42*w),5.,true)
     front.draw_line(prev,p,Color(1.,.87,.37,.67*w),1.8,true)
    prev=p
-

@@ -104,4 +104,3 @@ func _draw():
 			if travel>0.:punch_fx(aim,origin,u*2.9 if u<0 else u)
 			crush(aim,u)
 			return
-	

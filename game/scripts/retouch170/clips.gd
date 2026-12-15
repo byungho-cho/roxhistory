@@ -23,4 +23,3 @@ static func bind(player:AnimationPlayer, sk:Skeleton3D, clips:AnimationLibrary, 
 		if lib.has_animation(key):lib.remove_animation(key)
 		lib.add_animation(key,clip)
 	player.add_animation_library("",lib)
-
