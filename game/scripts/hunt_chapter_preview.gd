@@ -13,6 +13,8 @@ var forest_unlocked := false
 var whale := TextureRect.new()
 var landscape := TextureRect.new()
 var wind := ShaderMaterial.new()
+var boss: Control
+const BOSS_LAND := 63./30.
 var wolf: Array[Texture2D] = []
 const INFO := preload(DIR+"information.webp")
 const FONT := preload("res://assets/ui/hunt-selection-01-final/NotoSerifKR-Black.ttf")
@@ -111,9 +113,18 @@ func _show_chapter(index: int) -> void:
 	landscape.texture = load(DIR+BACKGROUNDS[index])
 	wind.set_shader_parameter("chapter",index)
 	wolf.clear()
+	if boss:
+		remove_child(boss)
+		boss.queue_free()
+		boss=null
 	if index == 1:
 		for n in 4: wolf.append(load(DIR+"wolf%d.webp"%n))
-	elapsed = 0.0 if index == 1 else LAND
+	else:
+		boss=preload("res://scripts/chapter_boss_arrival.gd").new()
+		boss.configure(index==3)
+		add_child(boss)
+		boss.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	elapsed = 0.0
 	frame = -1
 	info_hidden = false
 	opacity = 1.
@@ -129,7 +140,10 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	elapsed += delta
 	if chapter != 1:
-		var tick := floori(elapsed*20.)
+		var tick := floori(elapsed*30.)
+		if frame != tick and boss:
+			boss.clock=tick
+			boss.queue_redraw()
 		if frame != tick:
 			frame = tick
 			queue_redraw()
@@ -153,7 +167,12 @@ func _gui_input(event: InputEvent) -> void:
 	if not mouse and not event is InputEventScreenTouch: return
 	accept_event()
 	if not event.pressed or event.device == InputEvent.DEVICE_ID_EMULATION: return
-	if elapsed < LAND:
+	if boss and elapsed < BOSS_LAND:
+		elapsed=BOSS_LAND
+		boss.clock=63
+		boss.queue_redraw()
+		return
+	if not boss and elapsed < LAND:
 		elapsed = LAND
 		frame = 54
 		queue_redraw()
