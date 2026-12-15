@@ -14,7 +14,7 @@ class Context extends RefCounted:
 var context=Context.new()
 var basic=preload("res://scripts/saebom83/fx44.gd").new()
 var pose=preload("res://scripts/combat_retouch_00125/basic_pose.gd").new()
-var general=preload("res://scripts/saebom83/general47.gd").new()
+var general=preload("res://scripts/retouch170/gold40.gd").new()
 var source:WeakRef
 var active=false
 var was_skill=false
@@ -61,7 +61,9 @@ func sync():
 		general.current_ground=u.feet
 	was_skill=skill
 	if skill:
+		general.frame35=clampi(floori(u.age*30.+.00001),0,63)
 		general.update()
+		general.pose35()
 		var ring=b.units[2].ring
 		if ring is Line2D and b.ring_project.is_valid():
 			ring.position=Vector2.ZERO;ring.points=b.ring_project.call(u.actor.preview,general.current_ground)

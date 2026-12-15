@@ -84,11 +84,26 @@ func _ready() -> void:
 	streams["campaign_uram_up"] = preload("res://scripts/retouch170/up.wav")
 	streams["campaign_uram_weight"] = preload("res://scripts/retouch170/weight.wav")
 	streams["campaign_uram_breath"] = preload("res://scripts/retouch170/breath.wav")
+	streams["campaign_bom_arc"] = preload("res://scripts/retouch170/arc.wav")
+	streams["campaign_bom_solo"] = preload("res://scripts/retouch170/solo.wav")
+	streams["campaign_bom_rise"] = preload("res://scripts/retouch170/rise.wav")
+	streams["campaign_bom_touch0"] = preload("res://scripts/retouch170/touch0.wav")
+	streams["campaign_bom_touch1"] = preload("res://scripts/retouch170/touch1.wav")
+	streams["campaign_bom_touch2"] = preload("res://scripts/retouch170/touch2.wav")
+	streams["campaign_bom_touch3"] = preload("res://scripts/retouch170/touch3.wav")
 	streams["campaign_uram_alert"] = preload("res://assets/uram501/alert.wav")
 	streams["campaign_uram_ground"] = preload("res://assets/audio/uram-2sp-weight/uram-ground-thump.wav")
 	add_child(han_skill_sound);han_skill_sound.configure(HAN_ATTACK_STREAMS["res070_han_skill"],[0.,.86,1.70,1.80,1.90,2.0])
 	for i in range(2,6): han_skill_sound.events[i]=1.70+float(i-2)*.10/.70
 	add_child(bom_skill_sound);bom_skill_sound.configure(streams["campaign_bom_skill"],[0.,7./48.,16./48.,25./48.,34./48.,43./48.,56./48.,58./48.,60./48.,62./48.,64./48.] if preload("res://scripts/hunt_model_selection.gd").legacy else [0.,.40,.78,.90,1.25,1.35,1.60,1.70,1.8333333333,2.6],-9.)
+	if not preload("res://scripts/hunt_model_selection.gd").legacy:
+		var frames:=[0,8,18,26,37,42,47,51,52]
+		var clips:=[preload("res://scripts/retouch170/warp0.wav"),preload("res://scripts/retouch170/warp1.wav"),preload("res://scripts/retouch170/warp2.wav"),preload("res://scripts/retouch170/warp3.wav"),preload("res://scripts/retouch170/warp4.wav"),preload("res://scripts/retouch170/warp5.wav"),preload("res://scripts/retouch170/warp6.wav"),preload("res://scripts/retouch170/warp7.wav"),preload("res://scripts/retouch170/warp8.wav")]
+		bom_skill_sound.events.clear()
+		for j in frames.size():
+			bom_skill_sound.events.append(frames[j]/30.)
+			bom_skill_sound.players[j].stream=clips[j]
+
 	for index in 6:
 		var player := AudioStreamPlayer.new()
 		add_child(player)

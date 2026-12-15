@@ -1342,7 +1342,7 @@ func _begin(i:int,key:String,target:int)->void:
 				if approved_saebom!=null:u.bom_near_skill=false
 				u.warp_hit=0
 				u.erase("warp_damage")
-				u.actor.duration = 2.6 if approved_saebom!=null else SaebomRes071.SKILL_SECONDS/ArcReview.SPEED
+				u.actor.duration = 2.10 if approved_saebom!=null else SaebomRes071.SKILL_SECONDS/ArcReview.SPEED
 			"chain":
 				u.contact = SaebomRes071.RALLY_CONTACT
 				u.actor.duration += SaebomRes071.RALLY_MOTION_START
@@ -1350,7 +1350,7 @@ func _begin(i:int,key:String,target:int)->void:
 		# These clips follow the authored ranged animation rather than the final impact.
 		if not story_encounter.is_empty():
 			if key=="attack" and not bool(u.get("bom_shove",false)):
-				story_contact_audio.emit("campaign_bom_basic",2)
+				story_contact_audio.emit("campaign_bom_"+["arc","solo","rise"][campaign_saebom.v3_adapter.style] if approved_saebom!=null else "campaign_bom_basic",2)
 			elif key=="skill" and not bool(u.get("bom_near_skill",false)):
 				story_contact_audio.emit("campaign_bom_skill",2)
 			elif key=="chain" and not bool(u.get("story_arrival_rally",false)):
@@ -2634,9 +2634,10 @@ func _resolve_strike(i:int)->void:
 			u.warp_damage = damage
 		damage = int(u.warp_damage)
 		if approved_saebom!=null:
-			if float(u.age)<2.4333333333-.000001:
-				u.contact=2.4333333333;return # Snapshot only; no early damage or number.
+			if float(u.age)<(55./30.)-.000001:
+				u.contact=(55./30.);return # Snapshot only; no early damage or number.
 			u.warp_hit=5
+			story_contact_audio.emit("campaign_bom_touch3",2)
 			if damage>0:_damage(i,j,damage,"skill")
 			return
 		var beat:int=u.warp_hit
@@ -2661,6 +2662,7 @@ func _resolve_strike(i:int)->void:
 		if campaign_throw and u.move == "skill":
 			var hip := campaign_saebom.point("Hips")
 			missiles.back().spirit_palm = SaebomRes073.palm(hip, SaebomRes073.RELEASE_FRAME, neutral_actor_frame, _campaign_saebom_facing(u))
+			if approved_saebom!=null:missiles.back().tone=campaign_saebom.v3_adapter.style
 			missiles.back().spirit_floor = units[j].feet
 		return
 	var range_px := _gap(i) + 8.0 + (14.0 if u.move != "attack" else 0.0)
@@ -3100,6 +3102,7 @@ func _update_projectiles(dt:float)->void:
 		var landed:bool=u.hp>0 and m.destination.distance_to(u.feet-Vector2(0,25))<=19.0
 		if landed:
 			_damage(m.from,m.target,m.damage,m.kind,drawn if render_projected else Vector2.INF)
+			if m.has("tone"):story_contact_audio.emit("campaign_bom_touch"+str(m.tone),2)
 			if paired and ranged_alignment_contact.is_valid():ranged_alignment_contact.call(String(u.id))
 		else:_miss(m.from,m.target,m.kind)
 		if m.get("campaign_throw", false):
