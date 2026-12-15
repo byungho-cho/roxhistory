@@ -2297,6 +2297,7 @@ func _tick_join_cast(delta: float) -> void:
 func _step(dt:float)->void:
 	if not story_outcome.is_empty():return
 	elapsed+=dt
+	strike_cues.clear()
 	var demonstrating:=story_demo_active()
 	if demonstrating:join_presentation_seconds+=dt
 	opening_age+=dt
@@ -2489,7 +2490,15 @@ func _check_battle_end() -> void:
 	if ended and wildlife_audio != null:
 		for i in range(ally_slots, units.size()): wildlife_audio.cancel(i)
 
+# One resolve invocation represents one strike, independently of the rendered frame.
+var strike_cues:Dictionary={}
 func _resolve(i:int)->void:
+	var outer:=strike_cues
+	strike_cues={}
+	_resolve_strike(i)
+	strike_cues=outer
+
+func _resolve_strike(i:int)->void:
 	var u:=units[i];var j:int=u.victim
 	if i < ally_slots and u.id in ["gahui","bau"]:
 		_resolve_guest(i)
@@ -2983,7 +2992,11 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 			var heavy: bool = i >= ally_slots and key in ["skill","chain"] and target.move in ["idle","run","walk"] and story_deer_shove_clock<0.0
 			story_contact_audio.emit("campaign_han_death" if target.hp<=0 else "campaign_han_heavy_hit" if heavy else "campaign_han_hit",4 if target.hp<=0 else 2 if heavy else 1)
 		elif target.hp>0 and j!=0 and not res070_hit:
-			story_contact_audio.emit("ally_hit" if j < ally_slots else "boar_hit" if target.id in ["juvenile","adult"] else "deer_hit",1)
+			var sound:="ally_hit" if j < ally_slots else "boar_hit" if target.id in ["juvenile","adult"] else "deer_hit"
+			var wave:=key.trim_suffix("_splash").trim_prefix("han_")
+			if i>=ally_slots or key=="attack" or not strike_cues.has([i,wave,sound]):
+				story_contact_audio.emit(sound,1)
+				if i<ally_slots and key!="attack":strike_cues[[i,wave,sound]]=true
 	if i == 0 and key == "chain" and not res070_hit:
 		if han_cinema_active():
 			han_cinema.hit(target.feet)
