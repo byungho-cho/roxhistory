@@ -9,6 +9,8 @@ static func preparation_paths(party:Array) -> PackedStringArray:
 		if SOURCE_PATHS.has(id):paths.append(SOURCE_PATHS[id])
 	return paths
 
+var depth
+var dust
 var effect_delta := 0.0
 var character := "gahui"
 var dormant := false
@@ -187,10 +189,13 @@ func sample_action(key: String, age: float) -> void:
 			source._set_pose("Ready",age-source.animator.get_animation("13_Hit").length)
 		else:
 			source.approved.sample(age)
+		source.approved.advance_residual(effect_delta)
+		effect_delta=0.
 		skeleton = source.rig
 		rig = skeleton
 	overlay.position = display.position*visual_correction()
 	overlay.scale = display.scale*visual_correction()
+	if depth!=null:depth.tick()
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func animate(delta: float, movement: Vector2, _phase: float, walking: bool, _action: String, _time: float, paused: bool) -> void:

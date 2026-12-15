@@ -873,6 +873,7 @@ func _play(u:Dictionary,key:String)->void:
 		u.bom_shove=false;u.bom_near_skill=false
 
 func _action_rate(unit:Dictionary)->float:
+	if unit.id=="bau" and unit.move=="attack":return 1.0
 	# v22 already authors its compressed2.6s clock; battle2X still owns dt once.
 	if approved_saebom!=null and unit.id=="saebom" and unit.move in ["skill","attack"]:return 1.0
 	var parry:bool=unit.id=="uram" and unit.move in ["chain","counter"] and not unit.get("uram_ultimate_active",false)
@@ -2985,7 +2986,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		var source := ["han","uram","bom","gahui","bau"][i] as String if i < ally_slots else "boar" if units[i].id in ["juvenile","adult"] else "deer"
 		if key in ["attack","skill","chain"]:
 			var ranged_bom_cue := i==2 and campaign_saebom!=null and ((key=="attack" and not bool(units[i].get("bom_shove",false))) or (key=="skill" and not bool(units[i].get("bom_near_skill",false))))
-			if not approved_wildlife and not ranged_bom_cue and not res070_hit and not (i==0 and key=="attack" and story_han_basic_v6!=null):
+			if units[i].id not in ["bau","gahui"] and not approved_wildlife and not ranged_bom_cue and not res070_hit and not (i==0 and key=="attack" and story_han_basic_v6!=null):
 				var cue := source+("_basic" if key=="attack" else "_"+key)
 				if i==1 and key=="attack" and uram_basic_v6!=null:
 					cue=UramCombo.CUES[units[i].uram_pattern][int(units[i].uram_combo_hit)-1]
@@ -3415,6 +3416,8 @@ func _prepare_wildlife(i:int, u:Dictionary) -> void:
 	u.animal_view.restore()
 
 func _draw_pose(dt:float)->void:
+	if ally_slots>4 and units.size()>4 and units[4].get("actor")!=null and is_instance_valid(units[4].actor.preview) and units[4].actor.preview.dust!=null:
+		units[4].actor.preview.dust.reset()
 	if finisher_cache!=null and not finisher_cache.in_flight.is_empty():finisher_cache.pump()
 	if approved_saebom!=null:approved_saebom.restore()
 	for index in mini(ally_slots,units.size()):
@@ -3453,9 +3456,9 @@ func _draw_pose(dt:float)->void:
 		if i>=ally_slots and not story_encounter.is_empty():_prepare_wildlife(i,u)
 		actor.preview.position=u.feet
 		if i < ally_slots and u.id in ["gahui","bau"]:
+			actor.preview.effect_delta = dt
 			if u.id == "gahui":
 				actor.preview.source.rig.combat = true
-				actor.preview.effect_delta = dt
 			var guest_target: int = int(u.victim) if int(u.victim) >= ally_slots else _target(i)
 			actor.preview.target = units[guest_target].feet if guest_target >= ally_slots else Vector2.INF
 			actor.preview.allies.clear()
@@ -3642,6 +3645,8 @@ func _draw_pose(dt:float)->void:
 		story_han_basic_v6.sample()
 		_sample_approved_han(units[0],dt)
 	if approved_saebom!=null:approved_saebom.sync()
+	if ally_slots>4 and units.size()>4 and units[4].get("actor")!=null and is_instance_valid(units[4].actor.preview) and units[4].actor.preview.dust!=null and not ended:
+		units[4].actor.preview.dust.tick()
 	_sync_skill_huds(dt)
 	_sync_rally_veil()
 	if is_instance_valid(uram_ground_layer):
@@ -4164,12 +4169,19 @@ func advance_entry_visual(delta:float)->void:
 func _guest_contacts(id: String, move: String) -> Array:
 	if id == "gahui":
 		return {"attack":[.60],"skill":[18.*1.3/30.,27.*1.3/30.,59.*1.3/30.],"chain":[1.72]}.get(move,[])
-	return {"attack":[.555,1.095],"skill":[.62,.90,1.18,1.86],"chain":[2.30]}.get(move,[])
+	return {"attack":[.50,.71+1./6.],"skill":[.62,.90,1.18,1.86],"chain":[2.30]}.get(move,[])
+var combat_ground:TextureRect
 
 func _begin_guest(i: int, key: String, target: int) -> void:
 	var u := units[i]
 	if u.id == "bau":
 		var pv=u.actor.preview
+		if pv.depth==null:
+			pv.depth=preload("res://scripts/retouch170/depth57.gd").new()
+			pv.source.approved.add_child(pv.depth)
+			pv.depth.setup(pv.source.approved)
+			pv.dust=preload("res://scripts/retouch170/impact59.gd").new()
+			pv.dust.setup(pv.source.approved,self)
 		pv.target=units[target].feet if target>=ally_slots else Vector2.INF
 		if key=="chain":pv.source.approved.ultimate_fx.prepare(pv,self)
 	_play(u,key)
@@ -4177,7 +4189,8 @@ func _begin_guest(i: int, key: String, target: int) -> void:
 	u.guest_hit = 0
 	var contacts := _guest_contacts(u.id,key)
 	u.contact = float(contacts[0]) if not contacts.is_empty() else -1.0
-	u.next = elapsed + Tempo.period(float(u.actor.duration),FrontlineActions.recurring_attack_period(float(u.actor.duration)),_action_rate(u))
+	var cooldown_rate:=Tempo.rate("bau","attack") if u.id=="bau" and key=="attack" else _action_rate(u)
+	u.next = elapsed + Tempo.period(float(u.actor.duration),FrontlineActions.recurring_attack_period(float(u.actor.duration)),cooldown_rate)
 	if key in ["skill","chain"]:
 		campaign_cast_slot = i
 		campaign_cast_move = key

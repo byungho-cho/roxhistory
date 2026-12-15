@@ -4049,6 +4049,7 @@ func _start_chapter_story_preview() -> void:
 		battle.show()
 	else:canvas.add_child(battle)
 	chapter_story_battle = battle
+	battle.combat_ground=ground
 	update_camera(0.0)
 	if battle.units.is_empty():
 		_setup_story_actors(battle)

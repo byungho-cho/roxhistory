@@ -4,7 +4,7 @@ const Camera=preload("res://scripts/battlefield_camera.gd")
 const HuntArt=preload("res://scripts/hunt_match_art.gd")
 const Context=preload("res://scripts/combat_presentation_context.gd")
 const Targets=preload("res://scripts/combat_effect_targets.gd")
-const ApprovedV38=preload("res://design_bau_v38/presentation.gd")
+const ApprovedV38=preload("res://scripts/retouch170/pres59.gd")
 const BODY=preload("res://scripts/bau18/Bau-Battle14.glb")
 const GEAR=preload("res://scripts/bau18/Gear.tscn")
 const VIEW=Vector2(960,540)
@@ -71,6 +71,7 @@ func _setup_actor() -> void:
 	actor.add_child(model)
 	rig=model.find_children("*","Skeleton3D",true,false)[0]
 	animator=model.find_children("*","AnimationPlayer",true,false)[0]
+	preload("res://scripts/retouch170/clips.gd").bind(animator,rig,preload("res://scripts/retouch170/bau.res"),false)
 	animator.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	for m:MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
 		var original=m.mesh.surface_get_material(0)
