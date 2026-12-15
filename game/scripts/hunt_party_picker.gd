@@ -301,7 +301,7 @@ func build_roster() -> void:
 		picture(row, role_texture, Rect2(139,24,25,25))
 		label(row, display_name, Rect2(170,17,68,39), 25, Color.WHITE, roster_bold)
 		var level := int(HeroGrowth.read(app.model.state, id).level) if is_owned else 1
-		var stats := HeroGrowth.stats_at(id, level)
+		var stats := HeroGrowth.equipped(app.model.state, id, level)
 		# Match the current preparation screen's combat power calculation.
 		var values := [int(stats.hp) * int(HeroGrowth.Duel.SKILLS.thrust.damage), int(stats.hp), int(stats.attack)]
 		for col in values.size():

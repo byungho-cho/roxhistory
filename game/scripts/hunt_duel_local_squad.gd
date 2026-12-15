@@ -324,6 +324,9 @@ var bom_cloud_at:=-INF
 const RallySilver := preload("res://scripts/saebom_rally_silver_vfx.gd")
 var rally_silver_back:Node2D
 var rally_silver_cast_at:=-INF
+# An expired canvas needs one final redraw to discard its retained commands.
+enum DirtyLayer { URAM=1, HAN=2, DUST=4, PARRY=8, STARS=16, WINGS=32 }
+var previous_fx_layers:=0
 var bom_wings_draw:Callable
 var bom_ally_draw:Callable
 var bom_pose:Callable
@@ -1083,7 +1086,8 @@ func _resolve_uram_spirit_taunt() -> void:
 	var enemy := units[index]
 	cast.point = _ranged_impact_anchor(enemy, enemy.feet - Vector2(0, 25))
 	cast.hit_at = elapsed
-	var taunt_power:=roundi(float(_campaign_ally_stats(1).skill)*.5)
+	var stats:=_campaign_ally_stats(1)
+	var taunt_power:=int(stats.get("taunt",roundi(float(stats.skill)*.5)))
 	_subtract_hp_and_show(index, taunt_power)
 	story_contact_audio.emit("campaign_uram_skill", 2)
 	if enemy.hp <= 0:
@@ -2582,6 +2586,8 @@ func _resolve_strike(i:int)->void:
 				var wind := RallyCloud.accrue(int(target.get("bom_cloud_fifths", 0)), RallyCloud.SQUAD_BASE)
 				target.bom_cloud_fifths = wind.y
 				wind_damage = wind.x
+			# Only the damaging contact receives the rank. Keep the fractional carry and protection intact.
+			wind_damage+=int(_campaign_ally_stats(2).get("wind_bonus",0))
 			_subtract_hp_and_show(target_index, wind_damage)
 			hits.append({"from":i,"target":target_index,"type":"rally_cloud","result":"hit","hp":target.hp})
 			if int(target.hp)==0:_play(target,"death")
@@ -3698,9 +3704,18 @@ func _draw_pose(dt:float)->void:
 		units[4].actor.preview.dust.tick()
 	_sync_skill_huds(dt)
 	_sync_rally_veil()
+	var active:=0
+	if not uram_ground_events.is_empty() or not uram_short_fans.is_empty():active|=DirtyLayer.URAM
+	if not han_ground_events.is_empty():active|=DirtyLayer.HAN
+	if not launch_dust_events.is_empty():active|=DirtyLayer.DUST
+	if spotlight_clock>=0.:active|=DirtyLayer.PARRY|DirtyLayer.STARS
+	if not squad_stuns.is_empty():active|=DirtyLayer.STARS
+	if is_finite(rally_silver_cast_at) or approved_saebom==null:active|=DirtyLayer.WINGS
+	var redraw:=active|previous_fx_layers
+	previous_fx_layers=active
 	if is_instance_valid(uram_ground_layer):
 		uram_ground_layer.self_modulate=ambient
-		uram_ground_layer.queue_redraw()
+		if redraw & DirtyLayer.URAM:uram_ground_layer.queue_redraw()
 	paint.self_modulate=ambient if story_encounter.is_empty() else Color.WHITE
 	if uram_res072 != null:
 		_track_uram_spirit_targets()
@@ -3708,22 +3723,22 @@ func _draw_pose(dt:float)->void:
 		if uram_combat_effects!=null:uram_combat_effects.sync()
 		if uram_basic_v6!=null:uram_basic_v6.sync()
 		uram_res072.wave.visible = uram_res072.wave.visible and not hide_effects
-	han_ground_layer.queue_redraw()
+	if redraw & DirtyLayer.HAN:han_ground_layer.queue_redraw()
 	# Keep foreground wing feathers ahead of foes and behind HP/skill HUD.
 	rally_silver_back.z_index=int(units[2].feet.y)-1 if story_encounter.is_empty() else 599
 	if campaign_saebom != null:
 		campaign_far_wing.z_index = campaign_saebom.view.z_index - 1
-		campaign_far_wing.queue_redraw()
+		if redraw & DirtyLayer.WINGS:campaign_far_wing.queue_redraw()
 
-	rally_silver_back.queue_redraw()
+	if redraw & DirtyLayer.WINGS:rally_silver_back.queue_redraw()
 	paint.queue_redraw()
 	bars_paint.queue_redraw()
 	if is_instance_valid(launch_dust_layer):
 		launch_dust_layer.self_modulate=ambient
-		launch_dust_layer.queue_redraw()
+		if redraw & DirtyLayer.DUST:launch_dust_layer.queue_redraw()
 	if is_instance_valid(parry_front):
-		parry_ground.queue_redraw()
-		parry_front.queue_redraw()
+		if redraw & DirtyLayer.PARRY:parry_ground.queue_redraw()
+		if redraw & DirtyLayer.STARS:parry_front.queue_redraw()
 
 func _sync_skill_huds(dt:float)->void:
 	var focus := -1
@@ -3815,7 +3830,7 @@ func _paint_rally_silver_wings()->void:
 func _paint_campaign_wing(layer: Node2D, near: bool) -> void:
 	var now:=_effect_clock()
 	var age:float=(now-rally_silver_cast_at)*Tempo.rate("saebom","chain")
-	if age<0.:return
+	if age<0. or (approved_saebom!=null and not is_finite(age)):return
 	var caster:Dictionary=units[2]
 	var feet:Vector2=caster.feet
 	var chest:=campaign_saebom.point("Spine")
@@ -3859,7 +3874,7 @@ func _paint()->void:
 		var han:=units[0]
 		var charge:=clampf(float(han.age)/float(han.contact),0.0,1.0) if han.move=="skill" and han.contact>0.0 else -1.0
 		var tip := aim.bone_point(han.actor,"hand.R")
-		var hand := aim.bone_point(han.actor,"hand.R")
+		var hand := tip
 		if story_han_view != null and story_han_view.duel_model.visible:
 			var view: HybridCharacter = han.actor.preview
 			tip = _project_actor_point(view, story_han_view.approved_weapon.to_global(StoryHan.APPROVED_BLADE_TIP))

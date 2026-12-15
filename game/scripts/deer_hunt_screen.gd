@@ -462,7 +462,7 @@ func _ready() -> void:
 		var level: int = HeroGrowth.read(app.model.state, HeroGrowth.HEROES[i]).level
 		if i < 3: rules.apply_growth(i, HeroGrowth.secondary_effect_multiplier(level))
 		if chapter_story_number > 0:
-			var stats := HeroGrowth.stats_at(HeroGrowth.HEROES[i], level)
+			var stats := HeroGrowth.equipped(app.model.state, HeroGrowth.HEROES[i], level)
 			story_party_stats.append(stats)
 			rules.party_max_hp[i] = int(stats.hp)
 			rules.party_hp[i] = int(stats.hp)

@@ -692,8 +692,8 @@ func refresh() -> void:
 	var limit := HeroGrowth.MAX_LEVEL
 	var has_next: bool = int(progress.level) < limit
 	var need := HeroGrowth.needed_at(progress.level) if has_next else 0
-	var stats := HeroGrowth.stats_at(id, progress.level)
-	var next_stats := HeroGrowth.stats_at(id, progress.level + 1) if has_next else stats
+	var stats := HeroGrowth.equipped(state, id, progress.level)
+	var next_stats := HeroGrowth.equipped(state, id, progress.level + 1) if has_next else stats
 	level_text.text = "Lv. %d / %d" % [progress.level, limit]
 	xp_text.text = "%d / %d XP" % [progress.xp, need] if need > 0 else ""
 	remaining_text.text="최대 레벨"
@@ -719,7 +719,7 @@ func refresh() -> void:
 	var icon_key:="hangyeol" if id=="han" else id
 	skill_art[0].texture=HUD_ART.ORDINARY[icon_key];skill_art[1].texture=HUD_ART.LINKED[icon_key]
 	skill_art[0].modulate.a=1.;skill_value[0].modulate.a=1.
-	skill_value[0].text="도발 · 피해 %d"%int(stats.attack) if id=="uram" else "피해 %d"%int(stats.skill)
+	skill_value[0].text="도발 · 피해 %d"%int(stats.get("taunt",roundi(stats.skill*.5))) if id=="uram" else "피해 %d"%int(stats.skill)
 	skill_value[1].text="반격 피해 %d"%int(stats.chain) if id=="uram" else "공격 +20% · 5초" if id=="saebom" else "피해 %d"%int(stats.get("chain",stats.skill))
 	if PREVIEW_SKILLS.has(selected):
 		for i in 2:skill_value[i].text=PREVIEW_SKILLS[selected][i][1]

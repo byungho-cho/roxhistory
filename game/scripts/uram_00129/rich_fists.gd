@@ -67,7 +67,9 @@ func sync():
   e.ground.visible=b.effect_level==0 and age>.20 and age<1.40
   if e.air.visible:e.air.material.set_shader_parameter("age",age)
   if e.ground.visible:e.ground.material.set_shader_parameter("age",age)
- queue_redraw()
+ if not events.is_empty() or not bursts.is_empty() or had_art:queue_redraw()
+ had_art=not events.is_empty() or not bursts.is_empty()
+var had_art:=false
 func emit_pass(pass_id):
  var b=battle;var u=b.units[slot];var victim=int(u.victim)
  if victim<b.ally_slots:return

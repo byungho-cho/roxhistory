@@ -62,6 +62,17 @@ static func stats_at(id: String, level: int) -> Dictionary:
 		stats.damage_taken_bp = 7000 - 5 * steps
 	return stats
 
+static func equipped(state:Dictionary,id:String,level:int)->Dictionary:
+	var stats:=stats_at(id,level)
+	var n:=mini(clampi(level,0,8),int(state.get("gear_ranks",{}).get(id,0)))
+	if stats.is_empty() or n<=0:return stats
+	if id=="saebom":stats.wind_bonus=n
+	if id=="uram":stats.taunt=roundi(float(stats.skill)*.5)+n
+	stats.attack+=n
+	stats.skill+=n
+	if stats.has("chain"):stats.chain+=n
+	return stats
+
 static func needed_at(level: int) -> int:
 	return XP_TO_NEXT[level - 1] if level > 0 and level < MAX_LEVEL else 0
 

@@ -95,7 +95,7 @@ const RECORD_HUNT_WARM_AT := 135.0
 const RECORD_HUNT_CUT_AT := 141.30
 var intro_sound: DemoButton
 const RELIC_CODEX := preload("res://scripts/relic_codex.gd")
-const VILLAGE_ACTIONS := [["도감",""],["사냥","spear"],["채집","berries"],["영웅","hero"],["가방","bag"],["건설","hut"]]
+const VILLAGE_ACTIONS := [["도감",""],["사냥","spear"],["채집","berries"],["영웅","hero"],["가방","bag"],["제작",""],["건설","hut"]]
 var relic_codex: RELIC_CODEX
 var return_village_button: DemoButton
 var return_village_icon: TextureRect
@@ -188,6 +188,7 @@ var gather_approach:=false
 var danger_move_bubble: Control
 var application_active := true
 var hero_level_up
+var craft_menu:Control
 var task_remaining := 0.0
 var task_total := 0.0
 var autosave := 0.0
@@ -331,7 +332,7 @@ func relayout() -> void:
 			fit_opening_skip()
 		rebuilding = false
 		return
-	if screen in ["hunt_select","hero_level_up","relic_codex"]:
+	if screen in ["hunt_select","hero_level_up","relic_codex","forge"]:
 		update_window_layout()
 		refresh_viewport_metrics()
 		if screen == "hero_level_up" and is_instance_valid(hero_level_up): hero_level_up.fit()
@@ -432,7 +433,7 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 		if next != "play": world.feedback.clear_transients()
 		world.visible = screen == "play"
 		world.set_process_mode(Node.PROCESS_MODE_INHERIT if screen == "play" else Node.PROCESS_MODE_DISABLED)
-	if screen not in ["play","region","title","hunt","hunt_select","intro","hero_level_up","relic_codex"]:
+	if screen not in ["play","region","title","hunt","hunt_select","intro","hero_level_up","relic_codex","forge"]:
 		menu_background()
 	match screen:
 		"onboarding": onboarding()
@@ -441,6 +442,11 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 		"region": region_screen()
 		"chapter": ChapterSelection.new(self).open()
 		"play": await play_hud(spread_hud)
+		"forge":
+			var forge:=preload("res://scripts/equipment_forge.gd").new()
+			forge.app=self
+			stage.add_child(forge)
+			forge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		"hero_level_up":
 			# Screen-owned art and clips must not be pinned by Main while in town.
 			hero_level_up = load(HERO_LEVEL_UP_PATH).new()
@@ -1561,13 +1567,16 @@ void fragment() {
 	update_debug_shortcut()
 	for data in VILLAGE_ACTIONS:
 		var caption:String=data[0]
-		var callback:Callable=open_relic_codex if caption=="도감" else open_hunt if caption=="사냥" else gather_from_menu if caption=="채집" else construction_menu if caption=="건설" else inventory_summary if caption=="가방" else open_hero_level_up
+		var callback:Callable=toggle_craft_menu if caption=="제작" else open_relic_codex if caption=="도감" else open_hunt if caption=="사냥" else gather_from_menu if caption=="채집" else construction_menu if caption=="건설" else inventory_summary if caption=="가방" else open_hero_level_up
 		var b:=button(action_row,caption,callback,false,data[1],"");b.custom_minimum_size=Vector2(action_width,72)
 		b.set_meta("permanent_action",true)
 		b.set_meta("auxiliary_action",caption!="건설")
 		if caption=="사냥":b.name="HuntButton"
 		if caption=="영웅":b.name="HeroLevelUpButton"
 		b.icon=preload("res://assets/ui/s40000/gather-wood-stone-v001.png") if caption=="채집" else preload("res://assets/ui/s40000/hunt-bow-stone-v001.png") if caption=="사냥" else DemoArt.play_icon(data[1])
+		if caption=="제작":
+			b.name="CraftButton"
+			b.icon=preload("res://assets/ui/forge526/main-craft-icon.png")
 		if caption=="가방":b.name="InventoryButton"
 		var action_style:=StyleBoxFlat.new();action_style.bg_color=Color.TRANSPARENT;action_style.set_content_margin_all(2)
 		for state in ["normal","hover","pressed","disabled"]:b.add_theme_stylebox_override(state,action_style)
@@ -1662,6 +1671,50 @@ func open_relic_codex() -> void:
 	show_screen("relic_codex")
 
 
+func close_craft_menu()->void:
+	if is_instance_valid(craft_menu):
+		craft_menu.hide()
+		craft_menu.queue_free()
+		craft_menu=null
+
+func toggle_craft_menu()->void:
+	if screen!="play" or modal or menu_animating or world_map_open or village_entry_active():return
+	if is_instance_valid(craft_menu):
+		close_craft_menu()
+		return
+	var k:=VillageHudArt.factor(self)*1.3
+	craft_menu=Control.new()
+	craft_menu.name="CraftMenu"
+	craft_menu.z_index=34
+	stage.add_child(craft_menu)
+	craft_menu.scale=Vector2.ONE*k
+	craft_menu.position=action_row.position+Vector2(91.*(VILLAGE_ACTIONS.size()-2)-52.,-83.)*k
+	craft_menu.size=Vector2(188,91)
+	var base:=picture(craft_menu,preload("res://assets/ui/forge526/stone-slab.png"),Rect2(0,33,188,58))
+	base.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var entry:=Button.new()
+	entry.name="EquipmentEnhancement"
+	entry.flat=true
+	entry.accessibility_name="장비 강화"
+	entry.position=Vector2(53,0)
+	entry.size=Vector2(82,86)
+	craft_menu.add_child(entry)
+	var icon:=picture(entry,preload("res://assets/ui/forge526/craft-equipment-enhancement.png"),Rect2(12,0,58,58))
+	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	FigmaArt.text(entry,"장비 강화",Rect2(0,53,82,24),15,FigmaArt.BODY,Color("fff4dc"))
+	entry.pressed.connect(open_forge)
+	craft_menu.modulate.a=0.
+	craft_menu.create_tween().tween_property(craft_menu,"modulate:a",1.,.18)
+
+func open_forge()->void:
+	if screen!="play" or modal or world_map_open or map_transition_active or not application_active or village_entry_active():return
+	if is_instance_valid(tutorial) and tutorial.active():return
+	close_craft_menu()
+	gestures.clear()
+	cancel_task()
+	world.player.direction=Vector2.ZERO
+	show_screen("forge")
+
 func open_hero_level_up() -> void:
 	if screen != "play" or modal or world_map_open or map_transition_active or not application_active or village_entry_active(): return
 	if is_instance_valid(tutorial) and tutorial.active(): return
@@ -1702,6 +1755,7 @@ func switch_map_scene()->void:
 	world_map.activate(world_map_open)
 	world.visible=not world_map_open
 	world.set_process_mode(Node.PROCESS_MODE_DISABLED if world_map_open else Node.PROCESS_MODE_INHERIT)
+	if world_map_open:close_craft_menu()
 	action_row.visible=not world_map_open
 	objective.get_parent().visible=not world_map_open
 	family.bubble.visible=not world_map_open and model.family_available()
@@ -1748,12 +1802,13 @@ func toggle_menu()->void:
 	audio.cue("action_click")
 
 func apply_menu_state(animated:bool=false)->void:
+	if animated or (is_instance_valid(build_side) and build_side.visible):close_craft_menu()
 	if not is_instance_valid(action_row):return
 	if menu_tween:menu_tween.kill()
 	var k:=VillageHudArt.factor(self)*1.3
 	var stride:=91.0*k
 	var action_count:=VILLAGE_ACTIONS.size()
-	var width:=593.0*k
+	var width:=(91.*action_count+47.)*k
 	action_row.size=Vector2(width,103*k)
 	action_row.position=Vector2(w-VillageHudArt.inset(self).x-width,VillageHudArt.footer(self))
 	var construction_open:=is_instance_valid(build_side) and build_side.visible
@@ -1787,7 +1842,7 @@ func apply_menu_state(animated:bool=false)->void:
 	menu_toggle.hint_text=""
 	menu_toggle.accessibility_name="메뉴 접기" if menu_expanded else "메뉴 펼치기"
 	menu_toggle.custom_minimum_size=Vector2.ZERO
-	menu_toggle.size=Vector2(48,78)*k;menu_toggle.position=Vector2(545,12)*k
+	menu_toggle.size=Vector2(48,78)*k;menu_toggle.position=Vector2(action_count*91.-1.,12)*k
 	menu_toggle.rotation=0.0
 	menu_toggle.visible=not construction_open
 	build_return_badge.visible=construction_open
@@ -3330,7 +3385,9 @@ func go_back() -> void:
 		relic_codex.back_from_page()
 	elif screen == "hunt_select" and stage.has_node("HuntStageSelection/ChapterPreview"):
 		stage.get_node("HuntStageSelection").close_chapter_preview()
-	elif screen in ["hunt_select","hero_level_up"]:
+	elif screen=="play" and is_instance_valid(craft_menu) and craft_menu.visible:
+		close_craft_menu()
+	elif screen in ["hunt_select","hero_level_up","forge"]:
 		show_screen("play")
 	elif screen == "play" and is_instance_valid(build_side) and build_side.visible:
 		build_side.hide()

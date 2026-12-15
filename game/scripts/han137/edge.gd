@@ -85,8 +85,13 @@ func sample():
  prior_phase=phase
  while not history.is_empty() and now-float(history[0].born)>1.25:history.pop_front()
  while not contacts.is_empty() and now-float(contacts[0].at)>.55:contacts.pop_front()
+ var active:bool=phase>=0. or not history.is_empty() or not contacts.is_empty()
+ var redraw:=active or had_art
+ had_art=active
+ if not redraw:return
  volume.material.set_shader_parameter("flow_clock",now)
  volume.queue_redraw();stroke_canvas.queue_redraw();queue_redraw()
+var had_art:=false
 func contact(now,pass_id):
  if battle.effect_level==2:return
  var b=battle;var target=int(b.units[hero_slot].victim)
@@ -151,8 +156,10 @@ func draw_volume():
   if e.points.size()<3 or now-float(e.times[-1])>=.71:continue
   if e.times[2]>now:continue
   var smooth=smooth_path(e,e.times.bsearch(now,false));var path:PackedVector2Array=smooth.points
-  var verts=PackedVector2Array();var uv=PackedVector2Array();var colors=PackedColorArray();var indices=PackedInt32Array()
+  var verts:=PackedVector2Array();var colors:=PackedColorArray()
   const STEPS=5
+  var grid:=ribbon_grid(path.size(),STEPS+1)
+  verts.resize(path.size()*(STEPS+1));colors.resize(verts.size())
   for i in path.size():
    var u=float(i)/float(path.size()-1);var age=now-float(smooth.times[i])
    var life=(1.-smoothstep(.09,.55+u*.16,age))*smoothstep(0.,.06,u)*(.35+.65*u) if age>=0. else 0.
@@ -164,12 +171,10 @@ func draw_volume():
     var v=float(j)/STEPS
     var flutter=sin(u*21.+now*6.+v*3.)*.018+drift
     var r=1.19-broad*(1.-v)+flutter+age*.025
-    verts.append(path[i]+radial*((r-.93)*3.5)-Vector2(0.,age*4.))
-    uv.append(Vector2(u,v));colors.append(Color(1.,1.,1.,life*.98))
-    if i>0 and j>0:
-     var a=(i-1)*(STEPS+1)+j-1;var b=i*(STEPS+1)+j-1
-     indices.append_array(PackedInt32Array([a,a+1,b+1,a,b+1,b]))
-  RenderingServer.canvas_item_add_triangle_array(volume.get_canvas_item(),indices,verts,colors,uv)
+    var slot:=i*(STEPS+1)+j
+    verts[slot]=path[i]+radial*((r-.93)*3.5)-Vector2(0.,age*4.)
+    colors[slot]=Color(1.,1.,1.,life*.98)
+  RenderingServer.canvas_item_add_triangle_array(volume.get_canvas_item(),grid.indices,verts,colors,grid.uv)
 func _draw():
  if battle==null or battle.effect_level==2:return
  var now=float(battle.elapsed)-delay_fx
@@ -244,10 +249,29 @@ func stroke_opacity(e,now:float,edge:float=0.)->float:
  var fade_start=span+lerpf(.08,0.,distance)
  var fade_end=span+lerpf(.18,.055,distance)
  return lerpf(.12,1.,smoothstep(0.,maxf(.025,span*.65),age))*(1.-smoothstep(fade_start,fade_end,age))
+# Topology is immutable across frames. Keep separate winding for fog and blade.
+static var ribbon_grids:Dictionary={}
+static func ribbon_grid(rows:int,cols:int)->Dictionary:
+ var key:=Vector2i(rows,cols)
+ if ribbon_grids.has(key):return ribbon_grids[key]
+ var indices:=PackedInt32Array()
+ var uv:=PackedVector2Array()
+ for i in rows:
+  for j in cols:
+   if cols==6:uv.append(Vector2(float(i)/maxi(1,rows-1),float(j)/5.))
+   if not i or not j:continue
+   var v:=i*cols+j
+   if cols==6:indices.append_array(PackedInt32Array([v-7,v-6,v,v-7,v,v-1]))
+   else:indices.append_array(PackedInt32Array([v-8,v-1,v,v-8,v,v-7]))
+ var grid:={"indices":indices,"uv":uv}
+ if rows<=128:ribbon_grids[key]=grid
+ return grid
+
 func stroke_band(points,widths,alphas,tint,factor,e,now):
  var vertices=PackedVector2Array()
  var colors=PackedColorArray()
- var indices=PackedInt32Array()
+ var indices:PackedInt32Array=ribbon_grid(points.size(),7).indices
+ vertices.resize(points.size()*7);colors.resize(vertices.size())
  # These seven dissolve weights are shared by every row of the ribbon.
  var weights:=PackedFloat32Array()
  for k in 7:
@@ -260,11 +284,8 @@ func stroke_band(points,widths,alphas,tint,factor,e,now):
    var a=-1.+float(k)/3.
    var c=tint
    c.a*=weights[k]*alphas[i]
-   colors.append(c)
-   vertices.append(points[i]+n*widths[i]*a*factor)
-   if i and k:
-    var v=i*7+k
-    indices.append_array(PackedInt32Array([v-8,v-1,v,v-8,v,v-7]))
+   colors[i*7+k]=c
+   vertices[i*7+k]=points[i]+n*widths[i]*a*factor
  if not indices.is_empty():RenderingServer.canvas_item_add_triangle_array(stroke_canvas.get_canvas_item(),indices,vertices,colors)
 
 func setup(owner,index:int):

@@ -52,6 +52,7 @@ func _ready():
 func pulse(x,a,b,c):
  return smoothstep(a,b,x)*(1.-smoothstep(b,c,x))
 func reset():
+ if last=="" and not sweep.visible:return
  last=""
  t=-1.
  sweep.hide()
@@ -179,12 +180,21 @@ func sample(e,u):
  v.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 func soft(p,r,col):
  draw_texture_rect(glow,Rect2(p-r,2.*r),false,col)
+static var dust_speeds:=PackedVector2Array()
+static var sweep_motes:=PackedVector3Array()
+static var shard_dirs:=PackedVector2Array()
+static func _static_init():
+ for i in 17:dust_speeds.append(Vector2(cos(i*2.4)*29.,sin(i*2.4)*10.-8.))
+ for i in 25:sweep_motes.append(Vector3(fposmod(i*.618034+.06,1.),fposmod(i*.137,.034),(1. if i%2 else -1.)*(9.+fposmod(i*13.3,25.))))
+ for i in 13:shard_dirs.append(Vector2.from_angle(i*2.4))
+
 func dust(p,dt,s):
  if dt<0 or dt>.48:return
  var q=dt/.48
  var grains:=PackedVector2Array()
+ var drift:=Vector2(13.*axis.x,0.)
  for i in 17:
-  var vel=Vector2(cos(i*2.4)*29.-13.*axis.x,sin(i*2.4)*10.-8.)
+  var vel=dust_speeds[i]-drift
   var c=p+vel*s*sqrt(q)-Vector2(0,q*8.)
   soft(c,Vector2(13,8)*s*(.4+q),Color(.94,.69,.41,.46*(1.-q)))
   if i%2==0:
@@ -215,13 +225,14 @@ func _draw():
    var course=aim-source
    var side=course.normalized().rotated(PI*.5)
    var motes:=PackedVector3Array()
-   for i in 25:
-    var x=fposmod(i*.618034+.06,1.)
-    var age=((t*1.30 if tusk and t<0. else t)+.205-.195*x-fposmod(i*.137,.034))/.258
+   var bend:float=TUSK_BEND*course.normalized().x*4. if tusk else 0.
+   for seed_point in sweep_motes:
+    var x=seed_point.x
+    var age=((t*1.30 if tusk and t<0. else t)+.205-.195*x-seed_point.y)/.258
     if age<=0. or age>=1.:continue
-    var vel=side*(1. if i%2 else -1.)*(9.+fposmod(i*13.3,25.))+course*.14
+    var vel=side*seed_point.z+course*.14
     var p=source+course*x+vel*age+Vector2(0,11.*age*age)
-    if tusk:p+=side*TUSK_BEND*course.normalized().x*4.*x*(1.-x)
+    if tusk:p+=side*bend*x*(1.-x)
     var life=(1.-age)*smoothstep(.0,.16,age)
     soft(p,Vector2(6,6),shine(.54*life))
     motes.append(Vector3(p.x,p.y,life))
@@ -237,7 +248,7 @@ func _draw():
    var light=shine(1.-q,true)
    var facet_colors:=PackedColorArray([dark,dark,dark,light,light,light])
    for i in 13:
-    var dir=Vector2.from_angle(i*2.4)
+    var dir=shard_dirs[i]
     var p=aim+dir*(14.+fposmod(i*19.,33.))*sqrt(q)+Vector2(0,21.*q*q)
     if tusk:p.y-=16.*sqrt(q)
     var shard=dir.rotated(q*(5. if i%2 else -4.))*(1.-q)*(3.+i%4)

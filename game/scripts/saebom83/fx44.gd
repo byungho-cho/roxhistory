@@ -4,11 +4,12 @@ func wave(ev):
  var a:Vector2=ev.a;var b:Vector2=ev.b
  var axis=a.direction_to(b);var side=axis.orthogonal()
  var end=minf(1.,age/.10)
- if end<=0.:return
+ if end<=0. or age>=.65:return
  # A broad low-opacity atmosphere sits behind the bright, legible cut.
  var atmosphere=(1.-smoothstep(.08,.54,age))*smoothstep(0.,.035,age)
  var center=cutpath(ev,end*.48)
  gleam(center,Vector2(a.distance_to(b)*.55,59.),Color(1.,.69,.10,.075*atmosphere))
+ var centers:=path_samples(ev,31,end)
  for lane in 2:
   var pts=PackedVector2Array();var widths=PackedFloat32Array();var alpha=PackedFloat32Array()
   for i in 31:
@@ -17,7 +18,7 @@ func wave(ev):
    var life=(1.-smoothstep(.06,.44+u*.10,local_age))*pow(maxf(.0,sin(PI*u)),.45)
    var sign_side=-1. if lane==0 else 1.
    var offset=sign_side*sin(PI*u)*(8.+age*12.)+sin(u*9.+lane*2.)*4.
-   pts.append(cutpath(ev,u)+side*offset-Vector2(0.,age*6.))
+   pts.append(centers[i]+side*offset-Vector2(0.,age*6.))
    widths.append((8.+7.*sin(PI*u))*(1.+age*.6));alpha.append(.31*life)
   feather_pair(pts,widths,alpha,Color(1.,.73,.16,.65),.22,Color(1.,.98,.77,.84))
  super.wave(ev)
@@ -37,19 +38,28 @@ func wave(ev):
    widths.append((8.+t*8.)*pow(maxf(0.,1.-f*f),.65));alphas.append((1.-f*f)*life*.48)
   feather_pair(points,widths,alphas,Color(1.,.84,.37,.70),.25,Color(1.,1.,.87,.80))
  # Sparks travel outward from individually-aged sections instead of blinking off together.
+ # Each spark keeps its halo immediately behind its core in the same mesh.
+ var sparks:=PackedVector2Array()
+ var shades:=PackedColorArray()
+ var coords:=PackedVector2Array()
+ var faces:=PackedInt32Array()
  for i in 24:
   var u=.04+float(i%12)*.081
   if u>end:continue
   var t=age-u*.10
   var life=smoothstep(0.,.025,t)*(1.-smoothstep(.14,.48+float(i%3)*.035,t))
+  if life<=0.:continue
   var sign_side=-1. if i%2==0 else 1.
   var radius=8.+float(i%5)*4.+t*(28.+float(i%4)*10.)
   var point=cutpath(ev,u)+side*sign_side*radius+axis*sin(i*3.7)*t*22.-Vector2(0.,t*19.)
   var size=(1.4+float(i%3)*.48)*life
-  gleam(point,Vector2(6.,6.)*maxf(.2,life),Color(1.,.74,.16,.27*life))
+  var r=6.*maxf(.2,life)
+  _spark_quad(sparks,shades,coords,faces,point,Vector2(r,r),Color(1.,.74,.16,.27*life),false)
   if size>.08:
-   fx_canvas.draw_colored_polygon(PackedVector2Array([point+Vector2(-size,0.),point+Vector2(0.,-size*2.1),point+Vector2(size,0.),point+Vector2(0.,size*2.1)]),Color(1.,.98,.73,.80*life))
- if age>=.10:
+   _spark_quad(sparks,shades,coords,faces,point,Vector2(size,size*2.1),Color(1.,.98,.73,.80*life),true)
+ if not sparks.is_empty():
+  RenderingServer.canvas_item_add_triangle_array(fx_canvas.get_canvas_item(),faces,sparks,shades,coords,PackedInt32Array(),PackedFloat32Array(),soft_tex.get_rid())
+ if age>=.10 and age<.40:
   var t=age-.10;var life=1.-smoothstep(.02,.30,t)
   var opening=1.-pow(1.-clampf(t/.30,0.,1.),2.)
   for ring in 2:
@@ -72,12 +82,23 @@ func wave(ev):
 func ground(ev,age,end):
  super.ground(ev,age,end)
  var axis=Vector2(ev.a).direction_to(ev.b);var side=axis.orthogonal()
- var a=Vector2(battle.units[2].feet)+axis*14.;var b=Vector2(battle.units[maxi(battle.ally_slots,int(battle.units[2].victim))].feet)-axis*10.
  for i in 7:
   var u=.10+float(i)*.13
   if u>end:continue
   var t=age-u*.10
   var life=(1.-smoothstep(.06,.42,t))*smoothstep(0.,.025,t)
+  if life<=0.:continue
   var point=cutpath(ev,u)+side*sin(i*4.1)*(10.+t*14.)-Vector2(0.,t*9.)
   gleam(point,Vector2(21.,10.)*(.8+t),Color(.68,.43,.16,.055*life))
   gleam(point,Vector2(13.,6.),Color(1.,.72,.16,.06*life))
+
+const HALO_CORNERS=[Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]
+const CORE_CORNERS=[Vector2.LEFT,Vector2.UP,Vector2.RIGHT,Vector2.DOWN]
+static func _spark_quad(points:PackedVector2Array,colors:PackedColorArray,uv:PackedVector2Array,faces:PackedInt32Array,center:Vector2,radius:Vector2,ink:Color,core:bool):
+ var first:=points.size()
+ for corner:Vector2 in (CORE_CORNERS if core else HALO_CORNERS):
+  points.append(center+corner*radius)
+  colors.append(ink)
+  # Sample the opaque white center for the original solid diamond.
+  uv.append(Vector2(.5,.5) if core else (corner+Vector2.ONE)*.5)
+ faces.append_array(PackedInt32Array([first,first+1,first+2,first,first+2,first+3]))

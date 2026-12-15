@@ -116,6 +116,16 @@ func cutpath(ev,u):
  var height=span*(-1. if ev.second else 1.)
  var offset=height*(smoothstep(.24,.90,u)*1.84-.94)*smoothstep(.0,.24,u)
  return a.lerp(b,u)+side*offset+Vector2(0.,-3.*sin(PI*u))
+# Endpoints and style are fixed for the lifetime of one projectile.
+# Partial cuts still follow the moving tip. Never retain data beyond the event.
+func path_samples(ev:Dictionary,count:int,end:float)->PackedVector2Array:
+ if end==1. and ev.has(count):return ev[count]
+ var points:=PackedVector2Array()
+ points.resize(count)
+ for i in count:points[i]=cutpath(ev,float(i)/float(count-1)*end)
+ if end==1.:ev[count]=points
+ return points
+
 func wave(ev):
  var age=(float(battle.elapsed)-float(ev.at))*battle.basic_rate
  var phase=age/.10
@@ -124,15 +134,15 @@ func wave(ev):
  var end=minf(1.,phase)
  if end<=0.:return
  # The tail ages first; each section dissolves independently.
- var pts=PackedVector2Array();var widths=PackedFloat32Array();var alpha=PackedFloat32Array()
- for i in 41:
-  var u=float(i)/40.*end
-  var local_age=age-u*.10
-  var life=1.-smoothstep(.045,.36+u*.10,local_age)
-  pts.append(cutpath(ev,u))
-  widths.append((5.+10.*sin(PI*u))*smoothstep(0.,.10,u))
-  alpha.append(life*(.38+.62*u))
- feather_pair(pts,widths,alpha,Color(1.,.80,.24,.72) if ev.second else Color(1.,.55,.045,.76),.30,Color(1.,.99,.84,.93))
+ if age<.56:
+  var pts:=path_samples(ev,41,end);var widths=PackedFloat32Array();var alpha=PackedFloat32Array()
+  for i in 41:
+   var u=float(i)/40.*end
+   var local_age=age-u*.10
+   var life=1.-smoothstep(.045,.36+u*.10,local_age)
+   widths.append((5.+10.*sin(PI*u))*smoothstep(0.,.10,u))
+   alpha.append(life*(.38+.62*u))
+  feather_pair(pts,widths,alpha,Color(1.,.80,.24,.72) if ev.second else Color(1.,.55,.045,.76),.30,Color(1.,.99,.84,.93))
  if phase<=1.:
   var point=cutpath(ev,end);var arc=PackedVector2Array();var aw=PackedFloat32Array();var aa=PackedFloat32Array()
   for i in 41:
@@ -146,6 +156,7 @@ func wave(ev):
   var u=.08+float(i)*.10
   if u>end:continue
   var pa=age-u*.10;var life=1.-smoothstep(.04,.40,pa)
+  if life<=0.:continue
   var off=side*sin(i*4.3)*(5.+22.*pa)
   gleam(cutpath(ev,u)+off-Vector2(0.,pa*13.),Vector2(2.5,2.5),Color(1.,.92,.51,.55*life))
  if age>=.10 and age<.36:
@@ -153,6 +164,7 @@ func wave(ev):
   gleam(b,Vector2(33.,29.),Color(1.,.75,.17,.30*life))
   gleam(b,Vector2(11.,10.),Color(1.,1.,.85,.65*life))
 func ground(ev,age,end):
+ if age>=.52:return
  var axis=Vector2(ev.a).direction_to(ev.b);var side=axis.orthogonal()
  var low=Vector2(battle.units[2].feet)+axis*14.;var high=Vector2(battle.units[maxi(battle.ally_slots,int(battle.units[2].victim))].feet)-axis*10.
  var pts=PackedVector2Array();var widths=PackedFloat32Array();var alpha=PackedFloat32Array()
@@ -165,6 +177,7 @@ func ground(ev,age,end):
   var u=.14+float(i)*.16
   if u>end:continue
   var life=1.-smoothstep(.04,.34+u*.10,age-u*.10)
+  if life<=0.:continue
   var p=low.lerp(high,u);var sign_side=-1. if i%2==0 else 1.
   var q=p+side*sign_side*8.+axis*4.
   for spread in 3:

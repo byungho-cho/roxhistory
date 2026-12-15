@@ -45,7 +45,7 @@ func run():
 		ck(app.chrome.minimap_hit_rect().end.x<=app.w-VillageHudArt.inset(app).x+.1,"GPS right edge uses shared inset")
 		ck(app.map_toggle.icon==VillageHudArt.MAP and app.stage.get_node("SettingsButton").icon==VillageHudArt.SETTINGS,"new map and stone gear keep buttons")
 		ck(app.chrome.location_marker_texture==VillageHudArt.POINTER,"live pointer uses approved art")
-		for i in 6:
+		for i in app.VILLAGE_ACTIONS.size():
 			var b=app.action_row.get_child(i)
 			ck(b.get_node("ActionVisual").pedestal.texture==VillageHudArt.PLINTH,"shared main plinth "+str(i))
 			ck(b.get_global_rect().end.x<=app.menu_toggle.get_global_rect().position.x+.1,"menu hit avoids toggle "+str(i))
