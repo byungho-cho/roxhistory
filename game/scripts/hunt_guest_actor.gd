@@ -66,7 +66,7 @@ func _ready() -> void:
 	source.view.background.size = Vector2(960,720)
 	source.view.background.hide()
 	if character == "gahui":
-		for i in 4:
+		for i in 7:
 			var voice := AudioStreamPlayer.new()
 			voice.bus = &"Combat"
 			source.add_child(voice)
@@ -122,8 +122,8 @@ func clip_duration(key: String) -> float:
 	if character == "gahui":
 		if source == null: return 1.6
 		if key == "attack": return 1.05 if source.basic.pick == 1 else 1.6
-		if key == "skill": return 3.0
-		if key == "chain": return 4.8
+		if key == "skill": return 69./30.*1.3
+		if key == "chain": return 95./30.*1.5
 		return source.rig.player.get_animation(source.rig.CLIPS.get(key,"09_Ready")).length
 	# Preserve the original hit recovery window independently of the visual clip.
 	if key == "hit": return 2.0
@@ -170,6 +170,7 @@ func sample_action(key: String, age: float) -> void:
 		source.clock = clock
 		source.hero_foot = Vector3.ZERO
 		source.rig.position = Vector3.ZERO
+		source.rig.wide=source.basic.pick==2
 		source.rig.sample(key, age, source.basic.pick == 1, clock)
 		source.prey.position = world
 		source.prey.hide()

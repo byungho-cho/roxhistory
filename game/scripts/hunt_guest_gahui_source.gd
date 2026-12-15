@@ -1,11 +1,10 @@
 extends Control
 ## Approved Gahui presentation. Battle rules own opponents, damage, healing and SP.
-const BASIC_SOUND=preload("res://gahui_trial/combat_retouch/approved_audio/01_basic_approved80.wav")
-const GENERAL_FINAL_SOUND=preload("res://gahui_trial/combat_retouch/approved_audio/02_general_final_stem.wav")
-const HEAL_SOUND=preload("res://gahui_trial/combat_retouch/approved_audio/03_ultimate_approved6s.wav")
+const HEAL_SOUND=preload("res://scripts/retouch170/suwol.wav")
+const TONES=[preload("res://scripts/retouch170/launch0.wav"),preload("res://scripts/retouch170/launch1.wav"),preload("res://scripts/retouch170/launch3.wav"),preload("res://scripts/retouch170/hit0.wav"),preload("res://scripts/retouch170/hit1.wav"),preload("res://scripts/retouch170/hit3.wav"),preload("res://scripts/retouch170/Gahui49Gather.wav")]
 const Rig=preload("res://scripts/gahui28/rig.gd")
 const Res073=preload("res://scripts/gahui_approved/res073_fx.gd")
-const Basic=preload("res://scripts/gahui28/basic_types.gd")
+const Basic=preload("res://scripts/retouch170/basic51.gd")
 const Camera=preload("res://scripts/battlefield_camera.gd")
 const Context=preload("res://scripts/combat_presentation_context.gd")
 const FRAME_RATE=30.
@@ -28,8 +27,8 @@ var cast_dim:=ColorRect.new()
 var prey:=Node3D.new()
 var heal_audio:=AudioStreamPlayer.new()
 var cast_audio:Array[AudioStreamPlayer]=[]
-var barrage := preload("res://scripts/gahui28/skill18.gd").new()
-var suwol := preload("res://scripts/gahui28/suwol18.gd").new()
+var barrage := preload("res://scripts/retouch170/fx49.gd").new()
+var suwol := preload("res://scripts/retouch170/sw51.gd").new()
 var forward:=Vector3.ZERO
 var hero_foot:=Vector3.ZERO
 var enemy_slot:=Vector3.ZERO
@@ -99,7 +98,10 @@ func _sample_water(delta:float) -> void:
 	var aim := camera.unproject_position(_aim())
 	var tip := camera.unproject_position(rig.staff_tip())
 	basic.visible = active == "basic" and rig.visible
-	if basic.visible:
+	if active!="basic" and basic.detached>=0.:
+		basic.visible=true
+		basic.carry(delta*1.5)
+	elif basic.visible:
 		basic.elapsed = age
 		basic.tip = tip
 		basic.target = aim
@@ -108,15 +110,17 @@ func _sample_water(delta:float) -> void:
 		basic.queue_redraw()
 	if active == "barrage":
 		var head := camera.unproject_position(rig.head())
-		for i in Res073.RELEASES.size():
-			if age * FRAME_RATE >= Res073.RELEASES[i] and not water_launches.has(i):
-				water_launches[i] = Res073.spear_origin(head) if i == 3 else tip
-				_play_approved_audio(GENERAL_FINAL_SOUND if i==3 else BASIC_SOUND,0.,i)
-			if age * FRAME_RATE >= Res073.CONTACTS[i] and not water_hits.has(i):
-				water_hits[i] = aim
-				# The extra volley cue does not add a fourth damage event.
-				if i in BARRAGE_DAMAGE_SHOTS:
-					_record_water_hit(9)
+		for i in 3:
+			if age*30.>= [13,23,56][i]*1.3-.00001 and not water_launches.has(i):
+				water_launches[i]=tip
+				_play_approved_audio(TONES[i],0.,i)
+			if age*30.>= [18,27,59][i]*1.3-.00001 and not water_hits.has(i):
+				water_hits[i]=aim
+				_play_approved_audio(TONES[3+i],0.,3+i)
+		if age*30.>=32*1.3-.00001 and not water_hits.has("gather"):
+			water_hits.gather=true
+			_play_approved_audio(TONES[6],0.,6)
+		if age*30.>=56*1.3:cast_audio[6].stop()
 	cast_dim.visible = rig.visible and active in ["barrage", "heal"]
 	var dim := 0.0
 	if cast_dim.visible:

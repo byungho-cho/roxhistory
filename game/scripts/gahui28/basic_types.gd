@@ -6,16 +6,35 @@ var rng=RandomNumberGenerator.new()
 var starts={}
 var ends={}
 const SOUNDS = [
-	[preload("res://assets/characters/gahui28/cast27-0.wav"), preload("res://assets/characters/gahui28/break27-0.wav")],
-	[preload("res://assets/characters/gahui28/cast27-1.wav"), preload("res://assets/characters/gahui28/break27-1.wav")],
-	[preload("res://assets/characters/gahui28/cast27-2.wav"), preload("res://assets/characters/gahui28/break27-2.wav")],
-	[preload("res://assets/characters/gahui28/cast27-3.wav"), preload("res://assets/characters/gahui28/break27-3.wav")],
-	[preload("res://assets/characters/gahui28/cast27-4.wav"), preload("res://assets/characters/gahui28/break27-4.wav")],
+	[preload("res://scripts/retouch170/cast0.wav"), preload("res://scripts/retouch170/break0.wav")],
+	[preload("res://scripts/retouch170/cast1.wav"), preload("res://scripts/retouch170/break1.wav")],
+	[preload("res://scripts/retouch170/cast2.wav"), preload("res://scripts/retouch170/break2.wav")],
+	[preload("res://scripts/retouch170/cast3.wav"), preload("res://scripts/retouch170/break3.wav")],
+	[preload("res://scripts/retouch170/cast4.wav"), preload("res://scripts/retouch170/break4.wav")],
 ]
 const FIRST = [0,2,3]
 var previous=-1.
 var voices=[]
+var detached:=-1.
+var released:=0
+func detach(t:float):
+	detached=t
+	released=0
+	for shot in PATTERNS[pick]:
+		if t>=shot[0]:released+=1
+func carry(dt:float):
+	if detached<0.:return
+	detached+=dt
+	elapsed=detached
+	for j in released:
+		var shot=PATTERNS[pick][j]
+		var contact=shot[0]+shot[1]
+		if previous<contact and elapsed>=contact:voices[(FIRST[pick]+j)*2+1].play()
+	previous=elapsed
+	queue_redraw()
+	if detached>1.3:detached=-1.
 func begin():
+	detached=-1.
 	if bag.is_empty():
 		bag=range(PATTERNS.size())
 		for j in range(bag.size()-1,0,-1):
@@ -86,7 +105,7 @@ func _draw():
 	if pick<0:return
 	if elapsed<.34:
 		crystal(tip,7.2*sin(PI*elapsed/.34),elapsed*4.,.95,false)
-	for idx in PATTERNS[pick].size():
+	for idx in (released if detached>=0. else PATTERNS[pick].size()):
 		var shot=PATTERNS[pick][idx]
 		jet(idx,shot[0],shot[1],shot[2],shot[3])
 var water_shader=Shader.new()

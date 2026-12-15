@@ -4163,7 +4163,7 @@ func advance_entry_visual(delta:float)->void:
 
 func _guest_contacts(id: String, move: String) -> Array:
 	if id == "gahui":
-		return {"attack":[.60],"skill":[.80,1.20,77./30.],"chain":[1.72]}.get(move,[])
+		return {"attack":[.60],"skill":[18.*1.3/30.,27.*1.3/30.,59.*1.3/30.],"chain":[1.72]}.get(move,[])
 	return {"attack":[.555,1.095],"skill":[.62,.90,1.18,1.86],"chain":[2.30]}.get(move,[])
 
 func _begin_guest(i: int, key: String, target: int) -> void:

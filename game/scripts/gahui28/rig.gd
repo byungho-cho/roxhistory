@@ -15,6 +15,7 @@ var wand_player: AnimationPlayer
 var light := Light.new()
 var socket: Transform3D
 var hand: int
+var wide:=false
 var combat := false
 var stopping := false
 
@@ -41,6 +42,7 @@ func initialize() -> void:
 			mesh.material_override = ink
 	sk = body.find_children("*","Skeleton3D",true,false)[0]
 	player = body.find_children("*","AnimationPlayer",true,false)[0]
+	preload("res://scripts/retouch170/clips.gd").bind(player,sk,preload("res://scripts/retouch170/gahui.res"),false)
 	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	wand = Wand.instantiate()
 	add_child(wand)
@@ -62,6 +64,7 @@ func sample(key:String, t:float, single:bool, clock:float) -> void:
 	if key == "attack" and single:
 		clip = "10_SingleLarge"
 		t += maxf(0.,t-.60)/27.
+	if key=="attack" and not single and wide:clip="10_WidePair"
 	if player.current_animation != clip:
 		player.play(clip,0.)
 		player.advance(0.)
