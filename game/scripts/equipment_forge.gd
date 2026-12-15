@@ -225,6 +225,7 @@ func enhance(id:String,rank:int):
 	glow.material.set_shader_parameter("finish",data[1])
 	glow.material.set_shader_parameter("tint",Color(data[2]))
 	glow.material.set_shader_parameter("dagger",id=="saebom")
+	glow.material.set_shader_parameter("warm_material",id in ["uram","gahui","bau"])
 	glow.material.set_shader_parameter("age",0.)
 	glow.show()
 	age=0.
