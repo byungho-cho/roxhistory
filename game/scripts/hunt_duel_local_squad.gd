@@ -861,6 +861,8 @@ func _play(u:Dictionary,key:String)->void:
 	if u.id=="saebom" and campaign_saebom!=null and u.move=="chain" and u.contact>=0. and key!="chain":
 		rally_silver_cast_at=-INF
 		if approved_saebom!=null and rally_veil.landed_at>elapsed:rally_veil.land(elapsed-.5)
+	if key in ["skill","chain"] and u.id in ["bau","gahui"] and u.move=="attack" and (u.contact>=0. or u.id=="gahui"):
+		_carry_launched(u)
 	u.actor.play(key);u.move=key;u.age=0.0;u.contact=-1.0
 	if int(u.slot)<huds.size() and key in ["chain","counter"]:
 		huds[int(u.slot)].notify_skill_started("chain")
@@ -2301,6 +2303,7 @@ func _step(dt:float)->void:
 	if not story_outcome.is_empty():return
 	elapsed+=dt
 	strike_cues.clear()
+	if not carried_shots.is_empty():_advance_launched()
 	var demonstrating:=story_demo_active()
 	if demonstrating:join_presentation_seconds+=dt
 	opening_age+=dt
@@ -4170,7 +4173,45 @@ func _guest_contacts(id: String, move: String) -> Array:
 	if id == "gahui":
 		return {"attack":[.60],"skill":[18.*1.3/30.,27.*1.3/30.,59.*1.3/30.],"chain":[1.72]}.get(move,[])
 	return {"attack":[.50,.71+1./6.],"skill":[.62,.90,1.18,1.86],"chain":[2.30]}.get(move,[])
+
+# Ownership transfers only on interruption. Uninterrupted attacks stay on the
+# regular contact clock, and unlaunched shots are never scheduled.
 var combat_ground:TextureRect
+var carried_shots:Array[Dictionary]=[]
+func _carry_launched(u:Dictionary)->void:
+	var pv=u.actor.preview
+	var beat:=int(u.guest_hit)
+	var rate:=_action_rate(u)
+	var at:float=u.age
+	var release:float
+	if u.id=="bau":
+		release=pv.source.approved.RELEASES[beat]
+	else:
+		var basic=pv.source.basic
+		release=basic.PATTERNS[basic.pick][0][0]
+		# Both volleys share one damage event. A late cast can still overlap the second visual.
+		if at>=release:basic.detach(at)
+	if at<release or u.contact<at:return
+	carried_shots.append({"owner":u.slot,"target":u.victim,"part":beat,"time":elapsed+(u.contact-at)/rate,"rate":rate,"origin":pv.position})
+	if u.id=="bau":pv.source.approved.keep_ball(beat)
+
+func _advance_launched()->void:
+	for idx in range(carried_shots.size()-1,-1,-1):
+		var shot:=carried_shots[idx]
+		var u:=units[shot.owner]
+		var pv=u.actor.preview
+		var j:int=shot.target
+		var valid:bool=j>=ally_slots and j<units.size() and units[j].hp>0 and u.hp>0
+		var remaining:float=(shot.time-elapsed)*shot.rate
+		if remaining>.000001 and valid:continue
+		carried_shots.remove_at(idx)
+		if u.id=="bau":pv.source.approved.finish_ball(shot.part,valid)
+		elif not valid:pv.source.basic.detached=-1.
+		if not valid:continue
+		var total:=int(_campaign_ally_stats(shot.owner).attack)
+		if float(u.rally)>elapsed:total=roundi(total*1.20)
+		var amount:=ChapterEnemyLevels.shared_damage(total,_guest_contacts(u.id,"attack").size(),shot.part)
+		if amount>0:_damage(shot.owner,j,amount,"attack")
 
 func _begin_guest(i: int, key: String, target: int) -> void:
 	var u := units[i]
