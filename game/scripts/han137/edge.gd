@@ -62,9 +62,10 @@ func sample():
   cut_radius=0.
  if phase>=.333 and not hit1:
   hit1=true;contact(now,0);stats.first+=1
+  b.story_contact_audio.emit("res070_han_first",3)
  if phase>=.889 and not hit2:
   hit2=true;contact(now,1);stats.second+=1
-  b.story_contact_audio.emit("res070_han_basic",3)
+  b.story_contact_audio.emit("res070_han_second",3)
  prior_phase=phase
  while not history.is_empty() and now-float(history[0].born)>1.25:history.pop_front()
  while not contacts.is_empty() and now-float(contacts[0].at)>.55:contacts.pop_front()

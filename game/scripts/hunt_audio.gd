@@ -32,8 +32,10 @@ const CAMPAIGN_CUES := ["han_basic","han_skill","han_chain","han_hit","han_heavy
 
 const WildlifeAudio := preload("res://scripts/hunt_wildlife_audio.gd")
 const HAN_ATTACK_STREAMS := {
+	"res070_han_first": preload("res://scripts/retouch170/first.wav"),
+	"res070_han_second": preload("res://scripts/retouch170/second.wav"),
 	"res070_han_basic": preload("res://assets/audio/han-res070/01-Han-Basic-Frost.wav"),
-	"res070_han_skill": preload("res://assets/audio/han-res070/approved-draw.wav"),
+	"res070_han_skill": preload("res://scripts/retouch170/draw.wav"),
 	"res070_han_chain": preload("res://assets/audio/han-res070/03-Han-Ultimate-Spear-Rain.wav"),
 }
 
@@ -125,6 +127,7 @@ func cue(id: String, priority := 1) -> void:
 		return
 	if id in ["res070_han_skill","campaign_bom_skill"]:
 		var timeline:=han_skill_sound if id=="res070_han_skill" else bom_skill_sound
+		if id=="res070_han_skill":han_attack.stop()
 		timeline.begin();timeline.sample(0.,enabled and not paused)
 		return
 	if not enabled or paused:return
