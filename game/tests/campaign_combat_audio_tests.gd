@@ -22,10 +22,20 @@ func run()->void:
 		if id=="bom_chain" and "--await-rally-asset" in OS.get_cmdline_user_args():continue
 		check(sound.streams.has("campaign_"+id),"runtime stream loads: "+id)
 	var h=make(2)
-	for spec in [["attack","campaign_han_basic"],["skill","campaign_han_skill"],["chain","campaign_han_chain"]]:
+	# R5 sounds are driven by animation beats and cast start, not generic damage.
+	h._begin(0,"attack",3)
+	for age in [.01,.34,.36,1.20,1.23]:
+		h.units[0].age=age
+		h.story_han_basic_v6.sample()
+	h._damage(0,3,1,"attack")
+	for cue in ["res070_han_first","res070_han_second"]:
+		check(cues.count(cue)==1 and Audio.HAN_ATTACK_STREAMS.has(cue),"Han swing once "+cue)
+	check(not cues.has("campaign_han_basic"),"no obsolete contact sound")
+	for key in ["skill","chain"]:
 		cues.clear()
-		h._damage(0,3,1,spec[0])
-		check(cues.count(spec[1])==1,"Han real story contact: "+spec[0])
+		h._begin(0,key,3)
+		h._damage(0,3,1,key)
+		check(cues.count("res070_han_"+key)==1 and not cues.has("campaign_han_"+key),"Han cast once "+key)
 	cues.clear()
 	h.units[0].move="idle"
 	h._damage(3,0,1,"attack")
@@ -49,7 +59,8 @@ func run()->void:
 		cues.clear()
 		b._begin(2,spec[0],3)
 		b._damage(2,3,1,spec[0])
-		check(cues.count(spec[1])==1 and not cues.has(spec[2]),"Saebom launch and contact do not double: "+spec[0])
+		var expected="campaign_bom_"+["arc","solo","rise"][b.campaign_saebom.v3_adapter.style] if spec[0]=="attack" else spec[1]
+		check(cues.count(expected)==1 and not cues.has(spec[2]) and (spec[0]!="attack" or not cues.has("campaign_bom_basic")),"Saebom launch and contact do not double: "+spec[0])
 	cues.clear()
 	b.units[2].story_arrival_rally=true
 	b._begin(2,"chain",3)
@@ -65,11 +76,17 @@ func run()->void:
 	u.units[1].hp=u.units[1].max_hp
 	u.units[1].story_dormant=false
 	cues.clear()
-	u._damage(1,3,1,"attack")
-	check(cues.count("campaign_uram_basic")==1,"Uram basic uses campaign asset")
+	u.units[1].feet=u.units[3].feet-Vector2(60,0)
+	u._begin(1,"attack",3)
+	var pattern=int(u.units[1].uram_pattern)
+	for cue in Squad.UramCombo.CUES[pattern]:
+		u._resolve(1)
+		check(cues.count(cue)==1 and sound.streams.has(cue),"Uram hit once "+cue)
+	check(not cues.has("campaign_uram_basic"),"no duplicate generic punch")
 	cues.clear()
-	u.units[1].victim=3
-	u._resolve_uram_taunt()
+	u._begin(1,"skill",3)
+	u._resolve(1)
+	u._resolve(1)
 	check(cues.count("campaign_uram_skill")==1,"Uram taunt sounds once")
 	cues.clear()
 	u._finish_uram_ordinary_counter(3)
@@ -80,7 +97,7 @@ func run()->void:
 	u.units[1].actor.duration=.8
 	u.units[1].guard_source=3
 	u.units[1].guarded=false
-	u._damage(3,1,1,"attack")
+	u._damage(3,1,1,"skill")
 	check(cues.count("campaign_uram_parry")==1 and not cues.has("campaign_uram_counter"),"Successful parry excludes ordinary counter cue")
 	u.free()
 	sound.free()

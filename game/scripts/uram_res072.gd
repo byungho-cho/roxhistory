@@ -32,6 +32,10 @@ var wave: ColorRect
 
 
 func install(parent: Node2D) -> void:
+	# Prepare the atlas mesh for the roar before the first guard contact.
+	for index in range(18,38):
+		var f:Array=Art.TAUNT_SPIRIT_FRAMES[index]
+		_roar_grid(index,f,Art.TAUNT_SPIRIT_TEXTURES[f[0]],Vector2(f[3],f[4]),Vector2(f[5],f[6]))
 	slam_pressure=ColorRect.new()
 	slam_pressure.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	slam_pressure.size=Vector2(3200,1900)
@@ -67,6 +71,14 @@ func install(parent: Node2D) -> void:
 	flare.material=fire_material
 	flare.hide()
 	parent.get_parent().add_child(flare)
+	breath_soft=GradientTexture2D.new()
+	breath_soft.width=32
+	breath_soft.height=32
+	breath_soft.fill=GradientTexture2D.FILL_RADIAL
+	breath_soft.fill_from=Vector2(.5,.5)
+	breath_soft.fill_to=Vector2(1.,.5)
+	breath_soft.gradient=Gradient.new()
+	breath_soft.gradient.colors=PackedColorArray([Color.WHITE,Color(1.,1.,1.,0.)])
 	wave = ColorRect.new()
 	wave.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wave.size = WAVE_CENTER * 2.0
@@ -144,7 +156,7 @@ func draw(canvas: CanvasItem, now: float, shield: Vector2, waist: Vector2, foot:
 	flare.position=foot-Vector2(220,270)*visual_scale*1.35
 	flare.scale=Vector2.ONE*visual_scale*1.35
 	(flare.material as ShaderMaterial).set_shader_parameter("age",1.82+.88*phase)
-	if phase>=PARRY_SHOVE:
+	if phase>=PARRY_SHOVE and phase<PARRY_SHOVE+1.015:
 		pressure.visible=true
 		pressure.position=foot-Vector2(1200,700)
 		(pressure.material as ShaderMaterial).set_shader_parameter("age",phase-PARRY_SHOVE)
@@ -259,6 +271,31 @@ func _draw_taunt_embers(canvas:CanvasItem, age:float, foot:Vector2, visual_scale
 		canvas.draw_line(point+Vector2(0,3.8)*visual_scale,point,Color(1.,.59,.17,opacity),1.1*visual_scale,true)
 
 
+# The atlas frames share one topology. Keep UVs and the two held poses
+# per frame, and only deform the grid during the actual roar transition.
+const ROAR_X := 16
+const ROAR_Y := 24
+var roar_indices := PackedInt32Array()
+var roar_frames := {}
+var breath_soft: GradientTexture2D
+
+func _roar_grid(index:int, f:Array, texture:Texture2D, size:Vector2, offset:Vector2)->Dictionary:
+	if roar_frames.has(index):return roar_frames[index]
+	var rest:=PackedVector2Array()
+	var uv_map:=PackedVector2Array()
+	var build_indices:=roar_indices.is_empty()
+	var atlas_size:=texture.get_size()
+	for y in ROAR_Y+1:
+		for x in ROAR_X+1:
+			var uv:=Vector2(float(x)/ROAR_X,float(y)/ROAR_Y)
+			rest.append(offset+uv*size)
+			uv_map.append((Vector2(f[1],f[2])+uv*size)/atlas_size)
+			if build_indices and x<ROAR_X and y<ROAR_Y:
+				var i:=y*(ROAR_X+1)+x
+				roar_indices.append_array(PackedInt32Array([i,i+1,i+ROAR_X+1,i+1,i+ROAR_X+2,i+ROAR_X+1]))
+	roar_frames[index]={"rest":rest,"uv":uv_map}
+	return roar_frames[index]
+
 func _draw_braced_jingak(canvas:CanvasItem,age:float,foot:Vector2,base_scale:float,facing:float,gain:float=1.)->void:
 	var growth:=smoothstep(.18,1.22,age)
 	var fade:=1.-smoothstep(2.40,2.97,age)
@@ -274,22 +311,20 @@ func _draw_braced_jingak(canvas:CanvasItem,age:float,foot:Vector2,base_scale:flo
 	var roar:=smoothstep(1.94,2.075,age)*(1.-smoothstep(2.28,2.70,age))
 	canvas.draw_set_transform(anchor,0.,Vector2(facing,1.)*scale_value)
 	var texture:Texture2D=Art.TAUNT_SPIRIT_TEXTURES[f[0]]
-	var vertices:=PackedVector2Array()
-	var uv_map:=PackedVector2Array()
-	var colors:=PackedColorArray()
-	var indices:=PackedInt32Array()
-	const NX:=16
-	const NY:=24
-	for y in NY+1:
-		for x in NX+1:
-			var uv:=Vector2(float(x)/NX,float(y)/NY)
-			vertices.append(_jingak_roar_point(offset+uv*size,roar))
-			uv_map.append((Vector2(f[1],f[2])+uv*size)/texture.get_size())
-			colors.append(Color(1.,1.,1.,opacity))
-			if x<NX and y<NY:
-				var i:=y*(NX+1)+x
-				indices.append_array(PackedInt32Array([i,i+1,i+NX+1,i+1,i+NX+2,i+NX+1]))
-	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),indices,vertices,colors,uv_map,PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
+	if roar<=0.:
+		canvas.draw_texture_rect_region(texture,Rect2(offset,size),Rect2(Vector2(f[1],f[2]),size),Color(1.,1.,1.,opacity))
+	else:
+		var grid:=_roar_grid(index,f,texture,size,offset)
+		var vertices:PackedVector2Array=grid.rest
+		if roar==1. and grid.has("held"):
+			vertices=grid.held
+		else:
+			vertices=vertices.duplicate()
+			for i in vertices.size():
+				vertices[i]=_jingak_roar_point(vertices[i],roar)
+			if roar==1.:grid.held=vertices
+		var colors:=PackedColorArray([Color(1.,1.,1.,opacity)])
+		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(),roar_indices,vertices,colors,grid.uv,PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
 	# Facial anchors are local to the selected atlas frame and follow the same pose.
 	var hot:=smoothstep(.50,1.84,age)*growth*fade*gain
 	for eye_uv in [Vector2(.545,.139),Vector2(.672,.155)]:
@@ -345,9 +380,10 @@ func _draw_jingak_breath(canvas:CanvasItem,nose:Vector2,age:float,fade:float)->v
 			var drift:=sin(float(i)*2.4+u*4.)*(.5+u*3.)
 			var point:=nose+dir*(2.+travel*pow(u,.8))+normal*drift+Vector2(0,-u*u*7.)
 			var radius:=lerpf(1.1,5.5 if pulse<2 else 8.,u)
-			for shell in range(5,0,-1):
-				var a:=life*strength*.047*(1.-.045*float(i))
-				canvas.draw_circle(point,radius*float(shell)/5.,Color(.95,.87,.69,a))
+			# A single radial sprite replaces five overlapping translucent discs.
+			var a:=life*strength*.225*(1.-.045*float(i))
+			var extent:=Vector2.ONE*radius*1.1
+			canvas.draw_texture_rect(breath_soft,Rect2(point-extent,extent*2.),false,Color(.95,.87,.69,a))
 
 func _sync_parry_hint(now:float,hint:Dictionary={})->void:
 	if hint.is_empty():hint=parry_hint

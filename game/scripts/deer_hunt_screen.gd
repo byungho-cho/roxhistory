@@ -561,6 +561,93 @@ func _ready() -> void:
 	fit_layout()
 	update_actors(0.1)
 	build_arrival()
+	if DisplayServer.get_name()!="headless":
+		_prime_combat_materials()
+
+# A hidden CanvasItem is culled. Draw the participating effects in a tiny
+# isolated viewport for one frame so first use doesn't compile during combat.
+func _prime_combat_materials() -> void:
+	var shaders:Array[Shader]=[
+		preload("res://scripts/hud_ready_interior.gdshader"),
+		preload("res://scripts/wildlife164/polish.gdshader"),
+		preload("res://scripts/wildlife164/spark.gdshader"),
+	]
+	if 0 in prep_ally_indices:
+		shaders.append_array([
+			preload("res://scripts/han137/crescent.gdshader"),
+			preload("res://scripts/han_basic_v6/ground.gdshader"),
+			preload("res://scripts/han137/frost.gdshader"),
+			preload("res://scripts/han137/hail_ground.gdshader"),
+			preload("res://scripts/han137/hail_frost.gdshader"),
+			preload("res://scripts/han137/split.gdshader"),
+		])
+	if 1 in prep_ally_indices or "uram" in chapter_story_encounter.get("party",[]):
+		shaders.append_array([
+			preload("res://scripts/uram_00129/fist.gdshader"),
+			preload("res://scripts/uram_00129/ground.gdshader"),
+			preload("res://scripts/uram_plant_impact.gdshader"),
+			preload("res://scripts/jingak_hint_dissolve.gdshader"),
+			preload("res://scripts/res060/parry.gdshader"),
+			preload("res://scripts/uram_ultimate_pressure.gdshader"),
+			preload("res://scripts/uram_res072_wave.gdshader"),
+			preload("res://scripts/uram_taunt_flare.gdshader"),
+			preload("res://scripts/uram_taunt_pressure.gdshader"),
+			preload("res://scripts/wildlife/parry_halo.gdshader"),
+			preload("res://scripts/wildlife/parry_focus.gdshader"),
+		])
+		if chapter_story_number==10:
+			shaders.append(preload("res://scripts/wildlife/boss_wave.gdshader"))
+	if 2 in prep_ally_indices or "saebom" in chapter_story_encounter.get("party",[]):
+		shaders.append(preload("res://scripts/saebom_approved/rally_golden_veil.gdshader"))
+	# Match the wildlife sweep and boar charge variants used in combat.
+	if chapter_story_number > 0:
+		shaders.append(preload("res://scripts/wildlife/softjade.gdshader"))
+		if chapter_story_number >= 5:
+			shaders.append(preload("res://scripts/res056/boar_eye_flame.gdshader"))
+		if chapter_story_number == 10:
+			shaders.append(preload("res://scripts/res056/boar_wind_cap.gdshader"))
+	var target:=SubViewport.new()
+	target.size=Vector2i(4,4)
+	target.disable_3d=true
+	target.gui_disable_input=true
+	target.render_target_update_mode=SubViewport.UPDATE_ONCE
+	add_child(target)
+	var rim:=preload("res://scripts/ready_circle_electricity.gd").new()
+	rim.position=Vector2(2,2)
+	rim.scale=Vector2.ONE*.04
+	target.add_child(rim)
+	for shader in shaders:
+		var probe:=ColorRect.new()
+		probe.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		probe.size=Vector2(4,4)
+		var mat:=ShaderMaterial.new()
+		mat.shader=shader
+		probe.material=mat
+		target.add_child(probe)
+	# Touch the fist atlas and its first fracture before simultaneous melee.
+	if 1 in prep_ally_indices or "uram" in chapter_story_encounter.get("party",[]):
+		for atlas in [preload("res://assets/uram501/amber.png"),preload("res://assets/uram501/fracture.png")]:
+			var sprite:=Sprite2D.new()
+			sprite.texture=atlas
+			sprite.centered=false
+			sprite.region_enabled=true
+			sprite.region_rect=Rect2(0,0,192,128)
+			sprite.scale=Vector2(4./192.,4./128.)
+			target.add_child(sprite)
+	# Han's crescent uses canvas triangles, a different GL program from rectangles.
+	if 0 in prep_ally_indices:
+		var ribbon := Node2D.new()
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://scripts/han137/crescent.gdshader")
+		ribbon.material = material
+		target.add_child(ribbon)
+		ribbon.draw.connect(func():
+			RenderingServer.canvas_item_add_triangle_array(ribbon.get_canvas_item(),
+				PackedInt32Array([0,1,2]), PackedVector2Array([Vector2.ZERO,Vector2(4,0),Vector2(0,4)]),
+				PackedColorArray([Color.WHITE,Color.WHITE,Color.WHITE]),
+				PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN]))
+		, CONNECT_ONE_SHOT)
+	RenderingServer.frame_post_draw.connect(target.queue_free,CONNECT_ONE_SHOT)
 
 func _install_hunt_map() -> void:
 	# Extend the map just beyond its painted edges so the complete view can pan
@@ -2588,6 +2675,9 @@ func start_combat(automatic := false) -> void:
 			_refresh_quick_deploy()
 			return
 	if not _persist_hunt_formation(automatic):return
+	# Quick starts can beat the normal staging pass.
+	if chapter_story_preview and 0 in prep_ally_indices and not is_instance_valid(staged_squad):
+		_stage_combat_frame(true)
 	clear_formation_drag()
 	pan_pointer = -2
 	touch_points.clear()
@@ -2932,17 +3022,10 @@ var spear_wake := PackedVector2Array()
 const NativeHud := preload("res://scripts/hunt_production_hunt_presentation.gd")
 var native_hud := NativeHud.new(prey_art)
 var first_blood_age := -INF
-var cast_notices: Array = [null,null,null]
 var rally_cast_notice:Dictionary={}
 var ready_phase: Array[float] = [0.,0.,0.]
 var ring_sizing: Array[Vector2] = []
 var tracked_party_hp: Array[int] = []
-
-
-func _mark_hunt_cast(index:int, linked:bool) -> void:
-	if index>=0 and index<cast_notices.size() and index<party_cards.size():
-		var hud=party_cards[index].hud
-		cast_notices[index]={"texture":hud.chain_art.texture if linked else hud.badge_art.texture,"linked":linked,"age":0.0}
 
 
 func _field_ring(actor,index:int) -> Rect2:
@@ -2986,23 +3069,15 @@ func _tick_native_hud(elapsed:float) -> void:
 		if not is_finite(first_blood_age) and (rules.deer_hp<tracked_party_hp[3] or rules.party_hp[0]<tracked_party_hp[0] or rules.party_hp[1]<tracked_party_hp[1] or rules.party_hp[2]<tracked_party_hp[2]):
 			first_blood_age=0.0
 	for i in 3:
-		if cast_notices[i]!=null:
-			cast_notices[i].age += elapsed
-			if cast_notices[i].age>=NativeHud.CAST_SECONDS: cast_notices[i]=null
 		var sp := rules.orbs(i)
 		ready_phase[i] += elapsed * (2.0 if sp>=3 else 1.5) / 2.4
 	if is_finite(first_blood_age):first_blood_age+=elapsed
 	tracked_party_hp.assign([rules.party_hp[0],rules.party_hp[1],rules.party_hp[2],rules.deer_hp])
 
 
-func _draw_native_weapon_and_notices(dest:Node2D) -> void:
-	for i in cast_notices.size():
-		var notice:Variant=cast_notices[i]
-		if notice!=null and rules.party_hp[i]>0:
-			native_hud.draw_cast_notice(dest,hunters[i].position-Vector2(0,64),hunter_markers[i],notice.texture,notice.linked,notice.age)
-	# One existing overhead slot per actor; a real 2SP transient keeps precedence.
+func _draw_rally_status(dest:Node2D) -> void:
 	var rally_slot:=RULES.SAEBOM
-	if not rally_cast_notice.is_empty() and rules.party_hp[rally_slot]>0 and cast_notices[rally_slot]==null:
+	if not rally_cast_notice.is_empty() and rules.party_hp[rally_slot]>0 and (rules.rally_remaining[rally_slot]>0. or rally_cast_notice.fade>=0.):
 		native_hud.draw_rally_cast_notice(dest,hunters[rally_slot].position-Vector2(0,64),hunter_markers[rally_slot],rally_cast_notice.texture,rally_cast_notice.age,rules.rally_remaining[rally_slot],rally_cast_notice.fade)
 
 
@@ -3120,7 +3195,7 @@ func _draw_normal_hunt_art(front:bool) -> void:
 		for puff in prey_dust:
 			prey_art.draw_dust(puff.at,puff.age,dest)
 	if front:
-		_draw_native_weapon_and_notices(dest)
+		_draw_rally_status(dest)
 		if rules.deer_hp > 0 and rules.prey_stun_remaining > 0.0:_draw_uram_prey_stun(dest)
 	if front and _prey_is_adult() and prey_fx_tip.is_finite():
 		prey_art.draw_charge(deer.position,prey_fx_tip,prey_charge_progress,pose == "counter" and pose_clock <= .29,prey_wake,manual_combat_clock,dest)
@@ -3243,7 +3318,6 @@ func _submit_manual_chain(index: int) -> void:
 		guard_prey_origin = deer.position
 		guard_generation = generation
 		last_guard_contact.clear()
-		if guard_active: _mark_hunt_cast(1,true)
 	else:
 		manual_pending.append({"index":index,"id":"rally" if index == RULES.SAEBOM else ManualHunt.HAN_SPEAR_3, "ordered_finisher":accepted_finisher})
 		_execute_reserved_followup()
@@ -3260,7 +3334,6 @@ func _execute_uram_field_reserve() -> bool:
 		return false
 	uram_field_reserved = false
 	play_pose(URAM_FIELD_CAST)
-	_mark_hunt_cast(1,true)
 	return true
 
 
@@ -3848,9 +3921,7 @@ func _on_party_skill_requested(action: String, index: int) -> void:
 		_submit_manual_chain(index)
 		return
 	if index == RULES.SAEBOM:
-		var previous_charge:float = rules.charges[index]
 		use_skill(RULES.PARTY_SKILLS[index],2)
-		if rules.charges[index]<previous_charge: _mark_hunt_cast(index,false)
 	elif _can_hunt_2sp(index) and rules.reserve_manual(index,2):
 		if index==0 and _is_first_hunt_han_basic():
 			# A manual cast replaces this actor's basic, never the independent prey action.
@@ -3922,8 +3993,6 @@ func play_pose(id: String) -> void:
 		rally_art.start(RULES.SAEBOM)
 		var hud:Control=party_cards[RULES.SAEBOM].hud
 		rally_cast_notice={"texture":hud.chain_art.texture,"age":0.,"was_active":false,"fade":-1.}
-	elif _is_native_manual(id):
-		_mark_hunt_cast(rules.attacker,id == ManualHunt.HAN_SPEAR_3)
 	pose_clock = 0.0
 	if not _uses_forest_duel_spacing():
 		if id == ManualHunt.HAN_SPEAR_3: _sample_han_chain_travel()
@@ -3962,14 +4031,17 @@ func _sample_first_hunt_res070(clock: float) -> void:
 var staged_squad:Node2D
 var staging_next_frame:=0
 
-func _stage_combat_frame()->void:
+func _stage_combat_frame(before_vs:=false)->void:
 	if not chapter_story_preview or chapter_record_entry or chapter_story_number<1 or running or result_shown or is_instance_valid(chapter_story_battle):return
 	# Leave presentation frames between uploads while the player is choosing.
 	# Starting immediately still uses the VS window and synchronous fallback.
-	if transition_elapsed<0. and Engine.get_process_frames()<staging_next_frame:return
+	if not before_vs and transition_elapsed<0. and Engine.get_process_frames()<staging_next_frame:return
 	if not is_instance_valid(staged_squad):
 		if not arrival_finished and transition_elapsed<0.:return
+		var entry_tick:=Time.get_ticks_usec()
 		var backend:GDScript=load("res://scripts/hunt_duel_local_squad.gd")
+		if OS.get_cmdline_user_args().has("--profile-battle-entry"):
+			print("ENTRY481 initial backend us ",Time.get_ticks_usec()-entry_tick)
 		if backend==null or not backend.can_instantiate():return
 		var candidate=backend.new()
 		if not candidate.configure_story_encounter(chapter_story_encounter):
@@ -3979,6 +4051,9 @@ func _stage_combat_frame()->void:
 		candidate.process_mode=Node.PROCESS_MODE_DISABLED
 		canvas.add_child(candidate)
 		staged_squad=candidate
+		if "han" in candidate.story_encounter.party:
+			candidate._warm_finisher()
+	if before_vs:return
 	if staged_squad.story_encounter==chapter_story_encounter:
 		staged_squad.battlefield_angles=battlefield_angles
 		if not staged_squad.units.is_empty():return
@@ -4296,7 +4371,7 @@ func _process(delta: float) -> void:
 	if running and combat_delta>.018:
 		var steps:=ceili(combat_delta*60.)
 		for i in steps:
-			_tick_hunt_frame(combat_delta/float(steps))
+			_tick_hunt_frame(combat_delta/float(steps), i == steps-1)
 	else:_tick_hunt_frame(combat_delta)
 	if _uses_forest_duel_spacing():
 		BattleToon.apply(deer.camera, 0.72)
@@ -4339,7 +4414,7 @@ func _cinematic_owns_camera() -> bool:
 			or chapter_story_battle.story_controls_locked()))
 
 
-func _tick_hunt_frame(delta: float) -> void:
+func _tick_hunt_frame(delta: float, final_step := true) -> void:
 	if is_instance_valid(stone_opening):stone_opening.set_paused(not app.application_active or exit_popup!=null or app.modal)
 	if is_instance_valid(branch_video):branch_video.paused=not app.application_active or exit_popup!=null or app.modal
 	if is_instance_valid(story_cutin):
@@ -4375,7 +4450,7 @@ func _tick_hunt_frame(delta: float) -> void:
 		solo_han_cinema.present(tip)
 		ground.self_modulate = solo_han_cinema.foreground_tint() if solo_han_cinema.active() else Color.WHITE
 		return
-	_advance_hunt_frame(delta)
+	_advance_hunt_frame(delta, final_step)
 	_sample_first_hunt_res070(manual_combat_clock)
 	if first_hunt_crescents != null and not result_shown and not is_instance_valid(chapter_story_battle):
 		var dim := 0.0
@@ -4395,7 +4470,7 @@ func _tick_hunt_frame(delta: float) -> void:
 		first_hunt_crescents.advance(manual_combat_clock)
 
 
-func _advance_hunt_frame(delta: float) -> void:
+func _advance_hunt_frame(delta: float, final_step := true) -> void:
 	if formation_vs != null and transition_elapsed >= 0.0:
 		advance_transition(delta)
 		return
@@ -4405,7 +4480,11 @@ func _advance_hunt_frame(delta: float) -> void:
 		if chapter_story_battle.story_outcome.is_empty() or had_cinema:
 			chapter_story_battle.effect_level = app.battle_effect_level()
 			chapter_story_battle.hud_sound_enabled=hunt_audio.enabled and not hunt_audio.paused
-			chapter_story_battle.tick(delta, false, delta, delta / maxf(.0001,battle_speed * Engine.time_scale))
+			chapter_story_battle.tick(delta, false, delta, delta / maxf(.0001,battle_speed * Engine.time_scale), final_step)
+			if chapter_story_battle.pending_pose_time > 0.0:
+				# Camera smoothing still integrates the original fixed steps.
+				update_camera(delta)
+				return
 		if not had_cinema:update_camera(delta)
 		ground.self_modulate = Color.WHITE.lerp(Color.BLACK, chapter_story_battle.campaign_cast_dim() * (chapter_story_battle.parry_cue.dim_weight if chapter_story_battle.parry_cue else 1.0))
 		if had_cinema:
@@ -5530,7 +5609,6 @@ func _tick_first_hunt_drop(delta: float) -> void:
 	if first_hunt_end_age < 0.0:
 		first_hunt_end_age = 0.0
 		if is_instance_valid(first_hunt_res070): first_hunt_res070.cancel()
-		cast_notices = [null,null,null]
 		rally_cast_notice.clear()
 		rally_veil.clear()
 		if first_hunt_crescents != null: first_hunt_crescents.clear_cast_effects()

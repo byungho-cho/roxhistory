@@ -1,6 +1,6 @@
 shader_type canvas_item;
-render_mode unshaded;
-uniform sampler2D view_tex:hint_screen_texture,repeat_disable,filter_linear;
+render_mode unshaded, blend_premul_alpha;
+// Composite the stationary tear directly. Its background contribution is 1 - coverage.
 uniform vec2 point;uniform vec2 axis;
 uniform float f;uniform float amount;
 float hash(vec2 v){return fract(sin(dot(v,vec2(42.127,74.516)))*4375.61);}
@@ -17,6 +17,7 @@ void fragment(){
  float dist=dot((SCREEN_UV-point)/SCREEN_PIXEL_SIZE,vec2(-dir.y,dir.x))*SCREEN_PIXEL_SIZE.x;
  // Map the entire tear including its light tips to the middle half.
  float x=(SCREEN_UV.x-.25)*2.;
+ if (abs(x-.5)>=.5 || abs(dist)>.065 || f>=310.) { discard; }
  float ends=1.-smoothstep(.425,.5,abs(x-.5));
  float sx=(x-.5)*1.5+.5;
  float radial=abs(x-.5)*3.;
@@ -29,7 +30,7 @@ void fragment(){
  float seed=side*8.+22.;
  float rip=jag(x*23.,seed)*.010+jag(x*74.,seed+1.)*.006+jag(x*235.,seed+2.)*.0026;
  float width=open*taper*(.021+ .004*cos(15.*(sx-.508))+rip)/3.;
- vec3 bg=texture(view_tex,SCREEN_UV).rgb;
+
  float d=abs(y);
  float rim=abs(d-width);
  float gate=1.-smoothstep(0.,.05,x-1.13*smoothstep(206.,211.,f)+.05);
@@ -40,7 +41,7 @@ void fragment(){
  float loss=smoothstep(progress*1.22-.17,progress*1.22+.015,erode);
  float fade=1.-smoothstep(.03,1.,progress);
  float visibility=loss*fade;
- vec3 intact=bg;
+
  float k=ends*gate*(.57+.43*sqrt(taper));
  float fleck=fracture(vec2(x*92.,y*245.));
  vec3 abyss=vec3(.002,.004,.024)+vec3(.018,.115,.26)*exp(-rim*528.)*(.6+fleck);
@@ -66,7 +67,7 @@ void fragment(){
   sky+=vec3(.12,.22,.46)*exp(-abs(throat-.008)*790.)*(.5+cloud);
   abyss+=sky*smoothstep(.005,.009,throat)*smoothstep(.0,.005,rim*3.)*open;
  }
- bg=mix(bg,abyss,ends*open*body* (1.-smoothstep(width-.0006,width+.0006,d)));
+ float coverage=ends*open*body*(1.-smoothstep(width-.0006,width+.0006,d))*visibility;
  float hot=exp(-rim*(1340.+open*490.))*(2.1+open*(fleck-.6)*2.);
  float bloom=exp(-rim*mix(410.,282.,body))*(.38+open*fleck*body*.78);
  float snap=0.;
@@ -79,5 +80,5 @@ void fragment(){
   float branch=abs(y*s-width-drift);
   teeth+=exp(-branch*1800.)*smoothstep(0.,.12,u)*(1.-smoothstep(.15,1.,u))*step(0.,s*y);
  }
- COLOR=vec4(mix(intact,bg+k*(vec3(.68,.98,1.)*hot+vec3(.07,.53,1.)*bloom+vec3(.42,.79,1.)*snap+vec3(.36,.8,1.)*teeth*open*taper),visibility),1.);
+ COLOR=vec4(abyss*coverage+visibility*k*(vec3(.68,.98,1.)*hot+vec3(.07,.53,1.)*bloom+vec3(.42,.79,1.)*snap+vec3(.36,.8,1.)*teeth*open*taper),coverage);
 }

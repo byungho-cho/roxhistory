@@ -128,6 +128,7 @@ static func draw_charge_lines(layer:Node2D, pose_frame:float, feet:Vector2, scal
 	var body:=smoothstep(5.,26.,pose_frame)*(1.-smoothstep(42.,51.,pose_frame))
 	var squeeze:=smoothstep(19.,42.,pose_frame)
 	layer.draw_set_transform(feet,0.,Vector2.ONE*scale)
+	var batch := preload("res://scripts/combat_stroke_batch.gd").new()
 	for i in 14:
 		var seed:=fposmod(float(i)*.618034,1.)
 		var phase:=fposmod(pose_frame/(14.+float(i%4)*1.8)+seed,1.)
@@ -142,9 +143,10 @@ static func draw_charge_lines(layer:Node2D, pose_frame:float, feet:Vector2, scal
 		var brightness:=body*pow(sin(PI*phase),.75)*(.71+.28*seed)
 		var bend:=Vector2(sign_x*.8,0)
 		var pts:=PackedVector2Array([tail,tail.lerp(head,.52)+bend,head])
-		layer.draw_polyline(pts,Color(1.,.64,.06,brightness*.44),4.4,true)
-		layer.draw_polyline(pts,Color(1.,.88,.22,brightness),2.15,true)
-		layer.draw_line(head,head.lerp(tail,.20),Color(1.,.99,.73,brightness),1.25,true)
+		batch.stroke(pts,4.4,Color(1.,.64,.06,brightness*.44))
+		batch.stroke(pts,2.15,Color(1.,.88,.22,brightness))
+		batch.stroke(PackedVector2Array([head,head.lerp(tail,.20)]),1.25,Color(1.,.99,.73,brightness))
+	batch.submit(layer)
 	var flare:=smoothstep(41.,45.,pose_frame)*(1.-smoothstep(46.,54.,pose_frame))
 	if flare>.001:
 		for i in 5:

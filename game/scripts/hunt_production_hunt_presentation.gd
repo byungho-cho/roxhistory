@@ -1,14 +1,14 @@
 extends RefCounted
 ## TEST35 presentation only; callers provide accepted events and live projected anchors.
 const HeadHud := preload("res://scripts/battle_head_hud.gd")
-const CAST_SECONDS := .74
+const RALLY_RISE_SECONDS := .74
 const HP_FADE_SECONDS := .27
 var art: RefCounted
 var cast_frames: Array[StyleBoxFlat] = []
-var round_icons: Dictionary = {}
 
 func _init(prey_art: RefCounted) -> void:
 	art = prey_art
+	_prepare_icon_disc()
 	for tint in [Color("ffd179"), Color("87ddff")]:
 		var style := StyleBoxFlat.new()
 		style.bg_color=Color("101d2c",.93)
@@ -117,20 +117,7 @@ func draw_ready_ring(layer: Node2D, floor: Rect2, sp: int, phase: float) -> void
 		var dot_size:=Vector2(10,7)*lerpf(.6,1.,focus)
 		layer.draw_texture_rect(art.ring_halo,Rect2(center-dot_size*.5,dot_size),false,Color(tint.lightened(.45),focus*.84))
 
-func draw_cast_notice(layer: Node2D, anchor: Vector2, hp_panel: Control, icon: Texture2D, linked: bool, age: float) -> void:
-	if icon==null or age<0. or age>=CAST_SECONDS or not anchor.is_finite():return
-	var p:=clampf(age/CAST_SECONDS,0.,1.)
-	var alpha:=smoothstep(0.,.08,p)*(1.-smoothstep(.65,1.,p))
-	var side:=lerpf(24.,29.,smoothstep(0.,.24,p)) if linked else lerpf(20.,24.,smoothstep(0.,.24,p))
-	side*=lerpf(1.,1.5,smoothstep(.65,1.,p))
-	var y:=anchor.y-17.
-	if is_instance_valid(hp_panel) and hp_panel.visible:
-		y=minf(y,layer.to_local(hp_panel.get_global_transform().origin).y-12.)
-	var center:=Vector2(anchor.x,maxf(70.,y-lerpf(0.,21.,smoothstep(0.,.78,p))))
-	_draw_cast_frame(layer,center,icon,linked,alpha,side)
-
-
-func _draw_cast_frame(layer:Node2D,center:Vector2,icon:Texture2D,linked:bool,alpha:float,side:float)->void:
+func _draw_status_frame(layer:Node2D,center:Vector2,icon:Texture2D,linked:bool,alpha:float,side:float)->void:
 	var extent:=Vector2.ONE*side
 	var box:=Rect2(center-extent*.5,extent)
 	var tint:=Color("58b9ff") if linked else Color("ffd179")
@@ -140,10 +127,10 @@ func _draw_cast_frame(layer:Node2D,center:Vector2,icon:Texture2D,linked:bool,alp
 	frame.bg_color.a=.93*alpha
 	frame.border_color.a=alpha
 	layer.draw_style_box(frame,box)
-	layer.draw_texture_rect(round_icon(icon),box.grow(-2.),false,Color(1.,1.,1.,alpha))
+	_draw_icon_disc(layer, icon, box.grow(-2.), alpha)
 
 static func rally_notice_shape(age:float, remaining:float, fading:float)->Vector3:
-	var p:=clampf(age/CAST_SECONDS,0.,1.)
+	var p:=clampf(age/RALLY_RISE_SECONDS,0.,1.)
 	var side:=lerpf(24.,29.,smoothstep(0.,.24,p))
 	var alpha:=smoothstep(0.,.08,p)
 	var rise:=21.*smoothstep(0.,.78,p)
@@ -169,7 +156,7 @@ func draw_rally_cast_notice(layer:Node2D, anchor:Vector2, hp_panel:Control, icon
 	var y:=anchor.y-17.
 	if is_instance_valid(hp_panel) and hp_panel.visible:
 		y=minf(y,layer.to_local(hp_panel.get_global_transform().origin).y-12.)
-	_draw_cast_frame(layer,Vector2(anchor.x,maxf(70.,y-shape.z)),icon,true,shape.x,shape.y)
+	_draw_status_frame(layer,Vector2(anchor.x,maxf(70.,y-shape.z)),icon,true,shape.x,shape.y)
 
 
 func _light(layer: Node2D, point: Vector2, extent: Vector2, tint: Color, opacity: float) -> void:
@@ -207,21 +194,35 @@ func draw_club_glow(layer: Node2D, projected_samples: PackedVector2Array) -> voi
 ## Use one point: held stone or active projectile. Do not draw while prop is hidden.
 
 func draw_round_icon(layer:Node2D,center:Vector2,icon:Texture2D,alpha:float,side:float)->void:
-	_draw_cast_frame(layer,center,icon,false,alpha,side)
+	_draw_status_frame(layer,center,icon,false,alpha,side)
 
-func round_icon(icon: Texture2D) -> Texture2D:
-	var key := icon.get_rid()
-	if round_icons.has(key): return round_icons[key]
-	var image := icon.get_image()
-	if image == null: return icon
-	if image.is_compressed(): image.decompress()
-	image.convert(Image.FORMAT_RGBA8)
-	image.resize(96,96,Image.INTERPOLATE_LANCZOS)
-	for y in 96:
-		for x in 96:
-			var color := image.get_pixel(x,y)
-			color.a *= 1.-smoothstep(46.5,48.,Vector2(x-47.5,y-47.5).length())
-			image.set_pixel(x,y,color)
-	var texture := ImageTexture.create_from_image(image)
-	round_icons[key] = texture
-	return texture
+# Reuse the original GPU texture. Reading it back and rasterizing a mask
+# during the first cast stalls the render queue on Android.
+const ICON_SEGMENTS := 48
+static var icon_uv := PackedVector2Array()
+static var icon_indices := PackedInt32Array()
+
+static func _prepare_icon_disc() -> void:
+	if not icon_uv.is_empty(): return
+	var center := Vector2(0.5,0.5)
+	icon_uv.append(center)
+	for radius in [46.5 / 96.0, 0.5]:
+		for i in ICON_SEGMENTS:
+			icon_uv.append(center + Vector2.from_angle(TAU * i / ICON_SEGMENTS) * radius)
+	for i in ICON_SEGMENTS:
+		var a := 1 + i
+		var b := 1 + (i + 1) % ICON_SEGMENTS
+		var c := a + ICON_SEGMENTS
+		var d := b + ICON_SEGMENTS
+		icon_indices.append_array(PackedInt32Array([0,a,b,a,c,d,a,d,b]))
+
+func _draw_icon_disc(layer: Node2D, icon: Texture2D, rect: Rect2, alpha: float) -> void:
+	if alpha <= 0.0 or icon == null: return
+	var vertices := Transform2D(0.0, rect.size, 0.0, rect.position) * icon_uv
+	var colors := PackedColorArray()
+	colors.resize(icon_uv.size())
+	colors.fill(Color(1,1,1,0))
+	var tint := Color(1,1,1,alpha)
+	for i in ICON_SEGMENTS + 1: colors[i] = tint
+	RenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(), icon_indices,
+		vertices, colors, icon_uv, PackedInt32Array(), PackedFloat32Array(), icon.get_rid())

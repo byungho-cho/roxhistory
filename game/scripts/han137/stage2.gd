@@ -14,23 +14,38 @@ var f=0.
 var hand:Vector2
 var runner:Vector2
 var ice=[]
-var rain=[]
+var ice_offsets:=PackedVector2Array()
 var dust=[]
-func setup(h,g):
- home=h;goal=g;center=h.lerp(g,.54)
+# Keep the approved shard paths and colours. Batch the small faces on the
+# foreground canvas only; the tall spires retain their own depth and rims.
+var chip_points:=PackedVector2Array()
+var chip_colors:=PackedColorArray()
+var chip_indices:=PackedInt32Array()
+
+func flush_chips():
+ if chip_indices.is_empty():return
+ RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),chip_indices,chip_points,chip_colors)
+ chip_points.clear()
+ chip_colors.clear()
+ chip_indices.clear()
+
+# Allocate the summon, materials and seeded particle layout once per battle.
+func prepare():
+ if plane.get_parent()!=null:return
+ hide()
  z_index=590
  plane.z_index=5;plane.mouse_filter=Control.MOUSE_FILTER_IGNORE
  plane.position=Vector2(-900,-600);plane.size=Vector2(3000,1800)
  var shader_mat=ShaderMaterial.new();shader_mat.shader=load("res://scripts/han137/split.gdshader")
  plane.material=shader_mat;add_child(plane)
  shader_mat.set_shader_parameter("amount",1.0)
- floorfx.z_as_relative=false;floorfx.z_index=int(minf(h.y,g.y))-10
+ floorfx.z_as_relative=false
  add_child(floorfx);floorfx.draw.connect(ground)
  mist.mouse_filter=Control.MOUSE_FILTER_IGNORE
  band.mouse_filter=Control.MOUSE_FILTER_IGNORE
  mist.size=Vector2(448,181);floorfx.add_child(mist)
  var fm=ShaderMaterial.new();fm.shader=load("res://scripts/han137/hail_ground.gdshader");mist.material=fm
- add_child(spirit);spirit.z_as_relative=false;spirit.z_index=int(h.y)-60
+ add_child(spirit);spirit.z_as_relative=false
  spirit.setup("res://scripts/han_res070/ultimate",Rect2(0,0,960,540),.52,true)
  spirit.fade_start=3.4;spirit.fade_seconds=.6
  add_child(flash);flash.add_child(band);flash.add_child(shards)
@@ -45,13 +60,33 @@ func setup(h,g):
  for j in 22:
   var a=j*2.4
   var v=Vector2(cos(a),sin(a)*.42)
-  var p=goal+v*rng.randf_range(35.,73.)
+  var p=v*rng.randf_range(35.,73.)
+  ice_offsets.append(p)
   var height=rng.randf_range(59.,110.)*(.42 if v.y>0. else 1.)
   ice.append([p,Vector2(v.x*.49,-1.)*height,rng.randf_range(7.,14.),228.+floor(j/4.)*3.+rng.randf_range(0.,2.),250.+(j%2)*5.])
+func setup(h:Vector2,g:Vector2):
+ prepare()
+ home=h;goal=g;center=h.lerp(g,.54)
+ floorfx.z_index=int(minf(h.y,g.y))-10
+ spirit.z_index=int(h.y)-60
+ for j in ice.size():ice[j][0]=goal+ice_offsets[j]
+ f=0.;hand=home;runner=home
+ spirit.cuts[0].clear()
+ spirit.cuts[1].clear()
+ spirit.body.hide()
+ spirit.smoke.hide()
+ mist.hide()
+ plane.hide()
+ flash.hide()
+ show()
+
 func animate(frame,pos,tip):
  f=float(frame);runner=pos;hand=tip
- mist.position=center.lerp(goal,smoothstep(182.,231.,f))-mist.size*.5
- mist.material.set_shader_parameter("frame",f)
+ # hail_ground multiplies all channels by a zero field outside this interval.
+ mist.visible=f>112. and f<302.
+ if mist.visible:
+  mist.position=center.lerp(goal,smoothstep(182.,231.,f))-mist.size*.5
+  mist.material.set_shader_parameter("frame",f)
  spirit.visible=f<241
  if spirit.visible:spirit.sample(f/60.,Vector2(lerpf(home.x,runner.x,.65)-12.,home.y-87.),tip,0.,1.70)
  flash.visible=false
@@ -66,6 +101,7 @@ func animate(frame,pos,tip):
   plane.material.set_shader_parameter("f",f)
  floorfx.queue_redraw();queue_redraw()
 func glow(c,p,r,col):
+ if col.a<=.001:return
  c.draw_texture_rect(tex,Rect2(p-r,2.*r),false,col)
 func pulse(start,peak,end):
  return smoothstep(start,peak,f)*(1.-smoothstep(peak,end,f))
@@ -78,6 +114,7 @@ func ring(c,p,r,opacity,phase,span,width):
  c.draw_polyline(q,Color(.1,.6,1.,opacity*.24),width*5.,true)
  c.draw_polyline(q,Color(.53,.94,1.,opacity),width,true)
 func ground():
+ if f<=113. or f>=263.:return
  var a=smoothstep(113.,169.,f)*(1.-smoothstep(221.,263.,f))
  var p=center.lerp(goal,smoothstep(187.,236.,f))
  glow(floorfx,p,Vector2(219,92),Color(.02,.31,.88,.38*a))
@@ -113,6 +150,9 @@ func crystal(c,p,v,w,a):
  var pale=Color(.15,.53,.85,a)
  var edge=Color(.08,.39,.77,a)
  var rim=PackedVector2Array()
+ var verts:=PackedVector2Array([left,mid,right])
+ var colors:=PackedColorArray([dark,pale,edge])
+ var cells:=PackedInt32Array()
  for row in [[.48,.96,.02,.44],[.65,1.,.055,.60],[.73,.93,.065,.72],[.86,.63,.052,.86],[.95,.38,.025,.94],[.99,.23,.008,.99],[1.,.085,0.,1.]]:
   var u=row[0]
   var dx=n*(bias*u*u*.24)
@@ -122,30 +162,61 @@ func crystal(c,p,v,w,a):
   var blue=Color(.06,.36,.75,a).lerp(Color(.59,.91,1.,a),pow(row[3],2.3))
   var ice_mid=Color(.18,.58,.89,a).lerp(Color(.9,1.,1.,a),row[3])
   var sky=Color(.1,.43,.78,a).lerp(Color(.68,.95,1.,a),pow(row[3],1.4))
-  c.draw_polygon(PackedVector2Array([left,l,m,mid]),PackedColorArray([dark,blue,ice_mid,pale]))
-  c.draw_polygon(PackedVector2Array([mid,m,r,right]),PackedColorArray([pale,ice_mid,sky,edge]))
+  var j:=verts.size()-3
+  verts.append(l)
+  verts.append(m)
+  verts.append(r)
+  colors.append(blue)
+  colors.append(ice_mid)
+  colors.append(sky)
+  cells.append_array(PackedInt32Array([j,j+3,j+4,j,j+4,j+1,j+1,j+4,j+5,j+1,j+5,j+2]))
   if u>.6:rim.append(l)
-  left=l;right=r;mid=m;dark=blue;edge=sky;pale=ice_mid
+ RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),cells,verts,colors)
  c.draw_polyline(rim,Color(.78,.98,1.,a*.55),.85,true)
  glow(c,p+h*.88,Vector2.ONE*w*1.65,Color(.42,.91,1.,.33*a))
-func chip(c,p,v,w,a):
+func chip(_c,p,v,w,a):
  if a<.01 or v.length()<2.:return
  var n=v.normalized().orthogonal()*w
  var apex=p+v
  var l=p+v*.63+n;var r=p+v*.72-n;var b=p+v*.54-n*.21
  var pts=[p+n*.63,l,apex,r,p-n*.58]
  var cols=[Color(.02,.26,.63,a),Color(.27,.83,1.,a),Color(.81,.98,1.,a),Color(.11,.58,.93,a),Color(.06,.39,.83,a)]
- for i in 5:c.draw_colored_polygon(PackedVector2Array([pts[i],pts[(i+1)%5],b]),cols[i])
- c.draw_polyline(PackedVector2Array([l,apex,r,b,p]),Color(.7,.97,1.,a*.84),maxf(.5,w*.075),true)
+ for i in 5:
+  var j:=chip_points.size()
+  chip_points.append(pts[i])
+  chip_points.append(pts[(i+1)%5])
+  chip_points.append(b)
+  chip_colors.append(cols[i])
+  chip_colors.append(cols[i])
+  chip_colors.append(cols[i])
+  chip_indices.append(j)
+  chip_indices.append(j+1)
+  chip_indices.append(j+2)
+ # The pale leading edge is enough to read the smallest fragments.
+ var side=(apex-l).normalized().orthogonal()*.38
+ var j:=chip_points.size()
+ var glint:=Color(.7,.97,1.,a*.84)
+ chip_points.append(l-side)
+ chip_points.append(l+side)
+ chip_points.append(apex)
+ for i in 3:
+  chip_colors.append(glint)
+  chip_indices.append(j+i)
 func _draw():
  if f>130. and f<245.:
+  # Submit the spark cores together, after their soft halos.
+  var tips:=PackedVector2Array()
+  var inks:=PackedColorArray()
   for i in 55:
    var a=i*2.4+f*.036
    var u=fmod(i*.037+f*.018,1.)
    var p=center+Vector2(cos(a),sin(a)*.39)*(134.+19.*sin(i*1.7))-Vector2(0,u*u*46.)
    var life=sin(PI*u)*pulse(130.,183.,245.)
    glow(self,p,Vector2(4,5),Color(.11,.66,1.,life*.74))
-   draw_line(p,p+Vector2(1.,-2.2),Color(.59,.91,1.,life),.9,true)
+   tips.append(p)
+   tips.append(p+Vector2(1.,-2.2))
+   inks.append(Color(.59,.91,1.,life))
+  draw_multiline_colors(tips,inks,.9,true)
  var swirl=pulse(132.,161.,198.)
  for i in 2:
   ring(self,runner-Vector2(0,35.+i*8.),92.+i*12.,swirl*.85,f*.153+PI*i,2.98,1.65)
@@ -153,6 +224,7 @@ func _draw():
  glow(self,hand,Vector2(26,22),Color(.09,.57,1.,light*.78))
  glow(self,hand,Vector2(24,2),Color(.67,1.,1.,light))
  finish12()
+ flush_chips()
  if f<209. or f>253.:return
  var hit=goal-Vector2(0,38)
  var hot=pulse(209.,212.,221.)
@@ -166,6 +238,7 @@ func _draw():
   var a=smoothstep(0.,.06,u)*(1.-smoothstep(.28,1.,u))
   crystal(self,p,e[0]*e[2]*4.*(1.-u),e[2]*.63,a)
   glow(self,p,Vector2(6,5),Color(.36,.88,1.,a*.76))
+ flush_chips()
 
 func finish12():
  if f<228.:return
@@ -175,7 +248,7 @@ func finish12():
   if u<=0. or u>=1.:continue
   var peak=e[0]+e[1]*.65
   glow(self,peak,Vector2(32,31),Color(.57,.96,1.,.81*(1.-smoothstep(0.,.23,u))))
-  for j in 4:
+  for j in 3:
    var v=Vector2.from_angle(e[3]*6.+j*1.6)
    var q=peak+v*(32.+j*16.)*u*(2.-u)+Vector2(0,104.*u*u-45.*u)
    crystal(self,q,v.rotated(u*6.)*(15.-j*2.),3.7-j*.6,1.-smoothstep(.32,1.,u))
@@ -198,7 +271,8 @@ func finish12():
  glow(self,goal-Vector2(0,30),Vector2(177,119),Color(.5,.89,1.,hit))
  glow(self,goal-Vector2(0,29),Vector2(248,10),Color(.86,1.,1.,hit))
  if age>=230. and age<305.:
-  for d in dust:
+  for i in 72:
+   var d=dust[i]
    var t=clampf((age-230.)/(71.*d[3]),0.,1.)
    var v=d[0]*d[1]*.8;v.y*=.52
    var q=goal+v*t*(1.75-.75*t)-Vector2(0,4.*t*(1.-t)*d[1]*.73)

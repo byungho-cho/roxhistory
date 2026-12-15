@@ -51,9 +51,15 @@ func has_protection() -> bool:
 		if u.hp > 0 and float(u.get("protected_until",0.)) > b.elapsed:return true
 	return false
 
+var showing_protection := false
 func sync() -> void:
 	var b = source.get_ref()
-	if is_instance_valid(b.cast_notice_paint): b.cast_notice_paint.queue_redraw()
+	if not is_instance_valid(b.protection_layer): return
+	var caster: Dictionary = b.units[2]
+	var active: bool = not finished and caster.hp > 0 and float(caster.get("protected_until", 0.)) > b.elapsed and b.effect_level != 2
+	# Clear the last frame once when the effect expires.
+	if active or showing_protection: b.protection_layer.queue_redraw()
+	showing_protection = active
 
 func draw_protection_icon(layer: Node2D) -> void:
 	var b = source.get_ref()
@@ -63,10 +69,8 @@ func draw_protection_icon(layer: Node2D) -> void:
 	var age: float = SECONDS - left
 	var alpha := .58 + .42 * cos(age * TAU * .65)
 	if left <= 1.5: alpha = .3 + .7 * absf(cos((1.5-left)*TAU*3.))
-	var head: Vector2 = b.aim.bone_point(u.actor, "head")
-	head.y = minf(head.y, float(u.feet.y)-76.) - 17.
 	var pose:Vector3=b.status_pose(u,'protection',age)
-	b.cast_notice_style.draw_round_icon(layer,Vector2(pose.x,pose.y),b.huds[2].chain_art.texture,alpha,18.*pose.z)
+	b.protection_style.draw_round_icon(layer,Vector2(pose.x,pose.y),b.huds[2].chain_art.texture,alpha,18.*pose.z)
 
 func range_entered() -> void:
 	var b = source.get_ref()
@@ -107,4 +111,4 @@ func finish() -> void:
 		if forward.is_zero_approx(): forward = Vector2.RIGHT
 		if int(u.slot) >= b.ally_slots: forward = -forward
 		u.actor.preview.pivot.rotation.y = b._ground_heading(u.actor.preview.camera, forward)
-	if is_instance_valid(b.cast_notice_paint): b.cast_notice_paint.queue_redraw()
+	if is_instance_valid(b.protection_layer): b.protection_layer.queue_redraw()

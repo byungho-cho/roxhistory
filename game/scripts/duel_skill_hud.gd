@@ -285,6 +285,7 @@ func _interior(parent:Control,rect:Rect2)->ColorRect:
 
 func _sample_interior(layer:ColorRect,active:bool,clock:float,burst:float,tint:Color,wave:=false)->void:
 	layer.visible=active
+	if not active:return
 	layer.material.set_shader_parameter("clock",clock)
 	layer.material.set_shader_parameter("burst_age",burst if is_finite(burst) else 1.)
 	layer.material.set_shader_parameter("energy_color",tint)
@@ -454,28 +455,23 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	chain_age=chain_age+(0. if context.get("paused",false) else visual_delta) if linked else 0.
 	# A single source of readiness electricity: no duplicate SVG halo or transfer path.
 	normal_rim_halo.hide();ultimate_rim_halo.hide()
-	normal_border_arc.update_ready(linked and ultimate_open and (not chain_button.disabled or context.get("paused",false)),chain_age,ultimate_pop_age)
+	# The active two-button HUD uses only the normal badge and the 3SP outer glow.
+	badge_border_arc.strength=clampf(normal_pop_age/.08,0.,1.) if is_finite(normal_pop_age) else 1.
 	badge_border_arc.update_ready(ordinary and normal_open and (not badge_button.disabled or context.get("paused",false)),normal_age,normal_pop_age)
-	linked_outer_glow.update_ready(linked and ultimate_open and (not chain_button.disabled or context.get("paused",false)),chain_age,ultimate_pop_age)
 	badge_border_arc.scale=Vector2.ONE*ready_pop_scale(normal_pop_age)
 	linked_outer_glow.scale=Vector2.ONE*ready_pop_scale(ultimate_pop_age)
 	normal_border_arc.scale=linked_outer_glow.scale
 	# All effects share the same readiness clock, below transparent source art.
 	normal_pulse.sample(normal_pop_age);ultimate_pulse.sample(ultimate_pop_age)
-	_sample_interior(portrait_inner,normal_border_arc.visible,chain_age,ultimate_pop_age,VFX_COLORS[character][1])
 	_sample_interior(normal_inner,badge_border_arc.visible,normal_age,normal_pop_age,VFX_COLORS[character][0])
 	var actionable:bool=context.get("chain_actionable",false) and not chain_button.disabled and not context.get("paused",false)
 	chain_hint_age=chain_hint_age+visual_delta if actionable else 0.
 	var hint_alpha:=.40+.60*absf(sin(chain_hint_age*TAU*4.)) if actionable else 1.
-	for rim in [normal_border_arc,linked_outer_glow]:rim.modulate.a=hint_alpha
-	for pair in [[normal_border_arc,ultimate_pop_age],[badge_border_arc,normal_pop_age],[linked_outer_glow,ultimate_pop_age]]:
-		pair[0].strength=clampf(float(pair[1])/.08,0.,1.) if is_finite(pair[1]) else 1.
-
+	linked_outer_glow.modulate.a=hint_alpha
 	# Only the portrait remains a live 3SP target; the falling badge never owns input.
 	chain_button.hide()
 	ultimate_aperture.hide()
 	ultimate_countdown.hide()
-	linked_outer_glow.visible=linked and ultimate_open
 	normal_border_arc.hide()
 	portrait_inner.hide()
 	var covered:bool=ultimate_badge.sample(ultimate_progress,linked and ultimate_open,living,chain_allowed,context.get("paused",false),visual_delta)
@@ -484,8 +480,8 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	var active:bool=linked and ultimate_open and ultimate_badge.ready_age>=.375 and is_finite(ultimate_badge.ready_age)
 	var expansion_age:float=ultimate_badge.ready_age-.375 if active else INF
 	_sample_interior(ultimate_inner,active,chain_age,expansion_age,VFX_COLORS[character][1],character=="uram")
-	linked_outer_glow.update_ready(linked and ultimate_open,chain_age,expansion_age)
 	linked_outer_glow.strength=1.18 if active else 1.0
+	linked_outer_glow.update_ready(linked and ultimate_open,chain_age,expansion_age)
 	background.visible=not covered
 	portrait.get_parent().visible=not covered
 	frame.visible=not covered

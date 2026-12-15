@@ -117,7 +117,7 @@ func exercise(b,mode:String):
 	if mode!="miss":
 		b.huds[1].requested.emit("chain")
 		ck(tank.sp==0. and tank.move=="chain",mode+" pay 3SP")
-		ck(b.cast_notices.has(1) and b.cast_notices[1].linked,mode+" actual ultimate notice")
+		ck(not b.has_node("SquadTransientCastNotices") and is_instance_valid(b.protection_layer),mode+" status only, no cast layer")
 	if mode in ["ordinary","other"]:
 		ck(not b.uram_res072.slam.is_empty(),mode+" standalone slam")
 	if mode!="ordinary":

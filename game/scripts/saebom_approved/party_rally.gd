@@ -234,12 +234,16 @@ func aurora(c:Node2D,tex:Texture2D,feet:Vector2,top:Vector2,radius:float,t:float
  const OPACITY:=[0.,.16,.54,.97,.94,.56,0.]
  for strand in 2:
   var base_angle:=t*3.6+strand*PI
+  var last_step:=-2
   for step in 76:
    var u:=(step+.5)/76.
    var theta:=base_angle+TAU*.83*u
    if (sin(theta)>=0.)!=front:continue
-   var offset:=pts.size()
-   for end in 2:
+   # Contiguous segments share the same seven boundary vertices.
+   var shared:=last_step==step-1
+   var offset:=pts.size()-(OFFSETS.size() if shared else 0)
+   last_step=step
+   for end in range(1 if shared else 0,2):
     var f:=(step+end)/76.
     var h:=f*rise
     var angle:=base_angle+TAU*.83*f

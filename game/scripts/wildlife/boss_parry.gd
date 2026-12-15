@@ -79,7 +79,8 @@ func sync(cue,b,e):
   wave.mouse_filter=Control.MOUSE_FILTER_IGNORE
   wave.material=ShaderMaterial.new()
   wave.material.shader=preload("boss_wave.gdshader")
-  wave.z_index=1480
+  wave.z_as_relative=false
+  wave.z_index=18
   b.add_child(wave)
  var inv=b.get_global_transform_with_canvas().affine_inverse()
  var bounds=inv*b.get_viewport_rect()
@@ -96,11 +97,11 @@ func draw_floor(cue):
  var scale=1.52 if grade==2 else 1.
  var t=cue.t
  var energy=smoothstep(.02,.4,elapsed)*(1.-smoothstep(.0,.30,-t))
- if t>0.:
+ if t>0. and t<1.15:
   var k=(1.-smoothstep(.12,1.15,t))*energy
   var radius=Vector2(91.,37.)*scale
   layer.draw_texture_rect(cue.glow,Rect2(center-radius,radius*2.),false,Color(.19,1.,.73,.57*k))
-  for j in (26 if detail==0 else 12):
+  for j in (20 if detail==0 else 12):
    var a=j*2.4
    var v=Vector2(cos(a),sin(a)*.44)
    var f=fposmod(elapsed*1.48+j*.618,1.)
@@ -121,13 +122,15 @@ func burst(layer,texture,at,age,size):
   layer.draw_arc(Vector2.ZERO,rad,a+.013,a+.47,10,Color(.06,.48,.38,.48*fade),16.*size,true)
   layer.draw_arc(Vector2.ZERO,rad,a+.024,a+.46,10,Color(.82,1.,.87,.98*fade),3.6*size,true)
  layer.draw_set_transform(Vector2.ZERO)
- for j in (40 if detail==0 else 17):
+ for j in (26 if detail==0 else 17):
   var a=j*2.4
   var v=Vector2(cos(a),sin(a)*.45)
   var k=fposmod(j*.382,1.)
   var p=at+v*(r*(.48+.58*k))
   var radius=Vector2(20,13)*size*(.62+f+k*.5)
   layer.draw_texture_rect(texture,Rect2(p-radius,2.*radius),false,Color(.96,.78,.51,.86*fade))
+  # Keep both pressure rings and the dust, thin only overlapping chips.
+  if j%2==1 or fade<.15:continue
   var lift=sin(PI*f)*(16.+k*42.)*size
   var stone=p-Vector2(0,lift)
   var side=Vector2.from_angle(a+f*5.)*(2.+k*3.)*size*fade

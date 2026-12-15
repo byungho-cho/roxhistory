@@ -23,16 +23,19 @@ void fragment(){
     float tooth=abs(fract((a+3.14159)*1.91)-.5);
     float darts=(1.-smoothstep(.018,.048,tooth))*(1.-smoothstep(.01,.053,abs(rad-.9)));
     float wave=0., lip=0.;
+    vec2 v=(p+vec2(23.,0.))/vec2(1.,.78);
+    float ang=atan(v.y,v.x);
+    float dist=length(v);
+    if (abs(ang)<1.35 && t<1.135) {
     for(int k=0;k<2;k++){
         float u=t-float(k)*.105;
         float reach=26.+225.*(1.-exp(-2.75*max(u,0.)));
-        vec2 v=(p+vec2(23.,0.))/vec2(1.,.78);
-        float ang=atan(v.y,v.x);
         float env=(1.-smoothstep(.64,1.35,abs(ang)))*smoothstep(.005,.085,u)*(1.-smoothstep(.24,1.03,u));
         float oscillate=2.2*sin(ang*12.-u*15.)+3.*sin(ang*5.+u*7.);
-        float delta=length(v)-reach-oscillate;
+        float delta=dist-reach-oscillate;
         wave+=env*(exp(-abs(delta)*.135)*.83+exp(-abs(delta+9.)*.12)*.24);
         lip+=env*exp(-abs(delta)*.7);
+    }
     }
     vec3 dark=vec3(.98,.30,.055), gold=vec3(1.,.72,.23), pearl=vec3(1.,.975,.79);
     float body=fade*(halo*.88+veils+engraving*.53+darts*.76);

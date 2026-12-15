@@ -22,6 +22,22 @@ var volume:Node2D
 var stroke_canvas:Node2D
 const delay_fx=0.10
 var ground_stamps=[]
+var spare_marks:Array[Sprite2D]=[]
+const GROUND=preload("res://scripts/han_basic_v6/ground.gdshader")
+func _take_mark()->Sprite2D:
+ if not spare_marks.is_empty():return spare_marks.pop_back()
+ var stamp:=Sprite2D.new()
+ stamp.texture=blank
+ var mat:=ShaderMaterial.new()
+ mat.shader=GROUND
+ stamp.material=mat
+ battle.add_child(stamp)
+ return stamp
+func _release_mark(stamp:Sprite2D):
+ stamp.hide()
+ if spare_marks.size()<6:spare_marks.append(stamp)
+ else:stamp.queue_free()
+
 var blank:Texture2D
 var stats={"first":0,"second":0,"reverse_pose_samples":0}
 func _ready():
@@ -48,10 +64,10 @@ func sample():
  var b=battle;var u=b.units[hero_slot];var now=float(b.elapsed)
  for i in range(ground_stamps.size()-1,-1,-1):
   var g=ground_stamps[i];var age=now-float(g.at)
-  if age>1.72+delay_fx:
-   g.sprite.queue_free();ground_stamps.remove_at(i)
+  if age>=1.65+delay_fx:
+   _release_mark(g.sprite);ground_stamps.remove_at(i)
   else:
-   g.sprite.visible=b.effect_level==0
+   g.sprite.visible=b.effect_level==0 and age>delay_fx
    g.sprite.material.set_shader_parameter("age",age-delay_fx)
  b.story_han_trail.hide()
  var phase=Tempo18.sample(u.age) if u.move=="attack" and u.hp>0 else -1.
@@ -78,14 +94,16 @@ func contact(now,pass_id):
  var p:Vector2=b._combat_shoulder(b.units[target],.76)
  contacts.append({"at":now,"p":p,"feet":b.units[target].feet,"pass":pass_id})
  if b.effect_level>0:return
- var stamp=Sprite2D.new();stamp.texture=blank
+ var stamp:=_take_mark()
  var hero:Vector2=b.units[hero_slot].feet;var prey:Vector2=b.units[target].feet
  stamp.position=hero.lerp(prey,.58)+hero.direction_to(prey)*22.+Vector2(0,2)
  stamp.scale=Vector2((hero.distance_to(prey)*.85+105.)*1.35,76.)*VISUAL_SCALE
  stamp.rotation=hero.direction_to(prey).angle()*.25
  stamp.z_index=int(minf(hero.y,prey.y))-12
- var mat=ShaderMaterial.new();mat.shader=load("res://scripts/han_basic_v6/ground.gdshader");mat.set_shader_parameter("phase",float(cycle*2+pass_id));stamp.material=mat
- b.add_child(stamp);ground_stamps.append({"at":now,"sprite":stamp})
+ stamp.material.set_shader_parameter("phase",float(cycle*2+pass_id))
+ stamp.material.set_shader_parameter("age",0.)
+ stamp.show()
+ ground_stamps.append({"at":now,"sprite":stamp})
 func track(t,tip,edge,now):
  var alt=battle.units[0].get("pattern",0)==1
  var p=0 if t<.56 else 1
@@ -103,9 +121,8 @@ func smooth_path(e):
   var a=maxi(0,i-1);var z=mini(e.points.size()-1,i+2)
   for j in 4:
    var f=j*.25
-   for pair in [[e.points,pts],[e.edges,bases]]:
-    var v=pair[0]
-    pair[1].append(v[i].cubic_interpolate(v[i+1],v[a],v[z],f))
+   pts.append(e.points[i].cubic_interpolate(e.points[i+1],e.points[a],e.points[z],f))
+   bases.append(e.edges[i].cubic_interpolate(e.edges[i+1],e.edges[a],e.edges[z],f))
    times.append(lerpf(e.times[i],e.times[i+1],f))
  pts.append(e.points[-1]);bases.append(e.edges[-1]);times.append(e.times[-1])
  if e.pass==1 and not e.alt:
@@ -122,7 +139,7 @@ func draw_volume():
  if battle==null or battle.effect_level>0:return
  var now=float(battle.elapsed)-delay_fx
  for e in history:
-  if e.points.size()<3:continue
+  if e.points.size()<3 or now-float(e.times[-1])>=.71:continue
   var visible=e.duplicate();visible.points=PackedVector2Array();visible.edges=PackedVector2Array();visible.times=[]
   for k in e.points.size():
    if float(e.times[k])<=now:
@@ -152,7 +169,7 @@ func _draw():
  if battle==null or battle.effect_level==2:return
  var now=float(battle.elapsed)-delay_fx
  for e in history:
-  if e.points.size()<3:continue
+  if e.points.size()<3 or now-float(e.times[-1])>=.71:continue
   var visible=e.duplicate();visible.points=PackedVector2Array();visible.edges=PackedVector2Array();visible.times=[]
   for k in e.points.size():
    if float(e.times[k])<=now:
@@ -196,6 +213,8 @@ func draw_stroke():
  var now=float(battle.elapsed)
  for e in history:
   if e.points.size()<2:continue
+  var center_alpha=stroke_opacity(e,now)
+  if center_alpha<=0.:continue
   var smooth=smooth_path(e);var pts:PackedVector2Array=smooth.points
   var path=PackedVector2Array();var widths=PackedFloat32Array();var alphas=PackedFloat32Array()
   for i in pts.size():
@@ -208,7 +227,7 @@ func draw_stroke():
   stroke_band(path,widths,alphas,Color(.20,.72,1.,.26),2.05,e,now)
   stroke_band(path,widths,alphas,Color(.66,.94,1.,.96),1.0,e,now)
   for i in path.size()-1:
-   var alpha=minf(alphas[i],alphas[i+1])*.94*stroke_opacity(e,now)
+   var alpha=minf(alphas[i],alphas[i+1])*.94*center_alpha
    if alpha>.01:stroke_canvas.draw_line(path[i],path[i+1],Color(.95,1.,1.,alpha),maxf(.5,minf(widths[i],widths[i+1])*.38),true)
 func stroke_opacity(e,now:float,edge:float=0.)->float:
  var age=now-float(e.times[0]);var span=maxf(.001,float(e.sweep_seconds))
@@ -223,13 +242,18 @@ func stroke_band(points,widths,alphas,tint,factor,e,now):
  var vertices=PackedVector2Array()
  var colors=PackedColorArray()
  var indices=PackedInt32Array()
+ # These seven dissolve weights are shared by every row of the ribbon.
+ var weights:=PackedFloat32Array()
+ for k in 7:
+  var edge=absf(-1.+float(k)/3.)
+  weights.append(pow(1.-edge,1.6)*stroke_opacity(e,now,edge*factor))
  for i in points.size():
   var axis=points[maxi(0,i-1)].direction_to(points[mini(i+1,points.size()-1)])
   var n=axis.orthogonal()
   for k in 7:
    var a=-1.+float(k)/3.
    var c=tint
-   c.a*=pow(maxf(0.,1.-absf(a)),1.6)*alphas[i]*stroke_opacity(e,now,absf(a)*factor)
+   c.a*=weights[k]*alphas[i]
    colors.append(c)
    vertices.append(points[i]+n*widths[i]*a*factor)
    if i and k:
@@ -245,7 +269,7 @@ func clear():
  if is_instance_valid(flare):flare.hide()
  history.clear();contacts.clear();prior_phase=-1.;hit1=false;hit2=false;cut_radius=0.
  for g in ground_stamps:
-  if is_instance_valid(g.sprite):g.sprite.queue_free()
+  if is_instance_valid(g.sprite):_release_mark(g.sprite)
  ground_stamps.clear()
  if is_instance_valid(volume):volume.queue_redraw()
  if is_instance_valid(stroke_canvas):stroke_canvas.queue_redraw()

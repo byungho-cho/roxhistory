@@ -54,8 +54,10 @@ func _draw():
  var f=1. if guarding else left/full
  var pulse=.5+.5*cos(age*TAU*2.)
  var c=Color("ffcd42") if guarding or left>.5 else Color("ff9050")
- for j in range(8,0,-1):
-  draw_arc(Vector2.ZERO,radius+j*.63,0.,TAU,96,Color(c,(.08+.095*pulse)*(9-j)/8.),j*1.6,true)
+ # Pair adjacent glow shells. The three input/timer strokes below stay exact.
+ for j in [7.5,5.5,3.5,1.5]:
+  var a=(.08+.095*pulse)*(9.-j)/8.
+  draw_arc(Vector2.ZERO,radius+j*.63,0.,TAU,56,Color(c,a*(2.-a)),j*1.6,true)
  draw_arc(Vector2.ZERO,radius,0.,TAU,96,Color("402615da"),4.5,true)
  var end=-PI*.5+TAU*f
  draw_arc(Vector2.ZERO,radius,-PI*.5,end,96,c,3.5,true)

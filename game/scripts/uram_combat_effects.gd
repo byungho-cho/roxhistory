@@ -130,9 +130,9 @@ func _draw():
 
 
 func _draw_plant_debris(center:Vector2,age:float)->void:
-	if age<0. or age>1.15:return
+	if age<0. or age>.88:return
 	var opacity:=smoothstep(0.,.025,age)*(1.-smoothstep(.60,1.15,age))
-	for i in 21:
+	for i in range(0,21,2):
 		var t:=maxf(0.,age-float(i%5)*.012)
 		var angle:=float(i)*2.39996
 		var travel:=(37.+float(i%7)*8.)*t
@@ -140,4 +140,5 @@ func _draw_plant_debris(center:Vector2,age:float)->void:
 		var p:=center+Vector2(cos(angle)*travel,sin(angle)*travel*.37-height)
 		var size:=1.2+float(i%4)*.6
 		var a:=opacity*(1.-smoothstep(.46,.83,t))
+		if a<.01:continue
 		draw_colored_polygon(PackedVector2Array([p+Vector2(-size,0),p+Vector2(-size*.2,-size*.8),p+Vector2(size,0),p+Vector2(.3,size*.5)]),Color(.43+.035*float(i%4),.28,.12,a))

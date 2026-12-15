@@ -269,19 +269,40 @@ const HanFinisher = preload("res://scripts/han137/stage2.gd")
 const HAN_FINISH_HIT := 211. / 60.
 const HAN_FINISH_END := 5.85
 var han_finish
-var finisher_cache
+var prepared_han_finish:HanFinisher
 
-# Direct retries can bypass the selector preloader. Hold only the participating
-# caster's two atlases, and drain requests if the player leaves during entry.
+# The hidden squad owns this through the VS handoff and all subsequent casts.
 func _warm_finisher() -> void:
-	if finisher_cache!=null:return
-	preload("res://scripts/han_res070/ultimate/bound_mesh.gd").shared_grid()
-	finisher_cache=preload("res://scripts/hunt_resource_preload.gd").new()
-	finisher_cache.set_paths(PackedStringArray([
-		"res://scripts/han_res070/guardian.png",
-		"res://scripts/han_res070/ultimate/backswing.png"
-	]))
-	tree_exiting.connect(finisher_cache.finish_pending,CONNECT_ONE_SHOT)
+	if is_instance_valid(prepared_han_finish):return
+	prepared_han_finish=HanFinisher.new()
+	prepared_han_finish.hide()
+	add_child(prepared_han_finish)
+	prepared_han_finish.prepare()
+	if DisplayServer.get_name()=="headless":return
+	# A hidden summon prepares resources but never submits its mesh to GLES.
+	# Exercise both atlas pages on the shared grid without advancing a cast.
+	var target:=SubViewport.new()
+	target.size=Vector2i(4,4)
+	target.disable_3d=true
+	target.gui_disable_input=true
+	target.render_target_update_mode=SubViewport.UPDATE_ONCE
+	add_child(target)
+	var anchor:=Node2D.new()
+	target.add_child(anchor)
+	var source=prepared_han_finish.spirit.drawing
+	for page in source.textures.size():
+		var probe:=preload("res://scripts/han_res070/ultimate/bound_mesh.gd").new()
+		anchor.add_child(probe)
+		probe.mesh=source.mesh
+		probe.textures=source.textures
+		probe.texture_filter=source.texture_filter
+		probe.use_atlas=true
+		probe.material=source.material.duplicate()
+		probe.scale=Vector2.ONE*.01
+		probe.position=Vector2(2,2)
+		probe.pose(page*4,Vector2.ZERO,.1)
+	RenderingServer.frame_post_draw.connect(target.queue_free,CONNECT_ONE_SHOT)
+
 var guard_dust
 var han_patterns: Array[int] = []
 var pattern_rng := RandomNumberGenerator.new()
@@ -352,11 +373,10 @@ var han_ground_events: Array[Dictionary] = []
 var effect_level := 0
 var paint:Node2D
 var bars_paint:Node2D
-var cast_notice_paint:Node2D
+var protection_layer:Node2D
 var duel_started := false
 var damage_numbers := preload("res://scripts/hunt_damage_numbers.gd").new()
-var cast_notice_style:RefCounted
-var cast_notices:Dictionary={}
+var protection_style:RefCounted
 var parry_front:Node2D
 var parry_ground:Node2D
 var parry_dust:Callable
@@ -411,12 +431,12 @@ func _prepare_layers()->void:
 	add_child(damage_numbers)
 	if not story_encounter.is_empty(): damage_numbers.protected_top = 104.0
 	if local_melee_polish:
-		cast_notice_style=CastHud.new(CastArt.new())
-		cast_notice_paint=Node2D.new()
-		cast_notice_paint.name="SquadTransientCastNotices"
-		cast_notice_paint.z_index=603
-		add_child(cast_notice_paint)
-		cast_notice_paint.draw.connect(_paint_cast_notices)
+		protection_style=CastHud.new(CastArt.new())
+		protection_layer=Node2D.new()
+		protection_layer.name="SquadProtectionStatus"
+		protection_layer.z_index=603
+		add_child(protection_layer)
+		protection_layer.draw.connect(_paint_protection_status)
 
 func _create_actor(id:String,dormant:bool)->Actor:
 	var actor:=Actor.new()
@@ -437,6 +457,11 @@ func _install_rig(actor:Actor,i:int,id:String)->void:
 		if _story_uram_tank():
 			uram_res072 = UramRes072.new()
 			uram_res072.install(paint)
+			if int(story_encounter.get("number",0))>=5 and not parry_cue:
+				approved_parry=RES060Parry.new()
+				approved_parry.install(paint)
+				parry_cue=preload("res://scripts/wildlife/parry.gd").new()
+				add_child(parry_cue)
 			uram_combat_effects=UramCombatEffects.new()
 			uram_combat_effects.b=self
 			add_child(uram_combat_effects)
@@ -792,6 +817,7 @@ func grant_sp()->void:
 	_draw_pose(0.0)
 
 func _play(u:Dictionary,key:String)->void:
+	pose_transition = true
 	# End of recovery or interruption, never the contact frame.
 	if u.slot == ally_slots and u.move == "skill" and key != "skill":
 		if _scheduled_boss() and u.hp > 0:_finish_charge()
@@ -906,7 +932,7 @@ func _guard_contact(defender:Dictionary,attacker:int,blocked:bool)->void:
 	for role in chain_window.order.slice(1):ready.append(_role_ready(role))
 	chain_window.confirm_guard(input_seconds,token,ready)
 
-func _request(key:String,i:int,tutorial:=false,automatic:=false)->void:
+func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=false)->void:
 	if committing_skill or i<0 or i>=ally_slots:return
 	var u:=units[i]
 	var role:=StringName(u.id)
@@ -914,18 +940,29 @@ func _request(key:String,i:int,tutorial:=false,automatic:=false)->void:
 	var starter:bool=participant and role==chain_window.order[0]
 	var source:=_squad_guard_candidate() if starter else -1
 	var attempt:bool=starter and (source>=ally_slots or _pending_uram_skill()>=ally_slots)
+	var accepted:=false
 	committing_skill=true
 	if participant and (chain_window.active() or attempt):
 		if not automatic or not chain_window.active():
 			var step:=chain_window.accept(role,input_seconds,func(id):return _role_ready(id) and _cast(key,i,false))
+			accepted=not step.is_empty()
 			if step.get("await_guard",false):
 				u.guard_generation=step.generation
 				guard_source_slot=source
 				if source<ally_slots:chain_window.fail_guard(step.generation)
 	else:
-		_cast(key,i,tutorial)
+		accepted=_cast(key,i,tutorial)
 	committing_skill=false
-	_draw_pose(0.)
+	if not accepted:return
+	# Manual input precedes the battle tick. Update the buttons immediately,
+	# then present the squad once in that tick, like automatic requests.
+	if within_step:
+		pose_transition=true
+	elif not tutorial and story_encounter.get("number",0) >= 5 and not story_controls_locked():
+		pose_transition=true
+		_sync_skill_huds(0.)
+	else:
+		_draw_pose(0.)
 
 func _cast(key:String,i:int,tutorial:bool)->bool:
 	var cost:=2 if key=="skill" else 3
@@ -937,11 +974,6 @@ func _cast(key:String,i:int,tutorial:bool)->bool:
 	if target<0:return false
 	units[i].sp-=float(cost)
 	skill_started.emit(str(units[i].id), key, cost)
-	if is_instance_valid(cast_notice_paint):
-		var hud=huds[i]
-		var skill_icon:Texture2D=hud.chain_art.texture if key=="chain" else hud.badge_art.texture
-		cast_notices[i]={"at":elapsed,"linked":key=="chain","icon":skill_icon}
-		cast_notice_paint.queue_redraw()
 	if uram_res072 != null and i == 1 and key == "chain":
 		if demonstrated and int(story_encounter.number)==3:_begin_uram_slam(target)
 		else:_begin_uram_spirit_parry(target)
@@ -952,7 +984,6 @@ func _cast(key:String,i:int,tutorial:bool)->bool:
 	else:_begin(i,key,target)
 	if i==2 and key=="skill":
 		_update_saebom_range()
-		if cast_notices.has(i):cast_notices[i].icon=huds[2].badge_art.texture
 	return true
 
 func _squad_guard_candidate(lead:=0.0)->int:
@@ -1600,8 +1631,8 @@ func _start_story_han_res070(unit: Dictionary, target: int, ultimate: bool) -> v
 	story_han_crescents.finish_pose()
 	if ultimate:
 		_end_han_finish()
-		han_finish = HanFinisher.new()
-		add_child(han_finish)
+		_warm_finisher()
+		han_finish = prepared_han_finish
 		var point: Vector2 = units[target].feet if target >= ally_slots and target < units.size() else unit.feet
 		han_finish.setup(unit.feet, point)
 		story_contact_audio.emit(HanRes070.ULTIMATE_SOUND,3)
@@ -1628,7 +1659,13 @@ func _sample_story_han_res070(unit: Dictionary, pose_actor := true) -> bool:
 	story_han_res070.sample(_effect_clock(),pose_actor)
 	return story_han_res070.active
 
-func tick(delta:float,paused:bool,real_delta:float=-1.0,input_delta:float=-1.0)->void:
+# A slow frame or 2X playback runs several simulation steps per display frame.
+# Keep the input, contact and audio clocks on each step, but sample the rigs
+# once per displayed frame unless an action changes or a cinematic owns time.
+var pending_pose_time := 0.0
+var pose_transition := false
+
+func tick(delta:float,paused:bool,real_delta:float=-1.0,input_delta:float=-1.0,final_step:=true)->void:
 	if paused:return
 	var wall_delta:=delta if real_delta<0.0 else real_delta
 	if not input_paused and not ended:
@@ -1641,8 +1678,9 @@ func tick(delta:float,paused:bool,real_delta:float=-1.0,input_delta:float=-1.0)-
 	if join_cast != JoinCast.NONE:
 		_tick_join_cast(wall_delta)
 		return
+	var in_cinema := han_cinema_active()
 	han_cinema_pose_delta = delta
-	if han_cinema_active():
+	if in_cinema:
 		han_cinema_pose_delta = han_cinema.step(delta)
 		delta = han_cinema_pose_delta
 		if not story_outcome.is_empty():
@@ -1659,7 +1697,14 @@ func tick(delta:float,paused:bool,real_delta:float=-1.0,input_delta:float=-1.0)-
 			spotlight_clock=-1.;spotlight_attacker=-1;spotlight_defender=-1;combo_opener=-1
 	while acc>=STEP:
 		acc-=STEP;_step(STEP)
-	_draw_pose(delta)
+	pending_pose_time += delta
+	if not final_step and not pose_transition and not in_cinema and not han_cinema_active() and not ended and story_outcome.is_empty() and story_encounter.get("number",0) >= 5 and not story_controls_locked():
+		_emit_pose_audio()
+		return
+	var pose_time := pending_pose_time
+	pending_pose_time = 0.0
+	pose_transition = false
+	_draw_pose(pose_time)
 	_present_han_cinema()
 
 
@@ -1790,7 +1835,6 @@ func present_victory(delta: float) -> void:
 	rally_silver_back.queue_redraw()
 	if is_instance_valid(campaign_far_wing):campaign_far_wing.queue_redraw()
 	if is_instance_valid(launch_dust_layer):launch_dust_layer.queue_redraw()
-	if is_instance_valid(cast_notice_paint):cast_notice_paint.queue_redraw()
 
 
 func _present_story_prey_death(u: Dictionary) -> void:
@@ -2065,8 +2109,7 @@ func _clear_story_entry_casts() -> void:
 		if uram_combat_effects!=null:uram_combat_effects.clear()
 	if approved_parry != null: approved_parry.set_impact(Vector2.ZERO, Vector2.ZERO, -1.0)
 	gong_events.clear()
-	cast_notices.clear()
-	if is_instance_valid(cast_notice_paint): cast_notice_paint.queue_redraw()
+	if is_instance_valid(protection_layer): protection_layer.queue_redraw()
 
 func _story_reform_uram_frontline()->void:
 	var han:Dictionary=units[0]
@@ -2327,13 +2370,13 @@ func _step(dt:float)->void:
 			u.sp = SkillCharge.advance(u.sp, dt)
 			var lesson:bool = i == 1 and story_encounter.get("number",0) == 6 and _story_teaching_first_charge()
 			if lesson and not story_auto_parry_used and _squad_guard_candidate() == ally_slots and units[ally_slots].contact - units[ally_slots].age < .36:
-				_request("chain",1,false,true)
+				_request("chain",1,false,true,true)
 				story_auto_parry_used = u.move == "chain"
 			if auto_skills and not lesson and _free_to_cast(i) and not (chain_window.active() and chain_window.order.has(StringName(u.id))):
 				var chain_ready: bool = u.sp + .000001 >= 3.0 and story_allows(i, "chain")
 				if i == 1: chain_ready = chain_ready and story_encounter.get("number",0) != 6 and _squad_guard_candidate() >= 0
-				if chain_ready: _request("chain", i, false, true)
-				elif u.sp + .000001 >= 2.0: _request("skill", i)
+				if chain_ready: _request("chain", i, false, true, true)
+				elif u.sp + .000001 >= 2.0: _request("skill", i, false, false, true)
 		if not demonstrating and _opening_step(i,dt):continue
 		var target:=_target(i)
 		if target<0:continue
@@ -3418,14 +3461,16 @@ func _prepare_wildlife(i:int, u:Dictionary) -> void:
 		u.animal_view=view
 	u.animal_view.restore()
 
-func _draw_pose(dt:float)->void:
-	if ally_slots>4 and units.size()>4 and units[4].get("actor")!=null and is_instance_valid(units[4].actor.preview) and units[4].actor.preview.dust!=null:
-		units[4].actor.preview.dust.reset()
-	if finisher_cache!=null and not finisher_cache.in_flight.is_empty():finisher_cache.pump()
-	if approved_saebom!=null:approved_saebom.restore()
+func _emit_pose_audio() -> void:
 	for index in mini(ally_slots,units.size()):
 		var voice_unit:Dictionary=units[index]
 		story_audio_clock.emit(str(voice_unit.id),str(voice_unit.move),float(voice_unit.age))
+
+func _draw_pose(dt:float)->void:
+	if ally_slots>4 and units.size()>4 and units[4].get("actor")!=null and is_instance_valid(units[4].actor.preview) and units[4].actor.preview.dust!=null:
+		units[4].actor.preview.dust.reset()
+	if approved_saebom!=null:approved_saebom.restore()
+	_emit_pose_audio()
 	if han_cinema_active():
 		han_cinema.show_effects = effect_level < 2
 		han_cinema.clear_offset()
@@ -3449,6 +3494,12 @@ func _draw_pose(dt:float)->void:
 		if bool(u.get("story_dormant", false)):
 			u.ring.hide()
 			actor.preview.hide()
+			continue
+		# The corpse has finished dissolving. Only the independent loot sprite
+		# still animates. Do not submit the hidden skeleton or reset its material.
+		if i >= ally_slots and u.hp <= 0 and u.has("animal_view") and u.animal_view.gone and not actor.preview.visible:
+			actor.preview.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			_present_story_prey_death(u)
 			continue
 		var isolated := spotlight_attacker == i or spotlight_defender == i or _campaign_cast_lights(i, active_caster)
 		var tint:=Color.WHITE if isolated else ambient
@@ -3475,7 +3526,8 @@ func _draw_pose(dt:float)->void:
 		var silhouette := float(Hunt.ActorSize.SQUAD_PREY_IDLE.get(u.id, 0.0))
 		if u.id=='adult' and story_encounter.get('number',0)==10:silhouette=2.086/1.1
 		if u.id == "bau" and i < ally_slots: silhouette = actor.preview.silhouette
-		Hunt.ActorSize.apply(actor.preview, u.id, neutral_actor_frame, silhouette)
+		if not u.has("animal_view") or not u.animal_view.gone:
+			Hunt.ActorSize.apply(actor.preview, u.id, neutral_actor_frame, silhouette)
 		actor.preview.z_index=int(actor.preview.position.y)
 		u.ring.position=u.feet;u.ring.visible=u.hp>0
 		if ring_project.is_valid() and u.ring is Line2D and u.hp>0 and i!=1:
@@ -3638,12 +3690,6 @@ func _draw_pose(dt:float)->void:
 			add_child(parry_cue)
 		if parry_cue:
 			parry_cue.step(self)
-			for halo in parry_cue.halos:
-				halo.z_as_relative=false
-				halo.z_index=12
-			if is_instance_valid(parry_cue.boss.wave):
-				parry_cue.boss.wave.z_as_relative=false
-				parry_cue.boss.wave.z_index=18
 	if story_han_basic_v6!=null:
 		story_han_basic_v6.sample()
 		_sample_approved_han(units[0],dt)
@@ -3672,11 +3718,6 @@ func _draw_pose(dt:float)->void:
 	rally_silver_back.queue_redraw()
 	paint.queue_redraw()
 	bars_paint.queue_redraw()
-	if is_instance_valid(cast_notice_paint) and not cast_notices.is_empty():
-		for caster in cast_notices.keys():
-			if units[caster].hp<=0 or elapsed-float(cast_notices[caster].at)>=CastHud.CAST_SECONDS:
-				cast_notices.erase(caster)
-		cast_notice_paint.queue_redraw()
 	if is_instance_valid(launch_dust_layer):
 		launch_dust_layer.self_modulate=ambient
 		launch_dust_layer.queue_redraw()
@@ -3715,22 +3756,9 @@ func _draw_launch_dust()->void:
 	for event in launch_dust_events:
 		launch_dust_draw.call(event.origin,_effect_clock()-float(event.at),launch_dust_layer)
 
-func _paint_cast_notices()->void:
+func _paint_protection_status()->void:
 	if not story_outcome.is_empty(): return
-	if followup != null: followup.draw_protection_icon(cast_notice_paint)
-	if effect_level == 2:
-		return
-	for i in cast_notices:
-		var u:=units[i]
-		if u.hp<=0:continue
-		var notice:Dictionary=cast_notices[i]
-		var point:=aim.bone_point(u.actor,"head")
-		# Squad health bars are painted; keep the notice above both the projected head and the bar.
-		point.y=minf(point.y,float(u.feet.y)-76.0)
-		var progress:=clampf((_effect_clock()-float(notice.at))/CastHud.CAST_SECONDS,0.,1.)
-		var alpha:=smoothstep(0.,.08,progress)*(1.-smoothstep(.65,1.,progress))
-		var pose:=status_pose(u,'cast',elapsed-float(notice.at))
-		cast_notice_style._draw_cast_frame(cast_notice_paint,Vector2(pose.x,pose.y),notice.icon,notice.linked,alpha,18.*pose.z)
+	if followup != null: followup.draw_protection_icon(protection_layer)
 
 func _squad_hp_anchor(u: Dictionary) -> Vector2:
 	var height:=float({"adult":122.,"juvenile":97.,"forest":106.,"stag":122.,"uram":122.,"bau":122.}.get(u.id,111.))
@@ -3743,7 +3771,6 @@ func status_pose(u:Dictionary,kind:String,age:float)->Vector3:
 	if slot==2 and float(u.get("protected_until",0.))>elapsed:names.append("protection")
 	if squad_stuns.has(slot):names.append("stars")
 	if parry_cue!=null and parry_cue.live and slot in [1,parry_cue.source]:names.append("warning")
-	if cast_notices.has(slot):names.append("cast")
 	if not names.has(kind):names.append(kind)
 	var anchor:=_squad_hp_anchor(u)
 	var rise:=1.-pow(1.-clampf(age/.11,0.,1.),3.)
@@ -3934,13 +3961,13 @@ func _paint()->void:
 		var event := approved_parry_event
 		var age := _effect_clock() - float(event.at)
 		var enemy := units[int(event.enemy)]
-		var head := aim.bone_point(enemy.actor, "head")
 		approved_parry.set_impact(event.point, event.forward, age)
 		approved_parry.draw_flash(paint, story_ground_art.soft, event.point, event.forward, age)
 		paint.draw_set_transform(units[1].feet, 0.0, Vector2.ONE * .98)
 		story_uram_entrance_front.draw_uram_gong_dust(paint, story_ground_art.soft, Vector2.ZERO, age)
 		paint.draw_set_transform(Vector2.ZERO)
 		if story_encounter.is_empty() and int(enemy.hp) > 0 and squad_stuns.has(int(event.enemy)):
+			var head := aim.bone_point(enemy.actor, "head")
 			if enemy.id in ["juvenile", "adult"]:
 				var view: HybridCharacter = enemy.actor.preview
 				head = _project_actor_point(view, BoarChargeView.head_anchor(view.skeleton, view.camera, enemy.id == "adult", true))
@@ -3949,10 +3976,6 @@ func _paint()->void:
 		for index in squad_stuns:
 			var enemy := units[index]
 			if int(enemy.hp) <= 0: continue
-			var head := aim.bone_point(enemy.actor, "head")
-			if enemy.id in ["juvenile", "adult"]:
-				var view: HybridCharacter = enemy.actor.preview
-				head = _project_actor_point(view, BoarChargeView.head_anchor(view.skeleton, view.camera, enemy.id == "adult", true))
 			var pose:=status_pose(enemy,'stars',elapsed-float(squad_stuns[index]))
 			paint.draw_set_transform(Vector2(pose.x,pose.y),0.,Vector2(.26,.52)*pose.z)
 			story_uram_stun_art.draw_stars(paint, story_ground_art.soft, Vector2(-4,37), elapsed - float(squad_stuns[index]), CAMPAIGN_URAM_STUN_SECONDS)
@@ -4265,7 +4288,6 @@ func _resolve_guest(i: int) -> void:
 func _end_han_finish():
 	if is_instance_valid(han_finish):
 		han_finish.hide()
-		han_finish.queue_free()
 		han_finish = null
 		story_han_blade.clear_history()
 

@@ -25,6 +25,7 @@ var last_chain_age=0.0
 var landing_clock=-INF
 var ground:Node2D
 func install(b):
+	preload("res://scripts/combat_retouch_00125/ribbon.gd").prepare(8)
 	source=weakref(b);context.source=source
 	context.campaign_saebom=b.campaign_saebom;context.paint=b.paint;context.ally_slots=b.ally_slots
 	basic.battle=context;general.battle=context

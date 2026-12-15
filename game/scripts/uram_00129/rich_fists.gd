@@ -38,8 +38,11 @@ func sync():
   var e=events[i];var age=float(b.elapsed)-float(e.at)
   if age>1.55:
    e.air.hide();e.ground.hide();e.busy=false;events.remove_at(i);continue
-  e.air.visible=b.effect_level<2;e.ground.visible=b.effect_level==0
-  e.air.material.set_shader_parameter("age",age);e.ground.material.set_shader_parameter("age",age)
+  # Match the nonzero life intervals in fist and ground. Keep the event for dust.
+  e.air.visible=b.effect_level<2 and age<(.31 if e.pass==0 else .36)
+  e.ground.visible=b.effect_level==0 and age>.20 and age<1.40
+  if e.air.visible:e.air.material.set_shader_parameter("age",age)
+  if e.ground.visible:e.ground.material.set_shader_parameter("age",age)
  queue_redraw()
 func emit_pass(pass_id):
  var b=battle;var u=b.units[slot];var victim=int(u.victim)
@@ -97,11 +100,13 @@ func _draw():
   if age<.16 or age>1.05:continue
   var a=age-.16;var life=1.-smoothstep(.22,.89,a)
   var dir:Vector2=e.start.direction_to(e.end);var perp=dir.orthogonal()
+  var sparks:=PackedVector2Array()
   for i in 9:
    var fraction=float(i)/9.;var drift=sin(float(i)*2.4+e.pass)*8.
    var p:Vector2=e.start.lerp(e.end,fraction)+perp*(drift+a*(float(i%3)-1.)*15.)+dir*a*22.
-   var color=Color(1.,.57,.16,life*.42)
-   draw_line(p-dir*(2.+i%3),p+dir*(2.+i%3),color,.8,true)
+   sparks.append(p-dir*(2.+i%3))
+   sparks.append(p+dir*(2.+i%3))
+  draw_multiline(sparks,Color(1.,.57,.16,life*.42),.8,true)
 
 func setup(owner,index:int):owner_ref=weakref(owner);slot=index
 var mode:=0
@@ -138,12 +143,16 @@ func _draw_dust(clock):
   var r=(22.+h*12.)*sqrt(min(1.,t/.21+.045))
   var fade=1.-smoothstep(.055,.26,t)
   var p=e.p
-  for k in 3:
-   draw_arc(p,r,0,TAU,50,Color(1.,.35+k*.21,.056+k*.14,fade*[.13,.32,.86][k]),[9.,4.,1.6][k],true)
-  for i in 12:
-   var d=Vector2.RIGHT.rotated(i*2.399+.22)
-   var v=r*(.78+.55*abs(sin(i*23.)))
-   draw_line(p+d*v,p+d*(v+(.4+h*.6)*fade*(7.+7.*abs(sin(i*7.)))),Color(1.,.68,.23,fade),1.55,true)
+  if fade>0.:
+   for k in 3:
+    draw_arc(p,r,0,TAU,50,Color(1.,.35+k*.21,.056+k*.14,fade*[.13,.32,.86][k]),[9.,4.,1.6][k],true)
+   var rays:=PackedVector2Array()
+   for i in 12:
+    var d=Vector2.RIGHT.rotated(i*2.399+.22)
+    var v=r*(.78+.55*abs(sin(i*23.)))
+    rays.append(p+d*v)
+    rays.append(p+d*(v+(.4+h*.6)*fade*(7.+7.*abs(sin(i*7.)))))
+   draw_multiline(rays,Color(1.,.68,.23,fade),1.55,true)
   for i in 18:
    var f=t/(.27+.12*abs(sin(i*7.)))
    if f>=1.:continue
