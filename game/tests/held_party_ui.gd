@@ -85,7 +85,15 @@ func run():
  app.hunt.set_process(false);app.hunt.advance_arrival(app.hunt.arrival_duration);app.hunt.settle_age=.3
  app.hunt._open_party_picker();await process_frame
  check(app.hunt.party_picker.preview_index==4,"reentry previews first recruited party hero")
- app.hunt.party_picker.pending.clear();app.hunt._close_party_picker()
+ for i in 30:await process_frame
+ var before_cancel=app.model.state[Policy.SAVE_KEY].duplicate()
+ await press_recruit(app.hunt.party_picker,"bau",.85)
+ check(not HeroGrowth.owns(app.model.state,'bau'),'revoke actively deployed Bau')
+ app.hunt._close_party_picker()
+ ready_until=Time.get_ticks_msec()+12000
+ while app.hunt_preparing and Time.get_ticks_msec()<ready_until:await process_frame
+ check(4 not in app.hunt.prep_ally_indices and not app.hunt.prep_ally_indices.is_empty(),"cancel cannot restore disabled test hero")
+ check(app.model.state[Policy.SAVE_KEY]==before_cancel,"turning OFF and cancelling leaves stored selection alone")
  # An isolated empty picker checks the explicit fallback without changing valid battle rules.
  var fallback=preload("res://scripts/hunt_party_picker.gd").new();fallback.app=app;root.add_child(fallback)
  check(fallback.preview_index==0,"empty party preview falls back to Han")

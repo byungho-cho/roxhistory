@@ -1396,7 +1396,7 @@ func _open_party_picker() -> void:
 	picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-func _close_party_picker() -> bool:
+func _close_party_picker(confirming := false) -> bool:
 	if not is_instance_valid(party_picker):
 		return false
 	party_picker.queue_free()
@@ -1406,6 +1406,13 @@ func _close_party_picker() -> bool:
 		preparation_power.visible = party_picker_header_visibility[1]
 	party_picker_header_visibility.clear()
 	app.modal = false
+	# Back discards pending edits, but cannot restore revoked test-only grants.
+	if not confirming and FormationPolicy.test_recruitment_enabled():
+		var available := _eligible_hunt_party()
+		for i in prep_ally_indices:
+			if FORMATION_HERO_IDS[i] not in available:
+				app._prepare_hunt_stage(int(app.hunt_stage), false)
+				break
 	return true
 
 
@@ -1424,7 +1431,7 @@ func _confirm_party(chosen: Array[String]) -> void:
 	# Prepare only the newly selected heavy character source before rebuilding.
 	# Main owns the await so freeing this screen cannot abandon the continuation.
 	var change:Dictionary={"party":validated.duplicate(),"cells":assigned_cells.duplicate(),"drag":formation_changed,"zoom":zoom,"pan":pan}
-	_close_party_picker()
+	_close_party_picker(true)
 	app._prepare_hunt_stage(int(app.hunt_stage),false,change)
 
 
