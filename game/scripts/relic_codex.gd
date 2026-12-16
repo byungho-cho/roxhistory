@@ -561,8 +561,6 @@ func _chapter_menu() -> void:
 		if current_book == 0 and RECORD_PREVIEWS.has(i):
 			if not _unlocked(i):
 				_glyph(canvas,"lock-silver.png",Rect2(688,y+20,36,33))
-			elif i == 3:
-				_paper("준비 중",Rect2(615,y,102,74),20,SUB,RIGHT)
 		if available:
 			_hit(canvas, "CodexChapter%d" % (i + 1), _chapter_title(i), Rect2(251,y,496,74), _change_chapter.bind(i))
 		else:
