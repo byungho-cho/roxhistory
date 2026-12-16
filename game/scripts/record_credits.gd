@@ -6,7 +6,7 @@ const Layout := preload("res://scripts/runtime_viewport_layout.gd")
 const READ_SECONDS := 5.0
 const FADE_SECONDS := .70
 var app
-var back := TextureRect.new()
+var back: Texture2D
 var front := TextureRect.new()
 var matte := Control.new()
 var elapsed := 0.0
@@ -19,38 +19,37 @@ func open(owner_app: Node, chapter: int) -> void:
 	layer = 120
 	name = "RecordCredits"
 	var prefix := "res://assets/video/credits/ch%02d_credits_" % chapter
-	back.texture = load(prefix + "background.png")
+	back = load(prefix + "background.png")
 	front.texture = load(prefix + "foreground.png")
 	app.add_child(self)
 	matte.draw.connect(_draw_margins)
 	add_child(matte)
 	matte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for image in [back, front]:
-		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(image)
+	front.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(front)
 	matte.resized.connect(_fit)
 	_fit()
 
 func _fit() -> void:
 	var bounds := Layout.startup_controls_rect(matte.size)
 	var size := Vector2(1280,720) * minf(bounds.size.x/1280.,bounds.size.y/720.)
-	for image in [back,front]:
-		image.size = size
-		image.position = bounds.get_center() - size*.5
+	front.size = size.round()
+	front.position = (bounds.get_center() - front.size*.5).round()
 
 	matte.queue_redraw()
 
 func _draw_margins() -> void:
 	# Only pad outside the 16:9 picture. Overlapping two fades leaves a dark box.
-	var a := back.position
-	var b := a + back.size
+	var a := front.position
+	var b := a + front.size
 	var edge := matte.size
+	matte.draw_texture_rect(back, Rect2(a,front.size), false)
 	var ink := Color("16191d")
 	matte.draw_rect(Rect2(0,0,edge.x,a.y),ink)
 	matte.draw_rect(Rect2(0,b.y,edge.x,edge.y-b.y),ink)
-	matte.draw_rect(Rect2(0,a.y,a.x,back.size.y),ink)
-	matte.draw_rect(Rect2(b.x,a.y,edge.x-b.x,back.size.y),ink)
+	matte.draw_rect(Rect2(0,a.y,a.x,front.size.y),ink)
+	matte.draw_rect(Rect2(b.x,a.y,edge.x-b.x,front.size.y),ink)
 
 func reveal_destination() -> void:
 	await get_tree().process_frame
@@ -75,8 +74,7 @@ func _process(delta: float) -> void:
 			read_finished.emit()
 		return
 	front.modulate.a = 1. - smoothstep(0.,.20,elapsed)
-	back.modulate.a = 1. - smoothstep(.06,FADE_SECONDS,elapsed)
-	matte.modulate.a = back.modulate.a
+	matte.modulate.a = 1. - smoothstep(.06,FADE_SECONDS,elapsed)
 	if elapsed >= FADE_SECONDS:
 		set_process(false)
 		hide()
