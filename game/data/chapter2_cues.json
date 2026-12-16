@@ -1,794 +1,98 @@
 {
   "chapter": 2,
-  "duration": 195.875,
-  "video_clock": "VideoStreamPlayer.stream_position",
-  "frame_rate": 24,
-  "size": [
-    1280,
-    720
-  ],
-  "tracks": {
-    "picture": "picture/chapter2_visual.ogv",
-    "background_music": "audio/chapter2_bgm.ogg",
-    "ambience_fx": "audio/chapter2_ambience.ogg",
-    "brush": "audio/chapter2_brush.wav",
-    "narrator_stem": "audio/chapter2_narrator.ogg",
-    "character_stem": "audio/chapter2_hangyeol.ogg",
-    "codex_page_turn": "audio/chapter2_page_turn.wav",
-    "title_brush": "audio/chapter2_title_brush.wav"
-  },
-  "fonts": {
-    "reuse_repo_title_and_body": "NanumBrushScript-Regular.ttf",
-    "body_px_720p": 60,
-    "outline_px_720p": 4,
-    "tracking": 1,
-    "body_color": "#FFFAF3",
-    "highlight_color": "#FFD475"
-  },
-  "overlays": {
-    "logo": {
-      "text": "해동실록",
-      "show": 0.36,
-      "hide": 4.166667,
-      "style": "reuse_chapter_one_series_logo"
-    },
-    "title": {
-      "text": "제2장 숲길",
-      "era": "선사 시대 · 구석기",
-      "show": 4.166667,
-      "hide": 7.0
-    },
-    "credits": {
-      "start": 177.375,
-      "end": 184.375,
-      "read_until": 182.815,
-      "dissolve_until": 184.325,
-      "text_image": "captions/credits_text.png",
-      "rule_image": "captions/credits_rule.png",
-      "rows": [
-        [
-          "연세대학교박물관",
-          "단양 금굴 유적 발굴 조사"
-        ],
-        [
-          "국립문화유산연구원",
-          "국가유산 지식이음 · 금굴 유적"
-        ],
-        [
-          "국립중앙박물관",
-          "구석기 석기 소장품"
-        ]
-      ],
-      "disclaimer": "영상 속 풍경과 유물은 자료를 바탕으로 재현했습니다."
-    },
-    "codex": {
-      "start": 184.375,
-      "end": 188.875,
-      "text_image": "captions/codex_labels.png",
-      "fade_in": 0.52,
-      "fade_out_start": 3.54,
-      "fade_out_duration": 0.78,
-      "initial_offset_y": 18,
-      "reveal_motion_duration": 0.85,
-      "heading": "해동도감",
-      "label": "구석기 석기 · 유형 재현",
-      "grants_inventory": false
-    }
-  },
-  "music": [
-    {
-      "id": "opening",
-      "start": 0.24,
-      "end": 8.44,
-      "skip_policy": "stop_until_next_cue"
-    },
-    {
-      "id": "stone_discovery",
-      "start": 63.991667,
-      "end": 70.491667,
-      "skip_policy": "stop_until_next_cue"
-    },
-    {
-      "id": "ending",
-      "start": 183.075,
-      "end": 195.695,
-      "skip_policy": "stop_until_next_cue"
-    }
-  ],
-  "scenes": [
-    {
-      "id": 1,
-      "start": 7.0,
-      "end": 21.125,
-      "label": "풍경 재현",
-      "props": []
-    },
-    {
-      "id": 2,
-      "start": 21.125,
-      "end": 35.125,
-      "label": "풍경 재현",
-      "props": []
-    },
-    {
-      "id": 3,
-      "start": 35.125,
-      "end": 49.25,
-      "label": "생활 모습 상상 재현",
-      "props": []
-    },
-    {
-      "id": 5,
-      "start": 49.25,
-      "end": 63.541667,
-      "label": "발굴 장면 재현 · 실제 조사 사진 아님",
-      "props": []
-    },
-    {
-      "id": 6,
-      "start": 63.541667,
-      "end": 78.166667,
-      "label": "석기 유형 재현 · 출토품 사진 아님",
-      "props": []
-    },
-    {
-      "id": 7,
-      "start": 78.166667,
-      "end": 91.75,
-      "label": "석기 유형 재현 · 출토품 사진 아님",
-      "props": []
-    },
-    {
-      "id": 8,
-      "start": 91.75,
-      "end": 106.375,
-      "label": "석기 유형 재현 · 출토품 사진 아님",
-      "props": [
-        "긁개",
-        "새기개"
-      ]
-    },
-    {
-      "id": 9,
-      "start": 106.375,
-      "end": 120.541667,
-      "label": "발굴 장면 재현 · 실제 조사 사진 아님",
-      "props": []
-    },
-    {
-      "id": 10,
-      "start": 120.541667,
-      "end": 135.208333,
-      "label": "생활 모습 상상 재현",
-      "props": []
-    },
-    {
-      "id": 11,
-      "start": 135.208333,
-      "end": 149.625,
-      "label": "발굴 장면 재현 · 실제 조사 사진 아님",
-      "props": []
-    },
-    {
-      "id": 14,
-      "start": 149.625,
-      "end": 163.583333,
-      "label": "풍경 재현",
-      "props": []
-    },
-    {
-      "id": 15,
-      "start": 163.583333,
-      "end": 177.375,
-      "label": "풍경 재현",
-      "props": []
-    }
-  ],
-  "one_shots": [
-    {
-      "id": "opening_title_brush",
-      "sound": "audio/chapter2_title_brush.wav",
-      "at": 0.0,
-      "end": 4.166667,
-      "gain_linear": 1.0,
-      "priority": "one_shot",
-      "seek_policy": "seek_to_video_offset_within_cue_or_stop_after_end"
-    },
-    {
-      "id": "brush_n01",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 9.041667,
-      "gain_linear": 0.062,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n03",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 22.791667,
-      "gain_linear": 0.057,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n04",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 30.0,
-      "gain_linear": 0.052,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n06",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 44.125,
-      "gain_linear": 0.055,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n07",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 51.083333,
-      "gain_linear": 0.062,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n08",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 58.25,
-      "gain_linear": 0.055,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n09",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 65.625,
-      "gain_linear": 0.057,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n10",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 73.0,
-      "gain_linear": 0.052,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n11",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 79.916667,
-      "gain_linear": 0.062,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n13",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 93.833333,
-      "gain_linear": 0.057,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n14",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 101.166667,
-      "gain_linear": 0.052,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n15",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 108.25,
-      "gain_linear": 0.062,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n16",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 115.375,
-      "gain_linear": 0.055,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n20",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 144.458333,
-      "gain_linear": 0.055,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n22",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 158.208333,
-      "gain_linear": 0.052,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n23",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 165.0,
-      "gain_linear": 0.062,
-      "priority": "one_shot"
-    },
-    {
-      "id": "brush_n24",
-      "sound": "audio/chapter2_brush.wav",
-      "at": 172.208333,
-      "gain_linear": 0.055,
-      "priority": "one_shot"
-    },
-    {
-      "id": "codex_page_turn",
-      "sound": "audio/chapter2_page_turn.wav",
-      "at": 187.585,
-      "gain_linear": 1.0,
-      "priority": "one_shot"
-    }
-  ],
+  "picture_duration": 61,
+  "playback_rate": 1,
   "cues": [
     {
-      "id": "n01",
-      "speaker": "narrator",
-      "text": "전곡리에서 주먹도끼를 만들던 아주 먼 옛날.",
-      "highlight": [
-        "전곡리"
-      ],
-      "reveal_start": 7.125,
-      "full_reveal": 8.607,
-      "hold_until": 14.166667,
-      "opacity_exit_start": 13.306667,
-      "highlight_particle_start": 13.646667,
-      "voice_start": 7.2,
-      "voice_end": 10.532458,
-      "source_wav": "voice-ready/n01.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 9.041667,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
+      "id": "ch2-01",
+      "text": "석기 시대 사람들에겐 어둠이 무서웠을지도 모른다.",
+      "voice_start": 7.72,
+      "voice_end": 10.691,
+      "reveal_start": 7.48,
+      "full_reveal": 10.691,
+      "hold_until": 12.65,
+      "highlights": []
     },
     {
-      "id": "n02",
-      "speaker": "narrator",
-      "text": "한반도의 다른 강가에도 사람들이 머물렀다.",
-      "highlight": [],
-      "reveal_start": 14.291667,
-      "full_reveal": 15.773667,
-      "hold_until": 21.125,
-      "opacity_exit_start": 20.575,
-      "highlight_particle_start": null,
-      "voice_start": 14.366667,
-      "voice_end": 17.725334,
-      "source_wav": "voice-ready/n02.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n03",
-      "speaker": "narrator",
-      "text": "지금의 충북 단양. 남한강이 굽어 흐르는 절벽 아래,",
-      "highlight": [
-        "남한강"
-      ],
-      "reveal_start": 21.25,
-      "full_reveal": 22.651667,
-      "hold_until": 27.958333,
-      "opacity_exit_start": 27.098333,
-      "highlight_particle_start": 27.438333,
-      "voice_start": 21.325,
-      "voice_end": 25.277833,
-      "source_wav": "voice-ready/n03.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 22.791667,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n04",
-      "speaker": "narrator",
-      "text": "오래된 석회암 동굴이 있다. 그 이름은 금굴.",
-      "highlight": [
+      "id": "ch2-02",
+      "text": "어쩌면 훗날 금굴이라 불린 곳에서 날이 밝기를 기다렸을지도 모른다.",
+      "voice_start": 13.46,
+      "voice_end": 18.351,
+      "reveal_start": 12.95,
+      "full_reveal": 18.351,
+      "hold_until": 21.32,
+      "highlights": [
         "금굴"
       ],
-      "reveal_start": 28.083333,
-      "full_reveal": 29.565333,
-      "hold_until": 35.125,
-      "opacity_exit_start": 34.265,
-      "highlight_particle_start": 34.605,
-      "voice_start": 28.158333,
-      "voice_end": 31.358333,
-      "source_wav": "voice-ready/n04.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 30.0,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
+      "brush_audio_already_baked_at": 15.605
     },
     {
-      "id": "n05",
-      "speaker": "narrator",
-      "text": "비바람을 피하기에는 제법 든든한 지붕이었을 것이다.",
-      "highlight": [],
-      "reveal_start": 35.25,
-      "full_reveal": 36.64,
-      "hold_until": 41.958333,
-      "opacity_exit_start": 41.408333,
-      "highlight_particle_start": null,
-      "voice_start": 35.325,
-      "voice_end": 38.650854,
-      "source_wav": "voice-ready/n05.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "reveal_mode": "characters"
+      "id": "ch2-03",
+      "text": "그 길고 어두운 밤, 무얼 하며 지냈을까?",
+      "voice_start": 22.02,
+      "voice_end": 24.991,
+      "reveal_start": 21.78,
+      "full_reveal": 24.991,
+      "hold_until": 25.9,
+      "highlights": []
     },
     {
-      "id": "n06",
-      "speaker": "narrator",
-      "text": "굴 안에 작은 불빛이 켜진 밤을 잠시 떠올려 보자.",
-      "highlight": [
-        "불빛"
+      "id": "ch2-04",
+      "text": "불가에서 긁개로 가죽을 손질하고,",
+      "voice_start": 26.71,
+      "voice_end": 28.911,
+      "reveal_start": 26.18,
+      "full_reveal": 28.911,
+      "hold_until": 29.4,
+      "highlights": [
+        "긁개"
       ],
-      "reveal_start": 42.083333,
-      "full_reveal": 43.643333,
-      "hold_until": 49.25,
-      "opacity_exit_start": 48.39,
-      "highlight_particle_start": 48.73,
-      "voice_start": 42.158333,
-      "voice_end": 46.058333,
-      "source_wav": "voice-ready/n06.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 44.125,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
+      "brush_audio_already_baked_at": 27.645
     },
     {
-      "id": "n07",
-      "speaker": "narrator",
-      "text": "충주댐이 들어서기 전, 연세대 발굴팀이 이 굴을 조사했다.",
-      "highlight": [
-        "충주댐"
+      "id": "ch2-05",
+      "text": "새기개로 뼈에 홈을 냈을지도 모른다.",
+      "voice_start": 29.76,
+      "voice_end": 32.091,
+      "reveal_start": 29.62,
+      "full_reveal": 32.091,
+      "hold_until": 33.2,
+      "highlights": [
+        "새기개"
       ],
-      "reveal_start": 49.375,
-      "full_reveal": 50.943333,
-      "hold_until": 56.375,
-      "opacity_exit_start": 55.515,
-      "highlight_particle_start": 55.855,
-      "voice_start": 49.45,
-      "voice_end": 53.069875,
-      "source_wav": "voice-ready/n07.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 51.083333,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
+      "brush_audio_already_baked_at": 31.17
     },
     {
-      "id": "n08",
-      "speaker": "narrator",
-      "text": "겹겹이 쌓인 흙을 걷자, 오래된 석기가 모습을 드러냈다.",
-      "highlight": [
-        "석기"
-      ],
-      "reveal_start": 56.5,
-      "full_reveal": 58.11,
-      "hold_until": 63.541667,
-      "opacity_exit_start": 62.681667,
-      "highlight_particle_start": 63.021667,
-      "voice_start": 56.575,
-      "voice_end": 60.625,
-      "source_wav": "voice-ready/n08.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 58.25,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
+      "id": "ch2-06",
+      "text": "긴 밤이 걷히자, 숲이 먼저 깨어났다.",
+      "voice_start": 43.57,
+      "voice_end": 46.381,
+      "reveal_start": 43.33,
+      "full_reveal": 46.381,
+      "hold_until": 47.45,
+      "highlights": []
     },
     {
-      "id": "n09",
-      "speaker": "narrator",
-      "text": "깊은 층에서는 찍개가 나왔다. 그리고 낯익은 돌 하나.",
-      "highlight": [
-        "찍개"
-      ],
-      "reveal_start": 63.666667,
-      "full_reveal": 65.460667,
-      "hold_until": 70.833333,
-      "opacity_exit_start": 69.973333,
-      "highlight_particle_start": 70.313333,
-      "voice_start": 63.741667,
-      "voice_end": 67.732646,
-      "source_wav": "voice-ready/n09.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 65.625,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
+      "id": "ch2-07",
+      "text": "아마도 날이 밝으면 먹을 것을 찾아 나섰을 것이다.",
+      "voice_start": 48.1,
+      "voice_end": 51.571,
+      "reveal_start": 47.86,
+      "full_reveal": 51.571,
+      "hold_until": 52.45,
+      "highlights": []
     },
     {
-      "id": "n10",
-      "speaker": "narrator",
-      "text": "전곡리에서 만났던 바로 그 도구. 주먹도끼다.",
-      "highlight": [
-        "주먹도끼"
-      ],
-      "reveal_start": 70.958333,
-      "full_reveal": 72.518333,
-      "hold_until": 78.166667,
-      "opacity_exit_start": 77.306667,
-      "highlight_particle_start": 77.646667,
-      "voice_start": 71.033333,
-      "voice_end": 74.222729,
-      "source_wav": "voice-ready/n10.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 73.0,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n11",
-      "speaker": "narrator",
-      "text": "나중에 쌓인 층에서는 길쭉하게 떼어 낸 돌날도 나왔다.",
-      "highlight": [
-        "돌날"
-      ],
-      "reveal_start": 78.291667,
-      "full_reveal": 79.776667,
-      "hold_until": 85.125,
-      "opacity_exit_start": 84.265,
-      "highlight_particle_start": 84.605,
-      "voice_start": 78.366667,
-      "voice_end": 82.466667,
-      "source_wav": "voice-ready/n11.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 79.916667,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n12",
-      "speaker": "narrator",
-      "text": "돌날을 다듬어 더 작은 도구도 만들었다.",
-      "highlight": [],
-      "reveal_start": 85.25,
-      "full_reveal": 86.433,
-      "hold_until": 91.75,
-      "opacity_exit_start": 91.2,
-      "highlight_particle_start": null,
-      "voice_start": 85.325,
-      "voice_end": 88.240583,
-      "source_wav": "voice-ready/n12.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n13",
-      "speaker": "narrator",
-      "text": "금굴에서 나온 긁개와 새기개. 나란히 놓으면 날 모양이 다르다.",
-      "highlight": [
-        "긁개와 새기개"
-      ],
-      "reveal_start": 91.875,
-      "full_reveal": 93.693333,
-      "hold_until": 99.333333,
-      "opacity_exit_start": 98.473333,
-      "highlight_particle_start": 98.813333,
-      "voice_start": 91.95,
-      "voice_end": 96.576021,
-      "source_wav": "voice-ready/n13.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 93.833333,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n14",
-      "speaker": "narrator",
-      "text": "긁개는 가죽이나 나무를 손질하는 데 썼을 것으로 본다.",
-      "highlight": [
-        "가죽이나 나무"
-      ],
-      "reveal_start": 99.458333,
-      "full_reveal": 101.026667,
-      "hold_until": 106.375,
-      "opacity_exit_start": 105.515,
-      "highlight_particle_start": 105.855,
-      "voice_start": 99.533333,
-      "voice_end": 103.233333,
-      "source_wav": "voice-ready/n14.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 101.166667,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n15",
-      "speaker": "narrator",
-      "text": "같은 굴에는 돌뿐 아니라 사슴을 비롯한 여러 짐승의 뼈도 남았다.",
-      "highlight": [
-        "사슴"
-      ],
-      "reveal_start": 106.5,
-      "full_reveal": 108.11,
-      "hold_until": 113.833333,
-      "opacity_exit_start": 112.973333,
-      "highlight_particle_start": 113.313333,
-      "voice_start": 106.575,
-      "voice_end": 111.227729,
-      "source_wav": "voice-ready/n15.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 108.25,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n16",
-      "speaker": "narrator",
-      "text": "석기와 짐승뼈는 이곳 사람들의 생활을 살피는 단서다.",
-      "highlight": [
-        "단서"
-      ],
-      "reveal_start": 113.958333,
-      "full_reveal": 115.235,
-      "hold_until": 120.541667,
-      "opacity_exit_start": 119.681667,
-      "highlight_particle_start": 120.021667,
-      "voice_start": 114.033333,
-      "voice_end": 117.786708,
-      "source_wav": "voice-ready/n16.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 115.375,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n17",
-      "speaker": "narrator",
-      "text": "돌을 골라 날을 내고, 짐승을 손질해 먹을 것을 마련했을 사람들.",
-      "highlight": [],
-      "reveal_start": 120.666667,
-      "full_reveal": 122.194667,
-      "hold_until": 127.916667,
-      "opacity_exit_start": 127.366667,
-      "highlight_particle_start": null,
-      "voice_start": 120.741667,
-      "voice_end": 125.591667,
-      "source_wav": "voice-ready/n17.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n18",
-      "speaker": "narrator",
-      "text": "누구였는지, 무슨 말을 했는지는 아직 모른다.",
-      "highlight": [],
-      "reveal_start": 128.041667,
-      "full_reveal": 129.601667,
-      "hold_until": 135.208333,
-      "opacity_exit_start": 134.658333,
-      "highlight_particle_start": null,
-      "voice_start": 128.116667,
-      "voice_end": 131.509292,
-      "source_wav": "voice-ready/n18.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n19",
-      "speaker": "narrator",
-      "text": "하지만 남긴 물건을 보면 그 손이 무엇을 했는지는 조금 알 수 있다.",
-      "highlight": [],
-      "reveal_start": 135.333333,
-      "full_reveal": 136.930333,
-      "hold_until": 142.791667,
-      "opacity_exit_start": 142.241667,
-      "highlight_particle_start": null,
-      "voice_start": 135.408333,
-      "voice_end": 139.838666,
-      "source_wav": "voice-ready/n19.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n20",
-      "speaker": "narrator",
-      "text": "이름은 사라졌는데, 손에 쥐었던 돌은 남았다.",
-      "highlight": [
-        "돌"
-      ],
-      "reveal_start": 142.916667,
-      "full_reveal": 144.318333,
-      "hold_until": 149.625,
-      "opacity_exit_start": 148.765,
-      "highlight_particle_start": 149.105,
-      "voice_start": 142.991667,
-      "voice_end": 146.528709,
-      "source_wav": "voice-ready/n20.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 144.458333,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n21",
-      "speaker": "narrator",
-      "text": "흙 한 겹에 한 시대가 꼭 들어맞는 것은 아니다.",
-      "highlight": [],
-      "reveal_start": 149.75,
-      "full_reveal": 150.864,
-      "hold_until": 156.166667,
-      "opacity_exit_start": 155.616667,
-      "highlight_particle_start": null,
-      "voice_start": 149.825,
-      "voice_end": 152.988083,
-      "source_wav": "voice-ready/n21.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n22",
-      "speaker": "narrator",
-      "text": "그래서 발굴팀은 물건만큼이나 그 물건이 나온 자리도 살폈다.",
-      "highlight": [
-        "자리"
-      ],
-      "reveal_start": 156.291667,
-      "full_reveal": 158.068333,
-      "hold_until": 163.583333,
-      "opacity_exit_start": 162.723333,
-      "highlight_particle_start": 163.063333,
-      "voice_start": 156.366667,
-      "voice_end": 160.780521,
-      "source_wav": "voice-ready/n22.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 158.208333,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n23",
-      "speaker": "narrator",
-      "text": "다음 기록은 울산 반구천이다.",
-      "highlight": [
-        "울산 반구천"
-      ],
-      "reveal_start": 163.708333,
-      "full_reveal": 164.86,
-      "hold_until": 170.125,
-      "opacity_exit_start": 169.265,
-      "highlight_particle_start": 169.605,
-      "voice_start": 163.783333,
-      "voice_end": 166.274354,
-      "source_wav": "voice-ready/n23.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 165.0,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "n24",
-      "speaker": "narrator",
-      "text": "다음 이야기는 땅속이 아니라, 바위에 새겨져 있다.",
-      "highlight": [
-        "바위"
-      ],
-      "reveal_start": 170.25,
-      "full_reveal": 171.966,
-      "hold_until": 177.375,
-      "opacity_exit_start": 176.515,
-      "highlight_particle_start": 176.855,
-      "voice_start": 170.325,
-      "voice_end": 173.811333,
-      "source_wav": "voice-ready/n24.wav",
-      "voice_status": "typecast_dohee_whisper_100_speed_1_1",
-      "underline_start": 172.208333,
-      "underline_duration": 0.52,
-      "reveal_mode": "characters"
-    },
-    {
-      "id": "han01",
-      "speaker": "한결",
-      "text": "그럼, 그 시대를 즐기러 떠나 볼까?",
-      "highlight": [],
-      "reveal_start": 189.575,
-      "full_reveal": 191.235,
-      "hold_until": 195.255,
-      "opacity_exit_start": 194.045,
-      "highlight_particle_start": null,
-      "voice_start": 189.825,
-      "voice_end": 192.258833,
-      "voice_status": "typecast_jaekyung_saved_chapter1_settings",
-      "source_wav": "voice-ready/han01.wav",
-      "reveal_mode": "characters"
+      "id": "ch2-08",
+      "text": "오늘 하루도 굶지 않으려면 또 사냥을 나가야겠지?",
+      "voice_start": 53.1,
+      "voice_end": 56.31,
+      "reveal_start": 52.86,
+      "full_reveal": 56.31,
+      "hold_until": 58.0,
+      "highlights": [],
+      "speaker": "한결"
     }
-  ]
+  ],
+  "notes": "Production authoring cue conversion; confirm voice/caption alignment on device. Audio track already includes underline brush sounds; do not duplicate. Separate artifact labels are baked intentionally."
 }

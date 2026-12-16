@@ -1,0 +1,55 @@
+shader_type canvas_item;
+render_mode unshaded;
+uniform vec2 card_size;
+uniform bool wide;
+uniform float clock_s;
+uniform float inspect;
+uniform float intro;
+varying vec3 surface_pos;
+varying vec2 screen_uv;
+varying float distance_factor;
+void vertex(){
+	vec2 span=COLOR.rg*vec2(320.,128.);
+	float tilt=COLOR.b*20.-10.;
+	vec2 base=VERTEX-span*UV;
+	float u=UV.x;
+	float v=UV.y;
+	float small=1.-smoothstep(27.,155.,span.x);
+	float t=clock_s;
+	float gust=.73+.19*sin(t*2.37-base.x*.003)+.08*sin(t*4.2);
+	float phase=u*8.6-(5.35+small*1.2)*t+.39*sin(2.37*t)+base.y*.012+1.34*v-.45*sin(4.7*v+2.5*u);
+	float fold=sin(phase)+.25*sin(phase*1.84+1.03*v);
+	float slack=u*(.26+.20*(1.-gust))+.052*sin(3.14159*u);
+	float z=span.y*(.19*fold+.065*sin(u*4.-t*3.+v*3.)+.041*sin(v*12.-5.5*u+t*1.45)*(1.-u))*smoothstep(0.,.31,u)*gust;
+	float lift=span.y*(.247*fold*gust+.126*sin(phase*.5-t+v))*u;
+	float extent=span.x*u*(.872+.032*sin(phase*.51)*u);
+	float taper=1.-.405*u;
+	vec2 pos=base+vec2(extent+tilt*v,span.y*(slack+.5+(v-.5)*taper)+lift);
+	surface_pos=vec3(pos,z);
+	vec2 ratio=card_size/vec2(2.,3.);
+	vec2 vis=ratio/max(ratio.x,ratio.y);
+	if(wide)vis*=min(1.86,.55/vis.y);
+	vec2 focus=wide?vec2(.495,.33):vec2(.5,.28);
+	screen_uv=(pos/vec2(1024.,1536.)-focus)/vis*(1.+.042*inspect)+(wide?vec2(.228,.47):focus);
+	VERTEX=screen_uv*card_size;
+	distance_factor=small;
+	COLOR=vec4(1.);
+}
+void fragment(){
+	vec3 n=normalize(cross(dFdx(surface_pos),dFdy(surface_pos)));
+	if(n.z<0.)n=-n;
+	float light=clamp(dot(n,normalize(vec3(-.86,-.55,.42))),0.,1.);
+	float pleat=UV.y/(.42+UV.x*.68)*10.4-3.*UV.x+.63*sin(clock_s*2.8-UV.x*6.4);
+	float weave=.114*sin(pleat)*(1.-UV.x)+.053*sin(pleat*1.81+UV.x);
+	float border=min(UV.y,1.-UV.y);
+	float tip=1.-UV.x-.275*pow(max(0.,1.-abs(UV.y*2.-1.)),.51);
+	float edge=min(tip*1.6,border);
+	float aa=max(.004,fwidth(edge)*.7);
+	float a=smoothstep(-aa,aa,edge);
+	vec3 pigment=mix(vec3(.39,.047,.127),vec3(.995,.155,.105),.39+.50*light+weave-.13*UV.y);
+	pigment+=vec3(.29,.22,.085)*pow(light,8.)+vec3(.24,.105,.055)*(1.-smoothstep(.0,.061,edge));
+	pigment*=.88+.11*inspect;
+	pigment=mix(pigment,vec3(.72,.46,.42),distance_factor*.18);
+	float dim=wide?smoothstep(.285,.53,screen_uv.x):smoothstep(.435,.73,screen_uv.y);
+	COLOR*=vec4(pigment,a*(1.-dim)*intro);
+}

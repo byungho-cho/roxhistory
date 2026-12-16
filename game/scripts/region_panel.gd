@@ -3,7 +3,6 @@ extends Control
 
 var app:Node
 var title_label:Label
-var title_art:TextureRect
 var era_label:Label
 var intro_label:Label
 var symbol:TextureRect
@@ -19,13 +18,20 @@ var swap:Tween
 var shown:=true
 var current_key:=""
 
+var return_button:DemoButton
+var state:Label
+var plate:Panel
+
 func set_shown(value:bool,animate:bool=true) -> void:
 	shown=value
 	if reveal and reveal.is_valid():reveal.kill()
 	mouse_filter=Control.MOUSE_FILTER_STOP if value else Control.MOUSE_FILTER_IGNORE
 	start_button.clear();start_button.mouse_filter=mouse_filter
 	start_button.disabled=not value or not RegionCatalog.REGIONS[current_key].playable
-	if not value:start_button.release_focus()
+	return_button.disabled=not value
+	if not value:
+		start_button.release_focus()
+		return_button.release_focus()
 	if not animate:
 		visible=value;surface.position=Vector2.ZERO;surface.modulate.a=1;return
 	if value and not visible:surface.modulate.a=0;surface.position.y=16
@@ -44,29 +50,69 @@ func finish_motion() -> void:
 
 
 func _init(owner_app:Node) -> void:app=owner_app;name="RegionDetails"
+func frame(parent:Control,area:Rect2,fill:Color,trim:Color,radius:int,border:int=2,shade:int=0) -> Panel:
+	var box:=StyleBoxFlat.new()
+	box.bg_color=fill;box.border_color=trim
+	box.set_border_width_all(border);box.set_corner_radius_all(radius)
+	box.shadow_color=Color(.045,.026,.01,.50);box.shadow_size=shade;box.shadow_offset=Vector2(0,shade*.42)
+	var plate_node:=Panel.new()
+	plate_node.position=area.position;plate_node.size=area.size
+	plate_node.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	plate_node.add_theme_stylebox_override("panel",box);parent.add_child(plate_node)
+	return plate_node
+
 func _ready() -> void:
-	size=Vector2(397,483);mouse_filter=Control.MOUSE_FILTER_STOP
+	size=Vector2(430,544);mouse_filter=Control.MOUSE_FILTER_STOP
 	surface=Control.new();surface.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(surface)
 	content=Control.new();content.mouse_filter=Control.MOUSE_FILTER_IGNORE;surface.add_child(content)
-	FigmaArt.picture(surface,"paper",Rect2(0,0,397,420))
-	var engraving:=FigmaArt.picture(surface,"513aa.png",Rect2(20,18,357,174))
-	engraving.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED;engraving.modulate.a=.26
-	shadow=FigmaArt.picture(content,"f88c0.svg",Rect2(116.31,118.23,164.378,27.913))
-	intro_label=FigmaArt.text(content,"",Rect2(25,146,347,29))
-	FigmaArt.picture(surface,"57eed.svg",Rect2(43.5,180,310,12))
-	# The source string remains available to accessibility/testing; the art carries
-	# the approved stone texture, highlights, outline and lower extrusion.
-	title_label=FigmaArt.text(content,"",Rect2(25,197,347,66),56,FigmaArt.TITLE,Color.TRANSPARENT)
-	title_art=FigmaArt.picture(content,"title-dongsam.png",Rect2(127.586,200.24,146.841,58.96))
-	era_label=FigmaArt.text(content,"",Rect2(25,268,347,40),30)
-	resources=Control.new();resources.mouse_filter=Control.MOUSE_FILTER_IGNORE;resources.position=Vector2(25,313);resources.size=Vector2(347,76);content.add_child(resources)
-	start_button=FigmaArt.button(surface,"gold",Rect2(0,407,397,76),"이곳에서 시작",app.request_first_village,app);start_button.name="RegionStart";start_button.enable_art_feedback()
-	var close:=DemoButton.new();close.name="CloseRegionDetails";close.text="×";close.position=Vector2(349,8);close.size=Vector2(44,44);close.set_meta("semantic_text","지역 상세 닫기")
-	for state in ["normal","hover","pressed","disabled","focus"]:close.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	close.add_theme_font_size_override("font_size",26);close.add_theme_color_override("font_color",Color("705536"));surface.add_child(close)
-	close.pressed.connect(func():app.region_selection.panel_visible=false;set_shown(false))
-	symbol=FigmaArt.picture(content,"mussels",Rect2(90.3565,-46.087,216.287,186.087))
-	var cast:=ArtShadow.new(symbol);content.add_child(cast);content.move_child(cast,symbol.get_index())
+	frame(surface,Rect2(2,1,426,543),Color("402311"),Color("462813"),24,3,17)
+	frame(surface,Rect2(5,3,420,534),Color("794722"),Color("f4cf86"),21,2)
+	FigmaArt.picture(surface,"paper",Rect2(5,4,420,461))
+	var engraving:=FigmaArt.picture(surface,"513aa.png",Rect2(21,19,388,191))
+	engraving.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED;engraving.modulate.a=.52
+	shadow=FigmaArt.picture(content,"f88c0.svg",Rect2(56,137,318,39))
+	symbol=TextureRect.new()
+	symbol.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	symbol.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	symbol.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	content.add_child(symbol)
+	var life:=preload("res://scripts/settlement_ambience.gd").new()
+	life.app=app;life.large=true;symbol.add_child(life)
+	plate=Panel.new();plate.position=Vector2(140,170);plate.size=Vector2(150,38)
+	plate.mouse_filter=Control.MOUSE_FILTER_IGNORE;content.add_child(plate)
+	state=FigmaArt.text(content,"",Rect2(140,168,150,40),24,FigmaArt.BODY,Color("fff1c9"))
+	title_label=FigmaArt.text(content,"",Rect2(20,207,390,58),51,FigmaArt.TITLE,Color("48260e"))
+	era_label=FigmaArt.text(content,"",Rect2(20,260,390,34),26,FigmaArt.BODY,Color("884920"))
+	intro_label=FigmaArt.text(content,"",Rect2(12,298,406,52),23,FigmaArt.BODY,Color("55381c"))
+	for x in [50,299]:
+		FigmaArt.picture(surface,"57eed.svg",Rect2(x,272,81,9))
+	frame(surface,Rect2(30,355,370,86),Color("96531620"),Color("a06c3250"),13,2)
+	FigmaArt.text(surface,"지역 자원",Rect2(33,363,110,69),25,FigmaArt.BODY,Color("6c4526"))
+	resources=Control.new();resources.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	resources.position=Vector2(148,365);resources.size=Vector2(256,70);content.add_child(resources)
+	start_button=FigmaArt.button(surface,"gold",Rect2(5,454,420,84),"암사동에서 시작",app.request_first_village,app)
+	start_button.name="RegionStart";start_button.enable_art_feedback()
+	return_button=DemoButton.new();surface.add_child(return_button)
+	return_button.name="ReturnToAmsa";return_button.accessibility_name="암사동으로 돌아가기"
+	return_button.position=Vector2(10,455);return_button.size=Vector2(410,77)
+	for mode in ["normal","hover","pressed","disabled","focus"]:
+		return_button.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
+	frame(return_button,Rect2(0,0,410,77),Color("153337"),Color("d4a15f"),14,2)
+	frame(return_button,Rect2(5,5,400,64),Color("255055"),Color("58817b"),11,2)
+	FigmaArt.text(return_button,"암사동으로 돌아가기",Rect2(0,0,410,74),33,FigmaArt.BODY,Color("fff0c9"))
+	return_button.pressed.connect(_return_home)
+	return_button.enable_art_feedback()
+	var close:=DemoButton.new();close.name="CloseRegionDetails";close.text="×";close.position=Vector2(366,-15);close.size=Vector2(66,66);close.set_meta("semantic_text","지역 상세 접기")
+	for mode in ["normal","hover","pressed","disabled","focus"]:close.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
+	surface.add_child(close)
+	close.text="";close.accessibility_name="지역 상세 접기"
+	frame(close,Rect2(7,7,52,52),Color("532f1b"),Color("eac17f"),26,3,4)
+	FigmaArt.text(close,"×",Rect2(5,0,56,60),43,FigmaArt.NOTO,Color("ffe8bd"))
+	close.enable_art_feedback()
+	close.pressed.connect(func():app.region_selection.collapse_card())
+
+func _return_home() -> void:
+	app.region_selection.focus_home()
 
 func show_region(key:String) -> void:
 	if key==current_key:return
@@ -84,33 +130,33 @@ func show_region(key:String) -> void:
 	current_key=key
 	content.modulate.a=1;content.position=Vector2.ZERO
 	var data:Dictionary=RegionCatalog.REGIONS[key]
-	title_label.text=data.name;intro_label.text=data.intro;era_label.text=data.era
-	title_art.texture=FigmaArt.texture("title-"+key+".png");title_art.set_meta("semantic_text",data.name)
-	var title_rects:={"jeongok":Rect2(127.0203,200.24,146.1187,58.96),"amsa":Rect2(128.324,200.24,145.3647,58.96),"dongsam":Rect2(127.5857,200.24,146.8413,58.96)}
-	title_art.position=title_rects[key].position;title_art.size=title_rects[key].size
-	symbol.texture=FigmaArt.texture(data.symbol);symbol.position=data.panel_art.position;symbol.size=data.panel_art.size
-	shadow.size=Vector2(symbol.size.x*.76,symbol.size.y*.15);shadow.position=Vector2((397-shadow.size.x)*.5,140-shadow.size.y*.78)
-	start_button.disabled=not data.playable
-	start_button.hint_text=data.name+"은 지역 소개만 제공됩니다. 현재 데모는 암사동에서 시작할 수 있습니다." if not data.playable else ""
-	start_button.set_meta("semantic_text",start_button.hint_text)
+	title_label.text=data.name;era_label.text=data.era
+	intro_label.text={"amsa":"한강 기슭에 나무를 모아\n우리 마을의 첫 움집을 지어 보세요.","jeongok":"강가에서 주운 돌을 다듬어\n사냥에 쓸 도구를 만들던 곳이에요.","dongsam":"바다에서 조개를 캐던 사람들의\n흔적이 조개더미로 남아 있어요."}[key]
+	state.text="시작 마을" if data.playable else "둘러보기"
+	var style:=StyleBoxFlat.new()
+	style.bg_color=Color("6a370e") if data.playable else Color("254455")
+	style.border_color=Color("d9ab64");style.set_border_width_all(2);style.set_corner_radius_all(16)
+	plate.add_theme_stylebox_override("panel",style)
+	symbol.set_meta("settlement",key)
+	symbol.texture=RegionMarkers.miniature(key)
+	var original:=symbol.texture.get_size()
+	symbol.size=original*minf(330/original.x,241/original.y)
+	symbol.position=Vector2(215-symbol.size.x*.5,176-symbol.size.y)
+	start_button.visible=data.playable;start_button.disabled=not data.playable
+	return_button.visible=not data.playable
 	for child in resources.get_children():resources.remove_child(child);child.queue_free()
-	var food_size:Vector2={"jeongok":Vector2(73,64.373),"amsa":Vector2(62.805,72),"dongsam":Vector2(72.769,62.609)}[key]
-	var x:float=(347-72*3-14*3-food_size.x)*.5
 	for i in 4:
-		var item_size:Vector2=Vector2(72,[65.127,66.525,66.624][mini(i,2)]) if i<3 else food_size
-		var position_value:=Vector2(x,(76-item_size.y)*.5)
-		FigmaArt.picture(resources,"ad8e3.svg",Rect2(position_value+Vector2(item_size.x*.06,item_size.y*.885),Vector2(item_size.x*.88,12)))
 		var item_key:String=["wood","stone","berries"][i] if i<3 else ("meat.png" if key=="jeongok" else data.food)
-		var item:=FigmaArt.picture(resources,item_key,Rect2(position_value,item_size))
+		frame(resources,Rect2(i*62,5,56,56),Color("9a5b233a"),Color("ffefc58c"),28,2)
+		var item:=FigmaArt.picture(resources,item_key,Rect2(i*62+4,9,48,48))
+		item.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		item.set_meta("resource_kind",item_key)
-		var cast:=ArtShadow.new(item,Vector2(.75,2.5),2.2);resources.add_child(cast);resources.move_child(cast,item.get_index())
 		if i==3:
 			food=item;food.name="RegionalFood";food.set_meta("semantic_text","지역 소개 먹거리, 보유 수량 아님")
-			if key=="jeongok":food.position.x-=1.45;food.size=Vector2(77.4,69.073)
-		x+=item_size.x+14
 
 	# Keep live semantics and support state atomic; only visual layers crossfade.
 	surface.move_child(content,surface.get_child_count()-1)
+	surface.move_child(surface.get_node("CloseRegionDetails"),-1)
 	if animate:
 		content.modulate.a=0;content.position.y=5
 		swap=create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

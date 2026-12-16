@@ -5,6 +5,19 @@ var enabled := false
 var active := true
 var in_world := false
 var in_region := false
+var region_site := "amsa"
+var region_exit:=-1.0
+
+func start_settlement_fade() -> void:
+	if in_region:region_exit=0.0
+
+var site_fire: AudioStreamPlayer
+# Water, breeze, hearth and selection pitch. Only active on the first settlement map.
+const SITE_MIX := {
+	"amsa":Vector4(-16.0,-21.0,-19.0,1.0),
+	"jeongok":Vector4(-27.0,-10.0,-15.5,.89),
+	"dongsam":Vector4(-11.5,-15.0,-60.0,1.13)
+}
 const SCENE_MUSIC := {
 	"village": preload("res://assets/audio/d0003-bgm/A09-10-warm-horizon.ogg"),
 	"world_map": preload("res://assets/audio/d0003-bgm/A09-11-moving-landscape.ogg"),
@@ -128,6 +141,11 @@ func _ready() -> void:
 	river = ambience("river",-30,&"Environment")
 	hearth = ambience("hearth",-60,&"Environment")
 	wind = ambience("wind",-35,&"Environment")
+	site_fire = AudioStreamPlayer.new()
+	site_fire.stream = town_players.fire.stream
+	site_fire.bus = &"Environment"
+	site_fire.volume_db = -60
+	add_child(site_fire)
 	bgm = ambience("a303_bgm",-60,&"BGM")
 	for key: String in SCENE_MUSIC:
 		var stream: AudioStreamOggVorbis = SCENE_MUSIC[key].duplicate()
@@ -172,6 +190,7 @@ func ambience(key: String, volume: float, bus: StringName) -> AudioStreamPlayer:
 	return player
 
 func configure(sound: bool, foreground: bool, playing: bool, popup: bool, region: bool = false, title: bool = false, hunt_music: String = "", world_map: bool = false) -> void:
+	if not region:region_exit=-1.0
 	var was_nature := in_region or in_world
 	if (in_world and not playing) or (in_region and not region): stop_effects()
 	var was_audible := enabled and active
@@ -211,6 +230,16 @@ func configure(sound: bool, foreground: bool, playing: bool, popup: bool, region
 	elif river and not river.playing:
 		river.volume_db = -55; wind.volume_db = -55
 		river.play()
+	if in_region and enabled and active:
+		if not wind.playing:
+			wind.volume_db=-60
+			wind.play()
+		if not site_fire.playing:
+			site_fire.volume_db=-60
+			site_fire.play()
+	else:
+		wind.stop()
+		site_fire.stop()
 	if not town_audible():
 		for layer in town_players.values(): layer.stop()
 		reply_left = 0.
@@ -284,6 +313,10 @@ func cue(key: String) -> void:
 	voice.volume_db = -20.0 if key == "bird" else float(TOWN_GAIN.get(key,-12.0))
 	if not local_ui and key in ["bag_close","construction_close"]: voice.volume_db -= 5.0
 	voice.pitch_scale = nature_random.randf_range(.96,1.02) if key == "bird" else 1.0
+	if in_region and key=="select":
+		var site:Vector4=SITE_MIX.get(region_site,SITE_MIX.amsa)
+		voice.pitch_scale=site.w
+		voice.volume_db-=1.5
 	if key in ["leaf_next","leaf_back","hero_shift"]:
 		voice.pitch_scale=[1.0,1.065,.967,1.024][rotate_index(key,4)]
 	voice.play()
@@ -375,17 +408,28 @@ func fade_scene_music(delta: float) -> void:
 func _process(delta: float) -> void:
 	if not enabled or not active: return
 	fade_scene_music(delta)
+	if region_exit>=0.0:region_exit=minf(.60,region_exit+delta)
+	var crossing:=smoothstep(.04,.60,region_exit)
+	if in_region and region_exit>=0.0:
+		# Let a call in progress settle into the transition before the scene changes.
+		for voice in voices:
+			if voice.playing and voice.stream==streams.get("bird"):
+				voice.volume_db=-20.0-40.0*smoothstep(.01,.53,region_exit)
 	if bgm and bgm.playing and not bgm.stream_paused:
-		var target := REGION_MUSIC_DB+(-3.0 if ducked else 0.0) if in_region else -60.0
-		bgm.volume_db = move_toward(bgm.volume_db,target,delta*100)
+		var target := REGION_MUSIC_DB-6.0*crossing+(-3.0 if ducked else 0.0) if in_region else -60.0
+		bgm.volume_db = move_toward(bgm.volume_db,target,delta*(75 if scene_music=="village" and not in_region else 100))
 		if not in_region and bgm.volume_db <= -59.9: bgm.stop()
 	if river and river.playing:
-		var duck := -8.0 if ducked else 0.0
-		var water_level := REGION_WATER_DB if in_region else lerpf(-36.0206,-26.0206,river_proximity)
-		river.volume_db = move_toward(river.volume_db,water_level+duck,delta*22)
+		var duck := (-8.0 if ducked else 0.0)-30.0*crossing
+		var mix_site:Vector4=SITE_MIX.get(region_site,SITE_MIX.amsa)
+		if in_region:
+			wind.volume_db=move_toward(wind.volume_db,mix_site.y+duck,delta*65)
+			site_fire.volume_db=move_toward(site_fire.volume_db,mix_site.z+duck,delta*75)
+		var water_level := mix_site.x if in_region else lerpf(-36.0206,-26.0206,river_proximity)
+		river.volume_db = move_toward(river.volume_db,water_level+duck,delta*(54 if in_region else 22))
 
 	if town_audible(): mix_town(delta)
-	elif in_region and not ducked:
+	elif in_region and not ducked and region_exit<0.0:
 		bird_wait-=delta
 		if bird_wait<=0:
 			cue("bird")

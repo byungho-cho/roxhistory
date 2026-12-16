@@ -1,0 +1,131 @@
+extends Node2D
+
+# The sprite and the large illustration share normalized hearth / water anchors.
+var clock:=0.0
+var map_owner:Control
+var large:=false
+var prev_key:=""
+var original:Material
+var shore:ShaderMaterial
+static var canoe_shader:Shader
+const REST:=preload("res://assets/characters/residents/res053-man.png")
+const REST_F:=preload("res://assets/characters/residents/res053-woman.png")
+const WALKER:=preload("res://assets/characters/residents/res053-man-walk96.png")
+const WALKER_F:=preload("res://assets/characters/residents/res053-woman-walk96.png")
+var app:Node
+static var haze:GradientTexture2D
+
+func _ready() -> void:
+	if not haze:
+		var g:=Gradient.new()
+		g.offsets=PackedFloat32Array([0.0,.30,.70,1.0])
+		g.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.63),Color(1,1,1,.13),Color(1,1,1,0)])
+		haze=GradientTexture2D.new()
+		haze.gradient=g;haze.fill=GradientTexture2D.FILL_RADIAL
+		haze.fill_from=Vector2(.5,.5);haze.fill_to=Vector2(1,.5)
+		haze.width=64;haze.height=64
+
+func _process(delta:float) -> void:
+	if not is_instance_valid(app) or not app.application_active or app.modal:return
+	clock+=delta
+	var art:=get_parent() as TextureRect
+	var key:String=art.get_meta("settlement","")
+	if key!=prev_key:
+		if prev_key=="":original=art.material
+		if key=="dongsam":
+			if not shore:shore=shore_material()
+			art.material=shore
+		elif prev_key=="dongsam":art.material=original
+		prev_key=key
+	if key=="dongsam" and shore:
+		shore.set_shader_parameter("time_s",clock)
+		if large:shore.set_shader_parameter("focus",.72)
+	queue_redraw()
+
+func shore_material() -> ShaderMaterial:
+	if not canoe_shader:
+		canoe_shader=Shader.new()
+		canoe_shader.code="""shader_type canvas_item;
+render_mode unshaded;
+uniform float time_s;
+uniform float focus=0.0;
+varying vec4 tint;
+void vertex(){tint=COLOR;}
+void fragment(){
+	vec2 uv=UV;
+	// Rigid displacement on the hull. Let the disturbance fall off in the surrounding water.
+	vec2 center=vec2(.606,.764);
+	vec2 p=uv-center;
+	float bank=abs(p.y+.29*p.x);
+	float m=(1.-smoothstep(.052,.077,bank))*(1.-smoothstep(.148,.170,abs(p.x)));
+	float a=.012*sin(time_s*2.22);
+	vec2 rigid=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*p;
+	rigid+=vec2(.002*sin(time_s*1.84),.0043*sin(time_s*2.22+.65));
+	vec4 c=texture(TEXTURE,uv+m*(rigid-p))*tint;
+	float sat=dot(c.rgb,vec3(.299,.587,.114));
+	c.rgb=mix(vec3(sat),c.rgb,.74+.32*focus)*(.89+.18*focus);
+	COLOR=c;
+}"""
+	var mat:=ShaderMaterial.new()
+	mat.shader=canoe_shader
+	return mat
+
+func resident(art:TextureRect,key:String) -> void:
+	# One quiet path inside each existing vignette, using the game walk cycle.
+	var path:Array={
+		"amsa":[Vector2(.415,.752),Vector2(.586,.785)],
+		"jeongok":[Vector2(.406,.859),Vector2(.553,.913)],
+		"dongsam":[Vector2(.410,.621),Vector2(.568,.622)]}[key]
+	var phase:=fposmod(clock+(1.3 if key=="jeongok" else 0.),6.4)
+	var back:=phase>=3.2
+	var u:=clampf(fposmod(phase,3.2)/1.95,0.0,1.0)
+	var v:=u*u*(3.-2.*u)
+	var pos:Vector2=path[0].lerp(path[1],1.-v if back else v)*art.size
+	var sprite:=WALKER_F if key=="amsa" else WALKER
+	var tile:=floori(fposmod(v*2,1.)*96)*4+(3 if back else 1)
+	if u>=1.0:
+		sprite=REST_F if key=="amsa" else REST
+		tile=floori(fposmod(clock*30./122.,1.)*24)*4+(3 if back else 1)
+	var h:=art.size.x*(.203 if large else .189)
+	var sc:=h/100.
+	var frame:=Rect2(Vector2(tile%32,floori(float(tile)/32.))*Vector2(80,100),Vector2(80,100))
+	draw_texture_rect(haze,Rect2(pos-Vector2(24,8)*sc,Vector2(48,16)*sc),false,Color(.07,.03,.01,.8))
+	draw_texture_rect_region(sprite,Rect2(pos-Vector2(40,89)*sc,Vector2(80,100)*sc),frame)
+
+
+func puff(point:Vector2,r:float,tint:Color) -> void:
+	draw_texture_rect(haze,Rect2(point-Vector2.ONE*r,Vector2.ONE*r*2),false,tint)
+
+func _draw() -> void:
+	var art:TextureRect=get_parent()
+	var key:String=art.get_meta("settlement","")
+	if key.is_empty() or art.size.x<1:return
+	var unit:=art.size.x/200.0
+	var intensity:float=map_owner.kindle if is_instance_valid(map_owner) else 1.0
+	if large or key=="amsa":resident(art,key)
+	if key!="dongsam":
+		var fire:=art.size*(Vector2(.353,.712) if key=="amsa" else Vector2(.339,.788))
+		var pulse:=.65+.21*sin(clock*12)+.14*sin(clock*19)
+		puff(fire,(19+5*pulse+sin(intensity*PI)*33)*unit,Color(1,.48,.035,.69*intensity))
+		puff(fire,(5+2.6*pulse)*unit,Color(1,1,.56,.88))
+		for i in 9:
+			var u:=fposmod(clock*.45+i/9.,1.)
+			var at:=fire+Vector2(16*u+sin(u*7+clock*1.3)*5,-5-77*u)*unit
+			puff(at,(4+u*12)*unit,Color(1,.95,.83,sin(PI*u)*.28))
+		for i in 6:
+			var u:=fposmod(clock*.72+i/6.,1.)
+			draw_circle(fire+Vector2(cos(i*9+clock)*5,-31*u)*unit,unit*.86,Color(1,.95,.46,sin(PI*u)),true,-1,true)
+	if key=="dongsam":
+		for j in 2:
+			var age:=fposmod(clock*.51+.5*j,1.)
+			draw_set_transform(art.size*Vector2(.48,.839),0,Vector2(1,.25))
+			draw_arc(Vector2.ZERO,unit*(3+age*17),.2,3.7,28,Color(.87,1.,1.,.65*sin(PI*age)),unit*.8,true)
+			draw_set_transform(Vector2.ZERO)
+	if key!="jeongok":
+		for i in 6:
+			var u:=fposmod(clock*.5+.1667*i,1.)
+			var pos:=art.size*Vector2(.26+.076*i+.022*u,(.9 if key=="amsa" else .87)+.022*sin(i*4.2))
+			var shine:=pow(sin(PI*u),6)
+			var dx:=Vector2(5.7*unit*shine,0)
+			draw_line(pos-dx,pos+dx,Color(1,1,.86,shine),1.25*unit,true)
+			puff(pos,3*unit,Color(1,1,.92,shine))

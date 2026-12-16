@@ -79,7 +79,7 @@ func run() -> void:
 		if f==null: quit(1); return
 		for i in 6: await process_frame
 		var r=f.playback
-		check(r.stems.size()==4 and r.cues.size()==25,"audio & subtitles")
+		check(r.stems.size()==3 and r.cues.size()==8,"audio & subtitles")
 		r.toggle_user_pause()
 		check(f.video.paused,"pause")
 		r.toggle_user_pause()
@@ -96,17 +96,17 @@ func run() -> void:
 				while is_instance_valid(f) and not f.closing:
 					seen[r.caption_index]=true
 					await process_frame
-				check(seen.size()==26,"full playback")
+				check(seen.size()==9,"full playback")
 				check(app.modal,"first reward popup")
 				if app.modal: app.close_modal()
 				await process_frame
 				continue
 			r.seek_replay(11.)
 			await snap("view")
-			r.seek_replay(190.)
+			r.seek_replay(54.)
 			await process_frame
-			check(r.caption_index==24,"Han")
-			r.seek_replay(195.65)
+			check(r.caption_index==7,"Han")
+			r.seek_replay(60.65)
 			await create_timer(.65).timeout
 			if "--full-film" in OS.get_cmdline_user_args(): check(not app.modal,"no duplicate popup")
 			check(app.model.state.get("forest_record_completed",false),"end")
@@ -123,11 +123,11 @@ func run() -> void:
 	await snap("watched")
 	c._play_record()
 	for i in 6: await process_frame
-	check(c.player!=null and c.chapter_record.forest!=null,"correct replay")
+	check(c.player!=null and c.chapter_record.cues[-1].id=="ch2-08","correct replay")
 	c._close_record()
 	c._change_chapter(0)
 	c._play_record()
-	check(c.player!=null and c.chapter_record.forest==null,"original")
+	check(c.player!=null and c.chapter_record.cues[-1].id=="ch1-26","original")
 	c._close_record()
 	c._change_chapter(3)
 	c._play_record()

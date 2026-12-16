@@ -1,14 +1,14 @@
 class_name RegionMarkers
 extends Control
 
-# Equal longest edge; original artifact aspect ratios remain intact.
-const BASE_EXTENT:=86.0
+# Anchor the miniature at the surveyed site. Only the label moves with its art.
+const BASE_EXTENT:=97.0
 const SELECTED_SCALE:=1.1
 const UNSELECTED_SCALE:=.9
 const ENTER_SECONDS:=.28
 const RIPPLE_SECONDS:=.55
-const AURORA_SIZE:=Vector2(180,220)
-const AURORA_GROUND:=Vector2(90,198)
+const AURORA_SIZE:=Vector2(260,230)
+const AURORA_GROUND:=Vector2(130,207)
 var owner_map:Control
 var images:={}
 var auroras:={}
@@ -19,11 +19,44 @@ var selection_age:=1.0
 var observed_selection:=""
 var weights:={}
 var start_weights:={}
-var ink_alpha:=1.0
+var plates:={}
+var ground_shader:Shader
+var art_shader:Shader
 
 func _init(map:Control) -> void:owner_map=map;mouse_filter=Control.MOUSE_FILTER_IGNORE
 func _ready() -> void:
+	ground_shader=Shader.new()
+	ground_shader.code="""shader_type canvas_item;
+render_mode unshaded;
+uniform float light=0.0;
+uniform vec3 tint=vec3(1.,.72,.13);
+void fragment(){
+	vec2 p=(UV-.5)*2.;
+	float d=length(p);
+	float a=1.-smoothstep(.28,.99,d);
+	float center=1.-smoothstep(.36,.78,d);
+	float haze=exp(-pow(abs(d-.62)*5.6,2.));
+	COLOR=vec4(mix(vec3(.08,.049,.012),tint,haze*light*.86),.52*a+.33*center+light*.21*haze);
+}"""
+	art_shader=Shader.new()
+	art_shader.code="""shader_type canvas_item;
+render_mode unshaded;
+uniform float focus=0.0;
+void fragment(){
+	vec4 c=COLOR;
+	float sat=dot(c.rgb,vec3(.299,.587,.114));
+	float edge=smoothstep(.57,.98,UV.y);
+	float f=smoothstep(.015,.85,c.a);
+	c.rgb=mix(vec3(sat),c.rgb,.74+.32*focus)*(.89+.18*focus);
+	c.a*=mix(1.,.66+.34*f,edge)*(1.-.4*smoothstep(.83,1.,UV.y));
+	COLOR=c;
+}"""
 	observed_selection=owner_map.selected
+	for key in RegionCatalog.REGIONS:
+		var plate:=ColorRect.new();plate.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var mat:=ShaderMaterial.new();mat.shader=ground_shader
+		mat.set_shader_parameter("tint",Vector3(1,.66,.11) if key=="amsa" else Vector3(.44,.85,1))
+		plate.material=mat;add_child(plate);plates[key]=plate
 	for key in RegionCatalog.REGIONS:weights[key]=1.0 if key==owner_map.selected else 0.0
 	# Independent materials keep selection fades local to each anchored artifact.
 	for key in RegionCatalog.REGIONS:
@@ -32,13 +65,43 @@ func _ready() -> void:
 		veil.material=material;add_child(veil);auroras[key]=veil
 	for key in RegionCatalog.REGIONS:
 		var data:Dictionary=RegionCatalog.REGIONS[key]
-		images[key]=FigmaArt.picture(self,data.symbol,Rect2())
-		var cast:=ArtShadow.new(images[key],Vector2(.9,3)*owner_map.ui_factor,3*owner_map.ui_factor);add_child(cast);move_child(cast,images[key].get_index())
-		shades[key]=FigmaArt.picture(self,"0e025.svg" if key=="jeongok" else "c110f.svg",Rect2())
-		labels[key]=FigmaArt.text(self,data.name,Rect2(),22,FigmaArt.BODY,Color.WHITE)
-		labels[key].add_theme_color_override("font_shadow_color",Color(0,0,0,.85))
-		labels[key].add_theme_constant_override("shadow_offset_y",1)
+		var art:=TextureRect.new()
+		art.texture=miniature(key)
+		var mat:=ShaderMaterial.new();mat.shader=art_shader;art.material=mat
+		art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		add_child(art);images[key]=art
+		art.set_meta("settlement",key)
+		var life:=preload("res://scripts/settlement_ambience.gd").new()
+		life.app=owner_map.app;life.map_owner=owner_map;art.add_child(life)
+		var cast:=ArtShadow.new(art,Vector2(1,4)*owner_map.ui_factor,6*owner_map.ui_factor)
+		add_child(cast);move_child(cast,art.get_index())
+		var plate:=Panel.new()
+		plate.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var style:=StyleBoxFlat.new()
+		style.bg_color=Color("482810f5") if data.playable else Color("102836f8")
+		style.border_color=Color("ffcd66") if data.playable else Color("e9dbb3")
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(10)
+		style.shadow_size=5;style.shadow_color=Color(0,0,0,.48);style.shadow_offset=Vector2(0,3)
+		plate.add_theme_stylebox_override("panel",style);add_child(plate);shades[key]=plate
+		var title:String=data.name
+		labels[key]=FigmaArt.text(self,title,Rect2(),27,FigmaArt.BODY,Color("ffe292") if data.playable else Color.WHITE)
 	refresh()
+
+static var cache:={}
+static func miniature(key:String) -> Texture2D:
+	if not cache.has(key):
+		var path:="res://settlements/"+key+".png"
+		if ResourceLoader.exists(path) and FileAccess.file_exists(path+".import"):
+			cache[key]=load(path)
+		else:
+			var image:=Image.load_from_file(path)
+			image.generate_mipmaps()
+			cache[key]=ImageTexture.create_from_image(image)
+	return cache[key]
 
 func trigger_selection() -> void:
 	observed_selection=owner_map.selected;selection_age=0;start_weights=weights.duplicate()
@@ -51,28 +114,37 @@ func _process(delta:float) -> void:
 	refresh()
 func bottom(key:String) -> Vector2:return owner_map.map_point(key)
 func base_size(key:String) -> Vector2:
-	var original:Vector2=RegionCatalog.REGIONS[key].base_size
-	return original*(BASE_EXTENT/maxf(original.x,original.y))
+	var box:=Vector2(139,102) if key=="jeongok" else Vector2(187,138)
+	var art:Vector2=miniature(key).get_size()
+	return art*minf(box.x/art.x,box.y/art.y)
+
 func artifact_rect(key:String) -> Rect2:
-	var amount:=lerpf(UNSELECTED_SCALE,SELECTED_SCALE,weights.get(key,1.0 if key==owner_map.selected else 0.0))
-	var extent:Vector2=base_size(key)*amount*owner_map.ui_factor
+	var weight:float=weights.get(key,0.0)
+	var k:float=owner_map.ui_factor
+	var amount:=lerpf(UNSELECTED_SCALE,SELECTED_SCALE,weight)
+	var extent:=base_size(key)*amount*k*lerpf(1,1.2,owner_map.zoom-1)
+	if key=="amsa":extent*=1.0+.37*owner_map.approach
 	var lift:=0.0
 	if key==owner_map.selected and selection_age<ENTER_SECONDS:
-		lift=sin(PI*selection_age/ENTER_SECONDS)*9*owner_map.ui_factor
-	return Rect2(bottom(key)-Vector2(extent.x*.5,extent.y+lift),extent)
+		var wave:=sin(PI*selection_age/ENTER_SECONDS)
+		lift=wave*5*k
+		extent*=1+wave*.065
+	return Rect2(bottom(key)+Vector2(-extent.x*.5,-extent.y-lift),extent)
+
 func settle() -> void:
 	selection_age=1;observed_selection=owner_map.selected
 	for key in RegionCatalog.REGIONS:weights[key]=1.0 if key==owner_map.selected else 0.0
 	start_weights=weights.duplicate();refresh()
 
 func name_rect(key:String) -> Rect2:
-	var width:float=RegionCatalog.REGIONS[key].label_width
-	# Center every name below its artifact; northern markers have room for both labels.
-	var offset:=Vector2(-width*.5,9)
-	return Rect2(bottom(key)+offset*owner_map.ui_factor,Vector2(width,30)*owner_map.ui_factor)
+	var width:=122.0 if key=="amsa" else 115.0
+	var k:float=owner_map.ui_factor
+	return Rect2(Vector2(bottom(key).x-width*k*.5,bottom(key).y+2*k),Vector2(width,43)*k)
+
 func hit_rect(key:String) -> Rect2:return artifact_rect(key).merge(name_rect(key))
 func contains(key:String,at:Vector2) -> bool:
-	return artifact_rect(key).grow(3*owner_map.ui_factor).has_point(at) or name_rect(key).has_point(at)
+	return hit_rect(key).grow(2*owner_map.ui_factor).has_point(at)
+
 func refresh() -> void:
 	if observed_selection!=owner_map.selected:
 		observed_selection=owner_map.selected;selection_age=1
@@ -82,63 +154,42 @@ func refresh() -> void:
 	for key in auroras:
 		var veil:ColorRect=auroras[key]
 		veil.position=bottom(key)-AURORA_GROUND*k;veil.size=AURORA_SIZE*k
-		veil.modulate.a=weights.get(key,0.0);veil.visible=veil.modulate.a>.001
+		veil.modulate.a=weights.get(key,0.0)*owner_map.kindle
+		veil.modulate.b=1.0 if key=="amsa" else 1.8
+		veil.modulate.r=1.0 if key=="amsa" else .29
+		veil.visible=veil.modulate.a>.001
 		veil.material.set_shader_parameter("phase",aurora_time)
 		veil.material.set_shader_parameter("arrival",maxf(0,1-selection_age/RIPPLE_SECONDS) if key==owner_map.selected else 0.0)
 	for key in images:
 		var rect:=artifact_rect(key);images[key].position=rect.position;images[key].size=rect.size
 		var nr:=name_rect(key);labels[key].position=nr.position;labels[key].size=nr.size/k;labels[key].scale=Vector2.ONE*k
-		shades[key].position=nr.position-Vector2(14,7)*k;shades[key].size=nr.size+Vector2(28,14)*k
+		labels[key].modulate.a=1-owner_map.approach;shades[key].modulate.a=1-owner_map.approach
+		shades[key].position=nr.position;shades[key].size=nr.size/k;shades[key].scale=Vector2.ONE*k
+		var w:float=weights[key]*owner_map.kindle
+		images[key].material.set_shader_parameter("focus",w)
+		var pl:ColorRect=plates[key]
+		pl.size=rect.size*Vector2(1.6,.65)
+		pl.position=Vector2(rect.get_center().x,rect.end.y-rect.size.y*.16)-pl.size*.5
+		pl.material.set_shader_parameter("light",w)
+		var edge:StyleBoxFlat=shades[key].get_theme_stylebox("panel")
+		var active:=Color("ffda70") if key=="amsa" else Color("abf4ff")
+		edge.border_color=(Color("dbaf6c") if key=="amsa" else Color("9ea49e")).lerp(active,w)
+		edge.bg_color=(Color("482810f5") if key=="amsa" else Color("162630ea")).lerp(Color("75370e") if key=="amsa" else Color("123d4c"),w)
 	queue_redraw()
 
-func ellipse(center:Vector2,radius:Vector2,color:Color,width:float=0) -> void:
-	color.a*=ink_alpha
-	var points:=PackedVector2Array()
-	for i in 65:
-		var angle:=TAU*i/64.0;points.append(center+Vector2(cos(angle),sin(angle))*radius)
-	if width>0:draw_polyline(points,color,width,true)
-	else:draw_colored_polygon(points,color)
 func _draw() -> void:
 	var k:float=owner_map.ui_factor
-	for key in RegionCatalog.REGIONS:
-		var contact:=bottom(key)
-		var weight:float=weights.get(key,0.0)
-		ink_alpha=1 if weight<.001 else weight
-		if weight<.001:
-			ellipse(contact+Vector2(0,2)*k,Vector2(base_size(key).x*.31,4)*k,Color(0,0,0,.18))
-			continue
-		# Draw fading previous selection without moving the map or hit target.
-		var radius:=Vector2(54,13)*k
-		var breath:=.5+.5*sin(selection_age*TAU/2.8)
-		# Pedestal stays behind the icon; its rear rim is naturally occluded.
-		ellipse(contact+Vector2(0,8)*k,radius*Vector2(1.08,1.1),Color(0,0,0,.25))
-		for i in range(4,0,-1):
-			ellipse(contact,radius+Vector2(i*2,i*.8)*k,Color(1,.65,.12,(.025+.014*breath)),3*k)
-		ellipse(contact+Vector2(0,5)*k,radius,Color("70401d"))
-		ellipse(contact+Vector2(0,3)*k,radius,Color("b77727"))
-		ellipse(contact,radius,Color("bd8839"))
-		ellipse(contact,radius,Color(1,.78,.28,.86+.1*breath),2.5*k)
-		ellipse(contact-Vector2(0,1)*k,radius*Vector2(.89,.70),Color("e2b85b"),1*k)
-		ellipse(contact,Vector2(25,4)*k,Color(0,0,0,.2))
-		if key==owner_map.selected and selection_age<RIPPLE_SECONDS:
-			var progress:=selection_age/RIPPLE_SECONDS
-			ellipse(contact,radius*(1+progress*.55),Color(1,.79,.3,.48*(1-progress)),1.7*k)
-		if key!=owner_map.selected:continue
-		# A short, bounded glint reinforces the selection without enlarging the
-		# approved icon/pedestal or drawing across the title and neighboring names.
-		if selection_age<.62:
-			var progress:=selection_age/.62
-			for i in 4:
-				var angle:float=PI*1.15+i*.65
-				var at:=contact+Vector2(cos(angle)*(31+progress*10),-29+sin(angle)*(19+progress*5))*k
-				var glint_radius:float=sin(PI*progress)*(2.8+i*.28)*k
-				var color:=Color(1,.93,.68,sin(PI*progress)*.62)
-				draw_line(at-Vector2(glint_radius,0),at+Vector2(glint_radius,0),color,1.1*k,true)
-				draw_line(at-Vector2(0,glint_radius),at+Vector2(0,glint_radius),color,1.1*k,true)
-		var spark:=contact+Vector2(43,-16)*k
-		draw_circle(spark,(1.2+.5*breath)*k,Color(1,.88,.5,(.4+.25*breath)*weight),true,-1,true)
-		for i in 3:
-			var phase:=fposmod(selection_age+i*1.37,4.9)/4.9
-			var alpha:=sin(PI*phase)*.45
-			var at:=contact+Vector2(-37+i*35+sin(phase*TAU+i)*4,-4-phase*22)*k
-			draw_circle(at,(1.1+phase*.5)*k,Color(1,.88,.52,alpha*weight),true,-1,true)
+	for key in images:
+		var rect:=artifact_rect(key)
+		var center:=Vector2(rect.get_center().x,bottom(key).y-rect.size.y*.12)
+		var w:float=weights[key]*owner_map.kindle
+		draw_set_transform(center,0,Vector2(1,.29))
+		if w>0:
+			var glow:=Color("ffcf57") if key=="amsa" else Color("b0f6ff")
+			for i in 6:
+				draw_arc(Vector2.ZERO,rect.size.x*(.54+i*.012),0,TAU,64,Color(glow,(.145-i*.023)*w),4*k,true)
+			draw_arc(Vector2.ZERO,rect.size.x*.55,0,TAU,72,Color(glow,w*.78),2.7*k,true)
+			if selection_age<RIPPLE_SECONDS:
+				var t:=selection_age/RIPPLE_SECONDS
+				draw_arc(Vector2.ZERO,rect.size.x*(.56+t*.16),0,TAU,72,Color(glow,w*(1-t)*.78),3*k,true)
+		draw_set_transform(Vector2.ZERO)

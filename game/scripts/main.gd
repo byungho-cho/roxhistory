@@ -90,8 +90,8 @@ var hunt_intro_pending := false
 const CHAPTER_RECORD_PLAYBACK := preload("res://scripts/chapter_record_playback.gd")
 var hunt_record: CHAPTER_RECORD_PLAYBACK
 var prepared_record_hunt
-const RECORD_HUNT_WARM_AT := 135.0
-const RECORD_HUNT_CUT_AT := 141.30
+const RECORD_HUNT_WARM_AT := 144.0
+const RECORD_HUNT_CUT_AT := 150.30
 var intro_sound: DemoButton
 const RELIC_CODEX := preload("res://scripts/relic_codex.gd")
 const VILLAGE_ACTIONS := [["도감",""],["사냥","spear"],["제작",""],["영웅","hero"],["가방","bag"],["건설","hut"]]
@@ -412,6 +412,7 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 		build_preview = null
 	update_window_layout()
 	var previous := screen
+	if previous=="chapter" and next=="title":title_wait_for_start=true
 	if next=="play" and previous in ["hunt_select","hunt"]:
 		hunt_background_age=0.
 	region_snapshot=region_selection.snapshot() if next=="region" and screen=="region" and is_instance_valid(region_selection) else {}
@@ -501,14 +502,16 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 	sync_audio()
 	if (previous=="play" and next=="hunt_select") or (previous in ["hunt","hunt_select"] and next=="play"):
 		audio.cue("journey")
-	if next != previous and next != "title" and not from_chapter_record and not is_instance_valid(intro_cloud):
+	if previous=="chapter" and next=="region" and not is_instance_valid(intro_cloud):
+		region_selection.first_look()
+	elif next != previous and next != "title" and not from_chapter_record and not is_instance_valid(intro_cloud):
 		var fade := ColorRect.new()
 		fade.color = Color("302d26")
 		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ui.add_child(fade); fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		fade.modulate.a = 0.45
 		var transition := create_tween()
-		transition.tween_property(fade,"modulate:a",0.0,0.18 if previous=="chapter" and next=="region" else 0.28)
+		transition.tween_property(fade,"modulate:a",0.0,0.28)
 		transition.tween_callback(fade.queue_free)
 	if screen == "title" and not model.store.message.is_empty():
 		toast(model.store.message,8)
@@ -926,50 +929,30 @@ func show_mounted_patch_notes() -> void:
 
 func show_tutorial_choice() -> void:
 	if tutorial_choice_made or not model.state.is_empty() or modal or screen!="title": return
-	var placeholder := show_modal("","",[],false,true,false,Vector2.ZERO,false,true)
+	preload("res://scripts/first_guide.gd").prepare_audio(audio)
+	var placeholder := show_modal("","",[],false,true,false,Vector2.ZERO,false,true,"first_light")
 	var panel := placeholder.get_parent().get_parent()
 	overlay.remove_child(panel)
 	panel.queue_free()
 	overlay.get_node("ModalBackdrop").dismiss = Callable()
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var dialog = preload("res://patch_test/patch_dialog.gd").new()
-	dialog.native_touch_buttons = true
-	dialog.center_actions = false
-	center.add_child(dialog)
-	dialog.render("첫 여정을 함께할까요?","","","","",false,"건너뛰기","튜토리얼 진행")
-	# Only the choice uses this presentation. Keep the real updater intact.
-	dialog.apk_link_button.hide()
-	dialog.notes_button.hide()
-	var art := AtlasTexture.new()
-	art.atlas = preload("res://assets/ui/village-guidance/guide-character-plaque.png")
-	art.region = Rect2(Vector2.ZERO,art.atlas.get_size()*Vector2(.61,1.0))
-	var friend := TextureRect.new()
-	friend.texture = art
-	friend.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	friend.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	friend.position = Vector2(24,78)
-	friend.size = Vector2(164,178)
-	friend.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dialog.paper.add_child(friend)
-	for i in 3:
-		var number = dialog.label(Rect2(194,95+i*44,39,34),16,800)
-		number.text = "0%d" % (i+1)
-		number.add_theme_color_override("font_color",Color("954613"))
-		var line = dialog.label(Rect2(242,95+i*44,213,34),18,700)
-		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		line.text = ["첫 터전 고르기","재료를 모아 마을 짓기","한결과 첫 사냥 나서기"][i]
-	if not settings.get_value("app","reduce_motion",false):
-		friend.create_tween().tween_property(friend,"position:x",24.0,.35).from(10.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	dialog.close_button.pressed.connect(choose_tutorial.bind(true))
-	dialog.update_button.pressed.connect(choose_tutorial.bind(false))
+	var guide:=preload("res://scripts/first_guide.gd").new()
+	overlay.add_child(guide)
+	guide.setup(self)
+
 
 func choose_tutorial(skip: bool) -> void:
 	if tutorial_choice_made: return
 	tutorial_choice_made = true
 	skip_tutorial = skip
+	if is_instance_valid(overlay) and overlay.has_node("FirstGuide"):
+		# The popup stays underneath the cloud cover until chapter_menu removes it.
+		overlay.remove_meta("fade_modal")
+		overlay.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+		audio.cue("skip_step" if skip else "first_step")
+		modal = false
+		start_or_continue()
+		if not is_instance_valid(intro_cloud):close_modal()
+		return
 	close_modal()
 	start_or_continue()
 
@@ -1056,6 +1039,7 @@ func animate_intro_cloud(target: float, duration: float, completed: Callable) ->
 	var clouds := intro_cloud.material as ShaderMaterial
 	var coverage := float(clouds.get_shader_parameter("coverage"))
 	intro_cloud_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if screen=="region" and target==1.0 and first_village_loading:intro_cloud_tween.tween_interval(.24)
 	intro_cloud_tween.tween_method(func(value: float):clouds.set_shader_parameter("coverage",value),
 		coverage,target,duration*absf(target-coverage))
 	intro_cloud_tween.tween_callback(completed)
@@ -1460,11 +1444,12 @@ func region_screen() -> void:
 	stage.add_child(region_selection)
 
 func request_first_village() -> void:
+	if is_instance_valid(region_selection) and region_selection.arm_delay>0:return
 	if screen!="region" or is_instance_valid(intro_cloud) or not application_active:return
 	if is_instance_valid(region_selection) and region_selection.selected!="amsa":
 		toast("현재 데모는 암사동에서 시작할 수 있습니다.");return
 	first_village_loading = true
-	region_selection.cancel_input()
+	region_selection.depart()
 	cover_intro(start_region_under_cover,true)
 
 func start_region_under_cover() -> void:
@@ -3463,7 +3448,8 @@ func go_back() -> void:
 		show_modal("게임을 종료할까요?","진행은 기기에 저장됩니다.",[
 			{"text":"시작 화면","action":_go_to_title_from_village},
 			{"text":"종료","action":save_and_quit_windows,"primary":true}],false,true,true,Vector2(424,230))
-	elif screen == "region": show_screen("title")
+	elif screen == "region": show_screen("chapter")
+	elif screen == "chapter": show_screen("title")
 	else:
 		var quit_notice := show_modal("여정을 나갈까요?","앱을 종료합니다.",[{"text":"돌아가기","action":close_modal},{"text":"종료","action":_quit_after_windows_cleanup}],false,false,false,Vector2(410,232),true)
 		quit_notice.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

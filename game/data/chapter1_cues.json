@@ -1,7 +1,7 @@
 {
   "chapter": 1,
-  "version": "integration-v04-han-jaegyeong",
-  "picture_duration": 142.125,
+  "version": "integration-v04-han-jaegyeong-video-edit-open-128-artifacts-216-no-bgm-loop",
+  "picture_duration": 151.125,
   "playback_rate": 1,
   "cues": [
     {
@@ -24,7 +24,8 @@
       "hold_until": 13.866667,
       "highlights": [
         "바다"
-      ]
+      ],
+      "brush_audio_already_baked_at": 11.686667
     },
     {
       "id": "ch1-03",
@@ -46,7 +47,8 @@
       "hold_until": 24.446667,
       "highlights": [
         "아프리카"
-      ]
+      ],
+      "brush_audio_already_baked_at": 20.166667
     },
     {
       "id": "ch1-05",
@@ -58,7 +60,8 @@
       "hold_until": 27.716667,
       "highlights": [
         "오스트랄로피테쿠스"
-      ]
+      ],
+      "brush_audio_already_baked_at": 25.966667
     },
     {
       "id": "ch1-06",
@@ -80,7 +83,8 @@
       "hold_until": 38.146667,
       "highlights": [
         "호모 에렉투스"
-      ]
+      ],
+      "brush_audio_already_baked_at": 34.516667
     },
     {
       "id": "ch1-08",
@@ -92,7 +96,8 @@
       "hold_until": 43.166667,
       "highlights": [
         "불"
-      ]
+      ],
+      "brush_audio_already_baked_at": 39.626667
     },
     {
       "id": "ch1-09",
@@ -104,7 +109,8 @@
       "hold_until": 48.146667,
       "highlights": [
         "네안데르탈인"
-      ]
+      ],
+      "brush_audio_already_baked_at": 44.646667
     },
     {
       "id": "ch1-10",
@@ -126,7 +132,8 @@
       "hold_until": 55.566667,
       "highlights": [
         "호모 사피엔스"
-      ]
+      ],
+      "brush_audio_already_baked_at": 54.646667
     },
     {
       "id": "ch1-12",
@@ -148,7 +155,8 @@
       "hold_until": 66.266667,
       "highlights": [
         "만주와 한반도"
-      ]
+      ],
+      "brush_audio_already_baked_at": 60.220667
     },
     {
       "id": "ch1-14",
@@ -170,116 +178,117 @@
       "hold_until": 76.296667,
       "highlights": [
         "뗀석기"
-      ]
+      ],
+      "brush_audio_already_baked_at": 72.606667
     },
     {
       "id": "ch1-16",
       "text": "북쪽 큰 산이 겨울마다 바람을 풀어놓는단다.",
-      "reveal_start": 79.136667,
-      "full_reveal": 79.136667,
-      "voice_start": 79.076667,
-      "voice_end": 82.926667,
-      "hold_until": 83.206667,
+      "reveal_start": 88.136667,
+      "full_reveal": 88.136667,
+      "voice_start": 88.076667,
+      "voice_end": 91.926667,
+      "hold_until": 92.206667,
       "highlights": []
     },
     {
       "id": "ch1-17",
       "text": "바람이 골짜기를 다 돌아 여기까지 오면,\n아무리 큰 불도 꺼지고 말지.",
-      "reveal_start": 83.446667,
-      "full_reveal": 84.574667,
-      "voice_start": 83.386667,
-      "voice_end": 89.036667,
-      "hold_until": 89.646667,
+      "reveal_start": 92.446667,
+      "full_reveal": 93.574667,
+      "voice_start": 92.386667,
+      "voice_end": 98.036667,
+      "hold_until": 98.646667,
       "highlights": []
     },
     {
       "id": "ch1-18",
       "text": "그럼 내일은 불이 없어요?",
-      "reveal_start": 89.916667,
-      "full_reveal": 89.916667,
-      "voice_start": 89.856667,
-      "voice_end": 91.406667,
-      "hold_until": 93.206667,
+      "reveal_start": 98.916667,
+      "full_reveal": 98.916667,
+      "voice_start": 98.856667,
+      "voice_end": 100.406667,
+      "hold_until": 102.206667,
       "highlights": []
     },
     {
       "id": "ch1-19",
       "text": "그래서 불씨를 재 속에 숨겨 두는 거야.",
-      "reveal_start": 93.526667,
-      "full_reveal": 93.526667,
-      "voice_start": 93.466667,
-      "voice_end": 96.466667,
-      "hold_until": 97.136667,
+      "reveal_start": 102.526667,
+      "full_reveal": 102.526667,
+      "voice_start": 102.466667,
+      "voice_end": 105.466667,
+      "hold_until": 106.136667,
       "highlights": []
     },
     {
       "id": "ch1-20",
       "text": "자, 네가 덮어 볼래?",
-      "reveal_start": 97.406667,
-      "full_reveal": 97.406667,
-      "voice_start": 97.346667,
-      "voice_end": 99.846667,
-      "hold_until": 100.256667,
+      "reveal_start": 106.406667,
+      "full_reveal": 106.406667,
+      "voice_start": 106.346667,
+      "voice_end": 108.846667,
+      "hold_until": 109.256667,
       "highlights": []
     },
     {
       "id": "ch1-21",
       "text": "이쪽으로 갔네.\n하루 종일 굶지 않으려면 꼭 잡아야 해!",
-      "reveal_start": 109.696667,
-      "full_reveal": 112.376667,
-      "voice_start": 109.636667,
-      "voice_end": 113.476667,
-      "hold_until": 115.486667,
+      "reveal_start": 118.696667,
+      "full_reveal": 121.376667,
+      "voice_start": 118.636667,
+      "voice_end": 122.476667,
+      "hold_until": 124.486667,
       "highlights": []
     },
     {
       "id": "ch1-22",
       "text": "우리 이번엔 실패하지 말고,\n힘을 모아 반드시 잡자!",
-      "reveal_start": 115.716667,
-      "full_reveal": 117.636667,
-      "voice_start": 115.656667,
-      "voice_end": 119.376667,
-      "hold_until": 121.216667,
+      "reveal_start": 124.716667,
+      "full_reveal": 126.636667,
+      "voice_start": 124.656667,
+      "voice_end": 128.376667,
+      "hold_until": 130.216667,
       "highlights": []
     },
     {
       "id": "ch1-23",
       "text": "저기, 강가에.\n사슴이 물을 마시고 있어.",
-      "reveal_start": 121.586667,
-      "full_reveal": 122.576667,
-      "voice_start": 121.526667,
-      "voice_end": 124.976667,
-      "hold_until": 125.276667,
+      "reveal_start": 130.586667,
+      "full_reveal": 131.576667,
+      "voice_start": 130.526667,
+      "voice_end": 133.976667,
+      "hold_until": 134.276667,
       "highlights": []
     },
     {
       "id": "ch1-24",
       "text": "한결, 넌 저쪽에서 사슴을 몰아줘.\n난 이쪽에서 기다릴게.",
-      "reveal_start": 125.556667,
-      "full_reveal": 126.546667,
-      "voice_start": 125.496667,
-      "voice_end": 129.946667,
-      "hold_until": 130.346667,
+      "reveal_start": 134.556667,
+      "full_reveal": 135.546667,
+      "voice_start": 134.496667,
+      "voice_end": 138.946667,
+      "hold_until": 139.346667,
       "highlights": []
     },
     {
       "id": "ch1-25",
       "text": "그럼 난 저 풀숲 너머에 있을게.",
-      "reveal_start": 130.636667,
-      "full_reveal": 130.636667,
-      "voice_start": 130.576667,
-      "voice_end": 132.676667,
-      "hold_until": 132.956667,
+      "reveal_start": 139.636667,
+      "full_reveal": 139.636667,
+      "voice_start": 139.576667,
+      "voice_end": 141.676667,
+      "hold_until": 141.956667,
       "highlights": []
     },
     {
       "id": "ch1-26",
       "text": "내가 먼저 저 앞에 가서 기다릴게.",
-      "reveal_start": 133.196667,
-      "full_reveal": 133.196667,
-      "voice_start": 133.136667,
-      "voice_end": 135.376667,
-      "hold_until": 138.016667,
+      "reveal_start": 142.196667,
+      "full_reveal": 142.196667,
+      "voice_start": 142.136667,
+      "voice_end": 144.376667,
+      "hold_until": 147.016667,
       "highlights": []
     }
   ],
@@ -298,5 +307,6 @@
   "picture_fps": 24,
   "title_full_reveal": 4.55,
   "title_ends": 5.291667,
-  "hunt_game_style_begins": 109.046667
+  "hunt_game_style_begins": 109.046667,
+  "caption_behavior": "Runtime transcript; keep native style. Chapter video contains title and exhibit labels but not dialogue captions. Do not play duplicate brush-on-caption SFX when using mixed SFX stem."
 }

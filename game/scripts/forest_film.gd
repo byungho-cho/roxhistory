@@ -3,6 +3,7 @@ extends ColorRect
 const Record := preload("res://scripts/forest_record.gd")
 const Playback := preload("res://scripts/chapter_record_playback.gd")
 var app
+var chapter_number := 2
 var video := VideoStreamPlayer.new()
 var playback: Playback
 var speaker: DemoButton
@@ -11,9 +12,9 @@ var closing := false
 func _ready() -> void:
 	color = Color.BLACK
 	z_index = 10
-	video.stream = load(Record.VIDEO)
+	video.stream = load(Record.VIDEO if chapter_number == 2 else "res://assets/video/chapter-three/chapter3_visual.ogv")
 	if not video.stream:
-		app.toast("숲길 영상을 열지 못했어요.")
+		app.toast("영상을 열지 못했어요.")
 		queue_free()
 		return
 	get_parent().set_process(false)
@@ -28,7 +29,7 @@ func _ready() -> void:
 	app.install_speaker_icon(speaker)
 	app.update_speaker_icon(speaker,app.settings.get_value("app","sound",true))
 	for key in ["normal","hover","pressed","focus"]: speaker.add_theme_stylebox_override(key,StyleBoxEmpty.new())
-	playback = Playback.new(video,app,true)
+	playback = Playback.new(video, app, chapter_number == 2, chapter_number == 3)
 	playback.add_skip_control(self,app,request_skip,Vector2(176,76))
 	playback.add_fast_forward(self,app,Rect2(0,0,152,76),0.,true)
 	playback.add_first_view_overlay(self)
@@ -52,7 +53,7 @@ func _process(delta: float) -> void:
 func request_skip() -> void:
 	if closing or app.modal: return
 	playback.set_suspended(true)
-	app.show_modal("숲길 시청을 종료할까요?", "2-1에서 다시 시청할 수 있어요.", [
+	app.show_modal("숲길 시청을 종료할까요?" if chapter_number == 2 else "반구대 물가 시청을 종료할까요?", "%d-1에서 다시 시청할 수 있어요." % chapter_number, [
 		{"text":"취소","action":app.close_modal},
 		{"text":"확인","action":finish.bind(false),"primary":true}
 	],false,true,false,Vector2(510,270))
@@ -69,6 +70,6 @@ func finish(completed: bool) -> void:
 	name = "ForestFilmClosing"
 	app.sync_audio()
 	queue_free()
-	if completed and app.forest_entry_unlocked() and not Record.watched(app.model.state):
+	if chapter_number == 2 and completed and app.forest_entry_unlocked() and not Record.watched(app.model.state):
 		if Record.complete(app.model): app.show_craft_reward("forest")
 		else: app.show_error("시청 기록과 보상을 저장하지 못했습니다.")

@@ -11,6 +11,12 @@ const CHAPTERS := ["초원", "숲길", "반구대 물가", "바위산"]
 const BACKGROUNDS := ["", "forest.webp", "Ch03-Bangudae.webp", "Ch04-RockyMountain.webp"]
 var chapter := 1
 var forest_unlocked := false
+# The selection screen supplies access. Previewing a chapter never unlocks it.
+var lakeside_unlocked := false
+
+func _can_view_intro() -> bool:
+	return (chapter == 1 and forest_unlocked) or (chapter == 2 and lakeside_unlocked)
+
 var whale := TextureRect.new()
 var landscape := TextureRect.new()
 var wind := ShaderMaterial.new()
@@ -652,12 +658,13 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var point: Vector2 = (event.position-size*.5)/_scale()+Vector2(0,360)
 	var edge := minf(950,size.x*.5/_scale())
-	if chapter == 1 and forest_unlocked and entry_stone.has_point(point):
+	if _can_view_intro() and entry_stone.has_point(point):
 		var app = get_parent().app
-		if app.modal or not app.forest_entry_unlocked() or has_node("ForestFilm"): return
+		if app.modal or (chapter == 1 and not app.forest_entry_unlocked()) or has_node("ForestFilm"): return
 		var film = load("res://scripts/forest_film.gd").new()
 		film.name = "ForestFilm"
 		film.app = app
+		film.chapter_number = chapter + 1
 		add_child(film)
 		film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	elif chapter == 1 and _eye(edge).has_point(point):
@@ -678,6 +685,7 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 
 func _status() -> String:
+	if chapter == 2 and lakeside_unlocked: return "1번 돌을 눌러 반구대 물가 시청"
 	if chapter == 1:
 		return "1번 돌을 눌러 숲길 시청" if forest_unlocked else "1-10 클리어 후 2-1 해금"
 	return "전장 미리보기 · 전투 준비 중"
@@ -798,8 +806,8 @@ func _draw() -> void:
 		var cx := rect.get_center().x
 		x += width+Meadow.STONE_GAP*unit
 		_shade(Vector2(cx,534),Vector2(width*1.32,width*.22))
-		draw_texture_rect(rocks[j],rect,false,Color(.6,.6,.6) if j==0 and (chapter!=1 or not forest_unlocked) else Color.WHITE)
-		if j==0 and chapter==1 and forest_unlocked:
+		draw_texture_rect(rocks[j],rect,false,Color(.6,.6,.6) if j==0 and not _can_view_intro() else Color.WHITE)
+		if j==0 and _can_view_intro():
 			draw_texture_rect(sparrow,Rect2(cx-20,rect.position.y-24,35,25),false)
 		else:
 			draw_texture_rect(padlock,Rect2(cx-7,rect.position.y-11,14,19),false)

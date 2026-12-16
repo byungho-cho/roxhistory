@@ -9,6 +9,7 @@ const INK := Color("20170e")
 const CREAM := Color("fffaf3")
 const GOLD := Color("ffd475")
 const SPEAKERS := {
+	"ch2-08": ["한결", Color("f4e1b4")], "ch3-16": ["우람", Color("c9e7eb")],
 	"ch1-21": ["한결", Color("f4e1b4")], "ch1-22": ["한결", Color("f4e1b4")],
 	"ch1-23": ["새봄", Color("d3ebc3")], "ch1-24": ["우람", Color("c9e7eb")],
 	"ch1-25": ["새봄", Color("d3ebc3")], "ch1-26": ["한결", Color("f4e1b4")],
@@ -58,7 +59,7 @@ func show_cue(cue: Dictionary) -> void:
 	speaker_length = prefix.length()
 	speaker_color = CREAM if speaker.is_empty() else speaker[1]
 	body_color = GOLD if id == "ch1-11" else CREAM
-	font_size = 120 if id == "ch1-11" else 92 if id == "ch1-12" else 60 if cue.has("highlight") else 55
+	font_size = 120 if id == "ch1-11" else 92 if id == "ch1-12" else 55
 	text_length = cue.text.length()
 	accessibility_name = prefix + cue.text
 	visible_characters = 0

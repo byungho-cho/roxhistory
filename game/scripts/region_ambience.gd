@@ -136,11 +136,17 @@ func _draw() -> void:
 	# Slow wind-driven cloud banks, with soft shaded undersides and white lobes.
 	for i in 3:
 		var pose:=cloud_pose(i,clock)
-		var opacity:float=pose.alpha*visibility_at(pose.point,150)
+		# The cloud layers drift over the terrain at slightly different rates.
+		var depth:float=[.18,.31,.23][i]
+		var center:Vector2=map.camera.project(pose.point)
+		var rest:Vector2=map.camera.overview_pan()+pose.point*map.factor
+		var offset_px:Vector2=(center-rest).limit_length(145.0*map.ui_factor)*depth
+		var sky:Vector2=pose.point+offset_px/(map.factor*map.zoom)
+		var opacity:float=pose.alpha*visibility_at(sky,150)
 		if opacity<.01:continue
 		for j in 5:
 			var offset:Vector2=[Vector2(-65,8),Vector2(-30,-15),Vector2(16,-22),Vector2(58,-4),Vector2(88,15)][j]
 			var extent:Vector2=Vector2([145,155,165,140,115][j],[85,110,120,95,65][j])*k
-			var at:Vector2=map.camera.project(pose.point+offset)
+			var at:Vector2=map.camera.project(sky+offset)
 			draw_texture_rect(mist,Rect2(at-extent*.5+Vector2(5,12)*k,extent),false,Color(.48,.64,.75,opacity*.32))
 			draw_texture_rect(mist,Rect2(at-extent*.5,extent),false,Color(1,1,1,opacity*.85))
