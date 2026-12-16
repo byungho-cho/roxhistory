@@ -51,6 +51,7 @@ var caption_index := -1
 var revealed_caption := -1
 var reveal_frames := PackedInt32Array()
 var last_audio_check := -1.0
+var settle_audio_at := INF
 var caption: Caption
 var stems: Array[AudioStreamPlayer] = []
 var brush_progress := 0.0
@@ -506,8 +507,9 @@ func _set_speed(rate: float) -> void:
 	video.speed_scale = rate
 	for stem in stems:
 		stem.pitch_scale = rate
-	# Account for any queued samples at the next sync without restarting a song.
-	last_audio_check = -1.0
+	# Wait for the mixer to drain samples queued at the previous speed.
+	last_audio_check = video.stream_position
+	settle_audio_at = last_audio_check + maxf(.16, AudioServer.get_output_latency() * 2.) * rate
 
 
 func _sync_player() -> void:
@@ -522,7 +524,11 @@ func _sync_player() -> void:
 
 
 func _sync_audio(seconds: float, force := false) -> void:
-	var check := last_audio_check < 0.0 or seconds - last_audio_check >= AUDIO_CHECK_INTERVAL
+	var settling := seconds >= settle_audio_at
+	var check := settling or last_audio_check < 0.0 or seconds - last_audio_check >= AUDIO_CHECK_INTERVAL
+	var tolerance := .075 if settling else AUDIO_DRIFT_LIMIT
+	if settling or force:
+		settle_audio_at = INF
 	for i in stems.size():
 		var stem := stems[i]
 		var playhead := seconds
@@ -535,7 +541,7 @@ func _sync_audio(seconds: float, force := false) -> void:
 			stem.play(playhead)
 		elif check:
 			var current := stem.get_playback_position() + AudioServer.get_time_since_last_mix() * video.speed_scale - latency
-			if absf(current - playhead) > AUDIO_DRIFT_LIMIT:
+			if absf(current - playhead) > tolerance:
 				stem.seek(minf(playhead + latency, stem.stream.get_length() - .001))
 	if check:
 		last_audio_check = seconds
