@@ -1832,8 +1832,7 @@ func apply_menu_state(animated:bool=false)->void:
 	if menu_tween:menu_tween.kill()
 	var k:=VillageHudArt.factor(self)*1.3
 	var action_count:=VILLAGE_ACTIONS.size()
-	# Keep the former gathering center four slots left of construction.
-	var stride:=91.0*k*4.0/3.0
+	var stride:=91.0*k
 	var width:=stride*(action_count-1)+138.*k
 	action_row.size=Vector2(width,103*k)
 	action_row.position=Vector2(w-VillageHudArt.inset(self).x-width,VillageHudArt.footer(self))

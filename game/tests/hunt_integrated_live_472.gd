@@ -33,6 +33,18 @@ func run():
 			app.hunt_stage=Catalog.route_id(scenario.y)
 			app.show_screen("hunt");await process_frame
 			var h=app.hunt;h.set_process(false);h.advance_arrival(h.arrival_duration);h.settle_age=.3
+			h.update_camera(0.)
+			var cell:Vector2=h.prep_cell_center(h.FRONT_MIDDLE_CELL,true)
+			var uv:Vector2=(h.placement_grid.get_global_transform()*cell-h.ground.position)/h.ground.size
+			var fixed:Vector2=h.header_left.global_position
+			h.pan=Vector2(45,-12)
+			for magnification in [1.3,1.0]:
+				h.zoom=magnification
+				for step in 12:
+					h.update_camera(1./60.)
+					var ground_point:Vector2=h.ground.position+uv*h.ground.size
+					ck(ground_point.distance_to(h.placement_grid.get_global_transform()*cell)<.01,"grid follows terrain during zoom")
+				ck(fixed.is_equal_approx(h.header_left.global_position),"zoom keeps UI fixed")
 			h.pan=Vector2(45,-12);h.update_camera(0.)
 			var prepared:Transform2D=h.battlefield.get_transform()
 			h.start_combat()

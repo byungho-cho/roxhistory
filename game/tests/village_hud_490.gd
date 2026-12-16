@@ -68,6 +68,9 @@ func run():
 			app.close_modal();await frames(3)
 		for i in app.VILLAGE_ACTIONS.size():
 			var b=app.action_row.get_child(i)
+			if i>0:
+				var prior=app.action_row.get_child(i-1)
+				ck(is_equal_approx(b.position.x-prior.position.x,91.*k*1.3),"compact right menu pitch "+str(i))
 			ck(b.get_node("ActionVisual").pedestal.texture==VillageHudArt.PLINTH,"shared main plinth "+str(i))
 			ck(b.get_global_rect().end.x<=app.menu_toggle.get_global_rect().position.x+.1,"menu hit avoids toggle "+str(i))
 		ck(app.stage.get_node("JournalButton/EntryIcon").texture==VillageHudArt.MISSION,"mission single document")

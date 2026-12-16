@@ -821,6 +821,7 @@ func grant_sp()->void:
 	_draw_pose(0.0)
 
 func _play(u:Dictionary,key:String)->void:
+	if u.slot == 1:_uram_ready_cached = false
 	pose_transition = true
 	# End of recovery or interruption, never the contact frame.
 	if u.slot == ally_slots and u.move == "skill" and key != "skill":
@@ -3301,9 +3302,23 @@ func _sample_story_han(u: Dictionary) -> void:
 	view.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+# Uram's 09_Ready is a held frame. Only reuse the 3D texture, never the
+# world position, targeting, overlay, or parry timing.
+var _uram_ready_cached := false
+var _uram_ready_pivot: Transform3D
+var _uram_ready_camera: Transform3D
+
 func _sample_approved_uram(u: Dictionary) -> void:
 	var view: HybridCharacter = u.actor.preview
 	var age: float = u.age
+	var held:bool = uram_res072 != null and u.move == "idle" and u.hp > 0 and not u.has("uram_parry_ready_at") and not input_paused and not ended
+	if held and _uram_ready_cached and view.viewport.render_target_update_mode == SubViewport.UPDATE_ONCE \
+			and _uram_ready_pivot == view.pivot.transform and _uram_ready_camera == view.camera.transform:
+		return
+	_uram_ready_cached = held
+	if held:
+		_uram_ready_pivot = view.pivot.transform
+		_uram_ready_camera = view.camera.transform
 	if uram_res072 != null and _sample_uram_spirit(u, view, age):
 		view.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		return
