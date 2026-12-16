@@ -60,7 +60,9 @@ func tick(delta):
 	rear.t=t
 	rear.queue_redraw()
 	queue_redraw()
+var petals_by_scale := {}
 func _draw():
+	petals_by_scale.clear()
 	if t>=0:
 		if behind:flower(feet,t-1.72)
 		else:bless()
@@ -91,7 +93,7 @@ func glow(p,r,c,a):haze(p,Vector2.ONE*r,c,a)
 func tri(a,b,c,tint):
 	if absf((b-a).cross(c-a))>.16:
 		draw_set_transform(a,0.)
-		draw_colored_polygon(PackedVector2Array([Vector2.ZERO,b-a,c-a]),tint)
+		draw_primitive(PackedVector2Array([Vector2.ZERO,b-a,c-a]),PackedColorArray([tint]),PackedVector2Array())
 		draw_set_transform(Vector2.ZERO,0.)
 func ice(p,d,l,w,a):
 	var n=d.orthogonal()*w
@@ -112,12 +114,13 @@ func star(p,r,a):
 		var d=Vector2.from_angle(angle+.16)
 		for i in [-1,1]:tri(p+d*r*i,p+d.orthogonal()*r*.09,p-d.orthogonal()*r*.09,col(W,a))
 func ring(p,r,a,ratio):
-	var prev=p+Vector2(r,0)
-	for j in range(1,65):
-		var q=p+Vector2.from_angle(j*TAU/64.)*Vector2(r,r*ratio)
-		draw_line(prev,q,col(C,.42*a),5.,true)
-		draw_line(prev,q,col(W,a*(.6+.4*cos(j*.53))),1.7,true)
-		prev=q
+	var arc := PackedVector2Array()
+	var shimmer := PackedColorArray()
+	for j in 65:
+		arc.append(p+Vector2.from_angle(j*TAU/64.)*Vector2(r,r*ratio))
+		shimmer.append(col(W,a*(.6+.4*cos(j*.53))))
+	draw_polyline(arc,col(C,.42*a),5.,true)
+	draw_polyline_colors(arc,shimmer,1.7,true)
 var rear
 var behind=false
 var meshdata
@@ -141,16 +144,32 @@ func flower(p,u,factor=1.):
 	var open=1.-pow(1.-smoothstep(-.12,.94,u),2.6)
 	var a=smoothstep(-.38,.08,u)*(1.-smoothstep(1.23,5.22,u)*.48-.52*smoothstep(4.92,6.24,u))
 	if a<.01:return
+	# Front and rear are separate canvas items. Allies on each layer share
+	# the same projection for this frame, with only the translation changing.
+	if not petals_by_scale.has(factor):
+		petals_by_scale[factor] = _project_petals(u, factor, open, a)
+	draw_set_transform(p,0.)
+	for petal in petals_by_scale[factor]:
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),petal.indices,petal.points,petal.colors)
+		glow(petal.tip,petal.radius,C,a*.83*.65)
+		draw_primitive(petal.spark_x,PackedColorArray([col(W,a*.83)]),PackedVector2Array())
+		draw_primitive(petal.spark_y,PackedColorArray([col(W,a*.83)]),PackedVector2Array())
+	draw_set_transform(Vector2.ZERO,0.)
+
+func _project_petals(u:float,factor:float,open:float,a:float)->Array:
+	var petals := []
 	for m in 2:
 		for j in 10:
 			var theta=(j+.5*m)*TAU/10.+.15*u
 			if behind!=(sin(theta)<.1):continue
 			var tilt=(1.-open)*1.13+.30*m*open+.04*sin(theta*3.+u*6.)
 			var scale0=factor*(.26+.74*open)*(136.-m*35.)
-			var verts=PackedVector2Array()
+			var verts:=PackedVector2Array()
+			var ct := cos(tilt)
+			var st := sin(tilt)
 			for v in meshdata.vs:
-				var x=v[0]*cos(tilt)-v[2]*sin(tilt)
-				var z=v[0]*sin(tilt)+v[2]*cos(tilt)
+				var x=v[0]*ct-v[2]*st
+				var z=v[0]*st+v[2]*ct
 				var floorpos=Vector2(x,v[1]).rotated(theta)
 				verts.append(Vector2(floorpos.x,floorpos.y*.39-z*(.79 if behind else .53))*scale0)
 			var alpha=a*(.83 if behind else .36)
@@ -169,10 +188,10 @@ func flower(p,u,factor=1.):
 				var d=verts[int(face[3])]
 				var base := points.size()
 				var tint = col(color,alpha*.77)
-				points.append(pt+p)
-				points.append(b+p)
-				points.append(c+p)
-				points.append(d+p)
+				points.append(pt)
+				points.append(b)
+				points.append(c)
+				points.append(d)
 				for vertex in 4:colors.append(tint)
 				if absf((b-pt).cross(c-pt))>.24:
 					indices.append(base)
@@ -182,15 +201,36 @@ func flower(p,u,factor=1.):
 					indices.append(base)
 					indices.append(base+2)
 					indices.append(base+3)
-			if not indices.is_empty():
-				RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),indices,points,colors)
-			draw_set_transform(p,0.)
+			# Feather the three luminous seams in the same buffer as the petal.
+			# Do not allocate a canvas polygon per line segment per ally.
 			for edge in [0,3,6]:
-				for z in 12:
-					var ix=z*7+edge
-					draw_line(verts[ix],verts[ix+7],col(W if edge!=3 else GREEN,alpha*(.25+.73*z/12.)),1.35 if edge!=3 else 2.1,true)
-			draw_set_transform(Vector2.ZERO,0.)
-			star(p+verts[87],(5.+3.*sin(j+u*4.))*a,a*.83)
+				var width := 1.05 if edge==3 else .675
+				for z in 13:
+					var ix:int=z*7+edge
+					var normal := (verts[mini(12,z+1)*7+edge]-verts[maxi(0,z-1)*7+edge]).normalized().orthogonal()
+					var ink:Color=col(W if edge!=3 else GREEN,alpha*(.25+.73*maxi(0,z-1)/12.))
+					var base := points.size()
+					var center := verts[ix]
+					points.append(center-normal*(width+.5))
+					points.append(center-normal*(width-.5))
+					points.append(center+normal*(width-.5))
+					points.append(center+normal*(width+.5))
+					colors.append(Color(ink,0.))
+					colors.append(ink)
+					colors.append(ink)
+					colors.append(Color(ink,0.))
+					if z==0:continue
+					for k in 3:
+						var n := base+k
+						indices.append_array(PackedInt32Array([n-4,n-3,n,n,n-3,n+1]))
+			var tip_pos := verts[87]
+			var radius := (5.+3.*sin(j+u*4.))*a
+			var dx := Vector2.from_angle(.16)*radius
+			var dy := dx.orthogonal()
+			petals.append({"points":points,"colors":colors,"indices":indices,"tip":tip_pos,"radius":radius,
+				"spark_x":PackedVector2Array([tip_pos+dx,tip_pos+dy*.09,tip_pos-dx,tip_pos-dy*.09]),
+				"spark_y":PackedVector2Array([tip_pos+dy,tip_pos+dx*.09,tip_pos-dy,tip_pos-dx*.09])})
+	return petals
 var offset=Vector2.ZERO
 var avoid=0.
 func bless():

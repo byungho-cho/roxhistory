@@ -47,12 +47,33 @@ var action := -1
 var skill := false
 var previous_tip := Vector3.INF
 
+static var glow_program: Shader
+
+static func _glow_material() -> ShaderMaterial:
+	if glow_program == null:
+		glow_program = Shader.new()
+		glow_program.code = GLOW_SHADER
+	var result := ShaderMaterial.new()
+	result.shader = glow_program
+	return result
+
+# A ColorRect compiles a different GLES variant. Submit the same vertex
+# format as the live sweep in the existing offscreen preparation pass.
+static func prime(target: SubViewport) -> void:
+	var strip := ImmediateMesh.new()
+	strip.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for uv in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+		strip.surface_set_color(Color.WHITE)
+		strip.surface_set_uv(uv)
+		strip.surface_add_vertex_2d(uv * Vector2(target.size))
+	strip.surface_end()
+	var probe := MeshInstance2D.new()
+	probe.mesh = strip
+	probe.material = _glow_material()
+	target.add_child(probe)
+
 func _ready() -> void:
-	var program := Shader.new()
-	program.code = GLOW_SHADER
-	var glow_material := ShaderMaterial.new()
-	glow_material.shader = program
-	material = glow_material
+	material = _glow_material()
 	mesh = ribbon
 	hide()
 

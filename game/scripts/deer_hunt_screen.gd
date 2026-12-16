@@ -583,6 +583,8 @@ func _prime_combat_materials() -> void:
 	if 1 in prep_ally_indices or "uram" in chapter_story_encounter.get("party",[]):
 		shaders.append_array([
 			preload("res://scripts/uram_00129/fist.gdshader"),
+			preload("res://scripts/uram_00129/earth.gdshader"),
+			preload("res://scripts/uram_00129/bloom.gdshader"),
 			preload("res://scripts/uram_00129/ground.gdshader"),
 			preload("res://scripts/uram_plant_impact.gdshader"),
 			preload("res://scripts/jingak_hint_dissolve.gdshader"),

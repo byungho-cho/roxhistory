@@ -289,6 +289,7 @@ func _warm_finisher() -> void:
 	add_child(target)
 	var anchor:=Node2D.new()
 	target.add_child(anchor)
+	HanBladeAfterglow.prime(target)
 	anchor.draw.connect(HanRes070.HuntQuickdraw.warm_numbers.bind(anchor))
 	var source=prepared_han_finish.spirit.drawing
 	for page in source.textures.size():
@@ -447,7 +448,62 @@ func _create_actor(id:String,dormant:bool)->Actor:
 	actor.campaign_dormant=dormant and id not in story_encounter.get("story_join", [])
 	actor.create(self,id)
 	actor.configure(true,battlefield_angles)
+	if not actor.campaign_dormant and id in ["gahui", "bau"] and DisplayServer.get_name() != "headless":
+		_prime_guest_effects(actor.preview, id == "bau")
 	return actor
+
+# The guest rigs build their shader variants at runtime. Prime only the
+# participating actors, matching the canvas geometry used by each effect.
+func _prime_guest_effects(view: Node, with_totem: bool) -> void:
+	var target := SubViewport.new()
+	target.size = Vector2i(4, 4)
+	target.disable_3d = true
+	target.gui_disable_input = true
+	target.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if with_totem:
+		target.disable_3d = false
+		target.own_world_3d = true
+		target.transparent_bg = true
+		target.msaa_3d = Viewport.MSAA_2X
+	add_child(target)
+	if with_totem:
+		# Sample the hidden prop material in an isolated world, never in the battle camera.
+		for model: MeshInstance3D in view.find_children("*", "MeshInstance3D", true, false):
+			if not model.mesh or not model.get_surface_override_material_count():
+				continue
+			var surface := model.get_surface_override_material(0) as ShaderMaterial
+			if not surface or surface.shader != preload("res://design_bau_v38/totem_surface.gdshader"):
+				continue
+			var mesh := MeshInstance3D.new()
+			mesh.mesh = BoxMesh.new()
+			mesh.material_override = surface
+			mesh.position.z = -2.0
+			target.add_child(Camera3D.new())
+			target.add_child(DirectionalLight3D.new())
+			target.add_child(mesh)
+			break
+	var seen := {}
+	for item in view.find_children("*", "CanvasItem", true, false):
+		var mat := item.material as ShaderMaterial
+		if mat == null or mat.shader == null:
+			continue
+		var polygon := item is Polygon2D
+		var key := Vector2i(mat.shader.code.hash(), int(polygon))
+		if seen.has(key):
+			continue
+		seen[key] = true
+		if polygon:
+			var quad := Polygon2D.new()
+			quad.polygon = PackedVector2Array([Vector2.ZERO, Vector2(4,0), Vector2(4,4), Vector2(0,4)])
+			quad.uv = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
+			quad.material = mat
+			target.add_child(quad)
+		else:
+			var rect := ColorRect.new()
+			rect.size = Vector2(4,4)
+			rect.material = mat
+			target.add_child(rect)
+	RenderingServer.frame_post_draw.connect(target.queue_free, CONNECT_ONE_SHOT)
 
 func _install_rig(actor:Actor,i:int,id:String)->void:
 	if actor.campaign_dormant:return
