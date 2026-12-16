@@ -43,7 +43,7 @@ func status(id:String)->String:
 func icon(job:String)->Texture2D:
 	match job:
 		"farmer":return preload("res://assets/ui/resident-work-v001/grain.png")
-		"guard":return preload("res://assets/ui/resident-work-v001/outpost.png")
+		"guard":return preload("res://assets/ui/construction-side-v006/outpost.png")
 		"wood","stone":return DemoArt.icon(job)
 	return preload("res://assets/ui/resident-work-v001/resident.png")
 func art(parent:Control,texture:Texture2D,dimensions:Vector2)->TextureRect:
@@ -112,7 +112,7 @@ func assignment_icon(job: String) -> Texture2D:
 	match job:
 		"wood": return preload("res://assets/ui/d0009/resource-wood.png")
 		"stone": return preload("res://assets/ui/d0009/resource-stone.png")
-		"farmer": return preload("res://assets/ui/d0009/resource-grain.png")
+		"farmer": return preload("res://assets/ui/resource-bars/corn.png")
 	return icon(job)
 
 func assignment_slot(parent: Control, callback: Callable, texture: Texture2D, rect: Rect2, caption: String, state := "occupied") -> DemoButton:
@@ -245,7 +245,7 @@ func refresh_assignment_panel() -> void:
 		row.add_child(identity)
 		var resource: TextureRect = app.picture(identity,assignment_icon(job),Rect2(25,8,42,37))
 		resource.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		app.picture(identity,preload("res://assets/ui/d0009/job-name-brush.png"),Rect2(10,34,72,25.5))
+		app.picture(identity,preload("res://assets/ui/building-menu-v001/brush-black-v003.png"),Rect2(10,34,72,25.5))
 		var title: Label = app.label(identity,job_name(job),13,Color.WHITE)
 		title.position = Vector2(8,36)
 		title.size = Vector2(76,18)

@@ -1,7 +1,7 @@
 extends RefCounted
 
 const ROOT := "res://assets/ui/hunting-match/"
-const BRUSH := preload("res://assets/ui/hunting-match/brush.png")
+const BRUSH := preload("res://assets/ui/building-menu-v001/brush-black-v003.png")
 const SPEAR := preload("res://assets/ui/hunting-match/png/vs/stone-spear-source.png")
 const MASK_CODE := """
 shader_type canvas_item;

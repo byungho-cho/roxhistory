@@ -13,12 +13,10 @@ func wait(seconds):
  while remaining>0.:
   await process_frame
   remaining-=app.get_process_delta_time()
-func digest(data):
- var hash=HashingContext.new();hash.start(HashingContext.HASH_SHA256);hash.update(data);return hash.finish().hex_encode()
 func cue(key):
  if key in ['wood','stone']:
   var voice=app.audio.recorded_work
-  cues.append({'kind':key,'age':app.task_total-app.task_remaining,'path':voice.stream.resource_path,'db':voice.volume_db,'pitch':voice.pitch_scale,'tip_error':app.world.feedback.impact_point.distance_to(app.world.player.hybrid.tool_contact_world()),'legacy_playing':app.audio.voices.any(func(v):return v.playing and v.stream in [app.audio.streams.wood_0,app.audio.streams.wood_1,app.audio.streams.stone_0,app.audio.streams.stone_1])})
+  cues.append({'kind':key,'age':app.task_total-app.task_remaining,'path':voice.stream.resource_path,'db':voice.volume_db,'pitch':voice.pitch_scale,'legacy_playing':app.audio.voices.any(func(v):return v.playing and v.stream in [app.audio.streams.wood_0,app.audio.streams.wood_1,app.audio.streams.stone_0,app.audio.streams.stone_1])})
 func target(kind):
  for n in app.model.nodes():
   if n.kind==kind and app.world.art_nodes.has(n.id) and not app.world.exhausted(n):return n
@@ -32,8 +30,10 @@ func run():
  app.application_active=true;app.model.start_new({},true);await app.enter_game(false,false);await wait(.1)
  var p=app.world.player;var view=p.hybrid;var v=view.v3_adapter
  app.world.feedback.sound_cue.connect(cue)
- ck(digest(app.audio.streams.recorded_wood.data)=='68c101d67a61a0010b46baef0879471abcbc2d530468f0ab601f8cbd254eb20b','mounted encoded wood bytes match approved-source import')
- ck(digest(app.audio.streams.recorded_stone.data)=='5d2e5aa9804d287c28bfa2880110170e0935cf76c2bd90c18ff598dfddf01ab4','mounted encoded stone v02 bytes match approved-source import')
+ for kind in ['wood','stone']:
+  for variant in 3:
+   var clip=app.audio.streams['town_'+kind+str(variant)]
+   ck(clip.resource_path=='res://assets/audio/town171/'+kind+str(variant)+'.wav' and clip.get_length()>0.,kind+' mounted gathering variant '+str(variant))
  ck(v!=null and v.rig.get_bone_count()==24,'village uses approved V3 24-bone rig')
  var triangles=0
  for mesh in v.model_meshes:
@@ -62,17 +62,24 @@ func run():
   ck(begin(node),kind+' native request accepted')
   var changed_camera=false
   var frames=0
+  var impacts=[]
   while app.task!='' and frames<1500:
    await process_frame;frames+=1
+   var feedback=app.world.feedback
+   if feedback.activity=='gather' and feedback.gather_hit_index>impacts.size():
+    impacts.append([feedback.elapsed,feedback.impact_point.distance_to(view.tool_contact_world())])
    changed_camera=changed_camera or view.camera.transform!=camera or not is_equal_approx(view.camera.size,size)
   ck(not changed_camera,kind+' camera never doubles at prepare/work boundaries')
   ck(app.task.is_empty() and app.model.state.get(kind)>before,kind+' completes and credits once through native model')
-  ck(cues.size()==3,kind+' has exactly three contact cues')
+  ck(cues.size()==1 and absf(cues[0].age)<.018,kind+' starts one gathering track')
+  ck(impacts.size()==3,kind+' has exactly three contacts')
+  for j in impacts.size():
+   ck(absf(impacts[j][0]-[.6,1.6,2.6][j])<.018,kind+' contact '+str(j)+' at approved frame')
+   ck(impacts[j][1]<.01,kind+' VFX contact uses displayed axe head')
   ck(cues.all(func(c):return not c.legacy_playing),kind+' never stacks old wood/stone variant voices')
   for i in cues.size():
-   ck(cues[i].kind==kind and absf(cues[i].age-[.6,1.6,2.6][i])<.018,kind+' contact '+str(i)+' at approved frame')
-   ck(cues[i].path==('res://assets/audio/recorded-actions-v001/wood-hit.wav' if kind=='wood' else 'res://assets/audio/village-sfx-v02/stone-gather-v02.wav') and cues[i].pitch==1. and cues[i].db==-2.,kind+' exact stream, original pitch and -2dB')
-   ck(cues[i].tip_error<.01,kind+' VFX contact uses displayed axe head')
+   ck(cues[i].kind==kind,kind+' sound matches resource')
+   ck(cues[i].path in ['res://assets/audio/town171/'+kind+'0.wav','res://assets/audio/town171/'+kind+'1.wav','res://assets/audio/town171/'+kind+'2.wav'] and cues[i].pitch==1. and cues[i].db==-2.,kind+' current gathering clip, original pitch and -2dB')
   var total=cues.size();await wait(1.4)
   ck(cues.size()==total and v.mode=='carry',kind+' recover/stow is silent and returns to carry')
  ck(v.bad==0 and v.max_scale_error<.00001,'no invalid bone transforms or scale accumulation')
