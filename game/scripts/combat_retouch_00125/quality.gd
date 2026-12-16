@@ -2,13 +2,14 @@ extends RefCounted
 static func configure(view:HybridCharacter)->void:
 	if not is_instance_valid(view) or view.has_meta("approved_00125_density"):return
 	view.set_meta("approved_00125_density",true)
-	view.set_meta("minimum_render_height",720)
+	var minimum := int(view.get_meta("combat_crop_height",720))
+	view.set_meta("minimum_render_height",minimum)
 	view.set_meta("render_canvas_extent",Vector2(view.viewport.size)*view.display.scale)
 	view.set_meta("render_viewport_aspect",float(view.viewport.size.x)/view.viewport.size.y)
 	var old:=view.viewport.size
-	if old.y<720:
-		var factor:=720.0/old.y
-		view.viewport.size=Vector2i(roundi(old.x*factor),720)
+	if old.y<minimum:
+		var factor:=float(minimum)/old.y
+		view.viewport.size=Vector2i(roundi(old.x*factor),minimum)
 		view.display.scale/=factor
 	view.viewport.msaa_3d=Viewport.MSAA_4X
 	finish_resize(view)

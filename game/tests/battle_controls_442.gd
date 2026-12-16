@@ -74,7 +74,7 @@ func run():
  app=load("res://scenes/game.tscn").instantiate();root.add_child(app);app.set_process(false)
  await process_frame
  app.model=GameState.new(SaveStore.new("user://qa_controls442"))
- app.application_active=true;app.model.start_new({},true)
+ app.application_active=true;app.model.start_new({},false)
  var first=await open_hunt(false)
  check(first.prep_ally_indices==[0] and first.rules.manual_only,"first 1-1 remains solo with manual lesson")
  await capture("First-Preparation")

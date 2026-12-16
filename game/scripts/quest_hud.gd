@@ -18,6 +18,12 @@ var badge: DemoButton
 var body: Control
 var detail: Control
 var test_tag: Label
+var instruction: Label
+
+func explain_step(index: int, line: String) -> void:
+	if current != index or not is_instance_valid(instruction) or instruction.text == line:return
+	instruction.text = line
+	instruction.add_theme_color_override("font_color",Color("fff9d2"))
 var rows: Dictionary = {}
 var shown_ids: Array[int] = []
 var reward_sample := false
@@ -136,6 +142,8 @@ func draw_body() -> void:
 	app.clear_children(body)
 	rows.clear()
 	title.text = FirstQuests.TITLES[current] if current>=0 else "첫 여정 완료"
+	if current in [0,1,2] and app.model.state.get("guided_intro",false):
+		title.text = "%d/3   %s" % [current+1,title.text]
 	emblem.texture = DemoArt.play_icon("scroll")
 	detail = Control.new()
 	detail.position.y = 0
@@ -150,6 +158,10 @@ func draw_body() -> void:
 	var y := 7.0
 	if current >= 0:
 		var description := caption(detail,FirstQuests.OBJECTIVES[current],Rect2(17,y,width-34,22),14)
+		instruction = description
+		if current in [0,1,2,3] and app.model.state.get("guided_intro",false):
+			description.add_theme_font_size_override("font_size",16)
+			description.text = ["표시된 나무를 눌러 주세요.","표시된 바위를 눌러 주세요.","아래 ‘건설’을 눌러 주세요.","‘건설’에서 움집을 지어 보세요."][current]
 		description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		if VillageHudArt.font().get_string_size(description.text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x>width-34:description.size.y=44
 		y += description.size.y+6

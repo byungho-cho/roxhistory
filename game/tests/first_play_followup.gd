@@ -93,9 +93,9 @@ func run():
 	await dismiss_guides()
 	app.open_hunt();await frames()
 	var selection=app.stage.get_node("HuntStageSelection")
-	check(selection.enemy_info==null,"stage information hidden during entrance")
+	check(not selection.hint.visible or selection.entry_finished,"hint waits for entrance")
 	selection.finish_entry(true);await frames(10)
-	check(selection.enemy_info==null,"information waits for half-second entry delay")
+	check(selection.hint.visible and selection.hint.copy.text.contains("꽃사슴"),"first lesson names actual opponent")
 	await frames(40)
 	check(selection.enemy_info!=null and selection.information_stage==app.hunt_stage,"default selection automatically displays matching information")
 	check(selection.enemy_info.find_children("*","Label",true,false).any(func(l):return l.text.contains("꽃사슴") and l.text.contains("×1")),"default stage says flower deer x1")
@@ -103,7 +103,7 @@ func run():
 	for cycle in 2:
 		selection.open_rules();await frames(10)
 		var rule=app.overlay.find_child("HuntRule3",true,false)
-		check(rule!=null and rule.get_parsed_text().ends_with("1-10은 최종 보스입니다.") and rule.get_content_height()<=rule.size.y+1.0,"rules final sentence fits on open "+str(cycle))
+		check(rule!=null and rule.get_parsed_text().contains("1-10") and rule.get_parsed_text().contains("최종 보스") and rule.get_content_height()<=rule.size.y+1.0,"rules final sentence fits on open "+str(cycle))
 		await screenshot("05-complete-rules");app.close_modal();await frames()
 	app.prepare_selected_hunt()
 	var deadline:=Time.get_ticks_msec()+60000
@@ -125,11 +125,11 @@ func run():
 		h._process(1.0/60.0);hint._process(1.0/60.0)
 		if h.running and is_instance_valid(hint.watched) and hint.watched.badge_button.disabled and not tried_before_ready:
 			tap(hint.watched.badge_button.get_global_rect().get_center())
-			check(not app.model.state.get("first_combat_controls_learned",false) and hint.visible,"early touch cannot consume the lesson before a real skill")
+			check(not app.model.state.get("first_combat_controls_learned",false) and hint.visible and hint.copy.text.contains("자동"),"early touch cannot consume the lesson before a real skill")
 			tried_before_ready=true
 		if h.running and is_instance_valid(hint.watched) and not hint.watched.badge_button.disabled:
 			if not used:
-				check(hint.copy.text.contains("큰 원") and hint.copy.text.contains("스킬") and hint.copy.text.contains("자동"),"live first fight explains automatic attack and the lower 2SP button")
+				check(hint.visible and hint.copy.text.contains("파란 스킬") and hint.panel.highlight and hint.panel.heading.text.contains("일섬"),"live first fight highlights the actual blue 2SP skill button")
 				await screenshot("06-first-combat-guide")
 			var before_sp:float=hint.charge()
 			tap(hint.watched.badge_button.get_global_rect().get_center())

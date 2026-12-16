@@ -6,7 +6,10 @@ func open()->void:
 	app.picture(app.stage,preload("res://assets/figma/3eebe.png"),Rect2(0,0,app.w,app.h)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	app.back_button(func():app.show_screen("title"))
 	var title:Label=app.label(app.stage,"역사의 길을 따라",28,Color("fff0d0"));title.position=Vector2(95,app.safe.y+5)
-	var subtitle:Label=app.label(app.stage,"작은 터전에서 시작해 새로운 시대로 나아갑니다",14,Color("fff0d0"));subtitle.position=Vector2(95,app.safe.y+40)
+	var subtitle:Label=app.label(app.stage,"1장에서 첫 마을을 세워 보세요.",14,Color("fff0d0"));subtitle.position=Vector2(95,app.safe.y+40)
+	for line in [title,subtitle]:
+		line.add_theme_color_override("font_outline_color",Color("241710d9"))
+		line.add_theme_constant_override("outline_size",5)
 	var portrait:bool=app.w<app.h
 	var card_size:=Vector2(minf(276,(app.w-app.safe.x*2-40)/3),minf(346,app.h-150))
 	if portrait:card_size=Vector2(app.w-app.safe.x*2,minf(225,(app.h-180)/3))

@@ -32,6 +32,20 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	if not active() or not app.application_active: return
 	var current := FirstQuests.current(app.model.state)
+	if is_instance_valid(app.quest_hud) and (not app.modal or FirstQuests.intro_reward_ready(app.model.state,current)):
+		var line: String
+		if FirstQuests.intro_reward_ready(app.model.state,current):line = "완료! 화면을 눌러 보상을 받으세요."
+		elif current < 2:
+			var what := "나무" if current == 0 else "바위"
+			if not app.task.is_empty():line = "채집 중이에요. 잠시 기다려 주세요."
+			elif not app.navigation.action.is_empty():line = "%s까지 자동으로 이동해요." % what
+			elif target_id.is_empty():line = "가까운 %s를 찾고 있어요." % what
+			else:line = "손이 가리키는 %s를 눌러 주세요." % what
+		elif app.model.pending_construction_count("chief") > 0:line = "촌장집을 짓고 있어요."
+		elif not app.choosing_plot:line = "아래 ‘건설’을 눌러 주세요."
+		elif app.build_preview.active():line = "파란 체크를 누르면 공사를 시작해요."
+		else:line = "표시된 땅을 눌러 자리를 정하세요."
+		app.quest_hud.explain_step(current,line)
 	if current==2:
 		var site:=Vector2.INF
 		if app.model.chief_level()>0:
@@ -140,7 +154,6 @@ func choose_plot() -> bool:
 			if not app.world.placement_requirement("chief",candidate).is_empty(): continue
 			plot = candidate
 			focus_construction(plot)
-			app.toast("표시된 부지를 눌러 주세요")
 			return true
 	return false
 
@@ -167,8 +180,7 @@ func _draw() -> void:
 	if reminder > 0.0:
 		var fraction := reminder / .7
 		draw_arc(at, lerpf(22, 72, fraction), 0, TAU, 48, Color(1,.86,.35,minf(1.0,fraction*3)), 3, true)
-		return
-	var phase := fposmod(age,1.1)/1.1
+	var phase := 0.5 if app.settings.get_value("app","reduce_motion",false) else fposmod(age,1.1)/1.1
 	draw_arc(at, 26+phase*12, 0, TAU, 40, Color(1,.84,.3,1-phase*.55), 3, true)
 	var lift:=1.0-smoothstep(.05,.37,phase)+smoothstep(.55,.92,phase)
 	var tip:=at+Vector2(0,-14*lift)

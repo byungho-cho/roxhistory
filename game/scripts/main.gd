@@ -364,8 +364,9 @@ func relayout() -> void:
 		var history = overlay.get_node("UpdateNotesPanel")
 		history.scroll.set_deferred("scroll_vertical",history_scroll)
 
-func clear_children(node: Node) -> void:
+func clear_children(node: Node, keep:Node=null) -> void:
 	for child in node.get_children():
+		if child==keep:continue
 		node.remove_child(child)
 		child.queue_free()
 
@@ -419,15 +420,19 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 	if is_instance_valid(intro_audio):intro_audio.stop()
 	intro_audio=null
 	intro_music.clear()
-	clear_children(ui)
+	# Keep the warmed stage attached: reparent would invoke _exit_tree on
+	# both the live Han rig and the sound bank without a new _ready.
+	var warmed: Control = prepared_record_hunt.get_parent() if next=="hunt" and from_chapter_record and is_instance_valid(prepared_record_hunt) else null
+	if warmed == null:prepared_record_hunt=null
+	clear_children(ui,warmed)
 	overlay = null
 	modal = false
 	if next=="play":town_refresh=0.
 	screen = next
 	refresh_viewport_metrics()
-	stage = Control.new()
+	stage = warmed if warmed!=null else Control.new()
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(stage)
+	if warmed==null:ui.add_child(stage)
 	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if is_instance_valid(world):
 		if next != "play": world.feedback.clear_transients()
@@ -475,7 +480,6 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 			if from_chapter_record and is_instance_valid(prepared_record_hunt):
 				hunt = prepared_record_hunt
 				prepared_record_hunt = null
-				hunt.reparent(stage, false)
 				hunt.process_mode = Node.PROCESS_MODE_INHERIT
 				hunt.show()
 			else:
@@ -925,7 +929,7 @@ func show_tutorial_choice() -> void:
 	var panel := placeholder.get_parent().get_parent()
 	overlay.remove_child(panel)
 	panel.queue_free()
-	overlay.get_node("ModalBackdrop").dismiss = choose_tutorial.bind(false)
+	overlay.get_node("ModalBackdrop").dismiss = Callable()
 	var center := CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(center)
@@ -934,7 +938,30 @@ func show_tutorial_choice() -> void:
 	dialog.native_touch_buttons = true
 	dialog.center_actions = false
 	center.add_child(dialog)
-	dialog.render("튜토리얼을 진행하시겠습니까?","튜토리얼 진행 여부를 선택해 주세요.","","","",false,"건너뛰기","튜토리얼 진행")
+	dialog.render("첫 여정을 함께할까요?","","","","",false,"건너뛰기","튜토리얼 진행")
+	# Only the choice uses this presentation. Keep the real updater intact.
+	dialog.apk_link_button.hide()
+	dialog.notes_button.hide()
+	var art := AtlasTexture.new()
+	art.atlas = preload("res://assets/ui/village-guidance/guide-character-plaque.png")
+	art.region = Rect2(Vector2.ZERO,art.atlas.get_size()*Vector2(.61,1.0))
+	var friend := TextureRect.new()
+	friend.texture = art
+	friend.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	friend.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	friend.position = Vector2(24,78)
+	friend.size = Vector2(164,178)
+	friend.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialog.paper.add_child(friend)
+	for i in 3:
+		var number = dialog.label(Rect2(194,95+i*44,39,34),16,800)
+		number.text = "0%d" % (i+1)
+		number.add_theme_color_override("font_color",Color("954613"))
+		var line = dialog.label(Rect2(242,95+i*44,213,34),18,700)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		line.text = ["첫 터전 고르기","재료를 모아 마을 짓기","한결과 첫 사냥 나서기"][i]
+	if not settings.get_value("app","reduce_motion",false):
+		friend.create_tween().tween_property(friend,"position:x",24.0,.35).from(10.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	dialog.close_button.pressed.connect(choose_tutorial.bind(true))
 	dialog.update_button.pressed.connect(choose_tutorial.bind(false))
 
@@ -1178,9 +1205,9 @@ func claim_chapter_record_hold_hint() -> bool:
 func request_hunt_intro_skip() -> void:
 	if screen != "intro" or not hunt_intro_pending or intro_leaving or modal or not application_active:
 		return
-	show_modal("인트로를 건너뛸까요?", "인트로를 건너뛰면 시청 보상인 주먹도끼를 받을 수 없습니다.", [
-		{"text":"취소", "action":close_modal},
-		{"text":"확인", "action":confirm_hunt_intro_skip, "primary":true},
+	show_modal("이야기를 건너뛸까요?", "첫 완주 보상은 만능 광석 20개예요.\n지금 건너뛰면 이번에는 받지 못해요.", [
+		{"text":"건너뛰기", "action":confirm_hunt_intro_skip},
+		{"text":"계속 보기", "action":close_modal, "primary":true},
 	], false, true, false, Vector2(510,270))
 	overlay.name = "HuntIntroSkipConfirmation"
 	sync_intro_player_pause()
@@ -1197,7 +1224,11 @@ func _warm_chapter_record_hunt() -> void:
 	prepared_record_hunt.theme = ui.theme
 	prepared_record_hunt.hide()
 	prepared_record_hunt.process_mode = Node.PROCESS_MODE_DISABLED
-	canvas.add_child(prepared_record_hunt)
+	var future_stage := Control.new()
+	future_stage.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui.add_child(future_stage)
+	future_stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	future_stage.add_child(prepared_record_hunt)
 	prepared_record_hunt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
@@ -1266,7 +1297,7 @@ func leave_intro_under_cover(return_to_title := false) -> void:
 	if hunt_intro_pending:
 		hunt_intro_pending = false
 		if is_instance_valid(prepared_record_hunt):
-			prepared_record_hunt.free()
+			prepared_record_hunt.get_parent().free()
 			prepared_record_hunt = null
 		_save_hunt_intro(false)
 		show_screen("hunt")
@@ -1912,12 +1943,19 @@ func show_pending_quest_guide()->void:
 	var current:=FirstQuests.current(model.state)
 	if current<0 or current>FirstQuests.INTRO_KINDS.size():return
 	if FirstQuests.intro_reward_ready(model.state,current):
-		var body:="화면을 눌러 보상으로 %s %d개를 받으세요."%[FirstQuests.INTRO_RESOURCES[current],FirstQuests.INTRO_AMOUNT]
+		var body := "화면을 눌러 %s %d개를 받으세요.\n%s" % [FirstQuests.INTRO_RESOURCES[current], FirstQuests.INTRO_AMOUNT, [
+			"이제 표시된 바위를 눌러 석재를 모아 볼까요?",
+			"아래의 ‘건설’을 눌러 촌장집을 지어 보세요.",
+			"이제 ‘건설’로 움집을 짓거나 ‘사냥’에 나갈 수 있어요."
+		][current]]
 		show_character_guide(FirstQuests.INTRO_SUCCESSES[current],body,claim_intro_reward.bind(current))
 		return
-	if model.mark_quest_guide(current):
-		var title:String=FirstQuests.INTRO_GUIDES[current] if current<FirstQuests.INTRO_KINDS.size() else FirstQuests.TITLES[current]
-		show_character_guide(title,FirstQuests.OBJECTIVES[current])
+	# The previous reward already introduces steps 2–3 and the first hut.
+	# Live instructions are derived from the save and survive a relaunch.
+	if current == 0 and model.mark_quest_guide(current):
+		show_character_guide("우리 마을을 지어 볼까요?", "먼저 손가락이 가리키는 나무를 눌러 보세요.\n나무까지 자동으로 이동해 목재를 모아요.")
+	elif current > 0 and not model.state.get("guided_intro",false) and model.mark_quest_guide(current):
+		show_character_guide(FirstQuests.TITLES[current],FirstQuests.OBJECTIVES[current])
 
 func claim_intro_reward(index:int)->void:
 	if not model.claim_quest_reward(index):return

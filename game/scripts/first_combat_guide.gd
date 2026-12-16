@@ -1,14 +1,13 @@
 extends Control
-## First 1-1 only. Observe the real skill cost; never grant SP, pause or cast.
+## Learn only from a real two-point spend. Never generate an action.
 const RECEIPT := "first_combat_controls_learned"
 var field: Control
-var panel := PanelContainer.new()
-var copy := Label.new()
-var heading := Label.new()
-var arrow := TextureRect.new()
+var panel := preload("res://scripts/han_first_hint.gd").new()
+var copy := panel.copy
 var watched: Control
 var previous_sp := 0.0
-var age := 0.0
+var confirmed := 0.0
+var start: Control
 
 func _init(owner_field: Control) -> void:
 	field=owner_field
@@ -18,40 +17,9 @@ func _init(owner_field: Control) -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	panel.mouse_filter=MOUSE_FILTER_IGNORE
 	add_child(panel)
-	var skin:=StyleBoxFlat.new()
-	skin.bg_color=Color("211b14",.92)
-	skin.border_color=Color("bd9553")
-	skin.set_border_width_all(1)
-	skin.set_corner_radius_all(10)
-	skin.content_margin_left=16;skin.content_margin_right=16
-	skin.content_margin_top=12;skin.content_margin_bottom=12
-	panel.add_theme_stylebox_override("panel",skin)
-	var lines:=VBoxContainer.new()
-	lines.mouse_filter=MOUSE_FILTER_IGNORE
-	lines.add_theme_constant_override("separation",8)
-	panel.add_child(lines)
-	var font:=FontVariation.new()
-	font.base_font=FigmaArt.NOTO
-	font.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):650.0}
-	heading.mouse_filter=MOUSE_FILTER_IGNORE
-	heading.add_theme_font_override("font",font)
-	heading.add_theme_font_size_override("font_size",18)
-	heading.add_theme_color_override("font_color",Color("ffda87"))
-	lines.add_child(heading)
-	copy.name="CombatInstructions"
-	copy.mouse_filter=MOUSE_FILTER_IGNORE
-	copy.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	copy.add_theme_font_override("font",font)
-	copy.add_theme_font_size_override("font_size",16)
-	copy.add_theme_color_override("font_color",Color("fff1cf"))
-	lines.add_child(copy)
-	arrow.texture=preload("res://assets/ui/village-guidance/guide-next.svg")
-	arrow.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	arrow.mouse_filter=MOUSE_FILTER_IGNORE
-	arrow.size=Vector2(28,28)
-	add_child(arrow)
+	panel.quiet=field.app.settings.get_value("app","reduce_motion",false) or OS.get_cmdline_user_args().has("--reduce-motion")
+	start=field.find_child("StartBattle",true,false)
 	hide()
 
 func charge() -> float:
@@ -59,34 +27,44 @@ func charge() -> float:
 	return float(field.rules.charges[0])
 
 func _process(delta: float) -> void:
-	age+=delta
-	if bool(field.app.model.state.get(RECEIPT,false)):
-		hide();return
-	var hud: Control
+	visible = _display(delta)
+
+func _display(delta:float) -> bool:
+	var app: Node = field.app
+	if field.result_shown or app.modal or is_instance_valid(field.exit_popup) or not app.application_active or app.screen!="hunt":return false
+	if not field.arrival_finished or field.chapter_record_entry or field.start_pending or (not field.running and field.transition_elapsed>=0):return false
+	if is_instance_valid(field.prep_camera_guide) and field.prep_camera_guide.ui.visible:return false
+	var inverse := get_global_transform().affine_inverse()
+	if not field.running:
+		if not is_instance_valid(start) or not start.is_visible_in_tree() or start.disabled or field.combat_layout:return false
+		var r:Rect2 = inverse*start.get_global_rect()
+		panel.present("한결   ·   첫 사냥", "제가 나설게요. ‘전투 시작’을 눌러요.",Vector2(clampf(r.get_center().x-202,24,size.x-364),r.position.y-107),Vector2(r.get_center().x,r.position.y-4))
+		return true
+	var hud:Control
 	if is_instance_valid(field.chapter_story_battle):hud=field.chapter_story_battle.huds[0]
 	elif not field.party_cards.is_empty():hud=field.party_cards[0].hud
-	if not is_instance_valid(hud):hide();return
+	if not is_instance_valid(hud) or not hud.badge_button.is_visible_in_tree():return false
 	if watched!=hud:
+		if is_instance_valid(watched) and watched.requested.is_connected(_requested):watched.requested.disconnect(_requested)
 		watched=hud
 		hud.requested.connect(_requested)
 	previous_sp=charge()
-	visible=field.running and not field.result_shown and not field.app.modal and not is_instance_valid(field.exit_popup) and field.app.application_active
-	if not visible:return
-	heading.text="전투 조작 안내"
-	copy.text="평타는 자동으로 공격해요.\n아래 큰 원이 차면\n눌러서 일반스킬을 써 보세요."
-	if not hud.badge_button.disabled:
-		heading.text="구슬 2개가 찼어요!"
-		copy.text="아래 큰 원을 눌러\n일반스킬을 써 보세요.\n평타는 자동으로 공격해요.\n다시 차면 또 쓸 수 있어요."
-	var rect:Rect2=get_global_transform().affine_inverse()*hud.badge_button.get_global_rect()
-	var width:=minf(260.0,field.size.x*.32)
-	copy.custom_minimum_size.x=width-32.0
-	panel.size=Vector2(width,0)
-	panel.position=Vector2(clampf(rect.position.x-width-40.0,46.0,maxf(46.0,field.size.x-width-46.0)),clampf(rect.end.y+24.0,145.0,maxf(145.0,field.size.y-panel.size.y-46.0)))
-	arrow.position=Vector2(rect.position.x-34.0+sin(age*3.0)*3.0,rect.get_center().y-14.0)
+	var rect:Rect2=inverse*hud.badge_button.get_global_rect()
+	var pos:=Vector2(rect.position.x-panel.size.x-31.0,minf(rect.get_center().y-38.0,size.y-92))
+	if pos.x<18.0:pos=Vector2(18,rect.position.y-104)
+	if bool(app.model.state.get(RECEIPT,false)):
+		if confirmed<=0:return false
+		confirmed-=delta
+		panel.present("한결   ·   일섬 성공!", "다시 빛나면 한 번 더 쓸 수 있어요.",pos)
+	elif hud.badge_button.disabled:
+		panel.present("한결   ·   첫 사냥", "기본 공격은 자동이에요. 스킬 충전 중!",pos)
+	else:
+		panel.present("한결   ·   일섬 준비 완료", "빛나는 파란 스킬 버튼을 눌러 보세요.",pos,rect.get_center(),rect.size.x*.5,true)
+	return true
 
 func _requested(action: String) -> void:
 	if bool(field.app.model.state.get(RECEIPT,false)):return
 	if action!="skill" or charge()>previous_sp-1.99:return
 	var next:Dictionary=field.app.model.state.duplicate(true)
 	next[RECEIPT]=true
-	if field.app.model.commit(next):hide()
+	if field.app.model.commit(next):confirmed=1.35

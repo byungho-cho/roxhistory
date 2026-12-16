@@ -68,10 +68,14 @@ func create(parent:Node, id:String,_comparison_b:=false,_run_variant:="")->void:
 	var extent := Vector2i(768,768)
 	if preview is Guest:
 		extent=Vector2i(1536,960)
-	elif key in ["uram","juvenile","stag"]:
-		# Keep room for the antlers and knockdowns. The boss charge, Han slash
-		# and unmeasured rigs retain their original render targets.
+	# The measured rigs have empty margins even during a dash or a chain.
+	# Keep camera units per texel, MSAA and display scale unchanged.
+	elif key in ["hangyeol","saebom","uram"]:
 		extent=Vector2i(576,576)
+	elif key in ["juvenile","stag"]:
+		extent=Vector2i(512,512)
+	if key in ["hangyeol","saebom"]:
+		preview.set_meta("combat_crop_height",extent.y)
 	preview.viewport.size=extent
 	preview.camera.size=7.0*extent.y/720.0
 	configure(false)

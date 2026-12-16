@@ -54,7 +54,7 @@ func _ready() -> void:
 	ui_root.position=origin;ui_root.scale=Vector2.ONE*ui_factor;add_child(ui_root)
 	var back:=FigmaArt.button(ui_root,"back",Rect2(35,29,73,73),"",func():app.show_screen("title"),app);back.name="RegionBack";back.set_meta("semantic_text","뒤로가기")
 	var heading:=FigmaArt.stone_title(ui_root,"첫 터전을 고르세요","title-region.png",Rect2(127,41.5371,251.5737,36.4773));heading.name="RegionHeading"
-	var subtitle:=FigmaArt.text(ui_root,"이야기가 시작될 곳을 찾아보세요.",Rect2(127,84,600,27),18,FigmaArt.NOTO,Color("fcf4d8"),false)
+	var subtitle:=FigmaArt.text(ui_root,"첫 마을은 암사동에서 시작해요.",Rect2(127,84,600,27),18,FigmaArt.NOTO,Color("fcf4d8"),false)
 	var bag:=FigmaArt.button(ui_root,"bag",Rect2(1495.5,32.764,72,65.471),"",app.show_about,app);bag.name="RegionBag";bag.set_meta("semantic_text","가방과 설정")
 	var compass:=FigmaArt.picture(ui_root,"compass",Rect2(1502.5,135.983,50,61.034))
 	var north:=FigmaArt.text(ui_root,"N",Rect2(1515,113,24,20),17,FigmaArt.NOTO,Color("fcf4d8"))

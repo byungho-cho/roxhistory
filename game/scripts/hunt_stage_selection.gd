@@ -279,6 +279,25 @@ func _ready() -> void:
 		else:
 			RenderingServer.frame_post_draw.connect(mark_entry_presented,CONNECT_ONE_SHOT)
 
+	if not app.model.state.get("tutorial_skipped",false) and not bool(app.chapter_one_story_completions().get(HUNT_CHAPTER_ONE.STAGE_KEYS[0],false)):
+		hint=preload("res://scripts/han_first_hint.gd").new()
+		hint.quiet=static_motion
+		add_child(hint)
+		boss_tag=Label.new()
+		boss_tag.text="1장 보스"
+		boss_tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		boss_tag.add_theme_font_override("font",FigmaArt.NOTO)
+		boss_tag.add_theme_font_size_override("font_size",16)
+		boss_tag.add_theme_color_override("font_color",Color("ffedba"))
+		boss_tag.add_theme_color_override("font_outline_color",Color("301d0a"))
+		boss_tag.add_theme_constant_override("outline_size",5)
+		boss_tag.size=Vector2(116,26)
+		boss_tag.mouse_filter=MOUSE_FILTER_IGNORE
+		boss_tag.hide()
+		add_child(boss_tag)
+
+var boss_tag: Label
+var hint: Control
 func mark_entry_presented() -> void:
 	entry_presented=true
 
@@ -293,6 +312,13 @@ func reduce_motion() -> bool:
 	return settings_class!=null and activity!=null and float(settings_class.getFloat(activity.getContentResolver(),"animator_duration_scale",1.0))<=0.0
 
 func _process(delta: float) -> void:
+	if is_instance_valid(hint):
+		if entry_finished and not info_hidden and app.application_active and not app.modal and not information_loading and not has_node("ChapterPreview") and is_instance_valid(enemy_info) and enemy_info.visible and app.chapter_one_story_number(app.hunt_stage)==1:
+			var info: Rect2 = get_global_transform().affine_inverse()*enemy_info.get_global_rect()
+			hint.present("한결   ·   첫 사냥", "첫 상대는 꽃사슴! ‘전투 준비’를 눌러요.",Vector2((size.x-hint.size.x)*.5,maxf(64,info.position.y-90)))
+		else:hint.hide()
+		boss_tag.visible = hint.visible
+		boss_tag.position = Vector2(shadow.position.x+shadow.size.x*.5-58,boar.position.y-21)
 	if app.application_active:
 		next_shine_age+=delta
 		var target:=0.0 if info_hidden else 1.0
@@ -584,10 +610,16 @@ func draw_page() -> void:
 	chapter_arrow(1,Rect2(986,57,36,36),"chapter-next.png")
 	var back := action(top_group,Rect2(30-margin.x,50,65,64),exit_selection)
 	back.name="HuntSelectionBack"
-	back.accessibility_name="뒤로"
+	back.accessibility_name="마을로"
+	var village := title(top_group,"마을로",Rect2(back.position+Vector2(63,7),Vector2(110,45)),26,Color("fff6d2"))
+	village.add_theme_color_override("font_outline_color",Color("331a0b"))
+	village.add_theme_constant_override("outline_size",6)
+	village.mouse_filter=MOUSE_FILTER_IGNORE
 	app.picture(back,preload("res://assets/ui/combat-stone-00119/back.png"),Rect2(Vector2.ZERO,back.size))
+	back.size.x += 107.0
 	var reset := action(page,Rect2(46-margin.x,851+margin.y,175,44),confirm_progress_reset)
 	reset.name="HuntSelectionReset"
+	reset.visible = not app.chapter_one_story_completions().is_empty()
 	reset.accessibility_name="사냥 초기화"
 	app.picture(reset,preload(D0097+"figma-final/reset-silver.png"),Rect2(Vector2.ZERO,reset.size)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	engraved_title(reset,"사냥 초기화",Rect2(Vector2.ZERO,reset.size),20,Color("171411"),Color("bcaA90"))
@@ -850,12 +882,12 @@ func open_rules() -> void:
 	close.accessibility_name="사냥 규칙 닫기"
 	art(close,"rules-panel-close.png",Rect2(Vector2.ZERO,close.size))
 	var statements := [
-		"[b]전장 선택[/b]에서 전장을 고른 뒤 [b]전투 준비[/b]에서 출전할 동료를 배치하세요.",
-		"전장을 클리어하면 다음 전장이 열리고, 클리어한 전장에는 다시 도전할 수 있습니다.",
+		"전장을 고르고 [b]전투 준비[/b]를 누르세요. 첫 사냥은 한결 혼자 나섭니다.",
+		"[b]기본 공격[/b]은 자동입니다. 스킬 버튼이 빛나면 눌러서 사용하세요.",
 		"초원 [b]1-5[/b]에는 강적, [b]1-10[/b]에는 최종 보스가 기다립니다.",
-		"[b]1-1~1-4 첫 도전[/b]은 이야기와 정해진 편성으로 진행됩니다.",
-		"클리어한 전장과 1-4 완료 후의 전장은 보유 동료 [b]1~3명[/b]을 자유롭게 편성합니다.",
-		"[b]패링에 성공[/b]하면 기존 규칙에서 열린 시간 안에 다음 동료의 연계를 입력하세요.",
+		"이기면 [b]다음 전장[/b]이 열립니다. 이긴 전장은 다시 도전할 수 있습니다.",
+		"[b]1-1~1-4 첫 도전[/b]은 편성이 정해져 있습니다. 이후에는 동료 1~3명을 고르세요.",
+		"[b]패링 성공[/b] 후 동료 버튼이 빛나면 시간이 끝나기 전에 눌러 연계하세요.",
 	]
 	for index in statements.size():
 		var y := 150.0+index*88.0

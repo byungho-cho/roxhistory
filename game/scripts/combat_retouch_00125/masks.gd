@@ -13,6 +13,9 @@ static func _remember_mask(kind:String,source:Mesh,bindings:PackedByteArray,outp
  _last_mask[kind]={"source":weakref(source),"bindings":bindings,"output":weakref(output)}
 
 static func tag_rest_height(mesh):
+ # The dummy renderer cannot read blend-shape arrays. Keep the original
+ # mesh for simulation-only runs instead of building an empty surface.
+ if DisplayServer.get_name()=="headless" and mesh.mesh.get_blend_shape_count()>0:return
  if mesh.has_meta("flat_rest_height"):return
  var original=mesh.mesh
  var cached=_cached_mask("height",original,PackedByteArray())
