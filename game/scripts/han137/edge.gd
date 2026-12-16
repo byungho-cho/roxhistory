@@ -125,7 +125,11 @@ func smooth_path(e, count:int=-1):
  if count<0:count=e.points.size()
  var time_key=0.
  if e.pass==1 and not e.alt:time_key=minf(battle.elapsed,e.times[count-1]+.068)
- if e.get("cached_count",-1)==count and e.cached_time==time_key:return e.cached_path
+ # The delayed mist uses a shorter prefix while the bright edge grows.
+ # Keep both results, bounded to two entries per cut.
+ var slot:="edge_path" if count==e.points.size() else "mist_path"
+ var cached:Dictionary=e.get(slot,{})
+ if cached.get("count",-1)==count and cached.time==time_key:return cached
  var pts=PackedVector2Array();var times=[];var bases=PackedVector2Array()
  for i in count-1:
   var a=maxi(0,i-1);var z=mini(count-1,i+2)
@@ -144,10 +148,8 @@ func smooth_path(e, count:int=-1):
    var bloom=smoothstep(0.,.068,battle.elapsed-times[i])
    pts[i]=pts[i].lerp(arc,bloom*.7)
    bases[i]=pts[i]-normal*13.5
- e.cached_count=count
- e.cached_time=time_key
- e.cached_path={"points":pts,"times":times,"bases":bases}
- return e.cached_path
+ e[slot]={"points":pts,"times":times,"bases":bases,"count":count,"time":time_key}
+ return e[slot]
 
 func draw_volume():
  if battle==null or battle.effect_level>0:return
@@ -226,11 +228,21 @@ func draw_stroke():
   var center_alpha=stroke_opacity(e,now)
   if center_alpha<=0.:continue
   var smooth=smooth_path(e);var pts:PackedVector2Array=smooth.points
-  var path=PackedVector2Array();var widths=PackedFloat32Array();var alphas=PackedFloat32Array()
-  for i in pts.size():
-   var taper=pow(maxf(0.,sin(PI*clampf((smooth.times[i]-e.times[0])/e.sweep_seconds,0.,1.))),.45)
-   path.append(pts[i].lerp(smooth.bases[i],.10))
-   widths.append(5.3*VISUAL_SCALE*(.25+.75*taper));alphas.append(taper)
+  if not smooth.has("path"):
+   var centers:=PackedVector2Array()
+   var radii:=PackedFloat32Array()
+   var gains:=PackedFloat32Array()
+   for i in pts.size():
+    var taper=pow(maxf(0.,sin(PI*clampf((smooth.times[i]-e.times[0])/e.sweep_seconds,0.,1.))),.45)
+    centers.append(pts[i].lerp(smooth.bases[i],.10))
+    radii.append(5.3*VISUAL_SCALE*(.25+.75*taper))
+    gains.append(taper)
+   smooth.path=centers
+   smooth.widths=radii
+   smooth.alphas=gains
+  var path:PackedVector2Array=smooth.path
+  var widths:PackedFloat32Array=smooth.widths
+  var alphas:PackedFloat32Array=smooth.alphas
   # A single clear light edge with soft blue sides, rather than another cloud sheet.
   stroke_band(path,widths,alphas,Color(.20,.72,1.,.26),2.05,e,now)
   stroke_band(path,widths,alphas,Color(.66,.94,1.,.96),1.0,e,now)

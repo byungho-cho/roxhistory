@@ -63,6 +63,7 @@ func sync(cue,b,e):
   grade=tier(b,e)
   detail=b.effect_level
   if grade>0:
+   if ring_indices.is_empty():prepare_rings()
    elapsed=cue.age
    center=cue.p
    target=cue.a.lerp(cue.p,.22)
@@ -116,11 +117,7 @@ func burst(layer,texture,at,age,size):
  var r=16.+size*146.*(1.-pow(1.-f,3.))
  var fade=pow(1.-f,1.6)
  layer.draw_set_transform(at,0.,Vector2(1.,.44))
- for j in 13:
-  var a=j*TAU/13.
-  var rad=r*(1.+sin(j*5.)*.045)
-  layer.draw_arc(Vector2.ZERO,rad,a+.013,a+.47,10,Color(.06,.48,.38,.48*fade),16.*size,true)
-  layer.draw_arc(Vector2.ZERO,rad,a+.024,a+.46,10,Color(.82,1.,.87,.98*fade),3.6*size,true)
+ draw_rings(layer,r,size,fade)
  layer.draw_set_transform(Vector2.ZERO)
  for j in (26 if detail==0 else 17):
   var a=j*2.4
@@ -138,3 +135,42 @@ func burst(layer,texture,at,age,size):
   var normal=side.orthogonal()
   layer.draw_colored_polygon([stone-side,stone+normal,stone+side,stone-normal*.65],Color(.34,.19,.10,fade))
   layer.draw_line(stone-side,stone-normal*.65,Color(1.,.82,.43,fade),1.25,true)
+
+# Both broken rings share topology across the stomp and contact bursts.
+# Bake angles during the warning, preserving the original arc painter order.
+var ring_axes:=PackedVector2Array()
+var ring_offsets:=PackedVector2Array()
+var ring_edges:=PackedVector2Array()
+var ring_ink:=PackedColorArray()
+var ring_indices:=PackedInt32Array()
+
+func prepare_rings()->void:
+ for j in 13:
+  var angle:=j*TAU/13.
+  var variation:=1.+sin(j*5.)*.045
+  for core in [false,true]:
+   var start:=angle+(.024 if core else .013)
+   var end:=angle+(.46 if core else .47)
+   var width:=1.8 if core else 8.
+   var ink:=Color(.82,1.,.87,.98) if core else Color(.06,.48,.38,.48)
+   for i in 10:
+    var axis:=Vector2.from_angle(lerpf(start,end,i/9.))
+    var base:=ring_axes.size()
+    for k in 4:
+     ring_axes.append(axis*variation)
+     ring_offsets.append(axis*(-width if k<2 else width))
+     ring_edges.append(axis*(-.55 if k==0 or k==2 else .55))
+     ring_ink.append(ink if k==1 or k==2 else Color(ink,0.))
+    if i==0:continue
+    for k in 3:
+     var v:=base+k
+     ring_indices.append_array(PackedInt32Array([v-4,v-3,v,v,v-3,v+1]))
+
+func draw_rings(layer:CanvasItem,r:float,size:float,fade:float)->void:
+ var points:=PackedVector2Array()
+ points.resize(ring_axes.size())
+ var colors:=ring_ink.duplicate()
+ for i in points.size():
+  points[i]=ring_axes[i]*r+ring_offsets[i]*size+ring_edges[i]
+  colors[i].a*=fade
+ RenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(),ring_indices,points,colors)

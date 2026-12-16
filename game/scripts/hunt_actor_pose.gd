@@ -65,7 +65,13 @@ func create(parent:Node, id:String,_comparison_b:=false,_run_variant:="")->void:
 	# Guest spell props can cross the whole battlefield inside their 3D view.
 	# Other actors project trails separately. Crop their transparent margins
 	# while preserving the orthographic pixel density and the ground anchor.
-	var extent := Vector2i(1536,960) if preview is Guest else Vector2i(768,768)
+	var extent := Vector2i(768,768)
+	if preview is Guest:
+		extent=Vector2i(1536,960)
+	elif key in ["uram","juvenile","stag"]:
+		# Keep room for the antlers and knockdowns. The boss charge, Han slash
+		# and unmeasured rigs retain their original render targets.
+		extent=Vector2i(576,576)
 	preview.viewport.size=extent
 	preview.camera.size=7.0*extent.y/720.0
 	configure(false)
