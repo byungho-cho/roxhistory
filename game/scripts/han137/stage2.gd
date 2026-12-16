@@ -22,17 +22,39 @@ var chip_points:=PackedVector2Array()
 var chip_colors:=PackedColorArray()
 var chip_indices:=PackedInt32Array()
 
+const SPIRE_ROWS=[[.48,.96,.02,.44],[.65,1.,.055,.60],[.73,.93,.065,.72],[.86,.63,.052,.86],[.95,.38,.025,.94],[.99,.23,.008,.99],[1.,.085,0.,1.]]
+var spire_cells:=PackedInt32Array()
+var spire_colors:=PackedColorArray()
+
+func prepare_ice_meshes():
+ spire_colors.append_array(PackedColorArray([Color(.045,.31,.69),Color(.15,.53,.85),Color(.08,.39,.77)]))
+ for row in SPIRE_ROWS:
+  var j:=spire_colors.size()-3
+  spire_cells.append_array(PackedInt32Array([j,j+3,j+4,j,j+4,j+1,j+1,j+4,j+5,j+1,j+5,j+2]))
+  spire_colors.append(Color(.06,.36,.75).lerp(Color(.59,.91,1.),pow(row[3],2.3)))
+  spire_colors.append(Color(.18,.58,.89).lerp(Color(.9,1.,1.),row[3]))
+  spire_colors.append(Color(.1,.43,.78).lerp(Color(.68,.95,1.),pow(row[3],1.4)))
+ # Five flat-shaded faces and a highlight. Each vertex belongs to one face.
+ chip_indices.resize((22*3+72)*18)
+ for i in chip_indices.size():chip_indices[i]=i
+
 func flush_chips():
- if chip_indices.is_empty():return
- RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),chip_indices,chip_points,chip_colors)
+ if chip_points.is_empty():return
+ var count:=chip_points.size()
+ if count>chip_indices.size():
+  var first:=chip_indices.size()
+  chip_indices.resize(count)
+  for i in range(first,count):chip_indices[i]=i
+ RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),chip_indices.slice(0,count),chip_points,chip_colors)
  chip_points.clear()
  chip_colors.clear()
- chip_indices.clear()
+
 
 # Allocate the summon, materials and seeded particle layout once per battle.
 func prepare():
  if plane.get_parent()!=null:return
  hide()
+ prepare_ice_meshes()
  z_index=590
  plane.z_index=5;plane.mouse_filter=Control.MOUSE_FILTER_IGNORE
  plane.position=Vector2(-900,-600);plane.size=Vector2(3000,1800)
@@ -71,8 +93,7 @@ func setup(h:Vector2,g:Vector2):
  spirit.z_index=int(h.y)-60
  for j in ice.size():ice[j][0]=goal+ice_offsets[j]
  f=0.;hand=home;runner=home
- spirit.cuts[0].clear()
- spirit.cuts[1].clear()
+ spirit.reset_cuts()
  spirit.body.hide()
  spirit.smoke.hide()
  mist.hide()
@@ -105,12 +126,13 @@ func glow(c,p,r,col):
  c.draw_texture_rect(tex,Rect2(p-r,2.*r),false,col)
 func pulse(start,peak,end):
  return smoothstep(start,peak,f)*(1.-smoothstep(peak,end,f))
-func ring(c,p,r,opacity,phase,span,width):
+func ring(c:Node2D,p:Vector2,r:float,opacity:float,phase:float,span:float,width:float):
  if opacity<.01:return
- var q=PackedVector2Array()
+ var q:=PackedVector2Array()
+ q.resize(97)
  for i in 97:
-  var a=phase+span*i/96.
-  q.append(p+Vector2(cos(a),sin(a)*.39)*r)
+  var a:=phase+span*i/96.
+  q[i]=p+Vector2(cos(a),sin(a)*.39)*r
  c.draw_polyline(q,Color(.1,.6,1.,opacity*.24),width*5.,true)
  c.draw_polyline(q,Color(.53,.94,1.,opacity),width,true)
 func ground():
@@ -146,32 +168,23 @@ func crystal(c,p,v,w,a):
  var left=p+n*.65
  var right=p-n*.62
  var mid=p-n*.17
- var dark=Color(.045,.31,.69,a)
- var pale=Color(.15,.53,.85,a)
- var edge=Color(.08,.39,.77,a)
  var rim=PackedVector2Array()
  var verts:=PackedVector2Array([left,mid,right])
- var colors:=PackedColorArray([dark,pale,edge])
- var cells:=PackedInt32Array()
- for row in [[.48,.96,.02,.44],[.65,1.,.055,.60],[.73,.93,.065,.72],[.86,.63,.052,.86],[.95,.38,.025,.94],[.99,.23,.008,.99],[1.,.085,0.,1.]]:
+ var colors:=spire_colors
+ if a<1.:
+  colors=spire_colors.duplicate()
+  for i in colors.size():colors[i].a=a
+ for row in SPIRE_ROWS:
   var u=row[0]
   var dx=n*(bias*u*u*.24)
   var l=p+h*(u-row[2]*(1.+bias*.55))+n*row[1]+dx
   var r=p+h*(u+row[2]*.45)-n*row[1]+dx
   var m=p+h*u-n*(.14*(1.-u))+dx
-  var blue=Color(.06,.36,.75,a).lerp(Color(.59,.91,1.,a),pow(row[3],2.3))
-  var ice_mid=Color(.18,.58,.89,a).lerp(Color(.9,1.,1.,a),row[3])
-  var sky=Color(.1,.43,.78,a).lerp(Color(.68,.95,1.,a),pow(row[3],1.4))
-  var j:=verts.size()-3
   verts.append(l)
   verts.append(m)
   verts.append(r)
-  colors.append(blue)
-  colors.append(ice_mid)
-  colors.append(sky)
-  cells.append_array(PackedInt32Array([j,j+3,j+4,j,j+4,j+1,j+1,j+4,j+5,j+1,j+5,j+2]))
   if u>.6:rim.append(l)
- RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),cells,verts,colors)
+ RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),spire_cells,verts,colors)
  c.draw_polyline(rim,Color(.78,.98,1.,a*.55),.85,true)
  glow(c,p+h*.88,Vector2.ONE*w*1.65,Color(.42,.91,1.,.33*a))
 func chip(_c,p,v,w,a):
@@ -179,29 +192,18 @@ func chip(_c,p,v,w,a):
  var n=v.normalized().orthogonal()*w
  var apex=p+v
  var l=p+v*.63+n;var r=p+v*.72-n;var b=p+v*.54-n*.21
- var pts=[p+n*.63,l,apex,r,p-n*.58]
- var cols=[Color(.02,.26,.63,a),Color(.27,.83,1.,a),Color(.81,.98,1.,a),Color(.11,.58,.93,a),Color(.06,.39,.83,a)]
- for i in 5:
-  var j:=chip_points.size()
-  chip_points.append(pts[i])
-  chip_points.append(pts[(i+1)%5])
-  chip_points.append(b)
-  chip_colors.append(cols[i])
-  chip_colors.append(cols[i])
-  chip_colors.append(cols[i])
-  chip_indices.append(j)
-  chip_indices.append(j+1)
-  chip_indices.append(j+2)
- # The pale leading edge is enough to read the smallest fragments.
+ var base_l=p+n*.63
+ var base_r=p-n*.58
  var side=(apex-l).normalized().orthogonal()*.38
- var j:=chip_points.size()
+ chip_points.append_array(PackedVector2Array([base_l,l,b,l,apex,b,apex,r,b,r,base_r,b,base_r,base_l,b,l-side,l+side,apex]))
+ var c0:=Color(.02,.26,.63,a)
+ var c1:=Color(.27,.83,1.,a)
+ var c2:=Color(.81,.98,1.,a)
+ var c3:=Color(.11,.58,.93,a)
+ var c4:=Color(.06,.39,.83,a)
  var glint:=Color(.7,.97,1.,a*.84)
- chip_points.append(l-side)
- chip_points.append(l+side)
- chip_points.append(apex)
- for i in 3:
-  chip_colors.append(glint)
-  chip_indices.append(j+i)
+ chip_colors.append_array(PackedColorArray([c0,c0,c0,c1,c1,c1,c2,c2,c2,c3,c3,c3,c4,c4,c4,glint,glint,glint]))
+
 func _draw():
  if f>130. and f<245.:
   # Submit the spark cores together, after their soft halos.

@@ -224,6 +224,20 @@ const SUN:=Color("#fffbd1")
 const FLARE:=Color("#ffd02d")
 const EMBER:=Color("#fd931f")
 
+# The winding strips change depth at different rows each frame, but each
+# pair of adjacent rows uses the same six quads at a given vertex offset.
+const STRIP_TINTS:=[EMBER,EMBER,FLARE,SUN,FLARE,EMBER,EMBER]
+static var strip_rows:Array[PackedInt32Array]=[]
+
+static func _static_init():
+ # Two strands of 76 segments, each split at most twice by the actor plane.
+ for row in 158:
+  var indices:=PackedInt32Array()
+  for k in 6:
+   var j:=row*7+k
+   indices.append_array(PackedInt32Array([j,j+1,j+8,j,j+8,j+7]))
+  strip_rows.append(indices)
+
 func aurora(c:Node2D,tex:Texture2D,feet:Vector2,top:Vector2,radius:float,t:float,life:float,rise:float,front:bool):
  if life<.006 or rise<.012:return
  var pts:=PackedVector2Array()
@@ -252,17 +266,16 @@ func aurora(c:Node2D,tex:Texture2D,feet:Vector2,top:Vector2,radius:float,t:float
     var width:=lerpf(15.,20.,sin(f*PI))*(.8+.20*sin(f*16.-t*3.4))
     var r:=radius*(1.-.24*h)+flutter
     var center:=feet+axis*h+Vector2(cos(angle)*r,sin(angle)*r*.30)+Vector2(0,flutter)
+    var curl:=(1.+sin(f*51.+t*4.))*-1.9
+    var ca:=cos(angle)
     for k in OFFSETS.size():
      var edge:=float(OFFSETS[k])
-     var y:=edge*width+maxf(-edge,0.)*(1.+sin(f*51.+t*4.))*-1.9
-     pts.append(center+Vector2(cos(angle)*edge*1.9,y))
-     var tint:=SUN if k==3 else FLARE if k in [2,4] else EMBER
+     var y:=edge*width+maxf(-edge,0.)*curl
+     pts.append(center+Vector2(ca*edge*1.9,y))
+     var tint:Color=STRIP_TINTS[k]
      var opacity:=float(OPACITY[k])*envelope*life*(.86 if front else 1.0)
      cols.append(Color(tint,opacity))
-   for k in OFFSETS.size()-1:
-    var j:=offset+k
-    var m:=OFFSETS.size()
-    tris.append_array(PackedInt32Array([j,j+1,j+m+1,j,j+m+1,j+m]))
+   tris.append_array(strip_rows[offset/7])
  if not tris.is_empty():RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),tris,pts,cols)
  if not front:
   var mid:=feet.lerp(top,rise*.49)

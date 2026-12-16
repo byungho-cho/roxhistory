@@ -24,6 +24,13 @@ func setup(folder:String,view:Rect2,k:float,atlas:=false):
 	field=view
 	smoke=preload("smoke_tail.gd").new()
 	add_child(smoke)
+	# Keep the two strokes below the body, above the negative-Z smoke.
+	for idx in 2:
+		var layer:=Node2D.new()
+		add_child(layer)
+		layer.draw.connect(draw_cut.bind(idx))
+		cut_layers.append(layer)
+		layer.hide()
 	# The cast owner places this entire summon, including its cut ribbons,
 	# behind the actual caster. Do not escape to an absolute foreground Z.
 	body.z_as_relative=true
@@ -82,12 +89,25 @@ func sample(t:float,back:Vector2,tip:Vector2,strength:float,_release:float):
 	smoke.sample(smoke_source,smoke_top,unit,rise,grow,fade,t)
 	smoke.visible = show_spirit
 	record_tip(t)
-	queue_redraw()
+	fade_cut(0,1.-smoothstep(1.30,1.97,age))
+	fade_cut(1,1.-smoothstep(1.87,2.26,age))
 
 # Preserve the actual tip positions for each cut. A short ribbon follows the
 # accelerating blade, then holds the crossed silhouette while the rain starts.
 const REVERSE_TIPS:=[Vector2(643,508),Vector2(44,451),Vector2(638,67),Vector2(643,4)]
 var cuts:Array[PackedVector2Array]=[PackedVector2Array(),PackedVector2Array()]
+
+var cut_layers:Array[Node2D]=[]
+
+func reset_cuts()->void:
+	for idx in 2:
+		cuts[idx].clear()
+		cut_layers[idx].hide()
+
+func fade_cut(idx:int,fade:float)->void:
+	var layer:=cut_layers[idx]
+	layer.visible=fade>=.01 and cuts[idx].size()>=2
+	if layer.visible:layer.self_modulate.a=fade
 
 func record_tip(t:float):
 	var idx:=-1
@@ -98,6 +118,7 @@ func record_tip(t:float):
 	if shot>=4:
 		tip=body.transform*(REVERSE_TIPS[shot-4]-drawing.WAIST[shot])
 	var path:=cuts[idx]
+	var count:=path.size()
 	if not path.is_empty() and path[-1].distance_to(tip)>26.*unit:
 		# The atlas has discrete arm poses. Reconstruct the blade-tip arc
 		# about the shoulder between them instead of joining poses by chords.
@@ -112,10 +133,11 @@ func record_tip(t:float):
 	if path.is_empty() or path[-1].distance_to(tip)>2.*unit:
 		path.append(tip)
 	cuts[idx]=path
+	if path.size()!=count:cut_layers[idx].queue_redraw()
 
-func draw_cut(idx:int,fade:float):
+func draw_cut(idx:int):
 	var src:=cuts[idx]
-	if fade<.01 or src.size()<2:return
+	if src.size()<2:return
 	var curve:=Curve2D.new()
 	for j in src.size():
 		var prev:=src[maxi(0,j-1)]
@@ -127,10 +149,6 @@ func draw_cut(idx:int,fade:float):
 	for i in range(1,points.size()):
 		var u:=float(i)/float(points.size()-1)
 		var w:=(.14+.86*pow(sin(PI*u),.61))*unit
-		draw_line(points[i-1],points[i],Color(.12,.44,1.,.24*fade),18.*w,true)
-		draw_line(points[i-1],points[i],Color(.14,.74,1.,.76*fade),7.*w,true)
-		draw_line(points[i-1],points[i],Color(.75,.97,1.,.96*fade),2.4*w,true)
-
-func _draw():
-	draw_cut(0,1.-smoothstep(1.30,1.97,age))
-	draw_cut(1,1.-smoothstep(1.87,2.26,age))
+		cut_layers[idx].draw_line(points[i-1],points[i],Color(.12,.44,1.,.24),18.*w,true)
+		cut_layers[idx].draw_line(points[i-1],points[i],Color(.14,.74,1.,.76),7.*w,true)
+		cut_layers[idx].draw_line(points[i-1],points[i],Color(.75,.97,1.,.96),2.4*w,true)
