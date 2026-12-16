@@ -147,11 +147,20 @@ func sample_pose(age:float,pose_actor:=true):
 	residue.visible=show_spirit and frame>31 and frame<46
 	queue_redraw()
 
-func streak(a:Vector2,b:Vector2,half:float,color:Color):
+const StrokeBatch = preload("res://scripts/combat_stroke_batch.gd")
+
+func streak(a:Vector2,b:Vector2,half:float,color:Color,batch:StrokeBatch = null):
 	var d=b-a
 	if d.length()<.1 or half<.01:return
 	var n=d.normalized().orthogonal()*half
-	draw_colored_polygon(PackedVector2Array([a,a+d*.57+n,b,a+d*.45-n]),color)
+	var quad := PackedVector2Array([a,a+d*.57+n,b,a+d*.45-n])
+	if batch == null:
+		draw_colored_polygon(quad,color)
+		return
+	var j := batch.points.size()
+	batch.points.append_array(quad)
+	batch.colors.append_array(PackedColorArray([color,color,color,color]))
+	batch.indices.append_array(PackedInt32Array([j,j+1,j+2,j,j+2,j+3]))
 
 func _draw():
 	if show_effects:
@@ -192,14 +201,17 @@ func _draw_effects() -> void:
 		var tail=center-dir*half
 		var rect=Vector2(70,52)*unit*a
 		draw_texture_rect(shade,Rect2(center-rect*.5,rect),false,Color(.33,.75,1.,a*.64))
-		streak(tail,tip,9.2*width*a,Color(.05,.25,.62,.58*a))
-		streak(tail,tip,6.5*width*a,Color(.05,.55,1.,.9*a))
-		streak(tail,tip,3.0*width*a,Color(.96 if last_cut else .86,1.,1.,a))
+		# Keep the next cut's glow above this cut's sparks.
+		var batch := StrokeBatch.new()
+		streak(tail,tip,9.2*width*a,Color(.05,.25,.62,.58*a),batch)
+		streak(tail,tip,6.5*width*a,Color(.05,.55,1.,.9*a),batch)
+		streak(tail,tip,3.0*width*a,Color(.96 if last_cut else .86,1.,1.,a),batch)
 		for j in 9:
 			var aa=i*1.6+j*2.4
 			var v=Vector2.from_angle(aa)
 			var p=center+v*(5.+age*(2.3+fmod(j*.87,2.1)))*unit
-			streak(p-v*8.*unit,p,1.7*unit*a,Color(.55,.91,1.,a))
+			streak(p-v*8.*unit,p,1.7*unit*a,Color(.55,.91,1.,a),batch)
+		batch.submit(self)
 
 func _exit_tree():
 	if is_instance_valid(case3d):case3d.queue_free()
@@ -223,6 +235,16 @@ func show_cut_damage(index: int, loss: int, anchor: Vector2) -> void:
 	queue_redraw()
 
 
+# A single raster size keeps the four pop animations on the same glyph atlas.
+const HIT_FONT_PX := 42
+const HIT_OUTLINE := 5
+
+static func warm_numbers(canvas:Node2D) -> void:
+	var font:=ThemeDB.fallback_font
+	var digits:="−0123456789"
+	font.draw_string_outline(canvas.get_canvas_item(), Vector2.ZERO, digits, HORIZONTAL_ALIGNMENT_LEFT, -1, HIT_FONT_PX, HIT_OUTLINE)
+	font.draw_string(canvas.get_canvas_item(), Vector2.ZERO, digits, HORIZONTAL_ALIGNMENT_LEFT, -1, HIT_FONT_PX)
+
 func draw_cut_damage() -> void:
 	var font := ThemeDB.fallback_font
 	for i in cut_damage.size():
@@ -238,10 +260,11 @@ func draw_cut_damage() -> void:
 		var rise := 1.0 - (1.0 - t) * (1.0 - t)
 		var height := 54.0 if final_cut else 44.0
 		var baseline := number_origin + Vector2(4.0 + 6.0 * i + 9.0 * rise, -height * rise) * unit
-		var outline_width := maxi(2, roundi((5.0 if final_cut else 3.0)*unit))
+		draw_set_transform(baseline, 0., Vector2.ONE * (float(size_px) / HIT_FONT_PX))
 		var shade := Color("#46202b")
 		shade.a = fade
 		var fill: Color = NUMBER_COLORS[i]
 		fill.a = fade
-		font.draw_string_outline(get_canvas_item(), baseline, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, outline_width, shade)
-		font.draw_string(get_canvas_item(), baseline, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, fill)
+		font.draw_string_outline(get_canvas_item(), Vector2.ZERO, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, HIT_FONT_PX, HIT_OUTLINE, shade)
+		font.draw_string(get_canvas_item(), Vector2.ZERO, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, HIT_FONT_PX, fill)
+		draw_set_transform(Vector2.ZERO)

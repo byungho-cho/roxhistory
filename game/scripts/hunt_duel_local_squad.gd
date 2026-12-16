@@ -289,6 +289,7 @@ func _warm_finisher() -> void:
 	add_child(target)
 	var anchor:=Node2D.new()
 	target.add_child(anchor)
+	anchor.draw.connect(HanRes070.HuntQuickdraw.warm_numbers.bind(anchor))
 	var source=prepared_han_finish.spirit.drawing
 	for page in source.textures.size():
 		var probe:=preload("res://scripts/han_res070/ultimate/bound_mesh.gd").new()
