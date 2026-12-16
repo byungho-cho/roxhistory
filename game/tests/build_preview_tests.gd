@@ -30,7 +30,7 @@ func run()->void:
 	check(app.build_preview.ghost.find_children("*","StaticBody2D",true,false).is_empty(),"Ghost has no collision")
 	await snap("open")
 	app.toggle_menu();await frames()
-	check(not app.gather_button.visible and app.build_button.visible and app.menu_toggle.visible,"Compact menu keeps build and expand available")
+	check(not app.craft_button.visible and app.build_button.visible and app.menu_toggle.visible,"Compact menu keeps build and expand available")
 	await snap("closed")
 	for i in 10:app.toggle_menu()
 	check(not app.menu_expanded and app.build_preview.site_id==3,"Repeated fold leaves preview intact")

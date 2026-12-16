@@ -76,13 +76,12 @@ func run_tests() -> void:
 	touch(app.joystick,0,false)
 	app.go_back()
 	check(not app.modal and app.screen == "play","Back closes popup and preserves play screen")
-	var n: Dictionary = DemoConfig.get_data().nodes[0]
+	var n: Dictionary = app.world.gather_target("wood_2")
 	app.world.player.position = DemoConfig.point(n.position)+Vector2(70,0)
 	await process_frame
 	await process_frame
-	check(not app.gather_button.disabled,"Nearby resource enables gather action")
-	await press(app.gather_button)
-	check(app.task == "gather","Touch action starts gathering")
+	app.gather_action(n.id)
+	check(app.task == "gather","Direct action starts gathering")
 	for i in 20: app.gather_action()
 	check(app.task == "gather","Rapid input leaves one active gather task")
 	for i in 120:

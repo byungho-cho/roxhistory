@@ -56,7 +56,7 @@ func txt(value:String,r:Rect2,px:=21,c:=INK,center:=true):
 	FigmaArt.text(canvas,value,r,px,FigmaArt.TITLE if px>=28 else FigmaArt.NOTO,c,center)
 
 func hit(title:String,r:Rect2,action:Callable,on:=true):
-	var b:=Button.new()
+	var b:=DemoButton.new()
 	b.name=title
 	b.accessibility_name=title
 	b.position=r.position

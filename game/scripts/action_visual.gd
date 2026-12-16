@@ -17,7 +17,7 @@ func _init(owner_button:DemoButton,texture:Texture2D)->void:
 	if button.text=="도감":icon.position=Vector2(12.52,11.88);icon.size=Vector2(57.96,57.12)
 	if button.text=="건설":icon.position=Vector2(15.66,17.32);icon.size=Vector2.ONE*51.68
 	if button.text=="도감":icon.position.y+=3.0
-	var icon_factor:=.96 if button.text=="사냥" else .98 if button.text=="채집" else 1.02 if button.text=="가방" else 1.0
+	var icon_factor:=.96 if button.text=="사냥" else 1.02 if button.text=="가방" else 1.0
 	icon.position+=icon.size*(1.0-icon_factor)*.5
 	icon.size*=icon_factor
 	icon.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(icon)

@@ -42,7 +42,7 @@ func run() -> void:
 	check(draws[0]>settled_draws,"Authoritative state changes invalidate the cached HUD")
 	check(p.hybrid.viewport.size==Vector2i(384,480),"Base view uses the lower render cost")
 	var hero_size: Vector2=p.hybrid.display.get_rect().size*p.hybrid.display.scale
-	var ui_rect: Rect2=app.gather_button.get_global_rect()
+	var ui_rect: Rect2=app.craft_button.get_global_rect()
 	p.position=Vector2(1200,900);p.camera.position=Vector2(0,-120);p.camera.reset_smoothing();await frames(4)
 	var anchor: Vector2=root.get_canvas_transform().affine_inverse()*Vector2(500,300)
 	touch(10,Vector2(420,300),true);touch(11,Vector2(580,300),true)
@@ -53,10 +53,10 @@ func run() -> void:
 	check((p.hybrid.display.get_rect().size*p.hybrid.display.scale).distance_to(hero_size)<0.01,"Resolution change preserves the world-space character size")
 	var projected: Vector2=root.get_canvas_transform()*anchor
 	check(projected.distance_to(Vector2(560,300))<2,"Original world anchor follows the finger midpoint")
-	check(app.gather_button.get_global_rect()==ui_rect,"Pinch leaves UI size and placement unchanged")
+	check(app.craft_button.get_global_rect()==ui_rect,"Pinch leaves UI size and placement unchanged")
 	touch(10,Vector2(420,300),false)
 	check(not app.gestures.pinching and app.gestures.blocked,"Remaining finger stays consumed after pinch")
-	drag(11,app.gather_button.get_global_rect().get_center());touch(11,Vector2(700,300),false)
+	drag(11,app.craft_button.get_global_rect().get_center());touch(11,Vector2(700,300),false)
 	check(not app.gestures.blocked and app.task=="","Pinch release cannot accidentally gather")
 	var zoom:=p.zoom_factor
 	var joy: Vector2=app.joystick.get_global_rect().get_center()

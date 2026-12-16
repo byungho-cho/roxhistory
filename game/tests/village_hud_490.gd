@@ -45,6 +45,27 @@ func run():
 		ck(app.chrome.minimap_hit_rect().end.x<=app.w-VillageHudArt.inset(app).x+.1,"GPS right edge uses shared inset")
 		ck(app.map_toggle.icon==VillageHudArt.MAP and app.stage.get_node("SettingsButton").icon==VillageHudArt.SETTINGS,"new map and stone gear keep buttons")
 		ck(app.chrome.location_marker_texture==VillageHudArt.POINTER,"live pointer uses approved art")
+		ck(app.VILLAGE_ACTIONS.map(func(item):return item[0])==["도감","사냥","제작","영웅","가방","건설"],"craft replaces gather between hunt and heroes")
+		await tap(app.craft_button.get_global_rect().get_center());await frames(3)
+		ck(is_instance_valid(app.craft_menu),"craft tap opens submenu")
+		if is_instance_valid(app.craft_menu):
+			ck(is_equal_approx(app.craft_menu.scale.x,k*1.3*.8),"compact craft menu")
+			ck(is_equal_approx(app.craft_menu.get_global_rect().get_center().x,app.craft_button.get_global_rect().get_center().x),"submenu centered on craft")
+			for key in ["Dismantle","Refine","EquipmentEnhancement"]:
+				var entry=app.craft_menu.get_node(key)
+				var caption=entry.get_node("Caption")
+				ck(absf(caption.get_rect().get_center().y-77.)<1. and entry.size.y>=caption.get_rect().end.y,"caption centered on dark face and inside hit area "+key)
+			await create_timer(.3).timeout
+			await shot("craft-"+str(dims.x)+"-"+str(dims.y))
+			await tap(app.craft_button.get_global_rect().get_center());await frames(3)
+			ck(not is_instance_valid(app.craft_menu),"second craft tap closes submenu")
+			await tap(app.craft_button.get_global_rect().get_center());await frames(2)
+			await tap(Vector2(25,25));await frames(2)
+			ck(not is_instance_valid(app.craft_menu),"outside tap closes craft menu")
+			await tap(app.craft_button.get_global_rect().get_center());await frames(2)
+			await tap(app.action_row.get_node("InventoryButton").get_global_rect().get_center());await frames(3)
+			ck(not is_instance_valid(app.craft_menu) and app.modal and app.overlay.has_node("BagPanel"),"one tap opens bag and closes craft menu")
+			app.close_modal();await frames(3)
 		for i in app.VILLAGE_ACTIONS.size():
 			var b=app.action_row.get_child(i)
 			ck(b.get_node("ActionVisual").pedestal.texture==VillageHudArt.PLINTH,"shared main plinth "+str(i))
@@ -106,5 +127,14 @@ func run():
 		await shot("construction-"+str(dims.y))
 		app.build_side.hide();app.apply_menu_state();await frames()
 		ck(app.menu_toggle.visible and app.action_row.get_child(0).visible,"construction exit restores main menu")
+	# Exercise the real touch path, not just pressed.emit() or mouse clicks.
+	for route in [["Dismantle","dismantle"],["Refine","refine"],["EquipmentEnhancement","forge"]]:
+		await tap(app.craft_button.get_global_rect().get_center());await frames(3)
+		var entry=app.craft_menu.get_node(route[0])
+		await tap(entry.get_node("Caption").get_global_rect().get_center());await frames(3)
+		ck(app.screen==route[1],"touch opens "+route[1])
+		if app.screen!=route[1]:break
+		app.go_back();await frames(8)
+		ck(app.screen=="play","back from "+route[1])
 	print("VILLAGE490 RESULT ",checks," checks ",failures," failures")
 	app.show_screen("title");await frames(3);app.queue_free();await frames(3);quit(1 if failures else 0)

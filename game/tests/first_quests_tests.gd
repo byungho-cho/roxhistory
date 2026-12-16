@@ -142,7 +142,7 @@ func run()->void:
 	app.close_modal()
 	await frames(2)
 	check(app.build_button.disabled and app.build_lock_icon.visible,"Construction starts locked")
-	check(app.gather_button.disabled and not app.stage.get_node("QuestRewardEntry").visible,"Ordinary gathering is locked and rewards start hidden")
+	check(app.tutorial.active() and not app.stage.get_node("QuestRewardEntry").visible,"Ordinary gathering is locked and rewards start hidden")
 	app.construction_menu()
 	check(not app.choosing_plot and not app.modal,"Locked construction cannot open placement")
 	var designated: String=app.tutorial.target_id
@@ -161,7 +161,7 @@ func run()->void:
 	tap(Vector2(30,30))
 	check(app.task.is_empty(),"Unrelated tutorial tap does not start a task")
 	tap(target_sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(target_sprite).get_center())
-	check(app.task=="gather" and app.task_target==designated,"Designated wood tap starts gathering despite locked button")
+	check(app.task=="gather" and app.task_target==designated,"Designated wood tap starts gathering during the tutorial")
 	app.finish_task()
 	await frames(4)
 	check(app.overlay is CharacterGuide and app.overlay.heading==FirstQuests.INTRO_SUCCESSES[0] and model.state.wood==10,"Wood success waits for a tap")
@@ -208,7 +208,7 @@ func run()->void:
 	app.close_modal()
 	await create_timer(.7).timeout
 	check(not app.world.player.manual_camera,"Chief reward tap returns the camera to the hero")
-	check(not app.tutorial.active() and not app.gather_button.disabled,"Chief reward unlocks ordinary gathering")
+	check(not app.tutorial.active(),"Chief reward unlocks ordinary gathering")
 	check(model.begin_construction("hut",Vector2(900,900),now) and model.finish_constructions(now+61),"A hut provides room for the first visitor")
 	check(model.ensure_family_visit(),"The first visitor arrives")
 	var visited:=model.state.duplicate(true)

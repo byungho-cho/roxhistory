@@ -64,7 +64,7 @@ func run():
 	p.position=spot;await frames(4)
 	m.state.wood=ResourceStorage.capacity(m,"wood")
 	app.chrome.sync_resource_counts(true)
-	await tap(app.gather_button.get_global_rect().get_center())
+	ck(not app.gather_action(tree.id),"full storage rejects direct gathering")
 	ck(app.toast_label.text.contains("저장 공간"),"storage notice")
 	await shot("full")
 	app.show_screen("title");await frames(4);app.queue_free();await frames(4)

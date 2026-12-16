@@ -56,7 +56,7 @@ func txt(parent:Control,value:String,r:Rect2,px:int,ink:=CREAM,center:=true)->La
 	return FigmaArt.text(parent,value,r,px,bold,ink,center)
 
 func hit(parent:Control,r:Rect2,caption:String,action:Callable)->Button:
-	var b:=Button.new()
+	var b:=DemoButton.new()
 	b.flat=true
 	b.accessibility_name=caption
 	b.focus_mode=FOCUS_NONE

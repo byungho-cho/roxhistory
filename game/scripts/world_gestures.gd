@@ -45,13 +45,17 @@ func ui_hit(at: Vector2) -> bool:
 		var hud:UpgradeConfirmation=app.overlay.get_node_or_null("UpgradeConfirmation")
 		if hud and Rect2(hud.global_position,hud.cost_display.screen_extent).has_point(at):return true
 	if at.y < app.safe.y+(112 if app.w<app.h else 76): return true
-	for c in [app.joystick,app.gather_button,app.build_button,app.objective.get_parent()]:
+	for c in [app.joystick,app.build_button,app.objective.get_parent()]:
 		if is_instance_valid(c) and c.is_visible_in_tree() and c.get_global_rect().has_point(at): return true
 	for button in app.stage.find_children("*","Button",true,false):
 		if button.is_visible_in_tree() and button.mouse_filter!=Control.MOUSE_FILTER_IGNORE and button.get_global_rect().has_point(at):return true
 	# Collapsed action slots are empty world space, not invisible input blockers.
 	return false
 func _input(event: InputEvent) -> void:
+	if app.screen=="play" and is_instance_valid(app.craft_menu) and (event is InputEventScreenTouch or event is InputEventMouseButton):
+		# Dismiss on press without consuming the new target's input.
+		if event.pressed and not app.craft_menu.get_global_rect().has_point(event.position) and not app.craft_button.get_global_rect().has_point(event.position):
+			app.close_craft_menu()
 	if is_instance_valid(app.intro_cloud):return
 	if app.village_entry_active():
 		if event.is_action_pressed("ui_cancel"):app.finish_village_entry()

@@ -11,12 +11,11 @@ var overlay: Control
 var joystick: DemoJoystick
 var objective: Label
 var quest_hud: QuestHud
-var gather_button: DemoButton
+var craft_button: DemoButton
 var build_button: DemoButton
 var build_lock_icon: TextureRect
 var build_return_badge: TextureRect
 var build_visual: ActionVisual
-var gather_lock_icon: TextureRect
 var tutorial: IntroTutorial
 var village_alerts: AndroidVillageNotifications
 var performance_diagnostics := PerformanceDiagnostics.new()
@@ -95,7 +94,7 @@ const RECORD_HUNT_WARM_AT := 135.0
 const RECORD_HUNT_CUT_AT := 141.30
 var intro_sound: DemoButton
 const RELIC_CODEX := preload("res://scripts/relic_codex.gd")
-const VILLAGE_ACTIONS := [["도감",""],["사냥","spear"],["채집","berries"],["영웅","hero"],["가방","bag"],["제작",""],["건설","hut"]]
+const VILLAGE_ACTIONS := [["도감",""],["사냥","spear"],["제작",""],["영웅","hero"],["가방","bag"],["건설","hut"]]
 var relic_codex: RELIC_CODEX
 var return_village_button: DemoButton
 var return_village_icon: TextureRect
@@ -1591,15 +1590,16 @@ void fragment() {
 	update_debug_shortcut()
 	for data in VILLAGE_ACTIONS:
 		var caption:String=data[0]
-		var callback:Callable=toggle_craft_menu if caption=="제작" else open_relic_codex if caption=="도감" else open_hunt if caption=="사냥" else gather_from_menu if caption=="채집" else construction_menu if caption=="건설" else inventory_summary if caption=="가방" else open_hero_level_up
+		var callback:Callable=toggle_craft_menu if caption=="제작" else open_relic_codex if caption=="도감" else open_hunt if caption=="사냥" else construction_menu if caption=="건설" else inventory_summary if caption=="가방" else open_hero_level_up
 		var b:=button(action_row,caption,callback,false,data[1],"");b.custom_minimum_size=Vector2(action_width,72)
 		b.set_meta("permanent_action",true)
 		b.set_meta("auxiliary_action",caption!="건설")
 		if caption=="사냥":b.name="HuntButton"
 		if caption=="영웅":b.name="HeroLevelUpButton"
-		b.icon=preload("res://assets/ui/s40000/gather-wood-stone-v001.png") if caption=="채집" else preload("res://assets/ui/s40000/hunt-bow-stone-v001.png") if caption=="사냥" else DemoArt.play_icon(data[1])
+		b.icon=preload("res://assets/ui/s40000/hunt-bow-stone-v001.png") if caption=="사냥" else DemoArt.play_icon(data[1])
 		if caption=="제작":
 			b.name="CraftButton"
+			craft_button=b
 			b.icon=preload("res://assets/ui/forge526/main-craft-icon.png")
 		if caption=="가방":b.name="InventoryButton"
 		var action_style:=StyleBoxFlat.new();action_style.bg_color=Color.TRANSPARENT;action_style.set_content_margin_all(2)
@@ -1630,9 +1630,6 @@ void fragment() {
 			text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		for color_name in ["font_color","font_hover_color","font_pressed_color","font_disabled_color","font_focus_color"]:b.add_theme_color_override(color_name,Color.TRANSPARENT)
-		if caption=="채집":
-			gather_button=b
-			gather_lock_icon=picture(b,IntegratedMenuArt.lock_icon(),Rect2(3,37,23,23))
 		if caption=="건설":
 			build_button=b
 			build_visual=visual
@@ -1706,27 +1703,28 @@ func toggle_craft_menu()->void:
 	if is_instance_valid(craft_menu):
 		close_craft_menu()
 		return
-	var k:=VillageHudArt.factor(self)*1.3
+	var k:=VillageHudArt.factor(self)*1.3*.8
 	craft_menu=Control.new()
 	craft_menu.name="CraftMenu"
 	craft_menu.z_index=34
 	stage.add_child(craft_menu)
 	craft_menu.scale=Vector2.ONE*k
-	craft_menu.position=action_row.position+Vector2(91.*(VILLAGE_ACTIONS.size()-2)-135.,-88.)*k
 	craft_menu.size=Vector2(360,91)
+	var center_x:=action_row.position.x+craft_button.get_rect().get_center().x
+	craft_menu.position=Vector2(center_x-craft_menu.size.x*k*.5,action_row.position.y-88.*k)
 	var base:=picture(craft_menu,preload("res://assets/ui/forge526/stone-slab.png"),Rect2(0,32,360,59))
 	base.stretch_mode=TextureRect.STRETCH_SCALE
 	for i in 3:
-		var entry:=Button.new()
+		var entry:=DemoButton.new()
 		entry.name=["Dismantle","Refine","EquipmentEnhancement"][i]
 		entry.flat=true
 		entry.accessibility_name=["유물 분해","보석 가공","장비 강화"][i]
 		entry.position=Vector2(15+i*110,0)
-		entry.size=Vector2(110,86)
+		entry.size=Vector2(110,89)
 		craft_menu.add_child(entry)
 		var tex:Texture2D=[preload("res://assets/ui/craft173/dismantle.png"),preload("res://assets/ui/craft173/refine.png"),preload("res://assets/ui/forge526/craft-equipment-enhancement.png")][i]
 		picture(entry,tex,Rect2(26,0,58,58))
-		FigmaArt.text(entry,entry.accessibility_name,Rect2(0,53,110,24),16,FigmaArt.BODY,Color("fff4dc"))
+		FigmaArt.text(entry,entry.accessibility_name,Rect2(0,65,110,24),16,FigmaArt.BODY,Color("fff4dc")).name="Caption"
 		entry.pressed.connect(open_forge.bind(["dismantle","refine","forge"][i]))
 		entry.modulate.a=0
 		entry.create_tween().tween_property(entry,"modulate:a",1.,.16).set_delay(.06*(2-i))
@@ -1833,9 +1831,10 @@ func apply_menu_state(animated:bool=false)->void:
 	if not is_instance_valid(action_row):return
 	if menu_tween:menu_tween.kill()
 	var k:=VillageHudArt.factor(self)*1.3
-	var stride:=91.0*k
 	var action_count:=VILLAGE_ACTIONS.size()
-	var width:=(91.*action_count+47.)*k
+	# Keep the former gathering center four slots left of construction.
+	var stride:=91.0*k*4.0/3.0
+	var width:=stride*(action_count-1)+138.*k
 	action_row.size=Vector2(width,103*k)
 	action_row.position=Vector2(w-VillageHudArt.inset(self).x-width,VillageHudArt.footer(self))
 	var construction_open:=is_instance_valid(build_side) and build_side.visible
@@ -1869,7 +1868,7 @@ func apply_menu_state(animated:bool=false)->void:
 	menu_toggle.hint_text=""
 	menu_toggle.accessibility_name="메뉴 접기" if menu_expanded else "메뉴 펼치기"
 	menu_toggle.custom_minimum_size=Vector2.ZERO
-	menu_toggle.size=Vector2(48,78)*k;menu_toggle.position=Vector2(action_count*91.-1.,12)*k
+	menu_toggle.size=Vector2(48,78)*k;menu_toggle.position=Vector2(width-48.*k,12.*k)
 	menu_toggle.rotation=0.0
 	menu_toggle.visible=not construction_open
 	build_return_badge.visible=construction_open
@@ -2013,17 +2012,12 @@ func _process(delta: float) -> void:
 			task_bar.value = (1.0-task_remaining/task_total)*100
 			if task_remaining <= 0: finish_task()
 	# Disabled controls only need a reason during the guide or a modal.
-	gather_button.hint_text="안내를 마친 뒤 채집할 수 있어요"
 	build_button.hint_text="안내를 마친 뒤 건설할 수 있어요"
-	gather_button.set_working(task=="gather");build_button.set_working(task=="build")
-	gather_button.text="채집"
+	build_button.set_working(task=="build")
 	build_button.text="건설"
-	gather_button.disabled = modal or tutorial.active()
-	gather_lock_icon.visible=tutorial.active()
 	build_lock_icon.visible=first_construction_locked()
 	build_button.disabled = modal or build_lock_icon.visible
 	if build_lock_icon.visible:build_button.hint_text="목재·석재 채집 보상을 받으면 건설할 수 있어요"
-	style_action_state(gather_button)
 	style_action_state(build_button)
 	autosave += delta
 	if autosave >= 8 and not modal and task == "":
@@ -2050,9 +2044,6 @@ func _find_gather_route()->bool:
 		toast(label_text+" 저장 공간이 가득 찼어요")
 	else:toast("주변에 채집물이 없어요")
 	return false
-
-func gather_from_menu() -> void:
-	if gather_action():audio.cue("action_click")
 
 func gather_action(selected_id:String="") -> bool:
 	if modal or gestures.blocked or screen != "play": return false

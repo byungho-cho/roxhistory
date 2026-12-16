@@ -88,7 +88,7 @@ func run()->void:
 		var center:Vector2=app.world.player.camera.get_screen_center_position();await frames(10)
 		check(center.distance_to(app.world.player.camera.get_screen_center_position())<1,"Pan remains latched: "+str(size))
 		check(app.action_row.visible,"Visible action menu "+str(size))
-		check(app.gather_button.visible and app.gather_button.get_node("ActionVisual/Icon").texture!=null,"Gather shows current art")
+		check(app.craft_button.visible and app.craft_button.get_node("ActionVisual/Icon").texture!=null,"Craft shows current art")
 		check(app.build_button.visible and app.build_button.get_node("ActionVisual/Icon").texture!=null,"Build shows current art")
 		app.world.player.resume_camera()
 	check(app.world.animals.filter(func(a):return a.species in ["rabbit","deer"]).size()==7,"Village animals including edge spawns")
