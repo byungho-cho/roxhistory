@@ -32,21 +32,21 @@ func run() -> void:
 	check(CATALOG.encounter(3).opening_party == ["han"] and CATALOG.encounter(3).story_join == ["uram"], "1-3 follows Han with Uram only")
 	check(CATALOG.encounter(4).opening_party == ["han", "uram"] and CATALOG.encounter(4).story_join == ["saebom"], "1-4 follows Han and Uram with Saebom")
 	check(best_meat == 880, "Figma base three-star total")
-	var levels := [1,1,1,1,2,2,3,3,4,5]
+	var levels := [1,1,1,1,2,2,3,3,4,4]
 	for i in range(levels.size()):
 		var row := CATALOG.encounter(i+1)
 		var level: int = levels[i]
 		check(row.prey_level == level, "configured enemy level %s" % row.key)
 		for kind: String in row.prey:
 			var stats := CATALOG.prey_stats(i+1,kind)
-			var baseline: Array = {"forest":[278,3,25], "stag":[334,4,33], "juvenile":[1650,4,32] if i == 4 else [417,5,42], "adult":[2336,14,70]}[kind]
+			var baseline: Array = {"forest":[278,3,25], "stag":[334,4,33], "juvenile":[1650,4,32] if i == 4 else [417,5,42], "adult":[3800,8,40]}[kind]
 			var growth := 1.0 if i in [4,9] else 1.0 + .10 * (level - 1)
 			var hp := roundi(baseline[0]*growth)
 			if kind == "juvenile" and i in [6,7,8]: hp = 434 if i == 8 else 400
 			var attack := 4 if kind == "stag" and i in [7,8] else roundi(baseline[1]*growth)
 			check(stats == {"level": level, "hp": hp, "attack": attack, "skill": roundi(baseline[2]*growth), "power": roundi(baseline[0]*baseline[1]*growth)}, "linear independent stats %s %s" % [row.key,kind])
-	check(CATALOG.prey_stats(5, CATALOG.JUVENILE).hp == 1650 and CATALOG.prey_stats(10, CATALOG.ADULT).hp == 2336, "boss HP matches the two stage targets")
-	check(CATALOG.prey_stats(10, "adult", 170, 11, 23, 1870) == {"level":5,"hp":238,"attack":15,"skill":32,"power":2618}, "final boss uses its custom baseline at Lv.5")
+	check(CATALOG.prey_stats(5, CATALOG.JUVENILE).hp == 1650 and CATALOG.prey_stats(10, CATALOG.ADULT).hp == 3800, "boss HP matches the two stage targets")
+	check(CATALOG.prey_stats(10, "adult", 170, 11, 23, 1870) == {"level":4,"hp":221,"attack":14,"skill":30,"power":2431}, "final boss uses its custom baseline at Lv.4")
 	check(CATALOG.encounter(0).is_empty() and CATALOG.encounter(11).is_empty(), "invalid numbers aren't stages")
 	check(CATALOG.prey_stats_at_level(20)=={"level":20,"hp":290,"attack":9,"skill":67,"power":870} and CATALOG.prey_stats_at_level(0).level==1 and CATALOG.prey_stats_at_level(99).level==20,"linear range reaches Lv.20 and does not leak beyond it")
 	for id in ["uram","gahui","bau"]:

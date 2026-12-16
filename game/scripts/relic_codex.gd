@@ -413,6 +413,9 @@ const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
 const BOOK_FONT := preload("res://assets/ui/s40800-relic-codex/ChosunGs.ttf")
 
 func _close_book() -> void:
+	if has_meta("popup_detail"):
+		queue_free()
+		return
 	if animating or current_book < 0: return
 	_cancel_book_pointer()
 	remove_child(canvas)
@@ -425,6 +428,9 @@ func _close_book() -> void:
 	app.clear_children(book_navigation)
 
 func _leave_study() -> void:
+	if has_meta("popup_detail"):
+		queue_free()
+		return
 	if not animating:
 		app.audio.cue("ui")
 		app.show_screen("play")
@@ -573,7 +579,9 @@ func _save_book_position() -> void:
 	app.settings.save(app.prefs_path)
 
 static func _relic_found(state: Dictionary, chapter_index: int, index: int) -> bool:
-	return chapter_index == 0 and index == 0 and bool(state.get(HuntChapterOneCatalog.INTRO_HAND_AXE_KEY, false))
+	if chapter_index!=0 or index not in [0,1]:return false
+	if index==0 and state.get(HuntChapterOneCatalog.INTRO_HAND_AXE_KEY,false):return true
+	return state.get("craft_discovery",{}).get(["handaxe","chopper"][index],false)
 
 
 static func _chapter_one_cleared(state: Dictionary) -> bool:
@@ -584,12 +592,12 @@ static func _chapter_one_cleared(state: Dictionary) -> bool:
 
 static func _record_found(state: Dictionary) -> bool:
 	var seen: Dictionary = state.get(HuntChapterOneCatalog.CODEX_READ_KEY, {})
-	return _chapter_one_cleared(state) or _relic_found(state, 0, 0) or bool(seen.get(CHAPTER_ONE_RECORD_ID, false))
+	return state.get(HuntChapterOneCatalog.INTRO_SEEN_KEY,false) or _chapter_one_cleared(state) or _relic_found(state, 0, 0) or bool(seen.get(CHAPTER_ONE_RECORD_ID, false))
 
 
 func _relics() -> void:
 	var relics: Array = CHAPTER_RELICS[chapter]
-	var earned := int(_relic_found(app.model.state, chapter, 0))
+	var earned := int(_relic_found(app.model.state, chapter, 0))+int(_relic_found(app.model.state, chapter, 1))
 	for i in relics.size():
 		var row: Array = relics[i]
 		var found := _relic_found(app.model.state, chapter, i)
@@ -611,7 +619,7 @@ func _relics() -> void:
 			_paper("필수",Rect2(175,124,53,27),17,IVORY,CENTER,card)
 			if found and _is_new(FEATURED_RELIC_ID):
 				_image(card,"badge-new.png",Rect2(18,18,46,20),TextureRect.STRETCH_SCALE)
-	if chapter == 0: _paper("필수 유물  %d / 1" % earned,Rect2(900,753,492,45),23,SUB)
+	if chapter == 0: _paper("발견 유물  %d / 2" % earned,Rect2(900,753,492,45),23,SUB)
 
 
 static func has_unread_entries(state: Dictionary) -> bool:
@@ -738,6 +746,7 @@ func _records() -> void:
 	var related := _hit(canvas,"RelicRelated","관련 유물",Rect2(1200,615,192,48),_open_related_relics)
 	_paper("관련 유물  ›",Rect2(0,0,192,48),21,Color("29394d"),RIGHT,related)
 
+var skipped_ahead:=false
 func _play_record() -> void:
 	if animating or is_instance_valid(player) or not _record_found(app.model.state): return
 	var stream := load(HuntChapterOneCatalog.INTRO_VIDEO_PATH) as VideoStream
@@ -842,9 +851,10 @@ func _enter_player(stream: VideoStream) -> void:
 	playback_icon = _image(replay_pause,"player-play.svg",Rect2(5,11,29,29))
 	pause_mark = _text(replay_pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
 	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi(CHAPTER_RECORD_PLAYBACK.DURATION)),Rect2(701,866,270,48),24,MUTED,false,CENTER)
+	skipped_ahead=false
 	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app)
 	chapter_record.add_fast_forward(canvas, app, Rect2(1308, 862, 152, 55), 25.0)
-	chapter_record.completed.connect(_close_record)
+	chapter_record.completed.connect(_complete_record)
 	_fit()
 	player.play()
 	sync_record_playback()
@@ -907,7 +917,9 @@ func _update_seek_fraction(point: Vector2) -> void:
 func _finish_replay_seek(commit: bool) -> void:
 	seek_pointer = NO_POINTER
 	if commit:
-		chapter_record.seek_replay(seek_fraction * chapter_record.duration())
+		var target:=seek_fraction * chapter_record.duration()
+		if target>player.stream_position+0.25:skipped_ahead=true
+		chapter_record.seek_replay(target)
 	chapter_record.set_scrubbing(false)
 
 
@@ -933,6 +945,11 @@ func _confirm_record_skip() -> void:
 	_close_record()
 	app.close_modal()
 
+func _complete_record()->void:
+	var earned:bool=not skipped_ahead and chapter_record.ended
+	await _close_record()
+	if earned and is_inside_tree():app.replay_reward()
+
 func _close_record() -> void:
 	if animating or not is_instance_valid(player): return
 	animating = true
@@ -954,6 +971,9 @@ func _close_record() -> void:
 	animating = false
 
 func back_from_page() -> void:
+	if has_meta("popup_detail"):
+		queue_free()
+		return
 	if animating: return
 	if current_book < 0:
 		_leave_study()

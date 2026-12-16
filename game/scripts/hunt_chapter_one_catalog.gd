@@ -27,7 +27,7 @@ const STAGE_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-06",
 const ROUTE_IDS := [0, 1, 2, 3, 4, 12, 13, 14, 15, 5]
 const LEGACY_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-10"]
 # Chapter 1 prey progression in display order, independent of runtime route IDs.
-const PREY_LEVELS := [1, 1, 1, 1, 2, 2, 3, 3, 4, 5]
+const PREY_LEVELS := [1, 1, 1, 1, 2, 2, 3, 3, 4, 4]
 const SQUAD_PREY_BASIC := 11
 const FIRST_STAGE_SECONDS := 90
 const PREY_BASE_STATS := {
@@ -35,7 +35,7 @@ const PREY_BASE_STATS := {
 	STAG: {"hp": 334, "attack": 4, "skill": 33},
 	JUVENILE: {"hp": 417, "attack": 5, "skill": 42},
 	"juvenile_midboss": {"hp": 1650, "attack": 4, "skill": 32},
-	ADULT: {"hp": 2336, "attack": 14, "skill": 70},
+	ADULT: {"hp": 3800, "attack": 8, "skill": 40},
 }
 const ROWS := [
 	{"party": SOLO, "prey": [FLOWER], "enemy_skill": "none", "lesson": "han_manual_2sp", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 10, "first_clear_stars": 3},

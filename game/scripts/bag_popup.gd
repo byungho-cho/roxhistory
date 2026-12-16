@@ -40,7 +40,8 @@ func _init(owner: Node) -> void:
 
 func _ready() -> void:
 	name="BagPanel"
-	capacity = maxi(ITEMS.size(), int(ProjectSettings.get_setting("roxhistory/inventory/capacity", DEFAULT_CAPACITY)))
+	var extra:=preload("res://scripts/craft_rules.gd").inventory(app.model.state)
+	capacity = maxi(ITEMS.size()+extra.size(), int(ProjectSettings.get_setting("roxhistory/inventory/capacity", DEFAULT_CAPACITY)))
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var scenery: TextureRect = app.picture(self,ERA_ART["stone_age"],Rect2())
@@ -82,10 +83,16 @@ func _ready() -> void:
 	var empty := style(Color(.14,.20,.16,.68),Color(.61,.66,.52,.60),10)
 	var occupied := style(Color(.26,.31,.23,.94),Color(.84,.83,.63,.82),10)
 	for i in capacity:
-		var slot := panel(grid,Rect2(Vector2.ZERO,SLOT_SIZE),occupied if i<ITEMS.size() else empty)
+		var slot := panel(grid,Rect2(Vector2.ZERO,SLOT_SIZE),occupied if i<ITEMS.size()+extra.size() else empty)
 		slot.name="BagSlot%d"%(i+1)
 		slot.custom_minimum_size=SLOT_SIZE
-		if i>=ITEMS.size():continue
+		if i>=ITEMS.size():
+			if i<ITEMS.size()+extra.size():
+				var row:Array=extra[i-ITEMS.size()]
+				app.picture(slot,load("res://assets/ui/craft173/"+row[0]+".png"),Rect2(17,22,81,78))
+				FigmaArt.text(slot,row[1],Rect2(1,0,113,25),17,FigmaArt.NOTO,INK)
+				FigmaArt.text(slot,str(row[2]),Rect2(6,98,101,22),19,FigmaArt.NOTO,INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+			continue
 		var key: String=ITEMS[i][0]
 		resource_slots[key]=slot
 		var icon := PlayChrome.CORN_ICON if key=="grain" else DemoArt.icon(key)
@@ -185,7 +192,7 @@ func fit() -> void:
 func update_amounts() -> void:
 	for resource in amounts:
 		amounts[resource].text=str(int(app.model.state.get(resource,app.model.state.get("tokens",0) if resource=="grain" else 0)))
-	count.text="%d/%d"%[amounts.size(),capacity]
+	count.text="%d/%d"%[amounts.size()+preload("res://scripts/craft_rules.gd").inventory(app.model.state).size(),capacity]
 
 func scroll_to(next: float) -> void:
 	offset=clampf(next,0,max_offset)

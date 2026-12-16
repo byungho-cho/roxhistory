@@ -188,6 +188,7 @@ var gather_approach:=false
 var danger_move_bubble: Control
 var application_active := true
 var hero_level_up
+const CraftRules=preload("res://scripts/craft_rules.gd")
 var craft_menu:Control
 var task_remaining := 0.0
 var task_total := 0.0
@@ -332,7 +333,7 @@ func relayout() -> void:
 			fit_opening_skip()
 		rebuilding = false
 		return
-	if screen in ["hunt_select","hero_level_up","relic_codex","forge"]:
+	if screen in ["hunt_select","hero_level_up","relic_codex","forge","refine","dismantle"]:
 		update_window_layout()
 		refresh_viewport_metrics()
 		if screen == "hero_level_up" and is_instance_valid(hero_level_up): hero_level_up.fit()
@@ -433,7 +434,7 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 		if next != "play": world.feedback.clear_transients()
 		world.visible = screen == "play"
 		world.set_process_mode(Node.PROCESS_MODE_INHERIT if screen == "play" else Node.PROCESS_MODE_DISABLED)
-	if screen not in ["play","region","title","hunt","hunt_select","intro","hero_level_up","relic_codex","forge"]:
+	if screen not in ["play","region","title","hunt","hunt_select","intro","hero_level_up","relic_codex","forge","refine","dismantle"]:
 		menu_background()
 	match screen:
 		"onboarding": onboarding()
@@ -442,6 +443,12 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 		"region": region_screen()
 		"chapter": ChapterSelection.new(self).open()
 		"play": await play_hud(spread_hud)
+		"refine","dismantle":
+			var workbench:=preload("res://scripts/craft_screen.gd").new()
+			workbench.app=self
+			workbench.mode=screen
+			stage.add_child(workbench)
+			workbench.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		"forge":
 			var forge:=preload("res://scripts/equipment_forge.gd").new()
 			forge.app=self
@@ -1200,10 +1207,27 @@ func _save_hunt_intro(completed: bool) -> bool:
 		return false
 	var next := model.state.duplicate(true)
 	next[HUNT_CHAPTER_ONE.INTRO_SEEN_KEY] = true
-	var earns_hand_axe: bool = completed and not next.get(HUNT_CHAPTER_ONE.INTRO_HAND_AXE_KEY, false)
-	if earns_hand_axe: next[HUNT_CHAPTER_ONE.INTRO_HAND_AXE_KEY] = true
-	return model.commit(next) and earns_hand_axe
+	var award:=completed and CraftRules.grant(next,"video")
+	return model.commit(next) and award
 
+func replay_reward()->void:
+	var next:=model.state.duplicate(true)
+	if CraftRules.grant(next,"video") and model.commit(next):show_craft_reward("video")
+
+func show_craft_reward(id:String)->void:
+	show_modal("","",[],false,true,false,Vector2.ZERO,false,true)
+	show_modal_immediately()
+	var placeholder:=overlay.get_child(1)
+	overlay.remove_child(placeholder)
+	placeholder.queue_free()
+	var popup:=preload("res://scripts/craft_screen.gd").new()
+	popup.app=self
+	popup.mode="reward"
+	popup.reward=id
+	overlay.add_child(popup)
+	popup.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.z_index=4020
+	overlay.set_meta("craft_reward",popup)
 
 func _finish_chapter_record_hunt() -> void:
 	if screen != "intro" or intro_leaving or not hunt_intro_pending:
@@ -1220,8 +1244,8 @@ func _finish_chapter_record_hunt() -> void:
 	hunt_record = null
 	intro_player = null
 	intro_stream = null
-	show_screen("hunt", false, true, awarded and not reduced_ui_motion())
-	if awarded: toast("유물 획득 · 주먹도끼")
+	show_screen("hunt", false, true, false)
+	if awarded: show_craft_reward("video")
 	intro_leaving = false
 
 
@@ -1688,32 +1712,35 @@ func toggle_craft_menu()->void:
 	craft_menu.z_index=34
 	stage.add_child(craft_menu)
 	craft_menu.scale=Vector2.ONE*k
-	craft_menu.position=action_row.position+Vector2(91.*(VILLAGE_ACTIONS.size()-2)-52.,-83.)*k
-	craft_menu.size=Vector2(188,91)
-	var base:=picture(craft_menu,preload("res://assets/ui/forge526/stone-slab.png"),Rect2(0,33,188,58))
-	base.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var entry:=Button.new()
-	entry.name="EquipmentEnhancement"
-	entry.flat=true
-	entry.accessibility_name="장비 강화"
-	entry.position=Vector2(53,0)
-	entry.size=Vector2(82,86)
-	craft_menu.add_child(entry)
-	var icon:=picture(entry,preload("res://assets/ui/forge526/craft-equipment-enhancement.png"),Rect2(12,0,58,58))
-	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	FigmaArt.text(entry,"장비 강화",Rect2(0,53,82,24),15,FigmaArt.BODY,Color("fff4dc"))
-	entry.pressed.connect(open_forge)
+	craft_menu.position=action_row.position+Vector2(91.*(VILLAGE_ACTIONS.size()-2)-135.,-88.)*k
+	craft_menu.size=Vector2(360,91)
+	var base:=picture(craft_menu,preload("res://assets/ui/forge526/stone-slab.png"),Rect2(0,32,360,59))
+	base.stretch_mode=TextureRect.STRETCH_SCALE
+	for i in 3:
+		var entry:=Button.new()
+		entry.name=["Dismantle","Refine","EquipmentEnhancement"][i]
+		entry.flat=true
+		entry.accessibility_name=["유물 분해","보석 가공","장비 강화"][i]
+		entry.position=Vector2(15+i*110,0)
+		entry.size=Vector2(110,86)
+		craft_menu.add_child(entry)
+		var tex:Texture2D=[preload("res://assets/ui/craft173/dismantle.png"),preload("res://assets/ui/craft173/refine.png"),preload("res://assets/ui/forge526/craft-equipment-enhancement.png")][i]
+		picture(entry,tex,Rect2(26,0,58,58))
+		FigmaArt.text(entry,entry.accessibility_name,Rect2(0,53,110,24),16,FigmaArt.BODY,Color("fff4dc"))
+		entry.pressed.connect(open_forge.bind(["dismantle","refine","forge"][i]))
+		entry.modulate.a=0
+		entry.create_tween().tween_property(entry,"modulate:a",1.,.16).set_delay(.06*(2-i))
 	craft_menu.modulate.a=0.
 	craft_menu.create_tween().tween_property(craft_menu,"modulate:a",1.,.18)
 
-func open_forge()->void:
+func open_forge(destination:="forge")->void:
 	if screen!="play" or modal or world_map_open or map_transition_active or not application_active or village_entry_active():return
 	if is_instance_valid(tutorial) and tutorial.active():return
 	close_craft_menu()
 	gestures.clear()
 	cancel_task()
 	world.player.direction=Vector2.ZERO
-	show_screen("forge")
+	show_screen(destination)
 
 func open_hero_level_up() -> void:
 	if screen != "play" or modal or world_map_open or map_transition_active or not application_active or village_entry_active(): return
@@ -1853,6 +1880,7 @@ func apply_menu_state(animated:bool=false)->void:
 func inventory_summary() -> void:
 	show_modal("","",[],false,true,false,Vector2.ZERO,false,true,"bag_open")
 	show_modal_immediately()
+	overlay.z_index=4020
 	overlay.set_meta("full_screen_bag", true)
 	var backdrop: Control=overlay.get_child(0)
 	var placeholder: Control=overlay.get_child(1)
@@ -3299,6 +3327,7 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 	var progress := false
 	var best_improved := false
 	var meat_awarded := 0
+	var relic:=""
 	if story > 0:
 		var next_story := HUNT_CHAPTER_ONE.after_first_win(story, chapter_one_story_completions())
 		if not next_story.is_empty():
@@ -3318,11 +3347,14 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 			var base := int(HUNT_CHAPTER_ONE.encounter(story).get("base_meat",0))
 			var multipliers := [1.0,1.5,2.0]
 			meat_awarded = model.credit_hunt_meat(next, roundi(base * multipliers[stars-1]))
-	if (progress or best_improved or meat_awarded > 0) and not model.commit(next):
+			var prize:String={5:"handaxe",10:"chopper"}.get(story,"")
+			if prize!="" and CraftRules.grant(next,prize):relic=prize
+	if (progress or best_improved or meat_awarded > 0 or relic!="") and not model.commit(next):
 		toast("사냥 결과를 저장하지 못했습니다.")
 		return {}
 	if battle != null:
 		recorded_hunt_win_id = battle.get_instance_id()
+		if relic!="":show_craft_reward(relic)
 	return {"meat":meat_awarded} if meat_awarded > 0 else {}
 
 
@@ -3340,6 +3372,10 @@ func close_hunt() -> void:
 	show_screen("hunt_select")
 
 func go_back() -> void:
+	if modal and is_instance_valid(overlay) and overlay.has_meta("craft_reward"):
+		overlay.get_meta("craft_reward").back()
+		return
+	if screen in ["refine","dismantle"] and stage.get_node("CraftScreen").cancel_selection():return
 	if is_instance_valid(hunt) and is_instance_valid(hunt.power_result) and hunt.power_result.dismiss_level_up():return
 	if hunt_auto.locked:
 		hunt_power_ui.cancel_drag()
@@ -3387,7 +3423,7 @@ func go_back() -> void:
 		stage.get_node("HuntStageSelection").close_chapter_preview()
 	elif screen=="play" and is_instance_valid(craft_menu) and craft_menu.visible:
 		close_craft_menu()
-	elif screen in ["hunt_select","hero_level_up","forge"]:
+	elif screen in ["hunt_select","hero_level_up","forge","refine","dismantle"]:
 		show_screen("play")
 	elif screen == "play" and is_instance_valid(build_side) and build_side.visible:
 		build_side.hide()

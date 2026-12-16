@@ -166,7 +166,7 @@ func refresh(error:=""):
 			txt(left,str(n+1) if rank<cap else "—",Rect2(211,y,56,32),16,Color("bcf3cb"))
 		else:txt(left,"변화 없음",Rect2(140,y,125,32),14,Color("d4bfa6"))
 		box(left,Rect2(20,y+33,246,1),Color("ffffff17"),0,Color.TRANSPARENT)
-	txt(left,"보유 %d  /  필요 %d"%[offer.count,offer.cost],Rect2(20,274,246,26),14,GOLD)
+	txt(left,"보유 %d  /  필요 %d (검수용 임시)"%[offer.count,offer.cost],Rect2(20,274,246,26),14,GOLD)
 	message=txt(left,error if error!="" else offer.reason,Rect2(12,299,262,22),13,Color("ffbb99"))
 	var enabled:bool=offer.reason=="" and not locked
 	var rect:=Rect2(20,326,246,52)
