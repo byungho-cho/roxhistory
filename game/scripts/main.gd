@@ -90,7 +90,7 @@ var hunt_intro_pending := false
 const CHAPTER_RECORD_PLAYBACK := preload("res://scripts/chapter_record_playback.gd")
 var hunt_record: CHAPTER_RECORD_PLAYBACK
 var prepared_record_hunt
-const RECORD_HUNT_WARM_AT := 144.0
+const RECORD_HUNT_WARM_AT := 132.0
 const RECORD_HUNT_CUT_AT := 150.30
 var intro_sound: DemoButton
 const RELIC_CODEX := preload("res://scripts/relic_codex.gd")
@@ -1096,7 +1096,7 @@ func intro_screen() -> void:
 	intro_sound.offset_top = 10
 	intro_sound.offset_bottom = 66
 	intro_sound.custom_minimum_size = Vector2.ZERO
-	install_speaker_icon(intro_sound)
+	install_speaker_icon(intro_sound, hunt_intro_pending)
 	for state in ["normal","hover","pressed","focus"]:
 		intro_sound.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	update_title_sound()
@@ -1205,6 +1205,7 @@ func _warm_chapter_record_hunt() -> void:
 	if screen != "intro" or not hunt_intro_pending or intro_leaving or is_instance_valid(prepared_record_hunt):
 		return
 	prepared_record_hunt = load(HUNT_SCREEN_PATH).new()
+	prepared_record_hunt.prepare_during_record = true
 	prepared_record_hunt.app = self
 	prepared_record_hunt.theme = ui.theme
 	prepared_record_hunt.hide()
@@ -1252,6 +1253,7 @@ func _finish_chapter_record_hunt() -> void:
 		finish_intro()
 		return
 	_warm_chapter_record_hunt()
+	prepared_record_hunt.finish_record_entry()
 	intro_leaving = true
 	intro_preparing = false
 	var awarded := _save_hunt_intro(true)
@@ -1369,7 +1371,11 @@ func toggle_sound() -> void:
 	if set_audio_preference("sound", not settings.get_value("app", "sound", true)):
 		toast("소리 켜짐" if settings.get_value("app", "sound", true) else "소리 꺼짐")
 
-func install_speaker_icon(control: DemoButton) -> void:
+func install_speaker_icon(control: DemoButton, chapter_intro := false) -> void:
+	if chapter_intro:
+		control.set_meta("chapter_speaker", true)
+		control.set_meta("speaker_icon", picture(control, null, Rect2(4,4,48,48)))
+		return
 	var icon := AtlasTexture.new()
 	icon.region = Rect2(170,153,905,929)
 	icon.filter_clip = true
@@ -1385,7 +1391,10 @@ func update_title_sound() -> void:
 func update_speaker_icon(control: DemoButton, enabled: bool) -> void:
 	var source := preload("res://assets/ui/title-hanbando/speaker-on-v2.png") if enabled else preload("res://assets/ui/title-hanbando/speaker-off-v2.png")
 	var icon: TextureRect = control.get_meta("speaker_icon")
-	icon.texture.atlas = source
+	if control.has_meta("chapter_speaker"):
+		icon.texture = preload("res://assets/ui/combat-stone-00119/speaker-on.svg") if enabled else preload("res://assets/ui/combat-stone-00119/speaker-off.svg")
+	else:
+		icon.texture.atlas = source
 	icon.modulate.a = .45 if control.disabled else 1.0
 	control.set_meta("semantic_text","소리 끄기" if enabled else "소리 켜기")
 
@@ -1962,8 +1971,11 @@ func _process(delta: float) -> void:
 	if is_instance_valid(hunt_loading):hunt_loading.sample(hunt_preloader.progress(),delta,application_active)
 	if screen=="intro":
 		if hunt_record != null:
-			if application_active and not modal and not intro_preparing and not intro_leaving and not is_instance_valid(prepared_record_hunt) and intro_player.stream_position >= RECORD_HUNT_WARM_AT:
-				_warm_chapter_record_hunt()
+			if application_active and not modal and not intro_preparing and not intro_leaving and not intro_player.paused and intro_player.stream_position >= RECORD_HUNT_WARM_AT:
+				if is_instance_valid(prepared_record_hunt):
+					prepared_record_hunt.advance_record_entry()
+				else:
+					_warm_chapter_record_hunt()
 			hunt_record.tick(delta, not intro_preparing and not intro_leaving)
 		if application_active and not modal and not intro_leaving and not intro_playback_failed and is_instance_valid(intro_player) and (intro_preparing or not intro_player.paused):
 			var position := intro_player.stream_position

@@ -26,7 +26,7 @@ func _ready() -> void:
 	speaker = app.button(self,"",toggle)
 	speaker.custom_minimum_size = Vector2.ZERO
 	speaker.size = Vector2(56,56)
-	app.install_speaker_icon(speaker)
+	app.install_speaker_icon(speaker, true)
 	app.update_speaker_icon(speaker,app.settings.get_value("app","sound",true))
 	for key in ["normal","hover","pressed","focus"]: speaker.add_theme_stylebox_override(key,StyleBoxEmpty.new())
 	playback = Playback.new(video, app, chapter_number == 2, chapter_number == 3)

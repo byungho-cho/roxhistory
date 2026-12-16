@@ -13,6 +13,7 @@ const FIRST_FOOTER_HEIGHT := 76.0
 const FIRST_SKIP_WIDTH := 176.0
 const FIRST_FAST_WIDTH := 152.0
 const FIRST_CONTROL_MARGIN := 46.0
+const SPEAKER_LEFT := 48.0
 const FIRST_MAX_CROP_PER_EDGE := .06
 const FIRST_CONTROL_SHADE := """
 shader_type canvas_item;
@@ -44,6 +45,7 @@ var title_full_reveal := 0.0
 var title_ends := 0.0
 var caption_index := -1
 var revealed_caption := -1
+var reveal_frames := PackedInt32Array()
 var last_audio_check := -1.0
 var caption: Caption
 var stems: Array[AudioStreamPlayer] = []
@@ -250,7 +252,8 @@ func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) ->
 	var design_scale:=minf(view_size.x/1280.0,view_size.y/720.0)
 	var controls := screen_safe.grow(-FIRST_CONTROL_MARGIN*design_scale)
 	var speaker_icon := speaker.get_meta("speaker_icon") as TextureRect
-	speaker.position = controls.position - texture_ink_bounds(speaker_icon).position
+	# Align the stone to the full screen, keeping the top aligned with Skip.
+	speaker.position = Vector2(SPEAKER_LEFT * design_scale, controls.position.y) - texture_ink_bounds(speaker_icon).position
 	var font:=skip.get_theme_font("font")
 	var font_size:=skip.get_theme_font_size("font_size")
 	var ink:=button_text_ink_bounds(skip,font,font_size)
@@ -395,12 +398,18 @@ func _update_caption(seconds: float) -> void:
 		brush_progress = smoothstep(ink, ink + float(cue.get("underline_duration", .38)), seconds) * caption.highlight_words.size()
 	var finish := _caption_reveal_end(cue)
 	var reveal := inverse_lerp(start, finish, seconds) if finish > start else 1.0
+	# The review film reveals by syllable, including holds before highlighted words.
+	# Absolute frame numbers keep seeks, pause and fast-forward on the video clock.
+	if not reveal_frames.is_empty():
+		var count := reveal_frames.bsearch(floori(seconds * 24.0 + .0001), false)
+		reveal = (count + .01) / reveal_frames.size()
 	if revealed_caption == caption_index:
 		reveal = 1.0
 	caption.set_reveal(reveal, brush_progress)
 
 
 func _caption_reveal_end(cue: Dictionary) -> float:
+	if cue.has("reveal_frames_24fps"): return float(cue.reveal_frames_24fps[-1]) / 24.0
 	if cue.full_reveal > cue.reveal_start: return cue.full_reveal
 	# Some delivered cues are authored as instant. Reveal them with their narration
 	# so the first short press is available in every spoken section.
@@ -408,6 +417,7 @@ func _caption_reveal_end(cue: Dictionary) -> float:
 
 
 func _show_cue(cue: Dictionary) -> void:
+	reveal_frames = PackedInt32Array(cue.get("reveal_frames_24fps", []))
 	revealed_caption = -1
 	brush_progress = 0.0
 	caption.show_cue(cue)

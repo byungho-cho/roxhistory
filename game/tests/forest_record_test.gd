@@ -17,6 +17,18 @@ func tap(point: Vector2) -> void:
 		e.pressed=down
 		root.push_input(e,true)
 
+func hold_card(c) -> void:
+	var point: Vector2 = c.canvas.get_global_transform_with_canvas() * c.RECORD_CARD.get_center()
+	for down in [true,false]:
+		var e := InputEventScreenTouch.new()
+		e.position=point
+		e.pressed=down
+		root.push_input(e,true)
+		if down:
+			var until: int = Time.get_ticks_msec() + c.RECORD_HOLD_MS + 150
+			while Time.get_ticks_msec() < until: await process_frame
+		await process_frame
+
 func snap(label: String) -> void:
 	await process_frame
 	if DisplayServer.get_name()!="headless":
@@ -36,21 +48,35 @@ func run() -> void:
 	app.show_screen("relic_codex")
 	var c=app.relic_codex
 	c._open_study_book(0)
-	check(not c._chapter_available(1),"locked")
+	check(c._chapter_available(1) and not c._unlocked(1),"2 preview only")
 	var before: Dictionary = app.model.state.duplicate(true)
-	for index in [2,3]:
+	for index in [1,2,3]:
 		c._swipe_book(1)
-		check(c.chapter==index and c.find_child("RecordPreview%d"%(index+1),true,false)!=null,"preview "+str(index+1))
+		check(c.chapter==index and not c._can_play(),"preview "+str(index+1))
 		c._play_record()
 		check(not c.player and not c._chapter_available(index,1),"no playback or relic unlock")
 		await snap("chapter"+str(index+1))
+		await hold_card(c)
+		check(c._unlocked(index) and not c.player,"unlock without play")
+		c._play_record()
+		if index == 3:
+			check(not c.player,"no placeholder playback")
+		else:
+			check(c.player!=null and c.chapter_record.cues[0].id.begins_with("ch%d-"%(index+1)),"correct preview video")
+			await create_timer(.25).timeout
+			c._close_record()
+			await process_frame
+		await hold_card(c)
+		check(not c._unlocked(index) and not c.player,"relock without play")
+	app.remove_meta(&"record_preview_locks")
 	c._swipe_book(1)
 	check(c.chapter==3,"act boundary")
 	c._swipe_book(-1)
 	c._swipe_book(-1)
+	c._swipe_book(-1)
 	check(c.chapter==0 and before==app.model.state,"preview returns without progress")
 	app.model.state.hunt_cleared=6
-	check(c._chapter_available(1),"legacy clear")
+	check(app.forest_entry_unlocked(),"legacy clear")
 	app.model.state.hunt_cleared=0
 	app.model.state.hunt_ch1_completed={"ch1-10":true}
 	app.model.state.hunt_ch1_intro_seen=true

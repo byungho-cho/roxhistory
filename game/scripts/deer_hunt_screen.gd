@@ -401,7 +401,28 @@ var prep_bag_button: DemoButton
 var prep_camera_guide: CanvasLayer
 const PrepCameraGuide := preload("res://scripts/hunt_prep_camera_guide.gd")
 
+# Only the invisible 1-1 screen under the first film is built incrementally.
+var prepare_during_record := false
+var _entry_steps: Array[Callable] = []
+var _entry_actors: Node2D
+
+func advance_record_entry() -> void:
+	if not _entry_steps.is_empty():
+		var step: Callable = _entry_steps.pop_front()
+		step.call()
+
+func finish_record_entry() -> void:
+	while not _entry_steps.is_empty():
+		advance_record_entry()
+
 func _ready() -> void:
+	_entry_steps.assign([_entry_allies, _entry_art, _setup_prep_equipment, _entry_prey,
+		build_preparation, build_combat, _entry_labels, _entry_layout, _entry_materials])
+	_entry_field()
+	if not prepare_during_record:
+		finish_record_entry()
+
+func _entry_field() -> void:
 	rules.external_auto_skills = true
 	chapter_story_number = int(app.chapter_one_story_number(int(app.hunt_stage)))
 	use_common_meadow = chapter_story_number > 0
@@ -499,6 +520,10 @@ func _ready() -> void:
 	var actors := Node2D.new()
 	actors.y_sort_enabled = true
 	battlefield.add_child(actors)
+	_entry_actors = actors
+
+func _entry_allies() -> void:
+	var actors := _entry_actors
 	for index in _formation_slot_count():
 		var hunter: HybridCharacter
 		if index >= 3 or index not in prep_ally_indices:
@@ -513,8 +538,12 @@ func _ready() -> void:
 		hunter.camera.look_at(Vector3(0,1.45,0))
 		hunter.display.position = -hunter.camera.unproject_position(Vector3.ZERO)*hunter.display.scale
 		hunters.append(hunter)
-	_setup_native_hunt_art(actors)
-	_setup_prep_equipment()
+
+func _entry_art() -> void:
+	_setup_native_hunt_art(_entry_actors)
+
+func _entry_prey() -> void:
+	var actors := _entry_actors
 	if NativeBoar.Prey.accepts(str(app.get("hunt_prey_id"))):
 		var adult := NativeBoar.new()
 		adult.native_species = str(app.get("hunt_prey_id"))
@@ -542,15 +571,18 @@ func _ready() -> void:
 	deer.footprint_body.collision_layer = 0
 	deer.footprint_body.collision_mask = 0
 	deer.scale = Vector2.ONE
-	build_preparation()
-	build_combat()
+
+func _entry_labels() -> void:
 	build_duel_header()
 	for i in hunters.size()+1:
 		var tag:=layer(battlefield)
 		build_level(tag,i<hunters.size(),ReadinessArt.hero_role(FORMATION_HERO_IDS[i]) if i<hunters.size() else "enemy-melee", i)
 		prep_tags.append(tag)
 	if chapter_story_preview:
-		_build_chapter_preparation_foes(actors)
+		_build_chapter_preparation_foes(_entry_actors)
+	_entry_actors = null
+
+func _entry_layout() -> void:
 	_setup_prep_camera()
 	prep_camera_guide = PrepCameraGuide.new()
 	add_child(prep_camera_guide)
@@ -560,6 +592,8 @@ func _ready() -> void:
 	fit_layout()
 	update_actors(0.1)
 	build_arrival()
+
+func _entry_materials() -> void:
 	if DisplayServer.get_name()!="headless":
 		_prime_combat_materials()
 
@@ -3094,7 +3128,9 @@ func _setup_native_hunt_art(actor_group:Node2D) -> void:
 	battle_vfx_front.z_index = 2
 	battle_vfx_under.draw.connect(_draw_normal_hunt_art.bind(false))
 	battle_vfx_front.draw.connect(_draw_normal_hunt_art.bind(true))
-	rally_art.setup(battlefield, actor_group,hunters[RULES.SAEBOM] as SaebomRig)
+	# Solo story entry cannot summon Saebom. Keep setup for all mutable teams.
+	if not (stage_one_one and rules.first_hunt):
+		rally_art.setup(battlefield, actor_group,hunters[RULES.SAEBOM] as SaebomRig)
 	battlefield.add_child(rally_veil)
 	rally_veil.configure(0, 3)
 
@@ -5758,6 +5794,8 @@ func _has_fallen_ally() -> bool:
 
 
 func _exit_tree()->void:
+	if prepare_during_record and is_instance_valid(rally_veil) and not rally_veil.get_parent():
+		rally_veil.free()
 	if is_instance_valid(branch_video):
 		branch_video.stop()
 

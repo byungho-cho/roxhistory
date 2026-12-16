@@ -66,7 +66,7 @@ func run():
   var skip=p.skip.position+Playback.button_text_ink_bounds(p.skip,p.skip.get_theme_font("font"),p.skip.get_theme_font_size("font_size")).position
   var skip_end=p.skip.position+Playback.button_text_ink_bounds(p.skip,p.skip.get_theme_font("font"),p.skip.get_theme_font_size("font_size")).end
   var arrow=p.fast.position+Playback.texture_ink_bounds(p.fast.arrows.get_child(0)).end
-  check(speaker.distance_to(Vector2.ONE*margin)<.1,"speaker visible edge matches first-view margin")
+  check(speaker.distance_to(Vector2(48.*minf(size.x/1280.,size.y/720.),margin))<.1,"speaker is 48 from screen left and aligned with skip")
   check(absf(skip.y-margin)<.1 and absf(skip_end.x-(size.x-margin))<.1,"skip glyph bounds align top/right")
   check(arrow.distance_to(size-Vector2.ONE*margin)<.1,"fast-forward visible strokes align right/bottom")
  app.hunt_preloader.finish_pending()
