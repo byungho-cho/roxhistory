@@ -26,6 +26,7 @@ var landing_clock=-INF
 var ground:Node2D
 func install(b):
 	preload("res://scripts/combat_retouch_00125/ribbon.gd").prepare(8)
+	preload("res://scripts/combat_retouch_00125/ribbon.gd").prepare(6)
 	source=weakref(b);context.source=source
 	context.campaign_saebom=b.campaign_saebom;context.paint=b.paint;context.ally_slots=b.ally_slots
 	basic.battle=context;general.battle=context
@@ -43,8 +44,10 @@ func end_presentation():
 func sync():
 	var b=source.get_ref()
 	if b==null or b.campaign_saebom==null:return
-	context.elapsed=b.elapsed;context.missiles=b.missiles;context.units=[]
-	for unit in b.units:context.units.append(unit.duplicate())
+	context.elapsed=b.elapsed;context.missiles=b.missiles
+	# Only the caster's local attack clock is adjusted for the visual pass.
+	context.units=b.units.duplicate()
+	context.units[2]=b.units[2].duplicate()
 	var u=context.units[2]
 	active=u.hp>0 and not u.get("story_dormant",false) and not b.ended
 	if not active:
@@ -60,6 +63,7 @@ func sync():
 		general.started=context.elapsed-float(u.age);general.home=u.feet
 		general.prey=b.units[int(u.victim)].feet
 		general.current_ground=u.feet
+	var redraw_ground=skill or was_skill or not ground.visible
 	was_skill=skill
 	if skill:
 		general.frame35=clampi(floori(u.age*30.+.00001),0,63)
@@ -74,7 +78,7 @@ func sync():
 	if u.move=="attack":u.age=float(u.age)/b._action_rate(u)
 	basic.update()
 	_update_landing(b,u)
-	ground.queue_redraw()
+	if redraw_ground:ground.queue_redraw()
 func draw():
 	if not active:return
 	var b=source.get_ref()

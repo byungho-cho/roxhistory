@@ -34,6 +34,58 @@ func update():
  view.z_index=int(current_ground.y)
  view.display.visible=true
  last_age=battle.units[2].age
+# Four layers follow the same 40 segments. Preserve the original per-segment
+# normals and taper cutoff while submitting the layers in painter order.
+const LAYERS=[[2.85,Color(1,.47,.024,.24)],[1.32,Color(1,.58,.02,.62)],[.72,Color(1,.86,.28,.9)],[.23,Color(1,1,.93,1)]]
+const Ribbon=preload("res://scripts/combat_retouch_00125/ribbon.gd")
+static var slash_uv:=PackedVector2Array()
+static var strip_cells:Array[PackedInt32Array]=[]
+
+static func _static_init():
+ for segment in 160:
+  var j:=segment*6
+  for k in 3:
+   var coord:=Vector2(.5+(k-1.)*3./7.,.5)
+   slash_uv.append(coord)
+   slash_uv.append(coord)
+  strip_cells.append(PackedInt32Array([j,j+1,j+3,j,j+3,j+2,j+2,j+3,j+5,j+2,j+5,j+4]))
+
+func draw_layers(points:PackedVector2Array,widths:PackedFloat32Array,alphas:PackedFloat32Array):
+ var verts:=PackedVector2Array()
+ var colors:=PackedColorArray()
+ var cells:=PackedInt32Array()
+ var normals:=PackedVector2Array()
+ var lengths:=PackedFloat32Array()
+ for i in 40:
+  var d:=points[i+1]-points[i]
+  var dist:=d.length()
+  lengths.append(dist)
+  normals.append(d.orthogonal()/dist if dist>=.01 else Vector2.ZERO)
+ var sizes:=PackedFloat32Array()
+ sizes.resize(41)
+ for layer in LAYERS:
+  var ink:Color=layer[1]
+  for i in 41:sizes[i]=widths[i]*layer[0]
+  for i in 40:
+   if lengths[i]<.01 or (alphas[i]<=0. and alphas[i+1]<=0.):continue
+   var left:=lengths[i]*absf(sizes[i])/3.>=.0001
+   var right:=lengths[i]*absf(sizes[i+1])/3.>=.0001
+   if not left and not right:continue
+   var a:=points[i]
+   var b:=points[i+1]
+   var wa:=normals[i]*sizes[i]
+   var wb:=normals[i]*sizes[i+1]
+   var ca:=Color(ink,ink.a*alphas[i])
+   var cb:=Color(ink,ink.a*alphas[i+1])
+   var j:=verts.size()
+   if left and right:cells.append_array(strip_cells[j/6])
+   elif left:cells.append_array(PackedInt32Array([j,j+3,j+2,j+2,j+5,j+4]))
+   else:cells.append_array(PackedInt32Array([j,j+1,j+3,j+2,j+3,j+5]))
+   verts.append_array(PackedVector2Array([a-wa,b-wb,a,b,a+wa,b+wb]))
+   colors.append_array(PackedColorArray([ca,cb,ca,cb,ca,cb]))
+ if not cells.is_empty():
+  RenderingServer.canvas_item_add_triangle_array(fx_canvas.get_canvas_item(),cells,verts,colors,slash_uv.slice(0,verts.size()),PackedInt32Array(),PackedFloat32Array(),Ribbon.prepare(6).get_rid())
+
 func slash(a,b,bow,w,age,span,ttl):
  if age<0 or age>ttl:return
  var p=PackedVector2Array();var widths=PackedFloat32Array();var al=PackedFloat32Array()
@@ -45,10 +97,7 @@ func slash(a,b,bow,w,age,span,ttl):
   p.append(a.lerp(b,u)+bow*l)
   widths.append(w*1.52*pow(maxf(l,0.),.64)*(1.-v*.66))
   al.append((1.-smoothstep(.06,.99,v))*smoothstep(0.,.09,l))
- for layer in [[2.85,Color(1,.47,.024,.24)],[1.32,Color(1,.58,.02,.62)],[.72,Color(1,.86,.28,.9)],[.23,Color(1,1,.93,1)]]:
-  var sizes=widths.duplicate()
-  for i in sizes.size():sizes[i]*=layer[0]
-  feather(p,sizes,al,layer[1])
+ draw_layers(p,widths,al)
  var tip=p[-1]
  gleam(tip,Vector2(w*2,w*1.5),Color(1,.81,.22,.53*(1.-smoothstep(span,span+3.,age))))
 func burst(c,age,g):
