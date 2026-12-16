@@ -37,6 +37,7 @@ func wave(ev):
    points.append(front+axis*(8.-27.*f*f+(-22. if ev.second != (ev.style==2) else 22.)*f)+side*f*span)
    widths.append((8.+t*8.)*pow(maxf(0.,1.-f*f),.65));alphas.append((1.-f*f)*life*.48)
   feather_pair(points,widths,alphas,Color(1.,.84,.37,.70),.25,Color(1.,1.,.87,.80))
+ flush_pairs()
  # Sparks travel outward from individually-aged sections instead of blinking off together.
  # Each spark keeps its halo immediately behind its core in the same mesh.
  var sparks:=PackedVector2Array()
@@ -72,13 +73,16 @@ func wave(ev):
    feather(points,widths,alphas,Color(1.,.86,.39,.75))
   gleam(b,Vector2(52.,45.),Color(1.,.70,.12,.13*life))
   if life>.02:
+   var rays:=PackedVector2Array()
    for ray in 5:
     var direction=Vector2.from_angle(.32+float(ray)*TAU/5.)
     var reach=lerpf(16.,49.+float(ray%2)*10.,opening)
     var side_ray=direction.orthogonal()
     var mid=b+direction*reach*.58
     var tip=b+direction*reach
-    fx_canvas.draw_colored_polygon(PackedVector2Array([b,mid+side_ray*2.4*life,tip,mid-side_ray*2.4*life]),Color(1.,.97,.70,.52*life))
+    rays.append_array(PackedVector2Array([b,mid+side_ray*2.4*life,tip,mid-side_ray*2.4*life]))
+   RenderingServer.canvas_item_add_triangle_array(fx_canvas.get_canvas_item(),RAY_FACES,rays,PackedColorArray([Color(1.,.97,.70,.52*life)]))
+static var RAY_FACES:=PackedInt32Array([0,1,2,0,2,3,4,5,6,4,6,7,8,9,10,8,10,11,12,13,14,12,14,15,16,17,18,16,18,19])
 func ground(ev,age,end):
  super.ground(ev,age,end)
  var axis=Vector2(ev.a).direction_to(ev.b);var side=axis.orthogonal()

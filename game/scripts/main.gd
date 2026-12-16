@@ -47,14 +47,13 @@ const HUNT_PRELOADER := preload("res://scripts/hunt_resource_preload.gd")
 const HUNT_READINESS_ART := preload("res://scripts/hunt_readiness_art.gd")
 # Both resources pin the same large donor textures. Warm together on selector entry.
 const HAN_DRIVER := HUNT_PRELOADER.HAN_DRIVER
-const HAN_GRIP := "res://design_han_v14/Han-v14-Masked-HoldRight.res"
 const HUNT_PREP_MODELS := {
 	"han": [
 		"res://scripts/han137/combat.scn",
 		"res://scripts/han137/adapter.gd",
 		"res://scripts/han_res070/guardian.png",
 		"res://scripts/han_res070/ultimate/backswing.png",
-		HAN_DRIVER, HAN_GRIP,
+		HAN_DRIVER,
 		"res://battlefield_reset/han_motion/han-action-library.res",
 		"res://battlefield_reset/han_motion/han-approved-stoneblade.glb",
 		"res://assets/runtime/combat470/han-pose.res",
@@ -2985,9 +2984,8 @@ func _tick_background_hunt_warm(delta:float)->void:
 		hunt_background_age+=maxf(0.,delta)
 		if hunt_background_age<HUNT_BACKGROUND_DELAY:return
 	var paths:=hunt_preparation_paths(hunt_stage)
-	for path in [HAN_DRIVER,HAN_GRIP]:
-		var index:=paths.find(path)
-		if index>=0:paths.remove_at(index)
+	var index:=paths.find(HAN_DRIVER)
+	if index>=0:paths.remove_at(index)
 	hunt_preloader.set_paths(paths,PackedStringArray(),true)
 
 func show_hunt_loading()->void:

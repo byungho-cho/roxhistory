@@ -1,6 +1,6 @@
 extends RefCounted
 ## Queues resources only. Never creates or moves scene nodes on a worker thread.
-const HAN_DRIVER := "res://assets/runtime/combat470/han-motion.res"
+const HAN_DRIVER := "res://assets/runtime/combat470/han-skeleton.res"
 enum State { MISSING, PENDING, READY, FAILED }
 
 var wanted: Dictionary = {}
@@ -150,7 +150,7 @@ func _exists(path: String) -> bool:
 
 
 func _request(path: String) -> Error:
-	# The motion scene imports materials and animation libraries. Let Godot
+	# The skeleton scene imports an animation library. Let Godot
 	# join that dependency graph on exit, not a blocking custom worker.
 	if path.ends_with(".gd") or path==HAN_DRIVER:
 		return ResourceLoader.load_threaded_request(path)

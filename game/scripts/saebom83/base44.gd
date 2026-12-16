@@ -6,9 +6,10 @@ var launched={}
 var second_done=false
 var previous_age=0.
 var previous_move=""
-var soft_tex:Texture2D
+static var soft_tex:Texture2D
 var second_count=0
 func _init():
+ if soft_tex!=null:return
  var im=Image.create(96,96,false,Image.FORMAT_RGBA8)
  for y in 96:
   for x in 96:
@@ -41,36 +42,50 @@ func feather(points:PackedVector2Array,widths:PackedFloat32Array,alphas:PackedFl
 
 # Both layers follow the same tangent. Keep the core after the full halo
 # in index order, so a curved trail does not paint over its own bright edge.
+# A wave submits up to four consecutive halo/core pairs. Cache the UVs
+# and indices by strip lengths, keeping the painter order of all layers.
 static var paired_strips:Dictionary={}
+var vertices:=PackedVector2Array()
+var colors:=PackedColorArray()
+var counts:=PackedInt32Array()
+func flush_pairs()->void:
+ if counts.is_empty():return
+ if not paired_strips.has(counts):
+  var uv:=PackedVector2Array()
+  var indices:=PackedInt32Array()
+  for count in counts:
+   for layer in 2:
+    for i in count:
+     var j:=uv.size()
+     uv.append(Vector2(.5/9.,.5))
+     uv.append(Vector2(.5,.5))
+     uv.append(Vector2(8.5/9.,.5))
+     if i==0:continue
+     for k in range(j,j+2):
+      indices.append_array(PackedInt32Array([k-3,k,k+1,k-3,k+1,k-2]))
+  paired_strips[counts.duplicate()]=[uv,indices]
+ var layout:Array=paired_strips[counts]
+ var profile=preload("res://scripts/combat_retouch_00125/ribbon.gd").prepare(8)
+ RenderingServer.canvas_item_add_triangle_array(fx_canvas.get_canvas_item(),layout[1],vertices,colors,layout[0],PackedInt32Array(),PackedFloat32Array(),profile.get_rid())
+ vertices.clear()
+ colors.clear()
+ counts.clear()
+
 func feather_pair(points:PackedVector2Array,widths:PackedFloat32Array,alphas:PackedFloat32Array,halo:Color,ratio:float,core:Color)->void:
  var count:=points.size()
  if count<2:return
  var stride:=count*3
- if not paired_strips.has(count):
-  var uv:=PackedVector2Array()
-  var indices:=PackedInt32Array()
-  for layer in 2:
-   for i in count:
-    uv.append(Vector2(.5/9.,.5))
-    uv.append(Vector2(.5,.5))
-    uv.append(Vector2(8.5/9.,.5))
-    if i==0:continue
-    for k in 2:
-     var j:=layer*stride+i*3+k
-     indices.append_array(PackedInt32Array([j-3,j,j+1,j-3,j+1,j-2]))
-  paired_strips[count]=[uv,indices]
- var layout:Array=paired_strips[count]
- var vertices:=PackedVector2Array()
- var colors:=PackedColorArray()
- vertices.resize(stride*2)
- colors.resize(stride*2)
+ var start:=vertices.size()
+ counts.append(count)
+ vertices.resize(start+stride*2)
+ colors.resize(start+stride*2)
  for i in count:
   var center:=points[i]
   var tangent:=points[mini(count-1,i+1)]-points[maxi(0,i-1)]
   var side:=tangent.normalized().orthogonal()*widths[i]
   var outer:=Color(halo,halo.a*alphas[i])
   var inner:=Color(core,core.a*alphas[i])
-  var j:=i*3
+  var j:=start+i*3
   vertices[j]=center-side
   vertices[j+1]=center
   vertices[j+2]=center+side
@@ -80,8 +95,6 @@ func feather_pair(points:PackedVector2Array,widths:PackedFloat32Array,alphas:Pac
   for k in 3:
    colors[j+k]=outer
    colors[j+stride+k]=inner
- var profile=preload("res://scripts/combat_retouch_00125/ribbon.gd").prepare(8)
- RenderingServer.canvas_item_add_triangle_array(fx_canvas.get_canvas_item(),layout[1],vertices,colors,layout[0],PackedInt32Array(),PackedFloat32Array(),profile.get_rid())
 
 func motion():
  if battle==null or battle.campaign_saebom==null:return
@@ -105,6 +118,7 @@ func motion():
   points.append(center+(axis*cos(a)+side*sin(a)*.7).rotated(-.74 if style==1 else (.22 if second else -.22))*(66. if style==1 else 58.))
   widths.append(25.*pow(sin(PI*f),.65)*life);alphas.append(pow(sin(PI*f),.45)*.72)
  feather_pair(points,widths,alphas,Color(1.,.65,.10,.55),.42,Color(1.,.97,.73,.9))
+ flush_pairs()
 func cutpath(ev,u):
  var a:Vector2=ev.a
  var b:Vector2=ev.b
@@ -150,7 +164,9 @@ func wave(ev):
    arc.append(point+axis*(7.-25.*f*f+(-18. if ev.second != (ev.style==2) else 18.)*f)+side*f*39.)
    aw.append(12.*pow(maxf(0.,1.-f*f),.6));aa.append(1.-f*f)
   feather_pair(arc,aw,aa,Color(1.,.77,.18,.78),.33,Color(1.,1.,.86,.95))
-  gleam(point,Vector2(38.,24.),Color(1.,.75,.15,.32))
+ flush_pairs()
+ if phase<=1.:
+  gleam(cutpath(ev,end),Vector2(38.,24.),Color(1.,.75,.15,.32))
  ground(ev,age,end)
  for i in 9:
   var u=.08+float(i)*.10

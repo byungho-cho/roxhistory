@@ -1,5 +1,7 @@
 extends RefCounted
 ## Transparent layers from the RES-073 source at 30 fps.
+## Only the two spirits are used in the current kit. Keep the legacy
+## barrage and rain sheets cold until those presentations actually draw.
 
 const SPIRIT_PAGES := [preload("res://assets/characters/res073/gahui/spirit-0.png")]
 const SPIRIT_FRAMES := [
@@ -95,7 +97,11 @@ const SPIRIT_FRAMES := [
 	[],
 ]
 
-const SPEAR_PAGES := [preload("res://assets/characters/res073/gahui/spear-0.png")]
+static var SPEAR_PAGES: Array = []:
+	get:
+		if SPEAR_PAGES.is_empty():
+			SPEAR_PAGES = [load("res://assets/characters/res073/gahui/spear-0.png")]
+		return SPEAR_PAGES
 const SPEAR_FRAMES := [
 	[],
 	[0, 2, 2, 67, 50, -30.0, -23.0],
@@ -135,7 +141,11 @@ const SPEAR_FRAMES := [
 	[0, 1097, 61, 73, 37, 300.0, -19.0],
 ]
 
-const ARROW_PAGES := [preload("res://assets/characters/res073/gahui/arrow-0.png")]
+static var ARROW_PAGES: Array = []:
+	get:
+		if ARROW_PAGES.is_empty():
+			ARROW_PAGES = [load("res://assets/characters/res073/gahui/arrow-0.png")]
+		return ARROW_PAGES
 const ARROW_FRAMES := [
 	[0, 2, 2, 34, 20, -26.0, -10.0],
 	[0, 40, 2, 61, 24, -53.0, -12.0],
@@ -145,7 +155,11 @@ const ARROW_FRAMES := [
 	[0, 300, 2, 61, 24, -53.0, -12.0],
 ]
 
-const SPLASH_PAGES := [preload("res://assets/characters/res073/gahui/splash-0.png")]
+static var SPLASH_PAGES: Array = []:
+	get:
+		if SPLASH_PAGES.is_empty():
+			SPLASH_PAGES = [load("res://assets/characters/res073/gahui/splash-0.png")]
+		return SPLASH_PAGES
 const SPLASH_FRAMES := [
 	[0, 2, 2, 26, 20, -13.0, -10.0],
 	[0, 32, 2, 24, 20, -12.0, -10.0],
@@ -157,7 +171,11 @@ const SPLASH_FRAMES := [
 	[],
 ]
 
-const SPEAR_SPLASH_PAGES := [preload("res://assets/characters/res073/gahui/spear-splash-0.png")]
+static var SPEAR_SPLASH_PAGES: Array = []:
+	get:
+		if SPEAR_SPLASH_PAGES.is_empty():
+			SPEAR_SPLASH_PAGES = [load("res://assets/characters/res073/gahui/spear-splash-0.png")]
+		return SPEAR_SPLASH_PAGES
 const SPEAR_SPLASH_FRAMES := [
 	[0, 2, 2, 80, 45, -40.0, -25.0],
 	[0, 86, 2, 68, 40, -34.0, -22.0],
@@ -327,7 +345,11 @@ const SKY_SPIRIT_FRAMES := [
 	[],
 ]
 
-const RAIN_PAGES := [preload("res://assets/characters/res073/gahui/rain-0.png"), preload("res://assets/characters/res073/gahui/rain-1.png"), preload("res://assets/characters/res073/gahui/rain-2.png"), preload("res://assets/characters/res073/gahui/rain-3.png"), preload("res://assets/characters/res073/gahui/rain-4.png"), preload("res://assets/characters/res073/gahui/rain-5.png"), preload("res://assets/characters/res073/gahui/rain-6.png"), preload("res://assets/characters/res073/gahui/rain-7.png"), preload("res://assets/characters/res073/gahui/rain-8.png"), preload("res://assets/characters/res073/gahui/rain-9.png"), preload("res://assets/characters/res073/gahui/rain-10.png"), preload("res://assets/characters/res073/gahui/rain-11.png")]
+static var RAIN_PAGES: Array = []:
+	get:
+		if RAIN_PAGES.is_empty():
+			RAIN_PAGES = [load("res://assets/characters/res073/gahui/rain-0.png"), load("res://assets/characters/res073/gahui/rain-1.png"), load("res://assets/characters/res073/gahui/rain-2.png"), load("res://assets/characters/res073/gahui/rain-3.png"), load("res://assets/characters/res073/gahui/rain-4.png"), load("res://assets/characters/res073/gahui/rain-5.png"), load("res://assets/characters/res073/gahui/rain-6.png"), load("res://assets/characters/res073/gahui/rain-7.png"), load("res://assets/characters/res073/gahui/rain-8.png"), load("res://assets/characters/res073/gahui/rain-9.png"), load("res://assets/characters/res073/gahui/rain-10.png"), load("res://assets/characters/res073/gahui/rain-11.png")]
+		return RAIN_PAGES
 const RAIN_FRAMES := [
 	[],
 	[],
@@ -475,7 +497,11 @@ const RAIN_FRAMES := [
 	[],
 ]
 
-const BLESSING_PAGES := [preload("res://assets/characters/res073/gahui/blessing-0.png")]
+static var BLESSING_PAGES: Array = []:
+	get:
+		if BLESSING_PAGES.is_empty():
+			BLESSING_PAGES = [load("res://assets/characters/res073/gahui/blessing-0.png")]
+		return BLESSING_PAGES
 const BLESSING_FRAMES := [
 	[],
 	[0, 2, 2, 38, 73, -24.0, -63.0],

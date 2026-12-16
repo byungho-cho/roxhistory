@@ -492,7 +492,9 @@ static func model_test_projection_ratio(camera: Camera3D, display_scale: float) 
 func bind_duel(pivot:Node3D,other:Node3D,cam:Camera3D,display_scale := 1.0) -> bool:
 	duel_binding=true
 	field={"han":pivot,"deer":other,"camera":cam}
-	var model:=load("res://assets/runtime/combat470/han-motion.res") as PackedScene
+	# R5 takes only joint transforms from this donor. Its visible mesh has its own skin.
+	var bones_only := hunt137 and enable_approved_v14 and v3_model_enabled and not ModelSelection.legacy
+	var model:=load(preload("res://scripts/hunt_resource_preload.gd").HAN_DRIVER if bones_only else "res://assets/runtime/combat470/han-motion.res") as PackedScene
 	if model==null:return false
 	var original:=pivot.find_children("*","MeshInstance3D",true,false)
 	duel_model=model.instantiate() as Node3D
@@ -523,11 +525,13 @@ func bind_duel(pivot:Node3D,other:Node3D,cam:Camera3D,display_scale := 1.0) -> b
 	library.add_animation(DUEL_COMBO_KEY, DUEL_COMBO)
 	library.add_animation(DUEL_RECOVERY_KEY, DUEL_COMBO_RECOVERY)
 	ap.add_animation_library("",library)
-	# Ship the already approved readable mesh. Rebuilding its morph and hashing
-	# renderer readback arrays on each device must not gate model installation.
-	grip_mesh=duel_model.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
-	grip_mesh.mesh=load("res://design_han_v14/Han-v14-Masked-HoldRight.res")
-	grip_mesh.set_meta("paint_mask",true)
+	grip_mesh=null
+	if not bones_only:
+		# Ship the already approved readable mesh. Rebuilding its morph and hashing
+		# renderer readback arrays on each device must not gate model installation.
+		grip_mesh=duel_model.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
+		grip_mesh.mesh=load("res://design_han_v14/Han-v14-Masked-HoldRight.res")
+		grip_mesh.set_meta("paint_mask",true)
 	_setup_approved_equipment()
 	if enable_approved_v14 and not _install_approved_v14(pivot):
 		duel_model.queue_free()
@@ -544,12 +548,13 @@ func bind_duel(pivot:Node3D,other:Node3D,cam:Camera3D,display_scale := 1.0) -> b
 	return true
 
 func _install_approved_v14(pivot:Node3D)->bool:
-	v14_materials=ApprovedMaterialsV14.new()
-	# Only the exact native HoldRight mesh is allowed to receive the baked color mask.
-	if not grip_mesh.get_meta("paint_mask",false) and not v14_materials.apply_mask(grip_mesh):
-		push_error("Han v14: approved native grip mesh did not match; integration stopped.")
-		return false
-	v14_materials.recolor(duel_model)
+	if grip_mesh!=null:
+		v14_materials=ApprovedMaterialsV14.new()
+		# Only the exact native HoldRight mesh is allowed to receive the baked color mask.
+		if not grip_mesh.get_meta("paint_mask",false) and not v14_materials.apply_mask(grip_mesh):
+			push_error("Han v14: approved native grip mesh did not match; integration stopped.")
+			return false
+		v14_materials.recolor(duel_model)
 	v14_pivot=pivot
 	v14_base_scale=pivot.get_meta("han_v14_base_scale",pivot.scale)
 	pivot.set_meta("han_v14_base_scale",v14_base_scale)
