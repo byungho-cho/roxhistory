@@ -1,18 +1,34 @@
 extends "res://scripts/saebom83/warp.gd"
 var frame35=0
 var poses35=preload("res://scripts/retouch170/poses40.json").data
+# Resolve the rig once. The clip uses the same bone names in every frame.
+var joint_ids:=PackedInt32Array()
+var joint_keys:=PackedStringArray()
+var rest_rotations:Array[Quaternion]=[]
+var hips:=-1
+var hip_rest:=Transform3D.IDENTITY
+var skeleton_id:=0
+func bind_pose(rig:Skeleton3D)->void:
+ if rig.get_instance_id()==skeleton_id:return
+ skeleton_id=rig.get_instance_id()
+ joint_ids.clear();joint_keys.clear();rest_rotations.clear();hips=-1
+ for k in poses35[0]:
+  if k=="pos":continue
+  var j:=rig.find_bone(k)
+  if j<0:continue
+  var base:=rig.get_bone_rest(j)
+  joint_ids.append(j);joint_keys.append(k)
+  rest_rotations.append(base.basis.get_rotation_quaternion())
+  if k=="Hips":hips=j;hip_rest=base
 func pose35():
  var adapter=battle.campaign_saebom.v3_adapter
- var rig=adapter.rig
+ var rig:Skeleton3D=adapter.rig
+ bind_pose(rig)
  var row=poses35[mini(126,frame35*2)]
- for k in row:
-  if k=="pos":continue
-  var j=rig.find_bone(k)
-  if j<0:continue
-  var q=row[k]
-  var base=rig.get_bone_rest(j)
-  rig.set_bone_pose_rotation(j,base.basis.get_rotation_quaternion()*Quaternion(q[0],-q[2],q[1],q[3]).normalized())
-  if k=="Hips":rig.set_bone_pose_position(j,base*Vector3(row.pos[0],-row.pos[2],row.pos[1]))
+ for i in joint_ids.size():
+  var q:Array=row[joint_keys[i]]
+  rig.set_bone_pose_rotation(joint_ids[i],rest_rotations[i]*Quaternion(q[0],-q[2],q[1],q[3]).normalized())
+ if hips>=0:rig.set_bone_pose_position(hips,hip_rest*Vector3(row.pos[0],-row.pos[2],row.pos[1]))
  rig.force_update_all_bone_transforms()
  adapter.blade.get_parent().on_skeleton_update()
  adapter.donor.view.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -52,7 +68,10 @@ static func _static_init():
 
 func draw_layers(points:PackedVector2Array,widths:PackedFloat32Array,alphas:PackedFloat32Array):
  var verts:=PackedVector2Array()
+ verts.resize(960)
+ var offset:=0
  var colors:=PackedColorArray()
+ colors.resize(960)
  var cells:=PackedInt32Array()
  var normals:=PackedVector2Array()
  var lengths:=PackedFloat32Array()
@@ -77,12 +96,14 @@ func draw_layers(points:PackedVector2Array,widths:PackedFloat32Array,alphas:Pack
    var wb:=normals[i]*sizes[i+1]
    var ca:=Color(ink,ink.a*alphas[i])
    var cb:=Color(ink,ink.a*alphas[i+1])
-   var j:=verts.size()
+   var j:=offset
    if left and right:cells.append_array(strip_cells[j/6])
    elif left:cells.append_array(PackedInt32Array([j,j+3,j+2,j+2,j+5,j+4]))
    else:cells.append_array(PackedInt32Array([j,j+1,j+3,j+2,j+3,j+5]))
-   verts.append_array(PackedVector2Array([a-wa,b-wb,a,b,a+wa,b+wb]))
-   colors.append_array(PackedColorArray([ca,cb,ca,cb,ca,cb]))
+   verts[j]=a-wa;verts[j+1]=b-wb;verts[j+2]=a;verts[j+3]=b;verts[j+4]=a+wa;verts[j+5]=b+wb
+   colors[j]=ca;colors[j+1]=cb;colors[j+2]=ca;colors[j+3]=cb;colors[j+4]=ca;colors[j+5]=cb
+   offset+=6
+ verts.resize(offset);colors.resize(offset)
  if not cells.is_empty():
   RenderingServer.canvas_item_add_triangle_array(fx_canvas.get_canvas_item(),cells,verts,colors,slash_uv.slice(0,verts.size()),PackedInt32Array(),PackedFloat32Array(),Ribbon.prepare(6).get_rid())
 

@@ -491,6 +491,7 @@ func _install_rig(actor:Actor,i:int,id:String)->void:
 			story_han_basic_v6=preload("res://scripts/han137/edge.gd").new()
 			story_han_basic_v6.setup(self,i)
 			add_child(story_han_basic_v6)
+			story_han_basic_v6.prepare_contacts()
 			story_han_contact = HanCutContact.new()
 			story_han_contact.z_index = paint.z_index
 			add_child(story_han_contact)

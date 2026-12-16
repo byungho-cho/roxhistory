@@ -904,6 +904,7 @@ func show_mounted_patch_notes() -> void:
 		return
 	if updates.version_number(version) <= updates.version_number(updates.embedded_version) or PATCH_NOTES.rows(version).is_empty():
 		return
+	preload("res://scripts/android_patch_retention.gd").after_village(self,updates)
 	var receipt_path := prefs_path.get_basename()+"-patch-notes.cfg"
 	var receipt := ConfigFile.new()
 	receipt.load(receipt_path)
@@ -3604,6 +3605,7 @@ func _quit_after_windows_cleanup() -> void:
 	queue_free()
 
 func _exit_tree() -> void:
+	performance_diagnostics.shutdown()
 	# Scene replacement and test teardown can bypass the normal quit path.
 	if hunt_preloader != null:
 		hunt_preloader.finish_pending()

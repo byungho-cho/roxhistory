@@ -2,7 +2,7 @@ extends Node2D
 var body:=Node2D.new()
 var show_spirit := true
 var drawing
-var smoke:MeshInstance2D
+var smoke:Node2D
 var floor_target:=Vector2.ZERO
 var frames:Array[Texture2D]=[]
 var field:Rect2
@@ -86,8 +86,8 @@ func sample(t:float,back:Vector2,tip:Vector2,strength:float,_release:float):
 	drawing.pose(shot,waist+Vector2(0.,4.*grow)*unit,t)
 	var smoke_source:=back+Vector2(-2.,5.)*unit
 	var smoke_top:=waist+Vector2((body.position.x-waist.x)*.31,-15.*grow*unit)
-	smoke.sample(smoke_source,smoke_top,unit,rise,grow,fade,t)
-	smoke.visible = show_spirit
+	if show_spirit:smoke.sample(smoke_source,smoke_top,unit,rise,grow,fade,t)
+	else:smoke.hide()
 	record_tip(t)
 	fade_cut(0,1.-smoothstep(1.30,1.97,age))
 	fade_cut(1,1.-smoothstep(1.87,2.26,age))

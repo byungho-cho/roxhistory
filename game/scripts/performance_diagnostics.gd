@@ -13,6 +13,24 @@ var path := ""
 var latest:Dictionary={}
 var previous_cpu:=0.0
 var previous_sample_at:=0
+# Android PSS walks the process maps. Never do that on a combat frame.
+# Only the native query runs on the worker, never Nodes, settings or HUD.
+var sampler:=Thread.new()
+var pending:Dictionary={}
+var pending_at:=0
+
+func _poll_native(app:Node)->void:
+	if not sampler.is_started() or sampler.is_alive():return
+	var data:Variant=sampler.wait_to_finish()
+	var sample:=pending
+	pending={}
+	if sample.is_empty():return
+	if data is Dictionary:sample.merge(data)
+	_publish(app,sample,pending_at)
+
+func shutdown()->void:
+	if sampler.is_started():sampler.wait_to_finish()
+	pending={}
 
 static func enabled(settings:ConfigFile)->bool:
 	return settings.get_value("development","performance_diagnostics",DEFAULT_ENABLED)
@@ -22,10 +40,13 @@ static func hud_enabled(settings:ConfigFile)->bool:
 
 func tick(app: Node, _delta: float) -> void:
 	if not app.application_active or (not enabled(app.settings) and not hud_enabled(app.settings)):
+		pending={}
+		_poll_native(app)
 		reset_window("")
 		previous_sample_at=0
 		entry_sampled=false
 		return
+	_poll_native(app)
 	var playing:bool=app.screen=="play" and is_instance_valid(app.world)
 	var next_scene:String=app.screen
 	if is_instance_valid(app.intro_cloud):
@@ -96,10 +117,18 @@ func record_window(app: Node, now: int, playing: bool) -> void:
 	reset_window(scene)
 	var engine_memory:=OS.get_static_memory_usage()
 	if engine_memory>0:sample.engine_memory_bytes=engine_memory
-	if app.village_alerts:sample.merge(app.village_alerts.diagnostic_sample())
+	if OS.has_feature("android") and app.village_alerts and not sampler.is_started():
+		if sampler.start(app.village_alerts.diagnostic_sample,Thread.PRIORITY_LOW)==OK:
+			pending=sample
+			pending_at=now
+			return
+	_publish(app,sample,now)
+
+func _publish(app:Node,sample:Dictionary,now:int)->void:
+	if not pending.is_empty() and now>pending_at:pending={}
 	if sample.has("process_cpu_total_ms"):
 		var current_cpu:=float(sample.process_cpu_total_ms)
-		if previous_sample_at>0 and current_cpu>=previous_cpu:
+		if previous_sample_at>0 and now>previous_sample_at and current_cpu>=previous_cpu:
 			sample.process_cpu_one_core_percent=(current_cpu-previous_cpu)*100000.0/(now-previous_sample_at)
 		previous_cpu=current_cpu
 		previous_sample_at=now
@@ -130,6 +159,7 @@ static func log_summary() -> Dictionary:
 	return {"count":files.size(),"bytes":bytes}
 
 func delete_logs() -> int:
+	pending={}
 	var failed:=0
 	for name in log_files():
 		if DirAccess.remove_absolute(RUNS.path_join(name))!=OK:failed+=1

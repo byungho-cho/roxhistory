@@ -30,7 +30,10 @@ func install(b):
 	source=weakref(b);context.source=source
 	context.campaign_saebom=b.campaign_saebom;context.paint=b.paint;context.ally_slots=b.ally_slots
 	basic.battle=context;general.battle=context
-	if context.campaign_saebom.uses_v3():floor_y=_foot_height(context.campaign_saebom.v3_adapter.rig)
+	if context.campaign_saebom.uses_v3():
+		var rig=context.campaign_saebom.v3_adapter.rig
+		general.bind_pose(rig)
+		floor_y=_foot_height(rig)
 	ground=Node2D.new();ground.name="ApprovedSaebomGround";ground.z_index=-1;b.add_child(ground)
 	ground.draw.connect(draw_ground.bind(ground))
 func restore():

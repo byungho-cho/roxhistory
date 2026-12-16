@@ -26,6 +26,8 @@ var spare_marks:Array[Sprite2D]=[]
 const GROUND=preload("res://scripts/han_basic_v6/ground.gdshader")
 func _take_mark()->Sprite2D:
  if not spare_marks.is_empty():return spare_marks.pop_back()
+ return _new_mark()
+func _new_mark()->Sprite2D:
  var stamp:=Sprite2D.new()
  stamp.texture=blank
  var mat:=ShaderMaterial.new()
@@ -330,3 +332,7 @@ func flash(t,home,target,tip):
  flare.scale=Vector2(k,k*1.10)
  band.material.set_shader_parameter("frame",frame)
  crystals.frame=frame;crystals.queue_redraw()
+
+func prepare_contacts()->void:
+ if blank==null or battle==null:return
+ while spare_marks.size()<2:_release_mark(_new_mark())

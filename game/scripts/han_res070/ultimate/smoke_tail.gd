@@ -1,16 +1,28 @@
-extends MeshInstance2D
+extends Node2D
 
 const SEGMENTS := 25
 const LATERAL := [-1.0, -.72, -.43, -.15, .13, .40, .70, 1.0]
 const EDGE := Color(.13, .37, .85)
 const CORE := Color(.42, .82, 1.0)
 
+# Shared topology. Keep the exact per-vertex animation in 2D canvas space.
 var indices := PackedInt32Array()
+var points := PackedVector2Array()
+var colors := PackedColorArray()
+var cross_fade := PackedFloat32Array()
+var profiles := PackedVector4Array()
 
 func _ready() -> void:
 	z_as_relative = true
 	z_index = -1
 	var stride := LATERAL.size()
+	points.resize((SEGMENTS + 1)*stride)
+	colors.resize(points.size())
+	for across:float in LATERAL:
+		cross_fade.append(1.0 - smoothstep(.31,1.0,absf(across)))
+	for row in SEGMENTS+1:
+		var h:=float(row)/SEGMENTS
+		profiles.append(Vector4(h,sin(PI*h),23.0*pow(h,1.8),smoothstep(0.,.13,h)*(1.-smoothstep(.79,1.,h))))
 	for row in SEGMENTS:
 		for column in stride - 1:
 			var i := row * stride + column
@@ -20,28 +32,24 @@ func sample(origin: Vector2, crown: Vector2, unit: float, rise: float, grow: flo
 	visible = rise * fade > .002
 	if not visible:
 		return
-	var points := PackedVector3Array()
-	var colors := PackedColorArray()
-	for row in SEGMENTS + 1:
-		var height := float(row) / SEGMENTS
-		var center := origin.lerp(crown,height)
-		var bend := sin(PI * height) * sin(time * 4.5 - height * 5.6)
-		center.x += bend * 8.0 * unit * rise
-		var radius := (2.5 + 23.0 * pow(height,1.8) * (.42+.58*grow)) * unit
-		var plume := .77 + .23 * sin(time * 8.0 - height * 9.0)
-		var density := smoothstep(0.0,.13,height) * (1.0-smoothstep(.79,1.0,height))
-		for across: float in LATERAL:
-			var core := 1.0 - smoothstep(.02,.83,absf(across - .15*bend))
-			var tint := EDGE.lerp(CORE,core)
-			var edge_fade := 1.0 - smoothstep(.31,1.0,absf(across))
-			tint.a = (.26+.41*core) * edge_fade * density * plume * rise * fade
-			points.append(Vector3(center.x + across * radius,center.y,0.0))
-			colors.append(tint)
-	var surface := []
-	surface.resize(Mesh.ARRAY_MAX)
-	surface[Mesh.ARRAY_VERTEX] = points
-	surface[Mesh.ARRAY_COLOR] = colors
-	surface[Mesh.ARRAY_INDEX] = indices
-	var plume_mesh := ArrayMesh.new()
-	plume_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,surface)
-	mesh = plume_mesh
+	var index:=0
+	for row in profiles:
+		var h:=row.x
+		var center:=origin.lerp(crown,h)
+		var bend:=row.y*sin(time*4.5-h*5.6)
+		center.x+=bend*8.0*unit*rise
+		var radius:=(2.5+row.z*(.42+.58*grow))*unit
+		var opacity:=row.w*(.77+.23*sin(time*8.0-h*9.0))*rise*fade
+		for col in LATERAL.size():
+			var across:float=LATERAL[col]
+			var core:=1.-smoothstep(.02,.83,absf(across-.15*bend))
+			var tint:=EDGE.lerp(CORE,core)
+			tint.a=(.26+.41*core)*cross_fade[col]*opacity
+			points[index]=Vector2(center.x+across*radius,center.y)
+			colors[index]=tint
+			index+=1
+	queue_redraw()
+
+func _draw()->void:
+	if not indices.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),indices,points,colors)
