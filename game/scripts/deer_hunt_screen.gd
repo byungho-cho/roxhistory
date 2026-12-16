@@ -1380,7 +1380,8 @@ func _open_party_picker() -> void:
 	for id: String in _eligible_hunt_party():
 		picker.eligible.append(id)
 	for i in prep_ally_indices:
-		picker.pending.append(FORMATION_HERO_IDS[i])
+		var id: String = FORMATION_HERO_IDS[i]
+		if id in picker.eligible: picker.pending.append(id)
 	picker.chapter_title = "사냥 준비 - 01. 초원"
 	picker.canceled.connect(_close_party_picker)
 	picker.confirmed.connect(_confirm_party)
@@ -1398,9 +1399,6 @@ func _open_party_picker() -> void:
 func _close_party_picker() -> bool:
 	if not is_instance_valid(party_picker):
 		return false
-	if not party_picker.recruit_target.is_empty():
-		party_picker.cancel_recruit()
-		return true
 	party_picker.queue_free()
 	party_picker = null
 	if party_picker_header_visibility.size() == 2:

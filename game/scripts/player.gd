@@ -140,7 +140,7 @@ func resume_camera()->void:
 		tutorial_camera_tween = null
 	manual_camera=false;camera.position=Vector2.ZERO;camera.reset_smoothing()
 
-func hold_tutorial_camera(point:Vector2, animated := true)->void:
+func hold_tutorial_camera(point:Vector2, animated := true, duration:=.55)->void:
 	settle_pan(false)
 	cancel_camera_guide()
 	if tutorial_camera_tween:tutorial_camera_tween.kill()
@@ -153,7 +153,7 @@ func hold_tutorial_camera(point:Vector2, animated := true)->void:
 		set_camera_focus(target)
 		return
 	tutorial_camera_tween=create_tween()
-	tutorial_camera_tween.tween_property(self,"camera_center",target,.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tutorial_camera_tween.tween_property(self,"camera_center",target,duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func set_camera_focus(point: Vector2) -> void:
 	camera_center = point

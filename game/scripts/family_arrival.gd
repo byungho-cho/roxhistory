@@ -6,6 +6,7 @@ var bubble:Button
 var headline:Label
 var background:TextureRect
 var portrait:TextureRect
+var invitation:Control
 const PORTRAIT_REGION:=Rect2(143,52,961,1165)
 const BUBBLE_FRONT:=11.0
 const ORIGINAL_HEIGHT:=44.0
@@ -19,6 +20,7 @@ const BUBBLE_BODY_HEIGHT := BUBBLE_HEIGHT * 64.0 / 105.0
 var progress:ProgressBar
 var talking:=false
 var elapsed:=0.0
+var arrival_wait:=0.
 var visit_check_elapsed:=0.0
 const MEETING := Vector2(1540,975)
 func _init(owner_app:Node)->void:app=owner_app
@@ -36,6 +38,11 @@ func _ready()->void:
 	var icon:=AtlasTexture.new();icon.atlas=PlayChrome.RESIDENT_ICON;icon.region=PORTRAIT_REGION;icon.filter_clip=true
 	portrait=app.picture(bubble,icon,Rect2(-4,-20,44,60));portrait.name="ResidentPortrait"
 	headline=make_headline(bubble)
+	invitation=Control.new()
+	invitation.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	bubble.add_child(invitation)
+	invitation.hide()
+	invitation.draw.connect(draw_invitation)
 	progress=ProgressBar.new();progress.show_percentage=false;progress.size=Vector2(250,3);progress.mouse_filter=Control.MOUSE_FILTER_IGNORE;bubble.add_child(progress);progress.position=Vector2(10,BUBBLE_HEIGHT-4);progress.hide()
 static func make_paper(parent: Control) -> TextureRect:
 	var atlas := AtlasTexture.new()
@@ -70,6 +77,7 @@ func request()->void:
 	var needed:int=app.model.family_visitor_count()
 	if app.model.resident_capacity()-app.model.resident_count()<needed:
 		show_capacity_needed();return
+	if first_neighbor():ask();return
 	finish()
 func begin()->void:
 	if not app.model.family_available():return
@@ -79,12 +87,16 @@ func begin()->void:
 func finish()->void:
 	talking=false;progress.hide()
 	var party:int=app.model.family_visitor_count()
-	app.world.animating_family_join=true
+	var first:bool=first_neighbor()
+	app.world.animating_family_join=not first
 	var joined:bool=app.model.join_family()
 	app.world.animating_family_join=false
 	if joined:
 		app.world.player.play_village_gesture(&"talk")
-		app.show_character_guide("주민 %d명이 합류했어요"%party,"새 주민이 마을에 자리를 잡았어요.")
+		if first:
+			app.tutorial.move_view(app.model.home_position(0)-Vector2(0,43.),1.19,1.08)
+			app.show_character_guide("첫 주민이 합류했어요!", "이제 함께 마을을 가꿔요.",show_home,true,4)
+		else:app.show_character_guide("주민 %d명이 합류했어요"%party,"새 주민이 마을에 자리를 잡았어요.")
 	elif app.model.family_available() and app.model.resident_capacity()-app.model.resident_count()<party:show_capacity_needed()
 
 func _on_resident_party_arrived()->void:
@@ -94,18 +106,38 @@ func show_capacity_needed()->void:
 	var free:int=maxi(0,app.model.resident_capacity()-app.model.resident_count())
 	app.show_character_guide("주민 %d명이 기다리고 있어요"%app.model.family_visitor_count(),"빈자리 %d명 · 주민 움집을 짓거나 업그레이드해 주세요."%free)
 
+func first_neighbor()->bool:
+	return app.model.state.get("guided_intro",false) and not app.model.state.get("tutorial_skipped",false) and FirstQuests.current(app.model.state)==4 and app.model.built_count()>0
+
+func show_home()->void:
+	if not is_instance_valid(app.world) or app.screen!="play" or app.model.built_count()==0:return
+	var home:Vector2=app.model.home_position(0)
+	var chief:Vector2=app.model.building_position("chief")
+	app.tutorial.move_view(home.lerp(chief,.36)-Vector2(0,47.),1.,1.05)
 func _process(delta:float)->void:
 	if not is_instance_valid(app.world):return
+	tick_neighbor(delta)
 	if app.model.family_available() and not app.model.state.get("resident_guide_seen",false) and not app.modal and not app.choosing_plot and not app.world_map_open and app.application_active:
+		if first_neighbor() and not app.reduced_ui_motion() and arrival_wait<1.32:
+			arrival_wait+=delta
+			bubble.hide()
+			return
 		var next:Dictionary=app.model.state.duplicate(true);next.resident_guide_seen=true
-		if app.model.commit(next):app.show_character_guide("새 주민이 찾아왔어요","함께 머물 곳을 찾고 있어요.\n주민이나 말풍선을 눌러 마을로 맞이해 주세요.",focus_visitors)
+		if app.model.commit(next):
+			if first_neighbor():app.show_character_guide("첫 손님이 찾아왔어요!", "첫 주민을 만나 볼까요?",focus_visitors,true,3)
+			else:app.show_character_guide("새 주민이 찾아왔어요","함께 머물 곳을 찾고 있어요.\n주민이나 말풍선을 눌러 마을로 맞이해 주세요.",focus_visitors)
 	if app.application_active and app.screen=="play":
 		visit_check_elapsed+=delta
 		if visit_check_elapsed>=1.0:
 			visit_check_elapsed=0.0;app.model.ensure_family_visit()
 	bubble.visible=app.model.family_available() and not app.modal and not app.world_map_open
 	if not bubble.visible:return
-	headline.text="함께 마을을 가꾸어요…" if talking else "함께 머물 곳을 찾고 있어요"
+	var first:=first_neighbor()
+	background.visible=not first
+	headline.visible=not first
+	portrait.visible=not first
+	invitation.visible=first
+	headline.text="함께 마을을 가꾸어요…" if talking else ("눌러서 주민 맞이하기" if first_neighbor() else "함께 머물 곳을 찾고 있어요")
 	var padding := BUBBLE_TEXT_LEFT + BUBBLE_TEXT_PADDING
 	var width:float=headline.get_theme_font("font").get_string_size(headline.text,HORIZONTAL_ALIGNMENT_LEFT,-1,BUBBLE_FONT_SIZE).x+padding
 	bubble.size=Vector2(minf(width,app.w-app.safe.x*2),BUBBLE_HEIGHT);background.position.x=BUBBLE_FRONT;background.size=Vector2(bubble.size.x-background.position.x,bubble.size.y)
@@ -131,6 +163,9 @@ func _process(delta:float)->void:
 	bubble.visible=party_bounds.has_area() and viewport.intersects(bubble.get_global_rect())
 	if talking and app.task!="family":talking=false;progress.hide()
 	bubble.set_meta("semantic_text",headline.text)
+	if first and invitation.size!=bubble.size:
+		invitation.size=bubble.size
+		invitation.queue_redraw()
 	progress.value=100*(1-app.task_remaining/1.5) if talking else 0
 func focus_visitors()->void:
 	if app.screen!="play" or app.world_map_open:return
@@ -139,7 +174,266 @@ func focus_visitors()->void:
 	for resident in app.world.visitors:
 		var rect:Rect2=app.world.visitor_bounds(resident)
 		bounds=bounds.merge(rect) if bounds.has_area() else rect
-	if bounds.has_area():app.world.player.hold_tutorial_camera(bounds.get_center())
+	if bounds.has_area():
+		if first_neighbor():
+			wave_age=0.
+			app.tutorial.move_view(bounds.get_center()-Vector2(0,8),1.61,1.02)
+		else:app.world.player.hold_tutorial_camera(bounds.get_center())
 
 func _exit_tree()->void:
 	if is_instance_valid(bubble):bubble.queue_free()
+
+func draw_invitation()->void:
+	var c:=invitation
+	var frame:=StyleBoxFlat.new()
+	frame.set_corner_radius_all(16)
+	frame.set_border_width_all(2)
+	frame.bg_color=Color("0a2d32")
+	frame.border_color=Color("f7ce7c")
+	frame.shadow_size=5
+	frame.shadow_color=Color("130a06a6")
+	c.draw_style_box(frame,Rect2(0,0,c.size.x,42))
+	var center:=Vector2(c.size.x*.5,41.)
+	c.draw_colored_polygon(PackedVector2Array([center-Vector2(9,0),center+Vector2(9,0),center+Vector2(0,10)]),frame.border_color)
+	c.draw_string(FigmaArt.TITLE,Vector2(0,28),"주민 맞이하기",HORIZONTAL_ALIGNMENT_CENTER,c.size.x,19,Color("fff0cd"))
+	for side in [-1.,1.]:
+		var p:=Vector2(c.size.x*.5+side*69,21)
+		c.draw_colored_polygon(PackedVector2Array([p-Vector2(4,0),p-Vector2(0,6),p+Vector2(4,0),p+Vector2(0,6)]),frame.border_color)
+
+var wave_age:=-1.
+var performance:Texture2D
+var welcome:Control
+var accept:DemoButton
+var phase:=""
+var clock:=0.
+var visitor:TrialResident
+var destination:=Vector2.ZERO
+var journey:=0.
+var start:=Vector2.ZERO
+var home:=Vector2.ZERO
+var panel:Control
+var motes:Control
+var walk_time:=0.
+var last_facing:=Vector2.ZERO
+
+func welcome_pose(actor:TrialResident,n:int)->void:
+	var sprite:=actor.resident_sprite
+	if not performance:
+		performance=preload("res://story_finish/neighbor.png")
+	sprite.texture=performance
+	sprite.scale=Vector2.ONE*(sprite.display_scale(true)*sprite.APPROVED_SIZE_ADJUSTMENT*.5)
+	sprite.position=-Vector2(80.,178.)*sprite.scale
+	sprite.region_rect=Rect2((n%8)*160,floorf(n/8.)*200,160,200)
+
+func ask()->void:
+	if app.world.visitors.is_empty() or not phase.is_empty():return
+	visitor=app.world.visitors[0]
+	wave_age=-1.
+	visitor.resident_sprite.direction_index=0
+	visitor.resident_sprite._pose_approved("idle",0.)
+	home=app.model.home_position(0)
+	start=visitor.position
+	phase="ask"
+	clock=0.
+	app.gestures.clear()
+	app.modal=true
+	app.world.player.presentation_paused=true
+	app.sync_audio()
+	bubble.hide()
+	welcome=Control.new()
+	welcome.size=Vector2(app.w,app.h)
+	welcome.name="FirstNeighbor"
+	welcome.z_index=50
+	app.overlay=welcome
+	app.ui.add_child(welcome)
+	welcome.set_meta("back_action",cancel_ask)
+	var backdrop:=ColorRect.new()
+	backdrop.size=welcome.size
+	backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	backdrop.name="NeighborFocus"
+	var soft:=ShaderMaterial.new()
+	soft.shader=preload("res://scripts/story_focus.gdshader")
+	soft.set_shader_parameter("screen",welcome.size)
+	soft.set_shader_parameter("at",welcome.size*.5-Vector2(0,34))
+	backdrop.material=soft
+	welcome.add_child(backdrop)
+	if not app.reduced_ui_motion():
+		backdrop.create_tween().tween_property(backdrop,"modulate:a",1.,.35).from(0.)
+	motes=Control.new()
+	motes.size=welcome.size
+	motes.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	welcome.add_child(motes)
+	motes.draw.connect(draw_motes)
+	panel=Control.new()
+	panel.size=Vector2(774,130)
+	var k:=minf((app.w-2.*app.safe.x-42.)/774.,(app.h-2.*app.safe.y)/530.)
+	panel.scale=Vector2.ONE*k
+	panel.position=Vector2((app.w-panel.size.x*k)*.5,app.h-app.safe.y-154.*k)
+	welcome.add_child(panel)
+	panel.draw.connect(draw_words)
+	var ink:TextureRect=app.picture(panel,RegionMarkers.miniature("amsa"),Rect2(23,19,126,92))
+	ink.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	ink.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	FigmaArt.text(panel,"첫 손님",Rect2(158,19,100,35),19,FigmaArt.TITLE,Color("f7d89c"))
+	FigmaArt.text(panel,"저도 이 마을에서 함께 살아도 될까요?",Rect2(162,54,366,54),22,FigmaArt.TITLE,Color("fff1d3"),false)
+	accept=FigmaArt.button(panel,"gold",Rect2(524,52,182,61),"",accept_guest,app)
+	accept.name="JoinVillage"
+	accept.accessibility_name="함께하기"
+	FigmaArt.text(accept,"함께하기",Rect2(0,0,182,61),23,FigmaArt.TITLE,Color("492209"))
+	accept.enable_art_feedback()
+	var later:=DemoButton.new()
+	later.name="DeferWelcome"
+	later.position=Vector2(710,10)
+	later.size=Vector2(52,52)
+	later.accessibility_name="나중에 맞이하기"
+	for state in ["normal","pressed","focus","hover"]:later.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	panel.add_child(later)
+	preload("res://scripts/story_medal.gd").attach(later,false)
+	later.get_child(0).scale=Vector2.ONE*.63
+	later.get_child(0).position=Vector2.ONE*9.62
+	later.enable_art_feedback()
+	later.pressed.connect(cancel_ask)
+	if not app.reduced_ui_motion():
+		panel.modulate.a=0.
+		var open:=panel.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		open.tween_property(panel,"modulate:a",1.,.29)
+		open.tween_property(panel,"position:y",panel.position.y,.32).from(panel.position.y+14.)
+	app.tutorial.move_view(start-Vector2(0,16),1.88,.84)
+	app.audio.cue("guide_open")
+
+func draw_words()->void:
+	for i in 3:
+		var shape:=StyleBoxFlat.new()
+		shape.set_corner_radius_all(19-i*3)
+		shape.set_border_width_all(2 if i<2 else 1)
+		shape.bg_color=[Color("4a311e"),Color("173d40"),Color("0b2d32")][i]
+		shape.border_color=[Color("331c10"),Color("f6d18c"),Color("aa8248")][i]
+		if i==0:
+			shape.shadow_color=Color("150b04b3")
+			shape.shadow_size=12
+		panel.draw_style_box(shape,Rect2(0,0,774,130).grow(-[0,3,8][i]))
+	for i in 6:
+		panel.draw_arc(Vector2(641,170),123+i*7,3.49,5.49,64,Color("9aceba12"),1.4,true)
+	panel.draw_line(Vector2(265,36),Vector2(690,36),Color("956935"),1.2,true)
+	for q in [Vector2(156,36),Vector2(265,36),Vector2(690,36)]:
+		panel.draw_colored_polygon(PackedVector2Array([q-Vector2(5,0),q-Vector2(0,5),q+Vector2(5,0),q+Vector2(0,5)]),Color("f8d792"))
+
+func draw_motes()->void:
+	var c:=motes
+	if not is_instance_valid(visitor):return
+	var at:Vector2=app.world.get_global_transform_with_canvas()*visitor.position
+	var quiet:bool=app.reduced_ui_motion()
+	var dim:=.045 if phase=="ask" else .025
+	c.draw_rect(Rect2(Vector2.ZERO,c.size),Color(.025,.067,.068,dim*(1. if quiet else smoothstep(0.,.23,clock) if phase=="ask" else 1.-smoothstep(0.,.5,clock))))
+	if phase=="ask" or phase=="arrive":
+		var done:=phase=="arrive"
+		var u:=.5 if quiet else smoothstep(0.,.72,clock)
+		c.draw_set_transform(at,0,Vector2(1,.36))
+		for i in 9:c.draw_circle(Vector2.ZERO,(55.+u*13.)-i*5.,Color(1.,.78,.24,.044),true,-1,true)
+		c.draw_arc(Vector2.ZERO,42.+u*14.,0.,TAU,64,Color(1.,.85,.42,.84),1.8,true)
+		c.draw_set_transform(Vector2.ZERO)
+		if quiet:return
+		for j in (32 if done else 14):
+			var a:=j*2.4
+			var t:=clampf((clock-.012*j)*1.22,0.,1.) if done else fposmod(.57*clock+.27*j,1.)
+			var pt:=at+Vector2((45.+j%5*6.+(27.*t if done else 0.))*cos(a),sin(a)*18.-t*(42.+j%7*16.))
+			var r:=sin(PI*t)*(4.4 if done else 2.7)
+			if r<=.1:continue
+			c.draw_circle(pt,r*1.6,Color(1.,.67,.15,.18),true,-1,true)
+			c.draw_colored_polygon(PackedVector2Array([pt-Vector2(r*.58,0),pt-Vector2(0,r),pt+Vector2(r*.58,0),pt+Vector2(0,r)]),Color("fff5b9"))
+
+func cancel_ask()->void:
+	if phase!="ask":return
+	phase=""
+	wave_age=-1.
+	if is_instance_valid(visitor):visitor.resident_sprite._pose_approved("idle",0.)
+	if app.overlay==welcome:app.close_modal()
+	focus_visitors()
+
+func accept_guest()->void:
+	if phase!="ask" or app.overlay!=welcome or not is_instance_valid(visitor):return
+	if not first_neighbor() or not app.model.family_available() or app.model.resident_count()>=app.model.resident_capacity():
+		cancel_ask()
+		return
+	if app.reduced_ui_motion():
+		panel.hide()
+		welcome.get_node("NeighborFocus").hide()
+	else:
+		var close:=panel.create_tween().set_parallel()
+		close.tween_property(panel,"modulate:a",0.,.2)
+		close.tween_property(welcome.get_node("NeighborFocus"),"modulate:a",0.,.36)
+		close.tween_property(panel,"position:y",panel.position.y+12.,.21)
+		accept.disabled=true
+	phase="bow"
+	clock=0.
+	welcome.set_meta("back_action",func():pass)
+	visitor.collision_mask=1
+	destination=app.world.resident_spawn_position(0)
+	var valid:=visitor._plan_job_route(destination)
+	visitor.collision_mask=0
+	if not valid or app.reduced_ui_motion():
+		phase="skip"
+		return
+	journey=0.
+	var p:=start
+	for pt in visitor.job_route:
+		journey+=p.distance_to(pt)
+		p=pt
+	walk_time=clampf(journey/99.,1.3,10.)
+	print("NEIGHBOR route ",start," to ",destination," length ",journey," span ",walk_time)
+	app.audio.cue("select")
+
+func tick_neighbor(dt:float)->void:
+	if not app.application_active or app.screen!="play" or app.world_map_open:return
+	if phase=="":
+		if wave_age>=0. and not app.modal and not app.world.visitors.is_empty() and not app.reduced_ui_motion():
+			wave_age+=dt
+			if wave_age>.45:welcome_pose(app.world.visitors[0],clampi(int((wave_age-.45)*30),0,53))
+			if wave_age>2.26:wave_age=-1.
+		return
+	if not is_instance_valid(visitor) or not is_instance_valid(welcome) or app.overlay!=welcome:
+		if is_instance_valid(visitor):
+			visitor.position=start
+			visitor.resident_sprite.pose(Vector2.DOWN,false,"",0.,0.,{},"",0.)
+		if is_instance_valid(welcome) and app.overlay==welcome:app.close_modal(false)
+		phase=""
+		return
+	clock+=dt
+	motes.queue_redraw()
+	var sprite:=visitor.resident_sprite
+	match phase:
+		"ask":
+			if not app.reduced_ui_motion():sprite.pose(Vector2.DOWN,false,"",0.,clock,{},"",0.)
+		"bow":
+			welcome_pose(visitor,clampi(55+int(clock*30.),55,87))
+			if clock>=1.1:
+				phase="walk"
+				clock=0.
+				app.tutorial.move_view(destination.lerp(home,.53)-Vector2(0,43),1.54,walk_time+.27)
+		"walk":
+			var u:=clampf(clock/walk_time,0.,1.)
+			var last:=clampf((clock-dt)/walk_time,0.,1.)
+			var d:=journey*((u-last)*.72+(smoothstep(0.,1.,u)-smoothstep(0.,1.,last))*.28)
+			if u>=1.:d=journey+1.
+			while d>0. and not visitor.job_route.is_empty():
+				var target:=visitor.job_route[0]
+				var before:=visitor.position
+				visitor.position=before.move_toward(target,d)
+				var amount:=before.distance_to(visitor.position)
+				d-=amount
+				if amount>.001:last_facing=before.direction_to(target)
+				sprite.advance_walk(amount)
+				if visitor.position.is_equal_approx(target):visitor.job_route.remove_at(0)
+				elif amount<.001:break
+			sprite.pose(last_facing,true,"",0.,0.,{},"",0.)
+			if visitor.job_route.is_empty():
+				sprite.pose(Vector2.DOWN,false,"",0.,0.,{},"",0.)
+				phase="arrive"
+				clock=0.
+				app.audio.cue("select")
+		"arrive","skip":
+			if phase=="skip" or clock>.89:
+				phase=""
+				app.close_modal(false)
+				finish()

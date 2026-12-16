@@ -148,7 +148,10 @@ func _process(delta:float)->void:
 			for job in jobs:
 				if construction_job(str(job.uid)).is_empty():
 					close_completed_cancellation(str(job.uid),false)
-					if is_instance_valid(app.world) and app.screen=="play":app.world.feedback.built(DemoConfig.point(job.position))
+					if is_instance_valid(app.world) and app.screen=="play":
+						app.world.feedback.built(DemoConfig.point(job.position))
+						if job.kind=="hut" and app.model.built_count()==1 and FirstQuests.current(app.model.state)==4 and app.model.state.get("guided_intro",false):
+							app.tutorial.house_done(DemoConfig.point(job.position))
 		var pending: Dictionary={}
 		for key in OwnedBuildingUpgrades.keys(app.model):
 			var found: Dictionary=app.model.lookup_building(key)

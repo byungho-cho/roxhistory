@@ -82,8 +82,10 @@ func update_work(seconds: float, total: float) -> void:
 		resource_impact_point = point
 		if activity=="gather" and world.art_nodes.has(target):
 			resource_impact_point=world.art_nodes[target].position+Vector2(0,-18)
-		burst(resource_impact_point,color,6,0.40,("wood" if target.begins_with("wood") else "stone") if activity=="gather" else "wood")
-		if activity=="gather":burst(resource_impact_point,Color(.62,.53,.38,.22) if target.begins_with("wood") else Color(.65,.66,.64,.20),3,.30,"dust")
+		if story_details and activity=="gather":struck(resource_impact_point,target.begins_with("wood"))
+		else:burst(resource_impact_point,color,6,0.40,("wood" if target.begins_with("wood") else "stone") if activity=="gather" else "wood")
+		if activity=="gather":
+			if not story_details:burst(resource_impact_point,Color(.62,.53,.38,.22) if target.begins_with("wood") else Color(.65,.66,.64,.20),3,.30,"dust")
 		else:
 			burst(world.site.position+Vector2(0,-35),Color(.76,.65,.46,.28),12,.65,"dust")
 			burst(world.site.position+Vector2(0,-70),Color(1,.8,.34,.7),8,.6)
@@ -105,7 +107,7 @@ func cancel() -> void:
 	queue_redraw()
 
 func clear_transients() -> void:
-	cancel(); particles.clear(); notices.clear(); celebration = 0; queue_redraw()
+	cancel(); puffs.clear();shock_time=4.;particles.clear(); notices.clear(); celebration = 0; queue_redraw()
 
 func burst(at: Vector2, color: Color, count: int, lifetime: float, material_kind: String="spark") -> void:
 	for i in count:
@@ -122,7 +124,7 @@ func gathered(id: String) -> void:
 func built(at: Vector2 = Vector2.INF) -> void:
 	celebration = 1.5
 	celebration_point=world.site.position if not at.is_finite() else at
-	burst(celebration_point+Vector2(0,-90),Color("ffe2a0"),24,1.1)
+	if not story_details:burst(celebration_point+Vector2(0,-90),Color("ffe2a0"),24,1.1)
 	remember("built")
 	sound_cue.emit("complete")
 
@@ -133,10 +135,20 @@ func rewarded() -> void:
 
 func _process(delta: float) -> void:
 	pulse += delta
+	shock_time+=delta
+	if not puffs.is_empty():
+		for puff in puffs:puff.age+=delta
+		puffs=puffs.filter(func(p):return p.age<p.life)
 	impact_strength = maxf(0,impact_strength-delta*7)
 	celebration = maxf(0,celebration-delta)
 	if activity == "gather" and world.art_nodes.has(target):
-		world.art_nodes[target].get_child(0).rotation = sin(impact_strength*PI*4)*impact_strength*0.055
+		var item:Node2D=world.art_nodes[target].get_child(0)
+		if story_details:
+			var wood:=target.begins_with("wood")
+			var dir:=signf(world.art_nodes[target].position.x-world.player.position.x)
+			var k:=minf(1.,shock_time/(.51 if wood else .23))
+			item.rotation=dir*(.061 if wood else .036)*sin(k*TAU*1.21)*pow(1.-k,2.)
+		else:item.rotation = sin(impact_strength*PI*4)*impact_strength*0.055
 	for p in particles:
 		p.age += delta; p.p += p.v*delta; p.v.y += 160*delta
 	particles = particles.filter(func(p): return p.age < p.life)
@@ -160,6 +172,7 @@ func _draw() -> void:
 			if p.material=="wood": draw_colored_polygon(PackedVector2Array([Vector2(-extent,-2),Vector2(extent,-1),Vector2(extent*0.7,2),Vector2(-extent*0.8,1)]),color)
 			else: draw_colored_polygon(PackedVector2Array([Vector2(-extent,0),Vector2(-extent*0.3,-extent),Vector2(extent,extent*0.2),Vector2(0,extent)]),color)
 			draw_set_transform(Vector2.ZERO)
+	if story_details:draw_strike()
 	for n in notices:
 		var alpha := minf(1,(1.45-n.age)*3)
 		var at: Vector2 = n.p+Vector2(-48,-n.age*40)
@@ -168,7 +181,7 @@ func _draw() -> void:
 		draw_rect(Rect2(at+Vector2(-8,-29),Vector2(width+16,38)),Color(0.20,0.14,0.08,alpha*0.78))
 		draw_string_outline(font,at,n.text,HORIZONTAL_ALIGNMENT_LEFT,-1,28,3,Color(0.18,0.12,0.06,alpha))
 		draw_string(font,at,n.text,HORIZONTAL_ALIGNMENT_LEFT,-1,28,Color(1,0.94,0.75,alpha))
-	if celebration > 0:
+	if celebration > 0 and not story_details:
 		draw_set_transform(celebration_point+Vector2(0,-35),0,Vector2(1,0.45))
 		draw_arc(Vector2.ZERO,115+(1.5-celebration)*35,0,TAU,64,Color(1,0.9,0.61,celebration/1.5),5,true)
 		draw_set_transform(Vector2.ZERO)
@@ -186,3 +199,65 @@ static func draw_build_activity(canvas:Node2D,point:Vector2,footprint:PackedVect
 	for i in 6:
 		var t:=fposmod(elapsed*.6+i/6.0,1.0)
 		canvas.draw_circle(point+Vector2(sin(i*2.4)*90,-25-t*110),2.5,Color(1,.83,.35,sin(t*PI)*.65))
+
+var story_details:=false
+var shock_time:=4.
+var puffs:Array[Dictionary]=[]
+var soft:GradientTexture2D
+func dust_at(at:Vector2,radius:float,tint:Color)->void:
+	if soft==null:
+		soft=GradientTexture2D.new()
+		soft.width=96
+		soft.height=96
+		soft.fill=GradientTexture2D.FILL_RADIAL
+		soft.fill_from=Vector2(.5,.5)
+		soft.fill_to=Vector2(1.,.5)
+		soft.gradient=Gradient.new()
+		soft.gradient.offsets=PackedFloat32Array([0.,.35,.68,1.])
+		soft.gradient.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.71),Color(1,1,1,.21),Color(1,1,1,0)])
+	draw_texture_rect(soft,Rect2(at-Vector2.ONE*radius,Vector2.ONE*radius*2.),false,tint)
+
+func struck(at:Vector2,wood:bool)->void:
+	shock_time=0.
+	var side:=signf(world.player.position.x-at.x)
+	at+=Vector2(side*(4. if wood else 6.),-1. if wood else -3.)
+	var seed_hit:=gather_hit_index*1.137
+	for j in 15:
+		var c:=cos(2.4*j+seed_hit)
+		var h:=sin(1.79*j+seed_hit)
+		var smoke:=j>7
+		var v:=Vector2(c*(118.+j*5.),-95.-h*63.)
+		var t:=.51+.12*h
+		if smoke:
+			v=Vector2(c*47.,-24.+h*12.)
+			t=.47+.12*c
+		elif not wood:
+			v.y*=.9
+			t*=.88
+		var shade:=Color("fff2ba").lerp(Color("b25a23"),.48+c*.47) if wood else Color("ebfbff").lerp(Color("596477"),.44+c*.41)
+		if smoke:shade=Color(.94,.73,.38,.38) if wood else Color(.83,.89,.93,.47)
+		puffs.append({"p":at,"v":v,"life":t,"age":0.,"dust":smoke,"tone":shade,"wood":wood,"phase":c,"size":3.6+1.7*h})
+func draw_strike()->void:
+	for p in puffs:
+		var f:float=p.age/p.life
+		var ink:Color=p.tone
+		ink.a*=1.-smoothstep(.39,1.,f)
+		var pos:Vector2=p.p+p.v*p.age
+		if p.dust:
+			dust_at(pos,10.+26.*f,ink)
+			continue
+		pos.y+=305.*p.age*p.age
+		var r:float=p.size*(1.-.46*f)
+		draw_set_transform(pos,p.phase*4.+p.age*(8.+p.phase*16.))
+		if p.wood:
+			draw_colored_polygon(Transform2D(0.,Vector2.ONE*r,0.,Vector2.ZERO)*PackedVector2Array([Vector2(-1.5,-.18),Vector2(1.,-.51),Vector2(1.47,.18),Vector2(-.96,.37)]),ink)
+		else:
+			draw_colored_polygon(Transform2D(0.,Vector2.ONE*r,0.,Vector2.ZERO)*PackedVector2Array([Vector2(-.89,.05),Vector2(-.2,-.88),Vector2(.86,-.56),Vector2(.69,.46),Vector2(-.42,.82)]),ink)
+		draw_line(Vector2(-.67,0)*r,Vector2(.45,-.34)*r,Color(1.,.97,.82,.82*ink.a),1.3,true)
+		draw_set_transform(Vector2.ZERO)
+	if shock_time<.22:
+		var f:=1.-shock_time/.22
+		dust_at(resource_impact_point,34.*f,Color(1.,.92,.64,.8*f))
+		for j in 5:
+			var axis:=Vector2.from_angle(.18+1.25*j+gather_hit_index)
+			draw_line(resource_impact_point+axis*8.,resource_impact_point+axis*(9.+17.*f),Color(1.,.96,.79,f),2.4*f,true)

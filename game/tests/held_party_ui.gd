@@ -14,6 +14,27 @@ func capture(label):
  if "--capture" not in OS.get_cmdline_user_args():return
  await process_frame;await RenderingServer.frame_post_draw
  root.get_texture().get_image().save_png("E:/RoxHistory/Renders/BauV3-Held/"+label+".png")
+func press_recruit(p, id, duration, drag := false):
+ var area = p.find_child("HuntPartyRecruit_"+id,true,false)
+ var point = area.get_global_transform_with_canvas() * (area.size * .5)
+ var ev := InputEventScreenTouch.new()
+ ev.index = 2
+ ev.position = point
+ ev.pressed = true
+ root.push_input(ev,true)
+ if drag:
+  var movement := InputEventScreenDrag.new()
+  movement.position = point + Vector2(50,0)
+  movement.index = 2
+  root.push_input(movement,true)
+ await create_timer(duration).timeout
+ ev = InputEventScreenTouch.new()
+ ev.index = 2
+ ev.position = point
+ ev.pressed = false
+ root.push_input(ev,true)
+ await process_frame
+
 func run():
  if "--test-ui" not in OS.get_cmdline_user_args():quit(90);return
  Policy.test_recruits.clear()
@@ -36,23 +57,27 @@ func run():
  await capture("party-han-animation")
  check(not HeroGrowth.owns(app.model.state,"bau") and not HeroGrowth.owns(app.model.state,"gahui"),"test heroes start locked without an explicit recruit")
  var saved=app.model.state.get(Catalog.RECRUITS_KEY,[]).duplicate()
- p.find_child("HuntPartyRecruit_bau",true,false).pressed.emit();await process_frame
- check(p.recruit_target=="bau" and is_instance_valid(app.overlay),"recruit button opens confirmation")
- await capture("recruit-confirmation")
- app.overlay.find_child("ModalClose",true,false).pressed.emit();await process_frame
- check(p.recruit_target.is_empty() and not HeroGrowth.owns(app.model.state,"bau") and app.modal,"cancel keeps hero locked and picker modal")
- p.find_child("HuntPartyRecruit_bau",true,false).pressed.emit()
- app.close_modal();await create_timer(.3).timeout
- check(p.recruit_target.is_empty() and app.modal and not HeroGrowth.owns(app.model.state,"bau"),"system Back dismissal restores picker without recruiting")
+ await press_recruit(p,"bau",.12)
+ check(p.preview_index==4,"short tap previews Bau")
+ check(not HeroGrowth.owns(app.model.state,"bau") and not is_instance_valid(app.overlay),"short press does not recruit or open popup")
+ await press_recruit(p,"bau",.8,true)
+ check(not HeroGrowth.owns(app.model.state,"bau"),"drag cancels hold")
  for id in ["gahui","bau"]:
-  p.find_child("HuntPartyRecruit_"+id,true,false).pressed.emit()
-  var actions=app.overlay.find_child("ModalActions",true,false)
-  actions.get_child(actions.get_child_count()-1).pressed.emit();await process_frame
-  check(HeroGrowth.owns(app.model.state,id) and id in p.eligible and id in h._eligible_hunt_party(),"confirmed test recruit becomes selectable "+id)
-  check(p.find_child("HuntPartyCheck_"+id,true,false)!=null,"recruit icon replaced by selection checkbox "+id)
+  await press_recruit(p,id,.85)
+  check(HeroGrowth.owns(app.model.state,id) and id in p.eligible and id in h._eligible_hunt_party(),"QA long press enables "+id)
+  check(p.find_child("HuntPartyCheck_"+id,true,false)!=null,"enabled recruit shows selection checkbox "+id)
+  p.pending.append(id)
+  await press_recruit(p,id,.85)
+  check(not HeroGrowth.owns(app.model.state,id) and id not in p.eligible and id not in p.pending,"second hold disables and unselects "+id)
+  await press_recruit(p,id,.85)
+  check(HeroGrowth.owns(app.model.state,id),"third hold re-enables "+id)
   p.preview_roster_row(HeroGrowth.HEROES.find(id))
   check(p.video.stream!=null,"recruited hero preview uses an existing approved clip "+id)
  check(app.model.state.get(Catalog.RECRUITS_KEY,[])==saved,"test recruits never change saved campaign recruitment")
+ Policy.disable_test_recruit("gahui")
+ check("gahui" in Policy.roster(["gahui"],{},true),"actual story recruit cannot be toggled off")
+ check("gahui" not in Policy.roster([],{"ch1-04":true},true),"explicit test OFF overrides auto-grant in formation review")
+ Policy.recruit_for_test("gahui")
  p.pending.assign(["bau"]);p.refresh();p.confirmed.emit(p.pending.duplicate());await process_frame
  var ready_until=Time.get_ticks_msec()+12000
  while app.hunt_preparing and Time.get_ticks_msec()<ready_until:await process_frame

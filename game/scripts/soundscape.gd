@@ -266,6 +266,14 @@ func stop_work() -> void:
 func interface_time_ms() -> int:
 	return Time.get_ticks_msec()
 
+func story_cue(id: String) -> void:
+	if not enabled or not active:return
+	var key:="story_"+id
+	if not streams.has(key):
+		var file:=("res://story_finish/" if id=="settled" else "res://village_story/")+key+".wav"
+		streams[key]=load(file)
+	if streams.get(key)!=null:cue(key)
+
 func cue(key: String) -> void:
 	if not enabled or not active: return
 	if resource_receipt_voices.has(key):
@@ -311,6 +319,7 @@ func cue(key: String) -> void:
 	voice.set_meta("group",group)
 	voice.set_meta("action_cue",key in ACTION_CUES)
 	voice.volume_db = -20.0 if key == "bird" else float(TOWN_GAIN.get(key,-12.0))
+	if key.begins_with("story_"):voice.volume_db-=4.0
 	if not local_ui and key in ["bag_close","construction_close"]: voice.volume_db -= 5.0
 	voice.pitch_scale = nature_random.randf_range(.96,1.02) if key == "bird" else 1.0
 	if in_region and key=="select":

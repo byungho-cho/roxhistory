@@ -182,6 +182,8 @@ var choosing_plot:=false
 var build_preview:BuildPreview
 var menu_expanded:=true
 var build_side:BuildSideMenu
+const FirstBook=preload("res://scripts/first_hut_book.gd")
+var first_book:FirstBook
 var menu_toggle:DemoButton
 var menu_backdrop:Panel
 var menu_tween:Tween
@@ -273,7 +275,7 @@ func update_quest()->void:
 		var pending:=FirstQuests.pending(model.state).size()
 		quest_reward_count.text=str(pending)
 		quest_reward_count.get_parent().visible=pending>0
-		quest_reward_count.get_parent().get_parent().visible=not model.state.get("quests_done",[]).is_empty()
+		quest_reward_count.get_parent().get_parent().visible=not (is_instance_valid(tutorial) and tutorial.focused) and not model.state.get("quests_done",[]).is_empty()
 
 
 func has_pending_rewards()->bool:
@@ -365,7 +367,7 @@ func relayout() -> void:
 	cancel_task()
 	show_screen(screen)
 	if not guide_pages.is_empty():
-		show_character_guide(guide_pages[0].title,guide_pages[0].body,Callable(),false)
+		show_character_guide(guide_pages[0].title,guide_pages[0].body,Callable(),false,guide_pages[0].get("village_step",-2))
 		overlay.pages.assign(guide_pages.slice(1))
 		overlay.completions=guide_actions
 	elif not history_version.is_empty():
@@ -1681,6 +1683,7 @@ void fragment() {
 	apply_menu_state()
 	if spread:await get_tree().process_frame
 	build_side=BuildSideMenu.new(self);stage.add_child(build_side)
+	first_book=FirstBook.new(self);stage.add_child(first_book)
 	build_side.visibility_changed.connect(update_construction_row)
 	tutorial=IntroTutorial.new(self);stage.add_child(tutorial)
 	building_menu=BuildingMenu.new(self)
@@ -1708,6 +1711,7 @@ void fragment() {
 	settings_button.add_theme_constant_override("icon_max_width",roundi(settings_button.size.x))
 	for state in ["normal","hover","pressed","focus"]:settings_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	quest_reward_count=QuestRewards.install_entry(self)
+	tutorial.sync_controls()
 	stage.add_child(VillageRewardBoard.new(self))
 	stage.add_child(BuildingUpgradeSigns.new(self))
 	# GUI hit testing visits later siblings first; the menu only blocks through its buttons.
@@ -1881,6 +1885,8 @@ func apply_menu_state(animated:bool=false)->void:
 		var child:Control=action_row.get_child(i)
 		var visual:Control=child.get_node("ActionVisual")
 		var shown:bool=menu_expanded and (not child.get_meta("auxiliary_action",false) or not construction_open)
+		if is_instance_valid(tutorial) and tutorial.focused:
+			shown=child==build_button and tutorial.build_only
 		var target:=Vector2(stride*i,0) if shown else Vector2(stride*(action_count-1),0)
 		child.custom_minimum_size=Vector2.ZERO
 		child.size=Vector2(82,103)*k
@@ -1903,7 +1909,7 @@ func apply_menu_state(animated:bool=false)->void:
 	menu_toggle.custom_minimum_size=Vector2.ZERO
 	menu_toggle.size=Vector2(48,78)*k;menu_toggle.position=Vector2(width-48.*k,12.*k)
 	menu_toggle.rotation=0.0
-	menu_toggle.visible=not construction_open
+	menu_toggle.visible=not construction_open and not (is_instance_valid(tutorial) and tutorial.focused)
 	build_return_badge.visible=construction_open
 	build_visual.pedestal.self_modulate=Color(1.25,1.08,.72) if construction_open else Color.WHITE
 	if construction_open:build_button.position.x=width-build_button.size.x
@@ -1946,23 +1952,25 @@ func show_pending_quest_guide()->void:
 	var current:=FirstQuests.current(model.state)
 	if current<0 or current>FirstQuests.INTRO_KINDS.size():return
 	if FirstQuests.intro_reward_ready(model.state,current):
+		if is_instance_valid(tutorial) and tutorial.show_result(current):return
 		var body := "화면을 눌러 %s %d개를 받으세요.\n%s" % [FirstQuests.INTRO_RESOURCES[current], FirstQuests.INTRO_AMOUNT, [
 			"이제 표시된 바위를 눌러 석재를 모아 볼까요?",
 			"아래의 ‘건설’을 눌러 촌장집을 지어 보세요.",
 			"이제 ‘건설’로 움집을 짓거나 ‘사냥’에 나갈 수 있어요."
 		][current]]
-		show_character_guide(FirstQuests.INTRO_SUCCESSES[current],body,claim_intro_reward.bind(current))
+		show_character_guide(FirstQuests.INTRO_SUCCESSES[current],body,claim_intro_reward.bind(current),true,current)
 		return
 	# The previous reward already introduces steps 2–3 and the first hut.
 	# Live instructions are derived from the save and survive a relaunch.
 	if current == 0 and model.mark_quest_guide(current):
-		show_character_guide("우리 마을을 지어 볼까요?", "먼저 손가락이 가리키는 나무를 눌러 보세요.\n나무까지 자동으로 이동해 목재를 모아요.")
+		show_character_guide("우리 마을을 지어 볼까요?", "먼저 손가락이 가리키는 나무를 눌러 보세요.\n나무까지 자동으로 이동해 목재를 모아요.",Callable(),true,-1)
 	elif current > 0 and not model.state.get("guided_intro",false) and model.mark_quest_guide(current):
 		show_character_guide(FirstQuests.TITLES[current],FirstQuests.OBJECTIVES[current])
 
 func claim_intro_reward(index:int)->void:
 	if not model.claim_quest_reward(index):return
-	if model.state.get("guided_intro",false):world.player.release_tutorial_camera()
+	if model.state.get("guided_intro",false) and index==2:
+		tutorial.frame_settlement()
 	var kind: String = FirstQuests.INTRO_KINDS[index]
 	chrome.tutorial_reward_effect(kind,world.player.position+Vector2(0,-52))
 
@@ -2130,6 +2138,10 @@ func construction_menu()->void:
 			start_first_chief_placement()
 		if choosing_plot:audio.cue("action_click")
 		return
+	if model.state.get("guided_intro",false) and not model.state.get("tutorial_skipped",false) and FirstQuests.current(model.state)==3 and model.built_count()==0 and model.pending_construction_count("hut")==0:
+		close_craft_menu()
+		first_book.toggle_animated()
+		return
 	build_side.toggle_animated()
 
 func start_first_chief_placement()->void:
@@ -2173,7 +2185,8 @@ func confirm_build_preview()->void:
 	if model.begin_construction(build_kind,at):
 		world.evacuate_animals(at,build_kind)
 		cancel_build_preview()
-		toast("건설을 시작했어요")
+		if model.state.get("guided_intro",false) and FirstQuests.current(model.state)==3 and build_kind=="hut":tutorial.house_started(at)
+		elif not tutorial.active():toast("건설을 시작했어요")
 	else:toast("건설 조건이 변경되었어요. 다시 확인해 주세요")
 
 func start_building_move(key:String)->bool:
@@ -2771,7 +2784,7 @@ func stop_popup_openings(root: Control) -> void:
 			var opening: Tween = panel.get_meta("popup_opening")
 			if opening.is_valid():opening.kill()
 
-func show_character_guide(title:String,body:String,after:Callable=Callable(),play_sound:=true)->void:
+func show_character_guide(title:String,body:String,after:Callable=Callable(),play_sound:=true,village_step:int=-2)->void:
 	if overlay is CharacterGuide:
 		overlay.enqueue(title,body,after)
 		return
@@ -2782,15 +2795,22 @@ func show_character_guide(title:String,body:String,after:Callable=Callable(),pla
 		world.player.direction=Vector2.ZERO
 		world.player.presentation_paused=true
 	modal=true;toast_time=0
-	overlay=CharacterGuide.new(self,title,body);overlay.z_index=50;ui.add_child(overlay);sync_audio()
+	if village_step>=-1 and village_step<=4:
+		overlay=preload("res://scripts/village_story.gd").new(self,title,body)
+		overlay.village_step=village_step
+	else:
+		overlay=CharacterGuide.new(self,title,body)
+	overlay.z_index=50;ui.add_child(overlay);sync_audio()
 	if after.is_valid():overlay.completions.append(after)
-	if play_sound: audio.cue("guide_open")
+	if play_sound:
+		if village_step==-2:audio.cue("guide_open")
+		else:audio.story_cue(["welcome","timber","rock","home","welcome","settled"][village_step+1])
 
 func close_modal(play_guide_sound := true) -> void:
 	if is_instance_valid(building_workflow):building_workflow.confirmation_target=-1
 	demolition_key=""
 	if is_instance_valid(overlay):
-		if overlay is CharacterGuide and play_guide_sound: audio.cue("guide_dismiss")
+		if overlay is CharacterGuide and play_guide_sound and not overlay.has_meta("story_reward"): audio.cue("guide_dismiss")
 		if overlay.has_meta("fade_modal"):
 			popup_sound_revision += 1
 			audio.cue("bag_close" if overlay.has_meta("full_screen_bag") else "popup_close")
@@ -2807,6 +2827,15 @@ func close_modal(play_guide_sound := true) -> void:
 	sync_audio()
 
 func retire_modal(closing: Control) -> void:
+	if closing.has_meta("story_exit") and not reduced_ui_motion():
+		closing.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_DISABLED
+		closing.set_process(false)
+		closing.z_index=49
+		var farewell:=closing.create_tween().set_parallel(true)
+		farewell.tween_property(closing,"modulate:a",0.,.16).set_delay(.08)
+		farewell.tween_property(closing.layout,"position:y",closing.layout.position.y+14.,.16).set_delay(.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		farewell.chain().tween_callback(closing.queue_free)
+		return
 	stop_popup_openings(closing)
 	if closing.has_meta("fade_modal"):
 		var fade_in: Tween = closing.get_meta("modal_fade_in")
@@ -3407,6 +3436,9 @@ func close_hunt() -> void:
 
 func go_back() -> void:
 	if is_instance_valid(record_credits): return
+	if screen=="play" and not modal and is_instance_valid(first_book) and first_book.visible:
+		first_book.hide()
+		return
 	if modal and is_instance_valid(overlay) and overlay.has_meta("craft_reward"):
 		overlay.get_meta("craft_reward").back()
 		return

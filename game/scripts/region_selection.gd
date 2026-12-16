@@ -124,6 +124,10 @@ func _ready() -> void:
 	details=RegionPanel.new(app);ui_root.add_child(details);details.position=Vector2(1145,311)
 	title_label=details.title_label;era_label=details.era_label;intro_label=details.intro_label;symbol=details.symbol;start_button=details.start_button
 	var reset:=FigmaArt.button(ui_root,"reset",Rect2(35,792,73,73),"",restore,app);reset.name="MapReset";reset.set_meta("semantic_text","선택을 유지하고 전체 지도로 복원")
+	for old in reset.get_children():old.hide()
+	reset.accessibility_name="지도 전체 보기"
+	preload("res://scripts/story_medal.gd").attach(reset,true)
+	reset.enable_art_feedback()
 	for label in [subtitle,north]:
 		label.add_theme_color_override("font_shadow_color",Color(0,0,0,.65));label.add_theme_constant_override("shadow_offset_y",2)
 	# Design padding already covers ordinary displays. Add only real/custom insets.
@@ -166,8 +170,14 @@ func refresh() -> void:
 
 func map_point(key:String) -> Vector2:
 	# Separate nearby artwork at overview scale. The underlying region coordinates stay fixed.
-	var dx:float=-37.0 if key=="jeongok" else (54.0 if key=="amsa" else 0.0)
-	return camera.project(REGIONS[key].point)+Vector2(dx*ui_factor*(2-zoom),0)
+	var offset:Vector2
+	var compact:=1.-smoothstep(1.44,1.77,size.aspect())
+	match key:
+		"jeongok":offset=Vector2(10,68+52*compact)
+		"amsa":offset=Vector2(101,108+30*compact)
+		"dongsam":offset=Vector2(-35-18*compact,-26)
+	# Offset only the map artwork and the controls attached to it.
+	return camera.project(REGIONS[key].point)+offset*ui_factor*(1.-smoothstep(1.08,2.,zoom))
 func marker_rect(key:String) -> Rect2:return markers.hit_rect(key)
 func bounded(value:Vector2,scale_value:float) -> Vector2:return camera.bounded(value,scale_value)
 func pose(value:float,position_value:Vector2) -> void:
@@ -216,7 +226,13 @@ func inspect_site(key:String) -> void:
 	if target<=1.0:return
 	var dest:Vector2=camera.overview_pan()-REGIONS[key].point*factor*(target-1.0)
 	# Portrait-like tablets put the header over the northern marker and card by the coast.
-	var header_space:=85.0 if size.x/size.y<1.52 else 14.0
+	var header_space:=85.0 if size.aspect()<1.52 else 14.0
+	# Reserve the heading and subtitle even when the coast is selected.
+	var heading_limit:=524*ui_factor-510*factor*target
+	if size.aspect()>=1.76:
+		dest.x=maxf(dest.x,heading_limit)
+	else:
+		header_space=159.0-52.0*(1.-smoothstep(1.44,1.77,size.aspect()))
 	var low:float=(header_space+112)*ui_factor-138*factor*target
 	var right_bound:float=details.get_global_rect().position.x-112*ui_factor-967*factor*target
 	dest.x=minf(dest.x,right_bound)

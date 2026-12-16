@@ -274,6 +274,15 @@ func finish_claim() -> void:
 		row.create_tween().tween_property(row,"position:y",final_y,.23).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _process(delta: float) -> void:
+	if current==3 and is_instance_valid(instruction) and app.screen=="play" and app.model.state.get("guided_intro",false) and is_instance_valid(app.build_side) and is_instance_valid(app.build_preview):
+		var text:="‘건설’에서 움집을 지어 보세요."
+		if app.model.pending_construction_count("hut")>0:text="움집을 짓고 있어요."
+		elif app.choosing_plot and app.build_kind=="hut":
+			text="빈 땅을 눌러 자리를 정하세요."
+			if app.build_preview.active():
+				text="자리를 옮겨 보세요." if not app.build_preview.block_reason().is_empty() else "파란 체크로 건설을 시작하세요."
+		elif (app.build_side.visible or app.first_book.visible):text="움집의 터를 골라 주세요." if app.first_book.hut.visible else "전체에서 움집을 찾아보세요."
+		explain_step(3,text)
 	if not app.quest_preview_enabled or not is_visible_in_tree() or app.world_map_open:
 		hold_cancelled = true
 		hide_sample()

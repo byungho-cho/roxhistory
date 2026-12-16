@@ -182,6 +182,24 @@ func process_build_hud(delta:float)->void:
 	if upgrading or not construction_uid.is_empty():
 		var job:=durable_job();remaining=maxf(0,float(job.finishes_at)-Time.get_unix_time_from_system());total=float(job.get("clock_duration",job.finishes_at-job.started_at))
 	var ratio:=clampf(1.0-remaining/maxf(.001,total),0,1)
+	if not construction_uid.is_empty() and is_instance_valid(app.tutorial) and ((app.tutorial.active() and durable_job().get("kind","")=="chief") or (app.model.state.get("guided_intro",false) and FirstQuests.current(app.model.state)==3 and durable_job().get("kind","")=="hut" and not app.modal and not (app.build_side.visible or app.first_book.visible))):
+		if not cancel_button.has_meta("guide_medal"):
+			cancel_button.set_meta("guide_medal",true)
+			cancel_button.art_feedback.get_node("Icon").hide()
+			cancel_button.art_feedback.size=cancel_button.size
+			preload("res://scripts/story_medal.gd").attach(cancel_button.art_feedback,false)
+			var icon:Control=cancel_button.art_feedback.get_child(-1)
+			icon.scale=Vector2.ONE*.46
+			icon.position=cancel_button.size*.27
+		for item in get_children():
+			if item is CanvasItem and item!=cancel_holder:item.hide()
+		var anchor:Vector2=app.world.get_global_transform_with_canvas()*DemoConfig.point(durable_job().position)
+		if not get_viewport_rect().grow(6.).has_point(anchor):hide();return
+		anchor+=Vector2(0,52)
+		anchor.x=clampf(anchor.x,107,app.w-121.)
+		if anchor.y>app.h-36.:anchor.y-=192.
+		position=anchor+Vector2(72.,0.)-cancel_button.position-cancel_button.size*.5
+		return
 	update_timber(ratio,delta)
 	percent.text="%d%%"%clampi(floori(ratio*100),0,99 if remaining>0 else 100)
 	var seconds:=maxi(0,int(ceil(remaining)));timer.text="%02d:%02d:%02d"%[seconds/3600,(seconds/60)%60,seconds%60]

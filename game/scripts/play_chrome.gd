@@ -28,6 +28,9 @@ var refill_targets:Dictionary={}
 const COUNT_DURATION:=0.35
 var resource_counts:Dictionary={}
 var quest_flights: Array[Dictionary] = []
+const Pickup=preload("res://scripts/story_pickup.gd")
+var story_receipts:Array[Pickup]=[]
+var receipt_source:=Vector2.INF
 var quest_fx: Control
 var held_quest_grain := 0
 var last_map_position := Vector2.INF
@@ -63,10 +66,15 @@ func _ready() -> void:
 	call_deferred("create_minimap")
 func create_minimap()->void:
 	minimap=LiveMinimap.new(app);add_child(minimap)
+var guide_only:=false
+var hud_reveal:=1.
+func reveal_standard_hud(fraction:float)->void:
+	hud_reveal=fraction
+	queue_redraw()
 func resource_rail_rect() -> Rect2:
 	var k:=VillageHudArt.factor(app)
 	var edge:=VillageHudArt.inset(app)
-	return Rect2(Vector2(app.w-edge.x-720*k,edge.y+4.77*k),Vector2(627,45)*k)
+	return Rect2(Vector2(app.w-edge.x-lerpf(387.,720.,0. if guide_only else hud_reveal)*k,edge.y+4.77*k),Vector2(627,45)*k)
 
 func slot(kind: String) -> Rect2:
 	var index := RESOURCE_KEYS.find(kind)
@@ -92,9 +100,11 @@ static func compact_amount(value: int) -> String:
 func draw_resource_rail(font:Font)->void:
 	var rect:=resource_rail_rect()
 	draw_set_transform(rect.position,0.0,Vector2.ONE*VillageHudArt.factor(app))
-	draw_style_box(VillageHudArt.panel(Color("080b0b4d"),13),Rect2(0,0,627,45))
-	draw_texture_rect(VillageHudArt.silver(),Rect2(14,1,598,1.35),false)
+	var rail_end:=lerpf(387.,627.,0. if guide_only else hud_reveal)
+	draw_style_box(VillageHudArt.panel(Color("080b0b4d"),13),Rect2(0,0,rail_end,45))
+	draw_texture_rect(VillageHudArt.silver(),Rect2(14,1,rail_end-29.,1.35),false)
 	for i in RESOURCE_KEYS.size():
+		if i>=3 and (guide_only or hud_reveal<.92):break
 		var key:String=RESOURCE_KEYS[i]
 		var amount:int=app.model.diamonds() if key=="diamonds" else app.model.resident_count() if key=="residents" else displayed_amount(key)
 		var quantity:=compact_amount(amount)
@@ -117,7 +127,7 @@ func draw_resource_rail(font:Font)->void:
 		var at:=Vector2(NUMBER_ENDS[i]-room,22 if i<4 else 28)
 		draw_string_outline(font,at,quantity,HORIZONTAL_ALIGNMENT_RIGHT,room,point,3,Color("081d17de"))
 		draw_string(font,at,quantity,HORIZONTAL_ALIGNMENT_RIGHT,room,point,Color("ffdc86") if quantity.contains("+") else Color("fff6dc"))
-	draw_line(Vector2(521,10),Vector2(521,35),Color("e1ebd366"),1,true)
+	if not guide_only and hud_reveal>=.92:draw_line(Vector2(521,10),Vector2(521,35),Color("e1ebd366"),1,true)
 	draw_set_transform(Vector2.ZERO)
 
 func minimap_center()->Vector2:
@@ -141,7 +151,7 @@ func layout_refill_targets()->void:
 		var bounds:=slot(key)
 		target.position=bounds.position
 		target.size=bounds.size
-		target.visible=app.model.debug_resource_refill
+		target.visible=not guide_only and app.model.debug_resource_refill
 
 func refill_resource(key:String)->void:
 	if app.modal or app.world_map_open or app.map_transition_active or not app.application_active:return
@@ -156,6 +166,8 @@ func refill_resource(key:String)->void:
 
 func clear_effects() -> void:
 	quest_flights.clear()
+	story_receipts.clear()
+	receipt_source=Vector2.INF
 	held_quest_grain=0
 	quest_fx.queue_redraw()
 	sync_resource_counts(true)
@@ -174,7 +186,12 @@ func sync_resource_counts(immediate:bool=false)->void:
 	queue_redraw()
 func advance_resource_counts(delta:float)->bool:
 	var changed:=false
-	for count in resource_counts.values():
+	for k in resource_counts:
+		var count:Dictionary=resource_counts[k]
+		var pending:=false
+		for item in story_receipts:
+			if item.key==k and item.time<Pickup.ARRIVAL:pending=true
+		if pending:continue
 		if count.elapsed>=COUNT_DURATION:continue
 		count.elapsed=minf(COUNT_DURATION,count.elapsed+delta)
 		var t:float=count.elapsed/COUNT_DURATION
@@ -184,6 +201,16 @@ func advance_resource_counts(delta:float)->bool:
 	return changed
 func _process(delta: float) -> void:
 	var quest_active := advance_quest_flights(delta)
+	if not story_receipts.is_empty():
+		quest_active=true
+		for item in story_receipts:
+			var last:=item.time
+			item.time+=delta
+			if last<Pickup.ARRIVAL and item.time>=Pickup.ARRIVAL:
+				pulse[item.key]=1.
+				app.audio.story_cue("arrive")
+		story_receipts=story_receipts.filter(func(receipt):return receipt.time<Pickup.END)
+		quest_fx.queue_redraw()
 	var counting:=advance_resource_counts(delta)
 	var moving_map := false
 	if is_instance_valid(app.world):
@@ -203,6 +230,17 @@ func gained(kind: String, at: Vector2, gathered := false) -> void:
 	resource_burst(kind,PackedVector2Array([at]),true,0,false,gathered and kind in ["wood","stone"])
 
 func tutorial_reward_effect(kind: String, at: Vector2) -> void:
+	if receipt_source.is_finite():
+		var key:="tokens" if kind=="grain" else kind
+		if app.reduced_ui_motion():
+			pulse[key]=1.
+			app.audio.story_cue("arrive")
+		else:
+			story_receipts.append(Pickup.new(key,receipt_source,FirstQuests.INTRO_AMOUNT,false))
+			app.audio.story_cue("lift")
+		receipt_source=Vector2.INF
+		quest_fx.queue_redraw()
+		return
 	if kind != "grain": app.audio.cue("reward_confirm")
 	resource_burst("tokens" if kind == "grain" else kind,PackedVector2Array([at]),true,0,true,true)
 
@@ -259,6 +297,8 @@ func advance_quest_flights(delta: float) -> bool:
 	return true
 
 func draw_quest_flights() -> void:
+	for item in story_receipts:
+		item.display(quest_fx,resource_icon_center(item.key),resource_icon(item.key))
 	for batch in quest_flights:
 		var texture := resource_icon(batch.kind)
 		var goal := resource_icon_center(batch.kind)
@@ -298,8 +338,11 @@ func _draw()->void:
 	var font:=VillageHudArt.font()
 	var k:=VillageHudArt.factor(app)
 	var origin:=VillageHudArt.inset(app)
+	if guide_only:
+		draw_resource_rail(font)
+		return
 	var values:=profile_values()
-	draw_set_transform(origin,0,Vector2.ONE*k)
+	draw_set_transform(origin-Vector2(0,(1.-hud_reveal)*88.*k),0,Vector2.ONE*k)
 	# Background alpha only. Artwork/text/track fills are never group faded.
 	var background:=VillageHudArt.panel(Color("253438"),12);background.bg_color.a=.8
 	draw_style_box(background,Rect2(0,3,272,73))
@@ -316,7 +359,7 @@ func _draw()->void:
 		if bar.size.x>0:draw_style_box(VillageHudArt.panel(Color("65b5a0") if i==0 else Color("9ab860"),3),bar)
 	draw_set_transform(Vector2.ZERO)
 	draw_resource_rail(font)
-	var center:=minimap_center()
+	var center:=minimap_center()+Vector2(155.*k*(1.-hud_reveal),0)
 	var points:=PackedVector2Array();var uv:=PackedVector2Array()
 	for i in 64:
 		var d:=Vector2.from_angle(TAU*i/64.0)

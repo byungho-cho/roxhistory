@@ -66,10 +66,10 @@ func run():
  h._open_party_picker();await process_frame;h.party_picker.confirmed.emit(h.party_picker.pending.duplicate());await process_frame
  ck(not is_instance_valid(h.party_picker) and [h.power_header.visible,h.preparation_power.visible]==old,'same-party confirm restores header state')
  Policy.test_recruits.clear();app.model.state['hunt_party_selection']=['han'];h._open_party_picker();await process_frame
- var p=h.party_picker;p.request_recruit('gahui');await process_frame
- ck(is_instance_valid(app.overlay) and app.overlay.z_index>p.z_index,'recruit modal remains above picker')
- p.cancel_recruit();h._close_party_picker();await process_frame
- ck([h.power_header.visible,h.preparation_power.visible]==old,'recruit cancel then picker close restores header')
+ var p=h.party_picker
+ ck(p.find_child('HuntPartyRecruit_gahui',true,false)!=null and not is_instance_valid(app.overlay),'QA long-press badge stays within picker without a modal')
+ h._close_party_picker();await process_frame
+ ck([h.power_header.visible,h.preparation_power.visible]==old,'closing picker with QA badge restores header')
  Policy.recruit_for_test('gahui');Policy.recruit_for_test('bau')
  root.size=Vector2i(1280,720);await process_frame
  h.start_combat()

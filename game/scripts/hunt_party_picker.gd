@@ -53,7 +53,11 @@ var preview_layer: Control
 var preview_index := -1
 var preview_name: TextureRect
 var roster_layer: Control
-var recruit_target := ""
+const QA_RECRUIT_HOLD_MS := 750 # Same duration as the chapter record preview.
+var qa_hold_id := ""
+var qa_hold_pointer := -2
+var qa_hold_origin := Vector2.ZERO
+var qa_hold_started := 0
 var poster: TextureRect
 var video: VideoStreamPlayer
 var gear:=preload("res://scripts/hero_gear_audio.gd").new()
@@ -217,6 +221,7 @@ func play_packed(action: bool) -> void:
 
 
 func _process(_delta: float) -> void:
+	_update_qa_hold()
 	gear.follow(video,app.application_active)
 	preview_voice.stream_paused = not app.application_active
 	if not is_instance_valid(video): return
@@ -311,54 +316,75 @@ func build_roster() -> void:
 		picture(row, preload(ART + "19_roster_row_divider.png"), Rect2(0,72,473,1))
 		var check: TextureRect
 		if is_owned:
-			var toggle_button := button(row, "HuntPartyCheck_" + id, display_name + " 출전 선택", Rect2(383,9,58,54), select_from_check.bind(id,index))
+			var toggle_button := button(row, "HuntPartyCheck_" + id, display_name + " 출전 선택", Rect2(378,9,54,54), select_from_check.bind(id,index))
 			toggle_button.disabled = id not in eligible
 			check = picture(toggle_button, UNCHECK, Rect2(13,11,32,32))
 		else:
 			picture(row, preload(ART + "16_lock_gold.png"), Rect2(102,43,22,22))
-			var recruit_area := button(row,"HuntPartyRecruit_"+id,display_name+" 모집",Rect2(371,20,82,34),request_recruit.bind(id))
-			recruit_area.disabled = not Policy.test_recruitment_enabled() or id not in ["gahui","bau"]
-			var recruit := picture(recruit_area, RECRUIT, Rect2(25,0,34,34))
+		if Policy.test_recruitment_enabled() and id in ["gahui","bau"] and not _story_owns(id):
+			var recruit_area := button(row,"HuntPartyRecruit_"+id,display_name+" 테스트 전환 (길게 누르기)",Rect2(434,13,39,47),preview_roster_row.bind(index))
+			row.gui_input.connect(_qa_hold_begin.bind(id, row))
+			recruit_area.gui_input.connect(_qa_hold_begin.bind(id, recruit_area))
+			var recruit := picture(recruit_area, RECRUIT, Rect2(2,6,35,35))
 			recruit.name = "HuntPartyRecruitBadge"
+			recruit.modulate = Color("92e8af") if is_owned else Color.WHITE
 		card_ui.append({"id":id, "chosen":chosen, "check":check})
 
 
-func request_recruit(id: String) -> void:
-	if not recruit_target.is_empty() or id in owned or id not in ["gahui","bau"] or not Policy.test_recruitment_enabled(): return
-	recruit_target = id
-	var display_name: String = LABELS[HeroGrowth.HEROES.find(id)][0]
-	app.show_modal("동료 모집",display_name+"를 모집하시겠습니까?",[
-		{"text":"취소","action":cancel_recruit},
-		{"text":"확인","action":confirm_recruit,"primary":true}],false,true,false,Vector2(520,300),true)
-	app.overlay.z_index = 2000
-	app.overlay.set_meta("party_recruit_owner",get_instance_id())
-	app.overlay.tree_exiting.connect(_recruit_popup_closed.bind(id))
+func _story_owns(id: String) -> bool:
+	var story = HeroGrowth.Story
+	return id in story.replay_opening_party(app.model.state.get(story.CLEARS_KEY, {}), app.model.state.get(story.RECRUITS_KEY, []))
 
-func _recruit_popup_closed(id: String) -> void:
-	# System Back can dismiss the common popup without invoking its X action.
-	if recruit_target != id: return
-	recruit_target = ""
-	if is_inside_tree() and app.screen=="hunt" and is_instance_valid(app.hunt) and app.hunt.party_picker==self and not is_instance_valid(app.overlay): app.modal = true
 
-func cancel_recruit() -> void:
-	recruit_target = ""
-	app.close_modal()
-	if is_inside_tree(): app.modal = true
+func _qa_hold_begin(event: InputEvent, id: String, area: Control) -> void:
+	if not qa_hold_id.is_empty(): return
+	if event is InputEventScreenTouch and event.pressed:
+		qa_hold_pointer = event.index
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		qa_hold_pointer = -1
+	else:
+		return
+	qa_hold_id = id
+	qa_hold_origin = area.get_global_transform_with_canvas() * event.position
+	qa_hold_started = Time.get_ticks_msec()
 
-func confirm_recruit() -> void:
-	if recruit_target.is_empty(): return
-	var id := recruit_target
-	cancel_recruit()
-	if not Policy.recruit_for_test(id): return
-	if id not in owned: owned.append(id)
-	if id not in eligible: eligible.append(id)
-	faces.clear();build_portraits()
+
+func _input(event: InputEvent) -> void:
+	if qa_hold_id.is_empty(): return
+	if (event is InputEventScreenTouch and event.index == qa_hold_pointer and not event.pressed) or (event is InputEventMouseButton and qa_hold_pointer == -1 and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		qa_hold_id = ""
+	elif (event is InputEventScreenDrag and event.index == qa_hold_pointer) or (event is InputEventMouseMotion and qa_hold_pointer == -1):
+		if event.position.distance_to(qa_hold_origin) > 18.0 * content.scale.x:
+			qa_hold_id = ""
+
+
+func _update_qa_hold() -> void:
+	if qa_hold_id.is_empty(): return
+	if not is_visible_in_tree() or not app.application_active:
+		qa_hold_id = ""
+		return
+	if Time.get_ticks_msec() - qa_hold_started < QA_RECRUIT_HOLD_MS: return
+	var id := qa_hold_id
+	qa_hold_id = ""
+	if _story_owns(id) or not Policy.test_recruitment_enabled(): return
+	var enabled := not HeroGrowth.owns(app.model.state, id)
+	if enabled:
+		Policy.recruit_for_test(id)
+		if id not in owned: owned.append(id)
+		if id not in eligible: eligible.append(id)
+	else:
+		Policy.disable_test_recruit(id)
+		owned.erase(id)
+		eligible.erase(id)
+		pending.erase(id)
 	for child in roster_layer.get_children():
-		roster_layer.remove_child(child);child.queue_free()
-	card_ui.clear();build_roster();refresh()
-
-func _exit_tree() -> void:
-	if not recruit_target.is_empty() and is_instance_valid(app.overlay) and app.overlay.get_meta("party_recruit_owner",0)==get_instance_id(): app.close_modal()
+		roster_layer.remove_child(child)
+		child.queue_free()
+	card_ui.clear()
+	build_roster()
+	refresh()
+	var display_name: String = LABELS[HeroGrowth.HEROES.find(id)][0]
+	app.toast(display_name + (" 테스트 켜짐" if enabled else " 테스트 꺼짐"))
 
 
 func build_footer() -> void:

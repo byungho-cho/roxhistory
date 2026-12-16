@@ -70,7 +70,8 @@ func _ready() -> void:
 	FigmaArt.picture(surface,"paper",Rect2(5,4,420,461))
 	var engraving:=FigmaArt.picture(surface,"513aa.png",Rect2(21,19,388,191))
 	engraving.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED;engraving.modulate.a=.52
-	shadow=FigmaArt.picture(content,"f88c0.svg",Rect2(56,137,318,39))
+	shadow=FigmaArt.picture(content,"f88c0.svg",Rect2(64,132,302,36))
+	shadow.modulate.a=.48
 	symbol=TextureRect.new()
 	symbol.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	symbol.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -102,12 +103,11 @@ func _ready() -> void:
 	FigmaArt.text(return_button,"암사동으로 돌아가기",Rect2(0,0,410,74),33,FigmaArt.BODY,Color("fff0c9"))
 	return_button.pressed.connect(_return_home)
 	return_button.enable_art_feedback()
-	var close:=DemoButton.new();close.name="CloseRegionDetails";close.text="×";close.position=Vector2(366,-15);close.size=Vector2(66,66);close.set_meta("semantic_text","지역 상세 접기")
+	var close:=DemoButton.new();close.name="CloseRegionDetails";close.text="×";close.position=Vector2(354,-19);close.size=Vector2(80,80);close.set_meta("semantic_text","지역 상세 접기")
 	for mode in ["normal","hover","pressed","disabled","focus"]:close.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
 	surface.add_child(close)
 	close.text="";close.accessibility_name="지역 상세 접기"
-	frame(close,Rect2(7,7,52,52),Color("532f1b"),Color("eac17f"),26,3,4)
-	FigmaArt.text(close,"×",Rect2(5,0,56,60),43,FigmaArt.NOTO,Color("ffe8bd"))
+	preload("res://scripts/story_medal.gd").attach(close,false)
 	close.enable_art_feedback()
 	close.pressed.connect(func():app.region_selection.collapse_card())
 
@@ -141,7 +141,7 @@ func show_region(key:String) -> void:
 	symbol.texture=RegionMarkers.miniature(key)
 	var original:=symbol.texture.get_size()
 	symbol.size=original*minf(330/original.x,241/original.y)
-	symbol.position=Vector2(215-symbol.size.x*.5,176-symbol.size.y)
+	symbol.position=Vector2((215 if key=="dongsam" else 196)-symbol.size.x*.5,171-symbol.size.y)
 	start_button.visible=data.playable;start_button.disabled=not data.playable
 	return_button.visible=not data.playable
 	for child in resources.get_children():resources.remove_child(child);child.queue_free()

@@ -25,7 +25,75 @@ func _init(owner: Node) -> void:
 func active() -> bool:
 	return app.screen == "play" and not app.village_entry_active() and app.model.state.get("guided_intro", false) and FirstQuests.current(app.model.state) in [0, 1, 2]
 
+# Keep tutorial controls local to this HUD. Never change the player's saved menu state.
+var focused:=false
+var build_only:=false
+var restore_controls:Array[Control]=[]
+var normal_quest_y:=0.
+
+func sync_controls()->void:
+	if app.screen!="play" or not is_instance_valid(app.chrome) or app.world_map_open:return
+	var guided:bool=app.model.state.get("guided_intro",false) and not app.model.state.get("tutorial_skipped",false)
+	if not guided and not focused:return
+	var idx:int=FirstQuests.current(app.model.state)
+	var receiving:bool=not app.chrome.story_receipts.is_empty()
+	var focus:bool=guided and (idx in [0,1,2] or (focused and receiving))
+	var build:bool=focus and idx==2 and not app.modal and not app.choosing_plot and app.model.pending_construction_count("chief")==0 and app.model.chief_level()==0
+	if build and receiving and app.chrome.story_receipts.back().time<.74:build=false
+	if focus==focused and build==build_only:return
+	var was_focused:=focused
+	focused=focus
+	build_only=build
+	if focused and not was_focused:
+		normal_quest_y=app.quest_hud.position.y
+		app.quest_hud.position.y=VillageHudArt.inset(app).y+3.
+		app.quest_hud.arrow.hide()
+		app.chrome.guide_only=true
+		app.chrome.queue_redraw()
+		for c in [app.stage.get_node_or_null("JournalButton"),app.stage.get_node_or_null("RecenterCamera"),app.stage.get_node_or_null("LabEntry"),app.stage.get_node_or_null("SettingsButton"),app.map_toggle,app.debug_shortcut]:
+			if is_instance_valid(c) and c.visible:
+				restore_controls.append(c)
+				c.hide()
+		for c in app.chrome.refill_targets.values():c.hide()
+	app.apply_menu_state(false)
+	app.action_row.visible=not focused or build_only
+	if focused:
+		if build_only and not app.reduced_ui_motion():
+			app.build_button.modulate.a=0.
+			app.build_button.create_tween().tween_property(app.build_button,"modulate:a",1.,.18)
+		return
+	app.chrome.guide_only=false
+	app.chrome.layout_refill_targets()
+	app.chrome.queue_redraw()
+	app.quest_hud.arrow.show()
+	var motion:bool=not app.reduced_ui_motion()
+	var reveal:Tween
+	if motion:
+		reveal=create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		reveal.tween_property(app.quest_hud,"position:y",normal_quest_y,.28)
+		reveal.tween_method(app.chrome.reveal_standard_hud,0.,1.,.48)
+	else:app.quest_hud.position.y=normal_quest_y
+	if not app.model.state.get("quests_done",[]).is_empty():restore_controls.append(app.stage.get_node("QuestRewardEntry"))
+	restore_controls.append(app.action_row)
+	for c in restore_controls:
+		if not is_instance_valid(c):continue
+		c.show()
+		if motion:
+			c.modulate.a=0.
+			reveal.tween_property(c,"modulate:a",1.,.28).set_delay(.12 if c!=app.action_row else .0)
+	restore_controls.clear()
+	app.update_debug_shortcut()
+	begin_village()
+
 func _process(delta: float) -> void:
+	sync_controls()
+	if is_instance_valid(app.world) and is_instance_valid(app.world.feedback):
+		app.world.feedback.story_details=focused and not reduced
+	track_fx(delta)
+	follow_trip(delta)
+	tick_village(delta)
+	home_path(delta)
+	update_dawn()
 	age += delta
 	reminder = maxf(0, reminder-delta)
 	if not active() or app.modal or not app.task.is_empty() or not app.navigation.action.is_empty():reminder = 0
@@ -34,7 +102,7 @@ func _process(delta: float) -> void:
 	var current := FirstQuests.current(app.model.state)
 	if is_instance_valid(app.quest_hud) and (not app.modal or FirstQuests.intro_reward_ready(app.model.state,current)):
 		var line: String
-		if FirstQuests.intro_reward_ready(app.model.state,current):line = "완료! 화면을 눌러 보상을 받으세요."
+		if FirstQuests.intro_reward_ready(app.model.state,current):line = "완료! 길잡이에게 보상을 받으세요."
 		elif current < 2:
 			var what := "나무" if current == 0 else "바위"
 			if not app.task.is_empty():line = "채집 중이에요. 잠시 기다려 주세요."
@@ -57,7 +125,7 @@ func _process(delta: float) -> void:
 					break
 		if site.is_finite():focus_construction(site)
 		return
-	if app.modal:return
+	if app.modal and not (current==0 and app.overlay is CharacterGuide and app.overlay.has_meta("preview_tree")):return
 	if stage_index != current:
 		stage_index = current
 		target_id = ""
@@ -82,9 +150,9 @@ func _process(delta: float) -> void:
 	choices.sort_custom(func(a, b):return player.distance_squared_to(DemoConfig.point(a.position)) < player.distance_squared_to(DemoConfig.point(b.position)))
 	for node in choices:
 		var at := DemoConfig.point(node.position)
-		if player.distance_to(at) <= float(DemoConfig.get_data().interact_radius) or not app.navigation.plan_route(app.world.gather_stand(at, kind), []).is_empty():
+		if player.distance_to(at) <= float(DemoConfig.get_data().interact_radius) or not app.navigation.plan_route(app.world.gather_stand(at, kind,true), []).is_empty():
 			target_id = node.id
-			app.world.player.hold_tutorial_camera(at-Vector2(0,48))
+			frame_site(at-Vector2(0,66 if current==0 else 32))
 			return
 	rejected.clear()
 
@@ -124,10 +192,16 @@ func tap(at: Vector2) -> void:
 			if node.id != target_id or not app.world.resource_hit(node,world_at): continue
 			var point := DemoConfig.point(node.position)
 			reminder = 0
+			press_mark(at)
+			if app.world.player.position.distance_to(point)<=float(DemoConfig.get_data().interact_radius):
+				var stand:Vector2=app.world.gather_stand(point,node.kind,true)
+				if stand.is_finite() and app.world.player.position.distance_to(stand)>14:
+					started_travel=app.navigation.start("gather",node.id,stand,0,[],true)
+					if started_travel:return
 			if app.world.player.position.distance_to(point) <= float(DemoConfig.get_data().interact_radius):
 				app.gather_action(node.id)
 			else:
-				started_travel = app.navigation.start("gather",node.id,app.world.gather_stand(point,node.kind))
+				started_travel = app.navigation.start("gather",node.id,app.world.gather_stand(point,node.kind,true))
 				if not started_travel: reject_target()
 			return
 		reminder = .7
@@ -135,14 +209,20 @@ func tap(at: Vector2) -> void:
 	if app.model.pending_construction_count("chief") > 0: return
 	reminder = 0
 	if not app.choosing_plot:
-		if app.build_button.get_global_rect().has_point(at):app.construction_menu()
+		if build_only and app.build_button.get_global_rect().has_point(at):
+			press_mark(at)
+			app.construction_menu()
 		else:reminder = .7
 	elif app.build_preview.active():
-		if app.build_preview.cost_display.confirm_button.get_global_rect().has_point(at):app.confirm_build_preview()
+		if app.build_preview.cost_display.confirm_button.get_global_rect().has_point(at):
+			press_mark(at)
+			app.confirm_build_preview()
 		elif app.build_preview.cost_display.cancel_button.get_global_rect().has_point(at):app.cancel_build_preview()
 		else:reminder = .7
 	elif plot.is_finite() and world_at.distance_to(plot) < 65:
-		if app.world.placement_requirement("chief",plot).is_empty():app.build_preview.select_position(plot,"chief")
+		if app.world.placement_requirement("chief",plot).is_empty():
+			press_mark(at)
+			app.build_preview.select_position(plot,"chief")
 		else:choose_plot()
 	else:reminder = .7
 
@@ -160,30 +240,683 @@ func choose_plot() -> bool:
 func focus_construction(site:Vector2)->void:
 	if construction_focus==site and app.world.player.manual_camera:return
 	construction_focus=site
-	app.world.player.hold_tutorial_camera(site-Vector2(0,50))
+	frame_site(site-Vector2(0,56))
 
-func _draw() -> void:
-	if not active() or app.modal or not app.application_active or not app.task.is_empty() or not app.navigation.action.is_empty(): return
-	var current := FirstQuests.current(app.model.state)
-	var at := Vector2.INF
-	var transform_to_screen: Transform2D = app.world.get_global_transform_with_canvas()
-	if current < 2:
-		var target: Node2D = app.world.art_nodes.get(target_id)
-		if is_instance_valid(target):
-			var sprite: Sprite2D = target.get_child(0)
-			at = sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite).get_center()
-	elif app.model.pending_construction_count("chief") == 0:
-		if not app.choosing_plot: at = app.build_button.get_global_rect().get_center()
-		elif app.build_preview.active() and app.build_preview.cost_display.visible: at = app.build_preview.cost_display.confirm_button.get_global_rect().get_center()
-		elif plot.is_finite(): at = transform_to_screen*plot
-	if not at.is_finite() or not get_viewport_rect().has_point(at): return
-	if reminder > 0.0:
-		var fraction := reminder / .7
-		draw_arc(at, lerpf(22, 72, fraction), 0, TAU, 48, Color(1,.86,.35,minf(1.0,fraction*3)), 3, true)
-	var phase := 0.5 if app.settings.get_value("app","reduce_motion",false) else fposmod(age,1.1)/1.1
-	draw_arc(at, 26+phase*12, 0, TAU, 40, Color(1,.84,.3,1-phase*.55), 3, true)
-	var lift:=1.0-smoothstep(.05,.37,phase)+smoothstep(.55,.92,phase)
-	var tip:=at+Vector2(0,-14*lift)
-	var extent:=minf(82.0,minf((app.w-tip.x)/(1.0-HAND_TIP.x),tip.y/HAND_TIP.y))
-	if extent>0:
-		draw_texture_rect(HAND,Rect2(tip-HAND_TIP*extent,Vector2.ONE*extent),false)
+# Focus effects live in the same logical coordinate system as tutorial hit testing.
+var shade:ColorRect
+var focus_time:=0.
+var focus_key:=""
+var last_focus:=Vector2.INF
+var last_press:=Vector2.INF
+var since_press:=8.
+var resolved:=-1
+var closure:=0.
+var last_work:=Vector2.INF
+var last_progress:=0.
+var job_time:=0.
+var lens:Tween
+var saved_zoom:=-1.
+var reduced:=false
+var jewel:=StyleBoxFlat.new()
+var under:=StyleBoxFlat.new()
+var gild:=StyleBoxFlat.new()
+
+func _ready()->void:
+	shade=ColorRect.new()
+	shade.show_behind_parent=true
+	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	shade.material=ShaderMaterial.new()
+	shade.material.shader=preload("res://scripts/guide_focus.gdshader")
+	add_child(shade)
+	shade.hide()
+	for panel in [jewel,under,gild]:
+		panel.set_corner_radius_all(5)
+		panel.anti_aliasing=true
+	jewel.set_corner_radius_all(12)
+	jewel.set_border_width_all(1)
+	jewel.border_color=Color("e7b862")
+	jewel.bg_color=Color("09282af5")
+	jewel.shadow_color=Color("10100bd0")
+	jewel.shadow_size=5
+	jewel.shadow_offset=Vector2(0,2)
+	under.bg_color=Color("021419")
+	gild.bg_color=Color("f6b945")
+
+# One clock for focus and zoom prevents opposing camera and zoom motion.
+var follow_point:=Vector2.INF
+var approach_age:=0.
+var lens_settled:=false
+var arrive_age:=0.
+var route_zoom:=1.
+var work_zoom:=1.
+var arrival_center:=Vector2.ZERO
+var arrival_zoom:=1.
+func frame_site(at:Vector2)->void:
+	var hero:DemoPlayer=app.world.player
+	if saved_zoom<0:saved_zoom=hero.zoom_factor
+	var harvest:=FirstQuests.current(app.model.state)<2
+	follow_point=at if harvest else Vector2.INF
+	approach_age=0.
+	arrive_age=0.
+	lens_settled=false
+	work_zoom=clampf(saved_zoom*1.60,1.38,DemoPlayer.MAX_ZOOM)
+	var focus:=at
+	route_zoom=minf(work_zoom,maxf(saved_zoom,1.38))
+	if harvest and not app.reduced_ui_motion():
+		var actor:=hero.global_position-Vector2(0,53)
+		var d:=actor-at
+		var fit:=hero.camera.zoom.x/hero.zoom_factor
+		var lim:=minf(app.w*.53/maxf(absf(d.x),1.),app.h*.48/maxf(absf(d.y),1.))
+		route_zoom=clampf(lim/fit,DemoPlayer.MIN_ZOOM,route_zoom)
+		focus+=d*.38
+	move_view(focus,route_zoom,clampf(.78+hero.camera.get_screen_center_position().distance_to(focus)*.00035,.8,1.18))
+
+func move_view(point:Vector2,level:float,seconds:float)->void:
+	var hero:DemoPlayer=app.world.player
+	if lens:lens.kill()
+	if app.reduced_ui_motion():
+		hero.hold_tutorial_camera(point,false)
+		return
+	var start:=hero.camera.get_screen_center_position()
+	hero.hold_tutorial_camera(start,false)
+	lens=create_tween()
+	lens.tween_method(blend_view.bind(start,point,hero.zoom_factor,level),0.,1.,seconds)
+
+func blend_view(k:float,a:Vector2,b:Vector2,z:float,dest:float)->void:
+	if app.screen!="play" or not is_instance_valid(app.world) or not app.world.player.manual_camera:
+		if lens:lens.kill()
+		return
+	var u:=k*k*k*(10.+k*(6.*k-15.))
+	set_view(a.lerp(b,u),lerpf(z,dest,u))
+
+func set_view(at:Vector2,z:float)->void:
+	var hero:DemoPlayer=app.world.player
+	hero.camera_center=at
+	if absf(hero.zoom_factor-z)>.00008:
+		hero.zoom_factor=z
+		hero.fit_camera()
+	else:hero.fit_camera_limits()
+	hero.set_camera_focus(hero.camera_center)
+
+func follow_trip(dt:float)->void:
+	if not follow_point.is_finite() or not active() or app.modal or reduced or not app.application_active:return
+	if lens and lens.is_running():return
+	var hero:DemoPlayer=app.world.player
+	if not hero.manual_camera or lens_settled:return
+	if app.task=="gather":
+		if arrive_age==0.:
+			arrival_center=hero.camera_center
+			arrival_zoom=hero.zoom_factor
+		arrive_age+=dt
+		var aim:=follow_point.lerp(hero.global_position-Vector2(0,55),.42)
+		blend_view(minf(1.,arrive_age/1.14),arrival_center,aim,arrival_zoom,work_zoom)
+		if arrive_age>=1.14:lens_settled=true
+	elif not app.navigation.action.is_empty():
+		approach_age+=dt
+		var d:=hero.global_position-Vector2(0,53)-follow_point
+		var approach:=1.-smoothstep(82.,405.,d.length())
+		var desired:=follow_point+d*.40
+		var weight:=(1.-exp(-6.7*dt))*smoothstep(0.,.27,approach_age)
+		set_view(hero.camera_center.lerp(desired,weight),lerpf(hero.zoom_factor,lerpf(route_zoom,work_zoom,.54*approach),weight))
+
+func next_hint(index:int)->Dictionary:
+	if index<2:
+		var target:Node2D=app.world.art_nodes.get(target_id)
+		if not is_instance_valid(target):return {}
+		var sprite:Sprite2D=target.get_child(0)
+		var box:Rect2=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
+		return {"key":target_id,"p":box.get_center(),"foot":target.get_global_transform_with_canvas().origin,"radius":maxf(29.,box.size.x*.56)}
+	if not app.choosing_plot:
+		if not build_only:return {}
+		return {"key":"build","p":app.build_button.get_global_rect().get_center(),"radius":43.}
+	if app.build_preview.active():
+		if not app.build_preview.cost_display.visible:return {}
+		return {"key":"confirm","p":app.build_preview.cost_display.confirm_button.get_global_rect().get_center(),"radius":34.}
+	if plot.is_finite():
+		var pos:Vector2=app.world.get_global_transform_with_canvas()*plot
+		return {"key":"plot","p":pos,"foot":pos,"radius":66.}
+	return {}
+
+func work_center(step:int)->Vector2:
+	var xf:Transform2D=app.world.get_global_transform_with_canvas()
+	if step==2:
+		if app.model.chief_level()>0:return xf*app.model.building_position("chief")
+		for job in app.model.construction_jobs():
+			if job.kind=="chief":return xf*DemoConfig.point(job.position)
+	elif not app.task_target.is_empty():
+		var target:Node2D=app.world.art_nodes.get(app.task_target)
+		if is_instance_valid(target):return target.get_global_transform_with_canvas().origin
+	return last_work
+
+# The real task and job clocks own progress. Wait only for the completion accent.
+func show_result(step:int)->bool:
+	if not focused or not active() or app.reduced_ui_motion():return false
+	if resolved!=step:
+		resolved=step
+		closure=0.
+		if step==2:
+			last_work=work_center(step)
+			move_view(app.model.building_position("chief")-Vector2(0,59),work_zoom,.83)
+	return closure < (1.28 if step==2 else .78) and last_work.is_finite()
+
+func press_mark(at:Vector2)->void:
+	last_press=at
+	since_press=0.
+
+func track_fx(dt:float)->void:
+	shade.hide()
+	if not app.application_active:return
+	since_press+=dt
+	if resolved>=0:
+		closure+=dt
+		if resolved==2 and active():last_work=work_center(2)
+	if not active() or app.modal:
+		focus_key=""
+		focus_time=0.
+		return
+	reduced=app.reduced_ui_motion()
+	var step:=FirstQuests.current(app.model.state)
+	if FirstQuests.intro_reward_ready(app.model.state,step):return
+	var busy:bool=not app.task.is_empty() or not app.navigation.action.is_empty() or app.model.pending_construction_count("chief")>0
+	if busy:
+		focus_key=""
+		focus_time=0.
+		if app.task=="gather" or step==2:
+			last_work=work_center(step)
+			job_time+=dt
+			if step<2:
+				last_progress=clampf(1.-app.task_remaining/maxf(.01,app.task_total),0.,1.)
+				var label:ResourceIndicator=app.world.resource_labels.get(app.task_target)
+				if is_instance_valid(label):label.hide_action()
+			else:
+				for job in app.model.construction_jobs():
+					if job.kind=="chief":last_progress=BuildingRules.progress(job)
+		return
+	job_time=0.
+	last_work=Vector2.INF
+	if not app.chrome.story_receipts.is_empty() and app.chrome.story_receipts.back().time<.74:return
+	var hint:=next_hint(step)
+	if hint.is_empty():return
+	if hint.key!=focus_key:
+		focus_key=hint.key
+		focus_time=0.
+	focus_time+=dt
+	last_focus=hint.p
+	var delay:=.36 if focus_key=="plot" else .04
+	var power:=1. if reduced else smoothstep(delay,delay+.35,focus_time)
+	var radius:float=hint.radius
+	var size_xy:=Vector2(radius*1.45,radius*1.35)
+	if step==0:size_xy.y*=1.3
+	if focus_key=="confirm":size_xy*=1.42
+	shade.size=get_viewport_rect().size
+	shade.material.set_shader_parameter("dimensions",shade.size)
+	shade.material.set_shader_parameter("focus",last_focus)
+	shade.material.set_shader_parameter("spread",size_xy)
+	shade.material.set_shader_parameter("clock",0. if reduced else age)
+	shade.material.set_shader_parameter("intensity",power)
+	shade.visible=power>.001
+
+func glint(p:Vector2,r:float,a:float)->void:
+	if a<=.005 or r<.85:return
+	draw_circle(p,r*1.6,Color(1.,.65,.08,.14*a),true,-1,true)
+	var shape:=PackedVector2Array()
+	for j in 8:
+		shape.append(p+Vector2.from_angle(j*TAU/8.)*Vector2(.81,1.15)*r*(1. if j%2==0 else .28))
+	draw_colored_polygon(shape,Color(1.,.94,.65,a))
+
+func ripple(p:Vector2,r:float,alpha:float,oval:float)->void:
+	if alpha<=.005:return
+	draw_set_transform(p,0.,Vector2(1.,oval))
+	for j in 3:
+		draw_arc(Vector2.ZERO,r,0,TAU,80,Color(1.,.68,.1,alpha*(.06+j*.05)),14.-4.*j,true)
+	draw_arc(Vector2.ZERO,r,0,TAU,80,Color(1.,.95,.61,.95*alpha),1.8,true)
+	draw_set_transform(Vector2.ZERO)
+
+func finish_fx(p:Vector2,k:float,r:float)->void:
+	var out:=1.-pow(1.-k,3.)
+	ripple(p,r*(.35+.83*out),1.-smoothstep(.16,.88,k),.42)
+	for i in 18:
+		var t:=clampf((k-.04*(i%5))/.8,0.,1.)
+		var angle:=i*2.4
+		var q:=p+Vector2(cos(angle)*r*(.52+.54*t),sin(angle)*r*.36-(38.+float(i%4)*24.)*t)
+		glint(q,2.+float(i%4)*1.35,sin(t*PI))
+
+func draw_prompt(step:int)->void:
+	var hint:=next_hint(step)
+	if hint.is_empty() or hint.key!=focus_key:return
+	var p:Vector2=hint.p
+	if not get_viewport_rect().has_point(p):return
+	var r:float=hint.radius
+	var ground:=hint.has("foot")
+	var base:Vector2=hint.get("foot",p)
+	var t:=maxf(0.,focus_time-(.36 if focus_key=="plot" else .04))
+	var show:=1. if reduced else smoothstep(0.,.27,t)
+	if show<=.001:return
+	var wave:=.45 if reduced else fposmod(t,1.64)/1.64
+	var repeat:=0. if reduced else smoothstep(3.,3.5,t)
+	var cue:=maxf(reminder/.7,repeat)
+	var drop:=1.-smoothstep(.12,.32,wave)+smoothstep(.38,.73,wave)
+	if reduced:drop=.25
+	var pulse:=smoothstep(.22,.33,wave)*(1.-smoothstep(.33,.96,wave))
+	var oval:=.43 if ground else 1.
+	ripple(base,r,show*(.72+.22*pulse),oval)
+	if not reduced:
+		ripple(base,r*(1.+.52*smoothstep(.25,.93,wave)),show*pulse*(.72+.28*cue),oval)
+		for j in 7:
+			var f:=fposmod(t*.64+j*.37,1.)
+			var rot:=j*2.4+.26*t
+			glint(base+Vector2(cos(rot)*r,sin(rot)*r*oval-32.*f),2.5+2.*float(j%2),show*sin(PI*f))
+		if cue>0:ripple(base,r*(1.05+.42*wave),show*cue*(1.-wave),oval)
+	var side:=1. if p.x<app.w-100. else -1.
+	var tip:=p+Vector2(side*(4.+drop*9.),-3.-(13.+cue*6.)*drop)
+	if not reduced:tip+=Vector2(side*27.,-26.)*pow(1.-show,2.)
+	var extent:=minf(88.,(tip.y-4.)/HAND_TIP.y)*(1.-.08*pulse)
+	if extent<10.:return
+	var hand_rect:=Rect2(-HAND_TIP*extent,Vector2.ONE*extent)
+	draw_set_transform(tip,0. if reduced else side*(drop-.5)*.077,Vector2(side,1.))
+	draw_texture_rect(HAND,Rect2(hand_rect.position+Vector2(1,4),hand_rect.size),false,Color(.09,.045,.02,.30*show))
+	draw_texture_rect(HAND,hand_rect,false,Color(1,1,1,show))
+	draw_set_transform(Vector2.ZERO)
+
+func draw_meter(step:int,done:bool)->void:
+	if not last_work.is_finite():return
+	draw_progress(step,done,last_work,1. if done else last_progress,closure,job_time,reduced)
+
+func draw_progress(step:int,done:bool,site:Vector2,progress:float,age_done:float,work_age:float,quiet:bool)->void:
+	var p:=site+Vector2(0,52 if step>=2 else 44)
+	p.x=clampf(p.x,107,app.w-121.)
+	if p.y>app.h-36.:p.y=site.y-140.
+	var k:=clampf(age_done/(1.28 if step>=2 else .78),0.,1.) if done else 0.
+	if not quiet and done:
+		if step>=2:home_light(site,k)
+		else:finish_fx(site,k,59.)
+	var alpha:=1. if quiet else smoothstep(0.,.19,work_age)*(1.-smoothstep(.76,1.,k))
+	if alpha<.01:return
+	var w:=188. if step>=2 and not done else 158.
+	var loc:=p-Vector2(w*.5,21)
+	draw_set_transform(loc,0.,Vector2.ONE)
+	jewel.bg_color=Color(.036,.14,.16,.96*alpha)
+	jewel.border_color=Color(1.,.8,.35,.93*alpha)
+	jewel.shadow_color=Color(.02,.04,.06,.56*alpha)
+	draw_style_box(jewel,Rect2(0,0,w,42))
+	var font:=VillageHudArt.font()
+	var icon:Texture2D=DemoArt.icon("wood" if step==0 else "stone") if step<2 else ConstructionHudArt.texture(ConstructionHudArt.FINAL+"progress-hammer.png")
+	draw_texture_rect(icon,Rect2(10,8,25,25),false,Color(1,1,1,alpha))
+	var label:String=["목재 채집","석재 채집","촌장집 건설","움집 건설"][step]
+	if step==3 and not done:label="터 다지기" if progress<.21 else ("기둥 세우기" if progress<.52 else "지붕 얹기")
+	draw_string(font,Vector2(41,20),label,HORIZONTAL_ALIGNMENT_LEFT,84,13,Color(1,.96,.84,alpha))
+	var digits:="완료" if done else ("준비" if step<2 and app.world.player.activity=="gather_prepare" else "%d%%"%mini(99,floori(100.*progress)))
+	draw_string(font,Vector2(101,20),digits,HORIZONTAL_ALIGNMENT_RIGHT,45,13,Color(1,.83,.4,alpha))
+	under.bg_color=Color(.01,.04,.05,.95*alpha)
+	gild.bg_color=Color(1.,.72,.18,alpha)
+	draw_style_box(under,Rect2(40,26,107,7))
+	if progress>.01:
+		draw_style_box(gild,Rect2(41,27,105*progress,5))
+		draw_line(Vector2(42,28),Vector2(41+105*progress,28),Color(1,.91,.58,.78*alpha),1.)
+		glint(Vector2(41+105*progress,29.5),4.,alpha)
+	draw_set_transform(Vector2.ZERO)
+
+func _draw()->void:
+	if exit_clock>=0.:draw_village()
+	draw_arrival()
+	if not active() or app.modal or not app.application_active:return
+	var step:=FirstQuests.current(app.model.state)
+	var ready:=FirstQuests.intro_reward_ready(app.model.state,step)
+	if ready or app.task=="gather" or app.model.pending_construction_count("chief")>0:
+		draw_meter(step,ready)
+	elif app.navigation.action.is_empty() and shade.visible:
+		draw_prompt(step)
+	if since_press<.48 and not reduced and last_press.is_finite():
+		var f:=since_press/.48
+		ripple(last_press,8.+37.*(1.-pow(1.-f,3.)),1.-f,1.)
+		for j in 10:
+			glint(last_press+Vector2.from_angle(j*2.4)*(14.+(26.+j*2.)*(1.-pow(1.-f,2.))),3.+j%3,sin(PI*f))
+
+# Handover remains optional. It never owns input, quest state or rewards.
+var exit_clock:=-1.
+var card_clock:=-1.
+var offered:=false
+var exit_badge:=StyleBoxFlat.new()
+var prompt_box:=StyleBoxFlat.new()
+var next_ready:=false
+var ribbon:GradientTexture2D
+
+# Keep the first building and free plots in view; the usual player controls take over on movement.
+func frame_settlement()->void:
+	var hero:DemoPlayer=app.world.player
+	var site:Vector2=app.model.building_position("chief")
+	var delta_site:=hero.global_position-site
+	var fit:float=hero.camera.zoom.x/hero.zoom_factor
+	var safe_zoom:=minf((app.w*.50)/maxf(1.,absf(delta_site.x)),(app.h*.39)/maxf(1.,absf(delta_site.y)))
+	var natural:float=saved_zoom if saved_zoom>0 else hero.zoom_factor
+	var z:=clampf(safe_zoom/fit,hero.MIN_ZOOM,natural)
+	var offset:=delta_site*.5
+	offset.y-=16./(fit*z)
+	move_view(site+offset,z,1.18)
+	saved_zoom=-1.
+
+func begin_village()->void:
+	if FirstQuests.current(app.model.state)!=3 or app.model.chief_level()<1:return
+	exit_clock=0.
+	card_clock=-1.
+	offered=false
+	var chief:Vector2=app.world.get_global_transform_with_canvas()*app.model.building_position("chief")
+	if app.reduced_ui_motion():
+		chief=Vector2(app.w,app.h)*.5+(app.model.building_position("chief")-app.world.player.camera_center)*app.world.player.camera.zoom
+	var actor:Vector2=app.world.get_global_transform_with_canvas()*app.world.player.position
+	place_crest(chief,actor)
+	app.audio.story_cue("settled")
+	if not app.reduced_ui_motion():village_dawn()
+	next_ready=app.building_workflow.build_block_reason("hut").is_empty()
+	prompt_box.set_corner_radius_all(13)
+	prompt_box.set_border_width_all(1)
+	prompt_box.shadow_size=5
+	prompt_box.shadow_offset=Vector2(0,2)
+	exit_badge.set_border_width_all(2)
+	exit_badge.set_corner_radius_all(12)
+	var grad:=Gradient.new()
+	grad.offsets=PackedFloat32Array([0.,.12,.32,.5,.68,.88,1.])
+	grad.colors=PackedColorArray([Color("06242800"),Color("05232ce0"),Color("083337fc"),Color("103e3aff"),Color("083337fc"),Color("05232ce0"),Color("06242800")])
+	ribbon=GradientTexture2D.new()
+	ribbon.gradient=grad
+	ribbon.width=384
+	ribbon.height=2
+	if app.reduced_ui_motion():return
+	# Only slide the artwork, leaving button layout and the player's saved fold state alone.
+	for i in app.VILLAGE_ACTIONS.size():
+		var control:Control=app.action_row.get_child(i)
+		var art:Control=control.get_node("ActionVisual")
+		if not control.visible:continue
+		var y:=art.position.y
+		art.position.y+=15.
+		art.modulate.a=.16
+		var tween:=art.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		var delay:float=.17+i*.055
+		tween.tween_property(art,"position:y",y,.44).set_trans(Tween.TRANS_BACK).set_delay(delay)
+		tween.tween_property(art,"modulate:a",1.,.25).set_delay(delay)
+
+func tick_village(dt:float)->void:
+	if exit_clock<0. or not app.application_active:return
+	if app.screen!="play" or app.modal or app.world_map_open or FirstQuests.current(app.model.state)!=3:
+		exit_clock=-1.
+		return
+	exit_clock+=dt
+	if app.choosing_plot or app.model.pending_construction_count("hut")>0:
+		exit_clock=-1.
+		return
+	if (app.build_side.visible or app.first_book.visible):
+		offered=true
+		card_clock=maxf(card_clock,0.)+dt
+	elif offered or exit_clock>10.:
+		exit_clock=-1.
+	if card_clock>6.:exit_clock=-1.
+
+func draw_village()->void:
+	if exit_clock<0. or not app.application_active or app.modal or app.screen!="play" or app.world_map_open:return
+	var quiet:bool=app.reduced_ui_motion()
+	var t:=exit_clock
+	if (app.build_side.visible or app.first_book.visible):return
+	if t<2.75:crest(t,quiet)
+	if t>2.36 and next_ready and app.build_button.is_visible_in_tree() and not app.build_button.disabled:
+		var box:Rect2=app.build_button.get_global_rect()
+		var a:=smoothstep(2.36,2.70,t)*(1.-smoothstep(7.,7.4,t))
+		var pos:=box.get_center()-Vector2(4.,0.)
+		if not quiet:
+			ripple(pos+Vector2(0,-3),box.size.x*.54,a*(.67+.24*sin(4.*t)),1.)
+		whisper(Vector2(pos.x,box.position.y-23.),"움집 짓기",a,quiet)
+
+func whisper(at:Vector2,message:String,a:float,quiet:bool)->void:
+	if a<=.005:return
+	var w:=FigmaArt.BODY.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+34.
+	var x:=clampf(at.x,app.safe.x+12.+w*.5,app.w-app.safe.x-12.-w*.5)
+	var y:=at.y if quiet else at.y+2.*sin(4.5*exit_clock)
+	prompt_box.bg_color=Color(.028,.14,.15,.97*a)
+	prompt_box.border_color=Color(1.,.8,.31,a)
+	prompt_box.shadow_color=Color(0,.03,.04,.56*a)
+	draw_style_box(prompt_box,Rect2(x-w*.5,y-17,w,34))
+	draw_colored_polygon(PackedVector2Array([Vector2(at.x-7,y+16),Vector2(at.x+7,y+16),Vector2(at.x,y+24)]),Color(1.,.8,.31,a))
+	draw_string(FigmaArt.BODY,Vector2(x-w*.5,y+6),message,HORIZONTAL_ALIGNMENT_CENTER,w,17,Color(1.,.92,.66,a))
+
+var sunrise:ColorRect
+var banner_anchor:=Vector2.ZERO
+var banner_scale:=1.
+func village_dawn()->void:
+	if is_instance_valid(sunrise):sunrise.queue_free()
+	sunrise=ColorRect.new()
+	sunrise.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	sunrise.z_index=100
+	sunrise.material=ShaderMaterial.new()
+	sunrise.material.shader=preload("res://scripts/settled_glow.gdshader")
+	sunrise.hide()
+	app.world.add_child(sunrise)
+	tree_exiting.connect(sunrise.queue_free,CONNECT_ONE_SHOT)
+
+func update_dawn()->void:
+	if not is_instance_valid(sunrise):return
+	if exit_clock<0. or exit_clock>2.94 or app.screen!="play" or app.world_map_open or app.modal or (app.build_side.visible or app.first_book.visible) or app.choosing_plot or app.reduced_ui_motion():
+		sunrise.queue_free()
+		sunrise=null
+		return
+	var xf:Transform2D=app.world.get_global_transform_with_canvas()
+	var inv:=xf.affine_inverse()
+	var bounds:=get_viewport_rect().size
+	sunrise.position=inv*Vector2.ZERO
+	sunrise.size=inv.basis_xform(bounds)
+	var roof:Vector2=xf*(app.model.building_position("chief")-Vector2(0,82))
+	sunrise.material.set_shader_parameter("origin",roof/bounds)
+	sunrise.material.set_shader_parameter("aspect",Vector2(bounds.x/bounds.y,1.))
+	sunrise.material.set_shader_parameter("energy",smoothstep(0.,.46,exit_clock)*(1.-smoothstep(.95,2.9,exit_clock)))
+	sunrise.show()
+
+func place_crest(chief:Vector2,actor:Vector2)->void:
+	var inset:=Vector2(app.safe)
+	banner_scale=clampf((app.w-2.*inset.x-535.)/415.,.77,1.)
+	var top:=Vector2(app.w*.5,125.+inset.y)
+	var low:=Vector2(app.w*.5,app.h-161.-inset.y)
+	var spare:=Vector2(inset.x+177.,app.h*.54)
+	var best:=INF
+	for p:Vector2 in [top,low,spare]:
+		var span:=.79 if p==spare else banner_scale
+		var rect:=Rect2(p-Vector2(198,50)*span,Vector2(396,100)*span)
+		var cost:=0. if p==top else (55. if p==low else 175.)
+		for area:Rect2 in [Rect2(chief-Vector2(61,105),Vector2(122,150)),Rect2(actor-Vector2(35,90),Vector2(70,114)),Rect2(inset,Vector2(253,173)),Rect2(Vector2(app.w-inset.x-142,58),Vector2(142,130))]:
+			cost+=area.intersection(rect).get_area()
+		if cost<best:
+			best=cost
+			banner_anchor=p
+	if banner_anchor==spare:banner_scale=.79
+
+func leaf(p:Vector2,q:Vector2,r:float,tint:Color)->void:
+	var v:=(p-q).orthogonal().normalized()*r
+	var mid:=p.lerp(q,.43)
+	draw_colored_polygon(PackedVector2Array([p,mid+v,q,mid-v]),tint)
+	draw_line(p,q,Color(1.,.97,.72,.42*tint.a),.72,true)
+
+func crest(t:float,quiet:bool)->void:
+	var a:=smoothstep(.02,.34,t)*(1.-smoothstep(2.13,2.75,t))
+	if a<.01:return
+	var k:=1. if quiet else smoothstep(0.,.53,t)
+	var pos:=banner_anchor+Vector2(0,7.*(1.-k))
+	var span:=banner_scale*(.962+.038*k)
+	draw_set_transform(pos,0,Vector2.ONE*span)
+	var bg:=Color(.019,.093,.112,.95*a)
+	var gold:=Color(1.,.78,.32,a)
+	var rim:=Color(1.,.92,.61,.94*a)
+	var amber:=Color(.74,.39,.12,.95*a)
+	var length:=153.+k*11.
+	# Pair of folded, tapering silk ends with a warm lit hem.
+	for d:float in [-1.,1.]:
+		var end:=length+29.
+		var tail:=PackedVector2Array([Vector2(d*134,-23),Vector2(d*end,-33),Vector2(d*(end-12),-2),Vector2(d*(end+4),28),Vector2(d*132,25)])
+		draw_colored_polygon(tail,Color(.036,.205,.23,a))
+		draw_polyline(tail,amber,1.8,true)
+		draw_colored_polygon(PackedVector2Array([Vector2(d*133,26),Vector2(d*153,36),Vector2(d*164,13)]),bg)
+		draw_line(Vector2(d*(end-4),-29),Vector2(d*(end-15),-2),gold,1.,true)
+		draw_line(Vector2(d*(end-15),-2),Vector2(d*(end-1),25),gold,1.,true)
+	var body:=PackedVector2Array([Vector2(-length,-24),Vector2(-length+11,-38),Vector2(-37,-38),Vector2(0,-44),Vector2(37,-38),Vector2(length-11,-38),Vector2(length,-24),Vector2(length,22),Vector2(length-11,37),Vector2(37,37),Vector2(0,42),Vector2(-37,37),Vector2(-length+11,37),Vector2(-length,22),Vector2(-length,-24)])
+	var fill:=body.slice(0,body.size()-1)
+	draw_colored_polygon(Transform2D(0.,Vector2(0,4))*fill,Color(.12,.075,.017,.36*a))
+	draw_colored_polygon(fill,bg)
+	draw_texture_rect(ribbon,Rect2(-length,-36,length*2.,72.),false,Color(1,1,1,a*.84))
+	draw_polyline(body,amber,3.,true)
+	draw_polyline(body,rim,1.25,true)
+	draw_polyline(Transform2D(0.,Vector2(.976,.895),0.,Vector2.ZERO)*body,Color(.86,.65,.29,.74*a),1.,true)
+	for d:float in [-1.,1.]:
+		var stem:=PackedVector2Array()
+		for j in 8:
+			var b:=.185*j
+			var root:=Vector2(d*(96.+40.*sin(b)),23.-43.*(1.-cos(b)))
+			stem.append(root)
+			var f:=a*(1. if quiet else smoothstep(.02+.04*j,.30+.04*j,t))
+			leaf(root,root+Vector2(d*3.,-11.).rotated(-d*b*.83),2.8,Color(1.,.73+j*.024,.34,f))
+			leaf(root,root+Vector2(d*12.,2.).rotated(-d*b*.8),2.25,Color(.98,.59+j*.037,.18,f))
+		draw_polyline(stem,gold,1.15,true)
+		glint(Vector2(d*150,0),4.,a)
+		draw_line(Vector2(d*53,-16),Vector2(d*88,-16),Color(.99,.79,.49,.63*a),1.,true)
+		glint(Vector2(d*51,-16),3.,a)
+		if not quiet:
+			var x:=clampf((t-.28)/.68,0.,1.)
+			glint(Vector2(d*(32.+117.*x),-37.),7.,a*sin(PI*x))
+	draw_string(FigmaArt.BODY,Vector2(-88,-11),"마을 길잡이",HORIZONTAL_ALIGNMENT_CENTER,176,15,Color(1.,.83,.50,a))
+	draw_string(FigmaArt.TITLE,Vector2(-105,23),"첫 정착 완료",HORIZONTAL_ALIGNMENT_CENTER,210,32,Color(.01,.055,.06,a))
+	draw_string(FigmaArt.TITLE,Vector2(-105,21),"첫 정착 완료",HORIZONTAL_ALIGNMENT_CENTER,210,32,Color(1.,.95,.77,a))
+	for y:float in [-41.,40.]:
+		leaf(Vector2(-9,y),Vector2(9,y),6.7,amber)
+		leaf(Vector2(-6,y),Vector2(6,y),4.7,rim)
+	if not quiet:
+		for j in 21:
+			var f:=clampf((t-.031*j)/1.54,0.,1.)
+			var p:=Vector2((1. if j%2==0 else -1.)*(118.+j%5*13.+32.*f),36.-f*(65.+j%4*15.))
+			haze(p,9.,Color(1.,.72,.12,a*.42*sin(PI*f)))
+			glint(p,2.3+j%3,a*sin(PI*f))
+	draw_set_transform(Vector2.ZERO)
+
+func home_light(p:Vector2,k:float)->void:
+	var fade:=1.-smoothstep(.50,1.,k)
+	var site_scale:=clampf(app.world.player.camera.zoom.x/.68,.66,1.34)
+
+	var base:=p+Vector2(0,3)
+
+	for j in 22:
+		var a:=j*2.40
+		var f:=smoothstep(.012*(j%6),.84,k)
+		var q:=base+Vector2(cos(a)*(72.+58.*f),sin(a)*(24.+19.*f)-13.*f)*site_scale
+		var tint:=Color(1.,.84,.55,fade*(.42+.14*sin(a))*sin(PI*pow(f,.52)))
+		haze(q,(14.+28.*f)*site_scale,tint)
+	var roof:=base-Vector2(0,83)*site_scale
+	haze(roof,122.*site_scale,Color(1.,.80,.30,.30*fade))
+	for j in 31:
+		var f:=clampf((k-.011*j)/.65,0.,1.)
+		var a:=j*2.4
+		var pos:=base+Vector2(cos(a)*(72.+28.*f)+sin(4.*f+a)*10.,sin(a)*25.-(92.+j%4*28.)*f)*site_scale
+		var alpha:=sin(PI*f)
+		haze(pos,11.,Color(1.,.71,.09,alpha*.76))
+		glint(pos,(2.7+j%4)*alpha,alpha)
+	if k<.66:
+		var spark:=sin(PI*k/.66)
+		glint(roof+Vector2(-34,-9),11.*spark,spark)
+var soft:GradientTexture2D
+func haze(at:Vector2,radius:float,tint:Color)->void:
+	if soft==null:
+		soft=GradientTexture2D.new()
+		soft.width=96
+		soft.height=96
+		soft.fill=GradientTexture2D.FILL_RADIAL
+		soft.fill_from=Vector2(.5,.5)
+		soft.fill_to=Vector2(1.,.5)
+		soft.gradient=Gradient.new()
+		soft.gradient.offsets=PackedFloat32Array([0.,.35,.68,1.])
+		soft.gradient.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.71),Color(1,1,1,.21),Color(1,1,1,0)])
+	draw_texture_rect(soft,Rect2(at-Vector2.ONE*radius,Vector2.ONE*radius*2.),false,tint)
+
+
+# A suggestion only. All land continues to use normal cost, collision and placement rules.
+var home_hint:=Vector2.INF
+var home_clock:=0.
+var home_focus:=Vector2.INF
+var home_glow:=-1.
+var home_job:={}
+var last_job_age:=0.
+var guest_clock:=0.
+func suggest_home()->void:
+	home_hint=Vector2.INF
+	home_clock=0.
+	var chief:Vector2=app.model.building_position("chief")
+	for radius:float in [338.,395.,473.,550.,655.]:
+		for j:int in [1,7,-1,9,2,6,0,8,3,5,10,14,4,12,11,13,15]:
+			var q:=chief+Vector2.from_angle(TAU*j/16.)*radius
+			if not app.world.placement_requirement("hut",q).is_empty():continue
+			home_hint=q
+			var at:=q.lerp(chief,.37)-Vector2(0,47.)
+			move_view(at,1.17,.86)
+			return
+
+func home_path(dt:float)->void:
+	if app.screen!="play" or not app.application_active or app.world_map_open or app.modal or not is_instance_valid(app.world) or not app.model.state.get("guided_intro",false):return
+	if home_job.is_empty() and FirstQuests.current(app.model.state)==3 and app.model.pending_construction_count("hut")>0:
+		for job in app.model.construction_jobs():
+			if job.kind=="hut":
+				home_job=job
+				home_focus=DemoConfig.point(job.position)
+				last_job_age=0.
+				break
+	if not home_job.is_empty():
+		if app.model.pending_construction_count("hut")==0:home_job={}
+		else:
+			last_job_age+=dt
+			var current_job:Dictionary=app.building_workflow.construction_job(str(home_job.uid))
+			if not current_job.is_empty():home_job=current_job
+	if home_hint.is_finite():
+		if not app.choosing_plot or app.build_kind!="hut" or app.build_preview.active():home_hint=Vector2.INF
+		else:home_clock+=dt
+	if home_glow>=0.:
+		home_glow+=dt
+		if home_glow>1.25:home_glow=-1.
+	if FirstQuests.current(app.model.state)==4 and app.model.family_available():guest_clock+=dt
+	else:guest_clock=0.
+
+func house_started(at:Vector2)->void:
+	home_focus=at
+	move_view(at-Vector2(0,51.),1.37,.91)
+func house_done(at:Vector2)->void:
+	home_focus=at
+	home_glow=0.
+
+func draw_arrival()->void:
+	if app.screen!="play" or app.modal or not app.application_active or app.world_map_open or not is_instance_valid(app.world) or not app.model.state.get("guided_intro",false) or (app.build_side.visible or app.first_book.visible):return
+	var tf:Transform2D=app.world.get_global_transform_with_canvas()
+	var quiet:bool=app.reduced_ui_motion()
+	if home_hint.is_finite() and app.choosing_plot and not app.build_preview.active():
+		var q:=tf*home_hint
+		var a:=1. if quiet else smoothstep(.49,.89,home_clock)
+		if a<=.01 or q.y<124. or q.y>app.h-109. or q.x<85. or q.x>app.w-85.:return
+		var phase:=.42 if quiet else fposmod(home_clock*.69,1.)
+		var c:=Color(1.,.81,.22,.14*a)
+		draw_set_transform(q,0.,Vector2(1.,.48))
+		draw_circle(Vector2.ZERO,70.,c,true,-1,true)
+		draw_set_transform(Vector2.ZERO)
+		ripple(q,65.,a,.48)
+		if not quiet:ripple(q,65.+29.*phase,a*(1.-phase),.48)
+		var shadow_rect:=BuildingVisuals.display_rect("hut",1,230.)
+		draw_texture_rect(BuildingVisuals.texture("hut",1),tf*Rect2(home_hint+shadow_rect.position,shadow_rect.size),false,Color(1.1,1.12,.98,.5*a))
+		whisper(q-Vector2(0,110),"추천 터",a,true)
+		var tip:=q+Vector2(0,-2.-6.*sin(phase*PI))
+		draw_texture_rect(HAND,Rect2(tip-HAND_TIP*70.,Vector2.ONE*70.),false,Color(1,1,1,a))
+	elif not home_job.is_empty() or (home_glow>=0. and home_focus.is_finite()):
+		var point:Vector2=tf*home_focus
+		if not get_viewport_rect().grow(6.).has_point(point):return
+		var done:=home_glow>=0.
+		var ratio:=1. if done else BuildingRules.progress(home_job)
+		if not quiet and not done:
+			for j in 16:
+				var f:=fposmod(last_job_age*1.18+j*.367,1.)
+				var p:=point+Vector2(cos(2.4*j)*(49.+23.*f),16*sin(2.4*j)-f*24.)
+				haze(p,10.+13.*f,Color(1.,.81,.48,.32*sin(f*PI)*smoothstep(0.,.12,ratio)))
+		draw_progress(3,done,point,ratio,home_glow,last_job_age,quiet)
+	elif guest_clock>0. and app.family.bubble.is_visible_in_tree() and not app.world.visitors.is_empty():
+		var q:Vector2=tf*app.world.visitors[0].position
+		var f:=.55 if quiet else fposmod(guest_clock*.67,1.)
+		ripple(q,36.,.89,.44)
+		if not quiet:ripple(q,36.+20.*f,.8*(1.-f),.44)
+		var pt:Vector2=app.family.bubble.get_global_rect().end-Vector2(3,14)
+		draw_texture_rect(HAND,Rect2(pt-HAND_TIP*55.+Vector2(0,-5.*sin(PI*f)),Vector2.ONE*55.),false)

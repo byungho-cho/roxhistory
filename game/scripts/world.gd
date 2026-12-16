@@ -497,12 +497,16 @@ func select_site(id:int)->bool:
 func clear_site()->void:
 	selected_site=-1;queue_redraw()
 
-func gather_stand(target: Vector2, resource_kind: String="wood") -> Vector2:
+func gather_stand(target: Vector2, resource_kind: String="wood", from_front:=false) -> Vector2:
 	# Keep the short contact stance clear of huts and scenery, without teleporting.
 	var side: float=-1.0 if player.position.x<=target.x else 1.0
 	var reach:=47.0 if resource_kind=="stone" else 53.0
-	for x in [side*reach,-side*reach]:
-		for y in ([16,24,32] if resource_kind=="stone" else [-8,0,8]):
+	var offsets:=[side*reach,-side*reach]
+	if from_front:
+		var distance:=99. if resource_kind=="wood" else 94.
+		offsets=[side*distance,-side*distance,side*reach,-side*reach]
+	for x in offsets:
+		for y in ([16,24,32] if resource_kind=="stone" else ([10,8,0,-8] if from_front else [-8,0,8])):
 			var candidate:=target+Vector2(x,y)
 			var at:=player.transform;at.origin=candidate
 			if not player.test_move(at,Vector2.ZERO,null,0.08,true):return candidate

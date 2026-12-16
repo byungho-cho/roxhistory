@@ -23,6 +23,7 @@ var mouse_move_candidate := ""
 func _init(owner_app: Node) -> void: app=owner_app
 func clear() -> void:
 	if is_instance_valid(app.tutorial):app.tutorial.pointer=-2
+	if is_instance_valid(app.first_book):app.first_book.cancel_pointer()
 	if is_instance_valid(app.build_side):app.build_side.cancel_pointer()
 	if is_instance_valid(app.build_preview) and not app.build_preview.moving_key.is_empty(): app.cancel_build_preview()
 	moving_key=""
@@ -67,6 +68,8 @@ func _input(event: InputEvent) -> void:
 	if not app.modal and app.application_active and is_instance_valid(app.tutorial) and app.tutorial.active():
 		if app.tutorial.handle_pointer(event):get_viewport().set_input_as_handled()
 		return
+	if not app.modal and is_instance_valid(app.first_book) and app.first_book.handle_input(event):
+		get_viewport().set_input_as_handled();return
 	if not app.modal and is_instance_valid(app.build_side) and app.build_side.handle_input(event):
 		get_viewport().set_input_as_handled();return
 	if app.map_transition_active:return
