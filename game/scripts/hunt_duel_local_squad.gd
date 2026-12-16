@@ -3488,6 +3488,49 @@ func _emit_pose_audio() -> void:
 		var voice_unit:Dictionary=units[index]
 		story_audio_clock.emit(str(voice_unit.id),str(voice_unit.move),float(voice_unit.age))
 
+# Check the finished camera and pose, including pans while paused. Only
+# defer one-shot texture updates. Simulation and all world effects still run.
+var _deferred_views:Dictionary={}
+
+func _enter_tree()->void:
+	RenderingServer.frame_pre_draw.connect(_cull_actor_textures)
+
+func _exit_tree()->void:
+	RenderingServer.frame_pre_draw.disconnect(_cull_actor_textures)
+	_resume_deferred_views()
+
+func _resume_deferred_views()->void:
+	for target in _deferred_views:
+		if is_instance_valid(target) and target.render_target_update_mode==SubViewport.UPDATE_DISABLED:
+			target.render_target_update_mode=SubViewport.UPDATE_ONCE
+	_deferred_views.clear()
+
+func _cull_actor_textures()->void:
+	if ended or units.is_empty() or story_encounter.is_empty():
+		if not _deferred_views.is_empty():_resume_deferred_views()
+		return
+	var screen:=get_viewport_rect().grow(2.)
+	for u in units:
+		if u.get("hp",0)<=0 or u.get("story_dormant",false) or not is_instance_valid(u.get("actor")):continue
+		var view:HybridCharacter=u.actor.preview
+		if not is_instance_valid(view) or not view.viewport or not view.display:continue
+		var target:=view.viewport
+		var pending:=_deferred_views.has(target)
+		if target.render_target_update_mode!=SubViewport.UPDATE_ONCE:
+			if not pending:continue
+			if target.render_target_update_mode!=SubViewport.UPDATE_DISABLED:
+				_deferred_views.erase(target)
+				continue
+		var sprite:=view.display
+		var visible_now:=sprite.is_visible_in_tree() and view.modulate.a>0. and sprite.self_modulate.a>0. and screen.intersects(sprite.get_global_transform_with_canvas()*sprite.get_rect())
+		if visible_now:
+			if pending:
+				_deferred_views.erase(target)
+				target.render_target_update_mode=SubViewport.UPDATE_ONCE
+		else:
+			target.render_target_update_mode=SubViewport.UPDATE_DISABLED
+			_deferred_views[target]=true
+
 func _draw_pose(dt:float)->void:
 	if ally_slots>4 and units.size()>4 and units[4].get("actor")!=null and is_instance_valid(units[4].actor.preview) and units[4].actor.preview.dust!=null:
 		units[4].actor.preview.dust.reset()

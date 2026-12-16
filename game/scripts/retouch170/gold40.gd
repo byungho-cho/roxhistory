@@ -100,6 +100,7 @@ func slash(a,b,bow,w,age,span,ttl):
  draw_layers(p,widths,al)
  var tip=p[-1]
  gleam(tip,Vector2(w*2,w*1.5),Color(1,.81,.22,.53*(1.-smoothstep(span,span+3.,age))))
+var particles=preload("res://scripts/combat_particle_batch.gd").new()
 func burst(c,age,g):
  if age<0 or age>14:return
  var t=age/14.
@@ -110,8 +111,9 @@ func burst(c,age,g):
   var dir=Vector2.from_angle(i*2.399+.4)*Vector2(1,.81)
   var end=c+dir*g*(19.+(i*19)%49)*k+Vector2(0,t*t*15)
   var length=g*(6.+i%10)*(1.-t)
-  fx_canvas.draw_line(end-dir*length,end,Color(1,.75+.05*(i%5),.37,1.-t),(.85+i%3*.44)*(1.-t),true)
-  gleam(end,Vector2(3,3),Color(1,.72,.09,.48*(1.-t)))
+  particles.ray(end-dir*length,end,Color(1,.75+.05*(i%5),.37,1.-t),(.85+i%3*.44)*(1.-t))
+  particles.halo(end,Vector2(3,3),Color(1,.72,.09,.48*(1.-t)))
+ particles.flush(fx_canvas,soft_tex)
 func motion():
  fx_canvas=battle.paint;fx_canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
  var f=float(frame35)
@@ -134,8 +136,9 @@ func motion():
    var ray=Vector2.from_angle(i*2.4)
    var v=fposmod(u+i*.19,1.)
    var dotpos=center+ray*(1.-v*v)*49.
-   gleam(dotpos,Vector2(4,4),Color(1,.86,.23,sin(PI*v)*u))
-   fx_canvas.draw_line(dotpos,dotpos+ray*v*6.,Color(1,.92,.42,sin(PI*v)*u),1.,true)
+   particles.halo(dotpos,Vector2(4,4),Color(1,.86,.23,sin(PI*v)*u))
+   particles.ray(dotpos,dotpos+ray*v*6.,Color(1,.92,.42,sin(PI*v)*u),1.)
+  particles.flush(fx_canvas,soft_tex)
  slash(a+axis*25.,far,-n*5.,15.,f-40.,5.,11.)
  burst(c,f-44.,.86)
  slash(far+axis*12.,a,n*6.,19.,f-51.,5.,11.)

@@ -92,6 +92,7 @@ func sync(cue,b,e):
  wave.material.set_shader_parameter("extent",bounds.size)
  wave.show()
 
+var particles=preload("res://scripts/combat_particle_batch.gd").new()
 func draw_floor(cue):
  if grade==0:return
  var layer=cue.ground
@@ -107,7 +108,8 @@ func draw_floor(cue):
    var v=Vector2(cos(a),sin(a)*.44)
    var f=fposmod(elapsed*1.48+j*.618,1.)
    var spot=center+v*scale*(41.+(1.-f)*89.)
-   layer.draw_line(spot,spot-v*(6.+f*15.),Color(.72,1.,.88,k*sin(PI*f)*.86),1.7,true)
+   particles.ray(spot,spot-v*(6.+f*15.),Color(.72,1.,.88,k*sin(PI*f)*.86),1.7)
+  particles.flush(layer,cue.glow)
  burst(layer,cue.glow,stamp,phase,scale*.70)
  burst(layer,cue.glow,target,-t,scale)
 
@@ -125,7 +127,7 @@ func burst(layer,texture,at,age,size):
   var k=fposmod(j*.382,1.)
   var p=at+v*(r*(.48+.58*k))
   var radius=Vector2(20,13)*size*(.62+f+k*.5)
-  layer.draw_texture_rect(texture,Rect2(p-radius,2.*radius),false,Color(.96,.78,.51,.86*fade))
+  particles.halo(p,radius,Color(.96,.78,.51,.86*fade))
   # Keep both pressure rings and the dust, thin only overlapping chips.
   if j%2==1 or fade<.15:continue
   var lift=sin(PI*f)*(16.+k*42.)*size
@@ -133,8 +135,9 @@ func burst(layer,texture,at,age,size):
   var side=Vector2.from_angle(a+f*5.)*(2.+k*3.)*size*fade
   if side.length()<.4:continue
   var normal=side.orthogonal()
-  layer.draw_colored_polygon([stone-side,stone+normal,stone+side,stone-normal*.65],Color(.34,.19,.10,fade))
-  layer.draw_line(stone-side,stone-normal*.65,Color(1.,.82,.43,fade),1.25,true)
+  particles.quad(stone-side,stone+normal,stone+side,stone-normal*.65,Color(.34,.19,.10,fade))
+  particles.ray(stone-side,stone-normal*.65,Color(1.,.82,.43,fade),1.25)
+ particles.flush(layer,texture)
 
 # Both broken rings share topology across the stomp and contact bursts.
 # Bake angles during the warning, preserving the original arc painter order.
