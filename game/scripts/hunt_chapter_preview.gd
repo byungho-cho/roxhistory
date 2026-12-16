@@ -13,9 +13,10 @@ var chapter := 1
 var forest_unlocked := false
 # The selection screen supplies access. Previewing a chapter never unlocks it.
 var lakeside_unlocked := false
+var mountain_unlocked := false
 
 func _can_view_intro() -> bool:
-	return (chapter == 1 and forest_unlocked) or (chapter == 2 and lakeside_unlocked)
+	return (chapter == 1 and forest_unlocked) or (chapter == 2 and lakeside_unlocked) or (chapter == 3 and mountain_unlocked)
 
 var whale := TextureRect.new()
 var landscape := TextureRect.new()
@@ -685,6 +686,7 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 
 func _status() -> String:
+	if chapter == 3 and mountain_unlocked: return "1번 돌을 눌러 바위산 시청"
 	if chapter == 2 and lakeside_unlocked: return "1번 돌을 눌러 반구대 물가 시청"
 	if chapter == 1:
 		return "1번 돌을 눌러 숲길 시청" if forest_unlocked else "1-10 클리어 후 2-1 해금"

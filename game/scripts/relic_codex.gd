@@ -61,7 +61,7 @@ func _update_record_hold() -> void:
 func _can_play() -> bool:
 	if current_book != 0: return false
 	if chapter == 0: return _record_found(app.model.state)
-	return chapter in [1, 2] and _unlocked(chapter)
+	return RECORD_PREVIEWS.has(chapter) and _unlocked(chapter)
 
 const RECORD_TITLE := "해 지기 전에"
 const CHAPTER_ONE_RECORD_ID := "record_ch1_before_sunset"
@@ -801,7 +801,7 @@ func _preview_record() -> void:
 	var ready := _can_play()
 	var unlocked := _unlocked(chapter)
 	var title := _chapter_title(chapter)
-	var id := "RelicReplayForest" if chapter == 1 else "RelicReplayLake"
+	var id: String = ["RelicReplayForest","RelicReplayLake","RelicReplayMountain"][chapter-1]
 	var card: Control = _hit(canvas,id,title+" 다시보기",RECORD_CARD,_play_record) if ready else _line(canvas,RECORD_CARD,Color.TRANSPARENT)
 	if not ready: card.name = "ForestRegistered" if chapter == 1 else "RecordPreview%d" % (chapter+1)
 	_surface(card,Rect2(0,0,494,280),"fff2ba","bc7e27",Color.TRANSPARENT,3)
@@ -811,11 +811,10 @@ func _preview_record() -> void:
 	if ready or not unlocked:
 		_glyph(card,"icon-play.svg" if ready else "lock-silver.png",Rect2(220,113,54,54))
 	_paper(title,Rect2(25,217,295,38),29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,card)
-	_paper(["1분 1초","1분 22초","준비 중"][chapter-1],Rect2(351,229,118,26),18,IVORY,RIGHT,card)
+	_paper(["1분 1초","1분 27초","1분 17초"][chapter-1],Rect2(351,229,118,26),18,IVORY,RIGHT,card)
 	if chapter == 1 and Forest.watched(app.model.state) and ready and _is_new(FOREST_ID):
 		_image(card,"badge-new.png",Rect2(18,18,46,20),TextureRect.STRETCH_SCALE)
 	var hint := "길게 눌러 잠금 해제" if not unlocked else "길게 눌러 잠금"
-	if chapter == 3: hint = "영상 준비 중  ·  " + hint
 	_paper(hint,Rect2(900,523,492,45),22,SUB,CENTER)
 
 
@@ -847,7 +846,7 @@ func _records() -> void:
 var skipped_ahead:=false
 func _play_record() -> void:
 	if animating or is_instance_valid(player) or not _can_play(): return
-	var stream := load([HuntChapterOneCatalog.INTRO_VIDEO_PATH, Forest.VIDEO, "res://assets/video/chapter-three/chapter3_visual.ogv"][chapter]) as VideoStream
+	var stream := load(CHAPTER_RECORD_PLAYBACK.video_path(chapter+1)) as VideoStream
 	if stream == null:
 		app.toast("인트로를 불러오지 못했어요.")
 		return
@@ -949,9 +948,9 @@ func _enter_player(stream: VideoStream) -> void:
 	replay_pause = _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(212,867,43,46),_toggle_playback)
 	playback_icon = _image(replay_pause,"player-play.svg",Rect2(5,11,29,29))
 	pause_mark = _text(replay_pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
-	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi([CHAPTER_RECORD_PLAYBACK.DURATION, Forest.LENGTH, 82.0][chapter])),Rect2(701,866,270,48),24,MUTED,false,CENTER)
+	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi([CHAPTER_RECORD_PLAYBACK.DURATION, Forest.LENGTH, 87., 77.][chapter])),Rect2(701,866,270,48),24,MUTED,false,CENTER)
 	skipped_ahead=false
-	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app, chapter == 1, chapter == 2)
+	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app, chapter+1)
 	chapter_record.add_fast_forward(canvas, app, Rect2(1308, 862, 152, 55), 25.0)
 	chapter_record.completed.connect(_complete_record)
 	_fit()
@@ -1047,14 +1046,18 @@ func _confirm_record_skip() -> void:
 
 func _complete_record()->void:
 	var earned:bool=chapter == 0 and not skipped_ahead and chapter_record.ended
-	await _close_record()
+	var card = app.show_record_credits(chapter+1)
+	await card.read_finished
+	_close_record(true)
+	card.reveal_destination()
+	await card.dismissed
 	if earned and is_inside_tree():app.replay_reward()
 
-func _close_record() -> void:
+func _close_record(under_card := false) -> void:
 	if animating or not is_instance_valid(player): return
 	animating = true
 	sync_record_playback()
-	var travel: bool = not app.reduced_ui_motion()
+	var travel: bool = not under_card and not app.reduced_ui_motion()
 	if travel:
 		var poster := _image(canvas,_poster(),VIDEO_FRAME,TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 		poster.modulate.a = 0.

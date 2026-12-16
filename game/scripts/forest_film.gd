@@ -12,7 +12,7 @@ var closing := false
 func _ready() -> void:
 	color = Color.BLACK
 	z_index = 10
-	video.stream = load(Record.VIDEO if chapter_number == 2 else "res://assets/video/chapter-three/chapter3_visual.ogv")
+	video.stream = load(Playback.video_path(chapter_number))
 	if not video.stream:
 		app.toast("영상을 열지 못했어요.")
 		queue_free()
@@ -29,7 +29,7 @@ func _ready() -> void:
 	app.install_speaker_icon(speaker, true)
 	app.update_speaker_icon(speaker,app.settings.get_value("app","sound",true))
 	for key in ["normal","hover","pressed","focus"]: speaker.add_theme_stylebox_override(key,StyleBoxEmpty.new())
-	playback = Playback.new(video, app, chapter_number == 2, chapter_number == 3)
+	playback = Playback.new(video, app, chapter_number)
 	playback.add_skip_control(self,app,request_skip,Vector2(176,76))
 	playback.add_fast_forward(self,app,Rect2(0,0,152,76),0.,true)
 	playback.add_first_view_overlay(self)
@@ -53,7 +53,7 @@ func _process(delta: float) -> void:
 func request_skip() -> void:
 	if closing or app.modal: return
 	playback.set_suspended(true)
-	app.show_modal("숲길 시청을 종료할까요?" if chapter_number == 2 else "반구대 물가 시청을 종료할까요?", "%d-1에서 다시 시청할 수 있어요." % chapter_number, [
+	app.show_modal("%s 시청을 종료할까요?" % ["숲길", "반구대 물가", "바위산"][chapter_number - 2], "%d-1에서 다시 시청할 수 있어요." % chapter_number, [
 		{"text":"취소","action":app.close_modal},
 		{"text":"확인","action":finish.bind(false),"primary":true}
 	],false,true,false,Vector2(510,270))
@@ -61,6 +61,9 @@ func request_skip() -> void:
 func finish(completed: bool) -> void:
 	if closing: return
 	closing = true
+	var awarded: bool = completed and chapter_number == 2 and app.forest_entry_unlocked() and not Record.watched(app.model.state) and Record.complete(app.model)
+	var card = app.show_record_credits(chapter_number) if completed else null
+	if completed: await card.read_finished
 	if app.modal: app.close_modal()
 	video.stop()
 	var preview := get_parent()
@@ -69,7 +72,10 @@ func finish(completed: bool) -> void:
 	hide()
 	name = "ForestFilmClosing"
 	app.sync_audio()
+	if completed:
+		card.reveal_destination()
+		await card.dismissed
+		if awarded: app.show_craft_reward("forest")
+		elif chapter_number == 2 and app.forest_entry_unlocked() and not Record.watched(app.model.state):
+			app.show_error("시청 기록과 보상을 저장하지 못했습니다.")
 	queue_free()
-	if chapter_number == 2 and completed and app.forest_entry_unlocked() and not Record.watched(app.model.state):
-		if Record.complete(app.model): app.show_craft_reward("forest")
-		else: app.show_error("시청 기록과 보상을 저장하지 못했습니다.")

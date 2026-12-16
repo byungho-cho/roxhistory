@@ -2,7 +2,11 @@ extends RefCounted
 
 const Caption := preload("res://scripts/chapter_record_caption.gd")
 const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
-const FOLDERS := ["chapter-one", "chapter-two", "chapter-three"]
+const FOLDERS := ["chapter-one", "chapter-two", "chapter-three", "chapter-four"]
+static func video_path(chapter: int) -> String:
+	if chapter == 1: return HuntChapterOneCatalog.INTRO_VIDEO_PATH
+	return "res://assets/video/%s/chapter%d_visual.ogv" % [FOLDERS[chapter - 1], chapter]
+
 const TRACKS := ["voice", "sfx", "bgm"]
 const MUSIC := 2
 const DURATION := 151.125
@@ -121,11 +125,11 @@ class HoldArea extends Control:
 
 var picture_duration := DURATION
 
-func _init(video_player: VideoStreamPlayer, app: Node, second := false, third := false) -> void:
+func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1) -> void:
 	video = video_player
 	motion_enabled = not app.reduced_ui_motion()
 	hint_claim = app.claim_chapter_record_hold_hint
-	var chapter := 3 if third else 2 if second else 1
+	assert(chapter in [1,2,3,4])
 	var timeline: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/chapter%d_cues.json" % chapter))
 	cues = timeline.cues
 	picture_duration = float(timeline.picture_duration)
@@ -330,8 +334,6 @@ func duration() -> float:
 	return stream_duration if stream_duration > 0.0 else picture_duration
 
 
-var complete_at := INF
-var reached_complete_at := false
 
 
 func tick(delta: float, presentable := true) -> void:
@@ -347,11 +349,6 @@ func tick(delta: float, presentable := true) -> void:
 			pressed_time += delta
 		return
 	var seconds := maxf(0.0, video.stream_position)
-	# Leave the first viewing on the last bright pose, before the decoder advances to black.
-	if presentable and is_finite(complete_at) and seconds + delta * video.speed_scale >= complete_at:
-		reached_complete_at = true
-		_on_video_finished()
-		return
 	if fast.enabled:
 		_animate_controls(delta)
 	_sync_audio(seconds)
@@ -394,13 +391,26 @@ func _update_caption(seconds: float) -> void:
 	# The delivered SFX contains the brush. Draw on the film clock without stopping sound.
 	var ink := float(cue.get("brush_audio_already_baked_at", cue.get("underline_start", INF)))
 	brush_progress = 0.0
-	if is_finite(ink):
+	if cue.has("highlight_cues"):
+		for stroke in cue.highlight_cues:
+			brush_progress += smoothstep(stroke.underline_start, stroke.underline_start + stroke.underline_duration, seconds)
+	elif is_finite(ink):
 		brush_progress = smoothstep(ink, ink + float(cue.get("underline_duration", .38)), seconds) * caption.highlight_words.size()
 	var finish := _caption_reveal_end(cue)
 	var reveal := inverse_lerp(start, finish, seconds) if finish > start else 1.0
 	# The review film reveals by syllable, including holds before highlighted words.
 	# Absolute frame numbers keep seeks, pause and fast-forward on the video clock.
-	if not reveal_frames.is_empty():
+	if cue.has("reveal_interval_seconds"):
+		# Spaces appear with the next glyph and take no extra beat.
+		var beats := 1 + floori((seconds - start + .00001) / float(cue.reveal_interval_seconds))
+		var shown := 0
+		for glyph in cue.text:
+			if glyph != " ":
+				if beats <= 0: break
+				beats -= 1
+			shown += 1
+		reveal = (shown + .01) / caption.text_length
+	elif not reveal_frames.is_empty():
 		var count := reveal_frames.bsearch(floori(seconds * 24.0 + .0001), false)
 		reveal = (count + .01) / reveal_frames.size()
 	if revealed_caption == caption_index:

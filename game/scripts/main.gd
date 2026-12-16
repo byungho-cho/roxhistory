@@ -91,7 +91,17 @@ const CHAPTER_RECORD_PLAYBACK := preload("res://scripts/chapter_record_playback.
 var hunt_record: CHAPTER_RECORD_PLAYBACK
 var prepared_record_hunt
 const RECORD_HUNT_WARM_AT := 132.0
-const RECORD_HUNT_CUT_AT := 150.30
+const RecordCredits := preload("res://scripts/record_credits.gd")
+var record_credits: RecordCredits
+
+func show_record_credits(chapter: int) -> RecordCredits:
+	record_credits = RecordCredits.new()
+	record_credits.open(self, chapter)
+	record_credits.dismissed.connect(func():
+		record_credits = null
+		sync_audio()
+	)
+	return record_credits
 var intro_sound: DemoButton
 const RELIC_CODEX := preload("res://scripts/relic_codex.gd")
 const VILLAGE_ACTIONS := [["도감",""],["사냥","spear"],["제작",""],["영웅","hero"],["가방","bag"],["건설","hut"]]
@@ -1122,7 +1132,6 @@ func intro_screen() -> void:
 		hunt_record.add_fast_forward(stage, self, Rect2(0, 0, CHAPTER_RECORD_PLAYBACK.FIRST_FAST_WIDTH, footer),
 			0.0, true)
 		hunt_record.add_first_view_overlay(stage)
-		hunt_record.complete_at = RECORD_HUNT_CUT_AT
 		hunt_record.completed.connect(_finish_chapter_record_hunt)
 	else:
 		var skip := button(stage, "화면을 터치하여 시작", finish_intro)
@@ -1248,20 +1257,20 @@ func show_craft_reward(id:String)->void:
 func _finish_chapter_record_hunt() -> void:
 	if screen != "intro" or intro_leaving or not hunt_intro_pending:
 		return
-	if not hunt_record.reached_complete_at:
-		intro_playback_failed = true
-		finish_intro()
-		return
 	_warm_chapter_record_hunt()
 	prepared_record_hunt.finish_record_entry()
 	intro_leaving = true
 	intro_preparing = false
 	var awarded := _save_hunt_intro(true)
+	var card = show_record_credits(1)
+	await card.read_finished
 	hunt_intro_pending = false
 	hunt_record = null
 	intro_player = null
 	intro_stream = null
 	show_screen("hunt", false, true, false)
+	card.reveal_destination()
+	await card.dismissed
 	if awarded: show_craft_reward("video")
 	intro_leaving = false
 
@@ -2831,8 +2840,8 @@ func sync_audio() -> void:
 		hunt.sync_chapter_record_audio()
 		hunt_popup = is_instance_valid(hunt.exit_popup)
 	audio.configure(sound, application_active, screen == "play",
-		modal or hunt_popup, screen == "region", false, hunt_music, world_map_open)
-	if forest_film or screen in ["intro","title"]:
+		modal or hunt_popup, screen == "region", false, "" if is_instance_valid(record_credits) else hunt_music, world_map_open)
+	if is_instance_valid(record_credits) or forest_film or screen in ["intro","title"]:
 		# Do not leave a title/region crossfade audible beneath the authored intro.
 		for player in audio.scene_music_players.values():player.stop()
 		audio.bgm.stop()
@@ -3399,6 +3408,7 @@ func close_hunt() -> void:
 	show_screen("hunt_select")
 
 func go_back() -> void:
+	if is_instance_valid(record_credits): return
 	if modal and is_instance_valid(overlay) and overlay.has_meta("craft_reward"):
 		overlay.get_meta("craft_reward").back()
 		return

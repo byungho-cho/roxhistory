@@ -1,0 +1,161 @@
+{
+  "chapter": 4,
+  "version": "approved-2026-12-17",
+  "picture_duration": 77.20833333333333,
+  "picture_frame_count": 1853,
+  "picture_fps": 24,
+  "playback_rate": 1,
+  "title_ends": 7.65,
+  "cues": [
+    {
+      "id": "ch4-01",
+      "speaker": "도희",
+      "text": "이튿날 아침,",
+      "reveal_start": 8.4,
+      "full_reveal": 9.3,
+      "voice_start": 8.505,
+      "voice_end": 9.5289,
+      "hold_until": 11.1,
+      "opacity_exit_start": 10.8,
+      "highlight": [],
+      "highlights": []
+    },
+    {
+      "id": "ch4-02",
+      "speaker": "도희",
+      "text": "아이는 고래를 보러 가겠다며 일찍 일어났다.",
+      "reveal_start": 11.25,
+      "full_reveal": 13.314,
+      "voice_start": 11.355,
+      "voice_end": 14.765,
+      "hold_until": 16.15,
+      "opacity_exit_start": 15.85,
+      "highlight": [],
+      "highlights": []
+    },
+    {
+      "id": "ch4-03",
+      "speaker": "도희",
+      "text": "어제는 멀찍이서만 봤으니,",
+      "reveal_start": 16.3,
+      "full_reveal": 17.504,
+      "voice_start": 16.405,
+      "voice_end": 18.0459,
+      "hold_until": 19.55,
+      "opacity_exit_start": 19.25,
+      "highlight": [],
+      "highlights": []
+    },
+    {
+      "id": "ch4-04",
+      "speaker": "도희",
+      "text": "오늘은 바위 가까이 가 보고 싶었던 모양이다.",
+      "reveal_start": 19.7,
+      "full_reveal": 21.85,
+      "voice_start": 19.805,
+      "voice_end": 22.5242,
+      "hold_until": 24.0,
+      "opacity_exit_start": 23.7,
+      "highlight": [],
+      "highlights": []
+    },
+    {
+      "id": "ch4-05",
+      "speaker": "어른",
+      "text": "“고래 보러 가는 건 좋은데, 네 간식부터 달아나겠다.”",
+      "reveal_start": 24.45,
+      "full_reveal": 27.99,
+      "voice_start": 24.555,
+      "voice_end": 28.2751,
+      "hold_until": 31.1,
+      "opacity_exit_start": 30.8,
+      "highlight": [],
+      "highlights": []
+    },
+    {
+      "id": "ch4-06",
+      "speaker": "도희",
+      "text": "가락바퀴를 돌려 뽑은 실을 뼈바늘에 꿰었다.",
+      "reveal_start": 31.75,
+      "full_reveal": 33.64,
+      "voice_start": 31.855,
+      "voice_end": 35.0403,
+      "hold_until": 40.25,
+      "opacity_exit_start": 39.95,
+      "highlight": [
+        "가락바퀴",
+        "뼈바늘"
+      ],
+      "highlights": [
+        "가락바퀴",
+        "뼈바늘"
+      ],
+      "highlight_cues": [
+        {
+          "text": "가락바퀴",
+          "underline_start": 32.065,
+          "underline_duration": 0.38
+        },
+        {
+          "text": "뼈바늘",
+          "underline_start": 33.115,
+          "underline_duration": 0.38
+        }
+      ],
+      "reveal_interval_seconds": 0.105
+    },
+    {
+      "id": "ch4-07",
+      "speaker": "도희",
+      "text": "몇 땀 꿰매고 나니, 이번엔 열매가 도망가지 않았다.",
+      "reveal_start": 40.3,
+      "full_reveal": 43.65,
+      "voice_start": 40.405,
+      "voice_end": 43.5476,
+      "hold_until": 47.1,
+      "opacity_exit_start": 46.8,
+      "highlight": [],
+      "highlights": []
+    },
+    {
+      "id": "ch4-08",
+      "speaker": "도희",
+      "text": "물길을 돌아서자, 어제 멀리서 본 고래가 바위 위에 있었다.",
+      "reveal_start": 55.4,
+      "full_reveal": 58.48,
+      "voice_start": 55.505,
+      "voice_end": 59.6572,
+      "hold_until": 62.4,
+      "opacity_exit_start": 62.1,
+      "highlight": [],
+      "highlights": []
+    },
+    {
+      "id": "ch4-09",
+      "speaker": "도희",
+      "text": "그리고 가까이 가 보니, 바위 옆으로 난 길이 하나 더 있었다.",
+      "reveal_start": 62.6,
+      "full_reveal": 66.3,
+      "voice_start": 62.705,
+      "voice_end": 66.1645,
+      "hold_until": 70.35,
+      "opacity_exit_start": 70.05,
+      "highlight": [],
+      "highlights": []
+    },
+    {
+      "id": "ch4-10",
+      "speaker": "새봄",
+      "text": "좋아! 반구대 탐험, 준비됐어?",
+      "reveal_start": 71.3,
+      "full_reveal": 73.25,
+      "voice_start": 71.405,
+      "voice_end": 73.7674,
+      "hold_until": 76.85,
+      "opacity_exit_start": 76.55,
+      "highlight": [],
+      "highlights": []
+    }
+  ],
+  "notes": "본문 자막만 런타임. 유물 전시와 제목 글씨는 OGV에 포함. 고증 자료는 77.208333초 시점 정상 EOF 후 UI 오버레이로 별도 표시. 강조 2개를 각각 재생, 효과음은 내장 오디오 트랙에 있으므로 중복 재생 금지."
+}

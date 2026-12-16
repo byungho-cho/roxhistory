@@ -59,13 +59,10 @@ func run() -> void:
 		await hold_card(c)
 		check(c._unlocked(index) and not c.player,"unlock without play")
 		c._play_record()
-		if index == 3:
-			check(not c.player,"no placeholder playback")
-		else:
-			check(c.player!=null and c.chapter_record.cues[0].id.begins_with("ch%d-"%(index+1)),"correct preview video")
-			await create_timer(.25).timeout
-			c._close_record()
-			await process_frame
+		check(c.player!=null and c.chapter_record.cues[0].id.begins_with("ch%d-"%(index+1)),"correct preview video")
+		await create_timer(.25).timeout
+		c._close_record()
+		await process_frame
 		await hold_card(c)
 		check(not c._unlocked(index) and not c.player,"relock without play")
 	app.remove_meta(&"record_preview_locks")
@@ -133,7 +130,7 @@ func run() -> void:
 			await process_frame
 			check(r.caption_index==7,"Han")
 			r.seek_replay(60.65)
-			await create_timer(.65).timeout
+			await create_timer(6.8).timeout
 			if "--full-film" in OS.get_cmdline_user_args(): check(not app.modal,"no duplicate popup")
 			check(app.model.state.get("forest_record_completed",false),"end")
 			check(app.model.state.get("ores",{}).get("universal",0)==20,"reward")
