@@ -12,6 +12,21 @@ const BRONZE := Color("705637")
 const ACCENT := Color("a17d46")
 const INK := Color("261b11")
 const MUSEUM := "https://www.museum.go.kr/MUSEUM/contents/M0502000000.do?relicId=31578173&schM=view&searchId=search"
+const Forest := preload("res://scripts/forest_record.gd")
+const RECORD_PREVIEWS := {
+	2: ["반구대 물가", "res://assets/ui/forest-selection-preview/Ch03-Bangudae.webp"],
+	3: ["바위산", "res://assets/ui/forest-selection-preview/Ch04-RockyMountain.webp"],
+}
+const FOREST_ID := "record_ch2_forest"
+
+func _poster() -> String:
+	return "chapter-02-intro-poster-crop.png" if chapter == 1 else "chapter-01-intro-poster-crop.png"
+
+func _can_play() -> bool:
+	if current_book != 0: return false
+	if chapter == 0: return _record_found(app.model.state)
+	return chapter == 1 and Forest.watched(app.model.state) and app.forest_entry_unlocked()
+
 const RECORD_TITLE := "해 지기 전에"
 const CHAPTER_ONE_RECORD_ID := "record_ch1_before_sunset"
 const FEATURED_RELIC_ID := "hand_axe"
@@ -318,7 +333,7 @@ func _ready() -> void:
 	text_gradient_shader.code = TEXT_GRADIENT
 	for index in book_chapters.size():
 		var saved_chapter := int(app.settings.get_value(PREFS, "chapter_%d" % index, 0))
-		if _chapter_available(saved_chapter): book_chapters[index] = saved_chapter
+		if _chapter_available(saved_chapter, index): book_chapters[index] = saved_chapter
 	var relics: Array = CHAPTER_RELICS[book_chapters[1]]
 	bogam_selected = clampi(int(app.settings.get_value(PREFS,"relic_page",-1)), -1, relics.size()-1)
 
@@ -399,10 +414,11 @@ func _render() -> void:
 		_header(CHAPTER_RELICS[chapter][selected][1],"")
 		_detail()
 	else:
-		_header("%d장 · %s" % [chapter + 1, CHAPTER_NAMES[chapter]], "선사 시대 · 구석기 · 연천 전곡리" if chapter == 0 else "선사 시대")
+		_header("%d장 · %s" % [chapter + 1, _chapter_title(chapter)], "선사 시대 · 구석기 · 연천 전곡리" if chapter == 0 else "선사 시대")
 		_chapter_menu()
 		if current_book == 0 and chapter == 0: _records()
-		elif current_book == 0: _paper("등록된 장 기록이 없어요.", Rect2(900,235,492,60), 24, SUB, CENTER)
+		elif current_book == 0 and chapter == 1: _forest_record()
+		elif current_book == 0: _preview_record()
 		else: _relics()
 
 const PAPER := Color("332219")
@@ -475,13 +491,28 @@ func _header(title: String, subtitle: String) -> void:
 	_rule(251,215,495)
 	_rule(900,215,492)
 
+func _chapter_title(index: int) -> String:
+	if current_book == 0:
+		if index == 1: return "숲길"
+		if RECORD_PREVIEWS.has(index): return RECORD_PREVIEWS[index][0]
+	return CHAPTER_NAMES[index]
+
+
+func _adjacent_chapter(direction: int) -> int:
+	var target := chapter + direction
+	while target >= 0 and target < CHAPTER_NAMES.size() and not _chapter_available(target):
+		target += direction
+	return target
+
+
 func _chapter_menu() -> void:
 	_paper("제1막 · 선사 시대",Rect2(251,168,496,36),25,SUB,CENTER)
 	for direction in [-1, 1]:
-		var enabled := _chapter_available(chapter + direction)
+		var target := _adjacent_chapter(direction)
+		var enabled := _chapter_available(target)
 		var x := 253 if direction == -1 else 703
 		var frame := Rect2(x,165,42,45)
-		var control: Control = _hit(canvas, "CodexChapterArrow%d" % direction, "이전 장" if direction < 0 else "다음 장", frame, _change_chapter.bind(chapter + direction)) if enabled else _line(canvas, frame, Color.TRANSPARENT)
+		var control: Control = _hit(canvas, "CodexChapterArrow%d" % direction, "이전 장" if direction < 0 else "다음 장", frame, _change_chapter.bind(target)) if enabled else _line(canvas, frame, Color.TRANSPARENT)
 		var icon := _image(control,"icon-chevron-gold.svg",Rect2(13,17,16,16))
 		icon.flip_h = direction < 0
 		icon.modulate.a = 1.0 if enabled else 0.45
@@ -492,14 +523,19 @@ func _chapter_menu() -> void:
 		_surface(canvas,Rect2(251,y,496,74),"e5efe7" if active else "a28a6817","e5efe7" if active else "a28a6817",Color("a7bcaf") if active else Color.TRANSPARENT,8 if active else 3,1 if active else 0)
 		if active: _line(canvas,Rect2(257,y+15,3,44),Color("548074"))
 		_paper("%02d" % (i+1),Rect2(279,y,48,74),24,Color("386759" if active else "9a8972"))
-		_paper(CHAPTER_NAMES[i],Rect2(334,y,345,74),28,PAPER if available else Color("8e7d69"))
+		_paper(_chapter_title(i),Rect2(334,y,345,74),28,PAPER if available else Color("8e7d69"))
+		if current_book == 0 and RECORD_PREVIEWS.has(i):
+			_paper("준비 중",Rect2(615,y,102,74),20,SUB,RIGHT)
 		if available:
-			_hit(canvas, "CodexChapter%d" % (i + 1), CHAPTER_NAMES[i], Rect2(251,y,496,74), _change_chapter.bind(i))
+			_hit(canvas, "CodexChapter%d" % (i + 1), _chapter_title(i), Rect2(251,y,496,74), _change_chapter.bind(i))
 		else:
 			_glyph(canvas,"lock-silver.png",Rect2(696.5,y+21,36,33))
 
 
-func _chapter_available(index: int) -> bool:
+func _chapter_available(index: int, book := -1) -> bool:
+	if (current_book if book < 0 else book) == 0:
+		if index == 1: return app.forest_entry_unlocked()
+		if RECORD_PREVIEWS.has(index): return true
 	return CHAPTER_RELICS.has(index)
 
 
@@ -565,7 +601,7 @@ func _swipe_book(direction: int) -> void:
 	if selected >= 0:
 		_select_relic(selected + direction, direction < 0)
 	elif current_book < 2:
-		_change_chapter(chapter + direction)
+		_change_chapter(_adjacent_chapter(direction))
 
 func _open_related_relics() -> void:
 	bogam_selected = -1
@@ -721,13 +757,40 @@ func _confirm_museum() -> void:
 	if OS.shell_open(MUSEUM) != OK:
 		app.toast("박물관 페이지를 열지 못했어요.")
 
+func _preview_record() -> void:
+	var card := _surface(canvas,Rect2(899,230,494,280),"fff2ba","bc7e27",Color.TRANSPARENT,3)
+	card.name = "RecordPreview%d" % (chapter + 1)
+	var landscape: TextureRect = app.picture(card,load(RECORD_PREVIEWS[chapter][1]),Rect2(5,5,484,270))
+	landscape.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	landscape.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	landscape.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_surface(card,Rect2(5,195,484,80),"201a1700","110d0bdb")
+	_paper(_chapter_title(chapter),Rect2(25,217,400,38),29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,card)
+	_paper("이 장의 영상을 준비하고 있어요.",Rect2(900,523,492,45),22,SUB,CENTER)
+
+
+func _forest_record() -> void:
+	var ready := _can_play()
+	var frame := Rect2(899,230,494,280)
+	var card: Control = _hit(canvas,"RelicReplayForest","숲길 다시보기",frame,_play_record) if ready else _line(canvas,frame,Color.TRANSPARENT)
+	card.name = "RelicReplayForest" if ready else "ForestRegistered"
+	_surface(card,Rect2(0,0,494,280),"fff2ba","bc7e27",Color.TRANSPARENT,3)
+	_image(card,_poster(),Rect2(5,5,484,270),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	if not ready: _line(card,Rect2(5,5,484,270),Color(0,0,0,.35))
+	_surface(card,Rect2(5,195,484,80),"201a1700","110d0bdb")
+	_glyph(card,"icon-play.svg" if ready else "lock-silver.png",Rect2(220,113,54,54))
+	_paper("숲길",Rect2(25,217,295,38),29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,card)
+	_paper("3분 16초",Rect2(351,229,118,26),18,IVORY,RIGHT,card)
+	if ready and _is_new(FOREST_ID): _image(card,"badge-new.png",Rect2(18,18,46,20),TextureRect.STRETCH_SCALE)
+	_paper("역사 기록 · 단양 금굴" if ready else "2-1에서 끝까지 시청하면 다시 볼 수 있어요.",Rect2(900,523,492,45),22,SUB,CENTER)
+
 func _records() -> void:
 	var state: Dictionary = app.model.state
 	var found := _record_found(state)
 	var frame := Rect2(899,230,494,280)
 	var play: Control = _hit(canvas,"RelicReplayIntro",RECORD_TITLE,frame,_play_record) if found else _line(canvas,frame,Color.TRANSPARENT)
 	_surface(play,Rect2(0,0,494,280),"fff2ba" if found else "665e52","bc7e27" if found else "665e52",Color.TRANSPARENT,3)
-	var thumbnail := _image(play,"chapter-01-intro-poster-crop.png",Rect2(5,5,484,270),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	var thumbnail := _image(play,_poster(),Rect2(5,5,484,270),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	if not found: _grayscale(thumbnail, .30)
 	_surface(play,Rect2(5,195,484,80),"201a1700","110d0bdb")
 	if found: _glyph(play,"icon-play.svg",Rect2(220,113,54,54))
@@ -748,8 +811,8 @@ func _records() -> void:
 
 var skipped_ahead:=false
 func _play_record() -> void:
-	if animating or is_instance_valid(player) or not _record_found(app.model.state): return
-	var stream := load(HuntChapterOneCatalog.INTRO_VIDEO_PATH) as VideoStream
+	if animating or is_instance_valid(player) or not _can_play(): return
+	var stream := load(Forest.VIDEO if chapter == 1 else HuntChapterOneCatalog.INTRO_VIDEO_PATH) as VideoStream
 	if stream == null:
 		app.toast("인트로를 불러오지 못했어요.")
 		return
@@ -768,7 +831,7 @@ func _focus_record(entering: bool) -> void:
 	for item in contents:
 		item.reparent(book,false)
 	var backdrop := _cinema_backdrop(canvas)
-	var poster := _image(canvas,"chapter-01-intro-poster-crop.png",VIDEO_THUMB,TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	var poster := _image(canvas,_poster(),VIDEO_THUMB,TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	var block := _line(canvas,Rect2(Vector2.ZERO,DESIGN),Color.TRANSPARENT)
 	block.mouse_filter = Control.MOUSE_FILTER_STOP
 	var frame_view := func(t: float):
@@ -799,7 +862,7 @@ func _focus_record(entering: bool) -> void:
 		block.queue_free()
 
 func _cinema_backdrop(parent: Control) -> TextureRect:
-	var cinematic := _image(parent,"chapter-01-intro-poster-crop.png",Rect2(Vector2.ZERO,DESIGN),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	var cinematic := _image(parent,_poster(),Rect2(Vector2.ZERO,DESIGN),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	var backdrop_shader := Shader.new()
 	backdrop_shader.code = CINEMA_SHADER
 	var backdrop_material := ShaderMaterial.new()
@@ -813,7 +876,7 @@ func _enter_player(stream: VideoStream) -> void:
 	replay_backdrop = _cinema_backdrop(canvas)
 	var close := _hit(canvas,"RelicReplayClose","재생 닫기",Rect2(1395,53,64,64),_request_record_skip)
 	_text(close,"×",Rect2(0,0,64,64),43,IVORY,true,CENTER)
-	_paper(RECORD_TITLE,Rect2(212,53,900,64),40,IVORY)
+	_paper("숲길" if chapter == 1 else RECORD_TITLE,Rect2(212,53,900,64),40,IVORY)
 	_surface(canvas,Rect2(208,121,1256,710),"ba975b","604828",Color.TRANSPARENT,4)
 	var frame := ColorRect.new()
 	frame.color = Color("151612")
@@ -831,12 +894,12 @@ func _enter_player(stream: VideoStream) -> void:
 	player.size = CHAPTER_RECORD_PLAYBACK.fitted_picture_size(frame.size, Vector2(16, 9))
 	player.position = (frame.size-player.size) * .5
 	frame.add_child(player)
-	var poster := _image(frame,"chapter-01-intro-poster-crop.png",Rect2(Vector2.ZERO,frame.size),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+	var poster := _image(frame,_poster(),Rect2(Vector2.ZERO,frame.size),TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 	player.get_video_texture().changed.connect(func():
 		var reveal := poster.create_tween()
 		reveal.tween_property(poster,"modulate:a",0.,.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		reveal.tween_callback(poster.hide)
-		_mark_read(CHAPTER_ONE_RECORD_ID), CONNECT_ONE_SHOT)
+		_mark_read(FOREST_ID if chapter == 1 else CHAPTER_ONE_RECORD_ID), CONNECT_ONE_SHOT)
 	_surface(canvas,Rect2(212,850,1248,5),"705637","705637",Color.TRANSPARENT,2)
 	playback_bar = _line(canvas,Rect2(212,850,0,5),GOLD)
 	seek_area = Control.new()
@@ -850,9 +913,9 @@ func _enter_player(stream: VideoStream) -> void:
 	replay_pause = _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(212,867,43,46),_toggle_playback)
 	playback_icon = _image(replay_pause,"player-play.svg",Rect2(5,11,29,29))
 	pause_mark = _text(replay_pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
-	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi(CHAPTER_RECORD_PLAYBACK.DURATION)),Rect2(701,866,270,48),24,MUTED,false,CENTER)
+	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi(Forest.LENGTH if chapter == 1 else CHAPTER_RECORD_PLAYBACK.DURATION)),Rect2(701,866,270,48),24,MUTED,false,CENTER)
 	skipped_ahead=false
-	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app)
+	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app, chapter == 1)
 	chapter_record.add_fast_forward(canvas, app, Rect2(1308, 862, 152, 55), 25.0)
 	chapter_record.completed.connect(_complete_record)
 	_fit()
@@ -946,7 +1009,7 @@ func _confirm_record_skip() -> void:
 	app.close_modal()
 
 func _complete_record()->void:
-	var earned:bool=not skipped_ahead and chapter_record.ended
+	var earned:bool=chapter == 0 and not skipped_ahead and chapter_record.ended
 	await _close_record()
 	if earned and is_inside_tree():app.replay_reward()
 
@@ -956,7 +1019,7 @@ func _close_record() -> void:
 	sync_record_playback()
 	var travel: bool = not app.reduced_ui_motion()
 	if travel:
-		var poster := _image(canvas,"chapter-01-intro-poster-crop.png",VIDEO_FRAME,TextureRect.STRETCH_KEEP_ASPECT_COVERED)
+		var poster := _image(canvas,_poster(),VIDEO_FRAME,TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 		poster.modulate.a = 0.
 		var dissolve := create_tween()
 		dissolve.tween_property(poster,"modulate:a",1.,.13)

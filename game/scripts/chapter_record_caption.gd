@@ -53,12 +53,12 @@ func _ready() -> void:
 
 func show_cue(cue: Dictionary) -> void:
 	var id: String = cue.id
-	var speaker: Array = SPEAKERS.get(id, [])
+	var speaker: Array = ["한결", GOLD] if id == "han01" else SPEAKERS.get(id, [])
 	var prefix: String = "" if speaker.is_empty() else str(speaker[0]) + "  "
 	speaker_length = prefix.length()
 	speaker_color = CREAM if speaker.is_empty() else speaker[1]
 	body_color = GOLD if id == "ch1-11" else CREAM
-	font_size = 120 if id == "ch1-11" else 92 if id == "ch1-12" else 55
+	font_size = 120 if id == "ch1-11" else 92 if id == "ch1-12" else 60 if cue.has("highlight") else 55
 	text_length = cue.text.length()
 	accessibility_name = prefix + cue.text
 	visible_characters = 0
@@ -66,7 +66,7 @@ func show_cue(cue: Dictionary) -> void:
 	lines.clear()
 	highlight_words.clear()
 	var body: String = cue.text
-	for word: String in cue.get("highlights", []):
+	for word: String in cue.get("highlights", cue.get("highlight", [])):
 		if not word.is_empty() and body.contains(word):
 			highlight_words.append(word)
 	highlight_words.sort_custom(func(a: String, b: String): return body.find(a) < body.find(b))

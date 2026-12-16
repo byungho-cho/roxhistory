@@ -1,5 +1,6 @@
 extends Control
-## Visual review only. No stage selection, unlocks, rewards or save writes.
+## Chapter 2 offers a film only. No battle progress is written here.
+var entry_stone := Rect2()
 signal dismissed
 signal rules_requested
 
@@ -651,7 +652,15 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var point: Vector2 = (event.position-size*.5)/_scale()+Vector2(0,360)
 	var edge := minf(950,size.x*.5/_scale())
-	if chapter == 1 and _eye(edge).has_point(point):
+	if chapter == 1 and forest_unlocked and entry_stone.has_point(point):
+		var app = get_parent().app
+		if app.modal or not app.forest_entry_unlocked() or has_node("ForestFilm"): return
+		var film = load("res://scripts/forest_film.gd").new()
+		film.name = "ForestFilm"
+		film.app = app
+		add_child(film)
+		film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	elif chapter == 1 and _eye(edge).has_point(point):
 		info_hidden = not info_hidden
 		queue_redraw()
 	elif point.y < 105:
@@ -670,7 +679,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _status() -> String:
 	if chapter == 1:
-		return "2-1 해금 · 전투 준비 중" if forest_unlocked else "1-10 클리어 후 2-1 해금"
+		return "1번 돌을 눌러 숲길 시청" if forest_unlocked else "1-10 클리어 후 2-1 해금"
 	return "전장 미리보기 · 전투 준비 중"
 
 func _text(value: String, x: float, y: float, px: int, color: Color, border := 2) -> void:
@@ -785,6 +794,7 @@ func _draw() -> void:
 		var width:float = Meadow.STONE_WIDTHS[j]*unit
 		var height := width*rocks[j].get_height()/rocks[j].get_width()
 		var rect := Rect2(x,534.-height,width,height)
+		if j == 0: entry_stone = rect.grow(5.0)
 		var cx := rect.get_center().x
 		x += width+Meadow.STONE_GAP*unit
 		_shade(Vector2(cx,534),Vector2(width*1.32,width*.22))

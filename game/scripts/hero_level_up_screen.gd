@@ -38,12 +38,6 @@ const ROSTER_X := 1342.0
 const GOLD_LOCK := preload("res://assets/ui/d0024/08-ui-padlock-gold.png")
 const VALLEY_ART := ART + "valley/"
 const MOTION_ART := ART + "casual-00122/"
-# The hunt picker still uses the shared clips, posters and touch voices below.
-const HAN_LEVELUP_CLIPS := [
-	preload(ART+"han-62/idle.ogv"),
-	preload(ART+"han-62/action.ogv"),
-]
-const HAN_LEVELUP_START := preload(ART+"han-62/start.png")
 const LEVEL_UP_CLIPS := [
 	[
 		preload(MOTION_ART+"han-levelup-idle.ogv"),
@@ -372,9 +366,7 @@ func make_hero_motion() -> void:
 	hero_video = VideoStreamPlayer.new()
 	hero_video.name = "HeroLevelUpMotion"
 	hero_video.expand = true
-	# Han's 62 action includes its synchronized voice and equipment mix.
-	hero_video.bus = &"SFX"
-	hero_video.volume_db = -5.0 if selected == 0 else -80.0
+	hero_video.volume_db = -80.0
 	hero_video.material = packed_alpha
 	hero_video.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_video.finished.connect(_finish_hero_motion.bind(hero_video))
@@ -386,14 +378,13 @@ func make_hero_motion() -> void:
 	hero_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_frame.hide()
 	active_foreground.add_child(hero_frame)
-	# Han enters at rest, including roster selections and committed swipes.
-	var autoplay_action := selected != 0
-	play_hero_motion(autoplay_action, autoplay_action)
+	# Entry, roster selection and committed carousel swipes share this path.
+	# Play the approved action once, then return to idle like a direct hero tap.
+	play_hero_motion(true, true)
 
 func activate_hero_motion() -> void:
 	if not is_instance_valid(hero_video): return
-	if selected != 0:
-		play_hero_voice()
+	play_hero_voice()
 	play_hero_motion(true)
 
 
@@ -404,10 +395,10 @@ func play_hero_voice() -> void:
 	touch_voice.play()
 
 func play_hero_motion(action: bool, automatic := false) -> void:
-	gear.arm(HeroGrowth.HEROES[selected] if action and selected != 0 else "",app.audio)
+	gear.arm(HeroGrowth.HEROES[selected] if action else "",app.audio)
 	auto_voice_pending = automatic
 	var player := hero_video
-	var clips: Array = HAN_LEVELUP_CLIPS if selected == 0 else LEVEL_UP_CLIPS[selected]
+	var clips: Array = LEVEL_UP_CLIPS[selected]
 	var stream: VideoStream = clips[0]
 	if action:
 		stream = clips[1]
@@ -415,7 +406,7 @@ func play_hero_motion(action: bool, automatic := false) -> void:
 	# Keep the last decoded pose during the stream swap without a separate art layer.
 	freeze_hero_frame()
 	if not hero_frame.visible:
-		hero_frame.texture = HAN_LEVELUP_START if selected == 0 else CLIP_STARTS[selected][1 if action else 0]
+		hero_frame.texture=CLIP_STARTS[selected][1 if action else 0]
 		hero_frame.material=null # Supplied start stills have native RGBA, not packed alpha.
 		hero_frame.show()
 	player.stop()

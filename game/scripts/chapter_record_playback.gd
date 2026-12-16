@@ -130,21 +130,28 @@ class HoldArea extends Control:
 			released.emit(tap)
 
 
-func _init(video_player: VideoStreamPlayer, app: Node) -> void:
+const Forest := preload("res://scripts/forest_record.gd")
+var forest: Forest
+
+func _init(video_player: VideoStreamPlayer, app: Node, second := false) -> void:
 	video = video_player
 	motion_enabled = not app.reduced_ui_motion()
 	hint_claim = app.claim_chapter_record_hold_hint
-	var timeline: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CUE_PATH))
+	if second:
+		forest = Forest.new()
+		video.add_child(forest)
+		video.resized.connect(func(): forest.scale = video.size / Vector2(1280,720))
+	var timeline: Dictionary = forest.timeline if second else JSON.parse_string(FileAccess.get_file_as_string(CUE_PATH))
 	cues = timeline.cues
 	music_cues = timeline.music
-	title_full_reveal = float(timeline.title_full_reveal)
-	title_ends = float(timeline.title_ends)
+	title_full_reveal = 4.166667 if second else float(timeline.title_full_reveal)
+	title_ends = 7.0 if second else float(timeline.title_ends)
 	caption = Caption.new()
 	video.add_child(caption)
-	for i in TRACKS.size():
+	for i in (Forest.TRACKS.size() if second else TRACKS.size()):
 		var stem := AudioStreamPlayer.new()
-		stem.name = ["ChapterRecordVoice", "ChapterRecordSFX", "ChapterRecordBGM"][i]
-		stem.stream = TRACKS[i]
+		stem.name = ["ChapterRecordVoice", "ChapterRecordSFX", "ChapterRecordBGM", "ChapterRecordHan"][i]
+		stem.stream = load(Forest.ROOT+Forest.TRACKS[i]) if second else TRACKS[i]
 		stem.bus = &"BGM" if i == MUSIC else &"SFX"
 		if i == MUSIC:
 			stem.volume_db = linear_to_db(1.0 / (SoundSettings.BGM_REFERENCE_GAIN * SoundSettings.BGM_MIX))
@@ -343,7 +350,7 @@ func toggle_user_pause() -> void:
 
 func duration() -> float:
 	var stream_duration := video.get_stream_length()
-	return stream_duration if stream_duration > 0.0 else DURATION
+	return stream_duration if stream_duration > 0.0 else (Forest.LENGTH if forest else DURATION)
 
 
 var complete_at := INF
@@ -370,7 +377,7 @@ func tick(delta: float, presentable := true) -> void:
 		return
 	if fast.enabled:
 		_animate_controls(delta)
-	if not _advance_brush(seconds, delta):
+	if forest or not _advance_brush(seconds, delta):
 		_sync_audio(seconds)
 
 
@@ -392,6 +399,7 @@ func _animate_controls(delta: float) -> void:
 
 
 func _update_caption(seconds: float) -> void:
+	if forest: forest.update_at(seconds)
 	var next := caption_index + 1
 	while next < cues.size() and seconds >= float(cues[next].reveal_start):
 		caption_index = next
@@ -405,6 +413,10 @@ func _update_caption(seconds: float) -> void:
 	if seconds > float(cue.hold_until) or (seconds < start and revealed_caption != caption_index):
 		caption.hide()
 		return
+	if forest:
+		caption.modulate.a = 1.0 - smoothstep(cue.opacity_exit_start,cue.hold_until,seconds)
+		if cue.has("underline_start"):
+			brush_progress = smoothstep(cue.underline_start,cue.underline_start + cue.underline_duration,seconds) * caption.highlight_words.size()
 	var finish := _caption_reveal_end(cue)
 	var reveal := inverse_lerp(start, finish, seconds) if finish > start else 1.0
 	if revealed_caption == caption_index:
@@ -413,6 +425,7 @@ func _update_caption(seconds: float) -> void:
 
 
 func _caption_reveal_end(cue: Dictionary) -> float:
+	if forest: return cue.full_reveal
 	# Some delivered cues are authored as instant. Reveal them with their narration
 	# so the first short press is available in every spoken section.
 	return maxf(float(cue.full_reveal), minf(float(cue.voice_end), float(cue.hold_until)))
@@ -556,6 +569,7 @@ func _set_speed(rate: float) -> void:
 	for stem in stems:
 		stem.pitch_scale = rate
 	brush.pitch_scale = rate
+	if forest: forest.shot.pitch_scale = rate
 	if rate > 1.0 and brush_index >= 0:
 		brush_progress = float(caption.highlight_words.size())
 		_end_brush()
@@ -571,6 +585,7 @@ func _sync_player() -> void:
 	for i in stems.size():
 		stems[i].stream_paused = externally_paused or (i != MUSIC and brush_index >= 0)
 	brush.stream_paused = externally_paused
+	if forest: forest.shot.stream_paused = externally_paused
 	if not video.paused:
 		last_audio_check = -1.0
 
@@ -584,6 +599,7 @@ func _music_at(seconds: float) -> int:
 
 
 func _sync_audio(seconds: float, force := false) -> void:
+	if forest: forest.sync_shot(seconds,force)
 	var song := _music_at(seconds)
 	if song != music_clock_song:
 		music_clock_song = song
@@ -609,6 +625,7 @@ func _sync_audio(seconds: float, force := false) -> void:
 
 
 func _stop_audio() -> void:
+	if forest: forest.shot.stop()
 	for stem in stems:
 		stem.stop()
 	brush.stop()

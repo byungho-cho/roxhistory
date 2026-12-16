@@ -81,8 +81,12 @@ func run() -> void:
 		tap(next)
 		check(p.chapter==3,"4 is act boundary")
 		await snap("rock")
-		tap(prev)
-		tap(prev)
+		# Each new boss consumes one tap before navigation is enabled.
+		for expected in [2,1]:
+			tap(prev)
+			check(p.chapter==expected+1,"boss entry consumed first tap")
+			tap(prev)
+			check(p.chapter==expected,"previous chapter")
 		check(p.chapter==1 and p.panel.visible and not p.info_hidden,"return to forest with panel")
 		if cleared: app.go_back()
 		else:

@@ -2782,7 +2782,8 @@ func sync_audio() -> void:
 	SoundSettings.apply(settings,screen=="hunt")
 	sync_intro_music()
 	if not is_instance_valid(audio):return
-	var hunt_music := "hunt_preparation" if screen=="hunt_select" else ""
+	var forest_film := screen=="hunt_select" and stage.has_node("HuntStageSelection/ChapterPreview/ForestFilm")
+	var hunt_music := "hunt_preparation" if screen=="hunt_select" and not forest_film else ""
 	var hunt_popup := false
 	if screen == "hunt" and is_instance_valid(hunt):
 		if hunt.result_shown:
@@ -2795,7 +2796,7 @@ func sync_audio() -> void:
 		hunt_popup = is_instance_valid(hunt.exit_popup)
 	audio.configure(sound, application_active, screen == "play",
 		modal or hunt_popup, screen == "region", false, hunt_music, world_map_open)
-	if screen in ["intro","title"]:
+	if forest_film or screen in ["intro","title"]:
 		# Do not leave a title/region crossfade audible beneath the authored intro.
 		for player in audio.scene_music_players.values():player.stop()
 		audio.bgm.stop()
@@ -3409,6 +3410,8 @@ func go_back() -> void:
 			close_modal()
 	elif screen == "relic_codex":
 		relic_codex.back_from_page()
+	elif screen == "hunt_select" and stage.has_node("HuntStageSelection/ChapterPreview/ForestFilm"):
+		stage.get_node("HuntStageSelection/ChapterPreview/ForestFilm").request_skip()
 	elif screen == "hunt_select" and stage.has_node("HuntStageSelection/ChapterPreview"):
 		stage.get_node("HuntStageSelection").close_chapter_preview()
 	elif screen=="play" and is_instance_valid(craft_menu) and craft_menu.visible:

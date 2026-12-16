@@ -294,10 +294,10 @@ func codex():
 	detail._open_study_book(1)
 
 func draw_reward():
-	var relic:=reward!="video" and result.is_empty()
+	var relic:=reward not in ["video","forest"] and result.is_empty()
 	var color:String=Rules.COLORS.get(reward,"universal")
 	art("popup-panel",Rect2(320,139,640,442),true)
-	txt({"video":"해동실록 1장","handaxe":"전장  1-5","chopper":"전장  1-10"}[reward],Rect2(353,154,202,37),18,INK,false)
+	txt({"forest":"해동실록 2장","video":"해동실록 1장","handaxe":"전장  1-5","chopper":"전장  1-10"}[reward],Rect2(353,154,202,37),18,INK,false)
 	art("stage-accent",Rect2(353,193,85,4),true)
 	if result.is_empty():
 		art("ribbon-new-discovery" if relic else "ribbon-first-reward",Rect2(859,140,70,82))
