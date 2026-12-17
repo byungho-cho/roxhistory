@@ -152,20 +152,23 @@ var charge_rng := RandomNumberGenerator.new()
 var story_auto_parry_used := false
 
 func _scheduled_charge_stage() -> bool:
-	return story_encounter.get("number", 0) in [5, 6, 7, 8, 9, 10]
+	return story_encounter.has("schedule") or story_encounter.get("number", 0) in [5, 6, 7, 8, 9, 10]
 
 func _scheduled_boss() -> bool:
-	return story_encounter.get("number", 0) in [5, 10]
+	return story_encounter.get("number", 0) in [5, 10,15,20,25,30,35,40]
 
 func _finish_charge() -> void:
-	if charge_count < 3 and not ended:
-		charge_interval = charge_rng.randf_range(20., 50. if story_encounter.number == 10 else 40.)
+	if charge_count < int(story_encounter.get("charges",3)) and not ended:
+		if story_encounter.has("schedule"):
+			charge_interval=charge_rng.randf_range(story_encounter.schedule[1],story_encounter.schedule[2])
+		else:
+			charge_interval = charge_rng.randf_range(20., 50. if story_encounter.number == 10 else 40.)
 		next_charge = battle_elapsed() + charge_interval
 
 func _enemy_skill_turn(i:int, u:Dictionary) -> bool:
 	if i < ally_slots or not _story_enemy_can_use_skill(u):return false
 	if _scheduled_charge_stage():
-		if charge_count >= 3 or battle_elapsed() + .000001 < next_charge:return false
+		if charge_count >= int(story_encounter.get("charges",3)) or battle_elapsed() + .000001 < next_charge:return false
 		if story_encounter.number == 6 and _story_teaching_first_charge():return units[1].sp + .000001 >= 3. and _free_to_cast(1)
 		return true
 	return int(elapsed*1.45+i)%4==0
@@ -190,7 +193,7 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	var free_replay := bool(row.get("free_replay", false))
 	var free_formation := bool(row.get("free_formation", false))
 	var valid_party := (free_formation and FormationPolicy.valid(party,FormationPolicy.HEROES)) or party in [["han"], ["han","uram"], ["han","uram","saebom"]] or (free_replay and party in [["han","saebom"],["saebom"]])
-	if stage_number < 1 or (stage_number == 1 and not free_replay and not free_formation) or stage_number > 10 or not valid_party or prey.is_empty() or prey.size() > 3:
+	if stage_number < 1 or (stage_number == 1 and not free_replay and not free_formation) or stage_number > 40 or not valid_party or prey.is_empty() or prey.size() > 3:
 		return false
 	for species: String in prey:
 		if species not in ["forest", "stag", "juvenile", "adult"]:
@@ -202,6 +205,7 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	if not joins.is_empty(): story_join_slot = opening.size()
 	ally_slots = 5 if free_formation else 3
 	story_encounter = row.duplicate(true)
+	if row.has("schedule"):next_charge=float(row.schedule[0])
 	chain_window = ChainWindow.new(row.get("parry_roles",ChainWindow.DEFAULT_ROLES))
 	return true
 
@@ -210,6 +214,10 @@ func story_allows(i: int, move: String) -> bool:
 
 func _story_enemy_can_use_skill(unit: Dictionary) -> bool:
 	if story_encounter.is_empty():
+		return true
+	if story_encounter.has("dangerous"):
+		if unit.slot-ally_slots not in story_encounter.dangerous:return false
+		if not _scheduled_boss() and unit.get("special_used",false):return false
 		return true
 	if _scheduled_charge_stage() and unit.slot != ally_slots:return false
 	return (story_encounter.enemy_skill == "juvenile_charge" and unit.id == "juvenile") or (story_encounter.enemy_skill == "adult_successive_charge" and unit.id == "adult")
@@ -704,7 +712,8 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 				u.max_hp=int(_campaign_ally_stats(i).hp)
 			else:
 				var n:=int(story_encounter.number)
-				var stats:=ChapterEnemyLevels.prey_stats(n,id)
+				var stats:=ChapterEnemyLevels.Expansion.stats(n,i-ally_slots) if n>10 else ChapterEnemyLevels.prey_stats(n,id)
+				if n>10:u.next+=.37*(i-ally_slots)
 				u.max_hp=int(stats.hp)
 				u.level=int(stats.level)
 				u.basic_damage=int(stats.attack)
@@ -1455,15 +1464,16 @@ func _begin(i:int,key:String,target:int)->void:
 	u.next = elapsed + (dur if i == 0 and key == "attack" and story_han_view != null else FrontlineActions.recurring_attack_period(dur))
 	if key=="attack" and (i==2 or (i==ally_slots and story_encounter.get("party",[])==["saebom"] and units.size()==4)):u.next=elapsed+float(u.actor.duration)+(.40 if i==2 else .44)
 	if i==1 and key=="attack" and uram_res072!=null: u.next=elapsed+float(u.actor.duration)+.40
-	if i == ally_slots and key == "skill" and _scheduled_charge_stage():
+	if i >= ally_slots and key == "skill" and _scheduled_charge_stage():
+		u.special_used=true
 		charge_count += 1
 		# Normal fights measure between starts. Boss cooldown begins in _play.
-		if not _scheduled_boss() and charge_count < 3:
+		if not _scheduled_boss() and charge_count < int(story_encounter.get("charges",3)):
 			charge_interval = charge_rng.randf_range(20., 30.)
 			next_charge = battle_elapsed() + charge_interval
 	if wildlife_audio != null and i >= ally_slots:
 		var chapter := int(story_encounter.get("chapter",1))
-		var final_boss := int(story_encounter.get("number",0))==10 and i==ally_slots
+		var final_boss := int(story_encounter.get("number",0)) in [10,20,30,40] and i==ally_slots
 		wildlife_audio.begin(i, u.id, key, chapter if final_boss else 0)
 
 	if i < ally_slots and key in ["attack","skill","chain"]:
@@ -2498,6 +2508,7 @@ func _step(dt:float)->void:
 		# A charge can launch from regular reach without first filling a melee formation slot.
 		var formation_aggro:=ordinary_enemy and not first_boar_charge and not taunt_walk and target==1 and _within_uram_aggro(i)
 		var arrival_pending:bool=not _enemy_slot_ready(i,target) if formation_aggro else ours.distance_to(theirs)>_gap(i)+2.0
+		if ordinary_enemy and story_encounter.has("schedule"):arrival_pending=ours.distance_to(theirs)>_gap(i)+8.
 		if arrival_pending and i == ally_slots and u.id == "juvenile" and story_encounter.get("number",0) == 6:
 			arrival_pending = ours.distance_to(theirs) > _gap(i) + 8.
 		# A preferred lane is a movement goal, not an attack prerequisite.
@@ -3535,7 +3546,7 @@ func _prepare_wildlife(i:int, u:Dictionary) -> void:
 		var forest:Array = story_encounter.get("forest_species",[])
 		if i-ally_slots < forest.size() and WildlifeView.FOREST.has(forest[i-ally_slots]):
 			species = forest[i-ally_slots]
-		var grade := 2 if story_encounter.number==10 else (1 if story_encounter.number==5 else 0)
+		var grade := 2 if story_encounter.number%10==0 else (1 if story_encounter.number%10==5 else 0)
 		var view := WildlifeView.new()
 		add_child(view)
 		view.setup(u.actor.preview,u.actor.preview,species,grade)
@@ -3924,7 +3935,7 @@ func _paint_bars()->void:
 		var color := Color("68c8ff") if allied else Color("ff8176")
 		bars_paint.draw_rect(Rect2(at+Vector2.ONE,Vector2(53.2*float(u.hp)/float(u.get("max_hp", MAX_HP)),8)),color)
 
-		if i == ally_slots and (_scheduled_boss() or _manual_parry_practice()) and charge_count < 3 and u.move != "skill" and not ended:
+		if i == ally_slots and (_scheduled_boss() or _manual_parry_practice()) and charge_count < int(story_encounter.get("charges",3)) and u.move != "skill" and not ended:
 			_paint_charge_clock(at + Vector2(0,12))
 
 func _paint_charge_clock(at:Vector2)->void:

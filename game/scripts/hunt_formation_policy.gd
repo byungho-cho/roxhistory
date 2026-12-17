@@ -24,6 +24,7 @@ static func review_enabled() -> bool:
 	return OS.has_feature("formation_review") or (OS.is_debug_build() and "--formation-review" in OS.get_cmdline_user_args())
 
 static func free_selection(number: int, completed: Dictionary) -> bool:
+	if number in range(11,41):return true
 	return number in range(1,11) and (completed.get("ch1-%02d" % number,false) == true or (number >= 5 and completed.get("ch1-04",false) == true))
 
 static func roster(actual: Array, completed: Dictionary, review := false) -> Array[String]:

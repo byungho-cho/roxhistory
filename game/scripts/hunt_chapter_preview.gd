@@ -1,5 +1,21 @@
 extends Control
-## Chapter 2 offers a film only. No battle progress is written here.
+const Catalog=preload("res://scripts/hunt_chapter_one_catalog.gd")
+var selected:=1
+var stones: Array[Rect2]=[]
+var wins:Dictionary={}
+func _choose(slot:int)->void:
+	var app=get_parent().app
+	var n:=chapter*10+slot
+	if not app.hunt_stage_is_unlocked(Catalog.route_id(n)):return
+	selected=slot
+	app.hunt_stage=Catalog.route_id(n)
+	app.hunt_prey_id=app._hunt_lead_species(app.hunt_stage)
+	app.warm_hunt_resources(app.hunt_stage)
+	_refresh_info()
+	queue_redraw()
+
+func _refresh_info()->void:
+	panel.present(chapter*10+selected)
 var entry_stone := Rect2()
 signal dismissed
 signal rules_requested
@@ -488,7 +504,7 @@ var frame := -1
 var rocks: Array[AtlasTexture] = []
 const Meadow := preload("res://scripts/hunt_stage_selection.gd")
 var shadow := GradientTexture2D.new()
-var panel := TextureRect.new()
+var panel := preload("res://scripts/hunt_stage_information.gd").new()
 var reveal := ShaderMaterial.new()
 var info_hidden := false
 var opacity := 1.0
@@ -546,22 +562,17 @@ func _ready() -> void:
 	shadow.fill = GradientTexture2D.FILL_RADIAL
 	shadow.fill_from = Vector2(.5,.5)
 	shadow.fill_to = Vector2(1,.5)
-	panel.texture = INFO
-	panel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	reveal.shader = preload("res://assets/ui/ch01-hill/info-reveal.gdshader")
-	reveal.set_shader_parameter("straight_alpha",true)
-	panel.material = reveal
 	add_child(panel)
+	panel.enable_reveal()
 	resized.connect(_layout_panel)
-	_show_chapter(1)
+	_show_chapter(maxi(1,floori((get_parent().app.chapter_one_story_number(get_parent().app.hunt_stage)-1)/10.)))
 
 func _layout_panel() -> void:
 	if landscape.texture:
 		landscape.size = landscape.texture.get_size()*_scale()
 		landscape.position = (size-landscape.size)*.5
 	var unit := _scale()
-	panel.size = Vector2(382,161)*unit
+	panel.scale=Vector2.ONE*unit*.611
 	panel.position = size*.5-Vector2(191,360-_panel_bottom()+161)*unit
 
 func _panel_bottom() -> float:
@@ -602,8 +613,16 @@ func _show_chapter(index: int) -> void:
 	frame = -1
 	info_hidden = false
 	opacity = 1.
-	panel.visible = chapter == 1
-	reveal.set_shader_parameter("reveal",opacity)
+	panel.visible = true
+	wins=get_parent().app.chapter_one_story_completions()
+	var current:int=get_parent().app.chapter_one_story_number(get_parent().app.hunt_stage)
+	selected=1
+	if current>chapter*10 and current<=chapter*10+10:selected=current-chapter*10
+	else:
+		while selected<10 and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):selected+=1
+	if _can_view_intro():_choose(selected)
+	_refresh_info()
+	panel.set_reveal(opacity)
 	_layout_panel()
 	set_process(true)
 	queue_redraw()
@@ -617,6 +636,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	elapsed += delta
 	wildlife.advance(elapsed)
+	panel.modulate.a=1.
 	if chapter != 1:
 		var tick := floori(elapsed*30.)
 		if frame != tick and boss:
@@ -631,7 +651,7 @@ func _process(delta: float) -> void:
 		opacity = move_toward(opacity,target,delta/Meadow.INFO_FADE_SECONDS)
 		queue_redraw()
 		panel.visible = opacity>0.
-		reveal.set_shader_parameter("reveal",opacity)
+		panel.set_reveal(opacity)
 	var next := int(elapsed*30.0)-17 if elapsed < LAND else 54+floori((elapsed-LAND)*15.0+0.000001)%150
 	if next != frame:
 		frame = next
@@ -659,7 +679,9 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var point: Vector2 = (event.position-size*.5)/_scale()+Vector2(0,360)
 	var edge := minf(950,size.x*.5/_scale())
+	if has_node("ForestFilm") or get_parent().app.modal or get_parent().app.hunt_preparing:return
 	if _can_view_intro() and entry_stone.has_point(point):
+		_choose(1)
 		var app = get_parent().app
 		if app.modal or (chapter == 1 and not app.forest_entry_unlocked()) or has_node("ForestFilm"): return
 		var film = load("res://scripts/forest_film.gd").new()
@@ -668,8 +690,9 @@ func _gui_input(event: InputEvent) -> void:
 		film.chapter_number = chapter + 1
 		add_child(film)
 		film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	elif chapter == 1 and _eye(edge).has_point(point):
+	elif _eye(edge).has_point(point):
 		info_hidden = not info_hidden
+		panel.visible=not info_hidden
 		queue_redraw()
 	elif point.y < 105:
 		if point.x < -edge+105:
@@ -680,17 +703,26 @@ func _gui_input(event: InputEvent) -> void:
 			rules_requested.emit()
 		elif absf(point.x-160)<36:
 			_show_chapter(chapter+1)
+	elif _can_view_intro() and Rect2(-4,589,219,69).has_point(point):
+		get_parent().app.prepare_selected_hunt()
+	elif _can_view_intro() and Rect2(-214,589,189,69).has_point(point) and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):
+		get_parent().app.open_hunt_power_settings()
+	elif _can_view_intro() and point.y>400 and point.y<556:
+		for j in stones.size():
+			if stones[j].has_point(point):
+				_choose(j+1)
+				return
 	elif (point.y > 442 and point.y < 556) or (point.y > 580 and absf(point.x)<230):
 		notice_time = .65
 		set_process(true)
 		queue_redraw()
 
 func _status() -> String:
-	if chapter == 3 and mountain_unlocked: return "1번 돌을 눌러 바위산 시청"
+	if _can_view_intro():return "1번 돌 · 이야기 다시 보기" if selected==1 else ""
 	if chapter == 2 and lakeside_unlocked: return "1번 돌을 눌러 반구대 물가 시청"
 	if chapter == 1:
 		return "1번 돌을 눌러 숲길 시청" if forest_unlocked else "1-10 클리어 후 2-1 해금"
-	return "전장 미리보기 · 전투 준비 중"
+	return "%d-10 클리어 후 해금"%chapter
 
 func _text(value: String, x: float, y: float, px: int, color: Color, border := 2) -> void:
 	var at := Vector2(x-FONT.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*.5,y+(FONT.get_ascent(px)-FONT.get_descent(px))*.5)
@@ -790,7 +822,8 @@ func _draw() -> void:
 	_text("<",-160,53,23,cream)
 	if chapter+1 < CHAPTERS.size(): _text(">",160,53,23,cream)
 	draw_line(Vector2(-206,87),Vector2(206,87),Color("dbc679"),1)
-	if chapter == 1:
+	stones.clear()
+	if chapter >= 1:
 		draw_texture_rect(Meadow.EYE_CLOSED if info_hidden else Meadow.EYE_OPEN,_eye(edge).grow_individual(-9,-12,-9,-12),false)
 	var unit := _stone_unit()
 	var x := -(.5*float(Meadow.STONE_WIDTHS.reduce(func(a,b):return a+b))+4.5*Meadow.STONE_GAP)*unit
@@ -804,18 +837,23 @@ func _draw() -> void:
 		var width:float = Meadow.STONE_WIDTHS[j]*unit
 		var height := width*rocks[j].get_height()/rocks[j].get_width()
 		var rect := Rect2(x,534.-height,width,height)
+		stones.append(rect.grow(4.))
 		if j == 0: entry_stone = rect.grow(5.0)
 		var cx := rect.get_center().x
 		x += width+Meadow.STONE_GAP*unit
 		_shade(Vector2(cx,534),Vector2(width*1.32,width*.22))
-		draw_texture_rect(rocks[j],rect,false,Color(.6,.6,.6) if j==0 and not _can_view_intro() else Color.WHITE)
-		if j==0 and _can_view_intro():
+		var art:=j if boss else (0 if j+1==selected and _can_view_intro() else maxi(1,j))
+		draw_texture_rect(rocks[art],rect,false,Color.WHITE)
+		if j+1==selected and _can_view_intro():
 			draw_texture_rect(sparrow,Rect2(cx-20,rect.position.y-24,35,25),false)
-		else:
+		elif not Catalog.is_unlocked(chapter*10+j+1,wins):
 			draw_texture_rect(padlock,Rect2(cx-7,rect.position.y-11,14,19),false)
 		_text(str(j+1),cx,rect.get_center().y-2,roundi((29 if boss else 37)*unit),Color("dfc8a9") if boss else Color("241e19"),3 if boss else 0)
 		if boss: _text("중간 보스" if j==4 else "최종 보스",cx,525,12,cream)
 	_shade(Vector2(-120,655),Vector2(213,26))
 	_shade(Vector2(104,655),Vector2(245,26))
-	draw_texture_rect(preload(UI+"buttons/auto_disabled.png"),Rect2(-214,589,189,69),false)
-	draw_texture_rect(preload(UI+"buttons/prep_disabled.png"),Rect2(-4,589,219,69),false)
+	var auto_ok:bool=_can_view_intro() and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false)
+	draw_texture_rect(preload(UI+"figma-final/auto-plate.png") if auto_ok else preload(UI+"buttons/auto_disabled.png"),Rect2(-214,589,189,69),false)
+	if auto_ok:_text("자동 전투",-106,622,23,Color("141d22"),0)
+	draw_texture_rect(preload(UI+"figma-final/prepare-plate.png") if _can_view_intro() else preload(UI+"buttons/prep_disabled.png"),Rect2(-4,589,219,69),false)
+	if _can_view_intro():_text("전투 준비",125,622,23,Color("351c09"),0)

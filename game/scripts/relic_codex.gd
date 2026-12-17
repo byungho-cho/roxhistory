@@ -653,15 +653,15 @@ func _save_book_position() -> void:
 	app.settings.save(app.prefs_path)
 
 static func _relic_found(state: Dictionary, chapter_index: int, index: int) -> bool:
-	if chapter_index!=0 or index not in [0,1]:return false
+	if chapter_index!=0 or index not in [0,1,2]:return false
 	if index==0 and state.get(HuntChapterOneCatalog.INTRO_HAND_AXE_KEY,false):return true
-	return state.get("craft_discovery",{}).get(["handaxe","chopper"][index],false)
+	return state.get("craft_discovery",{}).get(["handaxe","chopper","scraper"][index],false)
 
 
 static func _chapter_one_cleared(state: Dictionary) -> bool:
 	var clears: Variant = state.get(HuntChapterOneCatalog.CLEARS_KEY, {})
 	var completed := HuntChapterOneCatalog.completion_view(int(state.get("hunt_cleared", 0)), clears if clears is Dictionary else {})
-	return completed.size() == HuntChapterOneCatalog.STAGE_KEYS.size()
+	return HuntChapterOneCatalog.STAGE_KEYS.all(func(k):return completed.get(k,false))
 
 
 static func _record_found(state: Dictionary) -> bool:
@@ -671,17 +671,18 @@ static func _record_found(state: Dictionary) -> bool:
 
 func _relics() -> void:
 	var relics: Array = CHAPTER_RELICS[chapter]
-	var earned := int(_relic_found(app.model.state, chapter, 0))+int(_relic_found(app.model.state, chapter, 1))
+	var earned := 0
 	for i in relics.size():
 		var row: Array = relics[i]
 		var found := _relic_found(app.model.state, chapter, i)
+		if found:earned+=1
 		var required := chapter == 0 and i == 0
 		var x := 900 + (i % 2)*250
 		var y := 231 + floori(float(i)/2.0)*218
 		var card := _hit(canvas,"RelicCard%d" % i,row[1],Rect2(x,y,238,204),_select_relic.bind(i))
 		var skin := "card-locked.png" if not found else ("card-required.png" if required else "card-discovered.png")
 		_image(card,skin,Rect2(0,0,238,204),TextureRect.STRETCH_SCALE)
-		var icon := _image(card,row[0],Rect2(53,25,132,132))
+		var icon := _image(card,"scraper.png" if found and i==2 else row[0],Rect2(53,25,132,132))
 		if not found: _grayscale(icon)
 		_paper(row[1],Rect2(10,160,122,44),23,Color("1d1d1b"),HORIZONTAL_ALIGNMENT_LEFT,card)
 		if found: _glyph(card,"icon-chevron-gold.svg" if required else "icon-chevron-right.svg",Rect2(215,174,16,16))
@@ -693,7 +694,7 @@ func _relics() -> void:
 			_paper("필수",Rect2(175,124,53,27),17,IVORY,CENTER,card)
 			if found and _is_new(FEATURED_RELIC_ID):
 				_image(card,"badge-new.png",Rect2(18,18,46,20),TextureRect.STRETCH_SCALE)
-	if chapter == 0: _paper("발견 유물  %d / 2" % earned,Rect2(900,753,492,45),23,SUB)
+	if chapter == 0: _paper("발견 유물  %d / 3" % earned,Rect2(900,753,492,45),23,SUB)
 
 
 static func has_unread_entries(state: Dictionary) -> bool:

@@ -89,8 +89,13 @@ func _ready() -> void:
 		if i>=ITEMS.size():
 			if i<ITEMS.size()+extra.size():
 				var row:Array=extra[i-ITEMS.size()]
-				app.picture(slot,load("res://assets/ui/craft173/"+row[0]+".png"),Rect2(17,22,81,78))
-				FigmaArt.text(slot,row[1],Rect2(1,0,113,25),17,FigmaArt.NOTO,INK)
+				var art:String="res://assets/ui/craft173/"+row[0]+".png"
+				if row[0]=="relic-scraper":art="res://assets/ui/s40800-relic-codex/scraper.png"
+				if ResourceLoader.exists(art):
+					app.picture(slot,load(art),Rect2(17,22,81,78))
+					FigmaArt.text(slot,row[1],Rect2(1,0,113,25),17,FigmaArt.NOTO,INK)
+				else:
+					FigmaArt.text(slot,row[1].replace("빗살무늬 토기","빗살무늬\n토기"),Rect2(1,16,113,80),17,FigmaArt.NOTO,INK)
 				FigmaArt.text(slot,str(row[2]),Rect2(6,98,101,22),19,FigmaArt.NOTO,INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 			continue
 		var key: String=ITEMS[i][0]

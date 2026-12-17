@@ -1,7 +1,14 @@
 extends Node2D
 
 # Render-only companion. Never write back simulation positions or attack times.
+const TIMELINE=["Lynx","Tiger","Marten","BlackBear","BrownBear"]
+const SEGMENTS=[[0,179],[180,67],[248,83],[332,36],[368,89],[538,43],[458,79]]
 const FOREST = {
+	"Lynx":[1.04,80.,.89,"90f4cd"],
+	"Tiger":[1.53,86.,1.21,"90f4cd"],
+	"BlackBear":[1.19,77.,1.02,"90f4cd"],
+	"BrownBear":[1.54,90.,1.28,"90f4cd"],
+	"Marten":[1.09,66.,.74,"90f4cd"],
 	"Weasel":[1.48,49.016379,.648,"fff0a6"],
 	"ForestFox":[1.27,77.651728,.735,"90f4cd"],
 	"RedFox":[1.27,77.651728,.735,"ff873e"],
@@ -57,13 +64,13 @@ func setup(v,rig,id,grade,solo=false):
 		for suffix in ["idle","walk","bite","charge","gust","fall","recoil"]:clips.append(prefix+suffix)
 		if id=="Weasel":clips=["req046_idle","walk","req046_basic_attack","req046_skill_anticipation","req046_skill_execute","req046_common_death","parry_recoil"]
 		rig.pivot.hide()
-		grade=2 if id=="Wolf" else (1 if id=="Boar" else 0)
+		if id not in TIMELINE and grade==0:grade=2 if id=="Wolf" else (1 if id=="Boar" else 0)
 	else:
 		tint=Color({"adult":"ff8432","juvenile":"ffbb56","forest":"8aefd1","stag":"9ddffe"}[id])
 		track_data=JSON.parse_string(FileAccess.get_file_as_string("res://data/wildlife164_"+id+".json"))
 		for bone in track_data.bones:indices.append(rig.skeleton.find_bone(bone))
 	var ring=quad("polish",-4 if solo else 4)
-	var arc=quad("polish",-1 if solo else 30)
+	var arc=quad("polish",-1 if solo else (580 if id in TIMELINE else 30))
 	var light=quad("spark",17 if solo else 587)
 	ring.material.set_shader_parameter("ring",true)
 	ring.material.set_shader_parameter("underfoot",true)
@@ -72,7 +79,7 @@ func setup(v,rig,id,grade,solo=false):
 	arc.material.set_shader_parameter("tint",tint)
 	arc.material.set_shader_parameter("ice",id=="Wolf")
 	arc.material.set_shader_parameter("heavy",grade>0)
-	d={"id":id,"v":v,"rig":rig,"sk":rig.skeleton,"ring":ring,"light":light,"arc":arc,"last":v.position,"step":.06,"move":"","prev":[],"mix":1.,"grade":grade}
+	d={"id":id,"v":v,"rig":rig,"sk":null if FOREST.has(id) else rig.skeleton,"ring":ring,"light":light,"arc":arc,"last":v.position,"step":.06,"move":"","prev":[],"mix":1.,"grade":grade}
 	var shade=Node2D.new()
 	add_child(shade)
 	shade.z_index=-3 if solo else 2
@@ -160,6 +167,17 @@ func forest_pose(method,age,clock,contact,dist,direction,b):
 		elif index in [3,4]:
 			index=3 if age<contact-.333 else 4
 			phase=age/maxf(.01,contact-.333) if index==3 else (age-contact+.333)/1.433
+	if d.id in TIMELINE:
+		if index==0:phase=fposmod(clock,3.)/3.
+		elif index==2:phase=.337*age/maxf(.01,contact)
+		elif index in [3,4]:
+			index=3 if age<contact-.4 else 4
+			phase=age/maxf(.01,contact-.4) if index==3 else (age-contact+.4)/1.483
+		var seq=SEGMENTS[index]
+		if not player.is_playing():player.play("Lynx" if d.id=="Lynx" else "Baekdu")
+		player.seek((seq[0]+seq[1]*clampf(phase,0.,1.))/60.,true)
+		d.rig.pivot.hide()
+		return
 	var clip=clips[index]
 	if player.current_animation!=clip:player.play(clip,.08 if index in [0,1,3] else 0.)
 	player.seek(clampf(phase,0.,.999)*player.current_animation_length,true)

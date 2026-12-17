@@ -219,7 +219,7 @@ func fit_result(layout:Control)->void:
 
 func stage_caption()->String:
 	var number:int=app.chapter_one_story_number(int(app.hunt_stage))
-	if number>0:return "1-%d. 초원"%number
+	if number>0:return HuntChapterOneCatalog.Expansion.caption(number)
 	return "초원"
 
 func build_header() -> void:

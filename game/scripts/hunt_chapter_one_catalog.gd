@@ -4,6 +4,7 @@ extends RefCounted
 ## C30000 / node 3610:379. Stage 1 keeps the later shipped v0.2.306 input policy.
 ## Stable keys decouple slot order from the old six-encounter save counter.
 
+const Expansion = preload("res://scripts/hunt_expansion.gd")
 const CLEARS_KEY := "hunt_ch1_completed"
 const BEST_STARS_KEY := "hunt_ch1_best_stars"
 const FIRST_BATTLE_STARTED_KEY := "hunt_ch1_01_started"
@@ -25,6 +26,7 @@ const STAGE_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-06",
 # Keep all existing runtime stage ids. New 1-6..1-9 occupy the unused ids
 # after both old chapters, not the old Chapter 2's ids 6..11.
 const ROUTE_IDS := [0, 1, 2, 3, 4, 12, 13, 14, 15, 5]
+const ALL_KEYS = ["ch1-01","ch1-02","ch1-03","ch1-04","ch1-05","ch1-06","ch1-07","ch1-08","ch1-09","ch1-10","ch2-01","ch2-02","ch2-03","ch2-04","ch2-05","ch2-06","ch2-07","ch2-08","ch2-09","ch2-10","ch3-01","ch3-02","ch3-03","ch3-04","ch3-05","ch3-06","ch3-07","ch3-08","ch3-09","ch3-10","ch4-01","ch4-02","ch4-03","ch4-04","ch4-05","ch4-06","ch4-07","ch4-08","ch4-09","ch4-10"]
 const LEGACY_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-10"]
 # Chapter 1 prey progression in display order, independent of runtime route IDs.
 const PREY_LEVELS := [1, 1, 1, 1, 2, 2, 3, 3, 4, 4]
@@ -52,16 +54,18 @@ const ROWS := [
 
 
 static func encounter(number: int) -> Dictionary:
+	if number in range(11,41):return Expansion.encounter(number)
 	if number < 1 or number > ROWS.size():
 		return {}
 	var row: Dictionary = ROWS[number - 1].duplicate(true)
 	row.number = number
-	row.key = STAGE_KEYS[number - 1]
+	row.key = ALL_KEYS[number - 1]
 	row.prey_level = prey_level(number)
 	return row
 
 
 static func prey_level(number: int) -> int:
+	if number in range(11,41):return Expansion.DATA[number-11][0]
 	if number < 1 or number > PREY_LEVELS.size(): return 1
 	return PREY_LEVELS[number - 1]
 
@@ -72,6 +76,10 @@ static func _prey_base_stats(number: int, species: String) -> Dictionary:
 
 
 static func prey_stats(number: int, species: String, base_hp: int = -1, base_attack: int = -1, base_skill: int = -1, base_power: int = -1) -> Dictionary:
+	if number in range(11,41):
+		var row:=encounter(number)
+		var idx:int=row.forest_species.find(species)
+		return Expansion.stats(number,idx if idx>=0 else maxi(0,row.prey.find(species)))
 	var base := _prey_base_stats(number, species)
 	if base.is_empty(): return {}
 	var hp := int(base.hp) if base_hp < 0 else base_hp
@@ -123,7 +131,7 @@ static func legacy_display_number(old_stage_id: int) -> int:
 static func completion_view(old_cleared_count: int, persisted: Dictionary = {}) -> Dictionary:
 	# Pure view over both formats. Do not rewrite hunt_cleared, which also owns Ch. 2.
 	var completed := {}
-	for key: String in STAGE_KEYS:
+	for key: String in ALL_KEYS:
 		if persisted.get(key, false) == true:
 			completed[key] = true
 	for i in range(clampi(old_cleared_count, 0, LEGACY_KEYS.size())):
@@ -132,11 +140,11 @@ static func completion_view(old_cleared_count: int, persisted: Dictionary = {}) 
 
 
 static func is_unlocked(number: int, completed: Dictionary) -> bool:
-	if number < 1 or number > STAGE_KEYS.size():
+	if number < 1 or number > ALL_KEYS.size():
 		return false
-	if number == 1 or completed.get(STAGE_KEYS[number - 1], false) == true:
+	if number == 1 or completed.get(ALL_KEYS[number - 1], false) == true:
 		return true
-	return completed.get(STAGE_KEYS[number - 2], false) == true
+	return completed.get(ALL_KEYS[number - 2], false) == true
 
 
 ## A saved victory recruits each story ally. Growth can also use ownership retained by a hunt-only reset.
@@ -145,6 +153,8 @@ static func replay_opening_party(completed: Dictionary, retained: Variant = []) 
 	for i in range(ROWS.size()):
 		if completed.get(STAGE_KEYS[i],false) == true:
 			recruited.append_array(ROWS[i].get("story_join",[]))
+	if completed.get("ch2-10",false):recruited.append("gahui")
+	if completed.get("ch3-10",false):recruited.append("bau")
 	var party := SOLO.duplicate()
 	for id in [ALLY_URAM, ALLY_SAEBOM, "gahui", "bau"]:
 		if id in recruited: party.append(id)
@@ -159,7 +169,7 @@ static func playable_encounter(number: int, completed: Dictionary, verified_clea
 	row.first_visit=completed.get(row.key,false)!=true
 	if preload("res://scripts/hunt_formation_policy.gd").free_selection(number,completed):
 		# Replay deployment follows this run's recorded wins, even when a reset retains hero ownership.
-		var unlocked := replay_opening_party(verified_clears)
+		var unlocked := replay_opening_party(verified_clears).slice(0,3)
 		row.party = unlocked
 		row.opening_party = unlocked.duplicate()
 		row.erase("story_join")
@@ -169,22 +179,24 @@ static func playable_encounter(number: int, completed: Dictionary, verified_clea
 
 static func next_number(completed: Dictionary) -> int:
 	for number in range(1, STAGE_KEYS.size() + 1):
-		if completed.get(STAGE_KEYS[number - 1], false) != true:
+		if completed.get(ALL_KEYS[number - 1], false) != true:
 			return number
 	return 0
 
 static func route_id(number: int) -> int:
+	if number in range(11,41):return 100+number
 	return ROUTE_IDS[number - 1] if number >= 1 and number <= ROUTE_IDS.size() else -1
 
 
 static func story_number(route: int) -> int:
+	if route in range(111,141):return route-100
 	return ROUTE_IDS.find(route) + 1
 
 
 static func after_first_win(number: int, completed: Dictionary) -> Dictionary:
 	if not is_unlocked(number, completed):
 		return {}
-	var key: String = STAGE_KEYS[number - 1]
+	var key: String = ALL_KEYS[number - 1]
 	if completed.get(key, false) == true:
 		return {}
 	var next := completed.duplicate(true)

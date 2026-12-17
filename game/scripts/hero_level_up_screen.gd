@@ -689,7 +689,7 @@ func refresh() -> void:
 	var id: String = HeroGrowth.HEROES[selected]
 	var preview_only := not HeroGrowth.owns(state, id)
 	var progress := {"level": 1, "xp": 0} if preview_only else HeroGrowth.read(state, id)
-	var limit := HeroGrowth.MAX_LEVEL
+	var limit := HeroGrowth.cap(state)
 	var has_next: bool = int(progress.level) < limit
 	var need := HeroGrowth.needed_at(progress.level) if has_next else 0
 	var stats := HeroGrowth.equipped(state, id, progress.level)

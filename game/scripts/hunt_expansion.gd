@@ -1,0 +1,67 @@
+extends RefCounted
+
+const TITLES = ["초원","숲길","반구대 물가","바위산"]
+const PRIZES = {15:"scraper",20:"burin",25:"pottery",30:"mill",35:"spindle",40:"needle"}
+const NAMES = {"Weasel":"족제비","RedFox":"붉은여우","juvenile":"어린 수퇘지","adult":"큰 멧돼지","Wolf":"회색 늑대","ForestFox":"숲여우","Lynx":"스라소니","Tiger":"백두산 호랑이","Marten":"담비","BlackBear":"반달가슴곰","BrownBear":"불곰"}
+const WINDOWS = {15:[20,26,35],20:[18,24,34],25:[20,26,36],30:[18,24,35],35:[20,26,36],40:[20,25,37]}
+# Level, base meat, artwork, final HP, final basic, explicit special.
+const DATA = [
+	[5,75,["Weasel","Weasel"],[430,430],[5,5],0],
+	[5,80,["Weasel","RedFox"],[500,750],[6,8],0],
+	[5,90,["Weasel","Weasel","RedFox"],[580,580,880],[6,6,8],0],
+	[6,105,["RedFox","RedFox","Weasel"],[980,980,650],[9,9,7],0],
+	[6,115,["adult"],[3850],[10],85],
+	[6,105,["RedFox","Weasel","Weasel"],[1050,740,740],[9,7,7],0],
+	[7,120,["juvenile","Weasel","Weasel"],[1620,800,800],[10,8,8],55],
+	[7,135,["juvenile","RedFox","Weasel"],[1800,1220,850],[11,10,8],0],
+	[8,155,["juvenile","RedFox","RedFox"],[1960,1320,1320],[12,11,11],0],
+	[8,175,["Wolf"],[6800],[15],115],
+	[10,275,["ForestFox","ForestFox"],[1350,1350],[12,12],0],
+	[10,315,["ForestFox","Lynx"],[1500,2100],[13,17],0],
+	[10,340,["ForestFox","ForestFox","Lynx"],[1580,1580,2250],[14,14,18],0],
+	[11,375,["Lynx","Lynx","ForestFox"],[2450,2450,1730],[19,19,15],0],
+	[11,415,["Wolf"],[8900],[23],170],
+	[11,385,["ForestFox","ForestFox","Lynx"],[1850,1850,2650],[16,16,20],0],
+	[12,430,["Lynx","Lynx"],[3600,3600],[23,23],0],
+	[12,465,["Lynx","Lynx","ForestFox"],[3250,3250,2050],[24,24,17],0],
+	[13,500,["Lynx","Lynx","ForestFox"],[3500,3500,2240],[26,26,18],0],
+	[13,560,["Tiger"],[14800],[32],235],
+	[15,460,["Marten","Marten"],[2600,2600],[22,22],0],
+	[15,500,["Marten","BlackBear"],[2750,5000],[24,30],0],
+	[15,535,["Marten","Marten","BlackBear"],[2900,2900,5400],[25,25,32],0],
+	[16,580,["BlackBear","Marten","Marten"],[6350,3150,3150],[36,27,27],0],
+	[16,640,["Tiger"],[18500],[44],305],
+	[16,595,["Marten","Marten","BlackBear"],[3350,3350,6600],[28,28,37],0],
+	[17,690,["BlackBear","BlackBear"],[7850,7850],[40,40],0],
+	[17,735,["BlackBear","BlackBear","Marten"],[7300,7300,3850],[41,41,31],0],
+	[18,815,["BlackBear","BlackBear","Marten"],[8400,8400,4200],[45,45,34],0],
+	[18,900,["BrownBear"],[30200],[62],460],
+]
+
+static func caption(n:int)->String:
+	var ch:=ceili(n/10.)
+	return "%d-%d. %s"%[ch,(n-1)%10+1,TITLES[ch-1]]
+
+static func encounter(n:int)->Dictionary:
+	var data:Array=DATA[n-11]
+	var chapter:=ceili(n/10.)
+	var slot:=(n-1)%10+1
+	var boss:=WINDOWS.has(n)
+	var types: Array=data[2].duplicate()
+	var roles: Array=[]
+	var dangerous: Array=[]
+	for i in types.size():
+		var kind:String=types[i]
+		var special:=boss or kind=="juvenile" or (kind=="RedFox" and n in [12,13,14,19]) or kind=="Lynx" or (kind=="BlackBear" and n!=36)
+		if special:dangerous.append(i)
+		roles.append("adult" if boss else ("juvenile" if special else "forest"))
+	var schedule:Array=WINDOWS.get(n,[20,20,30])
+	return {"number":n,"chapter":chapter,"key":"ch%d-%02d"%[chapter,slot],"party":["han","uram","saebom"],"prey":roles,"forest_species":types,"prey_level":data[0],"enemy_skill":"chapter_special","lesson":"","rank":"finalboss" if slot==10 else ("midboss" if boss else "normal"),"seconds":150 if slot==10 else (120 if boss else 90),"base_meat":data[1],"dangerous":dangerous,"schedule":schedule,"charges":(3 if slot==10 else 2) if boss else (1 if n==26 else dangerous.size())}
+
+static func stats(n:int,i:int)->Dictionary:
+	var row:Array=DATA[n-11]
+	var hp:int=row[3][i]
+	var atk:int=row[4][i]
+	# No extra multiplier for telegraphs without a dedicated damage value.
+	var special:int=row[5] if row[5]>0 else (55 if row[2][i]=="juvenile" else atk)
+	return {"level":row[0],"hp":hp,"attack":atk,"skill":special,"power":hp+atk*10}

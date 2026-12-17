@@ -20,6 +20,7 @@ func valid(s: Variant) -> bool:
 	if s.has("meat") and not BuildingRules.valid_number(s.meat,0,BuildingRules.MAX_RESOURCE,true):return false
 	if not preload("res://scripts/craft_rules.gd").valid(s):return false
 	if not preload("res://scripts/forge_rules.gd").valid(s):return false
+	if s.has("hunt_entered_chapter") and not BuildingRules.valid_number(s.hunt_entered_chapter,1,4,true):return false
 	if s.has(HeroGrowth.SAVE_KEY) and not HeroGrowth.valid_save(s[HeroGrowth.SAVE_KEY]):return false
 	for k in ["built","reward_claimed","intro_seen",HuntChapterOneCatalog.INTRO_SEEN_KEY,HuntChapterOneCatalog.INTRO_HAND_AXE_KEY,HuntChapterOneCatalog.FIRST_BATTLE_STARTED_KEY,"family_joined","family_unlocked","tutorial_skipped","hq_can_be_absent","debug_fast_build","debug_show_boundary","debug_resource_refill","debug_unlimited_builders","debug_unlimited_buildings"]:
 		if s.has(k) and not s[k] is bool:return false
@@ -45,7 +46,7 @@ func valid(s: Variant) -> bool:
 	var best_stars: Variant = s.get(HuntChapterOneCatalog.BEST_STARS_KEY, {})
 	if not best_stars is Dictionary: return false
 	for stage_key in best_stars:
-		if stage_key not in HuntChapterOneCatalog.STAGE_KEYS or not BuildingRules.valid_number(best_stars[stage_key], 1, 3, true):
+		if stage_key not in HuntChapterOneCatalog.ALL_KEYS or not BuildingRules.valid_number(best_stars[stage_key], 1, 3, true):
 			return false
 	if not _valid_buildings(s,int(hq)):return false
 	if not ResidentAdmission.valid_saved_population(s):return false

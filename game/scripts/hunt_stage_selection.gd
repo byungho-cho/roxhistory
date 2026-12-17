@@ -266,6 +266,7 @@ func _ready() -> void:
 	skip_hint.add_theme_color_override("font_outline_color",Color("432e1c"))
 	skip_hint.add_theme_constant_override("outline_size",4)
 	static_motion=reduce_motion()
+	if app.chapter_one_story_number(app.hunt_stage)>10:skip_entrance=true
 	if static_motion or skip_entrance:
 		entry_finished = true
 		elapsed = ENTRY_END
@@ -273,6 +274,7 @@ func _ready() -> void:
 		information_stage = -1
 	resized.connect(draw_page)
 	draw_page()
+	if app.chapter_one_story_number(app.hunt_stage)>10:open_chapter_preview()
 	if not entry_finished:
 		if DisplayServer.get_name()=="headless":
 			entry_presented=true
@@ -683,6 +685,8 @@ func open_chapter_preview() -> void:
 	var preview = load("res://scripts/hunt_chapter_preview.gd").new()
 	preview.name = "ChapterPreview"
 	preview.forest_unlocked = app.forest_entry_unlocked()
+	preview.lakeside_unlocked=app.hunt_stage_is_unlocked(121)
+	preview.mountain_unlocked=app.hunt_stage_is_unlocked(131)
 	preview.dismissed.connect(close_chapter_preview)
 	preview.rules_requested.connect(open_rules)
 	wildlife.stop()
@@ -694,6 +698,9 @@ func close_chapter_preview() -> void:
 	var preview := get_node_or_null("ChapterPreview")
 	if preview:
 		preview.hide()
+		if app.chapter_one_story_number(app.hunt_stage)>10:
+			var target:int=mini(10,HUNT_CHAPTER_ONE.next_number(app.chapter_one_story_completions()))
+			choose(HUNT_CHAPTER_ONE.route_id(10 if target==0 else target))
 		preview.queue_free()
 		wildlife.configure(1)
 		wildlife.skip(ENTRY_END+idle_elapsed)
@@ -994,7 +1001,7 @@ func _update_enemy_info() -> void:
 		if is_instance_valid(enemy_info):enemy_info.hide()
 		return
 	var number:=int(app.chapter_one_story_number(information_stage))
-	if number<1:return
+	if number<1 or number>10:return
 	if is_instance_valid(enemy_info) and enemy_info.get_parent()!=page:enemy_info=null
 	if not is_instance_valid(enemy_info):
 		enemy_info=StageInformation.new()

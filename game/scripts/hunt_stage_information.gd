@@ -39,6 +39,14 @@ static func cards(number:int)->Array[Dictionary]:
 	var row:=Catalog.encounter(number)
 	var result:Array[Dictionary]=[]
 	if row.is_empty():return result
+	if number>10:
+		var seen:=[]
+		for i in row.forest_species.size():
+			var id:String=row.forest_species[i]
+			if id in seen:continue
+			seen.append(id)
+			result.append({"species":id,"level":row.prey_level,"rank":"boss" if number%10==0 else ("strong" if number%10==5 else "normal"),"parry":i in row.dangerous,"count":row.forest_species.count(id)})
+		return result
 	for species:String in DISPLAY_ORDER:
 		var count:int=row.prey.count(species)
 		if count==0:continue
@@ -109,7 +117,7 @@ func _portrait(parent:Node,species:String,w:float,h:float)->void:
 	var black:=StyleBoxFlat.new();black.bg_color=Color.BLACK;black.set_corner_radius_all(30)
 	mask.add_theme_stylebox_override("panel",black)
 	mask.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
-	var image:=_picture(mask,PORTRAITS[species],Rect2(0,0,w,h))
+	var image:=_picture(mask,PORTRAITS[species] if species in PORTRAITS else load("res://assets/ui/chapters541/"+species+".png"),Rect2(0,0,w,h))
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	image.name="Portrait_"+species
 
@@ -121,7 +129,7 @@ func present(number:int,animate:=false)->void:
 	if animate: portrait_transition=create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var next:=Control.new();next.mouse_filter=MOUSE_FILTER_IGNORE;next.name="StageInformationContent";shell.add_child(next)
 	_picture(next,ART.stone,Rect2(50,14,104,65))
-	_label(next,str(number),Rect2(50,9,104,66),45,true).name="StageNumber"
+	_label(next,str((number-1)%10+1),Rect2(50,9,104,66),45,true).name="StageNumber"
 	var title:=_picture(next,ART.title,Rect2(172,12,192,60))
 	title.name="StageInformationTitle";title.accessibility_name="전장정보"
 	var counts:={"normal":0,"strong":0,"boss":0}
@@ -156,7 +164,7 @@ func present(number:int,animate:=false)->void:
 		_picture(card,ART.gold if entry.parry else ART.silver,Rect2(0,0,width,height),true).name="PortraitRim"
 		_label(card,"LV%d"%entry.level,Rect2(23,4,130,44),31,false,true).name="EnemyLevel"
 		var names:={"forest":"꽃사슴","stag":"숫사슴","juvenile":"어린 수퇘지","adult":"큰 멧돼지"}
-		_label(card,"%s ×%d"%[names[entry.species],entry.count],Rect2(0,height-49,width,44),29,true)
+		_label(card,"%s ×%d"%[names.get(entry.species,Catalog.Expansion.NAMES.get(entry.species,"")),entry.count],Rect2(0,height-49,width,44),29,true)
 		if entry.rank!="normal":
 			var tag_width:=108. if boss else 90.
 			var tag:=_chip(card,ART.tag_boss if boss else ART.tag_strong,Rect2(width-tag_width-17,-12,tag_width,49 if boss else 42))

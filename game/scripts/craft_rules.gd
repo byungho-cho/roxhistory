@@ -1,9 +1,9 @@
 extends RefCounted
 
 const COLORS := {"handaxe":"blue","chopper":"orange"}
-const LABEL := {"handaxe":"주먹도끼","chopper":"찍개","blue":"파란","orange":"주황","gold":"금빛","silver":"은빛","red":"빨간","green":"초록","purple":"보라","teal":"청록","universal":"만능"}
-const KEYS := {"relics": ["handaxe","chopper"], "ores":preload("res://scripts/forge_rules.gd").GEMS}
-const FLAGS := {"craft_claims":["video","handaxe","chopper"],"craft_discovery":["handaxe","chopper"]}
+const LABEL := {"scraper":"긁개","burin":"새기개","pottery":"빗살무늬 토기","mill":"갈돌과 갈판","spindle":"가락바퀴","needle":"뼈바늘","handaxe":"주먹도끼","chopper":"찍개","blue":"파란","orange":"주황","gold":"금빛","silver":"은빛","red":"빨간","green":"초록","purple":"보라","teal":"청록","universal":"만능"}
+const KEYS := {"relics": ["handaxe","chopper","scraper","burin","pottery","mill","spindle","needle"], "ores":preload("res://scripts/forge_rules.gd").GEMS}
+const FLAGS := {"craft_claims":["video","handaxe","chopper","scraper","burin","pottery","mill","spindle","needle"],"craft_discovery":["handaxe","chopper","scraper","burin","pottery","mill","spindle","needle"]}
 
 static func valid(s:Dictionary)->bool:
 	if not BuildingRules.valid_number(s.get("craft_revision",0),0,2147483647,true):return false
@@ -45,6 +45,7 @@ static func exchange(model,refine:bool,request:Dictionary,revision:int)->Diction
 	if refine and request.size()!=1:return {}
 	var receipt:={}
 	for id in request:
+		if not refine and not COLORS.has(id):return {}
 		if id not in KEYS[field] or not request[id] is int or request[id]<=0:return {}
 		var units:int=request[id]
 		var available:=int(s.get(field,{}).get(id,0))

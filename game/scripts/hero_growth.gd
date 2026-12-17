@@ -18,9 +18,12 @@ const BASE_STATS := {
 
 # S40700 provisional rules for the 0.313.314 review.
 const XP_PER_MEAT := 1
-const MAX_LEVEL := 5
+const MAX_LEVEL := 20
 const FAST_FEED_FRACTION := 0.10
-const XP_TO_NEXT := [10, 20, 35, 55]
+const XP_TO_NEXT := [10,20,35,55,75,95,120,150,185,210,230,250,270,290,310,330,350,370,390]
+
+static func cap(state:Dictionary)->int:
+	return 5*clampi(int(state.get("hunt_entered_chapter",1)),1,4)
 
 static func owns(state: Dictionary, id: String) -> bool:
 	var raw: Variant = state.get(Story.CLEARS_KEY, {})
@@ -51,8 +54,9 @@ static func stats_at(id: String, level: int) -> Dictionary:
 	var base: Dictionary = BASE_STATS.get(id, {})
 	if base.is_empty(): return {}
 	# Compute from Lv.1; only round the final value. Feeding still stops at MAX_LEVEL.
-	var steps := clampi(level, 1, 10) - 1
-	var factor := pow(1.30, mini(4, steps)) * pow(1.25, maxi(0, steps - 4))
+	var steps := clampi(level, 1, 20) - 1
+	var factor := pow(1.30, mini(4, steps)) * pow(1.25, clampi(steps-4,0,5))
+	for lv in range(11,steps+2):factor *= (133-lv)/100.0
 	var stats := {}
 	for key in STATS:
 		stats[key] = roundi(base[key] * factor)
@@ -77,7 +81,7 @@ static func needed_at(level: int) -> int:
 	return XP_TO_NEXT[level - 1] if level > 0 and level < MAX_LEVEL else 0
 
 static func can_feed(state: Dictionary, id: String) -> bool:
-	return int(state.get("meat", 0)) > 0 and owns(state, id) and int(read(state, id).level) < MAX_LEVEL
+	return int(state.get("meat", 0)) > 0 and owns(state, id) and int(read(state, id).level) < cap(state)
 
 ## Planned fast-repeat batch is based on the current level's full XP cost.
 static func fast_feed_cap(level: int) -> int:
@@ -96,10 +100,10 @@ static func after_feed(state: Dictionary, id: String, requested: int = 1) -> Dic
 	if amount == 0: return {}
 	var progress := read(state, id)
 	progress.xp += XP_PER_MEAT * amount
-	while progress.level < MAX_LEVEL:
+	while progress.level < cap(state):
 		var required := needed_at(progress.level)
 		if progress.xp < required: break
 		progress.xp -= required
 		progress.level += 1
-	if progress.level == MAX_LEVEL: progress.xp = 0
+	if progress.level == cap(state): progress.xp = 0
 	return progress

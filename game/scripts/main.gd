@@ -3055,6 +3055,8 @@ func _reset_hunt_progress(on_reset: Callable) -> void:
 	var previous := hunt_recruitment_clears()
 	var retained: Variant = model.state.get("hunt_ch1_recruited", [])
 	var recruited: Array[String] = []
+	for id in ["gahui","bau"]:
+		if retained is Array and id in retained:recruited.append(id)
 	for hero: String in [HUNT_CHAPTER_ONE.ALLY_URAM, HUNT_CHAPTER_ONE.ALLY_SAEBOM]:
 		var join_key := "ch1-03" if hero == HUNT_CHAPTER_ONE.ALLY_URAM else "ch1-04"
 		if previous.get(join_key, false) or (retained is Array and hero in retained):
@@ -3108,6 +3110,7 @@ func next_hunt_stage_id() -> int:
 	if screen != "hunt" or not is_instance_valid(hunt) or not hunt.result_shown or hunt.rules.outcome != "win":
 		return -1
 	var story := chapter_one_story_number(hunt_stage)
+	if story in [10,20,30,40]:return -1
 	var next := HUNT_CHAPTER_ONE.route_id(story + 1) if story > 0 else -1
 	return next if next >= 0 and hunt_stage_is_unlocked(next) else -1
 
@@ -3216,12 +3219,12 @@ func _present_hunt_power_status() -> void:
 	if hunt_preparing and hunt_auto.pending_stage >= 0:
 		story = chapter_one_story_number(hunt_auto.pending_stage)
 		phase = "사냥 준비 중"
-	hunt_power_ui.present_status(status, "1-%d %s" % [story, phase])
+	hunt_power_ui.present_status(status, HUNT_CHAPTER_ONE.Expansion.caption(story)+" "+phase)
 
 
 func _hunt_auto_stage_key(stage_id: int) -> String:
 	var story := chapter_one_story_number(stage_id)
-	return HUNT_CHAPTER_ONE.STAGE_KEYS[story - 1] if story > 0 else ""
+	return HUNT_CHAPTER_ONE.ALL_KEYS[story - 1] if story > 0 else ""
 
 
 func _hunt_auto_is_uncleared_boss(target: int) -> bool:
@@ -3357,6 +3360,8 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: 
 	# Commit the selected destination before combat can start or the app can stop.
 	var next:Dictionary=model.state.duplicate(true)
 	next[HUNT_LAST_STAGE_KEY]=selected_stage
+	var chapter:=ceili(chapter_one_story_number(selected_stage)/10.)
+	if chapter>int(next.get("hunt_entered_chapter",1)):next.hunt_entered_chapter=chapter
 	if not party_change.is_empty():next[HUNT_FORMATION.SAVE_KEY]=party_change.party.duplicate()
 	if next != model.state and not model.commit(next):
 		toast("사냥 설정을 저장하지 못했어요.",3.)
@@ -3396,13 +3401,18 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 		var next_story := HUNT_CHAPTER_ONE.after_first_win(story, chapter_one_story_completions())
 		if not next_story.is_empty():
 			var verified := hunt_recruitment_clears().duplicate()
-			verified[HUNT_CHAPTER_ONE.STAGE_KEYS[story-1]] = true
+			verified[HUNT_CHAPTER_ONE.ALL_KEYS[story-1]] = true
 			next[HUNT_CHAPTER_ONE.CLEARS_KEY] = verified
+			if story in [20,30]:
+				var hero:String="gahui" if story==20 else "bau"
+				var owned:Array=next.get(HUNT_CHAPTER_ONE.RECRUITS_KEY,[]).duplicate()
+				if hero not in owned:owned.append(hero)
+				next[HUNT_CHAPTER_ONE.RECRUITS_KEY]=owned
 			next.hunt_cleared = maxi(int(next.get("hunt_cleared", 0)), HUNT_CHAPTER_ONE.legacy_prefix(next_story))
 			progress = true
 		# S40420: same ordinary payout on first and repeat clears. Extra first-clear bonus remains TBD.
 		if battle != null and stars >= 1 and stars <= 3:
-			var stage_key: String = HUNT_CHAPTER_ONE.STAGE_KEYS[story - 1]
+			var stage_key: String = HUNT_CHAPTER_ONE.ALL_KEYS[story - 1]
 			var best: Dictionary = next.get(HUNT_CHAPTER_ONE.BEST_STARS_KEY, {})
 			if stars > int(best.get(stage_key, 0)):
 				best[stage_key] = stars
@@ -3412,13 +3422,15 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 			var multipliers := [1.0,1.5,2.0]
 			meat_awarded = model.credit_hunt_meat(next, roundi(base * multipliers[stars-1]))
 			var prize:String={5:"handaxe",10:"chopper"}.get(story,"")
+			if progress and story>10:prize=HUNT_CHAPTER_ONE.Expansion.PRIZES.get(story,"")
 			if prize!="" and CraftRules.grant(next,prize):relic=prize
 	if (progress or best_improved or meat_awarded > 0 or relic!="") and not model.commit(next):
 		toast("사냥 결과를 저장하지 못했습니다.")
 		return {}
 	if battle != null:
 		recorded_hunt_win_id = battle.get_instance_id()
-		if relic!="":show_craft_reward(relic)
+		if relic!="" and story<=10:show_craft_reward(relic)
+		elif relic!="":toast("%s 획득"%CraftRules.LABEL[relic]+{20:" · 가희 합류",30:" · 바우 합류"}.get(story,""),3.)
 	return {"meat":meat_awarded} if meat_awarded > 0 else {}
 
 

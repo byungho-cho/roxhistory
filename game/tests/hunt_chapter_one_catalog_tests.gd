@@ -47,14 +47,14 @@ func run() -> void:
 			check(stats == {"level": level, "hp": hp, "attack": attack, "skill": roundi(baseline[2]*growth), "power": roundi(baseline[0]*baseline[1]*growth)}, "linear independent stats %s %s" % [row.key,kind])
 	check(CATALOG.prey_stats(5, CATALOG.JUVENILE).hp == 1650 and CATALOG.prey_stats(10, CATALOG.ADULT).hp == 3800, "boss HP matches the two stage targets")
 	check(CATALOG.prey_stats(10, "adult", 170, 11, 23, 1870) == {"level":4,"hp":221,"attack":14,"skill":30,"power":2431}, "final boss uses its custom baseline at Lv.4")
-	check(CATALOG.encounter(0).is_empty() and CATALOG.encounter(11).is_empty(), "invalid numbers aren't stages")
+	check(CATALOG.encounter(0).is_empty() and CATALOG.encounter(41).is_empty(), "invalid numbers aren't stages")
 	check(CATALOG.prey_stats_at_level(20)=={"level":20,"hp":290,"attack":9,"skill":67,"power":870} and CATALOG.prey_stats_at_level(0).level==1 and CATALOG.prey_stats_at_level(99).level==20,"linear range reaches Lv.20 and does not leak beyond it")
 	for id in ["uram","gahui","bau"]:
 		var base: Array = {"uram":[102,3], "gahui":[77,3], "bau":[77,5]}[id]
 		var stats := HeroGrowth.stats_at(id,1)
 		check([stats.hp,stats.attack] == base,"level 1 stats "+id)
 		check(HeroGrowth.stats_at(id,2).hp == roundi(base[0]*1.3),"preserve growth "+id)
-	check(HeroGrowth.MAX_LEVEL == 5, "preserve chapter cap")
+	check(HeroGrowth.cap({}) == 5 and HeroGrowth.MAX_LEVEL == 20, "preserve chapter cap")
 	var han_skill := {1:93, 5:266, 10:811}
 	for level: int in han_skill:
 		check(HeroGrowth.stats_at("han", level).skill == han_skill[level], "Han 2SP at Lv.%d" % level)

@@ -443,7 +443,7 @@ func _entry_field() -> void:
 			rules.han_ordinary_damage = RallyCloud.SQUAD_BASE
 		rules.manual_only = rules.first_hunt
 		if not rules.first_hunt:
-			prep_ally_count = ChapterOneCatalog.replay_opening_party(app.hunt_recruitment_clears()).size()
+			prep_ally_count = mini(FormationPolicy.LIMIT,ChapterOneCatalog.replay_opening_party(app.hunt_recruitment_clears()).size())
 			chapter_one_solo = prep_ally_count == 1
 			# The squad engine owns independent casts; a solo 1-1 replay keeps its original duel.
 			chapter_story_preview = chapter_story_number == 1 and not chapter_one_solo
@@ -494,7 +494,9 @@ func _entry_field() -> void:
 	_restore_hunt_formation()
 	add_child(hunt_audio)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	ground = app.picture(self,COMMON_MEADOW if use_common_meadow else CLEARING,Rect2())
+	var backdrop:Texture2D=COMMON_MEADOW if use_common_meadow else CLEARING
+	if chapter_story_number>10:backdrop=load("res://assets/ui/chapters541/%d.png"%ceili(chapter_story_number/10.))
+	ground = app.picture(self,backdrop,Rect2())
 	ground.z_as_relative=false;ground.z_index=-2
 	if use_common_meadow:
 		ground.name = "CommonMeadowBackdrop"
@@ -931,6 +933,15 @@ func _build_chapter_preparation_foes(parent: Node2D) -> void:
 			actor.presentation_paused = true
 		if ApprovedDeerPose.supports(species):
 			BattleToon.apply(actor.camera, .72)
+		if chapter_story_number>10:
+			var animal:String=chapter_story_encounter.forest_species[i]
+			var presentation=preload("res://scripts/wildlife164/presentation.gd")
+			if presentation.FOREST.has(animal):
+				var layer_view=presentation.new()
+				actor.add_child(layer_view)
+				layer_view.setup(actor,actor,animal,0)
+				layer_view.hide()
+				actor.set_meta("expansion_view",layer_view)
 		actor.name = "ChapterPrepFoe%d" % i
 		actor.set_meta("chapter_prep_slot", int(ENEMY_FRONT_FILL[i]))
 		chapter_prep_foes.append(actor)
@@ -1028,6 +1039,10 @@ func _sync_chapter_preparation_foes() -> void:
 		actor.scale = Vector2.ONE * PREP_PREY_SCALE * BATTLEFIELD_MODEL_MULTIPLIER * _preparation_prey_multiplier(actor.native_species)
 		actor.heading = battlefield_ground_heading(actor.camera, -prep_global_projection.basis_xform(PREP_ALLY_FORWARD))
 		actor.sample_native_phase("idle", fposmod(pose_clock * PREP_PREY_IDLE_RATE + .29 * i, maxf(.01, actor.native.length(NativeBoar.Prey.clips(actor.native_species).idle))))
+		if actor.has_meta("expansion_view"):
+			var layer_view=actor.get_meta("expansion_view")
+			layer_view.holder.rotation.y=actor.heading
+			layer_view.forest_pose("idle",0.,pose_clock+.29*i,.3,0.,Vector2.ZERO,null)
 		actor.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 		ActorSize.apply(actor, actor.native_species, _resting_battlefield_zoom(),_prey_idle_size(actor.native_species))
 		tag.position = actor.position + Vector2(0, -actor.world_height * actor.scale.y * ally_display_correction(actor.display) - PREP_PREY_LEVEL_CLEARANCE)
@@ -1382,7 +1397,7 @@ func _open_party_picker() -> void:
 	for i in prep_ally_indices:
 		var id: String = FORMATION_HERO_IDS[i]
 		if id in picker.eligible: picker.pending.append(id)
-	picker.chapter_title = "사냥 준비 - 01. 초원"
+	picker.chapter_title = "사냥 준비 - 01. 초원" if chapter_story_number<=10 else "사냥 준비 - "+ChapterOneCatalog.Expansion.caption(chapter_story_number)
 	picker.canceled.connect(_close_party_picker)
 	picker.confirmed.connect(_confirm_party)
 	party_picker = picker
@@ -1454,6 +1469,7 @@ func _presented_prey_is_boar() -> bool:
 
 
 func _presented_prey_name() -> String:
+	if chapter_story_number>10:return ChapterOneCatalog.Expansion.NAMES[chapter_story_encounter.forest_species[0]]
 	match _presented_prey_species():
 		ChapterOneCatalog.JUVENILE:return "어린 수퇘지"
 		ChapterOneCatalog.ADULT:return "큰 멧돼지"
@@ -1462,6 +1478,9 @@ func _presented_prey_name() -> String:
 
 
 func _portrait_for_prey() -> Texture2D:
+	if chapter_story_number>10:
+		var kind:String=chapter_story_encounter.forest_species[0]
+		if kind not in ["adult","juvenile"]:return load("res://assets/ui/chapters541/"+kind+".png")
 	# Use the head only; the empty stage-shield below the approved art is not a portrait.
 	return crop(APPROVED_BOAR,Rect2(274,55,690,437)) if _presented_prey_is_boar() else APPROVED_DEER
 
@@ -1469,7 +1488,7 @@ func _preparation_power_ratings() -> Array[int]:
 	var prey_power := rules.deer_max_hp*RULES.COUNTER_DAMAGE
 	if chapter_story_number > 0:
 		prey_power = 0
-		for species: String in ChapterOneCatalog.encounter(chapter_story_number).prey:
+		for species: String in ChapterOneCatalog.encounter(chapter_story_number).get("forest_species",ChapterOneCatalog.encounter(chapter_story_number).prey):
 			prey_power += int(ChapterOneCatalog.prey_stats(chapter_story_number,species).power)
 	return [rules.hunter_hp*int(RULES.SKILLS.thrust.damage),prey_power]
 
@@ -1594,7 +1613,7 @@ func build_duel_header() -> void:
 	header_left.add_child(location_brush)
 	location_brush.position=prep_rect(Rect2(135,21.5,310,77)).position
 	location_brush.size=prep_rect(Rect2(0,0,310,77)).size
-	var stage_title:String = "1-%d. 초원"%chapter_story_number if chapter_story_number>0 else "초원"
+	var stage_title:String = ChapterOneCatalog.Expansion.caption(chapter_story_number) if chapter_story_number>0 else "초원"
 	location_caption = prep_label(location_brush,stage_title,Rect2(0,0,310,77),33,Color.WHITE)
 	location_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	location_caption.autowrap_mode=TextServer.AUTOWRAP_OFF
