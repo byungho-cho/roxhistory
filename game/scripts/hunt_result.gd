@@ -126,7 +126,10 @@ func fit_result(layout:Control)->void:
 		var height:=layout.size.y*.82
 		smoke.size=Vector2(height*176./185.,height)
 		smoke.position=Vector2(layout.size.x*.31-smoke.size.x*.5,layout.size.y*.83-height)
-	if is_instance_valid(ceremony):ceremony.reflow()
+	if is_instance_valid(ceremony):
+		ceremony.reflow()
+		# A fold or resize can move the panel after the timeline has settled.
+		if elapsed>=5.5:update_reveal()
 
 func stage_caption()->String:
 	var number:int=app.chapter_one_story_number(int(app.hunt_stage))
@@ -383,8 +386,10 @@ func _process(delta: float) -> void:
 	if is_instance_valid(result_audio):
 		result_audio.stream_paused=not app.application_active
 	if not app.application_active: return
+	var animating:=elapsed<5.5 or (is_instance_valid(result_video) and result_video.is_playing())
 	elapsed+=delta
-	update_reveal()
+	if animating:
+		update_reveal()
 	# The approved end pose remains still. No legacy six-second glint restart.
 	if is_instance_valid(result_video) and result_video.is_playing() and result_video.stream_position>.03:
 		result_first.hide()

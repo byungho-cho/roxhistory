@@ -601,6 +601,7 @@ func _entry_materials() -> void:
 
 # A hidden CanvasItem is culled. Draw the participating effects in a tiny
 # isolated viewport for one frame so first use doesn't compile during combat.
+static var result191_primed:=false
 func _prime_combat_materials() -> void:
 	var shaders:Array[Shader]=[
 		preload("res://scripts/hud_ready_interior.gdshader"),
@@ -661,6 +662,19 @@ func _prime_combat_materials() -> void:
 		mat.shader=shader
 		probe.material=mat
 		target.add_child(probe)
+	# Prime the result programs once on the existing isolated 4x4 canvas.
+	# Keep the Shader resources resident, never the videos or battle nodes.
+	if not result191_primed:
+		result191_primed=true
+		for fx in preload("res://scripts/result191/ceremony.gd").PROGRAMS.values():
+			var pass_rect:=ColorRect.new()
+			pass_rect.size=Vector2(4,4)
+			var program:=ShaderMaterial.new()
+			program.shader=fx
+			program.set_shader_parameter("victory",true)
+			program.set_shader_parameter("axis",.695)
+			pass_rect.material=program
+			target.add_child(pass_rect)
 	# Touch the fist atlas and its first fracture before simultaneous melee.
 	if 1 in prep_ally_indices or "uram" in chapter_story_encounter.get("party",[]):
 		for atlas in [preload("res://assets/uram501/amber.png"),preload("res://assets/uram501/fracture.png")]:

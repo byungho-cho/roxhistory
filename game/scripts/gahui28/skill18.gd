@@ -65,13 +65,17 @@ func star(p,r,a):
 	for angle in [0.,PI*.5]:
 		var d=Vector2.from_angle(angle+.16)
 		for i in [-1,1]:tri(p+d*r*i,p+d.orthogonal()*r*.09,p-d.orthogonal()*r*.09,col(W,a))
+# Keep the authored segment and facet order but submit connected geometry
+# together. Flush before the next glow or any other canvas command.
+var water_batch:=preload("res://scripts/combat_particle_batch.gd").new()
 func ring(p,r,a,ratio):
 	var prev=p+Vector2(r,0)
 	for j in range(1,65):
 		var q=p+Vector2.from_angle(j*TAU/64.)*Vector2(r,r*ratio)
-		draw_line(prev,q,col(C,.42*a),5.,true)
-		draw_line(prev,q,col(W,a*(.6+.4*cos(j*.53))),1.7,true)
+		water_batch.ray(prev,q,col(C,.42*a),5.)
+		water_batch.ray(prev,q,col(W,a*(.6+.4*cos(j*.53))),1.7)
 		prev=q
+	water_batch.flush(self,tex)
 func jetline(p,q,w,a):
 	if w<.08 or a<.002:return
 	draw_line(p,q,col(B,.16*a),2.25*w,true)
@@ -348,9 +352,10 @@ func crystal(p,r,spin,alpha,shard):
 		var a=Vector2.from_angle(TAU*i/corners)*r
 		var b=Vector2.from_angle(TAU*(i+1)/corners)*r
 		var ridge=(a+b)*(.29+.08*sin(i*2.5))
-		draw_colored_polygon(PackedVector2Array([center,a,ridge]),col(colors[i],alpha*.94))
-		draw_colored_polygon(PackedVector2Array([center,ridge,b]),col(colors[(i+3)%9],alpha*.9))
-		draw_colored_polygon(PackedVector2Array([a,b,ridge]),col(colors[(i+5)%9],alpha))
-		draw_line(a,b,col(W,alpha*.84),maxf(.5,r*.085),true)
-		if i%4==0:draw_line(center,b,col(W,alpha*.82),maxf(.36,r*.052),true)
+		water_batch.shard(center,a,ridge,col(colors[i],alpha*.94))
+		water_batch.shard(center,ridge,b,col(colors[(i+3)%9],alpha*.9))
+		water_batch.shard(a,b,ridge,col(colors[(i+5)%9],alpha))
+		water_batch.ray(a,b,col(W,alpha*.84),maxf(.5,r*.085))
+		if i%4==0:water_batch.ray(center,b,col(W,alpha*.82),maxf(.36,r*.052))
+	water_batch.flush(self,tex)
 	draw_set_transform(Vector2.ZERO,0.)

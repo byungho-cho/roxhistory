@@ -24,8 +24,17 @@ func press(btn,down):
 func plate_y():
     return 315.+10.*(1.-smoothstep(2.15,2.39,tm))-1.6*exp(-pow((tm-2.40)/.069,2.))
 var motion=true
+const PROGRAMS = {
+    "atmosphere":preload("res://scripts/result191/atmosphere.gdshader"),
+    "contact":preload("res://scripts/result191/contact.gdshader"),
+    "daylight":preload("res://scripts/result191/daylight.gdshader"),
+    "foil":preload("res://scripts/result191/foil.gdshader"),
+    "result":preload("res://scripts/result191/result.gdshader"),
+    "smoke":preload("res://scripts/result191/smoke.gdshader"),
+    "trim":preload("res://scripts/result191/trim.gdshader"),
+}
 func shader(file):
-    var s=load("res://scripts/result191/"+file+".gdshader")
+    var s=PROGRAMS[file]
     var m=ShaderMaterial.new()
     m.shader=s
     m.set_shader_parameter("victory",won)

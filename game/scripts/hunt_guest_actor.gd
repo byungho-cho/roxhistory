@@ -9,6 +9,33 @@ static func preparation_paths(party:Array) -> PackedStringArray:
 		if SOURCE_PATHS.has(id):paths.append(SOURCE_PATHS[id])
 	return paths
 
+# Compile the spatial variant alongside asset I/O, without instantiating Bau.
+# Keep only the program, never the actor or a viewport, between battles.
+static var totem_program: Shader
+static func prime_totem(host: Node) -> void:
+	if totem_program != null or DisplayServer.get_name()=="headless":return
+	totem_program = load("res://design_bau_v38/totem_surface.gdshader")
+	if not totem_program:return
+	var target := SubViewport.new()
+	target.size = Vector2i(4,4)
+	target.gui_disable_input = true
+	target.own_world_3d = true
+	target.transparent_bg = true
+	target.msaa_3d = Viewport.MSAA_2X
+	target.render_target_update_mode = SubViewport.UPDATE_ONCE
+	host.add_child(target)
+	var material := ShaderMaterial.new()
+	material.shader = totem_program
+	material.set_shader_parameter("wood_surface",true)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	mesh.material_override = material
+	mesh.position.z = -2.0
+	target.add_child(Camera3D.new())
+	target.add_child(DirectionalLight3D.new())
+	target.add_child(mesh)
+	RenderingServer.frame_post_draw.connect(target.queue_free, CONNECT_ONE_SHOT)
+
 var depth
 var dust
 var effect_delta := 0.0

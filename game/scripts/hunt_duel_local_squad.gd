@@ -463,33 +463,10 @@ func _create_actor(id:String,dormant:bool)->Actor:
 # The guest rigs build their shader variants at runtime. Prime only the
 # participating actors, matching the canvas geometry used by each effect.
 func _prime_guest_effects(view: Node, with_totem: bool) -> void:
-	var target := SubViewport.new()
-	target.size = Vector2i(4, 4)
-	target.disable_3d = true
-	target.gui_disable_input = true
-	target.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if with_totem:
-		target.disable_3d = false
-		target.own_world_3d = true
-		target.transparent_bg = true
-		target.msaa_3d = Viewport.MSAA_2X
-	add_child(target)
-	if with_totem:
-		# Sample the hidden prop material in an isolated world, never in the battle camera.
-		for model: MeshInstance3D in view.find_children("*", "MeshInstance3D", true, false):
-			if not model.mesh or not model.get_surface_override_material_count():
-				continue
-			var surface := model.get_surface_override_material(0) as ShaderMaterial
-			if not surface or surface.shader != preload("res://design_bau_v38/totem_surface.gdshader"):
-				continue
-			var mesh := MeshInstance3D.new()
-			mesh.mesh = BoxMesh.new()
-			mesh.material_override = surface
-			mesh.position.z = -2.0
-			target.add_child(Camera3D.new())
-			target.add_child(DirectionalLight3D.new())
-			target.add_child(mesh)
-			break
+		# Fallback for direct encounters without the normal loading screen.
+		preload("res://scripts/hunt_guest_actor.gd").prime_totem(self)
+	var pending: Array[CanvasItem] = []
 	var seen := {}
 	for item in view.find_children("*", "CanvasItem", true, false):
 		var mat := item.material as ShaderMaterial
@@ -500,7 +477,25 @@ func _prime_guest_effects(view: Node, with_totem: bool) -> void:
 		if seen.has(key):
 			continue
 		seen[key] = true
-		if polygon:
+		pending.append(item)
+	_prime_canvas_batch(pending, with_totem)
+
+# A one-shot connection owned by this battle is cancelled on teardown.
+# Queue only nodes, never a live material on a suspended coroutine stack.
+func _prime_canvas_batch(pending: Array[CanvasItem], stagger: bool) -> void:
+	if pending.is_empty() or not is_inside_tree() or is_queued_for_deletion():return
+	var target := SubViewport.new()
+	target.size = Vector2i(4,4)
+	target.disable_3d = true
+	target.gui_disable_input = true
+	target.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(target)
+	RenderingServer.frame_post_draw.connect(target.queue_free, CONNECT_ONE_SHOT)
+	while not pending.is_empty():
+		var item: CanvasItem = pending.pop_front()
+		if not is_instance_valid(item):continue
+		var mat := item.material
+		if item is Polygon2D:
 			var quad := Polygon2D.new()
 			quad.polygon = PackedVector2Array([Vector2.ZERO, Vector2(4,0), Vector2(4,4), Vector2(0,4)])
 			quad.uv = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
@@ -511,7 +506,9 @@ func _prime_guest_effects(view: Node, with_totem: bool) -> void:
 			rect.size = Vector2(4,4)
 			rect.material = mat
 			target.add_child(rect)
-	RenderingServer.frame_post_draw.connect(target.queue_free, CONNECT_ONE_SHOT)
+		if stagger and not pending.is_empty():
+			RenderingServer.frame_post_draw.connect(_prime_canvas_batch.bind(pending, true), CONNECT_ONE_SHOT)
+			break
 
 func _install_rig(actor:Actor,i:int,id:String)->void:
 	if actor.campaign_dormant:return

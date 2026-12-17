@@ -3064,7 +3064,22 @@ func _queue_hunt_resources(paths:PackedStringArray) -> void:
 	for id in hunt_effect_paths:
 		if paths.has(HUNT_PREP_MODELS[id][0]):
 			effects.append_array(hunt_effect_paths[id])
+	# Optional only: the result must never extend the entry progress gate.
+	# Held with the current hunt manifest until eviction or memory pressure.
+	const RESULTS := "res://assets/ui/hunt-result/res065/"
+	for button in ["button-gold.png","button-silver.png"]:
+		effects.append(RESULTS+button)
+	for outcome in ["success","failure"]:
+		var base:String=RESULTS+"han-result-"+outcome
+		effects.append(base+"-end.png")
+		if not reduced_ui_motion():
+			effects.append(base+"-start.png")
+	for mix in ["victory1","victory2","victory3","defeat"]:
+		effects.append("res://scripts/result191/"+mix+".res")
 	hunt_preloader.set_paths(paths,effects)
+	# Only on confirmed entry. Browsing stones must never trigger GPU compilation.
+	if hunt_preparing and paths.has(HUNT_GUEST.SOURCE_PATHS.bau):
+		HUNT_GUEST.prime_totem(self)
 
 func warm_hunt_resources(stage_id: int = -1) -> void:
 	_queue_hunt_resources(hunt_preparation_paths(hunt_stage if stage_id < 0 else stage_id))
