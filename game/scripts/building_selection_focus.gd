@@ -6,8 +6,8 @@ var stones: Node2D
 var sprite: Sprite2D
 var rest := Vector2.ZERO
 var bounce: Tween
-var stone_polygons: Array[PackedVector2Array] = []
-static var contours: Dictionary = {}
+var rim:=PackedVector2Array()
+
 
 func _init(owner: Node) -> void:
 	app=owner;name="BuildingSelectionFocus";mouse_filter=Control.MOUSE_FILTER_IGNORE;z_index=-1
@@ -29,34 +29,19 @@ func select(building: String) -> void:
 	stones.position=app.model.building_position(key)
 	var span:=6 if key=="chief" else 4
 	var bounds:=VillageLayout.foundation_rect(span)
-	var entry:Dictionary=app.model.lookup_building(key)
-	var level:=int(entry.get("data",{}).get("level",app.model.chief_level() if key=="chief" else 1))
-	var id:="GROUND-PAD-L%d"%clampi(level,1,4)
-	var texture:=AssetCatalog.texture(id)
-	if not contours.has(id):
-		var mask:=BitMap.new();mask.create_from_image_alpha(texture.get_image(),.5)
-		var polygons:=mask.opaque_to_polygons(Rect2i(Vector2i.ZERO,mask.get_size()),3.0)
-		var largest:=PackedVector2Array()
-		var largest_area:=0.0
-		for p in polygons:
-			var area:=0.0
-			for i in p.size():area+=p[i].cross(p[(i+1)%p.size()])
-			if absf(area)>largest_area:largest=p;largest_area=absf(area)
-		contours[id]=largest
-	var alpha:Array=AssetCatalog.entry(id).alpha_bounds
-	var outline:=PackedVector2Array()
-	for point in contours[id]:outline.append(bounds.position+(point-Vector2(alpha[0],alpha[1]))/Vector2(alpha[2],alpha[3])*bounds.size)
-	stone_polygons.clear()
-	var expanded:=Geometry2D.offset_polygon(outline,5.0,Geometry2D.JOIN_MITER)
-	if not expanded.is_empty():
-		var outer:PackedVector2Array=expanded[0]
-		for i in outer.size():
-			var a:=outer[i];var b:=outer[(i+1)%outer.size()];var d:=b-a
-			var n:=Vector2(d.y,-d.x).normalized()*4.5
-			var count:=maxi(1,ceili(d.length()/17.0))
-			for j in count:
-				var start:=a.lerp(b,(j+.04)/count);var end:=a.lerp(b,(j+.94)/count)
-				stone_polygons.append(PackedVector2Array([start-n,end-n,end+n,start+n]))
+	# Rounded diamond follows the actual foundation instead of tracing the grass texture.
+	var c:=bounds.get_center()
+	var e:=bounds.size*.5+Vector2(5.,4.)
+	var diamond:=[Vector2(0,-e.y),Vector2(e.x,0),Vector2(0,e.y),Vector2(-e.x,0)]
+	rim.clear()
+	for i in 4:
+		var a:Vector2=diamond[i]
+		var before:Vector2=a.lerp(diamond[(i+3)%4],.095)
+		var after:Vector2=a.lerp(diamond[(i+1)%4],.095)
+		for j in 9:
+			var t:=j/8.
+			rim.append(c+before.lerp(a,t).lerp(a.lerp(after,t),t))
+	rim.append(rim[0])
 	stones.draw.connect(draw_stones)
 	stones.modulate.a=0.0;stones.create_tween().tween_property(stones,"modulate:a",1.0,.08)
 	bounce=create_tween();bounce.tween_property(sprite,"position",rest+Vector2(0,-5),.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -64,10 +49,12 @@ func select(building: String) -> void:
 	show();set_process(true);_process(0.)
 
 func draw_stones() -> void:
-	for i in stone_polygons.size():
-		var poly:=stone_polygons[i]
-		stones.draw_colored_polygon(poly,Color("23445e") if i%3 else Color("2e536a"))
-		var edge:=poly.duplicate();edge.append(poly[0]);stones.draw_polyline(edge,Color("152c40"),1.2,true)
+	stones.draw_polyline(rim,Color("41290865"),12.,true)
+	stones.draw_polyline(rim,Color("ffbc3f86"),8.,true)
+	stones.draw_polyline(rim,Color("ffe3a1"),3.5,true)
+	for i in [4,13,22,31]:
+		var at:=rim[i]
+		stones.draw_colored_polygon(PackedVector2Array([at+Vector2(-8,0),at+Vector2(0,-6),at+Vector2(8,0),at+Vector2(0,6)]),Color("fff0ab"))
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(sprite) or not sprite.is_visible_in_tree():release();return

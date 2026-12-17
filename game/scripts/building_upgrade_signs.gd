@@ -100,6 +100,13 @@ func _process(_delta:float)->void:
 		art.position=Vector2.ONE*(hit_extent-visual_extent)*.5
 		marker.size=Vector2.ONE*hit_extent
 		marker.position=south-Vector2(hit_extent*.5,hit_extent*.8)
+		# Position the complete sign (including its tap area) above the field clock.
+		if key.begins_with("farm:"):
+			var plot:=sprite.get_parent().get_node_or_null("TemporaryCropVisual") as FarmPlotVisual
+			if plot and plot.hud_bounds.has_area():
+				var clock_y:=plot.hud_bounds.end.y+(9. if plot.first_sowing else 24.)
+				var clock_top:=plot.get_global_transform_with_canvas()*Vector2(0,clock_y)
+				marker.position.y=minf(marker.position.y,clock_top.y-4.-hit_extent)
 		var hit_bounds := marker.get_global_rect()
 		marker.visible = screen.intersects(bounds) and screen.intersects(hit_bounds)
 		# Sort at the ground anchor so the building cannot cover its own sign.

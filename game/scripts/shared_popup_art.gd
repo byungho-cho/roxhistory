@@ -80,6 +80,11 @@ static func header_title(title: Label) -> void:
 	update_header_title(title)
 
 static func update_header_title(title: Label) -> void:
+	if title.has_meta("village_center"):
+		title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		title.offset_top=0.
+		title.offset_bottom=0.
+		return
 	var offset := title_ink_offset(title)
 	title.offset_top = offset.y
 	title.offset_bottom = offset.y

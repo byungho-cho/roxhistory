@@ -32,12 +32,18 @@ func draw_ears(idx:int,at:Vector2,d:Vector2,opacity:float)->void:
 
 
 func _init(game:GameState,id:String)->void:model=game;key=id;name="TemporaryCropVisual";visibility_layer=2
+var timer_art:=Node2D.new()
 func _ready()->void:
-	progress_track.bg_color=PlayChrome.TRACK_COLOR
-	progress_track.border_color=PlayChrome.TRACK_RIM
+	timer_art.visibility_layer=visibility_layer
+	timer_art.z_index=11
+	timer_art.name="FarmTimer"
+	add_child(timer_art)
+	timer_art.draw.connect(draw_timer)
+	progress_track.bg_color=Color("132724fc")
+	progress_track.border_color=Color("e4b367")
 	progress_track.set_border_width_all(2)
 	progress_track.set_corner_radius_all(14)
-	progress_fill.bg_color=Color("367fc4")
+	progress_fill.bg_color=Color("715629")
 	progress_fill.set_corner_radius_all(12)
 	if layout_data.is_empty():layout_data=JSON.parse_string(FileAccess.get_file_as_string("res://assets/farm/v003/manifest.json"))
 	model.changed.connect(queue_redraw)
@@ -59,12 +65,34 @@ func _process(_delta:float)->void:
 		fade_elapsed=minf(1.,fade_elapsed+_delta)
 		queue_redraw()
 	if not hud_bounds.has_area():return
+	if not is_equal_approx(timer_scale(),last_scale):
+		last_scale=timer_scale()
+		queue_redraw()
 	var bounds:=get_global_transform_with_canvas()*hud_bounds
 	var onscreen:=bounds.intersects(get_viewport_rect().grow(4))
 	if onscreen!=hud_visible:
 		hud_visible=onscreen
 		queue_redraw()
+var stored:=false
+var harvesting:=false
+func clock_rect()->Rect2:
+	if first_sowing and not harvesting:return Rect2(-123,hud_bounds.end.y+9,246,49)
+	return Rect2(-116,hud_bounds.end.y+24,232,45)
+
+var last_scale:=0.
+func timer_scale()->float:
+	return clampf(.50/maxf(.01,get_global_transform_with_canvas().x.length()),1.,2.3)
+func screen_clock()->Rect2:
+	if not hud_bounds.has_area() or not hud_visible or relocating or not is_visible_in_tree():return Rect2()
+	var box:=clock_rect()
+	var factor:=timer_scale()
+	box.position.x*=factor
+	box.size*=factor
+	if stored:box.size.y+=22.*factor
+	return get_global_transform_with_canvas()*box
+
 func _draw()->void:
+	timer_art.queue_redraw()
 	var found:=model.lookup_building(key)
 	if found.is_empty():return
 	var cycle:=FarmProduction.entry(model,key)
@@ -99,9 +127,20 @@ func _draw()->void:
 			draw_ears(idx,at,dimensions,a*f)
 			continue
 		draw_texture_rect(texture,Rect2(at-Vector2(.5,.915)*dimensions,dimensions),false,Color(1,1,1,smoothstep(0.0,.6,crop_drop_progress)))
-	if relocating or not hud_visible:return
+
+func draw_timer()->void:
+	if relocating or not hud_visible or not hud_bounds.has_area():return
+	var found:=model.lookup_building(key)
+	if found.is_empty():return
+	var cycle:=FarmProduction.entry(model,key)
+	var progress:=float(cycle.elapsed)/FarmProduction.GROWTH if cycle.phase=="grow" else (1.0 if cycle.phase in ["ready","harvest"] else 0.0)
+	var rect:=hud_bounds
 	# Keep the bar under the field and clear of both side work positions.
-	var bar:=Rect2(-106,rect.end.y+9,212,30)
+	harvesting=cycle.phase=="harvest"
+	stored=int(cycle.stock)>0
+	var bar:=clock_rect()
+	var k:=timer_scale()
+	timer_art.draw_set_transform(Vector2(0,bar.position.y*(1.-k)),0.,Vector2(k,k))
 	var ratio:=progress
 	var status:="성장"
 	var duration:=FarmProduction.GROWTH
@@ -125,7 +164,7 @@ func _draw()->void:
 		if cut>=0. and cycle.phase=="ready":
 			txt="수확 중"
 			ratio=cut
-		var rect_bar:=Rect2(-123,rect.end.y+9,246,49)
+		var rect_bar:=clock_rect()
 		if not has_meta("sow_track"):
 			var track:=progress_track.duplicate() as StyleBoxFlat
 			track.bg_color=Color("0c292afa")
@@ -135,19 +174,22 @@ func _draw()->void:
 			track.shadow_offset=Vector2(0,3)
 			track.set_corner_radius_all(18)
 			set_meta("sow_track",track)
-		draw_style_box(get_meta("sow_track"),rect_bar)
-		draw_string(FigmaArt.BODY,Vector2(-122,rect_bar.position.y+29),txt,HORIZONTAL_ALIGNMENT_CENTER,244,25,Color("fff2ce"))
-		draw_line(Vector2(-102,rect_bar.end.y-10),Vector2(102,rect_bar.end.y-10),Color("426056"),5.,true)
-		if ratio>.001:draw_line(Vector2(-102,rect_bar.end.y-10),Vector2(-102+204*ratio,rect_bar.end.y-10),Color("ffca53") if cycle.phase!="grow" else Color("a5e274"),5.,true)
+		timer_art.draw_style_box(get_meta("sow_track"),rect_bar)
+		timer_art.draw_string(FigmaArt.BODY,Vector2(-122,rect_bar.position.y+29),txt,HORIZONTAL_ALIGNMENT_CENTER,244,25,Color("fff2ce"))
+		timer_art.draw_line(Vector2(-102,rect_bar.end.y-10),Vector2(102,rect_bar.end.y-10),Color("426056"),5.,true)
+		if ratio>.001:timer_art.draw_line(Vector2(-102,rect_bar.end.y-10),Vector2(-102+204*ratio,rect_bar.end.y-10),Color("ffca53") if cycle.phase!="grow" else Color("a5e274"),5.,true)
 		return
-	draw_style_box(progress_track,bar)
+	timer_art.draw_style_box(progress_track,bar)
 	if ratio>0:
 		var inner:=bar.grow(-2)
 		inner.size.x*=ratio
-		draw_style_box(progress_fill,inner)
+		timer_art.draw_style_box(progress_fill,inner)
+		if inner.size.x>14:
+			timer_art.draw_line(inner.position+Vector2(7,4),Vector2(inner.end.x-7,inner.position.y+4),Color("ffdc8f95"),1.7,true)
+	if cycle.phase in ["grow","prepare"]:timer_art.draw_line(bar.get_center()+Vector2(10,-10),bar.get_center()+Vector2(10,10),Color("ffd69765"),1.4,true)
 
 	var font:=DemoArt.theme().default_font
-	var baseline:=bar.get_center().y+(font.get_ascent(20)-font.get_descent(20))*.5
+	var baseline:=bar.get_center().y+(font.get_ascent(22)-font.get_descent(22))*.5
 	var left:=Vector2(bar.position.x+12,baseline)
 	var width:=bar.size.x-24
 	if cycle.phase in ["prepare","grow"]:
@@ -157,8 +199,8 @@ func _draw()->void:
 	else:
 		draw_bar_text(font,left,status,HORIZONTAL_ALIGNMENT_CENTER,width)
 	if int(cycle.stock)>0:
-		draw_string(font,Vector2(bar.position.x,bar.end.y+17),"보관 %d"%int(cycle.stock),HORIZONTAL_ALIGNMENT_CENTER,bar.size.x,15,Color("fff0d3"))
+		timer_art.draw_string(font,Vector2(bar.position.x,bar.end.y+18),"보관 %d"%int(cycle.stock),HORIZONTAL_ALIGNMENT_CENTER,bar.size.x,15,Color("fff0d3"))
 
 func draw_bar_text(font:Font,at:Vector2,label:String,alignment:HorizontalAlignment,width:float)->void:
-	draw_string_outline(font,at,label,alignment,width,20,4,Color("30251b"))
-	draw_string(font,at,label,alignment,width,20,Color("fffae0"))
+	timer_art.draw_string_outline(font,at,label,alignment,width,22,4,Color("0e1917"))
+	timer_art.draw_string(font,at,label,alignment,width,22,Color("fffae0"))

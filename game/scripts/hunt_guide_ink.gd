@@ -54,7 +54,7 @@ func surface(r:Rect2,u:=1.,active:=false)->void:
 		shadows[u]=box
 	draw_style_box(shadows[u],r)
 	var contour:=outline(r,10*u)
-	var edge:=Color("89c7ec") if active else Color("c2a578")
+	var edge:=Color("89c7ec") if active else (Color("b4cbe1") if rules else Color("c2a578"))
 	var top:=Color("1a4166") if active else Color("203656")
 	var base:=Color("0a1930")
 	var deep:=Color("101d36")

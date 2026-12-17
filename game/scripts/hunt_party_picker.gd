@@ -1,4 +1,5 @@
 extends Control
+const Field=preload("res://scripts/field_skin.gd")
 
 signal confirmed(party: Array[String])
 signal canceled
@@ -10,7 +11,7 @@ const LIMIT := Policy.LIMIT
 const SAVE_KEY := Policy.SAVE_KEY
 const HAN := "han"
 const PAPER := Color("fff2d2")
-const MOSS := Color("b7bfab")
+const MOSS := Color("c3d5ed")
 const GOLD := Color("e5c280")
 const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
 const LEVEL_UP_PATH := "res://scripts/hero_level_up_screen.gd"
@@ -91,7 +92,7 @@ func _ready() -> void:
 	wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	wash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	footer_back = ColorRect.new()
-	footer_back.color = Color("0b150f")
+	footer_back.color = Color("0c1b30")
 	footer_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(footer_back)
 	content = Control.new()
@@ -140,13 +141,13 @@ func build_hero() -> void:
 	title.name = "HuntPartyTitle"
 	title.add_theme_color_override("font_shadow_color", Color("211a12"))
 	title.add_theme_constant_override("shadow_offset_y", 1)
-	picture(content, preload(ART + "21_panel_divider.png"), Rect2(866,88,1,613))
+
 	picture(content, preload(ART + "04_han_ground_shadow.png"), Rect2(383,652,285,72))
 	preview_layer = Control.new()
 	preview_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(preview_layer)
 	button(content, "HuntPartyHanMotion", "캐릭터 모션", Rect2(346,136,336,562), play_motion)
-	picture(content, preload(ART + "06_transition_shade.png"), Rect2(0,669,1440,47))
+
 	picture(content, preload(ART + "retouch_rock_dark_gray.png"), Rect2(57,636,208,70))
 	preview_name = picture(content, null, Rect2(81,602,154,82))
 	preview_name.name = "HuntPartyCarvedName"
@@ -262,21 +263,17 @@ func roster_secondary(parent: Control, text: String, rect: Rect2, pixels: int) -
 
 
 func build_roster() -> void:
-	var backing := ColorRect.new()
-	backing.name = "HuntPartyRosterBackdrop"
-	backing.color = Color(0.0,0.0,0.0,.40)
-	backing.position = Vector2(895,79)
-	backing.size = Vector2(509,539)
-	backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	roster_layer.add_child(backing)
-	label(roster_layer, "동료 명단", Rect2(913,95,380,56), 39, PAPER, SERIF)
-	roster_secondary(roster_layer, "행은 미리보기 · 체크하면 출전", Rect2(915,148,275,38), 18)
-	var owned_label := label(roster_layer, "보유 %d / 전체 %d" % [owned.size(), LABELS.size()], Rect2(1202,162,184,29), 20, GOLD, bold)
+	var backing:=Field.metal(roster_layer,Rect2(890,72,520,604),1.5,134.)
+	backing.name="HuntPartyRosterBackdrop"
+
+	label(roster_layer, "동료 명단", Rect2(925,95,380,56), 39, PAPER, SERIF)
+	roster_secondary(roster_layer, "얼굴을 눌러 동작을 확인하세요", Rect2(925,148,370,38), 18)
+	var owned_label := label(roster_layer, "보유 %d / 전체 %d" % [owned.size(), LABELS.size()], Rect2(1182,110,184,29), 20, GOLD, bold)
 	owned_label.name = "HuntPartyOwnedCount"
 	owned_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	picture(roster_layer, preload(ART + "20_roster_header_divider.png"), Rect2(913,205,473,1))
-	var guide := label(roster_layer, "함께 출전할 동료를 고르세요.", Rect2(913,624,473,34), 21, PAPER, roster_bold)
-	guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var guide := label(roster_layer, "출전할 동료는 체크 표시로 선택하세요.", Rect2(909,614,476,34), 18, PAPER, roster_bold)
+	guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for col in DISPLAY_STATS.size():
 		var header := label(roster_layer, DISPLAY_STATS[col], Rect2(1159+col*43,181,43,24), 14, STAT_COLORS[col], roster_bold)
 		header.name = "HuntPartyStatHeader%d" % col
@@ -289,7 +286,9 @@ func build_roster() -> void:
 		var display_name := str(LABELS[index][0])
 		var is_owned := id in owned
 		var row := button(roster_layer, "HuntPartyRow_" + id, display_name + " 미리보기", Rect2(913,209+80*index,473,73), preview_roster_row.bind(index))
-		var chosen := picture(row, preload(ART + "18_roster_selected_row_bg.png"), Rect2(0,0,473,72))
+		var chosen:=Field.W.pane(row,Rect2(1,2,471,69),Color("294a68"),Color("f5cb7d"),8,0)
+		var fill:=Field.V.plate(Color("1c344feb") if is_owned else Color("142941cc"),Color("728db42e"),8)
+		row.add_theme_stylebox_override("normal",fill)
 		label(row, "%02d" % (index+1), Rect2(14,23,38,28), 14, GOLD if is_owned else MOSS)
 		var face := picture(row, ROSTER_FACES[index], ROSTER_FACE_BOUNDS)
 		face.name = "HuntPartyRosterPortrait_" + id
@@ -389,9 +388,10 @@ func _update_qa_hold() -> void:
 
 
 func build_footer() -> void:
-	picture(content, preload(ART + "22_footer_shade.png"), Rect2(0,716,1440,184))
+	Field.W.pane(content,Rect2(0,716,1440,184),Color("0c1b30f5"),Color.TRANSPARENT,0,0)
+	Field.W.pane(content,Rect2(50,716,1340,2),Color("7996b997"),Color.TRANSPARENT,0,0)
 	label(content, "사냥단 편성", Rect2(58,765,184,41), 27, PAPER, SERIF)
-	count_label = label(content, "", Rect2(61,805,181,32), 17, Color("a3b5a3"))
+	count_label = label(content, "", Rect2(61,805,181,32), 20, Color("c6def0"))
 	count_label.name = "HuntPartySelectedCount"
 	for index in LIMIT:
 		var slot := button(content, "HuntPartySlot%d" % index, "편성 칸", Rect2(248+119*index,756,90,90), remove_slot.bind(index))
@@ -400,7 +400,7 @@ func build_footer() -> void:
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.size = Vector2(90,90)
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("27372b")
+		style.bg_color = Color("182e47")
 		style.border_color = Color("e3b261")
 		style.set_border_width_all(2)
 		style.set_corner_radius_all(13)

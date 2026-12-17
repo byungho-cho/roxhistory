@@ -1,5 +1,6 @@
 class_name QuestRewards
 extends RefCounted
+const Skin201=preload("res://scripts/village_ui.gd")
 
 const ICONS:=preload("res://assets/quest-rewards/icons.png")
 const CREAM:=Color("f5e1bb")
@@ -135,37 +136,37 @@ static func objective_icon(index:int) -> Texture2D:
 
 static func open(app:Node)->void:
 	var room:=Vector2(app.w,app.h)-Vector2(app.safe)*2.0-Vector2(18,18)
-	var factor:=minf(minf(app.w/1600.0,app.h/900.0),minf(room.x/870.0,room.y/614.0))
-	var panel:=dialog(app,"QuestRewardPanel",Vector2(870,614),factor)
-	panel.add_theme_stylebox_override("panel",VillageHudArt.panel(Color("263937ba"),18))
-	app.overlay.get_child(0).color=Color("1b24156e")
-	VillageHudArt.sheen(panel,Rect2(17.55,.94,834.9,1.822))
-	var heading:=caption(app,panel,"퀘스트 보상",Rect2(30,30,590,59),43,Color("f5d696"))
+	var count:=clampi(pending(app).size(),1,5)
+	var extent:=count*94.
+	var height:=extent+228.
+	var factor:=minf(minf(app.w/1500.0,app.h/844.0),minf(room.x/870.0,room.y/height))
+	var panel:=dialog(app,"QuestRewardPanel",Vector2(870,height),factor)
+	Skin201.frame(panel,0,true)
+	app.overlay.get_child(0).color=Color("060f1185")
+	app.picture(panel,VillageHudArt.REWARD,Rect2(35,19,66,67))
+	var heading:=caption(app,panel,"퀘스트 보상",Rect2(111,22,590,59),34,Color("ffefcf"))
 	heading.name="QuestRewardHeading";heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	heading.add_theme_font_override("font",preload("res://assets/fonts/NotoSerifKR-Result-Bold.ttf"))
+	heading.add_theme_font_override("font",VillageHudArt.font())
 	var hit:=Vector2.ONE*maxf(58.,48./factor)
-	var center:=Vector2(828,44)
+	var center:=Vector2(813,53)
 	var close:=art_button(app,panel,"QuestRewardClose",Rect2(center-hit*.5,hit),app.close_modal)
-	app.picture(close,preload("res://assets/ui/village-hud-00126/quest-close.svg"),Rect2(hit*.5-Vector2(12,14),Vector2(24,24)))
-	rule(panel,Rect2(30,93,810,1.5)).color=Color("e8e5d424")
+	Skin201.corner(panel,close)
+	rule(panel,Rect2(30,93,810,1.5)).color=Color("e5bf7066")
 	var scroll:=DevelopmentSettingsScroll.new();scroll.name="QuestRewardList"
-	scroll.position=Vector2(30,105);scroll.size=Vector2(810,385)
+	scroll.position=Vector2(30,105);scroll.size=Vector2(810,extent)
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO;panel.add_child(scroll)
 	SharedPopupArt.style_scroll(scroll)
 	var cards:=VBoxContainer.new();cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	cards.add_theme_constant_override("separation",0);scroll.add_child(cards)
-	rule(panel,Rect2(30,501,810,1.5)).color=Color("e8e5d424")
-	var hint:=caption(app,panel,"아이콘을 눌러 받기",Rect2(30,508,338,24),16,Color("bfc9b8"))
-	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT;hint.add_theme_font_override("font",FigmaArt.NOTO)
-	var claim_all:=art_button(app,panel,"ClaimAllQuestRewards",Rect2(504,529,336,55),func():
+	rule(panel,Rect2(30,extent+116,810,1.5)).color=Color("e5bf7066")
+	var hint:=caption(app,panel,"곡식을 눌러 개별 보상을 받으세요.",Rect2(40,extent+133,445,60),20,Skin201.MUTED)
+	hint.name="ClaimHint"
+	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT;hint.add_theme_font_override("font",VillageHudArt.font())
+	var claim_all:=art_button(app,panel,"ClaimAllQuestRewards",Rect2(528,extent+134,306,60),func():
 		receive(app,cards,panel.get_node("ClaimAllQuestRewards")),"")
-	var gradient:=Gradient.new();gradient.offsets=PackedFloat32Array([0,.43,1])
-	gradient.colors=PackedColorArray([Color("ffde85"),Color("f7bf5c"),Color("d9963d")])
-	var gold:=GradientTexture2D.new();gold.gradient=gradient;gold.fill_to=Vector2(0,1)
-	var gold_art:TextureRect=app.picture(claim_all,gold,Rect2(0,0,336,55))
-	gold_art.stretch_mode=TextureRect.STRETCH_SCALE
-	var text:=caption(app,claim_all,"모두받기",Rect2(0,0,336,55),24,Color("301b09"))
+	Skin201.action(claim_all)
+	var text:=caption(app,claim_all,"모두 받기",Rect2(0,0,306,60),23,Color("301b09"))
 	text.name="ClaimAllCaption";text.add_theme_font_override("font",VillageHudArt.font())
 	fill_cards(app,cards);reveal_rows(app,cards,mini(5,pending(app).size()))
 
@@ -225,31 +226,41 @@ static func fill_cards(app:Node, cards:VBoxContainer) -> void:
 	var panel_heading := app.overlay.find_child("QuestRewardHeading",true,false) as Label
 	panel_heading.text = "퀘스트 보상 · 테스트" if in_sample(app) else "퀘스트 보상"
 	all_button.disabled = pending_ids.is_empty()
-	all_button.get_node("ClaimAllCaption").text="모두받기(%d)"%pending_ids.size()
-	all_button.modulate.a = .55 if all_button.disabled else 1.0
+	all_button.get_parent().get_node("ClaimHint").visible=not pending_ids.is_empty()
+	all_button.get_node("ClaimAllCaption").text="수령 완료" if pending_ids.is_empty() else "모두 받기  (%d)"%pending_ids.size()
+	all_button.get_node("ClaimAllCaption").add_theme_color_override("font_color",Color("e5ded3") if all_button.disabled else Color("301b09"))
+	all_button.modulate.a = .88 if all_button.disabled else 1.0
 	if pending_ids.is_empty():
-		var empty := caption(app,cards,"받을 보상이 없어요",Rect2(0,0,810,77),28,CREAM)
+		var empty := caption(app,cards,"모든 보상을 받았어요",Rect2(0,0,810,77),28,CREAM)
 		empty.custom_minimum_size = Vector2(0,77)
 	for index in pending_ids:
 		var card := Control.new()
-		card.custom_minimum_size = Vector2(810,77)
+		card.custom_minimum_size = Vector2(0,94)
 		cards.add_child(card)
 		var background:=Panel.new();background.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		background.position=Vector2(0,1);background.size=Vector2(810,74)
-		background.add_theme_stylebox_override("panel",VillageHudArt.panel(Color("e3f0c917"),0));card.add_child(background)
-		app.picture(card,objective_icon(index),Rect2(13,7,66,63))
-		var title := caption(app,card,FirstQuests.TITLES[index],Rect2(122,0,468,77),25,Color("f5ebd1"))
+		background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		background.offset_top=4; background.offset_bottom=-4
+		background.add_theme_stylebox_override("panel",Skin201.plate(Skin201.TILE,Skin201.LINE,11));card.add_child(background)
+		app.picture(card,objective_icon(index),Rect2(18,12,76,70))
+		var title := caption(app,card,FirstQuests.TITLES[index],Rect2(116,0,468,94),25,Color("f5ebd1"))
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		title.add_theme_font_override("font",VillageHudArt.font())
 		var claim := art_button(app,card,"ClaimQuest%d"%index,Rect2(0,6,112,67),func():
 			receive(app,cards,card.get_node("ClaimQuest%d"%index),index),"")
 		claim.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-		claim.offset_left = -128
+		claim.offset_left = -168
 		claim.offset_right = -16
-		claim.offset_top = 6
-		claim.offset_bottom = 73
+		claim.offset_top = 16
+		claim.offset_bottom = 78
+		Skin201.action(claim,true)
+		for state in ["normal","hover","pressed"]:
+			claim.add_theme_stylebox_override(state,Skin201.plate(Color("1a2621") if state=="normal" else Color("39483b"),Color("dfae5d"),10,2))
 		claim.set_meta("sample_context",in_sample(app))
 		claim.set_meta("semantic_text",FirstQuests.TITLES[index]+" 보상 받기")
 
-		app.picture(claim,VillageHudArt.SINGLE_CORN,Rect2(29,5,54,54))
-		caption(app,claim,"+"+str(FirstQuests.MANUAL_AMOUNT),Rect2(55,43,48,21),16,Color("f5ebd1")).add_theme_font_override("font",VillageHudArt.font())
+		var grain:TextureRect=app.picture(claim,VillageHudArt.SINGLE_CORN,Rect2(14,5,52,52))
+		if not app.reduced_ui_motion():Skin201.seat(grain)
+		claim.draw.connect(func():
+			Skin201.gleam(claim,Vector2(16,15),4.,Color("ffe5a9"))
+			Skin201.gleam(claim,Vector2(62,46),3.,Color("ffc16e")))
+		caption(app,claim,"+"+str(FirstQuests.MANUAL_AMOUNT),Rect2(64,0,74,62),25,Color("f5ebd1")).add_theme_font_override("font",VillageHudArt.font())

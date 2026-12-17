@@ -1,4 +1,6 @@
 extends Control
+const W=preload("res://scripts/workshop_skin.gd")
+const V=preload("res://scripts/village_ui.gd")
 
 const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
 const Rules=preload("res://scripts/craft_rules.gd")
@@ -22,6 +24,7 @@ var locked_until:=0
 var generation:=0
 var detail:Control
 var height:=720.
+var last_art:=""
 var message:=""
 
 func _ready():
@@ -86,7 +89,10 @@ func refresh():
 	revision=int(app.model.state.get("craft_revision",0))
 	canvas=Control.new()
 	add_child(canvas)
-	var area:=ViewportLayout.content_rect(size)
+	var area:=ViewportLayout.startup_controls_rect(size) if mode!="reward" else ViewportLayout.content_rect(size)
+	if mode!="reward":
+		var safe:Vector2=app.safe
+		area=area.intersection(Rect2(safe,size-safe*2.))
 	var k:=minf(area.size.x/1280.,area.size.y/720.)
 	height=clampf(area.size.y/k,720.,990.)
 	canvas.size=Vector2(1280,height)
@@ -97,18 +103,22 @@ func refresh():
 		draw_reward()
 		if is_instance_valid(detail):detail.move_to_front()
 		return
+	canvas.size=Vector2(1280,720)
+	canvas.position=area.get_center()-canvas.size*k*.5
 	var full:=Rect2(-canvas.position/k,size/k)
-	var bg:TextureRect=app.picture(canvas,preload("res://assets/ui/d0031/bag.png"),full)
+	var bg:TextureRect=app.picture(canvas,preload("res://assets/ui/forge526/forge-2-han.webp"),full)
 	bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	box(full,Color("121e1bea"))
-	box(Rect2(full.position,Vector2(full.size.x,98-full.position.y)),Color("414a4e"))
-	var refining:=mode=="refine"
-	art(mode,Rect2(42,12,78,76))
-	txt("제작",Rect2(129,11,160,25),16,MUTED,false)
-	txt("보석 가공" if refining else "유물 분해",Rect2(126,33,300,52),34,INK,false)
-	button("×",Rect2(1168,24,64,50),back,true,"button-secondary",31)
-	box(Rect2(48,height-135,1184,1),Color("82919677"))
-	if refining:draw_refine()
+	bg.material=ShaderMaterial.new()
+	bg.material.shader=preload("res://scripts/workbench.gdshader")
+	box(full,Color("121b1d27"))
+	W.wash(canvas,Rect2(full.position,Vector2(full.size.x,182-full.position.y)),Color("08171ce5"),Color("13141200"))
+	W.wash(canvas,Rect2(full.position.x,450,full.size.x,full.end.y-450),Color("111b1e00"),Color("091418ad"))
+	var heading:=Control.new()
+	canvas.add_child(heading)
+	heading.position=Vector2(36,30)
+	W.header(heading,"보석 가공" if mode=="refine" else "유물 분해")
+	hit("뒤로가기",Rect2(34,26,70,70),back)
+	if mode=="refine":draw_refine()
 	else:draw_grid()
 	if not pending.is_empty():draw_confirmation()
 
@@ -143,76 +153,127 @@ func adjust(value:int):
 	else:chosen[current]=value
 	refresh()
 
+func key(s:String,r:Rect2,action:Callable,on:=true,primary:=false,px:=19):
+	W.action(canvas,r,s,on,primary,px)
+	hit(s,r,action,on)
+
 func stepper(x:float,y:float,n:int,limit:int):
-	button("−",Rect2(x,y,47,46),adjust.bind(n-1),n>1,"number-step-normal",25)
-	art("number-value-inset",Rect2(x+54,y,100,46),true)
-	txt(str(n),Rect2(x+54,y,100,46),23)
-	button("+",Rect2(x+161,y,47,46),adjust.bind(n+1),n<limit,"number-step-normal",25)
-	button("최대",Rect2(x+217,y,85,46),adjust.bind(limit),n<limit)
+	key("−",Rect2(x,y,56,52),adjust.bind(n-1),n>1,false,25)
+	W.pane(canvas,Rect2(x+62,y,78,52),Color("0c191c"),W.LINE,9,0)
+	W.label(canvas,str(n),Rect2(x+62,y,78,52),23)
+	key("+",Rect2(x+146,y,56,52),adjust.bind(n+1),n<limit,false,25)
+	key("최대",Rect2(x+211,y,79,52),adjust.bind(limit),n<limit,false,18)
 
 func total(items:Dictionary)->int:return items.values().reduce(func(a,b):return a+b,0)
 
+func center_art(keyname:String,title:String,detail_text:String,tone:Color):
+	W.disc(canvas,Vector2(640,410),tone,not app.reduced_ui_motion())
+	var img:=art(keyname,Rect2(536,166,208,216))
+	img.pivot_offset=img.size*.5
+	if not app.reduced_ui_motion():
+		var mat:=ShaderMaterial.new()
+		mat.shader=preload("res://scripts/workshop_glint.gdshader")
+		img.material=mat
+		if keyname!=last_art or (message!="" and not result.is_empty()):
+			img.create_tween().tween_method(func(f:float):mat.set_shader_parameter("progress",f),0.,1.,.86)
+		last_art=keyname
+		img.scale=Vector2(.95,.95)
+		img.create_tween().tween_property(img,"scale",Vector2.ONE,.23).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		var t:=img.create_tween().set_loops()
+		t.tween_property(img,"position:y",160.,1.8).set_trans(Tween.TRANS_SINE)
+		t.tween_property(img,"position:y",166.,1.8).set_trans(Tween.TRANS_SINE)
+		if message!="" and not result.is_empty():W.burst(canvas,Vector2(640,278))
+	W.pane(canvas,Rect2(476,544,328,101),Color("101e20ef"),Color("cca460af"),15)
+	W.label(canvas,title,Rect2(480,553,320,41),25,W.HONEY)
+	W.label(canvas,detail_text,Rect2(480,596,320,35),16 if detail_text.length()>20 else 18,W.DIM)
+
 func draw_grid():
-	var colors:=["","blue","orange","gold","silver","red","green","teal","purple"]
-	for i in colors.size():
-		var id:String=colors[i]
-		button("전체" if id=="" else Rules.LABEL[id],Rect2(48+89*i,118,80,43),choose_color.bind(id),true,"filter-chip-selected" if filter==id else "filter-chip-normal",17)
-	txt("보유 유물",Rect2(48,170,160,43),22,INK,false)
-	txt("보유 중인 유물만 보기  ✓",Rect2(590,170,260,43),17,MUTED)
-	var items:=[]
 	var all:={}
 	var filtered:={}
 	for id in Rules.COLORS:
 		if stock(id)<=0:continue
 		all[id]=stock(id)
-		if filter=="" or Rules.COLORS[id]==filter:
-			items.append(id)
-			filtered[id]=stock(id)
-	var rows:=floori((height-342)/115.)
-	for i in rows*7:
-		var r:=Rect2(48+115*(i%7),219+115*floori(i/7.),106,104)
-		if i>=items.size():
-			art("inventory-slot-empty",r,true)
-			continue
-		var id:String=items[i]
-		art("inventory-slot-selected" if chosen.has(id) else "inventory-slot-normal",r,true)
-		art("relic-"+id,Rect2(r.position+Vector2(21,6),Vector2(64,60)))
-		art("check-on" if chosen.has(id) else "check-off",Rect2(r.position+Vector2(6,7),Vector2(21,21)))
-		txt("×"+str(stock(id)),Rect2(r.position+Vector2(49,47),Vector2(55,25)),15)
-		txt(Rules.LABEL[id],Rect2(r.position+Vector2(0,72),Vector2(106,25)),16)
+		if filter=="" or Rules.COLORS[id]==filter:filtered[id]=stock(id)
+	W.frame(canvas,Rect2(35,133,366,515))
+	W.label(canvas,"보유 유물",Rect2(62,150,180,44),24,W.TEXT,false)
+	W.label(canvas,"%d개"%total(all),Rect2(295,152,80,40),18,W.HONEY)
+	W.rule(canvas,60,205,315)
+	var colors:=[""]
+	for id in Rules.COLORS:
+		if Rules.COLORS[id] not in colors:colors.append(Rules.COLORS[id])
+	for i in colors.size():
+		var id:String=colors[i]
+		var r:=Rect2(60+i*107,222,101,46)
+		W.tile(canvas,r,id==filter)
+		W.label(canvas,"전체" if id=="" else Rules.LABEL[id]+"색",r,17,W.HONEY if id==filter else W.DIM)
+		hit("전체" if id=="" else Rules.LABEL[id],r,choose_color.bind(id))
+	var j:=0
+	for id in filtered:
+		var y:=287+j*103
+		var r:=Rect2(60,y,315,92)
+		var yes:=chosen.has(id)
+		W.tile(canvas,r,yes)
+		art("relic-"+id,Rect2(73,y+7,78,78))
+		W.label(canvas,Rules.LABEL[id],Rect2(165,y+10,154,35),21,W.HONEY if yes else W.TEXT,false)
+		W.label(canvas,"보유  %d개"%stock(id),Rect2(165,y+45,148,32),17,W.DIM,false)
+		var tick:=W.pane(canvas,Rect2(326,y+33,26,26),W.HONEY if yes else W.INK,Color("d5bb83") if yes else W.LINE,8,0)
+		if yes:
+			tick.draw.connect(func():tick.draw_polyline(PackedVector2Array([Vector2(6,13),Vector2(11,18),Vector2(20,8)]),Color("513014"),3,true))
 		hit(id,r,toggle.bind(id))
-	art("workbench-inset",Rect2(877,219,350,height-383),true)
-	txt("분해할 유물",Rect2(900,229,298,40),22,INK,false)
+		j+=1
+	if filtered.is_empty():W.label(canvas,"보유한 유물이 없어요",Rect2(52,318,332,84),19,W.DIM)
+	W.rule(canvas,60,511,314)
+	W.label(canvas,"여러 유물을 한 번에 분해",Rect2(57,522,320,34),16,W.DIM)
+	key("전체 분해",Rect2(60,565,133,54),confirm_bulk.bind(all,"전체"),not all.is_empty(),false,17)
+	key("색상별 일괄 분해",Rect2(202,565,173,54),confirm_bulk.bind(filtered,Rules.LABEL.get(filter,"")),filter!="" and not filtered.is_empty(),false,17)
+	var preview:String=current if current!="" else "" if filtered.is_empty() else filtered.keys()[0]
+	if message!="" and not result.is_empty():
+		var first:String=result.keys()[0]
+		center_art("ore-"+first,"분해 완료",message,W.HONEY)
+	elif preview!="":center_art("relic-"+preview,Rules.LABEL[preview],"유물 1개당 같은 색 광석 3~10개",W.HONEY)
+	else:center_art("dismantle","유물 분해","사냥터에서 유물을 찾아보세요",W.HONEY)
+	W.frame(canvas,Rect2(899,133,346,515))
+	W.label(canvas,"분해할 유물",Rect2(926,150,285,44),24,W.TEXT,false)
+	W.rule(canvas,926,205,290)
 	if current!="":
-		art("relic-"+current,Rect2(895,277,64,67))
-		txt(Rules.LABEL[current]+"   ·   %d개 보유"%stock(current),Rect2(962,280,240,56),19)
-		stepper(900,357,chosen[current],stock(current))
-		var color:String=Rules.COLORS[current]
-		art("ore-"+color,Rect2(898,425,85,75))
-		txt(Rules.LABEL[color]+" 광석",Rect2(991,427,210,35),22,BLUE,false)
-		txt("예상 %d~%d개"%[3*chosen[current],10*chosen[current]],Rect2(991,463,210,29),18,MUTED,false)
-		txt("분해해도 도감 기록은 유지됩니다",Rect2(885,506,330,35),16,MUTED)
+		W.label(canvas,Rules.LABEL[current]+"   ·   %d개 보유"%stock(current),Rect2(924,229,296,36),20)
+		stepper(927,282,chosen[current],stock(current))
+		W.rule(canvas,926,364,290)
+		if chosen.size()==1:
+			var tone:String=Rules.COLORS[current]
+			art("ore-"+tone,Rect2(944,389,86,86))
+			W.label(canvas,Rules.LABEL[tone]+" 광석",Rect2(1046,395,172,35),19,W.TEXT,false)
+			W.label(canvas,"예상 %d~%d개"%[3*chosen[current],10*chosen[current]],Rect2(1046,432,172,32),18,W.HONEY,false)
+		else:
+			var j2:=0
+			for id in chosen:
+				var y:=384+j2*51
+				art("ore-"+Rules.COLORS[id],Rect2(940,y,45,45))
+				W.label(canvas,Rules.LABEL[Rules.COLORS[id]]+" 광석  %d~%d개"%[3*chosen[id],10*chosen[id]],Rect2(990,y,219,45),17,W.HONEY)
+				j2+=1
 	else:
-		txt("보유 유물이 없어요" if all.is_empty() else "분해할 유물을 선택하세요",Rect2(890,320,325,64),20,MUTED)
-	txt("분해 대상 %d개"%total(chosen),Rect2(48,height-116,440,44),24,INK,false)
-	txt(message if message!="" else "유물 1개당 같은 색 광석 3~10개",Rect2(48,height-72,470,36),17,GOLD,false)
-	button("전체 분해",Rect2(535,height-111,182,61),confirm_bulk.bind(all,"전체"),not all.is_empty(),"action-bulk-confirm")
-	button("색상별 일괄 분해",Rect2(730,height-111,208,61),confirm_bulk.bind(filtered,Rules.LABEL.get(filter,"")),filter!="" and not filtered.is_empty())
-	button("선택 분해 · %d개"%total(chosen),Rect2(950,height-111,276,61),execute.bind(chosen),not chosen.is_empty(),"button-primary")
+		art("dismantle",Rect2(1018,246,108,108))
+		W.label(canvas,"분해할 유물을 선택하세요" if not filtered.is_empty() else "분해할 유물이 없어요",Rect2(912,374,320,45),19,W.DIM)
+	W.label(canvas,message if message!="" and result.is_empty() else "분해해도 도감 기록은 유지돼요",Rect2(905,504,334,39),15,W.DIM)
+	key("선택 분해 · %d개"%total(chosen),Rect2(927,559,290,61),execute.bind(chosen),not chosen.is_empty(),true,21)
 
 func confirm_bulk(items:Dictionary,scope:String):
 	pending={"items":items,"scope":scope}
 	refresh()
 
 func draw_confirmation():
-	box(Rect2(-500,-500,2300,2000),Color("060908b9"))
-	hit("Dim",Rect2(-500,-500,2300,2000),cancel_selection)
-	var y:=height*.5
-	art("popup-panel",Rect2(345,y-125,590,250),true)
-	txt("%s 유물 %d개를 분해할까요?"%[pending.scope,total(pending.items)],Rect2(365,y-89,550,60),26)
-	txt("분해한 유물은 되돌릴 수 없어요",Rect2(365,y-27,550,40),18,MUTED)
-	button("취소",Rect2(394,y+39,230,54),cancel_selection)
-	button("분해하기",Rect2(653,y+39,230,54),execute.bind(pending.items),true,"button-primary")
+	var full:=Rect2(-canvas.position/canvas.scale.x,size/canvas.scale.x)
+	box(full,Color("061316be"))
+	hit("Dim",full,cancel_selection)
+	var panel:=W.frame(canvas,Rect2(333,214,614,292))
+	panel.mouse_filter=MOUSE_FILTER_STOP
+	art("dismantle",Rect2(600,226,80,80))
+	W.label(canvas,"%s 유물 %d개를 분해할까요?"%[pending.scope,total(pending.items)],Rect2(360,306,560,48),26)
+	W.label(canvas,"분해한 유물은 되돌릴 수 없어요",Rect2(360,358,560,38),18,W.DIM)
+	key("취소",Rect2(373,418,257,58),cancel_selection)
+	key("분해하기",Rect2(650,418,257,58),execute.bind(pending.items),true,true)
+	hit("닫기",Rect2(904,192,64,64),cancel_selection)
+	V.close(canvas.get_node("닫기"),26.)
 
 func select_ore(id:String):
 	current=id
@@ -220,35 +281,39 @@ func select_ore(id:String):
 	refresh()
 
 func draw_refine():
-	txt("보유 광석",Rect2(48,108,250,46),24,INK,false)
-	var h:=(height-330)/3.
-	for i in 9:
-		var id:String=Rules.KEYS.ores[i]
-		var r:=Rect2(48+145*(i%3),162+h*floori(i/3.),136,h-7)
-		art("inventory-slot-selected" if id==current else "inventory-slot-normal",r,true)
-		art("ore-"+id,Rect2(r.position+Vector2(15,4),Vector2(106,h-42)))
-		txt(Rules.LABEL[id]+"   %d개"%ore(id),Rect2(r.position+Vector2(0,h-40),Vector2(136,29)),17,BLUE if id==current else INK)
-		hit(id,r,select_ore.bind(id))
+	var tones:=["65c8ff","ff9847","ffdd79","c4efff","ff7166","94e6a5","c494ff","53e5d7","ffe4af"]
 	var n:=ore(current)
 	var limit:=floori(n/5.)
 	qty=clampi(qty,1,maxi(1,limit))
-	art("workbench-inset",Rect2(505,162,722,height-336),true)
-	txt("가공 미리보기",Rect2(530,172,300,42),23,INK,false)
-	txt("광석 5개 → 보석 1개",Rect2(956,172,252,42),18,BLUE)
-	art("preview-inset",Rect2(530,220,673,height-539),true)
-	for i in 2:
-		var x:=540+325*i
-		txt(["사용 재료","가공 결과"][i],Rect2(x,228,320,32),17,MUTED)
-		art(["ore-","gem-"][i]+current,Rect2(x+80,260,160,height-625))
-		txt(Rules.LABEL[current]+[" 광석 %d개"%(qty*5)," 보석 %d개"%qty][i],Rect2(x,height-377,320,42),22)
-	txt("→",Rect2(830,height*.5-80,70,74),40)
-	txt("가공할 수량",Rect2(530,height-306,244,36),20,INK,false)
-	stepper(530,height-265,qty,limit)
-	txt("보유 %d개   ·   "%n+("가공 후 %d개 남음"%(n-5*qty) if limit else "%d개 부족"%(5-n)),Rect2(849,height-265,365,46),18,BLUE)
-	txt("같은 색 광석만 사용할 수 있어요",Rect2(532,height-210,600,32),16,MUTED,false)
-	txt("보유 %s 보석  %d개"%[Rules.LABEL[current],app.model.state.get("gems",{}).get(current,0)],Rect2(48,height-115,690,40),23,INK,false)
-	txt(message if message!="" else "가공한 보석은 가방에 들어갑니다",Rect2(48,height-74,760,32),17,GOLD,false)
-	button("보석 %d개 가공하기"%qty,Rect2(921,height-114,305,62),execute.bind({current:qty}),limit>0,"button-primary",22)
+	var held:int=app.model.state.get("gems",{}).get(current,0)
+	W.frame(canvas,Rect2(35,133,366,515))
+	W.label(canvas,"보유 광석",Rect2(60,150,218,44),24,W.TEXT,false)
+	W.label(canvas,"%d종"%Rules.KEYS.ores.filter(func(id):return ore(id)>0).size(),Rect2(295,152,80,40),18,W.HONEY)
+	W.rule(canvas,60,205,315)
+	for i in 9:
+		var id:String=Rules.KEYS.ores[i]
+		var x:=58+109*(i%3)
+		var y:=226+134*floori(i/3.)
+		var r:=Rect2(x,y,102,125)
+		W.tile(canvas,r,id==current)
+		var img=art("ore-"+id,Rect2(x+10,y+7,82,76))
+		if not ore(id):img.modulate=Color("999999")
+		W.label(canvas,"%d개"%ore(id),Rect2(x,y+84,102,32),18,W.HONEY if id==current else W.TEXT)
+		hit(id,r,select_ore.bind(id))
+	center_art("gem-"+current,Rules.LABEL[current]+" 보석",message if message!="" else "보유  %d개"%held,Color(tones[Rules.KEYS.ores.find(current)]))
+	W.frame(canvas,Rect2(899,133,346,515))
+	W.label(canvas,"가공 미리보기",Rect2(926,150,290,44),24,W.TEXT,false)
+	W.rule(canvas,926,205,290)
+	art("ore-"+current,Rect2(943,226,96,90))
+	art("gem-"+current,Rect2(1106,226,96,90))
+	W.label(canvas,"→",Rect2(1043,245,58,46),32,W.HONEY)
+	W.label(canvas,"광석 %d개"%(qty*5),Rect2(919,317,142,36),18)
+	W.label(canvas,"보석 %d개"%qty,Rect2(1085,317,142,36),18,W.HONEY)
+	W.rule(canvas,926,374,290)
+	W.label(canvas,"가공할 수량",Rect2(927,388,280,34),17,W.DIM,false)
+	stepper(927,432,qty if limit>0 else 0,limit)
+	W.label(canvas,"가공 후 광석 %d개 남음"%(n-5*qty) if limit else "광석 %d개 부족"%(5-n),Rect2(913,499,318,39),17,W.DIM if limit else Color("ffb199"))
+	key("보석 %d개 가공하기"%qty if limit else "광석 5개 필요",Rect2(927,559,290,61),execute.bind({current:qty}),limit>0,true,21)
 
 func execute(items:Dictionary):
 	if Time.get_ticks_msec()<locked_until:return

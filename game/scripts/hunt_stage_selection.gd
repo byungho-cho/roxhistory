@@ -1,4 +1,5 @@
 extends Control
+const Field=preload("res://scripts/field_skin.gd")
 
 const HUNT_CHAPTER_ONE := preload("res://scripts/hunt_chapter_one_catalog.gd")
 const FINAL_ART := "res://assets/ui/hunt-selection-01-final/"
@@ -597,6 +598,8 @@ func draw_page() -> void:
 	chapter_number=title(top_group,"제1장",Rect2(690,48,118,54),26,Color("f5e8ce"),SERIF)
 	chapter_title = title(top_group,"",Rect2(808,44,182,60),35,Color("f5e8ce"),SERIF)
 	chapter_title.name = "HuntStageTitle"
+	var shade206:TextureRect=preload("res://scripts/workshop_skin.gd").haze(top_group,Rect2(DESIGN.x*.5-285,1,570,145),Color("0d2b4f89"))
+	shade206.name="ChapterContrast"
 	var title_line:=HBoxContainer.new()
 	title_line.name="CenteredChapterTitle"
 	title_line.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -606,6 +609,8 @@ func draw_page() -> void:
 	title_line.size=Vector2(540,60)
 	top_group.add_child(title_line)
 	chapter_number.reparent(title_line)
+	chapter_number.add_theme_color_override("font_shadow_color",Color("06162dea"))
+	chapter_number.add_theme_constant_override("shadow_offset_y",2)
 	chapter_title.reparent(title_line)
 	chapter_title.add_theme_color_override("font_shadow_color",Color(.07,.13,.22,.72))
 	chapter_title.add_theme_constant_override("shadow_offset_y",2)
@@ -888,15 +893,10 @@ func open_rules() -> void:
 	ink.unit=1.8
 	ink.size=panel.size
 	panel.add_child(ink)
-	var close:=action(panel,Rect2(1165,20,96,96),app.close_modal)
+	var close:=action(panel,Rect2(1197,-45,126,126),app.close_modal)
 	close.name="HuntRulesClose"
 	close.accessibility_name="사냥 규칙 닫기"
-	var mark:=preload("res://scripts/hunt_guide_ink.gd").new()
-	mark.close_icon=true
-	mark.size=close.size
-	close.add_child(mark)
-	close.button_down.connect(func():mark.modulate=Color("ffe2ad"))
-	close.button_up.connect(func():mark.modulate=Color.WHITE)
+	Field.cross(close,51.)
 	var statements:=[
 		"전장을 고르고 [b]전투 준비[/b]를 누르세요. 첫 사냥에는 한결 혼자 나서요.",
 		"기본 공격은 자동이에요. 스킬 버튼이 빛나면 눌러 보세요.",

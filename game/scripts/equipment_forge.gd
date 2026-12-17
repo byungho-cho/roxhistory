@@ -1,4 +1,5 @@
 extends Control
+const W=preload("res://scripts/workshop_skin.gd")
 
 const Rules=preload("res://scripts/forge_rules.gd")
 const ART="res://assets/ui/forge526/"
@@ -22,6 +23,7 @@ var left:Control
 var right:Control
 var owner_tag:Control
 var heading:Control
+var shade:=Control.new()
 var confirm:Button
 var message:Label
 var bold:=FontVariation.new()
@@ -95,10 +97,11 @@ func _ready():
 	add_child(glow)
 	heading=Control.new()
 	add_child(heading)
-	art(heading,"back-stone.svg",Rect2(0,0,54,54))
-	var title:=txt(heading,"장비 강화",Rect2(59,0,190,54),29,CREAM,false)
-	title.add_theme_color_override("font_shadow_color",Color("301500ac"))
-	title.add_theme_constant_override("shadow_offset_y",2)
+	shade.mouse_filter=MOUSE_FILTER_IGNORE
+	add_child(shade)
+	move_child(shade,1)
+	W.header(heading,"장비 강화")
+
 	hit(heading,Rect2(-6,-6,66,66),"뒤로가기",app.go_back)
 	resized.connect(fit)
 	set_process(false)
@@ -114,14 +117,24 @@ func fit():
 	var safe:Vector2=app.safe
 	var space:=size-2.*safe
 	var k:=minf(space.x/1280.,space.y/720.)
-	# Keep the far end of the staff clear of the right column on narrow displays.
-	k=minf(k,(space.x*.5-back.size.x*.235)/254.)
-	k=maxf(.01,k)
+	k=maxf(k,.01)
 	for part in [left,right,heading,owner_tag]:part.scale=Vector2.ONE*k
-	left.position=Vector2(safe.x+37.*k,(size.y-400.*k)*.5)
-	right.position=Vector2(size.x-safe.x-275.*k,left.position.y)
-	heading.position=safe+Vector2(36,39)*k
-	owner_tag.position=Vector2(size.x*.5-63.*k,size.y-safe.y-110.*k)
+	var edge:=minf(safe.x+35.*k,maxf(safe.x+6*k,size.x*.5-.226*back.size.x-328*k))
+	# Balance the long staff between the asymmetrical columns in 4:3.
+	var spare:=maxf(0.,(back.size.x-size.x)*.5)
+	var offset:=clampf(size.x*.5-edge-266*k-.238*back.size.x,-spare,0.)
+	offset=maxf(offset, minf(0.,edge+334*k+.166*back.size.x-size.x*.5))
+	back.position.x+=offset
+	glow.position=back.position
+	var rk:=minf(k,maxf(.86*k,(size.x*.5-edge-offset-.232*back.size.x)/258.))
+	right.scale=Vector2.ONE*rk
+	left.position=Vector2(edge,(size.y-515.*k)*.5+30*k)
+	right.position=Vector2(size.x-edge-256.*rk,left.position.y+257.5*(k-rk))
+	heading.position=safe+Vector2(36,30)*k
+	owner_tag.position=Vector2(size.x*.5-110.*k,size.y-safe.y-120.*k)
+	for child in shade.get_children():child.queue_free()
+	W.wash(shade,Rect2(0,0,size.x,180.*k+safe.y),Color("08171ce5"),Color("13141200"))
+	W.wash(shade,Rect2(0,size.y-220*k,size.x,220*k),Color("111b1e00"),Color("09141895"))
 
 func choose(id:String):
 	if locked or id==selected:return
@@ -139,72 +152,57 @@ func refresh(error:=""):
 	var rank:int=offer.rank
 	var cap:int=offer.cap
 	var colour:String=Rules.COLORS[selected]
-	left=box(self,Rect2(0,0,286,400),Color("150f0bd9"),17)
-	right=box(self,Rect2(0,0,239,400),Color("150f0bd9"),17)
-	txt(left,"%s  Lv.%d"%[NAMES[selected],offer.level],Rect2(20,20,180,43),24,CREAM,false)
-	highlight(left,Rect2(191,2,90,90),Color(Color(LIGHT[selected][2]),.56))
-	art(left,"gem-"+colour+".png",Rect2(200,11,70,62))
-	box(left,Rect2(201,58,69,20),Color("f6e5c8"),6)
-	txt(left,"강화 보석",Rect2(201,57,69,21),12,Color("3e291a"))
-	box(left,Rect2(20,84,106,27),Color("293949"),8)
-	txt(left,"+%d → +%d"%[rank,rank+1] if rank<cap else "+%d"%rank,Rect2(20,83,106,28),15,GOLD)
-	txt(left,"강화 한도  +%d"%cap,Rect2(134,82,133,30),14)
-	txt(left,"피해 변화",Rect2(20,139,160,29),14,Color("ddc4a2"),false)
+	left=W.frame(self,Rect2(0,0,324,515))
+	right=W.frame(self,Rect2(0,0,256,515))
+	W.label(left,NAMES[selected]+"   Lv.%d"%offer.level,Rect2(26,17,262,45),24,W.TEXT,false)
+	W.rule(left,26,72,272)
+	W.label(left,"+%d   →   +%d"%[rank,rank+1] if rank<cap else "+%d"%rank,Rect2(26,85,162,56),27,W.HONEY,false)
+	W.label(left,"강화 한도  +%d"%cap,Rect2(194,94,109,40),17,W.DIM)
+	W.rule(left,26,151,272)
+
 	var stats:=HeroGrowth.stats_at(selected,offer.level)
 	var values:=[stats.attack,roundi(stats.skill*.5) if selected=="uram" else stats.skill,stats.get("chain",stats.skill)]
 	if selected=="saebom":
 		var cloud=preload("res://scripts/saebom_rally_cloud.gd")
 		values[2]=int(cloud.accrue_grown(0.,cloud.SQUAD_BASE,HeroGrowth.secondary_effect_multiplier(offer.level)).x) if offer.level>1 else cloud.accrue(0,cloud.SQUAD_BASE).x
 	for i in 3:
-		var y:=167+34*i
-		txt(left,["평타","공격 스킬","궁극기 첫 피해" if selected=="saebom" else "궁극기 총합"][i],Rect2(20,y,123,32),16,CREAM,false)
-		var damage:bool=i!=2 or selected!="gahui"
-		if damage:
+		var y:=167+40*i
+		W.label(left,["평타","공격 스킬","궁극기 첫 피해" if selected=="saebom" else "궁극기 총합"][i],Rect2(26,y,138,34),17,W.DIM,false)
+		if i!=2 or selected!="gahui":
 			var n:int=values[i]+mini(rank,cap)
-			txt(left,str(n),Rect2(132,y,50,32),16)
-			txt(left,"→",Rect2(180,y,30,32),16,Color("d4bfa6"))
-			txt(left,str(n+1) if rank<cap else "—",Rect2(211,y,56,32),16,Color("bcf3cb"))
-		else:txt(left,"변화 없음",Rect2(140,y,125,32),14,Color("d4bfa6"))
-		box(left,Rect2(20,y+33,246,1),Color("ffffff17"),0,Color.TRANSPARENT)
-	txt(left,"보유 %d  /  필요 %d (검수용 임시)"%[offer.count,offer.cost],Rect2(20,274,246,26),14,GOLD)
-	message=txt(left,error if error!="" else offer.reason,Rect2(12,299,262,22),13,Color("ffbb99"))
+			W.label(left,str(n),Rect2(158 if rank<cap else 244,y,53,34),17)
+			if rank<cap:W.label(left,"→",Rect2(210,y,28,34),17,W.DIM)
+			if rank<cap:W.label(left,str(n+1),Rect2(238,y,65,34),18,W.HONEY)
+		else:W.label(left,"변화 없음",Rect2(159,y,134,34),16,W.DIM)
+	W.rule(left,26,303,272)
+	highlight(left,Rect2(23,310,90,90),Color(Color(LIGHT[selected][2]),.44))
+	art(left,"gem-"+colour+".png",Rect2(33,325,70,63))
+	W.label(left,"강화 보석",Rect2(119,320,176,34),19,W.TEXT,false)
+	W.label(left,"보유 %d개  /  필요 %d개"%[offer.count,offer.cost],Rect2(119,353,190,31),16,W.DIM,false)
+	message=W.label(left,error if error!="" else offer.reason,Rect2(10,393,304,30),16,Color("ffc8a1"))
 	var enabled:bool=offer.reason=="" and not locked
-	var rect:=Rect2(20,326,246,52)
-	var plate:=box(left,rect,Color("ac784a") if enabled else Color("525054"),10)
-	if enabled:
-		var ramp:=GradientTexture2D.new()
-		ramp.gradient=Gradient.new()
-		ramp.gradient.colors=PackedColorArray([Color("ffe0a9"),Color("c38c54")])
-		ramp.fill_to=Vector2.DOWN
-		var skin:=StyleBoxTexture.new()
-		skin.texture=ramp
-		var band:=Panel.new()
-		plate.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
-		plate.add_child(band)
-		band.mouse_filter=MOUSE_FILTER_IGNORE
-		band.position=Vector2(1,1)
-		band.size=rect.size-Vector2(2,2)
-		band.add_theme_stylebox_override("panel",skin)
-	txt(left,"강화하기",rect,21,Color("362115") if enabled else Color("d5ccbd"))
+	var rect:=Rect2(26,426,272,61)
+	W.action(left,rect,"강화하기",enabled)
 	confirm=hit(left,rect,"강화하기",enhance.bind(selected,rank))
 	confirm.disabled=not enabled
-	txt(right,"장비 선택",Rect2(17,6,180,34),20,CREAM,false)
+	W.label(right,"장비 선택",Rect2(26,17,200,44),24,W.TEXT,false)
+	W.rule(right,25,72,206)
 	var slot:=0
 	for id in NAMES:
-		var pos:=Vector2(17+107*(slot%2),50+112*floori(slot*.5))
+		var y:=88+81*slot
+		var r:=Rect2(18,y,220,73)
 		var active:bool=id==selected
-		var card:=box(right,Rect2(pos,Vector2(97,102)),Color("25548e") if active else Color("304253e6"),10,Color("96d7ff") if active else Color("ffffff24"))
-		if active:highlight(card,Rect2(1,1,95,85),Color("67baff77"))
-		art(card,"equipment-"+id+".png",Rect2(8,5,81,75))
+		var card:=W.tile(right,r,active)
+		art(card,"equipment-"+id+".png",Rect2(9,4,68,65))
 		var n:=int(state.get("gear_ranks",{}).get(id,0))
-		box(card,Rect2(7,6,24,17),Color("ffd35e") if n>0 else Color("d7e9f6"),5)
-		txt(card,"+%d"%n,Rect2(7,4,24,21),12,Color("162a39"))
-		txt(card,NAMES[id],Rect2(0,76,97,23),14)
-		hit(right,Rect2(pos,card.size),NAMES[id],choose.bind(id))
+		W.label(card,NAMES[id],Rect2(86,15,79,43),19,W.HONEY if active else W.TEXT,false)
+		W.label(card,"+%d"%n,Rect2(159,15,51,43),17,W.HONEY if active else W.DIM)
+		hit(right,r,NAMES[id],choose.bind(id))
 		slot+=1
-	owner_tag=box(self,Rect2(0,0,126,76),Color("24160ec5"),14)
-	art(owner_tag,"portrait-"+selected+".png",Rect2(17,-34,92,84))
-	txt(owner_tag,NAMES[selected],Rect2(0,48,126,24),15)
+	owner_tag=W.pane(self,Rect2(0,0,220,74),Color("101e20ef"),Color("cca460af"),15)
+	art(owner_tag,"portrait-"+selected+".png",Rect2(8,-13,86,83))
+	W.label(owner_tag,NAMES[selected]+"  +%d"%rank,Rect2(87,13,120,47),21,W.HONEY)
+
 	fit()
 
 func enhance(id:String,rank:int):

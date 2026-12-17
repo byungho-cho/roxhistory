@@ -2,55 +2,38 @@ extends RefCounted
 
 const BUG := preload("res://assets/ui/settings-v141/development.svg")
 
+const Field=preload("res://scripts/field_skin.gd")
+
 static func open(app: Node) -> void:
-	var scroll: ScrollContainer = app.show_modal("게임 설정", "", [], false, true, false, Vector2(610, 400))
-	var column := scroll.get_parent()
-	var header: HBoxContainer = column.get_node("ModalHeader")
-	var old_close := header.get_node("ModalClose")
-	header.remove_child(old_close)
-	old_close.queue_free()
-	if OS.is_debug_build() or app.test_mode or ProjectSettings.get_setting("roxhistory/development/settings_entry", false):
-		icon_button(app, header, BUG, "DevelopmentSettings", app.show_development_settings, "debug_click")
-	var close := HudButtons.create_modal_close(header,app.close_modal,"SettingsClose")
-	SharedPopupArt.close_icon(close)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 6)
-	scroll.add_child(list)
+	var ui:=Field.new(app)
+	ui.begin("게임 설정",518.,Callable(),"SettingsClose")
+	if OS.is_debug_build() or app.test_mode or ProjectSettings.get_setting("roxhistory/development/settings_entry",false):
+		icon_button(app,ui.panel,BUG,"DevelopmentSettings",app.show_development_settings,"debug_click")
+		var dev:Control=ui.panel.get_node("DevelopmentSettings")
+		dev.position=Vector2(618,23)
+		dev.size=Vector2(48,48)
+		dev.modulate=Color("d3c29c")
+	var y:=104.
 	for item in [
-		["게임 설정", "전투 이펙트 표시", app.show_combat_effect_settings],
-		["사운드 설정", "배경음 · 효과음 · 전투음의 음량과 켜짐 설정", app.show_sound_settings],
-		["알림 설정", "받고 싶은 게임 알림을 설정합니다.", app.show_notification_settings],
-		["게임 안내", "게임 이용 방법과 도움말을 확인합니다.", app.show_about],
+		["전투 이펙트","전투 중에 표시할 효과의 범위를 정해요","full",app.show_combat_effect_settings],
+		["사운드 설정","배경음과 효과음, 전투음을 조절해요","audio",app.show_sound_settings],
+		["알림 설정","받고 싶은 알림을 선택해요","bell",app.show_notification_settings],
+		["게임 안내","게임 이용 방법과 도움말을 확인해요","book",app.show_about],
 	]:
-		var row: DemoButton = app.button(list, "", item[2])
-		row.custom_minimum_size = Vector2(0, 57)
-		row.set_meta("semantic_text", item[0])
-		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-			var style := StyleBoxFlat.new()
-			style.bg_color = Color({"normal":"efe0ba", "hover":"efe0ba", "pressed":"e4c17d", "disabled":"e9ddc4", "focus":"f8df9a"}[state])
-			style.border_color = Color("ab7939") if state=="focus" else Color("d5bd8b")
-			style.set_border_width_all(1)
-			style.set_corner_radius_all(7)
-			row.add_theme_stylebox_override(state, style)
-		row.set_meta("integrated_art", true)
-		var text := VBoxContainer.new()
-		row.add_child(text)
-		text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		text.offset_left = 15
-		text.offset_top = 8
-		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		app.label(text, item[0], 17, Color("49321e")).mouse_filter = Control.MOUSE_FILTER_IGNORE
-		app.label(text, item[1], 12, Color("80613f")).mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var arrow: Label = app.label(row, "›", 23, Color("80613f"))
-		arrow.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-		arrow.position.x -= 20
-		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.set_process(false)
+		var row:=ui.hit(ui.panel,"Entry"+item[2],item[0],Rect2(30,y,660,76),item[3])
+		for key in ["normal","hover","pressed"]:
+			row.add_theme_stylebox_override(key, Field.V.plate(ui.tile.lightened(.08) if key!="normal" else ui.tile,Color(ui.edge,.35),10))
+		ui.channel_icon(row,item[2],Vector2(40,38))
+		ui.label(row,item[0],Rect2(82,6,530,35),21,ui.text)
+		ui.label(row,item[1],Rect2(82,40,530,28),16,ui.soft,false,500)
+		row.draw.connect(func():Field.glyph(row,Vector2(622,38),"next",ui.edge,.9))
+		y+=84.
 	var footer := Control.new()
-	footer.custom_minimum_size.y = 48.0
+	footer.position=Vector2(31,445)
+	footer.size=Vector2(658,52)
 	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(footer)
+	ui.panel.add_child(footer)
+
 	var version := String(ProjectSettings.get_setting("application/config/version"))
 	var notes: DemoButton = app.button(footer, "", app.show_version_notes.bind(version))
 	notes.name = "RunningVersionNotes"
@@ -61,11 +44,11 @@ static func open(app: Node) -> void:
 	var bold := FontVariation.new()
 	bold.base_font = FigmaArt.NOTO
 	bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):700.0}
-	var version_label: Label = app.label(notes,version,20,Color("41280e"))
+	var version_label: Label = app.label(notes,version,17,ui.soft)
 	version_label.name = "VersionLabel"
 	version_label.add_theme_font_override("font",bold)
 	version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	version_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	version_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	version_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	version_label.offset_bottom = -1.0
 
@@ -76,10 +59,10 @@ static func open(app: Node) -> void:
 	apk_link.custom_minimum_size = Vector2(220,48)
 	for state in ["normal","hover","pressed","focus"]:
 		apk_link.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	var apk_label: Label = app.label(apk_link,"APK v%s 링크 복사"%patch_dialog.full_apk_version(),15,Color("183d65"))
+	var apk_label: Label = app.label(apk_link,"APK v%s 링크 복사"%patch_dialog.full_apk_version(),15,ui.soft)
 	apk_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	apk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	apk_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	apk_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	apk_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	apk_label.offset_bottom = -1.0
 
@@ -87,9 +70,9 @@ static func open(app: Node) -> void:
 	home.name = "SettingsStartScreen"
 	home.accessibility_name = "시작 화면"
 	home.custom_minimum_size = Vector2(137, SharedPopupArt.WOOD_ACTION_HEIGHT)
-	SharedPopupArt.button_style(home,"wood","gold")
+	Field.V.action(home)
 	# Center the copy link in the footer independently of the outer actions.
-	_anchor_footer_item(notes, 0.0, 0.0, 78.0, 48.0)
+	_anchor_footer_item(notes, 0.0, 0.0, 106.0, 48.0)
 	_anchor_footer_item(apk_link, .5, -110.0, 110.0, 48.0)
 	_anchor_footer_item(home, 1.0, -137.0, 0.0, SharedPopupArt.WOOD_ACTION_HEIGHT)
 
@@ -135,42 +118,32 @@ static func icon_button(app: Node, header: Control, texture: Texture2D, id: Stri
 
 
 static func open_combat_effects(app: Node, return_action: Callable) -> void:
-	const LEVELS := ["ON", "최소", "OFF"]
 	var done := return_action if return_action.is_valid() else app.show_game_settings as Callable
-	var scroll: ScrollContainer = app.show_modal("게임 설정", "", [{"text": "확인", "primary": true, "action": done}], false, true, false, Vector2(510, 287))
-	detail_header(app, scroll, "CombatEffectsBack", done)
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var rows := VBoxContainer.new()
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override("separation", 0)
-	scroll.add_child(rows)
-	app.label(rows, "전투 이펙트", 17, Color("49321e"))
-	var slider := EffectSlider.new()
-	slider.name = "CombatEffectSlider"
-	slider.selected = app.battle_effect_level()
+	var ui:=Field.new(app)
+	ui.begin("전투 이펙트",398.,done if not return_action.is_valid() else Callable(),"ModalClose","CombatEffectsBack")
+	var slider:=EffectSlider.new()
+	slider.name="CombatEffectSlider"
+	slider.position=Vector2(30,108)
+	slider.size=Vector2(660,148)
+	slider.selected=app.battle_effect_level()
+	slider.ui=ui
+	ui.panel.add_child(slider)
+	var help:=ui.label(ui.panel,"",Rect2(30,262,660,49),18,ui.soft,true,550)
+	var update:=func():
+		help.text=["변신체와 스킬 이펙트를 모두 표시해요.","변신체를 숨기고 스킬 이펙트는 표시해요.","전투 이펙트를 모두 숨겨요."][slider.selected]
+		slider.queue_redraw()
 	slider.picked.connect(func(level: int):
 		app.set_battle_effect_level(level)
 		slider.selected = app.battle_effect_level()
-		slider.queue_redraw())
-	rows.add_child(slider)
-	var labels := Control.new()
-	labels.custom_minimum_size.y = 20.0
-	rows.add_child(labels)
-	for i in LEVELS.size():
-		var label: Label = app.label(labels, LEVELS[i], 13, Color("49321e"))
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		label.anchor_left = i * .5
-		label.anchor_right = i * .5
-		var offset := (1 - i) * EffectSlider.INSET
-		label.offset_left = offset - 20.0
-		label.offset_right = offset + 20.0
-	app.label(rows, "최소는 변신체 이펙트만 끄고, OFF는 전투 이펙트를 모두 끕니다.", 12, Color("725637"))
-
+		update.call())
+	update.call()
+	Field.W.rule(ui.panel,31,314,658)
+	ui.primary("확인",done,329.)
 
 class EffectSlider extends Control:
 	signal picked(level: int)
-	const INSET := 16.0
+	const INSET := 110.0
+	var ui
 	const NO_POINTER := -2
 	var selected := 0
 	var pointer := NO_POINTER
@@ -178,20 +151,24 @@ class EffectSlider extends Control:
 
 	func _ready() -> void:
 		accessibility_name = "전투 이펙트 ON, 최소, OFF"
-		custom_minimum_size.y = 38.0
+		custom_minimum_size.y = 100.
 		mouse_filter = MOUSE_FILTER_STOP
 		focus_mode = FOCUS_ALL
 		resized.connect(queue_redraw)
 
 	func _draw() -> void:
-		var y := size.y * .5
-		var length := size.x - INSET * 2.0
-		draw_line(Vector2(INSET, y), Vector2(size.x - INSET, y), Color("533a28"), 5, true)
+		var preview:=selected if pointer==NO_POINTER else clampi(floori(drag_x/220.),0,2)
 		for i in 3:
-			draw_circle(Vector2(INSET + length * i * .5, y), 2.0, Color("d0b78d"), true, -1.0, true)
-		var x := INSET + length * selected * .5 if pointer == NO_POINTER else drag_x
-		draw_circle(Vector2(x, y), 8.0, Color("795021"), true, -1.0, true)
-		draw_circle(Vector2(x, y), 6.5, Color("edb650"), true, -1.0, true)
+			var x:=i*220.
+			var yes:=preview==i
+			var r:=Rect2(x+5,1,210,144)
+			var col:Color=Field.GOLD if yes else ui.soft
+			var fill:Color=ui.tile.lightened(.078) if yes else ui.tile
+			draw_style_box(Field.V.plate(fill,col if yes else Color(ui.edge,.33),11),r)
+			if yes:draw_style_box(Field.V.plate(Color.TRANSPARENT,Color(col,.34),9),r.grow(-5))
+			Field.glyph(self,Vector2(x+110,50),["full","star","off"][i],col,1.66)
+			draw_string(Field.Ink.typeface(720),Vector2(x+5,100),["전체","최소","끄기"][i],HORIZONTAL_ALIGNMENT_CENTER,210,21,col)
+			draw_circle(Vector2(x+110,122),6.,col if yes else Color(ui.edge,.6),yes,-1. if yes else 1.3,true)
 
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventScreenTouch and event.pressed and not event.canceled:

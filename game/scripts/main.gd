@@ -1,4 +1,5 @@
 extends Node
+const Skin201=preload("res://scripts/village_ui.gd")
 
 const ViewportLayout = preload("res://scripts/runtime_viewport_layout.gd")
 
@@ -1703,7 +1704,7 @@ void fragment() {
 	world_map = null
 	if spread:await get_tree().process_frame
 	intro_probe_step("hud_map",map_started)
-	map_toggle=button(stage,"",toggle_world_map,false,"","");map_toggle.icon=VillageHudArt.MAP;map_toggle.expand_icon=true;map_toggle.add_theme_constant_override("icon_max_width",roundi(chrome.gps_rect().size.x));map_toggle.custom_minimum_size=Vector2.ZERO;map_toggle.position=chrome.gps_rect().position;map_toggle.size=chrome.gps_rect().size;map_toggle.z_index=31
+	map_toggle=button(stage,"",toggle_world_map,false,"","");map_toggle.icon=VillageHudArt.MAP;map_toggle.material=Skin201.map_material();map_toggle.set_meta("round_map",map_toggle.material);map_toggle.expand_icon=true;map_toggle.add_theme_constant_override("icon_max_width",roundi(chrome.gps_rect().size.x));map_toggle.custom_minimum_size=Vector2.ZERO;map_toggle.position=chrome.gps_rect().position;map_toggle.size=chrome.gps_rect().size;map_toggle.z_index=31
 	for state in ["normal","hover","pressed","focus"]:map_toggle.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	var settings_button:=button(stage,"",pause_game);settings_button.name="SettingsButton";settings_button.z_index=31
 	settings_button.icon=VillageHudArt.SETTINGS;settings_button.expand_icon=true
@@ -1818,15 +1819,17 @@ func toggle_craft_menu()->void:
 	craft_menu.scale=Vector2.ONE*k
 	craft_menu.size=Vector2(360,91)
 	var center_x:=action_row.position.x+craft_button.get_rect().get_center().x
-	craft_menu.position=Vector2(center_x-craft_menu.size.x*k*.5,action_row.position.y-88.*k)
+	craft_menu.position=Vector2(center_x-craft_menu.size.x*k*.5,action_row.position.y-108.*k)
 	# Keep this shade behind the menu and out of its input rectangle.
 	var shade:=picture(craft_menu,build_side.shade.texture,Rect2(-craft_menu.position/k,Vector2(w,h)/k))
 	shade.name="CraftShade"
 	shade.stretch_mode=TextureRect.STRETCH_SCALE
 	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	shade.modulate.a=.55
-	var base:=picture(craft_menu,preload("res://assets/ui/forge526/stone-slab.png"),Rect2(0,32,360,59))
-	base.stretch_mode=TextureRect.STRETCH_SCALE
+	var skin=preload("res://scripts/workshop_skin.gd")
+	skin.frame(craft_menu,Rect2(0,-12,360,115))
+	for x in [125,235]:skin.pane(craft_menu,Rect2(x,8,1,75),Color("e6bd7947"),Color.TRANSPARENT,0,0)
+
 	for i in 3:
 		var entry:=DemoButton.new()
 		entry.name=["Dismantle","Refine","EquipmentEnhancement"][i]
@@ -1837,7 +1840,7 @@ func toggle_craft_menu()->void:
 		craft_menu.add_child(entry)
 		var tex:Texture2D=[preload("res://assets/ui/craft173/dismantle.png"),preload("res://assets/ui/craft173/refine.png"),preload("res://assets/ui/forge526/craft-equipment-enhancement.png")][i]
 		picture(entry,tex,Rect2(26,0,58,58))
-		FigmaArt.text(entry,entry.accessibility_name,Rect2(0,65,110,24),16,FigmaArt.BODY,Color("fff4dc")).name="Caption"
+		skin.label(entry,entry.accessibility_name,Rect2(0,60,110,26),17).name="Caption"
 		entry.pressed.connect(open_forge.bind(["dismantle","refine","forge"][i]))
 		entry.modulate.a=0
 		entry.create_tween().tween_property(entry,"modulate:a",1.,.16).set_delay(.06*(2-i))
@@ -1897,8 +1900,8 @@ func switch_map_scene()->void:
 	action_row.visible=not world_map_open
 	objective.get_parent().visible=not world_map_open
 	family.bubble.visible=not world_map_open and model.family_available()
-	map_toggle.icon=null if world_map_open else AssetCatalog.texture("UI-MAP")
-	map_toggle.material=null
+	map_toggle.icon=null if world_map_open else VillageHudArt.MAP
+	map_toggle.material=null if world_map_open else map_toggle.get_meta("round_map")
 	var home_face=map_toggle.get_node_or_null("FigmaHomeFace")
 	if not home_face:
 		home_face=TextureRect.new();home_face.name="FigmaHomeFace";home_face.mouse_filter=Control.MOUSE_FILTER_IGNORE

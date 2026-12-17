@@ -1,5 +1,6 @@
 class_name QuestHud
 extends Control
+const Skin201=preload("res://scripts/village_ui.gd")
 
 const ROW_HEIGHT := 40.0
 const INK := Color("f5fae8f0")
@@ -49,9 +50,9 @@ func _ready() -> void:
 	name = "QuestPanel"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 40
-	width = 337.0
+	width = 312.0
 	scale = Vector2.ONE*VillageHudArt.factor(app)
-	position = VillageHudArt.inset(app)+Vector2(0,99.62*VillageHudArt.factor(app))
+	position = VillageHudArt.inset(app)+Vector2(0,92.*VillageHudArt.factor(app))
 	size = Vector2(width,HEADER)
 	body = Control.new()
 	body.z_index=3
@@ -61,6 +62,9 @@ func _ready() -> void:
 	add_child(body)
 	var backdrop:=paint(self,Rect2(0,0,width,HEADER),Color("263937ba"),Color.TRANSPARENT,16)
 	backdrop.name="QuestGlass"
+	backdrop.add_theme_stylebox_override("panel",Skin201.plate(Skin201.TOP,Skin201.BRASS,13,4))
+	var divider:=paint(backdrop,Rect2(14,HEADER-1,width-28,1),Color("c9a46476"),Color.TRANSPARENT,0)
+	divider.name="Rule"
 	backdrop.z_index=2
 	var line:=VillageHudArt.sheen(backdrop,Rect2(13,.7,width-26,1.35))
 	line.name="TopSilverSheen"
@@ -76,7 +80,7 @@ func _ready() -> void:
 	arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	badge = QuestRewards.art_button(app,self,"QuestPendingBadge",Rect2(width-137,12,82,23),func(): claim(-1),"")
 	badge.z_index=4
-	var all_skin:=VillageHudArt.panel(Color("edcf84"),3)
+	var all_skin:=VillageHudArt.panel(Color("edc37e"),7)
 	badge.add_theme_stylebox_override("normal",all_skin)
 	badge.add_theme_stylebox_override("pressed",all_skin)
 	badge.pivot_offset = Vector2(10,17)
@@ -115,9 +119,9 @@ func pending() -> Array[int]:
 func update_badge() -> void:
 	var count := pending().size()
 	badge.visible = count > 0
-	badge.get_node("Count").text = "모두받기(%d)"%count
+	badge.get_node("Count").text = "모두 받기 %d"%count
 	title.size.x=width-(190 if count>0 else 100)
-	title.add_theme_font_size_override("font_size",16 if count>0 else 20)
+	title.add_theme_font_size_override("font_size",15 if count>0 and title.text.length()>8 else 17 if count>0 else 20)
 	badge.set_meta("semantic_text","미수령 보상 %d건 모두 받기"%count)
 
 func refresh(immediate := false) -> void:
@@ -132,6 +136,7 @@ func refresh(immediate := false) -> void:
 		current = active
 		shown_ids = visible_ids
 		draw_body()
+		update_badge()
 		if not immediate and expanded() and old_height > body_target:
 			animate_height(body_target,false)
 		else:
@@ -145,6 +150,7 @@ func draw_body() -> void:
 	if current in [0,1,2] and app.model.state.get("guided_intro",false):
 		title.text = "%d/3   %s" % [current+1,title.text]
 	emblem.texture = DemoArt.play_icon("scroll")
+	if is_visible_in_tree() and not app.reduced_ui_motion():Skin201.rise(title,0.)
 	detail = Control.new()
 	detail.position.y = 0
 	detail.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -174,10 +180,10 @@ func draw_body() -> void:
 		preview.clip_text = true
 		y += 27
 	if not shown_ids.is_empty():
-		caption(detail,"최근 미수령 보상",Rect2(10,y,width-35,22),12)
+		caption(detail,"최근 미수령 보상",Rect2(17,y,width-35,22),12,Color("e2c9a3"))
 		y += 23
 		for index in shown_ids:
-			var row := paint(detail,Rect2(15,y,width-30,ROW_HEIGHT-3),Color("ffffff0d"),Color.TRANSPARENT,0)
+			var row := paint(detail,Rect2(15,y,width-30,ROW_HEIGHT-3),Color("fff2d410"),Color("f0ce793d"),7)
 			row.name = "PendingQuest%d"%index
 			rows[index] = row
 			app.picture(row,QuestRewards.objective_icon(index),Rect2(5,4,28,28))
@@ -185,9 +191,9 @@ func draw_body() -> void:
 			row_title.clip_text=true
 			var award := QuestRewards.art_button(app,row,"Award",Rect2(row.size.x-59,0,59,row.size.y),claim.bind(index),"")
 			award.set_meta("semantic_text",FirstQuests.TITLES[index]+" 보상 받기")
-			app.picture(award,VillageHudArt.SINGLE_CORN,Rect2(17,1,30,29))
+			app.picture(award,VillageHudArt.SINGLE_CORN,Rect2(0,4,26,26))
 
-			var amount := caption(award,"+"+str(FirstQuests.MANUAL_AMOUNT),Rect2(24,18,33,16),11,CREAM)
+			var amount := caption(award,"+"+str(FirstQuests.MANUAL_AMOUNT),Rect2(24,0,33,ROW_HEIGHT-3),12,Color("ffdb93"))
 			amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			y += ROW_HEIGHT
 	body_target = y+4 if y>7 else 0.0
@@ -199,6 +205,7 @@ func set_body_height(value: float) -> void:
 	body.size = Vector2(width,body_height)
 	size.y = HEADER+body_height
 	get_node("QuestGlass").size.y=size.y
+	get_node("QuestGlass/Rule").visible=size.y>HEADER+4
 	body.visible = body_height > .1
 
 func animate_height(target: float, spring: bool) -> void:

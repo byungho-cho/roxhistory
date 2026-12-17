@@ -26,84 +26,64 @@ static func apply_channel(channel: Array, enabled: bool, level: float, hunting:=
 
 
 static func open(app: Node, return_action := Callable()) -> void:
-	var scroll: ScrollContainer = app.show_modal("사운드 설정","",[
-		{"text":"확인","primary":true,"action":app.close_modal}],false,true,false,Vector2(610,495))
-	scroll.name = "SoundSettingsScroll"
-	preload("res://scripts/game_settings_menu.gd").detail_header(app,scroll,"SoundSettingsBack",return_action)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 6)
-	scroll.add_child(list)
+	var ui:=preload("res://scripts/field_skin.gd").new(app)
+	ui.begin("사운드 설정",558.,Callable() if return_action.is_valid() else app.show_game_settings,"ModalClose","SoundSettingsBack")
+	var master:=new_speaker(ui,ui.panel,"MasterSoundSwitch","전체 사운드",Vector2(625,94))
+	ui.label(ui.panel,"전체 사운드",Rect2(47,95,340,54),21,ui.text)
+	var master_text:=ui.label(ui.panel,"",Rect2(515,95,106,54),17,ui.bright,true)
+	var cards: Array[Panel]=[]
+	var amounts: Array[Label]=[]
 
-	var master_row := HBoxContainer.new()
-	list.add_child(master_row)
-	add_description(app, master_row, "전체 사운드", "시작 화면의 스피커와 함께 켜고 꺼집니다.")
-	var master_text: Label = app.label(master_row, "", 15, Color("49321e"))
-	var master := speaker(app,master_row)
-	master.name="MasterSoundSwitch"
-	var master_inset := Control.new()
-	master_inset.custom_minimum_size.x = SPEAKER_EDGE_INSET
-	master_inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	master_row.add_child(master_inset)
-	master_row.add_theme_constant_override("separation", 0)
 	var sliders: Array[HSlider] = []
 	var switches: Array[DemoButton] = []
 	var refresh := func():
 		var master_on: bool = app.settings.get_value("app", "sound", true)
 		master_text.text = "전체 켜짐" if master_on else "전체 꺼짐"
-		app.update_speaker_icon(master,master_on)
+		master.set_meta("on",master_on)
+		master.queue_redraw()
 		for i in CHANNELS.size():
 			var key: String = CHANNELS[i][0]
 			var on: bool = app.settings.get_value("app", key, true)
 			sliders[i].editable = master_on and on
 			switches[i].disabled = not master_on
-			app.update_speaker_icon(switches[i], on)
+			switches[i].set_meta("on",master_on and on)
+			switches[i].queue_redraw()
+			cards[i].modulate=Color.WHITE if master_on else Color("b9bfca")
+			sliders[i].modulate=Color.WHITE if master_on and on else Color("89919d90")
+			amounts[i].text=("%d%%"%sliders[i].value) if master_on and on else "꺼짐"
 	master.pressed.connect(func():
 		if app.set_audio_preference("sound", not app.settings.get_value("app", "sound", true)):
 			refresh.call())
 
 	var knob := GradientTexture2D.new()
-	knob.width = 17
-	knob.height = 17
-	knob.fill = GradientTexture2D.FILL_RADIAL
-	knob.fill_from = Vector2(.5, .5)
-	knob.fill_to = Vector2(1, .5)
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0, .86, .94, 1])
-	gradient.colors = PackedColorArray([Color("611113"), Color("611113"), Color("ffe3a7"), Color(1, .9, .7, 0)])
-	knob.gradient = gradient
-	for channel in CHANNELS:
-		var key: String = channel[0]
-		var card := PanelContainer.new()
-		var card_style := StyleBoxFlat.new()
-		card_style.bg_color = Color(.45, .28, .12, .06)
-		card_style.set_corner_radius_all(6)
-		card_style.content_margin_left = 12
-		card_style.content_margin_right = SPEAKER_EDGE_INSET
-		card.add_theme_stylebox_override("panel", card_style)
-		list.add_child(card)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation",0)
-		card.add_child(row)
-		var body := VBoxContainer.new()
-		body.add_theme_constant_override("separation", -8)
-		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(body)
-		var header := HBoxContainer.new()
-		body.add_child(header)
-		add_description(app, header, channel[1], channel[2])
-		var speaker_slot := CenterContainer.new()
-		row.add_child(speaker_slot)
-		var toggle := speaker(app, speaker_slot)
+	knob.width=26
+	knob.height=26
+	knob.fill=GradientTexture2D.FILL_RADIAL
+	knob.fill_from=Vector2(.5,.5)
+	knob.fill_to=Vector2(1,.5)
+	var grad:=Gradient.new()
+	grad.offsets=PackedFloat32Array([0.,.4,.44,.67,.72,.82,.91,1.])
+	grad.colors=PackedColorArray([Color.WHITE,ui.bright,ui.tile,ui.tile,ui.text,ui.edge,Color("0d1b25"),Color.TRANSPARENT])
+	knob.gradient=grad
+	for index in CHANNELS.size():
+		var channel:Array=CHANNELS[index]
+		var key:String=channel[0]
+		var card:Panel=ui.W.pane(ui.panel,Rect2(30,156+105*index,660,96),ui.tile,Color(ui.edge,.32),10,0)
+		cards.append(card)
+		ui.channel_icon(card,["music","wave","swords"][index],Vector2(39,48))
+		ui.label(card,channel[1],Rect2(82,7,96,37),20,ui.text)
+		ui.label(card,["마을과 사냥터의 음악","메뉴 · 알림 · 채집 · 주변 소리","타격 · 스킬 · 피격"][index],Rect2(168,9,369,34),16,ui.soft,false,500)
+		var toggle:=new_speaker(ui,card,"Toggle"+key,channel[1],Vector2(595,20))
 		switches.append(toggle)
 		toggle.pressed.connect(func():
 			if app.set_audio_preference(key, not app.settings.get_value("app", key, true)):
 				refresh.call())
-		var controls := HBoxContainer.new()
-		body.add_child(controls)
-		var slider := preload("res://scripts/sound_volume_slider.gd").new()
-		slider.custom_minimum_size.y = 48
-		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var slider:=preload("res://scripts/sound_volume_slider.gd").new()
+		slider.name="Volume"+key
+		slider.accessibility_name=channel[1]+" 음량"
+		slider.position=Vector2(76,40)
+		slider.size=Vector2(431,49)
+
 		slider.max_value = 100
 		slider.step = 1
 		slider.scrollable = false
@@ -112,17 +92,16 @@ static func open(app: Node, return_action := Callable()) -> void:
 			slider.add_theme_icon_override(icon, knob)
 		for style_name in ["slider", "grabber_area", "grabber_area_highlight"]:
 			var track := StyleBoxFlat.new()
-			track.bg_color = Color("ccae81") if style_name == "slider" else Color("ffe292")
-			track.content_margin_top = 2
-			track.content_margin_bottom = 2
+			track.bg_color = Color("091727") if style_name == "slider" else ui.bright
+			track.content_margin_top = 3
+			track.content_margin_bottom = 3
 			track.set_corner_radius_all(3)
 			slider.add_theme_stylebox_override(style_name, track)
-		controls.add_child(slider)
+		card.add_child(slider)
 		sliders.append(slider)
-		var amount: Label = app.label(controls, "%d%%" % slider.value, 15, Color("49321e"))
-		amount.custom_minimum_size.x = 53
-		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var amount:=ui.label(card,"%d%%"%slider.value,Rect2(502,43,86,42),18,ui.bright,true)
+		amounts.append(amount)
+
 		slider.drag_started.connect(func(): slider.set_meta("dragging", true))
 		slider.value_changed.connect(func(value: float):
 			amount.text = "%d%%" % value
@@ -137,21 +116,15 @@ static func open(app: Node, return_action := Callable()) -> void:
 
 	refresh.call()
 
-static func add_description(app: Node, row: HBoxContainer, title: String, description: String) -> void:
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(text)
-	app.label(text, title, 17, Color("49321e"))
-	var caption: Label = app.label(text, description, 13, Color("80613f"))
-	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ui.primary("확인",app.close_modal,482.)
 
-static func speaker(app: Node, row: Container) -> DemoButton:
-	var toggle: DemoButton = app.button(row,"",func(): pass,false,"","")
-	toggle.custom_minimum_size = Vector2(48,48)
-	for state in ["normal","hover","pressed","disabled","focus"]:
-		toggle.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	app.install_speaker_icon(toggle)
-	var icon: TextureRect = toggle.get_meta("speaker_icon")
-	icon.position = Vector2(7, 7)
-	icon.size = Vector2(34, 34)
-	return toggle
+static func new_speaker(ui,parent:Control,id:String,caption:String,pt:Vector2)->DemoButton:
+	var b:DemoButton=ui.hit(parent,id,caption,Rect2(pt,Vector2(55,55)),func():pass)
+	b.draw.connect(func():
+		var active:bool=b.get_meta("on",true)
+		var c:=b.size*.5
+		var r:=20. if b.button_pressed else 22.
+		b.draw_circle(c,r,Color(ui.bright,.14) if active else Color("071321af"),true,-1,true)
+		b.draw_arc(c,r,0.,TAU,56,Color(ui.bright,.61) if active else Color(ui.soft,.28),1.3,true)
+		ui.glyph(b,c,"audio" if active else "muted",ui.bright if active else ui.soft,.89))
+	return b

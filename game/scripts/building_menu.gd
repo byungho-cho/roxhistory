@@ -1,5 +1,6 @@
 class_name BuildingMenu
 extends Control
+const Skin204=preload("res://scripts/village_ui.gd")
 var app:Node
 var selected_key:=""
 var upgrade_button:DemoButton
@@ -10,12 +11,23 @@ var state_dirty:=true
 var info:PanelContainer
 var heading:Label
 var detail:Label
+var tip_icon:TextureRect
+var tip_level:Label
+var tip_reason:HBoxContainer
+var tip_lock:TextureRect
+var tip_note:Label
+var tip_costs:Dictionary={}
+var tip_meter:Control
+var tip_total:Label
+var tip_intro:Tween
+var tip_ink:Polygon2D
 var info_elapsed:=0.
 var entrance: Tween
 var focus_visual: Control
 var final_positions: Array[Vector2] = []
 var layout_bounds:=Rect2()
 var layout_bottom:=-1.0
+var clocks:Array[Rect2]=[]
 static var textures:Dictionary={}
 const ACTION_BUTTON_SIZE := Vector2(72,82)*ConstructionHudArt.UNIT
 var purpose:Label
@@ -61,37 +73,83 @@ func _ready()->void:
 	for control in [upgrade_button,demolish_button]: final_positions.append(control.position)
 	info=PanelContainer.new()
 	info.name="BuildingInfo";info.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var frame:=StyleBoxFlat.new()
-	frame.bg_color=Color("172523ed");frame.border_color=Color("dfb975")
-	frame.set_border_width_all(1);frame.set_corner_radius_all(10)
-	frame.shadow_color=Color("100c0966");frame.shadow_size=4;frame.shadow_offset=Vector2(0,2)
-	frame.content_margin_left=13;frame.content_margin_right=13
-	frame.content_margin_top=7;frame.content_margin_bottom=7
+	var frame:=Skin204.plate(Skin204.INK,Skin204.BRASS,12,6)
+	frame.content_margin_left=13
+	frame.content_margin_right=13
+	frame.content_margin_top=8
+	frame.content_margin_bottom=9
 	info.add_theme_stylebox_override("panel",frame)
 	add_child(info)
-	pointer=Polygon2D.new();pointer.color=frame.border_color
-	pointer.polygon=PackedVector2Array([Vector2(-7,0),Vector2(7,0),Vector2(0,6)])
+	pointer=Polygon2D.new()
+	pointer.color=frame.border_color
+	pointer.polygon=PackedVector2Array([Vector2(-9,-1),Vector2(9,-1),Vector2(0,8)])
 	add_child(pointer)
+	tip_ink=Polygon2D.new()
+	tip_ink.color=Color("122322")
+	tip_ink.polygon=PackedVector2Array([Vector2(-8,-2),Vector2(8,-2),Vector2(0,6.4)])
+	pointer.add_child(tip_ink)
 	var rows:=VBoxContainer.new()
 	rows.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	rows.add_theme_constant_override("separation",3)
+	rows.custom_minimum_size.x=197
+	rows.add_theme_constant_override("separation",4)
 	info.add_child(rows)
 	var title:=HBoxContainer.new()
 	title.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	title.alignment=BoxContainer.ALIGNMENT_CENTER
-	title.add_theme_constant_override("separation",9)
+	title.add_theme_constant_override("separation",7)
 	rows.add_child(title)
-	heading=app.label(title,"",16,Color("ffebbc"))
-	purpose=app.label(title,"",12,Color("ffda94"))
+	tip_icon=app.picture(title,null,Rect2(0,0,33,29))
+	tip_icon.custom_minimum_size=Vector2(33,29)
+	tip_icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	heading=app.label(title,"",17,Color("fff2d3"))
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	tip_level=app.label(title,"",13,Color("ffdc95"))
 	var badge:=StyleBoxFlat.new()
-	badge.bg_color=Color("73552c99");badge.set_corner_radius_all(6)
-	badge.content_margin_left=7;badge.content_margin_right=7
-	purpose.add_theme_stylebox_override("normal",badge)
-	purpose.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	detail=app.label(rows,"",13,Color("f2eee1"))
-	for line in [heading,purpose,detail]:
+	badge.bg_color=Color("39433a")
+	badge.set_corner_radius_all(6)
+	badge.content_margin_left=8
+	badge.content_margin_right=8
+	badge.content_margin_top=1
+	badge.content_margin_bottom=1
+	tip_level.add_theme_stylebox_override("normal",badge)
+	tip_level.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var row:=HBoxContainer.new()
+	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	rows.add_child(row)
+	purpose=app.label(row,"",13,Color("c6d7ce"))
+	purpose.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	tip_total=app.label(row,"",15,Color("ffe1a6"))
+	tip_meter=Control.new()
+	tip_meter.custom_minimum_size.y=7
+	tip_meter.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	rows.add_child(tip_meter)
+	tip_meter.draw.connect(draw_capacity)
+	tip_meter.resized.connect(tip_meter.queue_redraw)
+	detail=app.label(rows,"",13,Color("f7ecdb"))
+	tip_reason=HBoxContainer.new()
+	tip_reason.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	tip_reason.add_theme_constant_override("separation",5)
+	rows.add_child(tip_reason)
+	tip_lock=app.picture(tip_reason,preload("res://era_art/era-lock.png"),Rect2(0,0,19,19))
+	tip_lock.custom_minimum_size=Vector2(19,19)
+	tip_lock.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tip_note=app.label(tip_reason,"",13,Color("ffd28d"))
+	for key in ["wood","stone"]:
+		var cost:=HBoxContainer.new()
+		cost.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		cost.add_theme_constant_override("separation",3)
+		tip_reason.add_child(cost)
+		var art_icon:TextureRect=app.picture(cost,DemoArt.icon(key),Rect2(0,0,20,20))
+		art_icon.custom_minimum_size=Vector2(20,20)
+		art_icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var n:Label=app.label(cost,"",13,Color("ffcc96"))
+		n.add_theme_font_override("font",VillageHudArt.font())
+		n.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		n.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tip_costs[key]=n
+	for line in [heading,purpose,detail,tip_level,tip_note,tip_total]:
 		line.add_theme_font_override("font",VillageHudArt.font())
-		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	info.resized.connect(position_info)
 	app.model.changed.connect(func():state_dirty=true)
 	hide()
@@ -162,6 +220,20 @@ func show_at(screen_point:Vector2)->bool:
 		play_entrance()
 		app.audio.cue("building_select")
 	return true
+func draw_capacity()->void:
+	var limit:int=app.model.resident_capacity()
+	if limit<=0:return
+	var occupied:int=app.model.resident_count()
+	var width:=tip_meter.size.x
+	var gap:=minf(3.,width/(limit*3.))
+	var step:=(width+gap)/limit
+	for i in limit:
+		var box:=Rect2(i*step,0.,step-gap,5.)
+		var cell:=StyleBoxFlat.new()
+		cell.set_corner_radius_all(2)
+		cell.bg_color=Color("e5ad52") if i<occupied else Color("495d57")
+		tip_meter.draw_style_box(cell,box)
+		if i<occupied:tip_meter.draw_line(box.position+Vector2(1,1),box.position+Vector2(box.size.x-1,1),Color("ffe1a6"),1.)
 func reset_entrance() -> void:
 	if entrance and entrance.is_valid(): entrance.kill()
 	var buttons := [upgrade_button,demolish_button]
@@ -174,6 +246,15 @@ func reset_entrance() -> void:
 			if part.has_meta("rest_position"):part.position=part.get_meta("rest_position")
 
 func play_entrance() -> void:
+	if tip_intro and tip_intro.is_valid():tip_intro.kill()
+	info.modulate.a=1.
+	pointer.modulate.a=1.
+	if not app.reduced_ui_motion():
+		info.modulate.a=0.
+		pointer.modulate.a=0.
+		tip_intro=create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tip_intro.tween_property(info,"modulate:a",1.,.16)
+		tip_intro.tween_property(pointer,"modulate:a",1.,.16)
 	reset_entrance()
 	entrance=create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var buttons := [upgrade_button,demolish_button]
@@ -200,50 +281,69 @@ func position_info()->void:
 	var right:=maxf(left,app.w-left-info.size.x)
 	var top:=float(app.safe.y)+54.
 	var at:=Vector2(clampf(tip.x-info.size.x*.5,left,right),tip.y-info.size.y-6.)
-	var below:=position.y-info.size.y-10.
 	var fixed:Array[Rect2]=app.resident_panel.fixed_hud_rects()
-	var above:=not side_actions and at.y>=top
-	var panel:=Rect2(at,info.size)
-	if above:
-		for hud in fixed:
-			if panel.intersects(hud):above=false;break
-	if not above:
-		var side:=1. if center.x<app.w*.5 else -1.
-		if side_actions:side=signf(position.x+size.x*.5-center.x)
-		var pad:=VillageLayout.foundation_rect(6 if selected_key=="chief" else 4)
-		pad.position+=app.model.building_position(selected_key)
-		var silhouette:=layout_bounds.merge(app.world.get_global_transform_with_canvas()*pad)
-		if not side_actions:
-			# Keep the current side across the screen midpoint while it still fits.
-			if info_side>0. and silhouette.end.x+12.<=right:side=1.
-			elif info_side<0. and silhouette.position.x-info.size.x-12.>=left:side=-1.
-			info_side=side
-		at.x=silhouette.end.x+12. if side>0 else silhouette.position.x-info.size.x-12.
-		if side_actions:at.x=position.x+(size.x-info.size.x)*.5
-		at.x=clampf(at.x,left,right)
-		at.y=clampf(center.y-info.size.y*.5,top,maxf(top,below))
-		# A side panel can extend beside the actions, provided it clears them.
-		var actions:=Rect2(position,size).grow(6.)
-		for hud in fixed:
-			if not Rect2(at,info.size).intersects(hud):continue
-			var lower:=Vector2(at.x,hud.end.y+6.)
-			var candidate:=Rect2(lower,info.size)
-			if candidate.end.y>layout_bottom:continue
-			if candidate.intersects(actions):
-				lower.x=actions.end.x if side>0. else actions.position.x-info.size.x
-				if side_actions or lower.x<left or lower.x>right:continue
-				candidate.position=lower
-			var clear:=true
-			for other in fixed:
-				if candidate.intersects(other):clear=false;break
-			if clear:
-				at=lower
-				break
-		pointer.rotation=side*PI*.5
-		pointer.global_position=Vector2(at.x if side>0 else at.x+info.size.x,clampf(center.y,at.y+10.,at.y+info.size.y-10.)).round()
-	else:
+	if is_instance_valid(app.quest_hud) and app.quest_hud.is_visible_in_tree():
+		fixed.append(app.quest_hud.get_global_rect().grow(7.))
+	fixed.append(app.chrome.minimap_hit_rect().grow(3.))
+	fixed.append(app.chrome.gps_rect().grow(3.))
+	for button in [upgrade_button,demolish_button]:
+		if button.visible:fixed.append(button.get_global_rect().grow(8.))
+	fixed.append_array(clocks)
+	var pad:=VillageLayout.foundation_rect(6 if selected_key=="chief" else 4)
+	pad.position+=app.model.building_position(selected_key)
+	var silhouette:=layout_bounds.merge(app.world.get_global_transform_with_canvas()*pad)
+	var best:=INF
+	var side:=0.
+	var bottom:=maxf(top,layout_bottom-info.size.y-8.)
+	# Prefer the roof. If blocked, try both flanks at the nearest clear edge.
+	for dir in [0.,1.,-1.]:
+		var origin:Vector2=at if dir==0. else Vector2(silhouette.end.x+12. if dir>0 else silhouette.position.x-info.size.x-12.,center.y-info.size.y*.5)
+		var points:Array[Vector2]=[origin]
+		for rect in fixed:
+			if dir==0.:
+				points.append(Vector2(rect.position.x-info.size.x-4.,origin.y))
+				points.append(Vector2(rect.end.x+4.,origin.y))
+			else:
+				points.append(Vector2(origin.x,rect.position.y-info.size.y-4.))
+				points.append(Vector2(origin.x,rect.end.y+4.))
+				points.append(Vector2(rect.end.x+4. if dir>0 else rect.position.x-info.size.x-4.,origin.y))
+		if dir!=0.:
+			# Test paired offsets for the tight gap below the minimap or beside a timer.
+			var xs:Array[float]=[origin.x]
+			for rect in fixed:
+				var x:=rect.end.x+3. if dir>0. else rect.position.x-info.size.x-3.
+				if (x-origin.x)*dir>0. and absf(x-origin.x)<140.:xs.append(x)
+			for x in xs:
+				for obstacle in fixed:
+					if obstacle.end.x<x or obstacle.position.x>x+info.size.x:continue
+					points.append(Vector2(x,obstacle.position.y-info.size.y-3.))
+					points.append(Vector2(x,obstacle.end.y+3.))
+		for pt in points:
+			var candidate:=pt.clamp(Vector2(left,top),Vector2(right,bottom)).round()
+			if dir==0. and (candidate.y>origin.y+1. or absf(candidate.x+info.size.x*.5-tip.x)>info.size.x*.43):continue
+			var panel:=Rect2(candidate,info.size)
+			if dir!=0. and panel.intersects(silhouette.grow(5.)):continue
+			var score:float=candidate.distance_to(origin)+(0. if dir==0. else 48.)
+			for rect in fixed:
+				if panel.intersects(rect):score+=2000.+panel.intersection(rect).get_area()
+			for clock in clocks:
+				if panel.intersects(clock):score+=90000.
+			for button in [upgrade_button,demolish_button]:
+				if button.visible and panel.intersects(button.get_global_rect().grow(4.)):score+=90000.
+			if dir!=0. and info_side!=0. and dir!=info_side:score+=48.
+			if dir!=0.:score+=absf(candidate.y-origin.y)*.85
+			if score<best:
+				at=candidate
+				side=dir
+				best=score
+		if best<1.:break
+	if side!=0.:info_side=side
+	if side==0.:
 		pointer.rotation=0.
 		pointer.global_position=Vector2(clampf(tip.x,at.x+12.,at.x+info.size.x-12.),at.y+info.size.y).round()
+	else:
+		pointer.rotation=side*PI*.5
+		pointer.global_position=Vector2(at.x if side>0 else at.x+info.size.x,clampf(center.y,at.y+12.,at.y+info.size.y-12.)).round()
 	info.global_position=at.round()
 
 var focus_left:=0.
@@ -257,7 +357,7 @@ func refresh_info(owned:Dictionary)->void:
 	var summary:String={"chief":"마을 성장","home":"주민 수용","hut":"주민 수용","farm":"식량 생산","outpost":"마을 경비","wood_store":"목재 채집","stone_store":"석재 채집","training":"훈련","hearth":"불 피우기","shrine":"제사"}.get(kind,"")
 	var status:=""
 	if kind in ["home","hut"]:
-		status="마을 주민 %d/%d명"%[app.model.resident_count(),app.model.resident_capacity()]
+		summary="마을 주민"
 	elif ResidentJobs.BUILDING_JOBS.has(kind):
 		var jobs:=ResidentJobs.new(app.model)
 		var ids:=jobs.assigned_ids(selected_key)
@@ -273,22 +373,38 @@ func refresh_info(owned:Dictionary)->void:
 			parts.append(work+(" %d명"%counts[work] if ids.size()>1 else ""))
 		status="주민을 배정해 주세요" if ids.is_empty() else " · ".join(parts)
 		if parts.size()>2:status=" · ".join(parts.slice(0,2))+"\n"+" · ".join(parts.slice(2))
-	heading.text="%s  Lv.%d"%[BuildingWorkflow.building_name(kind),level]
+	heading.text=BuildingWorkflow.building_name(kind)
+	tip_level.text="Lv. %d"%level
+	tip_icon.texture=BuildingVisuals.texture(kind,level)
+	tip_icon.visible=tip_icon.texture!=null
+	var housing:=kind in ["hut","home"]
+	tip_total.visible=housing
+	tip_meter.visible=housing
+	if housing:
+		tip_total.text="%d / %d명"%[app.model.resident_count(),app.model.resident_capacity()]
+		tip_meter.queue_redraw()
 	purpose.text=summary;purpose.visible=not summary.is_empty()
 	var reason:=upgrade_button.hint_text
+	for n in tip_costs.values():n.get_parent().hide()
 	if reason.is_empty():
 		var cost:Dictionary=app.model.building_cost(kind,level+1)
 		var missing:=PackedStringArray()
 		for resource in ["wood","stone"]:
 			var amount:=int(cost.get(resource,0))-int(app.model.state.get(resource,0))
-			if amount>0:missing.append("%s %d"%["목재" if resource=="wood" else "석재",amount])
-		if not missing.is_empty():reason="업그레이드에 "+" · ".join(missing)+" 부족"
-	var message:=reason if not reason.is_empty() else status
-	if not reason.is_empty() and not status.is_empty():message=status+"\n"+reason
+			if amount>0:
+				missing.append(resource)
+				tip_costs[resource].text=str(amount)
+				tip_costs[resource].get_parent().show()
+		if not missing.is_empty():reason="부족한 자원"
 	if focus_left>0. and focus_farmer():
-		message="주민 초상을 눌러 농부를 배정하세요."
-	detail.text=message
-	detail.visible=not message.is_empty()
+		status="주민 초상을 눌러 농부를 배정하세요."
+		reason=""
+	detail.text=status
+	detail.visible=not status.is_empty()
+	tip_reason.visible=not reason.is_empty()
+	tip_lock.visible=reason.begins_with("촌장집 Lv.")
+	tip_note.text=reason
+	tip_note.add_theme_color_override("font_color",Color("ffb389") if reason.begins_with("부족한 자원") else Color("ffd28d"))
 	if info.size!=info.get_combined_minimum_size():info.reset_size()
 
 func refresh_actions()->void:
@@ -308,6 +424,38 @@ func refresh_actions()->void:
 	ConstructionHudArt.refresh_action(demolish_button)
 	refresh_info(owned)
 
+func farm_clocks()->Array[Rect2]:
+	var areas:Array[Rect2]=[]
+	for farm in app.model.state.get("facilities",[]):
+		if farm.kind!="farm":continue
+		var plot:=app.world.get_node_or_null("Facility_"+str(farm.uid)+"/TemporaryCropVisual") as FarmPlotVisual
+		if not plot:continue
+		var clock:=plot.screen_clock()
+		if clock.has_area():areas.append(clock.grow(8.))
+	return areas
+
+func clear_actions(at:Vector2,bottom:float)->Vector2:
+	var limits:=Rect2(app.safe,Vector2(app.w-app.safe.x*2.,bottom-app.safe.y))
+	var choices:Array[Vector2]=[at]
+	# Leave the time, optional storage line and neighbouring clocks fully exposed.
+	for box in clocks:
+		if not Rect2(at,size).intersects(box):continue
+		choices.append(Vector2(at.x,box.end.y))
+		choices.append(Vector2(box.position.x-size.x,at.y))
+		choices.append(Vector2(box.end.x,at.y))
+	var best:=at
+	var score:=INF
+	for pos in choices:
+		var rect:=Rect2(pos,size)
+		if not limits.encloses(rect):continue
+		var cost:=pos.distance_to(at)
+		for clock in clocks:
+			if rect.intersects(clock):cost+=10000.+rect.intersection(clock).get_area()
+		if cost<score:
+			score=cost
+			best=pos
+	return best
+
 func refresh_position()->void:
 	var sprite:=selected_sprite()
 	if sprite==null:close();return
@@ -318,8 +466,13 @@ func refresh_position()->void:
 	var anchor: Vector2 = app.world.get_global_transform_with_canvas() * ground_point
 	var bottom:float=app.h-app.safe.y
 	if is_instance_valid(app.action_row) and app.action_row.is_visible_in_tree():bottom=minf(bottom,app.action_row.global_position.y-8)
-	if bounds.is_equal_approx(layout_bounds) and is_equal_approx(bottom,layout_bottom) and layout_info_size==info.size:return
+	var updated:=farm_clocks()
+	if updated==clocks and bounds.is_equal_approx(layout_bounds) and is_equal_approx(bottom,layout_bottom) and layout_info_size==info.size:return
+	clocks=updated
 	var drop:=absf((app.world.get_global_transform_with_canvas().basis_xform(Vector2(0,plot.size.y*.5))).y)-9.
+	for clock in clocks:
+		if Rect2(anchor+Vector2(-size.x*.5,drop),size).intersects(clock):
+			drop=maxf(drop,clock.end.y-anchor.y+1.)
 	# Keep the roof and the assignment bubble below the resource strip.
 	var top:float=app.safe.y+53.+anchor.y-bounds.position.y
 	if app.resident_panel.bubbles.has(selected_key):top+=43.
@@ -345,6 +498,10 @@ func refresh_position()->void:
 		var space:=maxf(size.x,info.size.x)+12.
 		if side>0:right=minf(right,app.w-app.safe.x-119.-space-half_width)
 		else:left=maxf(left,app.safe.x+285.+space+half_width)
+	if selected_key.begins_with("farm:") and not side_actions and app.w<1120 and is_instance_valid(app.quest_hud):
+		# Allow a full side panel between the quest list and the field.
+		var minimum:float=app.quest_hud.get_global_rect().end.x+info.size.x+30.+absf(app.world.get_global_transform_with_canvas().basis_xform(Vector2(plot.size.x*.5,0)).x)
+		if minimum<=right:left=maxf(left,minimum)
 	var desired:=Vector2(clampf(anchor.x,left,maxf(left,right)),y)
 	var shift:=desired-anchor
 	if framing_active and shift.length()>.5:
@@ -360,6 +517,8 @@ func refresh_position()->void:
 		at.x+=side*(half_width+12.+maxf(size.x,info.size.x)*.5)
 		at.y=maxf(anchor.y-20.,app.safe.y+64.+info.size.y)
 	position=at.clamp(app.safe,Vector2(app.w-app.safe.x-size.x,maxf(app.safe.y,bottom-size.y)))
+	clocks=farm_clocks()
+	position=clear_actions(position,bottom)
 	layout_bounds=bounds
 	layout_bottom=bottom
 	layout_info_size=info.size

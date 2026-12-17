@@ -1,4 +1,5 @@
 extends Panel
+const Field=preload("res://scripts/field_skin.gd")
 ## Final separated UI and face-centered portraits; encounter data remains authoritative.
 const Catalog := preload("res://scripts/hunt_chapter_one_catalog.gd")
 const ART := {
@@ -60,11 +61,9 @@ func _ready()->void:
 	add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	shell=Control.new();shell.mouse_filter=MOUSE_FILTER_IGNORE;shell.size=SOURCE_SIZE
 	shell.scale=PANEL_SIZE/SOURCE_SIZE;add_child(shell)
-	_picture(shell,ART.background,Rect2(Vector2.ZERO,SOURCE_SIZE),true).name="PanelBlack80"
-	_picture(shell,ART.panel,Rect2(Vector2.ZERO,SOURCE_SIZE),true).name="PanelGoldFrame"
+	var metal:=Field.metal(shell,Rect2(Vector2.ZERO,SOURCE_SIZE),3.2,119.)
+	metal.name="FieldInformation"
 
-# Composite the dark backplate, masked portraits and gold frame before revealing
-# the panel. Only refresh the offscreen texture when the encounter changes.
 func enable_reveal()->void:
 	if composite!=null:return
 	composite=SubViewport.new()
@@ -119,6 +118,12 @@ func _portrait(parent:Node,species:String,w:float,h:float)->void:
 	mask.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
 	var image:=_picture(mask,PORTRAITS[species] if species in PORTRAITS else load("res://assets/ui/chapters541/"+species+".png"),Rect2(0,0,w,h))
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	if w/h>1.25:
+		image.size=Vector2(h*1.06,h*.86)
+		image.position=Vector2((w-image.size.x)*.60,0.)
+	if species=="ForestFox":
+		image.position+=Vector2(-.105*image.size.x,-.29*image.size.y)
+		image.size*=Vector2(1.27,1.30)
 	image.name="Portrait_"+species
 
 func present(number:int,animate:=false)->void:
@@ -128,28 +133,35 @@ func present(number:int,animate:=false)->void:
 	if portrait_transition != null: portrait_transition.kill()
 	if animate: portrait_transition=create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var next:=Control.new();next.mouse_filter=MOUSE_FILTER_IGNORE;next.name="StageInformationContent";shell.add_child(next)
-	_picture(next,ART.stone,Rect2(50,14,104,65))
-	_label(next,str((number-1)%10+1),Rect2(50,9,104,66),45,true).name="StageNumber"
-	var title:=_picture(next,ART.title,Rect2(172,12,192,60))
+	_picture(next,ART.stone,Rect2(70,25,112,79))
+	_label(next,str((number-1)%10+1),Rect2(70,19,112,79),48,true).name="StageNumber"
+	var title:=_label(next,"전장 정보",Rect2(202,19,390,80),55,false,true)
 	title.name="StageInformationTitle";title.accessibility_name="전장정보"
 	var counts:={"normal":0,"strong":0,"boss":0}
 	for entry in entries:counts[entry.rank]+=entry.count
 	var ranks:=["normal","strong","boss"];var labels:=["일반","강적","보스"];var widths:=[163.,176.,183.]
-	var cursor:=1229.
+	var cursor:=1208.
 	for index in range(2,-1,-1):
 		var count:int=counts[ranks[index]]
 		if count==0:continue
 		var width:float=widths[index];cursor-=width
-		_chip(next,ART[ranks[index]],Rect2(cursor,22,width,49)).name="Count_"+ranks[index]
-		_label(next,"%s %d"%[labels[index],count],Rect2(cursor,17,width,58),33,true);cursor-=16.
-	var total:float=maxi(0,entries.size()-1)*25.
-	for entry in entries:total+=300. if entry.rank=="boss" else 245.
+		_chip(next,ART[ranks[index]],Rect2(cursor,33,width,61)).name="Count_"+ranks[index]
+		_label(next,"%s %d"%[labels[index],count],Rect2(cursor,28,width,69),39,true);cursor-=16.
+	var gap:=31.
+	var slot:=minf(359.,(SOURCE_SIZE.x-120.-gap*(entries.size()-1))/entries.size())
+	var total:float=maxi(0,entries.size()-1)*gap
+	for entry in entries:total+=slot
 	var left:float=(SOURCE_SIZE.x-total)*.5
 	for index in entries.size():
 		var entry:=entries[index];var boss:bool=entry.rank=="boss"
-		var width:=300. if boss else 245.;var height:=250. if boss else 211.
+		var width:=slot;var height:=235. if entry.parry else 247.
+		var solo:=entries.size()==1
+		if solo:
+			width=332.
+			height=288.
+			left=174.
 		var card:=Panel.new();next.add_child(card);card.name="EnemyCard%d"%index
-		card.position=Vector2(left,128 if boss else 166);card.size=Vector2(width,height);card.mouse_filter=MOUSE_FILTER_IGNORE
+		card.position=Vector2(left,177 if solo else 152 if entry.parry else 169);card.size=Vector2(width,height);card.mouse_filter=MOUSE_FILTER_IGNORE
 		if animate:
 			card.position.x += 18.0
 			card.modulate.a = 0.0
@@ -159,21 +171,38 @@ func present(number:int,animate:=false)->void:
 		var black:=StyleBoxFlat.new();black.bg_color=Color.BLACK;black.set_corner_radius_all(30)
 		card.add_theme_stylebox_override("panel",black)
 		_portrait(card,entry.species,width,height)
-		var shade:=ColorRect.new();card.add_child(shade);shade.color=Color.BLACK
-		shade.position=Vector2(9,height-50);shade.size=Vector2(width-18,43);shade.mouse_filter=MOUSE_FILTER_IGNORE
-		_picture(card,ART.gold if entry.parry else ART.silver,Rect2(0,0,width,height),true).name="PortraitRim"
-		_label(card,"LV%d"%entry.level,Rect2(23,4,130,44),31,false,true).name="EnemyLevel"
 		var names:={"forest":"꽃사슴","stag":"숫사슴","juvenile":"어린 수퇘지","adult":"큰 멧돼지"}
-		_label(card,"%s ×%d"%[names.get(entry.species,Catalog.Expansion.NAMES.get(entry.species,"")),entry.count],Rect2(0,height-49,width,44),29,true)
+		var who:String=names.get(entry.species,Catalog.Expansion.NAMES.get(entry.species,""))
+		if solo:
+			_picture(card,ART.gold if entry.parry else ART.silver,Rect2(0,0,width,height),true).name="PortraitRim"
+			var name_label:=_label(next,who,Rect2(576,192,604,97),66,false,true)
+			name_label.add_theme_color_override("font_color",Color("fff1ca") if entry.parry else Field.WHITE)
+			var lv:=_label(next,"Lv. %d    ·    %d마리"%[entry.level,entry.count],Rect2(580,289,565,73),47,false,true)
+			lv.add_theme_color_override("font_color",Field.SILVER)
+			lv.name="EnemyLevel"
+			if entry.parry:
+				var badge:=_chip(next,ART.parry,Rect2(578,383,260,68))
+				badge.name="ParryChip"
+				_picture(badge,ART.sword,Rect2(44,5,59,55))
+				_label(badge,"패링",Rect2(105,0,117,65),39,true,true)
+			else:
+				name_label.position.y+=39.
+				lv.position.y+=39.
+			continue
+		var shade:=ColorRect.new();card.add_child(shade);shade.color=Color.BLACK
+		shade.position=Vector2(9,height-59);shade.size=Vector2(width-18,52);shade.mouse_filter=MOUSE_FILTER_IGNORE
+		_picture(card,ART.gold if entry.parry else ART.silver,Rect2(0,0,width,height),true).name="PortraitRim"
+		_label(card,"LV%d"%entry.level,Rect2(23,5,130,51),39,false,true).name="EnemyLevel"
+		_label(card,"%s ×%d"%[names.get(entry.species,Catalog.Expansion.NAMES.get(entry.species,"")),entry.count],Rect2(0,height-63,width,58),39 if who.length()<=5 else 34,true,true)
 		if entry.rank!="normal":
 			var tag_width:=108. if boss else 90.
 			var tag:=_chip(card,ART.tag_boss if boss else ART.tag_strong,Rect2(width-tag_width-17,-12,tag_width,49 if boss else 42))
 			tag.name="RankTag";_label(tag,"보스" if boss else "강적",Rect2(0,-1,tag_width,42),27,true)
 		if entry.parry:
-			var top:float=height+PARRY_GAP/shell.scale.y
+			var top:float=height+22.
 			var chip:=_chip(card,ART.parry,Rect2((width-203.)*.5,top,203,53));chip.name="ParryChip"
-			_picture(chip,ART.sword,Rect2(30,4,50,44));_label(chip,"패링",Rect2(88,2,90,48),30,true)
-		left+=width+25.
+			_picture(chip,ART.sword,Rect2(30,4,50,44));_label(chip,"패링",Rect2(88,2,90,48),36,true)
+		left+=width+gap
 	# Keep shell/header stable; replace number/counts/cards in the same frame.
 	if is_instance_valid(content):shell.remove_child(content);content.queue_free()
 	content=next;shown_number=number

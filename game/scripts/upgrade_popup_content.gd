@@ -1,4 +1,5 @@
 extends Control
+const Skin201=preload("res://scripts/village_ui.gd")
 
 const UPDATE_ART := "res://assets/ui/d0020/"
 const FINISH_ART := "res://assets/ui/d0021/"
@@ -22,8 +23,8 @@ var header_rule: ColorRect
 var effects_box: ColorRect
 var effects_divider: ColorRect
 var capacity_label: Label
-const COST_INK := Color("553820")
-const SHORTAGE_INK := Color("a32a20")
+const COST_INK := Color("f4e7cc")
+const SHORTAGE_INK := Color("ff9981")
 
 func _init(owner: Node, building_kind: String, level: int, cost: Dictionary, callback: Callable, instant_callback := Callable()) -> void:
 	app=owner;kind=building_kind;current=level;costs=cost;confirm=callback
@@ -42,7 +43,7 @@ func _ready() -> void:
 	rule(Rect2(284,20,1,239))
 	footer_rule = rule(Rect2(0,277,652,1))
 	var shade := Gradient.new()
-	shade.colors=PackedColorArray([Color(.29,.20,.13,.25),Color(.29,.20,.13,0)])
+	shade.colors=PackedColorArray([Color(.01,.03,.02,.72),Color(.29,.20,.13,0)])
 	var texture := GradientTexture2D.new()
 	texture.gradient=shade
 	texture.fill=GradientTexture2D.FILL_RADIAL
@@ -60,6 +61,18 @@ func _ready() -> void:
 	var glow_art: TextureRect=app.picture(art,ray,Rect2(27,55,230,175))
 	glow_art.stretch_mode=TextureRect.STRETCH_SCALE
 	glow_art.modulate.a=.52
+	var seal:=Control.new()
+	seal.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	seal.position=Vector2(142,123)
+	seal.draw.connect(func():
+		for side in [0.,PI]:
+			seal.draw_arc(Vector2.ZERO,95.,side+.12,side+PI-.12,60,Color("ebc78265"),1.2,true)
+			seal.draw_arc(Vector2.ZERO,89.,side+.29,side+PI-.29,48,Color("ffcc6630"),1.,true)
+		for n in 24:
+			var ray_dir:=Vector2.from_angle(n*TAU/24.)
+			seal.draw_line(ray_dir*96,ray_dir*(99 if n%3 else 104),Color("e5b16b88"),1.2,true)
+		for dir in [-1,1]:Skin201.gleam(seal,Vector2(dir*95,0),6.,Skin201.GOLD))
+	art.add_child(seal)
 	var fade := create_tween()
 	fade.tween_property(glow_art,"modulate:a",1.0,.24)
 	fade.tween_property(glow_art,"modulate:a",.56,.66)
@@ -71,9 +84,13 @@ func _ready() -> void:
 		atlas.filter_clip=true
 		var preview: TextureRect = app.picture(art,atlas,Rect2(24,41,236,176))
 		preview.name = "UpgradeBuildingPreview"
-	FigmaArt.text(art,"Lv. %d" % current,Rect2(308,24,73,38),27,FigmaArt.BODY,Color("796654"),false)
+		if not app.reduced_ui_motion():
+			preview.pivot_offset=preview.size*.5
+			preview.scale=Vector2(.93,.93)
+			preview.create_tween().tween_property(preview,"scale",Vector2.ONE,.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	FigmaArt.text(art,"Lv. %d" % current,Rect2(308,24,86,38),27,FigmaArt.BODY,Color("c8dcd6"),false)
 	app.picture(art,preload(FINISH_ART+"upgrade-level-arrow-gold-right.svg"),Rect2(392,28,36,36))
-	FigmaArt.text(art,str(current+1),Rect2(445,24,48,40),31,FigmaArt.BODY,Color("47240e"),false)
+	FigmaArt.text(art,"Lv. %d"%(current+1),Rect2(445,24,122,40),31,FigmaArt.BODY,Color("ffdb88"),false)
 	var detail := ""
 	match kind:
 		"chief":
@@ -89,27 +106,55 @@ func _ready() -> void:
 		for building: String in BuildingRules.REQUIRED_HQ:
 			if BuildingRules.REQUIRED_HQ[building]==current+1: unlocks.append(building)
 	if not detail.is_empty() or not unlocks.is_empty():
-		FigmaArt.text(art,"업그레이드 효과",Rect2(308,82,242,21),17,FigmaArt.BODY,Color("553820"),false)
+		FigmaArt.text(art,"업그레이드 효과",Rect2(308,82,242,21),17,FigmaArt.BODY,Color("f4e7cc"),false)
 		var group := ColorRect.new()
 		effects_box = group
-		group.color=Color(.54,.37,.20,.12)
+		group.color=Color.TRANSPARENT
 		group.position=Vector2(304,122)
 		group.size=Vector2(348,(58.0 if not detail.is_empty() else 0.0)+(81.0 if not unlocks.is_empty() else 0.0))
 		group.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		art.add_child(group)
-		if not detail.is_empty():
-			FigmaArt.text(group,detail,Rect2(14,0,320,58),17,FigmaArt.BODY,Color("553820"),false)
+		var inset:=Panel.new()
+		inset.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		inset.add_theme_stylebox_override("panel",Skin201.plate(Skin201.TILE,Skin201.LINE,10))
+		group.add_child(inset)
+		inset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if kind=="hut":
+			var places:=[1,2,3,5]
+			group.size.y=116
+			Skin201.label_on(group,"주민 수용",Rect2(19,11,144,28),16,Skin201.IVORY)
+			var addition:=Skin201.label_on(group,"+%d명"%(places[current]-places[current-1]),Rect2(244,12,74,26),16,Color("ffde99"),true)
+			addition.add_theme_stylebox_override("normal",Skin201.plate(Color("324136"),Color("b38a57"),8))
+			if not app.reduced_ui_motion():Skin201.rise(addition,.1)
+			for stage in 2:
+				var f:int=places[current-1+stage]
+				var w:=minf(29.,93./f)
+				for n in f:
+					var tick:=Panel.new()
+					tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
+					tick.add_theme_stylebox_override("panel",Skin201.plate(Color("9fb6ac") if stage==0 else Skin201.GOLD,Color.TRANSPARENT,2))
+					tick.position=Vector2((67 if stage==0 else 281)+(n-f*.5)*w+1,98)
+					tick.size=Vector2(w-2,4)
+					group.add_child(tick)
+					if not app.reduced_ui_motion():Skin201.rise(tick,.05+.15*stage+.05*n)
+			Skin201.label_on(group,"%d명"%places[current-1],Rect2(18,48,98,46),26,Color("bcd3ce"),true)
+			app.picture(group,preload(FINISH_ART+"upgrade-level-arrow-gold-right.svg"),Rect2(151,55,37,34))
+			Skin201.label_on(group,"%d명"%places[current],Rect2(232,48,98,46),29,Skin201.GOLD,true)
+		elif not detail.is_empty():
+			FigmaArt.text(group,detail,Rect2(14,0,320,58),17,FigmaArt.BODY,Color("f4e7cc"),false)
 		if kind=="chief" and not detail.is_empty():
-			capacity_label = FigmaArt.text(group,"%d채 → %d채"%[current,current+1],Rect2(230,0,104,58),17,FigmaArt.BODY,Color("553820"),false)
+			capacity_label = FigmaArt.text(group,"%d채 → %d채"%[current,current+1],Rect2(230,0,104,58),17,FigmaArt.BODY,Color("f4e7cc"),false)
 			capacity_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		if not unlocks.is_empty():
 			var y := 8.0
 			if not detail.is_empty():
 				effects_divider = rule(Rect2(14,58,320,1),group)
 				y += 58.0
-			FigmaArt.text(group,"신규 건설",Rect2(14,y,244,19),17,FigmaArt.BODY,Color("553820"),false)
+			FigmaArt.text(group,"신규 건설",Rect2(14,y,244,19),17,FigmaArt.BODY,Color("f4e7cc"),false)
 			for i in unlocks.size():
-				app.picture(group,BuildingVisuals.texture(unlocks[i],1),Rect2(14+i*47,y+29,40,38))
+				var pitch:=minf(142.,320./unlocks.size())
+				app.picture(group,BuildingVisuals.texture(unlocks[i],1),Rect2(14+i*pitch,y+26,40,38))
+				Skin201.label_on(group,BuildingWorkflow.building_name(unlocks[i]),Rect2(61+i*pitch,y+26,pitch-47,38),15,Skin201.IVORY)
 	var cost_row := HBoxContainer.new()
 	cost_row.position = Vector2(0,238)
 	cost_row.size = Vector2(284,32)
@@ -123,14 +168,14 @@ func _ready() -> void:
 		cost_row.add_child(item)
 		var icon: TextureRect = app.picture(item,DemoArt.icon(resource),Rect2(0,0,32,32))
 		icon.custom_minimum_size = Vector2(32,32)
-		var amount := FigmaArt.text(item,str(costs.get(resource,0)),Rect2(0,0,0,32),18,FigmaArt.BODY,Color("553820"),false)
+		var amount := FigmaArt.text(item,str(costs.get(resource,0)),Rect2(0,0,0,32),18,FigmaArt.BODY,Color("f4e7cc"),false)
 		amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		add_shortage_art(item,amount,resource)
 	var seconds := int(app.model.building_duration(current+1,kind))
 	var time := "%d초" % seconds if seconds<60 else "%d분" % (seconds/60)
 	action(Rect2(282,300,176,44),"즉시 업그레이드",str(BuildingRules.INSTANT_DIAMOND_COST),preload(UPDATE_ART+"diamond-premium-illustrated.png"),true)
 	action(Rect2(476,300,176,44),"업그레이드",time,preload(UPDATE_ART+"hourglass-teal-amber-illustrated.png"),false)
-	unsupported_notice=FigmaArt.text(art,"",Rect2(0,300,272,44),14,FigmaArt.BODY,Color("553820"))
+	unsupported_notice=FigmaArt.text(art,"",Rect2(0,300,272,44),14,FigmaArt.BODY,Color("f4e7cc"))
 	unsupported_notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	unsupported_notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	unsupported_notice.modulate.a=0.0
@@ -143,11 +188,13 @@ func add_shortage_art(item: Control, amount: Label, resource: String) -> void:
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	badge.add_theme_font_override("font",FigmaArt.BODY)
+	badge.add_theme_font_override("font",VillageHudArt.font())
 	badge.add_theme_font_size_override("font_size",13)
 	badge.add_theme_color_override("font_color",Color("fff2d4"))
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("922c24df")
+	fill.bg_color = Color("9f3325")
+	fill.set_border_width_all(1)
+	fill.border_color=Color("fa9374")
 	fill.set_corner_radius_all(5)
 	badge.add_theme_stylebox_override("normal",fill)
 	art.add_child(badge)
@@ -170,11 +217,20 @@ func refresh_cost_ink() -> void:
 		var amount: Label = shortage_items[resource]
 		var missing := resource_deficit(resource)
 		var required := int(costs.get(resource,0))
-		amount.text = "%d/%d"%[required-missing,required] if missing>0 else str(required)
+		amount.text = "%d/%d"%[required-missing,required] if required>0 else "0"
 		amount.add_theme_color_override("font_color",SHORTAGE_INK if missing>0 else COST_INK)
 		var badge: Label = shortage_labels[resource]
 		badge.text = "%d 부족"%missing if missing>0 else ""
 		badge.visible = missing>0
+	var lacks:=resource_deficit("wood")>0 or resource_deficit("stone")>0
+	for b in footer_buttons:
+		if b.has_meta("lacks_material") and b.get_meta("lacks_material")==lacks:continue
+		b.set_meta("lacks_material",lacks)
+		for style in ["normal","hover","pressed","focus"]:
+			b.add_theme_stylebox_override(style,Skin201.plate(Color("243331") if style=="pressed" else Color("30403d"),Color("66746b"),9) if lacks else b.get_meta(style))
+		for node in b.get_children():
+			if node is Label:node.add_theme_color_override("font_color",Skin201.MUTED if lacks else node.get_meta("ready_ink"))
+		b.queue_redraw()
 
 func play_shortage() -> bool:
 	refresh_cost_ink()
@@ -204,7 +260,7 @@ func rule(rect: Rect2, parent: Control = null) -> ColorRect:
 	var line := ColorRect.new()
 	line.position=rect.position
 	line.size=rect.size
-	line.color=Color(.55,.38,.23,.38)
+	line.color=Color("bea06777")
 	line.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	(parent if parent else art).add_child(line)
 	return line
@@ -256,10 +312,13 @@ func action(rect: Rect2, title: String, value: String, icon: Texture2D, locked: 
 	button.size=rect.size
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	var face: TextureRect = app.picture(button,SharedPopupArt.button_texture("stone","blue" if locked else "gold"),Rect2(Vector2.ZERO,rect.size))
-	face.stretch_mode=TextureRect.STRETCH_SCALE
+	Skin201.action(button,locked)
+	for style in ["normal","hover","pressed","focus"]:button.set_meta(style,button.get_theme_stylebox(style))
 	var icon_x := 12.0 if locked else 15.0
 	app.picture(button,icon,Rect2(icon_x,9,25,25))
 	var ink := Color("fff3df") if locked else Color("472e1d")
 	FigmaArt.text(button,value,Rect2(icon_x+30,0,34,42),14,FigmaArt.BODY,ink,false)
 	FigmaArt.text(button,title,Rect2(66.0 if locked else 78.0,0,104,42),15,FigmaArt.BODY,ink,false)
+
+	for node in button.get_children():
+		if node is Label:node.set_meta("ready_ink",ink)

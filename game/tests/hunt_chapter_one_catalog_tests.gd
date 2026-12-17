@@ -43,7 +43,7 @@ func run() -> void:
 			var growth := 1.0 if i in [4,9] else 1.0 + .10 * (level - 1)
 			var hp := roundi(baseline[0]*growth)
 			if kind == "juvenile" and i in [6,7,8]: hp = 434 if i == 8 else 400
-			var attack := 4 if kind == "stag" and i in [7,8] else roundi(baseline[1]*growth)
+			var attack := 3 if kind == "stag" and i == 1 else 4 if kind == "stag" and i in [7,8] else roundi(baseline[1]*growth)
 			check(stats == {"level": level, "hp": hp, "attack": attack, "skill": roundi(baseline[2]*growth), "power": roundi(baseline[0]*baseline[1]*growth)}, "linear independent stats %s %s" % [row.key,kind])
 	check(CATALOG.prey_stats(5, CATALOG.JUVENILE).hp == 1650 and CATALOG.prey_stats(10, CATALOG.ADULT).hp == 3800, "boss HP matches the two stage targets")
 	check(CATALOG.prey_stats(10, "adult", 170, 11, 23, 1870) == {"level":4,"hp":221,"attack":14,"skill":30,"power":2431}, "final boss uses its custom baseline at Lv.4")

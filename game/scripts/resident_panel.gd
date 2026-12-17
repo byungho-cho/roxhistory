@@ -1,5 +1,6 @@
 class_name ResidentPanel
 extends Control
+const Skin201=preload("res://scripts/village_ui.gd")
 ## Assignment state is shared by chief management and building entry bubbles.
 var app:Node
 var counter_button:DemoButton
@@ -128,12 +129,23 @@ func assignment_slot(parent: Control, callback: Callable, texture: Texture2D, re
 		button.add_theme_stylebox_override(style,StyleBoxEmpty.new())
 	var background: TextureRect = app.picture(button,backgrounds[state],Rect2(0,0,70,70))
 	background.name = "SlotBackground"
+	if state in ["locked","open","occupied","picker"]:
+		background.hide()
+		var face:=Skin201.plate(Color("162725") if state=="locked" else Color("33524f"),Color("51625e") if state=="locked" else Color("bf9d62"),9)
+		for style in ["normal","pressed","hover","focus","disabled"]:button.add_theme_stylebox_override(style,face)
 	button.clip_contents = state == "occupied"
 	var picture: TextureRect = app.picture(button,texture,rect)
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var name_label: Label = app.label(button,caption,11 if state == "occupied" else 12 if state == "picker" else 9,Color("fff0cf") if state == "occupied" else Color("49321e"))
 	name_label.name = "ResidentCaption"
-	name_label.position = Vector2(0,53)
+	if state=="picker":name_label.add_theme_color_override("font_color",Skin201.IVORY)
+	if state in ["locked","open"]:
+		name_label.add_theme_color_override("font_color",Color("bfcbc4") if state=="locked" else Skin201.IVORY)
+		name_label.add_theme_font_size_override("font_size",11 if state=="locked" else 12)
+		if state=="open":
+			picture.modulate=Color(1.65,2.,2.,1.)
+			Skin201.label_on(button,"+",Rect2(46,1,19,22),17,Skin201.GOLD,true)
+	name_label.position = Vector2(0,44 if state in ["locked","open"] else 51)
 	name_label.size = Vector2(70,18)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if state == "locked":
@@ -168,7 +180,7 @@ func update_delivery_label(line:Label)->void:
 		full=message=="창고 가득"
 	if line.text!=message:
 		line.text=message
-		line.add_theme_color_override("font_color",Color("992d18") if full else Color("433020"))
+		line.add_theme_color_override("font_color",Color("ffb298") if full else Color("d2ece4"))
 
 func textured_action(parent: Control, caption: String, callback: Callable, texture: Texture2D) -> DemoButton:
 	var button := action(parent,caption,callback)
@@ -188,7 +200,7 @@ func open_assignment_panel(key := "") -> void:
 	var heading_text := "주민 배정"
 	if not key.is_empty():
 		heading_text = BuildingWorkflow.building_name(key.get_slice(":",0)) + " · 주민 배정"
-	var list := content(heading_text,"",664.0 if key.is_empty() else 234.0)
+	var list := content(heading_text,"",498.0 if key.is_empty() else 247.0)
 	assignment_list = list
 	var header: HBoxContainer = list.get_parent().get_parent().get_node("ModalHeader")
 	var heading := header.find_child("ModalTitle",true,false) as Label
@@ -197,7 +209,8 @@ func open_assignment_panel(key := "") -> void:
 	header.add_child(spacer)
 	header.move_child(spacer,0)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.remove_theme_font_override("font")
+	Skin201.frame(header.get_parent().get_parent(),SharedPopupArt.INSET)
+	Skin201.header_skin(header,heading)
 	SharedPopupArt.update_header_title(heading)
 	var count: Label = list.get_child(0)
 	assignment_count = count
@@ -205,15 +218,16 @@ func open_assignment_panel(key := "") -> void:
 	count.add_theme_font_size_override("font_size",14)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	list.add_theme_constant_override("separation",6)
-	var title_slot := heading.get_parent() as Control
-	var stack := VBoxContainer.new()
-	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_theme_constant_override("separation",0)
-	header.add_child(stack)
-	header.move_child(stack,title_slot.get_index())
-	title_slot.reparent(stack,false)
-	count.reparent(stack,false)
+	count.reparent(header,false)
+	header.move_child(count,header.get_node("ModalClose").get_index())
+	count.add_theme_color_override("font_color",Skin201.GOLD)
+	count.custom_minimum_size=Vector2(91,31)
+	count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	count.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	count.add_theme_stylebox_override("normal",Skin201.plate(Skin201.TILE,Color("9b8153"),9))
+	count.autowrap_mode=TextServer.AUTOWRAP_OFF
+	spacer.custom_minimum_size.x=3
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	refresh_assignment_panel()
 
 func refresh_assignment_panel() -> void:
@@ -233,50 +247,63 @@ func refresh_assignment_panel() -> void:
 	var scoped_job: String = ResidentJobs.BUILDING_JOBS.get(building.get("kind",""),"")
 	var assigned := jobs.assigned_ids(key)
 	var limit := jobs.gatherer_limit(scoped_job) if scoped_job in ["wood","stone"] else 1
-	assignment_count.text = "%d/%d" % ([assigned.size(),limit] if scoped else [ids.size()-waiting(jobs).size(),ids.size()])
+	assignment_count.text = "배정  %d/%d" % ([assigned.size(),limit] if scoped else [ids.size()-waiting(jobs).size(),ids.size()])
 	var visible_jobs: Array = [scoped_job] if scoped else ["wood","stone","farmer","guard"]
 	for job: String in visible_jobs:
 		if job.is_empty(): continue
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation",12)
-		list.add_child(row)
-		var identity := Control.new()
-		identity.custom_minimum_size = Vector2(76,76)
+		row.add_theme_constant_override("separation",10)
+		var band:=PanelContainer.new()
+		var has_place:=not available_slots(job,jobs,key).is_empty()
+		var inset:=Skin201.plate(Color("29423c") if has_place else Skin201.TILE,Color("ae915d") if has_place else Skin201.LINE,11)
+		inset.content_margin_left=10
+		inset.content_margin_right=12
+		band.add_theme_stylebox_override("panel",inset)
+		list.add_child(band)
+		band.add_child(row)
+		var identity:=Control.new()
+		identity.custom_minimum_size=Vector2(145,72)
+		identity.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		row.add_child(identity)
-		var resource: TextureRect = app.picture(identity,assignment_icon(job),Rect2(25,8,42,37))
-		resource.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		app.picture(identity,preload("res://assets/ui/building-menu-v001/brush-black-v003.png"),Rect2(10,34,72,25.5))
-		var title: Label = app.label(identity,job_name(job),13,Color.WHITE)
-		title.position = Vector2(8,36)
-		title.size = Vector2(76,18)
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var auto := textured_action(identity,"자동 배치",auto_assign.bind(job,key),preload("res://assets/ui/d0010/auto-assign-plate.png"))
-		auto.disabled = job in ["wood","stone"] and jobs.gatherer_limit(job)==0
-		auto.custom_minimum_size = Vector2.ZERO
-		auto.position = Vector2(8,53)
-		auto.size = Vector2(60,20)
-		auto.add_theme_font_size_override("font_size",9)
-		for color_key in ["font_color","font_hover_color","font_pressed_color","font_disabled_color"]:
-			auto.add_theme_color_override(color_key,Color("fff0cf"))
+		var dye:=Skin201.GOLD
+		Skin201.role_medallion(identity,dye)
+		if not app.reduced_ui_motion():Skin201.rise(band,.025*list.get_child_count())
+		var resource:TextureRect=app.picture(identity,assignment_icon(job),Rect2(5,15,42,42))
+		resource.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		Skin201.label_on(identity,job_name(job),Rect2(62,10,85,28),18,Skin201.IVORY)
+		Skin201.label_on(identity,{"wood":"목재 채집","stone":"석재 채집","farmer":"식량 생산","guard":"마을 경비"}[job],Rect2(62,38,85,22),13,Skin201.MUTED)
+		var auto:DemoButton=app.button(row,"자동 배치",auto_assign.bind(job,key))
+		Skin201.action(auto)
+		auto.disabled=available_slots(job,jobs,key).is_empty()
+		auto.custom_minimum_size=Vector2(100,42)
+		auto.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		var rail := ScrollContainer.new()
 		rail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rail.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		style_scroll(rail.get_h_scroll_bar(),false)
 		rail.custom_minimum_size.y = 86
 		row.add_child(rail)
+		row.move_child(auto,-1)
 		var slots := HBoxContainer.new()
-		slots.add_theme_constant_override("separation",15)
+		slots.add_theme_constant_override("separation",10)
 		var padding := MarginContainer.new()
 		padding.add_theme_constant_override("margin_top",7)
 		padding.add_theme_constant_override("margin_right",8)
 		rail.add_child(padding)
 		padding.add_child(slots)
+		if scoped:
+			padding.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			slots.alignment=BoxContainer.ALIGNMENT_CENTER
+			rail.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+			band.custom_minimum_size.y=119
 		for id in ids:
 			var item := jobs.entry(id)
 			if item.job != job or (scoped and not assigned.has(id)): continue
 			var target := str(item.get("building",""))
-			var slot := assignment_slot(slots,show_waiting.bind(job,target,id),portrait_for(id),Rect2(-3,3,76,72),display_name(id))
+			var slot := assignment_slot(slots,show_waiting.bind(job,target,id),portrait_for(id),Rect2(9,2,52,52),display_name(id))
+			if not app.reduced_ui_motion():
+				for child in slot.get_children():
+					if child is TextureRect and child.visible:Skin201.seat(child)
 			var holder := Control.new()
 			holder.custom_minimum_size = slot.custom_minimum_size
 			holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -300,9 +327,18 @@ func refresh_assignment_panel() -> void:
 			var level := limit+1 if scoped else next_unlock_level(job)
 			var levels := range(level,5) if level>0 and job in ["wood","stone"] else [level]
 			for required_level: int in levels:
-				var caption := "Lv%d 해제" % required_level if required_level > 0 else "건설 후 해제"
-				assignment_slot(slots,func(): pass,preload("res://assets/ui/v0158/lock.png"),Rect2(23,14,24,28),caption,"locked")
-		if not scoped: list.add_child(HSeparator.new())
+				var caption := "Lv.%d 해제" % required_level if required_level > 0 else "건설 후 해제"
+				if slots.get_child_count()==0 and not scoped:
+					var name_hint:String={"wood":"제재소","stone":"채석장","farmer":"농장","guard":"초소"}[job]
+					var message:=name_hint+" 건설 후 해제" if required_level<=0 else "촌장집 Lv.%d 필요"%required_level
+					var notice:=Control.new()
+					notice.custom_minimum_size=Vector2(177,70)
+					slots.add_child(notice)
+					app.picture(notice,preload("res://era_art/era-lock.png"),Rect2(4,20,29,29))
+					Skin201.label_on(notice,message,Rect2(40,0,135,70),13,Skin201.MUTED)
+					continue
+				assignment_slot(slots,func(): pass,preload("res://era_art/era-lock.png"),Rect2(17,6,36,36),caption,"locked")
+
 
 func next_unlock_level(job: String) -> int:
 	if job in ["wood","stone"]:
@@ -356,6 +392,8 @@ func close_waiting() -> void:
 		waiting_overlay.hide()
 		waiting_overlay.queue_free()
 		waiting_overlay = null
+		if is_instance_valid(assignment_list) and assignment_list.is_inside_tree():
+			assignment_list.get_parent().get_parent().get_parent().show()
 
 func show_waiting(job: String, target: String, occupant := "") -> void:
 	if not app.application_active or not is_instance_valid(app.overlay):return
@@ -365,7 +403,9 @@ func show_waiting(job: String, target: String, occupant := "") -> void:
 		return
 	close_waiting()
 	waiting_overlay = ColorRect.new()
-	waiting_overlay.color = Color(0,0,0,.48)
+	waiting_overlay.color = Color(0,0,0,.12)
+	if is_instance_valid(assignment_list) and assignment_list.is_inside_tree():
+		assignment_list.get_parent().get_parent().get_parent().hide()
 	waiting_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	app.overlay.add_child(waiting_overlay)
 	waiting_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -373,15 +413,17 @@ func show_waiting(job: String, target: String, occupant := "") -> void:
 	var height := minf(270 if not occupant.is_empty() else 226,app.h-2*app.safe.y-24)
 	var panel: PanelContainer = app.box(waiting_overlay,Rect2((app.w-width)*.5,(app.h-height)*.5,width,height))
 	app.animate_popup(panel)
+	Skin201.frame(panel,26)
 	var list: VBoxContainer = app.column(panel,8)
 	var header := HBoxContainer.new()
 	list.add_child(header)
-	var title: Label = app.label(header,"%s 배정할 주민"%job_name(job),22)
+	var title: Label = app.label(header,"%s 배정"%job_name(job) if occupant.is_empty() else "%s 교체"%job_name(job),22)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	SharedPopupArt.header_title(title)
-	HudButtons.create_modal_close(header,close_waiting,"CloseWaiting")
+	Skin201.corner(panel,HudButtons.create_modal_close(header,close_waiting,"CloseWaiting"))
+	Skin201.header_text(title)
 	var ids := waiting(jobs)
-	app.label(list,"미배정 %d명 · 주민을 누르면 바로 배정합니다."%ids.size() if occupant.is_empty() else "%s · 교체할 주민을 선택하세요."%display_name(occupant),16)
+	app.label(list,"미배정 %d명 · 주민을 누르면 바로 배정합니다."%ids.size() if occupant.is_empty() else "%s · 교체할 주민을 선택하세요."%display_name(occupant),15,Color("d1e0d9"))
 	var rail := ScrollContainer.new()
 	rail.custom_minimum_size.y = 80
 	rail.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -389,6 +431,7 @@ func show_waiting(job: String, target: String, occupant := "") -> void:
 	list.add_child(rail)
 	var slots := HBoxContainer.new()
 	slots.alignment = BoxContainer.ALIGNMENT_CENTER
+	slots.add_theme_constant_override("separation",10)
 	slots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rail.add_child(slots)
 	var selected := [""]
@@ -398,12 +441,12 @@ func show_waiting(job: String, target: String, occupant := "") -> void:
 		actions.alignment = BoxContainer.ALIGNMENT_END
 		actions.add_theme_constant_override("separation",12)
 		list.add_child(actions)
-		replace = action(actions,"교체",func(): select_waiting(job,target,str(selected[0]),occupant))
+		replace = app.button(actions,"교체",func(): select_waiting(job,target,str(selected[0]),occupant))
+		Skin201.action(replace)
 		replace.custom_minimum_size = Vector2(120,38)
 		replace.disabled = true
-		var release := textured_action(actions,"배정 해제",unassign_resident.bind(occupant),preload("res://assets/ui/d0010/action-unassign-common-silver.png"))
-		for color_key in ["font_color","font_hover_color","font_pressed_color","font_disabled_color"]:
-			release.add_theme_color_override(color_key,Color("323238"))
+		var release:DemoButton=app.button(actions,"배정 해제",unassign_resident.bind(occupant))
+		Skin201.action(release,true)
 		release.custom_minimum_size = Vector2(120,38)
 		actions.move_child(release,0)
 	for id in ids:
@@ -422,10 +465,12 @@ func choose_replacement(id: String, selected: Array, replace: DemoButton, slots:
 	replace.disabled = false
 	for slot: DemoButton in slots.get_children():
 		var is_selected: bool = slot.get_meta("resident_id") == id
-		var background: TextureRect = slot.get_node("SlotBackground")
-		background.texture = preload("res://assets/ui/d0010/slot-occupied.png") if is_selected else preload("res://assets/ui/d0010/slot-picker-unassigned.png")
-		var caption: Label = slot.get_node("ResidentCaption")
-		caption.add_theme_color_override("font_color",Color("fff0cf") if is_selected else Color("49321e"))
+		var face:=Skin201.plate(Color("75502a") if is_selected else Color("2b4442"),Skin201.GOLD if is_selected else Color("718b82"),9)
+		for key in ["normal","hover","pressed","focus"]:slot.add_theme_stylebox_override(key,face)
+		slot.get_node("ResidentCaption").add_theme_color_override("font_color",Skin201.IVORY)
+		if is_selected and not app.reduced_ui_motion():
+			for visual in slot.get_children():
+				if visual is TextureRect and visual.visible:Skin201.seat(visual)
 
 func select_waiting(job: String, target: String, id: String, occupant: String) -> void:
 	if occupant.is_empty():
@@ -570,7 +615,7 @@ func _process(_delta:float)->void:
 			button.visible=bounds.intersects(Rect2(0,0,app.w,app.h).grow(4)) and not hud_occludes(button.get_global_rect())
 
 func fixed_hud_rects()->Array[Rect2]:
-	var rects:Array[Rect2]=[Rect2(app.safe+Vector2(-5,-3),Vector2(210,66))]
+	var rects:Array[Rect2]=[Rect2(VillageHudArt.inset(app),Vector2(312,80)*VillageHudArt.factor(app))]
 	for key in ["wood","stone","tokens","residents"]:rects.append(app.chrome.slot(key).grow(2))
 	rects.append(Rect2(Vector2(app.w-app.safe.x-108,app.safe.y-5),Vector2(116,122)))
 	for control in [app.objective.get_parent(),app.map_toggle]:

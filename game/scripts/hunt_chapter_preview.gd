@@ -819,10 +819,15 @@ func _draw() -> void:
 	draw_texture_rect(preload("res://assets/ui/combat-stone-00119/back.png"),Rect2(-edge+26,30,55,55),false)
 	draw_texture_rect(preload("res://assets/ui/hunt-selection-00120/rules_stone_plate.png"),Rect2(edge-134,37,108,38),false)
 	_text("규칙",edge-80,56,18,cream)
-	_shade(Vector2(0,56),Vector2(546,116))
+	_shade(Vector2(0,56),Vector2(515,109))
+	for direction in [-1,1]:
+		if direction<0 or chapter+1<CHAPTERS.size():
+			var pos:=Vector2(direction*160,53)
+			draw_circle(pos,17,Color("0c1a30cc"),true,-1,true)
+			draw_arc(pos,17,0.,TAU,48,Color("bcd5f0ca"),1.15,true)
+			draw_polyline(PackedVector2Array([pos+Vector2(-3*direction,-7),pos+Vector2(4*direction,0),pos+Vector2(-3*direction,7)]),Color("f1f6ff"),2.2,true)
 	_text("제%d장 %s"%[chapter+1,CHAPTERS[chapter]],0,53,32,cream)
-	_text("<",-160,53,23,cream)
-	if chapter+1 < CHAPTERS.size(): _text(">",160,53,23,cream)
+
 	draw_line(Vector2(-206,87),Vector2(206,87),Color("dbc679"),1)
 	stones.clear()
 	if chapter >= 1:
@@ -832,8 +837,13 @@ func _draw() -> void:
 	var tint := cream.lerp(Color("ffc342"),sin(PI*notice_time/.65))
 	tint.a = maxf(opacity,clampf(notice_time*6.,0.,1.))
 	var line := _panel_bottom()+21.
-	draw_texture_rect(shadow,Rect2(-196,line-23,392,46),false,Color(1,1,1,tint.a))
-	_text(_status(),0,line,18,tint,4)
+	var message:=_status()
+	if not message.is_empty() and tint.a>0.:
+		var half:=FONT.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x*.5+18.
+		var ink:=Color("0a1930")
+		ink.a=.91*tint.a
+		draw_colored_polygon(PackedVector2Array([Vector2(-half-8,line),Vector2(-half,line-16),Vector2(half,line-16),Vector2(half+8,line),Vector2(half,line+16),Vector2(-half,line+16)]),ink)
+		_text(message,0,line,19,tint,0)
 	for j in 10:
 		var boss := j==4 or j==9
 		var width:float = Meadow.STONE_WIDTHS[j]*unit
