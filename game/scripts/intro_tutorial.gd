@@ -22,6 +22,13 @@ func _init(owner: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 45
 
+# Leaving the village before its first tick skips attachment of the guide controls.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for guide in [crop_note, first_delivery, hunt_invite]:
+			if is_instance_valid(guide) and guide.get_parent() == null:
+				guide.free()
+
 func active() -> bool:
 	return app.screen == "play" and not app.village_entry_active() and app.model.state.get("guided_intro", false) and FirstQuests.current(app.model.state) in [0, 1, 2]
 
