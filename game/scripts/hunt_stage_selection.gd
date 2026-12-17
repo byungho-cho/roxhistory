@@ -21,7 +21,7 @@ const ENTRY_END := ENTRY_DELAY + REST_FRAME / ENTRY_FPS
 const SERIF := preload(FINAL_ART + "NotoSerifKR-Black.ttf")
 const AUTO_HUNT_FONT := preload(FINAL_ART + "auto-hunt-NotoSerifKR-Black.ttf")
 const CAMP_SHADER := preload("res://assets/ui/ch01-hill/fire.gdshader")
-const PANEL_SCALE := .8
+const PANEL_SCALE := 1.04
 const CAMP_OFFSET := Vector2(148,0)
 const LANDSCAPE := preload("res://assets/ui/ch01-hill/breeze.gdshader")
 # Visible widths on the 1672-wide design canvas, independent of PNG padding.
@@ -956,7 +956,7 @@ func action(parent: Control, rect: Rect2, callback: Callable) -> DemoButton:
 		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	return button
 
-const StageInformation := preload("res://scripts/hunt_stage_information.gd")
+const StageInformation := preload("res://scripts/meadow_info.gd")
 
 func information_position()->Vector2:
 	var top:=stone_rect(4).position.y+footer.position.y

@@ -504,7 +504,7 @@ var frame := -1
 var rocks: Array[AtlasTexture] = []
 const Meadow := preload("res://scripts/hunt_stage_selection.gd")
 var shadow := GradientTexture2D.new()
-var panel := preload("res://scripts/hunt_stage_information.gd").new()
+var panel := preload("res://scripts/meadow_info.gd").new()
 var reveal := ShaderMaterial.new()
 var info_hidden := false
 var opacity := 1.0
@@ -572,8 +572,10 @@ func _layout_panel() -> void:
 		landscape.size = landscape.texture.get_size()*_scale()
 		landscape.position = (size-landscape.size)*.5
 	var unit := _scale()
-	panel.scale=Vector2.ONE*unit*.611
-	panel.position = size*.5-Vector2(191,360-_panel_bottom()+161)*unit
+	var extent:=panel.size*.79
+	panel.scale=Vector2.ONE*unit*.79
+	var shift:=minf(88.,maxf(0.,size.x*.5/maxf(unit,.001)-extent.x*.5-24.))
+	panel.position = size*.5-Vector2(extent.x*.5+shift,360-_panel_bottom()+extent.y)*unit
 
 func _panel_bottom() -> float:
 	return 534.-float(Meadow.STONE_WIDTHS[4])*_stone_unit()*rocks[4].get_height()/rocks[4].get_width()-11.-50.
