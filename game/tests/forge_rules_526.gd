@@ -75,6 +75,10 @@ func run():
  declined.gems.blue=-1
  ck(not store.valid(declined),"invalid count")
  screen.queue_free()
+ audio.stop_effects()
+ audio.queue_free()
+ model=null
+ for i in 20: await process_frame
  await process_frame
  print("FORGE DONE failures ",fails)
  quit(fails)
