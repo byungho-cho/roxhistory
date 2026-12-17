@@ -2748,7 +2748,7 @@ func start_combat(automatic := false) -> void:
 			first_hunt_attack_ground = first_hunt_prey_ground.move_toward(first_hunt_han_ground, gap) if rules.first_hunt else first_hunt_prey_ground - first_hunt_duel_direction * gap
 	if not chapter_record_entry:
 		battle_music_started = true
-		app.audio.begin_hunt_vs()
+		app.audio.begin_hunt_vs(int(chapter_story_encounter.get("chapter",1)))
 		app.sync_audio()
 	if pc_hunt_frame_locked or keep_prepared_combat_frame:
 		pc_prepared_actor_scales.clear()

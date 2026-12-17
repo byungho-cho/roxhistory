@@ -1462,7 +1462,9 @@ func _begin(i:int,key:String,target:int)->void:
 			charge_interval = charge_rng.randf_range(20., 30.)
 			next_charge = battle_elapsed() + charge_interval
 	if wildlife_audio != null and i >= ally_slots:
-		wildlife_audio.begin(i, u.id, key)
+		var chapter := int(story_encounter.get("chapter",1))
+		var final_boss := int(story_encounter.get("number",0))==10 and i==ally_slots
+		wildlife_audio.begin(i, u.id, key, chapter if final_boss else 0)
 
 	if i < ally_slots and key in ["attack","skill","chain"]:
 		u.next=elapsed+Tempo.period(float(u.actor.duration),float(u.next)-elapsed,_action_rate(u))

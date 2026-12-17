@@ -3,6 +3,7 @@ extends Node2D
 # Render-only companion. Never write back simulation positions or attack times.
 const FOREST = {
 	"Weasel":[1.48,49.016379,.648,"fff0a6"],
+	"ForestFox":[1.27,77.651728,.735,"90f4cd"],
 	"RedFox":[1.27,77.651728,.735,"ff873e"],
 	"Boar":[1.40,76.683629,.99,"ff701a"],
 	"Wolf":[1.94,124.795600,1.21,"27afff"]
@@ -52,7 +53,7 @@ func setup(v,rig,id,grade,solo=false):
 		holder.scale=Vector3.ONE*spec[0]
 		player=scene.find_child("AnimationPlayer",true,false)
 		player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		var prefix="redfox_" if id=="RedFox" else "enemy_"
+		var prefix={"RedFox":"redfox_","ForestFox":"forestfox_"}.get(id,"enemy_")
 		for suffix in ["idle","walk","bite","charge","gust","fall","recoil"]:clips.append(prefix+suffix)
 		if id=="Weasel":clips=["req046_idle","walk","req046_basic_attack","req046_skill_anticipation","req046_skill_execute","req046_common_death","parry_recoil"]
 		rig.pivot.hide()
@@ -136,7 +137,7 @@ func forest_pose(method,age,clock,contact,dist,direction,b):
 	var phase=fposmod(clock,2.6)/2.6
 	if method=="walk":
 		index=1
-		if d.id in ["Wolf","RedFox"] and clock-walk_start<.06:
+		if d.id in ["Wolf","RedFox","ForestFox"] and clock-walk_start<.06:
 			d.step=.026
 		elif dist<45.:d.step=fposmod(d.step+dist/spec[1],1.)
 		phase=d.step
@@ -153,6 +154,12 @@ func forest_pose(method,age,clock,contact,dist,direction,b):
 		index=3 if age<contact-.14 else 4
 		phase=age/maxf(.01,contact-.14) if index==3 else (age-contact+.14)/.56
 	if direction.length_squared()>.01:holder.rotation.y=b._ground_heading(d.rig.camera,-direction)
+	if d.id=="ForestFox":
+		if index==0: phase=fposmod(clock,3.)/3.
+		elif index==2: phase=.366*age/maxf(.01,contact)
+		elif index in [3,4]:
+			index=3 if age<contact-.333 else 4
+			phase=age/maxf(.01,contact-.333) if index==3 else (age-contact+.333)/1.433
 	var clip=clips[index]
 	if player.current_animation!=clip:player.play(clip,.08 if index in [0,1,3] else 0.)
 	player.seek(clampf(phase,0.,.999)*player.current_animation_length,true)
@@ -268,7 +275,7 @@ func effects(clock,method,time,contact,dst,feet):
 		disk(d,impact_point,.43*(1.-t),Vector2(105,50)*(.38+sqrt(t)),t*.58)
 
 func forest_arc(origin_point,target,delta,big):
-	var flight=.333 if big else .233
+	var flight=.333 if big else (.166 if d.id=="ForestFox" else .233)
 	if delta< -flight or delta>=.433:return
 	var dir=(target-origin_point).normalized()
 	var u=clampf(1.+delta/flight,0.,1.)

@@ -263,7 +263,7 @@ func execute(items:Dictionary):
 		var parts:PackedStringArray=[]
 		for id in result:parts.append(Rules.LABEL[id]+(" 보석" if mode=="refine" else " 광석")+" +"+str(result[id]))
 		message="   ".join(parts)
-		app.audio.cue("ui")
+		app.audio.cue("craft_refine" if mode=="refine" else "craft_dismantle")
 	refresh()
 	if mode=="reward" and not result.is_empty():shards()
 

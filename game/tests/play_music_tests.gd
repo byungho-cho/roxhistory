@@ -12,7 +12,7 @@ func run()->void:
 	var map_stream=audio.bgm.stream
 	var village := audio.scene_music_players["village"]
 	var world_map := audio.scene_music_players["world_map"]
-	audio.configure(true,true,true,false,false);await create_timer(.65).timeout
+	audio.configure(true,true,true,false,false);await create_timer(1.25).timeout
 	check(village.playing and not audio.bgm.playing,"Play transitions to new village BGM without persistent overlap")
 	var stream:AudioStreamOggVorbis=village.stream
 	check(absf(stream.get_length()-175.02)<.15 and stream.loop,"Village uses the full edited A09-10 track")
@@ -27,8 +27,8 @@ func run()->void:
 	audio.configure(true,true,true,false);await create_timer(.3).timeout
 	check(not village.stream_paused and village.get_playback_position()>paused,"Foreground resumes rather than restarting")
 	audio.configure(false,true,true,false);check(village.stream_paused,"Mute pauses play music")
-	audio.configure(true,true,true,true);await create_timer(.65).timeout
-	check(is_equal_approx(village.volume_db,DemoSoundscape.SCENE_MUSIC_DB["village"]-6),"Popup ducks music")
+	audio.configure(true,true,true,true);await create_timer(1.3).timeout
+	check(is_equal_approx(village.volume_db,DemoSoundscape.SCENE_MUSIC_DB["village"]-4),"Popup ducks music")
 	audio.configure(true,true,true,false,false,false,"",true);await create_timer(.65).timeout
 	check(world_map.playing and not village.playing and absf(world_map.stream.get_length()-164.57)<.15,"World map uses the separate A09-11 track")
 	audio.configure(true,true,false,false,true);await create_timer(.65).timeout
@@ -37,4 +37,4 @@ func run()->void:
 	check(not village.playing,"Leaving while muted cannot leave background music running")
 	audio.queue_free();await process_frame;await process_frame
 	var report={"checks":checks,"failed":failed,"runtime":"Godot mixer; endpoint seek; automated only, not physical speaker listening"}
-	FileAccess.open("res://reports/play-music-tests.json",FileAccess.WRITE).store_string(JSON.stringify(report,"  "));print(JSON.stringify(report));quit(0 if failed.is_empty() else 1)
+	FileAccess.open("user://play-music-tests.json",FileAccess.WRITE).store_string(JSON.stringify(report,"  "));print(JSON.stringify(report));quit(0 if failed.is_empty() else 1)

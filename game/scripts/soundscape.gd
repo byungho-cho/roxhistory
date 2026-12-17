@@ -80,6 +80,8 @@ const ACTION_CUES := ["ui","debug_click","quest_click","action_click","popup_ope
 
 func _ready() -> void:
 	nature_random.randomize()
+	for action in ["enhance", "refine", "dismantle"]:
+		streams["craft_" + action] = load("res://assets/audio/field540/" + action + ".wav")
 	streams["relocation_landing"] = preload("res://assets/ui/d0020/building-placement-impact-v2.wav")
 	for key in ["select","a303_bgm","wood_0","wood_1","stone_0","stone_1","build_0","build_1","gain"]:
 		streams[key] = load("res://assets/audio/"+key+".wav")
@@ -194,6 +196,7 @@ func configure(sound: bool, foreground: bool, playing: bool, popup: bool, region
 	var was_nature := in_region or in_world
 	if (in_world and not playing) or (in_region and not region): stop_effects()
 	var was_audible := enabled and active
+	if not sound or not foreground: stop_summon()
 	enabled = sound; active = foreground; in_world = playing; ducked = popup; in_region = region
 	var previous_scene := scene_music
 	scene_music = "title" if title else ("world_map" if world_map else "village") if playing else hunt_music
@@ -225,7 +228,7 @@ func configure(sound: bool, foreground: bool, playing: bool, popup: bool, region
 				bgm.volume_db = -60
 				bgm.play()
 		elif bgm.stream_paused: bgm.stop()
-	if not enabled or not active or not (scene_music=="world_map" or in_region):
+	if not enabled or not active or not (scene_music=="world_map" or in_region or town_audible()):
 		if river: river.stop(); wind.stop()
 	elif river and not river.playing:
 		river.volume_db = -55; wind.volume_db = -55
@@ -251,7 +254,39 @@ func trace_status(reason: String) -> void:
 	print("PLAY_AUDIO_STATE "+JSON.stringify({"reason":reason,"enabled":enabled,"active":active,"world":in_world,"playing":village.playing,"paused":village.stream_paused,"position":village.get_playback_position(),"db":village.volume_db}))
 	print("A303_AUDIO_STATE "+JSON.stringify({"reason":reason,"enabled":enabled,"active":active,"region":in_region,"bgm":bgm.playing,"paused":bgm.stream_paused,"position":bgm.get_playback_position(),"music_db":bgm.volume_db,"water":river.playing,"wind":wind.playing,"events":events,"ticks_ms":Time.get_ticks_msec()}))
 
+# Driven by page, ink and reveal markers. Invalidate delayed callbacks on skip.
+var summon_serial := 0
+var summon_step := 0
+var summon_voice: AudioStreamPlayer
+
+func stop_summon() -> void:
+	summon_serial += 1
+	summon_step = 0
+	if is_instance_valid(summon_voice): summon_voice.stop()
+
+func start_summon() -> int:
+	stop_summon()
+	summon_step = 1
+	return summon_serial
+
+func summon_marker(serial: int, marker: String) -> void:
+	if serial != summon_serial: return
+	if summon_step == 1 and marker == "page": summon_step = 2
+	elif summon_step == 2 and marker == "ink": summon_step = 3
+	elif summon_step == 3 and marker in ["normal", "rare", "elite"]: summon_step = 0
+	else: return
+	if not enabled or not active: return
+	if not is_instance_valid(summon_voice):
+		summon_voice = AudioStreamPlayer.new()
+		summon_voice.bus = &"SFX"
+		add_child(summon_voice)
+	summon_voice.stream = streams["leaf_next"] if marker == "page" else load("res://assets/audio/field540/" + marker + ".wav")
+	summon_voice.volume_db = -12.
+	summon_voice.play()
+	remember_cue("summon_" + marker)
+
 func stop_effects() -> void:
+	stop_summon()
 	if recorded_work:recorded_work.stop()
 	for voice in voices: voice.stop()
 	for receipt in resource_receipt_voices.values(): receipt.stop()
@@ -346,6 +381,7 @@ func sync_scene_music() -> void:
 				player.stream_paused = true
 			player.volume_db = -60.0
 		elif key == scene_music:
+			if key=="hunt_battle" and mountain_battle and hunt_vs_visual_active:continue
 			if player.stream_paused:
 				player.stream_paused = false
 			elif not player.playing:
@@ -354,7 +390,21 @@ func sync_scene_music() -> void:
 		elif player.stream_paused:
 			player.stop()
 
-func begin_hunt_vs() -> void:
+var common_battle_music: AudioStreamOggVorbis
+var mountain_battle := false
+
+func begin_hunt_vs(chapter := 1) -> void:
+	var player := scene_music_players["hunt_battle"]
+	if common_battle_music == null: common_battle_music = player.stream
+	mountain_battle = chapter == 4
+	if mountain_battle:
+		player.stop()
+		var track: AudioStreamOggVorbis = load("res://assets/audio/field540/ch04_battle_under_rock.ogg").duplicate()
+		track.loop = true
+		track.loop_offset = 4.0
+		player.stream = track
+	elif player.stream != common_battle_music:
+		player.stream = common_battle_music
 	hunt_vs_visual_active = true
 	hunt_vs_tail = 0.0
 	hunt_vs_gain_progress = 0.0
@@ -373,6 +423,7 @@ func hold_hunt_vs_cue(cue_tail: float) -> void:
 
 func release_hunt_vs() -> void:
 	hunt_vs_visual_active = false
+	if mountain_battle and scene_music=="hunt_battle":sync_scene_music()
 
 
 func stop_hunt_result_bgm() -> void:
@@ -435,6 +486,7 @@ func _process(delta: float) -> void:
 			wind.volume_db=move_toward(wind.volume_db,mix_site.y+duck,delta*65)
 			site_fire.volume_db=move_toward(site_fire.volume_db,mix_site.z+duck,delta*75)
 		var water_level := mix_site.x if in_region else lerpf(-36.0206,-26.0206,river_proximity)
+		if town_audible(): water_level = lerpf(-60., -26., smoothstep(.12,.88,river_proximity))
 		river.volume_db = move_toward(river.volume_db,water_level+duck,delta*(54 if in_region else 22))
 
 	if town_audible(): mix_town(delta)
@@ -472,17 +524,16 @@ func mix_town(delta:float)->void:
 	var weight:=1.-exp(-delta*7.)
 	for key in ["air","home","fire","leaves"]:
 		var player:=town_players[key]
-		if key!="air" and not town_sources.has(key):
+		if key=="air" or not town_sources.has(key) or town_sources[key].length()>560.:
 			player.stop()
 			continue
 		if not player.playing:
 			player.volume_db=-60.
 			player.play()
-		var target:float=-34.-3.*(town_zoom-1.)
-		if key!="air":
-			var offset:Vector2=town_sources[key]
-			target=float(SPATIAL_DB[key])-26.*smoothstep(48.,545.,offset.length())+clampf((town_zoom-1.45)*6.,-4.,2.)
-			town_pans[key].pan=lerpf(town_pans[key].pan,clampf(offset.x/650.,-.56,.56),weight)
+		var offset:Vector2=town_sources[key]
+		var target:float=float(SPATIAL_DB[key])-35.*smoothstep(48.,545.,offset.length())+clampf((town_zoom-1.45)*6.,-4.,2.)
+		if key=="home":target-=7.
+		town_pans[key].pan=lerpf(town_pans[key].pan,clampf(offset.x/650.,-.56,.56),weight)
 		player.volume_db=lerpf(player.volume_db,target+drop,weight)
 	town_players.call0.volume_db=-19.5+drop
 	town_players.call2.volume_db=-25.8+drop

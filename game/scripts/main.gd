@@ -2023,10 +2023,11 @@ func _process(delta: float) -> void:
 		if farm_tick>=1.0:
 			FarmProduction.tick(model,farm_tick);farm_tick=0.0
 		refresh_town_audio(delta)
+	var ear:=world.player.camera.get_screen_center_position()
 	var river_distance:=INF
 	for i in world.SHORE.size()-1:
-		var closest:=Geometry2D.get_closest_point_to_segment(world.player.position,world.SHORE[i],world.SHORE[i+1])
-		river_distance=minf(river_distance,world.player.position.distance_to(closest))
+		var closest:=Geometry2D.get_closest_point_to_segment(ear,world.SHORE[i],world.SHORE[i+1])
+		river_distance=minf(river_distance,ear.distance_to(closest)*world.player.camera.zoom.x)
 	audio.river_proximity=1.0-smoothstep(80,720,river_distance)
 	var direction := Vector2.ZERO
 	if not modal and application_active and not gestures.blocked and not tutorial.active():

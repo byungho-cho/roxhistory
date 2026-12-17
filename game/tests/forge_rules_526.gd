@@ -3,6 +3,7 @@ const Rules=preload("res://scripts/forge_rules.gd")
 const Screen=preload("res://scripts/equipment_forge.gd")
 var safe=Vector2.ZERO
 var model
+var audio:=DemoSoundscape.new()
 var fails:=0
 func go_back():pass
 func ck(ok:bool,msg:String):
@@ -11,6 +12,8 @@ func ck(ok:bool,msg:String):
   push_error(msg)
 func _initialize():run.call_deferred()
 func run():
+ root.add_child(audio)
+ audio.configure(true,true,true,false)
  var store=SaveStore.new("user://forge-test-"+str(Time.get_ticks_usec()))
  model=GameState.new(store)
  ck(model.start_new({},true),"new")
@@ -33,8 +36,10 @@ func run():
  for id in Rules.COLORS:
   screen.choose(id)
   var key=Rules.COLORS[id]
+  var count=audio.events.count("craft_enhance")
   screen.enhance(id,0)
   screen.enhance(id,0)
+  ck(audio.events.count("craft_enhance")==count+1,"enhance once "+id)
   ck(model.state.gems[key]==5 and model.state.gear_ranks[id]==1,"duplicate "+id)
   ck(store.load_game().gear_ranks[id]==1,"restore "+id)
   screen.set_process(false)

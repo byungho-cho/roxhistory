@@ -68,7 +68,21 @@ func update(audible: bool, held: bool) -> void:
 			else: voice.stream_paused = held
 
 
-func begin(attacker: int, species: String, move: String) -> void:
+const WARNINGS := {2:"wolf",3:"tiger",4:"bear_v2"}
+
+func begin(attacker: int, species: String, move: String, boss_chapter := 0) -> void:
+	if move=="skill" and WARNINGS.has(boss_chapter):
+		var boss := _track(attacker)
+		boss.lead.stop()
+		boss.move=move
+		boss.species=species
+		boss.started=true
+		if enabled and not paused:
+			boss.lead.stream=load("res://assets/audio/field540/%s.wav" % WARNINGS[boss_chapter])
+			boss.lead.volume_db=-15.
+			boss.lead.play()
+			played.emit(attacker,species,move,"warning")
+		return
 	if not replaces(species, move): return
 	if move != "skill" and species != "adult": return
 	var track := _track(attacker)
@@ -88,6 +102,7 @@ func advance(attacker: int, seconds_to_contact: float) -> void:
 func _play_lead(attacker: int, track: Dictionary) -> void:
 	track.started = true
 	if not enabled or paused: return
+	track.lead.volume_db=-9.
 	track.lead.stream = fragments["%s:%s" % [track.species, track.move]].lead
 	track.lead.play()
 	played.emit(attacker, track.species, track.move, "lead")
@@ -101,8 +116,8 @@ func cancel(attacker: int) -> void:
 
 
 func contact(attacker: int, species: String, move: String) -> void:
-	if not replaces(species, move): return
 	cancel(attacker)
+	if not replaces(species, move): return
 	if not enabled or paused: return
 	var track := _track(attacker)
 	track.impact.stream = fragments["%s:%s" % [species, move]].impact

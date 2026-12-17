@@ -215,6 +215,7 @@ func enhance(id:String,rank:int):
 		locked=false
 		refresh("강화 상태를 다시 확인해 주세요")
 		return
+	app.audio.cue("craft_enhance")
 	refresh()
 	message.text="강화 성공  +%d"%(rank+1)
 	message.add_theme_color_override("font_color",GOLD)

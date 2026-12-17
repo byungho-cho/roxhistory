@@ -19,6 +19,7 @@ func _process(_delta:float)->void:
  var eligible:bool=app.screen=="play" and not app.modal and not app.world_map_open and app.application_active and app.task.is_empty()
  var current:=job_snapshot()
  var candidate:=""
+ var nearest:=560.0
  for key in current:
   var job:Dictionary=current[key]
   if float(job.finishes_at)<=now:continue
@@ -26,7 +27,13 @@ func _process(_delta:float)->void:
   var identity:="%s:%s:%s"%[key,job.started_at,job.to]
   if not observed.has(identity):
    # Resuming an old job does not replay its historical first phrase.
-   if age<.6:candidate=identity
+   if eligible and age<.6 and is_instance_valid(app.world):
+    var cam:Camera2D=app.world.player.camera
+    var location:Vector2=DemoConfig.point(job.position) if key.begins_with("build:") else app.model.building_position(key)
+    var distance:=((location-cam.get_screen_center_position())*cam.zoom).length()
+    if distance<nearest:
+     nearest=distance
+     candidate=identity
   observed[identity]=true
  var live:Dictionary={}
  for key in current:
