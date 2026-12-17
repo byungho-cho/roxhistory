@@ -92,6 +92,8 @@ static func prey_stats(number: int, species: String, base_hp: int = -1, base_att
 	var stats := prey_stats_at_level(prey_level(number), hp, attack, skill, hp * attack if base_power < 0 else base_power)
 	if base_hp < 0 and species == JUVENILE and number in [7, 8, 9]:
 		stats.hp = roundi(stats.hp * 0.8)
+	if base_attack < 0 and species == STAG and number == 2:
+		stats.attack -= 1
 	if base_attack < 0 and species == STAG and number in [8, 9]:
 		stats.attack = 4
 	return stats
