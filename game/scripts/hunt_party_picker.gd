@@ -198,6 +198,7 @@ func build_valley_actor(index: int, _id: String) -> void:
 	preview_layer.add_child(video)
 	video.finished.connect(finish_motion)
 	video.loop = true
+	gear.arm(HeroGrowth.HEROES[index],app.audio,video,false)
 	video.play()
 
 
@@ -215,14 +216,14 @@ func play_packed(action: bool) -> void:
 	var clip_index := 1 if action else 0
 	video.stream = clips[clip_index]
 	video.loop = not action
-	gear.arm(HeroGrowth.HEROES[preview_index] if action else "",app.audio)
+	gear.arm(HeroGrowth.HEROES[preview_index],app.audio,video,action)
 	packed_action_playing = action
 	video.play()
 
 
 func _process(_delta: float) -> void:
 	_update_qa_hold()
-	gear.follow(video,app.application_active)
+	gear.follow(video,app.application_active and is_visible_in_tree())
 	preview_voice.stream_paused = not app.application_active
 	if not is_instance_valid(video): return
 	video.paused = not app.application_active
@@ -246,7 +247,7 @@ func cache_video_frame() -> void:
 		var frame := texture.get_image()
 		if frame != null and not frame.is_empty():
 			poster.texture = ImageTexture.create_from_image(frame)
-			poster.material = video.material
+			poster.material = gear.plain
 
 
 func build_portraits() -> void:

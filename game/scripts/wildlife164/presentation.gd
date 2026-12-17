@@ -3,6 +3,19 @@ extends Node2D
 # Render-only companion. Never write back simulation positions or attack times.
 const TIMELINE=["Lynx","Tiger","Marten","BlackBear","BrownBear"]
 const SEGMENTS=[[0,179],[180,67],[248,83],[332,36],[368,89],[538,43],[458,79]]
+# Zero-based frame ranges in the approved 60 Hz Blender reels.
+const MOUNTAIN = {
+	"Marten":[[0,179],[180,67],[248,83],[],[],[412,43],[332,79]],
+	"BlackBear":SEGMENTS,
+	"BrownBear":[[0,179],[180,67],[248,137],[386,116],[502,89],[672,43],[592,79]]
+}
+var mountain_skin:Skeleton3D
+var duration=1.4
+var reel=""
+var previous_move=""
+var blend_from=[]
+var blend_clock=0.
+var mountain_vfx
 const FOREST = {
 	"Lynx":[1.04,80.,.89,"90f4cd"],
 	"Tiger":[1.53,86.,1.21,"90f4cd"],
@@ -60,6 +73,14 @@ func setup(v,rig,id,grade,solo=false):
 		holder.scale=Vector3.ONE*spec[0]
 		player=scene.find_child("AnimationPlayer",true,false)
 		player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		if MOUNTAIN.has(id):
+			for anim in player.get_animation_list():
+				if anim!="RESET":reel=anim;break
+			mountain_skin=scene.find_children("*","Skeleton3D",true,false)[0]
+			if id=="BrownBear":
+				mountain_vfx=preload("mountain.gd").new()
+				add_child(mountain_vfx)
+				mountain_vfx.z_index=582
 		var prefix={"RedFox":"redfox_","ForestFox":"forestfox_"}.get(id,"enemy_")
 		for suffix in ["idle","walk","bite","charge","gust","fall","recoil"]:clips.append(prefix+suffix)
 		if id=="Weasel":clips=["req046_idle","walk","req046_basic_attack","req046_skill_anticipation","req046_skill_execute","req046_common_death","parry_recoil"]
@@ -174,11 +195,32 @@ func forest_pose(method,age,clock,contact,dist,direction,b):
 			index=3 if age<contact-.4 else 4
 			phase=age/maxf(.01,contact-.4) if index==3 else (age-contact+.4)/1.483
 		var seq=SEGMENTS[index]
+		if MOUNTAIN.has(d.id):
+			if d.id=="Marten" and index in [3,4]:index=2
+			seq=MOUNTAIN[d.id][index]
+			if index==2:
+				var hit={"Marten":32.,"BlackBear":28.,"BrownBear":85.}[d.id]
+				var end=maxf(contact+.01,duration)
+				phase=(hit*age/maxf(contact,.01) if age<=contact else hit+(seq[1]-hit)*(age-contact)/(end-contact))/seq[1]
+			elif index==4:
+				phase=(age-contact+.4)/.4*24./89. if age<=contact else (24.+65.*(age-contact)/maxf(.01,duration-contact))/89.
+			if previous_move!=method:
+				blend_from.clear()
+				if previous_move!="" and method in ["walk","idle","brace","attack","skill"]:
+					for bone in mountain_skin.get_bone_count():blend_from.append(mountain_skin.get_bone_pose(bone))
+				previous_move=method
+				blend_clock=clock
 		if d.id=="Tiger" and method=="walk" and clock-recoil_at>=1.83 and clock-recoil_at<2.8:
 			seq=[582,57]
 			phase=(clock-recoil_at-1.83)/.97
-		if not player.is_playing():player.play("Lynx" if d.id=="Lynx" else "Baekdu")
+		if not player.is_playing():player.play(reel if reel!="" else ("Lynx" if d.id=="Lynx" else "Baekdu"))
 		player.seek((seq[0]+seq[1]*clampf(phase,0.,1.))/60.,true)
+		if not blend_from.is_empty():
+			var weight=smoothstep(0.,.095,clock-blend_clock)
+			if weight>=1.:blend_from.clear()
+			else:
+				for bone in blend_from.size():
+					mountain_skin.set_bone_pose(bone,blend_from[bone].interpolate_with(mountain_skin.get_bone_pose(bone),weight))
 		d.rig.pivot.hide()
 		return
 	var clip=clips[index]
@@ -193,6 +235,7 @@ func squad(b,u):
 	var off=Vector2.ZERO
 	var age=clock-recoil_at
 	var method=u.move
+	if MOUNTAIN.has(d.id):duration=u.actor.duration
 	if age<2.8 and not b.ended and not (method in ["attack","skill"]):
 		off=skid*(1.-pow(1.-clampf(age/.667,0.,1.),3.))*(1.-smoothstep(1.83,2.8,age))
 		method="brace" if age<1.4 else ("idle" if age<1.83 else "walk")
@@ -261,6 +304,8 @@ func sample(clock,method,age,contact,dst,fx,b=null):
 	d.light.hide()
 	d.ring.hide()
 	d.arc.hide()
+	if mountain_vfx!=null:
+		mountain_vfx.sample(method if fx else "",age,contact,feet,dst,clock-impact_at,impact_point)
 	if fx:effects(clock,method,age,contact,dst,feet)
 
 func effects(clock,method,time,contact,dst,feet):
@@ -274,7 +319,9 @@ func effects(clock,method,time,contact,dst,feet):
 			var gain=smoothstep(0.,.23,time)*(1.-smoothstep(-.29,-.04,delta))
 			disk(d,feet,gain,Vector2(122,55)*(1.+power*.21),time*.27)
 		if player!=null:
-			forest_arc(source,dst,delta,skill)
+			if d.id=="BrownBear" and not skill and time<contact*.81:
+				forest_arc(source,dst,time-contact*53./85.,false)
+			else:forest_arc(source,dst,delta,skill)
 		elif not skill and delta>=-.235 and delta<.26:
 			var t=clampf((delta+.235)/.235,0.,1.)
 			var age=maxf(delta/.26,0.)

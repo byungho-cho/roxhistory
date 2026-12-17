@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d0iegmpch5rve"
-path="res://.godot/imported/Marten_Image_0.jpg-aaa6031b867ed48fc9db06b0a06b2de7.ctex"
+uid="uid://d4i4xvwdqqrwv"
+path="res://.godot/imported/BlackBear_Moonlit.png-a43b91130d80261ce3d69880050c3bc4.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "ca398d0fa42b9ecb809058dd459145fc"
+"md5": "735bcd6801da3e790bdc98aec1a4e91c"
 }
 
 [deps]
 
-source_file="res://assets/animals/forest164/Marten_Image_0.jpg"
-dest_files=["res://.godot/imported/Marten_Image_0.jpg-aaa6031b867ed48fc9db06b0a06b2de7.ctex"]
+source_file="res://assets/animals/forest164/BlackBear_Moonlit.png"
+dest_files=["res://.godot/imported/BlackBear_Moonlit.png-a43b91130d80261ce3d69880050c3bc4.ctex"]
 
 [params]
 

@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bnn07e0kavpin"
-path="res://.godot/imported/BrownBear_Image_0.jpg-50b4e7c173e38e9e1af903c75bb93285.ctex"
+uid="uid://dc77k2axihfgp"
+path="res://.godot/imported/gem_staff_blade.png-83813aea164aa61f445729ba5fc2bb8a.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "90c9bffd49b46cf73eac0a3ad170c213"
 }
 
 [deps]
 
-source_file="res://assets/animals/forest164/BrownBear_Image_0.jpg"
-dest_files=["res://.godot/imported/BrownBear_Image_0.jpg-50b4e7c173e38e9e1af903c75bb93285.ctex"]
+source_file="res://scripts/gear190/gem_staff_blade.png"
+dest_files=["res://.godot/imported/gem_staff_blade.png-83813aea164aa61f445729ba5fc2bb8a.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

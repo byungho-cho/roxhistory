@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dw37mesmbgeqj"
-path="res://.godot/imported/BlackBear_Image_0.jpg-c424361808155f8722bddcf27fee70d2.ctex"
+uid="uid://dag4pek5q35g3"
+path="res://.godot/imported/Marten_Chestnut.png-5d9a11da5e711094abd537834d64fef3.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "9556fe4de4576b158e28142d018a2408"
+"md5": "9341a61337f54f7de94b3434fd930d1b"
 }
 
 [deps]
 
-source_file="res://assets/animals/forest164/BlackBear_Image_0.jpg"
-dest_files=["res://.godot/imported/BlackBear_Image_0.jpg-c424361808155f8722bddcf27fee70d2.ctex"]
+source_file="res://assets/animals/forest164/Marten_Chestnut.png"
+dest_files=["res://.godot/imported/Marten_Chestnut.png-5d9a11da5e711094abd537834d64fef3.ctex"]
 
 [params]
 

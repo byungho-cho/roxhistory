@@ -395,7 +395,7 @@ func play_hero_voice() -> void:
 	touch_voice.play()
 
 func play_hero_motion(action: bool, automatic := false) -> void:
-	gear.arm(HeroGrowth.HEROES[selected] if action else "",app.audio)
+	gear.arm(HeroGrowth.HEROES[selected],app.audio,hero_video,action)
 	auto_voice_pending = automatic
 	var player := hero_video
 	var clips: Array = LEVEL_UP_CLIPS[selected]
@@ -442,7 +442,7 @@ func freeze_hero_frame() -> void:
 	var pixels := video_texture.get_image()
 	if pixels == null or pixels.is_empty(): return
 	hero_frame.texture = ImageTexture.create_from_image(pixels)
-	hero_frame.material = hero_video.material
+	hero_frame.material = gear.plain
 	hero_frame.show()
 
 func _finish_hero_motion(player: VideoStreamPlayer) -> void:
@@ -1151,7 +1151,7 @@ func _notification(what: int) -> void:
 		if is_instance_valid(touch_voice):
 			if what==NOTIFICATION_EXIT_TREE:touch_voice.stop()
 			else:touch_voice.stream_paused=true
-		if is_instance_valid(gear):gear.stream_paused=true
+		if is_instance_valid(gear):gear.suspend()
 		reset_swipe()
 		roster_touch = NONE
 		roster_dragging = false
