@@ -47,6 +47,7 @@ var prep_saebom_donor_layers: Dictionary = {}
 var prep_saebom_knife: Node2D
 const EquipmentGleam := preload("res://scripts/hunt_equipment_gleam.gd")
 var story_cutin: CharacterGuide
+var join_voice:AudioStreamPlayer
 var story_cutin_pointer:=-2
 var story_cutin_touch:=Vector2.INF
 const ChapterOneCatalog := preload("res://scripts/hunt_chapter_one_catalog.gd")
@@ -2273,7 +2274,7 @@ func handle_vs_skip(event: InputEvent) -> bool:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed or event is InputEventMouseButton and event.pressed:
-		if _integrated_hud_contains(event.position):return
+		if not _waiting_for_uram() and _integrated_hud_contains(event.position):return
 	if chapter_record_entry or app.hunt_power_input_covered():return
 	if not result_shown and rules.outcome == "win":
 		get_viewport().set_input_as_handled()
@@ -4411,6 +4412,10 @@ func _make_story_cutin(slot: int) -> void:
 	story_cutin.z_index=2000
 	story_cutin.hide()
 	add_child(story_cutin)
+	join_voice=AudioStreamPlayer.new()
+	join_voice.stream=preload("res://assets/audio/hero-entrance/uram.ogg") if slot==1 else preload("res://assets/audio/hero-entrance/saebom.ogg")
+	story_cutin.add_child(join_voice)
+	story_cutin.hidden.connect(join_voice.stop)
 	# Preserve the original touch bounds, body art, text reveal and story clock.
 	var frame:=story_cutin.panel_group.get_node("CreamPanel") as TextureRect
 	frame.self_modulate.a=0.
@@ -4440,13 +4445,20 @@ func _update_story_cutin() -> void:
 			for hud in chapter_story_battle.huds: hud.cancel_touch()
 			auto_button.clear()
 		update_toggles()
+	var entering:bool=chapter_story_battle.story_entry_active() and not story_cutin.visible
 	story_cutin.visible=chapter_story_battle.story_entry_active()
+	if entering and hunt_audio.enabled:join_voice.play()
 	if story_cutin.visible:
 		story_cutin.present_timed(chapter_story_battle.story_entry_fraction(), chapter_story_battle.STORY_CUTIN_SECONDS)
 	else: story_cutin.stop_timed_motion()
 
+func _waiting_for_uram()->bool:
+	return is_instance_valid(chapter_story_battle) and chapter_story_battle.story_demo_active() and chapter_story_battle.story_demo.waiting_for_uram()
+
 func _handle_story_cutin_pointer(event:InputEvent)->bool:
-	if not is_instance_valid(story_cutin) or not story_cutin.visible:return false
+	if not is_instance_valid(story_cutin) or not is_instance_valid(chapter_story_battle):return false
+	var waiting:=_waiting_for_uram()
+	if not story_cutin.visible and not waiting:return false
 	if not app.application_active or exit_popup or app.modal:
 		story_cutin_pointer=-2
 		return false
@@ -4468,7 +4480,12 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	for button in [exit_button, battle_settings_button]:
 		if button.visible and ((down and button.get_global_rect().has_point(event.position)) or (pointer>=0 and button.finger==pointer) or (pointer==-1 and button.is_pressed())):
 			return false
-	if not story_cutin.next_hint.visible:return true
+	if waiting:
+		var button=chapter_story_battle.huds[1].portrait_button
+		if not button.is_visible_in_tree() or not button._has_point(button.get_global_transform().affine_inverse()*event.position):
+			if pointer==story_cutin_pointer:story_cutin_pointer=-2
+			return true
+	elif not story_cutin.next_hint.visible:return true
 	if motion:
 		if pointer==story_cutin_pointer and story_cutin_touch.distance_to(event.position)>14.:
 			story_cutin_touch=Vector2.INF
@@ -4480,7 +4497,8 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	elif story_cutin_pointer==pointer:
 		story_cutin_pointer=-2
 		if not event.is_canceled() and story_cutin_touch.distance_to(event.position)<=14.:
-			chapter_story_battle.dismiss_story_entry()
+			if waiting:chapter_story_battle.story_demo.confirm_uram()
+			else:chapter_story_battle.dismiss_story_entry()
 			_update_story_cutin()
 		story_cutin_touch=Vector2.INF
 	return true
@@ -4543,6 +4561,8 @@ func _tick_hunt_frame(delta: float, final_step := true) -> void:
 	if is_instance_valid(stone_opening):stone_opening.set_paused(not app.application_active or exit_popup!=null or app.modal)
 	if is_instance_valid(branch_video):branch_video.paused=not app.application_active or exit_popup!=null or app.modal
 	if is_instance_valid(story_cutin):
+		if not hunt_audio.enabled:join_voice.stop()
+		join_voice.stream_paused=not app.application_active or exit_popup != null or app.modal
 		story_cutin.pause_timed_motion(not app.application_active or exit_popup != null or app.modal)
 	hunt_audio.update(app.application_active and app.settings.get_value("app","sound",true),exit_popup!=null or app.modal)
 	if _cinematic_owns_camera():

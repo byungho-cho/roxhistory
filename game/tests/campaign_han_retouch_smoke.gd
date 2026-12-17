@@ -140,6 +140,7 @@ func check_join(battle, number: int) -> void:
 	var time_frozen := true
 	for frame in range(850):
 		battle.tick(delta, false, delta)
+		if battle.story_demo_active() and battle.story_demo.waiting_for_uram():battle.story_demo.confirm_uram()
 		if not battle.story_controls_locked():
 			break
 		time_frozen = time_frozen and absf(battle.battle_elapsed() - frozen) < .001

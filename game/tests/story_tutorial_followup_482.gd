@@ -45,6 +45,16 @@ func run():
     if b.story_entry_active() and b.story_entry_fraction()>=.99:b.dismiss_story_entry()
     if b.story_demo!=null:
      var demo=b.story_demo
+     if demo.waiting_for_uram() and not seen.has("input"):
+      seen.input=true
+      var frozen_at=b.elapsed
+      for wait_frame in 60:h._process(1./30.)
+      ck(b.elapsed==frozen_at and demo.waiting_for_uram(),"wait for player")
+      for down in [true,false]:
+       var ev=InputEventScreenTouch.new()
+       ev.position=b.huds[1].portrait_button.get_global_rect().get_center()
+       ev.pressed=down
+       root.push_input(ev,true)
      if demo.phase=='arrive' and number==4:
       var other=b.units.filter(func(u):return u.id!='saebom').map(func(u):return [u.feet,u.hp])
       if frozen.is_empty():frozen=other
@@ -79,7 +89,7 @@ func run():
       traces.append({'stage':number,'size':str(dims),'events':demo.events,'casts':casts,'hits':b.hits})
       done=true;break
     if frame%2==0:await process_frame
-   ck(done,'first-entry demonstration completes without any forced user input')
+   ck(done,'first-entry demonstration completes after Uram touch')
    if is_instance_valid(b) and number==4:
     # Simulate the mobile camera branch that diverged when story controls took ownership.
     h.pc_hunt_frame_locked=false;h.zoom=1.1;h.update_camera(0.)

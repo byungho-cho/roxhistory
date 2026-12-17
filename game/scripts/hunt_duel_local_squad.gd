@@ -151,8 +151,17 @@ var charge_interval := 20.0
 var charge_rng := RandomNumberGenerator.new()
 var story_auto_parry_used := false
 
+var stag_practice := false
+
+func schedule_stag_practice() -> void:
+	if ended or story_join_slot != 2 or story_encounter.get("number",0) != 4 or units[ally_slots].hp <= 0 or stag_practice:return
+	stag_practice = true
+	story_encounter.charges = 1
+	charge_interval = 15.
+	next_charge = battle_elapsed() + charge_interval
+
 func _scheduled_charge_stage() -> bool:
-	return story_encounter.has("schedule") or story_encounter.get("number", 0) in [5, 6, 7, 8, 9, 10]
+	return stag_practice or story_encounter.has("schedule") or story_encounter.get("number", 0) in [5, 6, 7, 8, 9, 10]
 
 func _scheduled_boss() -> bool:
 	return story_encounter.get("number", 0) in [5, 10,15,20,25,30,35,40]
@@ -215,6 +224,7 @@ func story_allows(i: int, move: String) -> bool:
 func _story_enemy_can_use_skill(unit: Dictionary) -> bool:
 	if story_encounter.is_empty():
 		return true
+	if stag_practice:return unit.slot == ally_slots
 	if story_encounter.has("dangerous"):
 		if unit.slot-ally_slots not in story_encounter.dangerous:return false
 		if not _scheduled_boss() and unit.get("special_used",false):return false
@@ -1283,6 +1293,7 @@ func _advance_uram_spirit_parry() -> void:
 func _target(i:int)->int:
 	if i >= ally_slots:
 		if _story_uram_tank() and units[1].hp>0 and float(units[i].get("uram_spirit_taunt_start",0.))<=elapsed and float(units[i].get('uram_taunted_until',0.))>elapsed:return 1
+		if stag_practice and charge_count == 0 and i == ally_slots and battle_elapsed() >= next_charge and units[1].hp>0:return 1
 		if story_uram_opening_targets.has(i) and units[1].hp>0:return 1
 		if i == ally_slots and _story_teaching_first_charge():
 			return 1
@@ -3708,8 +3719,8 @@ func _draw_pose(dt:float)->void:
 				var d:Vector2=units[j].feet-u.feet
 				var heading:=_ground_heading(actor.preview.camera,d)
 				var facing:=heading
-				if i >= ally_slots and j == 1 and story_join_slot == 1 and story_uram_opening_targets.has(i):
-					actor.preview.pivot.rotation.y = facing
+				if i >= ally_slots and story_join_slot == 1:
+					actor.preview.pivot.rotation.y = facing if j == 0 else rotate_toward(actor.preview.pivot.rotation.y, facing, TAU * maxf(0.,dt))
 				elif i >= ally_slots and j == 1 and float(u.get("uram_taunted_until", 0.0)) > elapsed:
 					actor.preview.pivot.rotation.y = rotate_toward(actor.preview.pivot.rotation.y, facing, TAU * maxf(0., dt))
 				elif not story_encounter.is_empty() and u.move in ["idle","walk","run","attack","hit"]:
@@ -3971,7 +3982,7 @@ func _paint_bars()->void:
 func _shows_charge_clock(i:int, u:Dictionary)->bool:
 	if i != ally_slots or ended or u.hp <= 0 or u.move == "skill":return false
 	if charge_count >= int(story_encounter.get("charges",3)):return false
-	return _scheduled_boss() or (story_encounter.get("number",0) in [6,7,8,9] and _story_enemy_can_use_skill(u))
+	return stag_practice or _scheduled_boss() or (story_encounter.get("number",0) in [6,7,8,9] and _story_enemy_can_use_skill(u))
 
 func _paint_charge_clock(at:Vector2)->void:
 	var left := maxf(0., next_charge - battle_elapsed())

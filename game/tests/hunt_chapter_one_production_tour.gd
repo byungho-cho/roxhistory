@@ -87,6 +87,12 @@ func run() -> void:
       ck(b.units[slot].hp>0 and not b.units[slot].story_dormant,"reinforcement enters alive")
      before_join=b.story_entry_done
      demo_seen=demo_seen or b.story_demo_active()
+     if b.story_demo_active() and b.story_demo.waiting_for_uram():
+      for down in [true,false]:
+       var press:=InputEventScreenTouch.new()
+       press.position=b.huds[1].portrait_button.get_global_rect().get_center()
+       press.pressed=down
+       h._handle_story_cutin_pointer(press)
      if b.story_entry_done and not b.story_controls_locked():break
     ck(guide_frames==240,"only tap advances introduction")
     var taps: Array=[]

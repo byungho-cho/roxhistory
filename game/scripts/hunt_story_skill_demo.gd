@@ -55,7 +55,7 @@ func begin(stage:int,slot:int):
  battle.hud_parent.add_child(cursor);cursor.hide()
  var ink:=preload("res://scripts/hunt_guide_ink.gd").new()
  ink.name="DemonstrationCaption"
- ink.size=Vector2(184,36)
+ ink.size=Vector2(230,36)
  ink.unit=.76
  cursor.add_child(ink)
  caption=Label.new()
@@ -68,7 +68,7 @@ func begin(stage:int,slot:int):
  caption.add_theme_color_override('font_color',ink.GOLD)
  ink.add_child(caption)
 
-func is_ready_slot(slot:int)->bool:return active and slot==target and phase in ['ready','windup','press']
+func is_ready_slot(slot:int)->bool:return active and slot==target and phase in ['ready','windup','await_input','press']
 func accepts_request(slot:int)->bool:return active and phase=='press' and target==slot
 func advances(slot:int)->bool:
  if phase in ['windup','press'] and number==4 and target==1:return slot==attacker
@@ -88,7 +88,7 @@ func _ready_skill(slot:int):
 func _cursor():
  if not is_instance_valid(cursor):return
  # The prompt leads the demonstration, while the real press still has its original timing.
- cursor.visible=phase in ['ready','windup','press'] or (phase=='cast' and age<.25)
+ cursor.visible=phase in ['ready','windup','await_input','press'] or (phase=='cast' and age<.25)
  var hud:Control=battle.hud_parent
  var button:Button=battle.huds[maxi(0,target)].portrait_button
  var rect:Rect2=hud.get_global_transform().affine_inverse()*button.get_global_rect()
@@ -101,6 +101,17 @@ func _cursor():
  cursor.modulate.a=1.-smoothstep(.04,.25,age) if phase=='cast' else (smoothstep(0.,.12,age) if phase=='ready' else 1.)
  cursor.queue_redraw()
 
+func waiting_for_uram()->bool:
+ return active and phase=='await_input' and target==1
+
+func confirm_uram():
+ if waiting_for_uram():_press()
+
+func _await_uram():
+ phase='await_input';age=0.
+ caption.text="우람의 궁극기를 눌러 보세요" if number==3 else "우람을 눌러 패링하세요"
+ _event('await_input',1)
+
 func _press():
  phase='press';age=0.
  battle.huds[target].portrait_button.toggle_mode=true
@@ -112,16 +123,24 @@ func _finish():
  active=false;phase='done';target=-1
  if is_instance_valid(cursor):cursor.queue_free()
  for unit in battle.units:unit.next=maxf(float(unit.next),battle.elapsed+.2)
- battle._check_battle_end();_event('finished')
+ battle._check_battle_end()
+ if number==4:battle.schedule_stag_practice()
+ _event('finished')
 
 const SETTLE_SECONDS := 2.5
 const EXPLANATION_SECONDS := 1.5
 
 func reading()->bool:
- return phase=='settle' or (phase=='ready' and age<EXPLANATION_SECONDS)
+ return waiting_for_uram() or phase=='settle' or (phase=='ready' and age<EXPLANATION_SECONDS)
 
 func tick(delta:float):
  if not active:return
+ if waiting_for_uram():
+  _cursor()
+  return
+ if phase=='windup':
+  var stag:Dictionary=battle.units[attacker]
+  if stag.contact-stag.age<=.8:delta*=.15
  var holding:=reading()
  var dt:=maxf(0.,delta);age+=dt
  if holding:
@@ -152,10 +171,11 @@ func tick(delta:float):
    if battle.units[attacker].hp<=0:attacker=battle._target(1)
    if attacker<battle.ally_slots:_finish();return
    battle._begin(attacker,'skill',1);phase='windup';age=0.;_event('parry_windup',attacker)
+  elif target==1:_await_uram()
   else:_press()
  elif phase=='windup':
   var enemy:Dictionary=battle.units[attacker]
-  if enemy.contact>=0. and enemy.contact-enemy.age<=.45:_press()
+  if enemy.contact>=0. and enemy.contact-enemy.age<=.45:_await_uram()
  elif phase=='press' and age>=.10:
   # The same request consumes3SP, emits skill_started, and starts the approved effects.
   battle._request('chain',target,true)
