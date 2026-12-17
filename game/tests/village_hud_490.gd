@@ -60,7 +60,11 @@ func run():
 			await tap(app.craft_button.get_global_rect().get_center());await frames(3)
 			ck(not is_instance_valid(app.craft_menu),"second craft tap closes submenu")
 			await tap(app.craft_button.get_global_rect().get_center());await frames(2)
-			await tap(Vector2(25,25));await frames(2)
+			var shade=app.craft_menu.get_node("CraftShade")
+			ck(shade.get_global_rect().has_point(Vector2(app.w,app.h)*.5) and shade.mouse_filter==Control.MOUSE_FILTER_IGNORE,"craft shade covers village without blocking buttons")
+			var hero_at=app.world.player.position
+			await tap(Vector2(app.w*.45,app.h*.45));await frames(4)
+			ck(app.world.player.position.distance_to(hero_at)<.1 and not app.building_menu.visible,"dismissal does not move Han or select a building")
 			ck(not is_instance_valid(app.craft_menu),"outside tap closes craft menu")
 			await tap(app.craft_button.get_global_rect().get_center());await frames(2)
 			await tap(app.action_row.get_node("InventoryButton").get_global_rect().get_center());await frames(3)
@@ -70,7 +74,7 @@ func run():
 			var b=app.action_row.get_child(i)
 			if i>0:
 				var prior=app.action_row.get_child(i-1)
-				ck(is_equal_approx(b.position.x-prior.position.x,91.*k*1.3),"compact right menu pitch "+str(i))
+				ck(is_equal_approx(b.position.x-prior.position.x,83.*k*1.3),"compact right menu pitch "+str(i))
 			ck(b.get_node("ActionVisual").pedestal.texture==VillageHudArt.PLINTH,"shared main plinth "+str(i))
 			ck(b.get_global_rect().end.x<=app.menu_toggle.get_global_rect().position.x+.1,"menu hit avoids toggle "+str(i))
 		ck(app.stage.get_node("JournalButton/EntryIcon").texture==VillageHudArt.MISSION,"mission single document")

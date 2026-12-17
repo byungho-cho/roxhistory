@@ -222,9 +222,23 @@ func position_info()->void:
 		if side_actions:at.x=position.x+(size.x-info.size.x)*.5
 		at.x=clampf(at.x,left,right)
 		at.y=clampf(center.y-info.size.y*.5,top,maxf(top,below))
+		# A side panel can extend beside the actions, provided it clears them.
+		var actions:=Rect2(position,size).grow(6.)
 		for hud in fixed:
-			if Rect2(at,info.size).intersects(hud) and hud.end.y+6.<=below:
-				at.y=hud.end.y+6.
+			if not Rect2(at,info.size).intersects(hud):continue
+			var lower:=Vector2(at.x,hud.end.y+6.)
+			var candidate:=Rect2(lower,info.size)
+			if candidate.end.y>layout_bottom:continue
+			if candidate.intersects(actions):
+				lower.x=actions.end.x if side>0. else actions.position.x-info.size.x
+				if side_actions or lower.x<left or lower.x>right:continue
+				candidate.position=lower
+			var clear:=true
+			for other in fixed:
+				if candidate.intersects(other):clear=false;break
+			if clear:
+				at=lower
+				break
 		pointer.rotation=side*PI*.5
 		pointer.global_position=Vector2(at.x if side>0 else at.x+info.size.x,clampf(center.y,at.y+10.,at.y+info.size.y-10.)).round()
 	else:

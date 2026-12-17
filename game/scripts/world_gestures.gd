@@ -54,9 +54,12 @@ func ui_hit(at: Vector2) -> bool:
 	return false
 func _input(event: InputEvent) -> void:
 	if app.screen=="play" and is_instance_valid(app.craft_menu) and (event is InputEventScreenTouch or event is InputEventMouseButton):
-		# Dismiss on press without consuming the new target's input.
-		if event.pressed and not app.craft_menu.get_global_rect().has_point(event.position) and not app.craft_button.get_global_rect().has_point(event.position):
+		if event.pressed and (event is InputEventScreenTouch or event.button_index==MOUSE_BUTTON_LEFT) and not app.craft_menu.get_global_rect().has_point(event.position) and not app.craft_button.get_global_rect().has_point(event.position):
 			app.close_craft_menu()
+			# Let other UI buttons receive this press, but never start a world gesture.
+			if not ui_hit(event.position):
+				get_viewport().set_input_as_handled()
+				return
 	if is_instance_valid(app.intro_cloud):return
 	if app.village_entry_active():
 		if event.is_action_pressed("ui_cancel"):app.finish_village_entry()

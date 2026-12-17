@@ -67,6 +67,20 @@ func run()->void:
 			drift=maxf(drift,(focus.get_global_transform_with_canvas()*light).distance_to(plot.merge(facade).get_center()))
 	print("Building focus max drift ",drift)
 	check(menu.visible and drift<1.,"Highlight tracks final camera framing while dragging")
+	app.toggle_craft_menu()
+	await frames(3)
+	check(not menu.visible and not focus.visible and is_instance_valid(app.craft_menu),"Craft replaces building actions and spotlight")
+	var start_at:Vector2=app.world.player.position
+	for down in [true,false]:
+		var click:=InputEventMouseButton.new()
+		click.button_index=MOUSE_BUTTON_LEFT
+		click.pressed=down
+		click.position=Vector2(app.w*.43,app.h*.45)
+		root.push_input(click,true)
+		await process_frame
+	await frames(8)
+	check(not is_instance_valid(app.craft_menu) and not menu.visible and app.world.player.position.distance_to(start_at)<.1,"Mouse dismissal only closes craft")
+	check(menu.show_at(sprite.get_global_transform_with_canvas()*Vector2.ZERO),"Reopen after craft")
 	app.switch_map_scene()
 	await frames(4)
 	check(not menu.visible and app.world_map_open,"Map closes menu")

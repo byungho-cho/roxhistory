@@ -1808,6 +1808,8 @@ func toggle_craft_menu()->void:
 	if is_instance_valid(craft_menu):
 		close_craft_menu()
 		return
+	if is_instance_valid(building_menu) and building_menu.visible:building_menu.close()
+	if build_side.visible:build_side.hide()
 	var k:=VillageHudArt.factor(self)*1.3*.8
 	craft_menu=Control.new()
 	craft_menu.name="CraftMenu"
@@ -1817,6 +1819,12 @@ func toggle_craft_menu()->void:
 	craft_menu.size=Vector2(360,91)
 	var center_x:=action_row.position.x+craft_button.get_rect().get_center().x
 	craft_menu.position=Vector2(center_x-craft_menu.size.x*k*.5,action_row.position.y-88.*k)
+	# Keep this shade behind the menu and out of its input rectangle.
+	var shade:=picture(craft_menu,build_side.shade.texture,Rect2(-craft_menu.position/k,Vector2(w,h)/k))
+	shade.name="CraftShade"
+	shade.stretch_mode=TextureRect.STRETCH_SCALE
+	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	shade.modulate.a=.55
 	var base:=picture(craft_menu,preload("res://assets/ui/forge526/stone-slab.png"),Rect2(0,32,360,59))
 	base.stretch_mode=TextureRect.STRETCH_SCALE
 	for i in 3:
