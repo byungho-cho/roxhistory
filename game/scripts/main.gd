@@ -1937,7 +1937,7 @@ func apply_menu_state(animated:bool=false)->void:
 	if menu_tween:menu_tween.kill()
 	var k:=VillageHudArt.factor(self)*1.3
 	var action_count:=VILLAGE_ACTIONS.size()
-	var stride:=91.0*k
+	var stride:=VillageHudArt.MENU_STEP*k
 	var width:=stride*(action_count-1)+138.*k
 	action_row.size=Vector2(width,103*k)
 	action_row.position=Vector2(w-VillageHudArt.inset(self).x-width,VillageHudArt.footer(self))

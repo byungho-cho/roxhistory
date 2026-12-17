@@ -2,12 +2,7 @@ extends Sprite2D
 ## Shared directional animation textures keep the costs independent of the number of residents.
 const APPROVED_FRAME := Vector2(80, 100)
 const APPROVED_FLOOR := Vector2(40, 89)
-const APPROVED_COLUMNS := 32
-const STONE_COLUMNS := 8
 const CARRY_RENDER_SCALE := 1.5
-const CARRY_COLUMNS := 32
-const WALK_SAMPLES := 96
-const CARRY_SAMPLES := 64
 const APPROVED_SIZE_ADJUSTMENT := 1.1
 # Each entry is the first sample, sample count, and clip length at 30 source frames per second.
 const APPROVED_ROWS := {
@@ -18,17 +13,20 @@ const APPROVED_ROWS := {
 	"stone": Vector3i(0, 24, 30), "carry_wood": Vector3i(0, 64, 96),
 	"carry_stone": Vector3i(64, 64, 96), "carry_grain": Vector3i(128, 64, 96),
 }
-const APPROVED_MAN := preload("res://assets/characters/residents/res053-man.png")
-const APPROVED_WOMAN := preload("res://assets/characters/residents/res053-woman.png")
-const STONE_MAN := preload("res://assets/characters/residents/res053-man-stone.png")
-const STONE_WOMAN := preload("res://assets/characters/residents/res053-woman-stone.png")
-const CARRY_MAN := preload("res://assets/characters/residents/res053-man-carry.png")
-const CARRY_WOMAN := preload("res://assets/characters/residents/res053-woman-carry.png")
-const WALK_MAN := preload("res://assets/characters/residents/res053-man-walk96.png")
-const WALK_WOMAN := preload("res://assets/characters/residents/res053-woman-walk96.png")
+const APPROVED_MAN := preload("res://assets/characters/residents/res053-man-hq.res")
+const APPROVED_WOMAN := preload("res://assets/characters/residents/res053-woman-hq.res")
+const STONE_MAN := preload("res://assets/characters/residents/res053-man-stone-hq.res")
+const STONE_WOMAN := preload("res://assets/characters/residents/res053-woman-stone-hq.res")
+const CARRY_MAN := preload("res://assets/characters/residents/res053-man-carry-hq.res")
+const CARRY_WOMAN := preload("res://assets/characters/residents/res053-woman-carry-hq.res")
+const WALK_MAN := preload("res://assets/characters/residents/res053-man-walk96-hq.res")
+const WALK_WOMAN := preload("res://assets/characters/residents/res053-woman-walk96-hq.res")
 const DISPLAY_SIZE_MULTIPLIER := 1.5
 const GRAIN_HARVEST_SECONDS := 1.2
 const CONTACTS := {"wood": [35.0 / 30.0, 65.0 / 30.0], "stone": [25.0 / 30.0]}
+var last_tile := -1
+var frames: PackedVector4Array
+var anchors: PackedVector2Array
 var direction_index:=0
 var variant:="sturdy_male"
 var shown_state := "idle"
@@ -86,26 +84,24 @@ func _pose_approved(state: String, fraction: float) -> void:
 	var tile := (track.x + floori(fraction * track.y)) * 4 + direction_index
 	var female := variant == "female"
 	var atlas := APPROVED_WOMAN if female else APPROVED_MAN
-	var columns := APPROVED_COLUMNS
 	var render_scale := 1.0
 	if state == "stone":
 		atlas = STONE_WOMAN if female else STONE_MAN
-		columns = STONE_COLUMNS
 	elif state.begins_with("carry_"):
 		atlas = CARRY_WOMAN if female else CARRY_MAN
-		columns = CARRY_COLUMNS
 		render_scale = CARRY_RENDER_SCALE
-		var kind := ["carry_wood", "carry_stone", "carry_grain"].find(state)
-		tile = (kind * CARRY_SAMPLES + floori(fraction * CARRY_SAMPLES)) * 4 + direction_index
 	elif state == "walk":
 		atlas = WALK_WOMAN if female else WALK_MAN
-		tile = floori(fraction * WALK_SAMPLES) * 4 + direction_index
+	if texture == atlas and tile == last_tile:
+		return
+	last_tile = tile
 	if texture != atlas:
 		texture = atlas
-	# Cargo expands the canvas for the load; body pixels retain the same world scale.
-	# Keep display_scale unchanged for the separate, approved training-yard actor.
-	scale = Vector2.ONE * display_scale(female) * APPROVED_SIZE_ADJUSTMENT
-	position = -APPROVED_FLOOR * render_scale * scale
-	var frame_size := APPROVED_FRAME * render_scale
-	region_rect = Rect2(Vector2(tile % columns, floori(float(tile) / columns)) * frame_size, frame_size)
+		frames = atlas.get_meta("rects")
+		anchors = atlas.get_meta("offsets")
+	var frame := frames[tile]
+	var unit := display_scale(female) * APPROVED_SIZE_ADJUSTMENT * .5
+	scale = Vector2.ONE * unit
+	position = (anchors[tile] - APPROVED_FLOOR * render_scale * 2.) * unit
+	region_rect = Rect2(frame.x, frame.y, frame.z, frame.w)
 	shown_state = state

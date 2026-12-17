@@ -2,6 +2,8 @@ class_name VillageHudArt
 extends RefCounted
 ## 00126 / Figma 5845:367. Geometry is in the supplied 1265×706 canvas.
 const ART := "res://assets/ui/village-hud-00126/"
+# Half the former 16px gap between 75px stones. Touch bounds remain 82px.
+const MENU_STEP := 83.0
 const PLINTH := preload(ART+"menu_obsidian_plinth.png")
 const MISSION := preload(ART+"shortcut_mission_document.png")
 const REWARD := preload(ART+"shortcut_reward_pouch.png")

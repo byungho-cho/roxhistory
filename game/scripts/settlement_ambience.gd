@@ -8,10 +8,10 @@ var prev_key:=""
 var original:Material
 var shore:ShaderMaterial
 static var canoe_shader:Shader
-const REST:=preload("res://assets/characters/residents/res053-man.png")
-const REST_F:=preload("res://assets/characters/residents/res053-woman.png")
-const WALKER:=preload("res://assets/characters/residents/res053-man-walk96.png")
-const WALKER_F:=preload("res://assets/characters/residents/res053-woman-walk96.png")
+const REST:=preload("res://assets/characters/residents/res053-man-hq.res")
+const REST_F:=preload("res://assets/characters/residents/res053-woman-hq.res")
+const WALKER:=preload("res://assets/characters/residents/res053-man-walk96-hq.res")
+const WALKER_F:=preload("res://assets/characters/residents/res053-woman-walk96-hq.res")
 var app:Node
 static var haze:GradientTexture2D
 
@@ -95,9 +95,11 @@ func resident(art:TextureRect,key:String) -> void:
 		tile=floori(fposmod(clock*30./122.,1.)*24)*4+(3 if back else 1)
 	var h:=art.size.x*(.203 if large else .189)
 	var sc:=h/100.
-	var frame:=Rect2(Vector2(tile%32,floori(float(tile)/32.))*Vector2(80,100),Vector2(80,100))
+	var b:Vector4=sprite.get_meta("rects")[tile]
+	var offset:Vector2=sprite.get_meta("offsets")[tile]
+	var frame:=Rect2(b.x,b.y,b.z,b.w)
 	draw_texture_rect(haze,Rect2(pos-Vector2(24,8)*sc,Vector2(48,16)*sc),false,Color(.07,.03,.01,.8))
-	draw_texture_rect_region(sprite,Rect2(pos-Vector2(40,89)*sc,Vector2(80,100)*sc),frame)
+	draw_texture_rect_region(sprite,Rect2(pos+(offset-Vector2(80,178))*sc*.5,frame.size*sc*.5),frame)
 
 
 func puff(point:Vector2,r:float,tint:Color) -> void:

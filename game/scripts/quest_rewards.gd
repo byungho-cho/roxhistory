@@ -60,7 +60,7 @@ static func install_entry(app:Node)->Label:
 	app.picture(summon,preload("res://assets/ui/folio181/menu-upper.png"),Rect2((Vector2(41-upper.x*.5,13)-pivot*.10)*k,upper*k*1.10))
 	caption(app,summon,"영웅 소환",Rect2(Vector2(9.5,69)*k,Vector2(62,20)*k),roundi(11*k),CREAM)
 	entry_art(app,journal,VillageHudArt.MISSION,"임무",1.0)
-	var button:=art_button(app,app.stage,"QuestRewardEntry",Rect2(at+Vector2(91*k,0),Vector2(82,103)*k),func():
+	var button:=art_button(app,app.stage,"QuestRewardEntry",Rect2(at+Vector2(VillageHudArt.MENU_STEP*k,0),Vector2(82,103)*k),func():
 		if not app.modal and not app.world_map_open and not app.map_transition_active:open(app),"")
 	button.z_index=35
 	entry_art(app,button,VillageHudArt.REWARD,"보상",1.0)

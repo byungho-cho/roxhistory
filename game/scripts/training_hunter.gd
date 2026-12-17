@@ -3,9 +3,9 @@ extends Node2D
 ## Presentation-only practice actor using the current resident models.
 
 const RESIDENT_SPRITE := preload("res://scripts/resident_sprite.gd")
-const PRACTICE_ATLAS := preload("res://assets/characters/residents/res053-training.png")
-const FRAME_SIZE := Vector2(112, 104)
-const FLOOR := Vector2(56, 89)
+const PRACTICE_ATLAS := preload("res://assets/characters/residents/training-hq.res")
+const FRAME_SIZE := Vector2(224, 208)
+const FLOOR := Vector2(112, 178)
 const COLUMNS := 8
 const SAMPLES := 32
 const PRACTICE_SECONDS := 2.2
@@ -26,7 +26,7 @@ func _ready() -> void:
 	visual.region_filter_clip_enabled = true
 	visual.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	visual.texture = PRACTICE_ATLAS
-	visual.scale = Vector2.ONE * RESIDENT_SPRITE.display_scale(false)
+	visual.scale = Vector2.ONE * RESIDENT_SPRITE.display_scale(false) * .5
 	visual.position = -FLOOR * visual.scale
 	add_child(visual)
 	show_practice_frame(0.0)

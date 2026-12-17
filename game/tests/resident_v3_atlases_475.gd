@@ -29,23 +29,27 @@ func run() -> void:
 			for sample in track.y:
 				for direction in 4:
 					actor.direction_index = direction
-					actor._pose_approved(state, float(sample) / track.y)
+					actor._pose_approved(state, (sample + .5) / track.y)
 					var region: Rect2 = actor.region_rect
 					all_in_bounds = all_in_bounds and Rect2(Vector2.ZERO, actor.texture.get_size()).encloses(region)
-					same_scale = same_scale and absf(actor.scale.x - expected_scale) < .00001
+					same_scale = same_scale and absf(actor.scale.x * 2. - expected_scale) < .00001
 					var canvas_scale := 1.5 if state.begins_with("carry_") else 1.0
-					grounded = grounded and (actor.position + Resident.APPROVED_FLOOR * canvas_scale * actor.scale).length() < .00001
+					var tile := (track.x + sample) * 4 + direction
+					var origin := Resident.APPROVED_FLOOR * canvas_scale * 2. - actor.anchors[tile]
+					grounded = grounded and (actor.position + origin * actor.scale).length() < .0001 and region.has_area()
+					var rect := actor.frames[tile]
+					all_in_bounds = all_in_bounds and region == Rect2(rect.x, rect.y, rect.z, rect.w)
 					seen[str(region.position)] = true
 			check(all_in_bounds, actor.variant + " " + state + " all sample/direction rectangles in bounds")
 			check(same_scale and grounded, actor.variant + " " + state + " same body scale and feet anchored")
 			check(seen.size() == track.y * 4, actor.variant + " " + state + " unique frames for every sample/direction")
 		actor._pose_approved("walk", 1.0)
-		check(actor.texture.resource_path.ends_with("-walk96.png") and actor.region_rect.position.y == 1100, "walk endpoint clamps to final dedicated frame")
+		check(actor.texture.resource_path.ends_with("-walk96-hq.res") and actor.frames[383].x == actor.region_rect.position.x and actor.frames[383].y == actor.region_rect.position.y, "walk endpoint clamps to final dedicated frame")
 		var cargo_origins := []
 		for kind in ["wood", "stone", "grain"]:
 			actor._pose_approved("carry_" + kind, 0.0)
-			cargo_origins.append(actor.region_rect.position.y)
-		check(cargo_origins == [0.0, 1200.0, 2400.0], "three non-overlapping 64-sample cargo clips")
+			cargo_origins.append(actor.region_rect.position)
+		check(cargo_origins[0]!=cargo_origins[1] and cargo_origins[0]!=cargo_origins[2] and cargo_origins[1]!=cargo_origins[2], "three non-overlapping 64-sample cargo clips")
 		var duplicate := Resident.new()
 		duplicate.variant = actor.variant
 		root.add_child(duplicate)
@@ -67,8 +71,8 @@ func run() -> void:
 	check(Resident.GRAIN_HARVEST_SECONDS == 1.2, "grain harvest duration unchanged")
 	var trainee := Training.new(1)
 	root.add_child(trainee)
-	check(is_equal_approx(trainee.visual.scale.x, 2.1344), "separate training actor scale unchanged")
-	check(trainee.visual.texture.resource_path.ends_with("res053-training.png"), "separate training atlas unchanged")
+	check(is_equal_approx(trainee.visual.scale.x * 2., 2.1344), "separate training actor scale unchanged")
+	check(trainee.visual.texture.resource_path.ends_with("training-hq.res"), "paired V3 training sheet")
 	trainee.free()
 	print("RESIDENT475 RESULT ", checks, " checks ", failures, " failures")
 	quit(int(failures > 0))

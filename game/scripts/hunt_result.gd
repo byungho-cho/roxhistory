@@ -3,7 +3,7 @@ extends Control
 const ART := "res://assets/ui/hunt-result/"
 const FAILURE_ROW_WIDTH := 436.0
 const CTA_WIDTH := 152.0
-const VICTORY_CTA_SIZE := Vector2(156,44)
+const VICTORY_CTA_SIZE := Vector2(172,51)
 const VICTORY_CTA_GAP := 14.0
 const TITLE_ART := [preload("res://assets/ui/result-title-00122/defeat-title.svg"),preload("res://assets/ui/result-title-00122/victory-title.svg")]
 const BRUSH_ART := [preload("res://assets/ui/result-title-00122/defeat-brush.svg"),preload("res://assets/ui/result-title-00122/victory-brush.svg")]
@@ -42,55 +42,15 @@ var village_back: DemoButton
 var presentation_skipped := false
 var skip_pointers: Dictionary[int, bool] = {}
 
-const ACTOR_MASK := """
-shader_type canvas_item;
-void fragment() {
-	vec2 uv = UV * vec2(0.5, 1.0);
-	vec3 rgb = texture(TEXTURE, uv).rgb;
-	float matte = texture(TEXTURE, uv + vec2(0.5, 0.0)).r;
-	COLOR = vec4(rgb, smoothstep(0.025, 0.975, matte));
-}
-"""
-
 const RES := "res://assets/ui/hunt-result/res065/"
 const STAR_TIMES := [0.70, 1.20, 1.77]
-const BLOOMS := [
-	[Vector2(472,158),.867,161,Color("ffe094")],
-	[Vector2(125,217),1.033,115,Color("ffc8a5")],
-	[Vector2(829,201),1.033,115,Color("a7ddf2")],
-	[Vector2(357,113),1.77,49,Color("aad8eb")],
-	[Vector2(731,296),2.08,57,Color("ffc8a5")],
-	[Vector2(895,132),2.42,38,Color("ffe094")],
-	[Vector2(89,284),3.59,52,Color("ffe094")],
-	[Vector2(785,261),3.87,42,Color("ffc8a5")],
-]
-const LIGHT := """
-shader_type canvas_item;
-uniform bool victory = true;
-uniform float level = 1.0;
-uniform vec2 presentation_size = vec2(1.0);
-uniform vec2 presentation_offset = vec2(0.0);
-void fragment() {
-	vec2 p = (UV-presentation_offset)/presentation_size;
-	float radial = (1.0-smoothstep(0.0,1.0,length((p-vec2(.25,.46))/vec2(.41,.73))));
-	if (victory) {
-		// Dim the existing battlefield, with a restrained warm pool behind Han.
-		// Actor and UI are drawn after this layer and retain their own colours.
-		COLOR = vec4(mix(vec3(.0),vec3(.98,.70,.27),radial*.70), .50-radial*.16);
-	} else {
-		COLOR = vec4(vec3(.035,.025,.02), .48);
-	}
-}
-"""
 var plate: Control
-var grade: ShaderMaterial
 var grade_layer: ColorRect
 var header: Control
 var title_group: Control
 var reward_group: Control
 var coin_count: Label
 var progress_note: Label
-var bonus: Node2D
 var result_audio: AudioStreamPlayer
 var sound_started := false
 
@@ -109,22 +69,11 @@ func _ready() -> void:
 	grade_layer = ColorRect.new()
 	grade_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	grade_layer.size = plate.size
-	var light_shader := Shader.new()
-	light_shader.code = LIGHT
-	grade = ShaderMaterial.new()
-	grade.shader = light_shader
-	grade.set_shader_parameter("victory",won)
-	grade_layer.material = grade
 	plate.add_child(grade_layer)
 	if not won:
 		smoke=preload("res://scripts/result_smoke_00121.gd").new()
 		plate.add_child(smoke)
 	make_actor()
-	bonus = Node2D.new()
-	bonus.name = "Res065Bursts"
-	plate.add_child(bonus)
-	bonus.draw.connect(draw_bursts)
-	bonus.z_as_relative=false;bonus.z_index=4000
 	title_group = section(plate,"ResultTitleGroup")
 	make_title()
 	build_header()
@@ -143,20 +92,22 @@ func _ready() -> void:
 		if not first_story_attempt:build_participants()
 	result_audio = AudioStreamPlayer.new()
 	result_audio.bus=&"SFX"
-	result_audio.volume_db=-5.5
-	result_audio.name = "Res065OneShot"
-	var sound_file := "defeat-final.ogg"
-	if won:
-		sound_file = "victory-%d-stars.ogg" % stars if stars in [1,2] else "victory-final.ogg"
-	result_audio.stream = load(RES+sound_file)
+	result_audio.name="Res065OneShot"
+	var mix:="victory%d"%clampi(stars,1,3) if won else "defeat"
+	result_audio.stream=load("res://scripts/result191/"+mix+".res")
 	add_child(result_audio)
 	resized.connect(fit.bind(plate))
 	fit(plate)
+	ceremony=preload("res://scripts/result191/ceremony.gd").new()
+	plate.add_child(ceremony)
+	plate.move_child(ceremony,title_group.get_index())
+	ceremony.setup(self)
+	if reduced_motion:elapsed=ACTOR_MOTION_SECONDS
 	update_reveal()
-	if won:
-		play_result_audio()
+	play_result_audio()
 	set_process(true)
 
+var ceremony
 func fit(layout: Control) -> void:
 	var factor:=maxf(.01,minf(size.x/960.,size.y/540.))
 	layout.size=Vector2(size.x/factor,size.y/factor)
@@ -165,46 +116,8 @@ func fit(layout: Control) -> void:
 	fit_result(layout)
 
 func fit_result(layout:Control)->void:
-	# The approved image is a 4:3 field contained by a wider Figma frame.
-	# Anchor to the actual game viewport; never reproduce its black side margins.
-	var axis:=layout.size.x*.6556
-	title_group.position=Vector2(axis-216.,0)
-	stage_label.position=Vector2(0,layout.size.y*.196)
-	stage_label.add_theme_font_size_override("font_size",24)
-	var ref_scale:=minf(layout.size.x/1445.,layout.size.y/1089.)
-	var index:=1 if won else 0
-	for pair in [[result_title_art,TITLE_RECTS[index]],[title_brush,BRUSH_RECTS[index]]]:
-		var art:TextureRect=pair[0];var rect:Rect2=pair[1]
-		art.position=Vector2(216.+(rect.position.x-947.5)*ref_scale,rect.position.y*ref_scale)
-		art.size=rect.size*ref_scale
-	result_title.position=result_title_art.position
-	result_title.size=result_title_art.size
-	# Keep measured boxes apart at wide as well as tall aspect ratios.
-	stage_label.position.y=minf(stage_label.position.y,result_title_art.position.y-42.)
-	var brush_bottom:=title_brush.position.y+title_brush.size.y
-	if is_instance_valid(title_ash):title_ash.scale=result_title_art.size/TITLE_ART[index].get_size()
-	var message=title_group.get_node_or_null("DefeatMessage")
-	if message:message.position=Vector2(0,maxf(layout.size.y*.442,brush_bottom+6.))
-	var rows=title_group.get_node_or_null("ResultParticipants")
-	if rows:rows.position.y=layout.size.y*.54
-	if is_instance_valid(participants_heading):participants_heading.position.y=layout.size.y*.494
 	header.position=Vector2(24,24)
-	var button_width:=VICTORY_CTA_SIZE.x*2.+VICTORY_CTA_GAP
-	result_actions.position=Vector2(layout.size.x*.664-button_width*.5,layout.size.y*.784)
-	if rows and message:
-		participants_heading.position.y=maxf(participants_heading.position.y,message.position.y+message.size.y+4.)
-		rows.position.y=maxf(rows.position.y,participants_heading.position.y+participants_heading.size.y+4.)
-		var scale_to_fit:=minf(1.,maxf(.6,(result_actions.position.y-12.-rows.position.y)/114.))
-		rows.scale=Vector2.ONE*scale_to_fit
-		rows.position.x=(432.-(participants.size()*112.-16.)*scale_to_fit)*.5
-	for i in result_actions.get_child_count():
-		var button:Control=result_actions.get_child(i)
-		button.position=Vector2(i*(VICTORY_CTA_SIZE.x+VICTORY_CTA_GAP),0)
-		button.size=VICTORY_CTA_SIZE
-		(button.get_child(0) as TextureRect).size=VICTORY_CTA_SIZE
 	grade_layer.size=layout.size
-	grade.set_shader_parameter("presentation_size",Vector2.ONE)
-	grade.set_shader_parameter("presentation_offset",Vector2.ZERO)
 	var actor_scale:=minf(layout.size.y/540.,layout.size.x/960.*1.45)
 	actor_rect=Rect2(Vector2(layout.size.x*.31-480*actor_scale,layout.size.y*.83-418*actor_scale),Vector2(960,540)*actor_scale)
 	for actor in [result_last,result_first,result_video]:
@@ -213,15 +126,7 @@ func fit_result(layout:Control)->void:
 		var height:=layout.size.y*.82
 		smoke.size=Vector2(height*176./185.,height)
 		smoke.position=Vector2(layout.size.x*.31-smoke.size.x*.5,layout.size.y*.83-height)
-	for i in star_labels.size():
-		star_labels[i].size=Vector2(44,41)
-		star_labels[i].horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		star_labels[i].position=title_group.position+Vector2((432.-star_labels.size()*44.)*.5+44*i,maxf(layout.size.y*.419,brush_bottom+8.))
-	if is_instance_valid(reward_group):
-		var stars_bottom:=brush_bottom
-		for star in star_labels:stars_bottom=maxf(stars_bottom,star.position.y+star.size.y)
-		reward_group.position=title_group.position+Vector2(112,maxf(layout.size.y*.503,stars_bottom+8.))
-	if is_instance_valid(progress_note):progress_note.position.y=maxf(layout.size.y*.57,reward_group.position.y+44.+10.)
+	if is_instance_valid(ceremony):ceremony.reflow()
 
 func stage_caption()->String:
 	var number:int=app.chapter_one_story_number(int(app.hunt_stage))
@@ -392,11 +297,6 @@ func make_actor() -> void:
 	result_video.size=actor_rect.size
 	result_video.volume_db=-80.0
 	result_video.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var shader := Shader.new()
-	shader.code=ACTOR_MASK
-	var mask:=ShaderMaterial.new()
-	mask.shader=shader
-	result_video.material=mask
 	plate.add_child(result_video)
 	result_video.finished.connect(func():
 		finish_actor_motion()
@@ -409,14 +309,15 @@ func play_result_audio() -> void:
 	result_audio.play()
 
 func update_reveal() -> void:
+	if is_instance_valid(ceremony):ceremony.sample(elapsed)
 	var h := clampf((elapsed-1.0)/.40,0,1)
 	header.modulate.a=1.0
 	village_back.disabled=false
 	title_group.modulate.a=1.0
 	var message=title_group.get_node_or_null("DefeatMessage")
 	if message:message.modulate.a=smoothstep(2.27,2.66,elapsed)
-	if is_instance_valid(smoke):smoke.sample(elapsed,reduced_motion,presentation_skipped)
-	if not won and result_title_art.material:result_title_art.material.set_shader_parameter("age",2. if reduced_motion or presentation_skipped else elapsed)
+
+	if not won and not is_instance_valid(ceremony) and result_title_art.material:result_title_art.material.set_shader_parameter("age",2. if reduced_motion or presentation_skipped else elapsed)
 	if is_instance_valid(title_ash):title_ash.sample(elapsed,reduced_motion or presentation_skipped)
 	var rows=title_group.get_node_or_null("ResultParticipants")
 	if rows:rows.modulate.a=smoothstep(2.3,2.7,elapsed)
@@ -433,8 +334,6 @@ func update_reveal() -> void:
 		reward_group.modulate.a=smoothstep(2.15,2.29,elapsed)
 		if is_instance_valid(coin_count):
 			coin_count.modulate.a=smoothstep(2.30,2.52,elapsed)
-	if not won:
-		grade.set_shader_parameter("level",1.0-.42*smoothstep(1.22,2.32,elapsed))
 
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(level_panel) or not is_visible_in_tree() or not app.application_active:
@@ -469,7 +368,6 @@ func skip_presentation() -> void:
 		finish_actor_motion()
 	result_audio.stop()
 	update_reveal()
-	bonus.queue_redraw()
 	set_process(false)
 
 
@@ -487,40 +385,9 @@ func _process(delta: float) -> void:
 	if not app.application_active: return
 	elapsed+=delta
 	update_reveal()
-	if not won and elapsed>=2.30:
-		play_result_audio()
-	if won and not reduced_motion:
-		bonus.queue_redraw()
 	# The approved end pose remains still. No legacy six-second glint restart.
 	if is_instance_valid(result_video) and result_video.is_playing() and result_video.stream_position>.03:
 		result_first.hide()
-
-func draw_bursts() -> void:
-	if not won or reduced_motion or presentation_skipped: return
-	var time := fposmod(elapsed,6.0)
-	for i in BLOOMS.size():
-		var info: Array = BLOOMS[i]
-		var age: float = time-float(info[1])
-		if age<=0 or age>=1.48: continue
-		var phase := smoothstep(0.0,1.15,age)
-		var origin: Vector2 = info[0]
-		var tint: Color = info[3]
-		var rays := 90 if i==0 else (60 if i<=2 else 34)
-		for ray in rays:
-			var angle := TAU*ray/rays + .016*sin(45.0*ray)
-			var axis := Vector2.from_angle(angle)
-			var reach := float(info[2]) * phase * (.78+.20*absf(sin(17.35*ray)))
-			var at := origin + axis*reach + Vector2(0,30*age*age)
-			var alpha := (1.0-smoothstep(.45,1.48,age)) * (.70+.30*absf(sin(ray*2.7+age*9)))
-			bonus.draw_line(at-axis*(3.0+12*phase),at,Color(tint,.28*alpha),4.3,true)
-			bonus.draw_line(at-axis*(2.0+8*phase),at,Color(tint,alpha),1.4,true)
-	if time>=2.15 and time<=2.55 and elapsed<3.0 and int(reward.get("meat",0))>0:
-		var p := (time-2.15)/.40
-		for i in 22:
-			var axis := Vector2.from_angle(i*TAU/22)
-			var at := reward_group.position+(reward_group.get_node("HuntRewardMeatIcon") as TextureRect).get_rect().get_center()+axis*(5.0+41.0*p)
-			bonus.draw_circle(at,2.8*(1-p)+.6,Color("ffe59c",1.0-p))
-
 
 func write(parent: Control, value: String, rect: Rect2, font_size: int, color: Color) -> void:
 	var label: Label = app.label(parent,value,font_size,color)
@@ -540,6 +407,7 @@ func _leave(callback: Callable) -> void:
 	if leaving or app.hunt_preparing:
 		return
 	leaving = true
+	result_audio.stop()
 	callback.call()
 	# A canceled async warm-up leaves this result visible and usable.
 	if app.hunt_preparing:
@@ -585,6 +453,7 @@ func followup(parent: Control, value: String, y: float, icon: String) -> void:
 	app.picture(row,preload("res://assets/ui/hunt-result/chevron-right.svg"),Rect2(FAILURE_ROW_WIDTH-37,18,20,20))
 
 func _exit_tree()->void:
+	if is_instance_valid(result_audio):result_audio.stop()
 	if is_instance_valid(result_video):
 		result_video.stop()
 		result_video.stream=null

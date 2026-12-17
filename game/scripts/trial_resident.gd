@@ -58,7 +58,12 @@ func _ready()->void:
 		carried_load.update_load(jobs.entry(resident_id).cargo)
 		visual.ambient_offset=float(abs(resident_id.hash())%2600)/100.0
 	queue_redraw()
+var had_progress := false
+var had_speech := false
+
 func _draw()->void:
+	had_progress = job_phase == "harvest"
+	had_speech = gesture == "speak"
 	var size_factor := RESIDENT_SPRITE.DISPLAY_SIZE_MULTIPLIER if resident_sprite else 1.0
 	draw_set_transform(Vector2(4,-2)*size_factor,0,Vector2(1,.28))
 	draw_circle(Vector2.ZERO,20*size_factor,SceneStyle.CONTACT_COLOR)
@@ -170,7 +175,9 @@ func _physics_process(delta:float)->void:
 			strolling=false;rest_time=rng.randf_range(1.,2.)
 	else:
 		_idle_tick(world,delta,before)
-	queue_redraw()
+	# The contact shadow follows the node transform. Only the bar and speech change.
+	if job_phase == "harvest" or had_progress or had_speech != (gesture == "speak"):
+		queue_redraw()
 	var travelled:=position.distance_to(before)
 	var stride:=visual.stride_world_length()*visual.scale.x if visual else DemoPlayer.STRIDE*(1.08 if variant=="female" else 1.16)
 	if travelled>.01:phase=fposmod(phase+travelled/stride*TAU,TAU);idle_time=0

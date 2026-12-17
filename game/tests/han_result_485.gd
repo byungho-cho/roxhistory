@@ -49,7 +49,7 @@ func run():
 	ck(is_equal_approx(rect.size.x/rect.size.y,960./540.),'logical16:9 despite physical1920x540 packed video')
 	ck(r.result_first.material==null and r.result_last.material==null,'RGBA stills have no blue-key material')
 	ck(r.result_first.texture.resource_path.ends_with(label+'-start.png') and r.result_last.texture.resource_path.ends_with(label+'-end.png'),'new start/end references')
-	ck(r.result_video.material.shader.code==r.ACTOR_MASK and not r.result_video.loop,'original horizontal packed alpha shader; play once')
+	ck(r.result_video.material.shader==load("res://scripts/result191/result.gdshader") and not r.result_video.loop,'191 packed alpha shader; play once')
 	ck(r.result_video.stream.resource_path.ends_with('han-result-'+label+'.ogv'),'approved action stream')
 	geometry={'rect':str(rect),'foot':str(foot),'body_height':300.*r.plate.scale.y*rect.size.y/540.,'movie_start_frame':movie_start}
 	await shot(label+'-start')
