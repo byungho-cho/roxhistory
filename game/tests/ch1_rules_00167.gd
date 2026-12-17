@@ -86,6 +86,9 @@ func fight(stage:int, replay:bool):
 	check(enemy.max_hp=={6:459,7:400,8:400,9:434}[stage],"juvenile HP")
 	for deer in b.units.slice(i+1):
 		if deer.id=="stag":check(deer.basic_damage==4,"stag damage")
+	check(b._shows_charge_clock(i,enemy),"juvenile countdown from opening "+str(stage))
+	for j in range(i+1,b.units.size()):
+		check(not b._shows_charge_clock(j,b.units[j]),"no countdown on accompanying prey")
 	var starts := 0
 	var previous := 0.
 	var attacks := {}

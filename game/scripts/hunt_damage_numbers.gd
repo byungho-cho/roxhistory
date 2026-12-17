@@ -9,6 +9,7 @@ var entries: Array[Dictionary] = []
 var clock := 0.0
 # Optional minimum text top in the owning field's local coordinates.
 var protected_top := -INF
+var charge_rect := Rect2()
 
 func _ready() -> void:
 	set_process(false)
@@ -56,6 +57,12 @@ func _draw() -> void:
 			at = base + Vector2(side * (4.0 + 8.0 * rise + 10.0 * lane), -38.0 * rise)
 			if ev.ally: at.x -= width
 		at.y = maxf(at.y, protected_top + font.get_ascent(px) + 3.0)
+		# Reserve the entire rise path so the number stays on one side of the countdown.
+		if charge_rect.has_area() and charge_rect.grow(4.).intersects(Rect2(Vector2(at.x,base.y-38.-px),Vector2(width,px+44.))):
+			if base.x < charge_rect.get_center().x:
+				at.x=charge_rect.position.x-width-5.
+			else:
+				at.x=charge_rect.end.x+5.
 		var fill := TeamPalette.duel_team_color(bool(ev.ally))
 		fill.a = FILL_OPACITY * alpha
 		var edge := OUTLINE

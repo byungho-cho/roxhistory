@@ -144,7 +144,7 @@ var story_uram_stun_art := RES060Parry.new()
 var story_first_charge_resolved := false
 var story_taught_parry := false
 
-const CHARGE_FONT := preload("res://assets/fonts/NotoSansKR.ttf")
+const CHARGE_INK := preload("res://scripts/hunt_guide_ink.gd")
 var charge_count := 0
 var next_charge := 20.0
 var charge_interval := 20.0
@@ -884,6 +884,7 @@ func grant_sp()->void:
 	_draw_pose(0.0)
 
 func _play(u:Dictionary,key:String)->void:
+	if u.slot == 0:u.erase("parry_finisher")
 	if u.slot == 1:_uram_ready_cached = false
 	pose_transition = true
 	# End of recovery or interruption, never the contact frame.
@@ -1014,6 +1015,9 @@ func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=fal
 		if not automatic or not chain_window.active():
 			var step:=chain_window.accept(role,input_seconds,func(id):return _role_ready(id) and _cast(key,i,false))
 			accepted=not step.is_empty()
+			if i==0 and key=="chain" and step.get("full",false) and step.get("finished",false):
+				# Snapshot only this accepted finisher. At 2X the rally can expire during the cut.
+				u.parry_finisher=_han_chain_power(u)
 			if step.get("await_guard",false):
 				u.guard_generation=step.generation
 				guard_source_slot=source
@@ -1740,12 +1744,14 @@ var pose_transition := false
 func tick(delta:float,paused:bool,real_delta:float=-1.0,input_delta:float=-1.0,final_step:=true)->void:
 	if paused:return
 	var wall_delta:=delta if real_delta<0.0 else real_delta
-	if not input_paused and not ended:
-		input_seconds += wall_delta if input_delta<0. else input_delta
+	var reading_delta := wall_delta if input_delta < 0. else input_delta
+	var reading:bool = story_entry_active() or (story_demo_active() and story_demo.reading())
+	if not input_paused and not ended and not reading:
+		input_seconds += reading_delta
 		chain_window.advance(input_seconds)
-	if _tick_story_deer_shove(wall_delta) or _tick_story_han_stand_up(wall_delta) or _tick_story_entry(wall_delta):return
+	if _tick_story_deer_shove(wall_delta) or _tick_story_han_stand_up(wall_delta) or _tick_story_entry(reading_delta if reading else wall_delta):return
 	if story_demo_active():
-		story_demo.tick(wall_delta)
+		story_demo.tick(reading_delta if reading else wall_delta)
 		return
 	if join_cast != JoinCast.NONE:
 		_tick_join_cast(wall_delta)
@@ -2133,8 +2139,6 @@ func _tick_story_entry(real_delta:float)->bool:
 	var was_before_guide := story_entry_clock < STORY_JOIN_SECONDS
 	story_entry_clock=minf(story_entry_clock+maxf(0.0,real_delta),STORY_JOIN_SECONDS+STORY_CUTIN_SECONDS)
 	if int(story_encounter.number)==3 and story_entry_clock>=STORY_JOIN_SECONDS and not story_deer_shove_done and _start_story_deer_shove():return true
-	if story_entry_active() and (story_join_slot==1 or story_entry_clock>=STORY_JOIN_SECONDS+STORY_CUTIN_SECONDS):
-		return dismiss_story_entry()
 	if was_before_guide and story_entry_active():
 		for i in range(ally_slots):
 			if units[i].hp > 0:
@@ -2682,6 +2686,9 @@ func _resolve_strike(i:int)->void:
 			if not story_targets.is_empty() and is_instance_valid(story_han_res070):
 				story_han_res070.follow_target(units[story_targets[0]].feet)
 				story_han_res070.hit(elapsed)
+			if u.has("parry_finisher"):
+				_resolve_parry_finisher(j,u.parry_finisher)
+				return
 			for rank in story_targets.size():
 				var target_index := story_targets[rank]
 				_damage(0,target_index,ChapterEnemyLevels.shared_damage(amount,story_targets.size(),rank),"chain" if target_index == j else "han_chain_splash")
@@ -2811,16 +2818,30 @@ func _resolve_strike(i:int)->void:
 		target["close_basic_head_pose"]=receiver.get_bone_pose_rotation(receiver.find_bone("head"))
 	_damage(i,j,damage,u.move)
 
+func _han_chain_power(han:Dictionary)->float:
+	var power := float(_campaign_ally_stats(0).chain)
+	if han.rally > elapsed:power *= 1.20 if local_melee_polish else 1.25
+	return power
+
+func _resolve_parry_finisher(primary:int, power:float)->void:
+	# A defeated lock never transfers its full strike. Survivors still receive the wave.
+	var solo_boss := _scheduled_boss() and units.size()==ally_slots+1
+	for enemy in _story_skill_targets(primary):
+		var direct := enemy==primary
+		var factor := 1.5 if solo_boss else (1.0 if direct else .5)
+		_damage(0,enemy,roundi(power*factor),"chain" if direct else "han_chain_splash")
+
 func _resolve_story_han_cast(han: Dictionary) -> void:
 	if han.move == "chain":
 		han.contact = -1.
 		if han.get("single_done",true): return
 		han.single_done = true
 		var locked := int(han.single_lock)
-		if locked < ally_slots or locked >= units.size() or units[locked].hp <= 0: return
-		var damage := float(_campaign_ally_stats(0).chain)
-		if han.rally > elapsed: damage *= 1.20 if local_melee_polish else 1.25
-		_damage(0,locked,roundi(damage),"chain")
+		if locked < ally_slots or locked >= units.size(): return
+		if han.has("parry_finisher"):
+			_resolve_parry_finisher(locked,han.parry_finisher)
+		elif units[locked].hp>0:
+			_damage(0,locked,roundi(_han_chain_power(han)),"chain")
 		return
 	var fractions := HanCastMotion.SKILL_FRACTIONS
 	var hit_index := int(han.han_cast_hit)
@@ -3086,7 +3107,9 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	var hp_before := int(target.hp)
 	var han_cut_index := int(units[i].get("han_cast_hit", -1)) if i == 0 and key == "skill" else -1
 	if amount>0 and units[i].has("animal_view"):units[i].animal_view.landed(_effect_clock(),target.feet)
-	_subtract_hp_and_show(j, amount, han_cut_index, i==2 and campaign_saebom!=null and key=="skill" and not bool(units[i].get("bom_near_skill",false)))
+	var big_hit := i==2 and campaign_saebom!=null and key=="skill" and not bool(units[i].get("bom_near_skill",false))
+	if i==0 and key=="chain" and units[i].has("parry_finisher"):big_hit=true
+	_subtract_hp_and_show(j, amount, han_cut_index, big_hit)
 	if uram_res072 != null and i == 1 and key == "attack" and not uram_res072.basic.is_empty() and target.hp < hp_before:
 		uram_res072.basic.hit_at = elapsed
 		if not uram_res072.basic.has("origin"):
@@ -3930,6 +3953,7 @@ func status_pose(u:Dictionary,kind:String,age:float)->Vector3:
 	return Vector3(pos.x,pos.y,2.-land)
 
 func _paint_bars()->void:
+	damage_numbers.charge_rect=Rect2()
 	for i in units.size():
 		var u := units[i]
 		if u.hp<=0:continue
@@ -3941,20 +3965,29 @@ func _paint_bars()->void:
 		var color := Color("68c8ff") if allied else Color("ff8176")
 		bars_paint.draw_rect(Rect2(at+Vector2.ONE,Vector2(53.2*float(u.hp)/float(u.get("max_hp", MAX_HP)),8)),color)
 
-		if i == ally_slots and (_scheduled_boss() or _manual_parry_practice()) and charge_count < int(story_encounter.get("charges",3)) and u.move != "skill" and not ended:
+		if _shows_charge_clock(i, u):
 			_paint_charge_clock(at + Vector2(0,12))
+
+func _shows_charge_clock(i:int, u:Dictionary)->bool:
+	if i != ally_slots or ended or u.hp <= 0 or u.move == "skill":return false
+	if charge_count >= int(story_encounter.get("charges",3)):return false
+	return _scheduled_boss() or (story_encounter.get("number",0) in [6,7,8,9] and _story_enemy_can_use_skill(u))
 
 func _paint_charge_clock(at:Vector2)->void:
 	var left := maxf(0., next_charge - battle_elapsed())
 	var seconds := ceili(left - .000001)
 	var text := "돌진 %d초" % seconds if seconds > 0 else "돌진 대기"
 	var tint := Color("ffcc60") if seconds > 3 else Color("fff195")
-	var size := 11 if seconds > 3 else 13
+	var size := 14 if seconds > 3 else 16
 	bars_paint.draw_rect(Rect2(at,Vector2(55.2,4)),Color("211f23"))
 	bars_paint.draw_rect(Rect2(at+Vector2.ONE,Vector2(53.2*clampf(left/charge_interval,0.,1.),2)),tint)
-	var pos := at + Vector2(-10,17)
-	bars_paint.draw_string_outline(CHARGE_FONT,pos,text,HORIZONTAL_ALIGNMENT_CENTER,75,size,3,Color("211f23"))
-	bars_paint.draw_string(CHARGE_FONT,pos,text,HORIZONTAL_ALIGNMENT_CENTER,75,size,tint)
+	var font := CHARGE_INK.typeface(850)
+	var width := 82
+	var pos := at + Vector2((55.2-width)*.5,20)
+	damage_numbers.charge_rect=Rect2(at+Vector2((55.2-width)*.5,5),Vector2(width,20))
+	bars_paint.draw_rect(damage_numbers.charge_rect,Color("180f0a") if seconds>3 else Color("701c0c"))
+	bars_paint.draw_string_outline(font,pos,text,HORIZONTAL_ALIGNMENT_CENTER,width,size,3,Color("211f23"))
+	bars_paint.draw_string(font,pos,text,HORIZONTAL_ALIGNMENT_CENTER,width,size,tint)
 
 func _paint_rally_silver_wings()->void:
 	if campaign_saebom != null:

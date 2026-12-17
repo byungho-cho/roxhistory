@@ -114,23 +114,39 @@ func _finish():
  for unit in battle.units:unit.next=maxf(float(unit.next),battle.elapsed+.2)
  battle._check_battle_end();_event('finished')
 
+const SETTLE_SECONDS := 2.5
+const EXPLANATION_SECONDS := 1.5
+
+func reading()->bool:
+ return phase=='settle' or (phase=='ready' and age<EXPLANATION_SECONDS)
+
 func tick(delta:float):
  if not active:return
+ var holding:=reading()
  var dt:=maxf(0.,delta);age+=dt
+ if holding:
+  if phase=='settle':
+   battle._advance_join_pose(dt)
+   battle._draw_pose(dt)
+   if age>=SETTLE_SECONDS:_ready_skill(1)
+  else:
+   battle._sync_skill_huds(dt)
+   _cursor()
+  return
  if phase=='arrive':
   battle._advance_join_pose(dt)
   var unit:Dictionary=battle.units[arrival_slot]
   unit.age+=dt;unit.feet=arrival_from.lerp(arrival_to,clampf(age/maxf(.001,arrival_seconds),0.,1.))
   battle._draw_pose(dt)
   if age>=arrival_seconds:
-   unit.feet=arrival_to;battle._play(unit,'idle');_event('arrived',arrival_slot);_ready_skill(1)
+   unit.feet=arrival_to;battle._play(unit,'idle');_event('arrived',arrival_slot);phase='settle';age=0.
   return
  # Reuse the fixed combat steps, restricting only which actors can progress during the demonstration.
  battle.acc+=minf(dt,.10)
  while battle.acc>=battle.STEP:
   battle.acc-=battle.STEP;battle._step(battle.STEP)
  battle._draw_pose(dt);battle._present_han_cinema()
- if phase=='ready' and age>=.92:
+ if phase=='ready' and age>=EXPLANATION_SECONDS+.92:
   if number==4 and target==1:
    attacker=battle.ally_slots
    if battle.units[attacker].hp<=0:attacker=battle._target(1)

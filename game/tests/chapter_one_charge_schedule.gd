@@ -31,6 +31,7 @@ func run():
 		b.set_physics_process(false)
 		var i := b.ally_slots
 		var enemy := b.units[i]
+		check(b._shows_charge_clock(i,enemy),mode+" opening clock")
 		if mode == "normal":
 			b.charge_rng.seed = 167
 			for k in 3:
@@ -40,10 +41,12 @@ func run():
 				check(b._enemy_skill_turn(i,enemy),"ready at deadline")
 				check(not b._enemy_skill_turn(i+1,b.units[i+1]),"deer cannot charge")
 				b._begin(i,"skill",1)
+				check(not b._shows_charge_clock(i,enemy),"ring replaces countdown while charging")
 				var due := b.next_charge
 				if k<2:check(due-b.elapsed >= 20. and due-b.elapsed <= 30.,"from start")
 				b.elapsed += 1.
 				b._play(enemy,"idle")
+				check(b._shows_charge_clock(i,enemy)==(k<2),"clock returns only for remaining charges")
 				check(b.next_charge == due,"no redraw on interruption")
 			b.elapsed += 31.
 			check(b.charge_count==3 and not b._enemy_skill_turn(i,enemy),"normal cap")

@@ -38,6 +38,7 @@ func run():
   for scenario in CASES:
    if only!="" and only!=scenario:continue
    await play(scenario,rate)
+  if only=="" and capture=="":await play("both",rate,9)
  app.queue_free()
  for i in 6:await process_frame
  print("CHAIN157 RESULT ",checks," failures ",failures)
@@ -55,10 +56,10 @@ func tap(b,i):
  if b.chain_window.active():ck(is_equal_approx(next,was+2.),"two seconds after acceptance")
  print("TAP ",i," t=",was," before=",deadline," after=",next)
 
-func play(scenario,rate):
+func play(scenario,rate,stage:=10):
  print("CASE ",scenario," x",rate)
  app.application_active=true
- app.hunt_stage=C.route_id(10)
+ app.hunt_stage=C.route_id(stage)
  app.show_screen("hunt")
  await process_frame
  var h=app.hunt
@@ -85,6 +86,7 @@ func play(scenario,rate):
  h.rules.auto_enabled=false
  var casts=[]
  b.skill_started.connect(func(hero,move,cost):casts.append([hero,move,cost]))
+ var confirmed_loss:=0
  var w=b.chain_window
  var mark=-1.
  var trigger_frame=-1
@@ -131,6 +133,15 @@ func play(scenario,rate):
    ck(w.active()==charged2,"no late extension")
   if scenario=="both" and first>=0. and now-first>=.75 and casts.size()==2:tap(b,0)
   h._process(dt)
+  if scenario=="both" and confirmed_loss==0 and b.units[0].move=="chain" and b.units[0].get("single_done",false):
+   var impacts=b.damage_numbers.entries.slice(-b.story_encounter.prey.size())
+   var amount=impacts.front()
+   confirmed_loss=amount.loss
+   print("FINISH ",rate," damage=",confirmed_loss," rally=",b.units[0].rally-b.elapsed)
+   ck(amount.font_size==32 and confirmed_loss==(216 if stage==10 else 144),"full contact with rally")
+   if stage==9:
+    print("SPLASH ",impacts)
+    ck(impacts.size()==3 and impacts[1].loss==72 and impacts[2].loss==72 and impacts[1].victim!=impacts[2].victim,"half damage on each other target")
   var focus=[]
   for i in b.huds.size():
    if b.huds[i].chain_focus.visible:focus.append(i)
@@ -148,8 +159,10 @@ func play(scenario,rate):
    await RenderingServer.frame_post_draw
    root.get_texture().get_image().save_jpg(capture+"/%05d.jpg"%serial,.92)
    serial+=1
+  if scenario=="both" and confirmed_loss==0:continue
   if mark>=0. and now-mark>=(5. if first>=0. else 2.4):break
   if b.ended:break
+ if scenario=="both":ck(confirmed_loss>0,"actual finisher landed")
  var expect=3 if scenario=="both" else 2 if scenario in ["first","timeout2"] else 1
  ck(mark>=0. and (confirmed>=0.)==(scenario!="early"),"defense result")
  ck(casts==[["uram","chain",3],["saebom","chain",3],["hangyeol","chain",3]].slice(0,expect),"cast order")

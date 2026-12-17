@@ -1716,8 +1716,7 @@ func enable_hunt_power_auto() -> void:
 
 
 func hunt_power_requires_guide_input() -> bool:
-	# The first Saebom introduction needs a real tap. The Uram cut-in is timed.
-	return is_instance_valid(chapter_story_battle) and chapter_story_battle.story_join_slot != 1 and is_instance_valid(story_cutin) and story_cutin.visible
+	return is_instance_valid(chapter_story_battle) and is_instance_valid(story_cutin) and story_cutin.visible
 
 
 func _update_hunt_power_presentation(delta: float) -> void:
@@ -4366,7 +4365,7 @@ static func _hunt_cutin_art(path: String) -> Texture2D:
 
 func _make_story_cutin(slot: int) -> void:
 	var character_art := _hunt_cutin_art("res://assets/ui/village-guidance/hunt-uram-approved-front.png" if slot==1 else "res://assets/ui/village-guidance/hunt-saebom-approved-front.png")
-	story_cutin=CharacterGuide.new(app,"우람" if slot==1 else "새봄","한결아, 적이 기절했어. 지금이야!" if slot==1 else "한결아, 우람아! 뒤는 내가 맡을게!",character_art)
+	story_cutin=CharacterGuide.new(app,"우람" if slot==1 else "새봄","한결아, 내가 앞을 막을게!" if slot==1 else "한결아, 우람아! 뒤는 내가 맡을게!",character_art)
 	story_cutin.z_index=2000
 	story_cutin.hide()
 	add_child(story_cutin)
@@ -4399,14 +4398,9 @@ func _update_story_cutin() -> void:
 			for hud in chapter_story_battle.huds: hud.cancel_touch()
 			auto_button.clear()
 		update_toggles()
-	var uram: bool = chapter_story_battle.story_join_slot == 1
-	var uram_age: float = chapter_story_battle.story_uram_cutin_age() if uram else -1.0
-	var active: bool = uram_age >= 0.0 if uram else chapter_story_battle.story_entry_active()
-	story_cutin.visible=active
-	if active:
-		var duration: float = chapter_story_battle.STORY_CUTIN_SECONDS
-		story_cutin.present_timed(uram_age / duration if uram else chapter_story_battle.story_entry_fraction(),duration)
-		if uram: story_cutin.next_hint.hide()
+	story_cutin.visible=chapter_story_battle.story_entry_active()
+	if story_cutin.visible:
+		story_cutin.present_timed(chapter_story_battle.story_entry_fraction(), chapter_story_battle.STORY_CUTIN_SECONDS)
 	else: story_cutin.stop_timed_motion()
 
 func _handle_story_cutin_pointer(event:InputEvent)->bool:
@@ -4432,21 +4426,18 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	for button in [exit_button, battle_settings_button]:
 		if button.visible and ((down and button.get_global_rect().has_point(event.position)) or (pointer>=0 and button.finger==pointer) or (pointer==-1 and button.is_pressed())):
 			return false
-	if chapter_story_battle.story_join_slot == 1:
-		return true
-	var card:=story_cutin.panel_group.get_node("CreamPanel") as TextureRect
-	var in_card:=card.get_global_rect().has_point(event.position)
+	if not story_cutin.next_hint.visible:return true
 	if motion:
-		if pointer==story_cutin_pointer and (not in_card or story_cutin_touch.distance_to(event.position)>14.):
+		if pointer==story_cutin_pointer and story_cutin_touch.distance_to(event.position)>14.:
 			story_cutin_touch=Vector2.INF
 		return true
 	if down:
-		if in_card and not event.is_canceled() and story_cutin_pointer==-2:
+		if not event.is_canceled() and story_cutin_pointer==-2:
 			story_cutin_pointer=pointer
 			story_cutin_touch=event.position
 	elif story_cutin_pointer==pointer:
 		story_cutin_pointer=-2
-		if in_card and not event.is_canceled() and story_cutin_touch.distance_to(event.position)<=14.:
+		if not event.is_canceled() and story_cutin_touch.distance_to(event.position)<=14.:
 			chapter_story_battle.dismiss_story_entry()
 			_update_story_cutin()
 		story_cutin_touch=Vector2.INF
@@ -4573,7 +4564,7 @@ func _advance_hunt_frame(delta: float, final_step := true) -> void:
 			chapter_story_battle.effect_level = app.battle_effect_level()
 			chapter_story_battle.hud_sound_enabled=hunt_audio.enabled and not hunt_audio.paused
 			chapter_story_battle.tick(delta, false, delta, delta / maxf(.0001,battle_speed * Engine.time_scale), final_step)
-			if chapter_story_battle.pending_pose_time > 0.0:
+			if chapter_story_battle.pending_pose_time > 0.0 and not chapter_story_battle.story_controls_locked():
 				# Camera smoothing still integrates the original fixed steps.
 				update_camera(delta)
 				return

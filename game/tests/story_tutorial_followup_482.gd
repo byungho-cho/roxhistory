@@ -42,6 +42,7 @@ func run():
      b.skill_started.connect(func(id,key,cost):
       var index=b.units.map(func(u):return u.id).find(id)
       casts.append({'hero':id,'key':key,'cost':cost,'sp':b.units[index].sp}))
+    if b.story_entry_active() and b.story_entry_fraction()>=.99:b.dismiss_story_entry()
     if b.story_demo!=null:
      var demo=b.story_demo
      if demo.phase=='arrive' and number==4:

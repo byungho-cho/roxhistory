@@ -65,17 +65,22 @@ func run() -> void:
     var before_join:=false
     var before_hp: Array=[]
     var before_sp: Array=[]
-    for tick in 1800:
+    for tick in 3000:
      h._process(1./60.)
      if h.story_cutin.visible:
       guide_frames+=1
-      if n==3:ck(b.story_uram_cutin_age()>=0 and not h.story_cutin.next_hint.visible,"timed Uram guide")
-      if n==4 and b.story_entry_active():
+      if guide_frames==240:
+       ck(h.story_cutin.next_hint.visible and b.story_entry_active(),"guide waits for confirmation 1-"+str(n))
+       for down in [true,false]:
+        var tap:=InputEventScreenTouch.new()
+        tap.position=Vector2(420,280);tap.pressed=down
+        h._handle_story_cutin_pointer(tap)
+      elif b.story_entry_active():
        if before_hp.is_empty():
         before_hp=b.units.map(func(unit):return unit.hp)
         before_sp=b.units.map(func(unit):return unit.sp)
        elif before_hp!=b.units.map(func(unit):return unit.hp) or before_sp!=b.units.map(func(unit):return unit.sp):
-        ck(false,"combat resources changed during Saebom guide")
+        ck(false,"combat resources changed during join guide")
         break
      if b.story_entry_done and not before_join:
       arrival_count+=1
@@ -83,7 +88,7 @@ func run() -> void:
      before_join=b.story_entry_done
      demo_seen=demo_seen or b.story_demo_active()
      if b.story_entry_done and not b.story_controls_locked():break
-    if n==4:ck(guide_frames>0 and guide_frames<=ceili(b.STORY_CUTIN_SECONDS*60)+2,"timed Saebom guide")
+    ck(guide_frames==240,"only tap advances introduction")
     var taps: Array=[]
     var casts: Array=[]
     var parries:=0
