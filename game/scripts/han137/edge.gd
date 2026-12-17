@@ -71,7 +71,7 @@ func sample():
   else:
    g.sprite.visible=b.effect_level==0 and age>delay_fx
    g.sprite.material.set_shader_parameter("age",age-delay_fx)
- b.story_han_trail.hide()
+ if not solo:b.story_han_trail.hide()
  var phase=Tempo18.sample(u.age) if u.move=="attack" and u.hp>0 else -1.
  if b.ended or u.hp<=0:
   clear();return
@@ -106,11 +106,23 @@ func contact(now,pass_id):
  stamp.position=hero.lerp(prey,.58)+hero.direction_to(prey)*22.+Vector2(0,2)
  stamp.scale=Vector2((hero.distance_to(prey)*.85+105.)*1.35,76.)*VISUAL_SCALE
  stamp.rotation=hero.direction_to(prey).angle()*.25
- stamp.z_index=int(minf(hero.y,prey.y))-12
+ stamp.z_index=0 if solo else int(minf(hero.y,prey.y))-12
  stamp.material.set_shader_parameter("phase",float(cycle*2+pass_id))
  stamp.material.set_shader_parameter("age",0.)
  stamp.show()
  ground_stamps.append({"at":now,"sprite":stamp})
+func track_swing(adapter,project:Callable,last:float,age:float,rate:float):
+ # Resample the animated blade on fast swings even when render frames are sparse.
+ var steps:=clampi(ceili((age-last)*90.),1,10)
+ for k in range(1,steps+1):
+  var at:=lerpf(last,age,float(k)/steps)
+  var phase:float=Tempo18.sample(at)
+  if k<steps:
+   if phase<.18 or phase>.98 or (phase>.41 and phase<.73):continue
+  adapter.player.seek(phase,true)
+  adapter.rig.force_update_all_bone_transforms()
+  var blade=adapter.blade_transform()
+  track(phase,project.call((blade*Han.APPROVED_BLADE_TIP)),project.call((blade*Han.APPROVED_BLADE_EDGE)),battle.elapsed-(age-at)/rate)
 func track(t,tip,edge,now):
  var alt=battle.units[0].get("pattern",0)==1
  var p=0 if t<.56 else 1
@@ -302,7 +314,9 @@ func stroke_band(points,widths,alphas,tint,factor,e,now):
    vertices[i*7+k]=points[i]+n*widths[i]*a*factor
  if not indices.is_empty():RenderingServer.canvas_item_add_triangle_array(stroke_canvas.get_canvas_item(),indices,vertices,colors)
 
-func setup(owner,index:int):
+var solo:=false
+func setup(owner,index:int,is_solo:=false):
+ solo=is_solo
  owner_ref=weakref(owner);hero_slot=index
 func begin():
  prior_phase=-1.;hit1=false;hit2=false;cut_radius=0.

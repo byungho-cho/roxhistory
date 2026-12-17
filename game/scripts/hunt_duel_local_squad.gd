@@ -4508,18 +4508,7 @@ func _sample_approved_han(u:Dictionary,dt:float):
 		han_finish.visible=effect_level<2
 		han_finish.animate(frame,view.position,project.call(tip))
 	elif action=="attack":
-		# Resample the animated blade on fast swings even when render frames are sparse.
-		var last:float=u.get("last_blade_age",age)
-		var steps:=clampi(ceili((age-last)*90.),1,10)
-		for k in range(1,steps+1):
-			var at:=lerpf(last,age,float(k)/steps)
-			var phase:float=preload("res://scripts/han137/tempo.gd").sample(at)
-			if k<steps:
-				if phase<.18 or phase>.98 or (phase>.41 and phase<.73):continue
-			adapter.player.seek(phase,true)
-			adapter.rig.force_update_all_bone_transforms()
-			blade=adapter.blade_transform()
-			story_han_basic_v6.track(phase,project.call((blade*StoryHan.APPROVED_BLADE_TIP)),project.call((blade*StoryHan.APPROVED_BLADE_EDGE)),elapsed-(age-at)/_action_rate(u))
+		story_han_basic_v6.track_swing(adapter,project,u.get("last_blade_age",age),age,_action_rate(u))
 		u.last_blade_age=age
 	elif action=="skill" and is_instance_valid(story_han_res070):
 		var cast:=story_han_res070

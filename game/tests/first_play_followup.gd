@@ -121,7 +121,10 @@ func run():
 	check(selection.hint.visible and selection.hint.copy.text.contains("꽃사슴"),"first lesson names actual opponent")
 	await frames(40)
 	check(selection.enemy_info!=null and selection.information_stage==app.hunt_stage,"default selection automatically displays matching information")
-	check(selection.enemy_info.find_children("*","Label",true,false).any(func(l):return l.text.contains("꽃사슴") and l.text.contains("×1")),"default stage says flower deer x1")
+	var panel=selection.enemy_info.content
+	var card=panel.get_node("EnemyCard0")
+	var labels=panel.find_children("*","Label",true,false)
+	check(card.get_meta("entry").count==1 and labels.any(func(l):return l.text=="꽃사슴") and labels.any(func(l):return l.text=="적 1마리") and not labels.any(func(l):return l.text.contains("×1")),"first stage shows one flower deer without a redundant quantity chip")
 	await screenshot("04-default-enemy")
 	for cycle in 2:
 		selection.open_rules();await frames(10)
@@ -144,8 +147,19 @@ func run():
 	var used:=false
 	var tried_before_ready:=false
 	var cast_times:Array[float]=[]
+	var basic_start := -1.0
+	var clips := {}
+	var synced := false
 	for frame in 3500:
 		h._process(1.0/60.0);hint._process(1.0/60.0)
+		if h.running and h._solo_r7() and is_finite(h.han_hunt_basic_at) and basic_start!=h.han_hunt_basic_at:
+			if basic_start<0.:
+				check(h.han_hunt_basic_at-h.han_entry_draw_at<=.2,"first melee attack has no legacy draw wait")
+			elif clips.size()==1:
+				var cues=h.solo_blade.edge.stats
+				synced=cues.first==1 and cues.second==1
+			basic_start=h.han_hunt_basic_at
+			clips[h.battle_han_view.v3_adapter.player.assigned_animation]=true
 		if h.running and is_instance_valid(hint.watched) and hint.watched.badge_button.disabled and not tried_before_ready:
 			tap(hint.watched.badge_button.get_global_rect().get_center())
 			check(not app.model.state.get("first_combat_controls_learned",false) and hint.visible and hint.copy.text.contains("자동"),"early touch cannot consume the lesson before a real skill")
@@ -162,6 +176,7 @@ func run():
 				check(used,"real lower-circle touch spends SP and saves learned receipt")
 		if h.result_shown:break
 		if realtime or frame%30==0:await process_frame
+	check(synced and clips.has("HanBasicA") and clips.has("HanBasicB"),"first hunt uses both campaign attacks and both sword cues")
 	print("FIRSTPLAY fight running=",h.running," result=",h.result_shown," outcome=",h.rules.outcome," HP=",h.rules.hunter_hp,"/",h.rules.deer_hp," clock=",h.manual_combat_clock)
 	print("FIRSTPLAY 1-1 actual skill clocks ",cast_times)
 	check(h.result_shown and h.rules.outcome=="win" and used,"Lv1 first hunt wins with real skill; no stat edits")
