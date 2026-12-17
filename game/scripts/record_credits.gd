@@ -5,6 +5,8 @@ signal dismissed
 const Layout := preload("res://scripts/runtime_viewport_layout.gd")
 const READ_SECONDS := 5.0
 const FADE_SECONDS := .70
+const AI_NOTICE := "일부 내레이션과 캐릭터 대사에 AI 합성 음성을 사용했습니다."
+var notice_font := FontVariation.new()
 var app
 var back: Texture2D
 var front := TextureRect.new()
@@ -27,6 +29,9 @@ func open(owner_app: Node, chapter: int) -> void:
 	matte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	front.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notice_font.base_font = preload("res://assets/fonts/NotoSansKR.ttf")
+	notice_font.variation_opentype = {0x77676874: 500.0}
+	front.draw.connect(_draw_notice)
 	add_child(front)
 	matte.resized.connect(_fit)
 	_fit()
@@ -37,7 +42,19 @@ func _fit() -> void:
 	front.size = size.round()
 	front.position = (bounds.get_center() - front.size*.5).round()
 
+	front.queue_redraw()
 	matte.queue_redraw()
+
+func _draw_notice() -> void:
+	# Keep the notice in the foreground artwork's lower margin and fade with it.
+	var scale_factor := front.size / Vector2(1280, 720)
+	if scale_factor.x <= 0 or scale_factor.y <= 0: return
+	var font_px := 26
+	var width := notice_font.get_string_size(AI_NOTICE, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px).x
+	var k := minf(1., 1110. / width)
+	front.draw_set_transform(Vector2(front.size.x * .5, 655. * scale_factor.y), 0., scale_factor * k)
+	front.draw_string(notice_font, Vector2(-width * .5, 0.), AI_NOTICE, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, Color("e6ece6"))
+	front.draw_set_transform(Vector2.ZERO)
 
 func _draw_margins() -> void:
 	# Only pad outside the 16:9 picture. Overlapping two fades leaves a dark box.
