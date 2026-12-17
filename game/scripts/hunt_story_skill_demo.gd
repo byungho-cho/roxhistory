@@ -12,19 +12,23 @@ var arrival_from:=Vector2.ZERO
 var arrival_to:=Vector2.ZERO
 var arrival_seconds:=0.
 var events:Array[Dictionary]=[]
-var cursor:Control
+var cursor:TapMark
 var caption:Label
 var allow_next_chain:=false
 
 class TapMark extends Control:
  var press:=false
  var pulse:=0.
+ var ring:=false
+ var radius:=30.
  func _draw():
-  var radius:=20.+sin(pulse*5.)*2.
-  draw_circle(Vector2.ZERO,30.,Color(0.,0.,0.,.60))
-  draw_arc(Vector2.ZERO,radius,0,TAU,48,Color("fff0c9"),3.,true)
-  draw_circle(Vector2.ZERO,7. if press else 5.,Color("ffe096"))
-  if press:draw_arc(Vector2.ZERO,26.,0,TAU,48,Color("ffca64"),2.,true)
+  if not ring:return
+  var col:=Color("ffdf95")
+  draw_arc(Vector2.ZERO,radius+2,2.26,7.165,72,Color("0e1e39bd"),4.,true)
+  draw_arc(Vector2.ZERO,radius+2,2.26,7.165,72,col,1.8,true)
+  if press:
+   draw_circle(Vector2.ZERO,radius*.76,Color("ffe5a651"),true,-1,true)
+   draw_arc(Vector2.ZERO,radius-4,2.26,7.165,56,Color("fffbeb"),2.,true)
 
 func _init(owner:Node2D):battle=owner
 func _event(kind:String,slot:int=-1):events.append({'kind':kind,'slot':slot,'at':battle.elapsed})
@@ -49,9 +53,20 @@ func begin(stage:int,slot:int):
  _event('arrival_start',slot)
  cursor=TapMark.new();cursor.name='StoryUltimateTap';cursor.mouse_filter=Control.MOUSE_FILTER_IGNORE;cursor.z_index=20
  battle.hud_parent.add_child(cursor);cursor.hide()
- caption=Label.new();caption.mouse_filter=Control.MOUSE_FILTER_IGNORE;caption.position=Vector2(-90,-82);caption.size=Vector2(180,29);caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
- caption.add_theme_font_override('font',load('res://assets/fonts/NotoSansKR.ttf'));caption.add_theme_font_size_override('font_size',16);caption.add_theme_color_override('font_color',Color('fff0c9'));caption.add_theme_constant_override('outline_size',2);caption.add_theme_color_override('font_outline_color',Color.BLACK)
- cursor.add_child(caption)
+ var ink:=preload("res://scripts/hunt_guide_ink.gd").new()
+ ink.name="DemonstrationCaption"
+ ink.size=Vector2(184,36)
+ ink.unit=.76
+ cursor.add_child(ink)
+ caption=Label.new()
+ caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ caption.size=ink.size
+ caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ caption.add_theme_font_override('font',ink.typeface(700))
+ caption.add_theme_font_size_override('font_size',16)
+ caption.add_theme_color_override('font_color',ink.GOLD)
+ ink.add_child(caption)
 
 func is_ready_slot(slot:int)->bool:return active and slot==target and phase in ['ready','windup','press']
 func accepts_request(slot:int)->bool:return active and phase=='press' and target==slot
@@ -65,15 +80,26 @@ func _ready_skill(slot:int):
  target=slot;phase='ready';age=0.;battle.units[slot].sp=3.
  if slot==2:battle.units[slot].erase('story_arrival_rally')
  battle._sync_skill_huds(0.)
- caption.text='연계 · 궁극기 시범' if allow_next_chain else '궁극기 시범'
+ var demo_name:="연계 시범" if allow_next_chain else ("패링 시범" if number==4 and slot==1 else "궁극기 시범")
+ caption.text=["한결","우람","새봄"][slot]+"  ·  "+demo_name
+ if slot==0 and allow_next_chain:caption.text="한결  ·  연계 마무리 시범"
  _event('ultimate_ready',slot)
 
 func _cursor():
  if not is_instance_valid(cursor):return
- cursor.visible=(phase=='ready' and age>=.72) or phase=='press' or (phase=='windup' and attacker>=0 and battle.units[attacker].contact-battle.units[attacker].age<=.65)
+ # The prompt leads the demonstration, while the real press still has its original timing.
+ cursor.visible=phase in ['ready','windup','press'] or (phase=='cast' and age<.25)
+ var hud:Control=battle.hud_parent
  var button:Button=battle.huds[maxi(0,target)].portrait_button
- cursor.position=battle.hud_parent.get_global_transform().affine_inverse()*button.get_global_rect().get_center()
- cursor.press=phase=='press';cursor.pulse=age;cursor.queue_redraw()
+ var rect:Rect2=hud.get_global_transform().affine_inverse()*button.get_global_rect()
+ cursor.position=rect.get_center()
+ cursor.ring=phase!='cast'
+ cursor.radius=rect.size.x*.5
+ cursor.press=phase=='press'
+ var ink:=caption.get_parent() as Control
+ ink.position=Vector2(-ink.size.x*.5,-rect.size.y*.5-ink.size.y-14.).round()
+ cursor.modulate.a=1.-smoothstep(.04,.25,age) if phase=='cast' else (smoothstep(0.,.12,age) if phase=='ready' else 1.)
+ cursor.queue_redraw()
 
 func _press():
  phase='press';age=0.

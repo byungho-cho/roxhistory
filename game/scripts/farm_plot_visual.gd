@@ -11,6 +11,26 @@ var hud_bounds:=Rect2()
 var hud_visible:=true
 var crop_drop_progress := 1.0
 var relocating := false
+var last_grain:=-2
+var fade_elapsed:=1.
+var old_stage:=-1
+var first_sowing:=false
+var cut:=-1.
+func cutting(progress:float)->void:
+	if is_equal_approx(cut,progress):return
+	cut=progress
+	queue_redraw()
+
+var still:=false
+func draw_ears(idx:int,at:Vector2,d:Vector2,opacity:float)->void:
+	if idx<0 or opacity<.001:return
+	var dim:=d*(2.48 if idx==0 else 1.29)
+	for j in [1,0,-1]:
+		var stem:Vector2=at+Vector2(.50,-.4)*j*d.x
+		var extent:=dim*(1. if j==0 else .90)
+		draw_texture_rect(CROPS[idx],Rect2(stem-Vector2(.5,.915)*extent,extent),false,Color(1.,1.,1.,opacity))
+
+
 func _init(game:GameState,id:String)->void:model=game;key=id;name="TemporaryCropVisual";visibility_layer=2
 func _ready()->void:
 	progress_track.bg_color=PlayChrome.TRACK_COLOR
@@ -34,6 +54,10 @@ func set_relocation(active: bool, progress := 1.0) -> void:
 
 func _process(_delta:float)->void:
 	# Redraw at viewport entry/exit even if the growth clock has not ticked.
+	if first_sowing and still and fade_elapsed<1.:fade_elapsed=1.;queue_redraw()
+	if first_sowing and fade_elapsed<1.:
+		fade_elapsed=minf(1.,fade_elapsed+_delta)
+		queue_redraw()
 	if not hud_bounds.has_area():return
 	var bounds:=get_global_transform_with_canvas()*hud_bounds
 	var onscreen:=bounds.intersects(get_viewport_rect().grow(4))
@@ -53,11 +77,27 @@ func _draw()->void:
 	var count:=anchors.size()
 	if cycle.phase=="prepare":count=0
 	elif cycle.phase=="harvest":count=ceili(count*(1.0-float(cycle.cuts)/FarmProduction.CUTS[int(cycle.cycle_level)-1]))
-	var texture:Texture2D=CROPS[clampi(int(progress*4),0,3)]
+	first_sowing=cycle.get("first_sowing",false) and not model.state.get("tutorial_skipped",false)
+	var idx:=-1 if cycle.phase=="prepare" else clampi(int(progress*4),0,3)
+	if last_grain!=idx:
+		old_stage=last_grain
+		fade_elapsed=0. if first_sowing and not still and old_stage!=-2 and not relocating else 1.
+		last_grain=idx
+	var texture:Texture2D=CROPS[maxi(0,idx)]
 	var dimensions:=Vector2.ONE*rect.size.x*float(layout.crop_canvas_width_fraction)
 	for i in count:
 		var at:=rect.position+Vector2(anchors[i][0],anchors[i][1])*rect.size
 		at.y -= 34.0*(1.0-crop_drop_progress*crop_drop_progress)
+		if first_sowing:
+			var a:=smoothstep(.13*(i%2),.8+.13*(i%2),fade_elapsed)
+			var f:=smoothstep(0.0,.6,crop_drop_progress)
+			if cut>=0 and not still:
+				var swept:=smoothstep(.16+.3*(i%2),.64+.3*(i%2),cut)
+				f*=1.-swept
+				at+=Vector2(12,-14)*swept
+			draw_ears(old_stage,at,dimensions,(1.-a)*f)
+			draw_ears(idx,at,dimensions,a*f)
+			continue
 		draw_texture_rect(texture,Rect2(at-Vector2(.5,.915)*dimensions,dimensions),false,Color(1,1,1,smoothstep(0.0,.6,crop_drop_progress)))
 	if relocating or not hud_visible:return
 	# Keep the bar under the field and clear of both side work positions.
@@ -76,6 +116,30 @@ func _draw()->void:
 			status="수확 중"
 			ratio=1.0-float(cycle.cuts)/FarmProduction.CUTS[int(cycle.cycle_level)-1]
 	ratio=clampf(ratio,0,1)
+	if first_sowing and cycle.phase in ["grow","prepare","ready"]:
+		var label:="파종" if cycle.phase=="prepare" else "성장"
+		if cycle.phase=="prepare" and ResidentJobs.new(model).assigned_to(key).is_empty():label="대기"
+		if found.data.has("upgrade"):label="중단"
+		var rem:=ceili(maxf(0,duration-float(cycle.elapsed)))
+		var txt:="수확 대기" if cycle.phase=="ready" else "%s %d%%    %02d:%02d"%[label,mini(99,floori(ratio*100)),rem/60,rem%60]
+		if cut>=0. and cycle.phase=="ready":
+			txt="수확 중"
+			ratio=cut
+		var rect_bar:=Rect2(-123,rect.end.y+9,246,49)
+		if not has_meta("sow_track"):
+			var track:=progress_track.duplicate() as StyleBoxFlat
+			track.bg_color=Color("0c292afa")
+			track.border_color=Color("eaba67")
+			track.shadow_color=Color("3518038a")
+			track.shadow_size=5
+			track.shadow_offset=Vector2(0,3)
+			track.set_corner_radius_all(18)
+			set_meta("sow_track",track)
+		draw_style_box(get_meta("sow_track"),rect_bar)
+		draw_string(FigmaArt.BODY,Vector2(-122,rect_bar.position.y+29),txt,HORIZONTAL_ALIGNMENT_CENTER,244,25,Color("fff2ce"))
+		draw_line(Vector2(-102,rect_bar.end.y-10),Vector2(102,rect_bar.end.y-10),Color("426056"),5.,true)
+		if ratio>.001:draw_line(Vector2(-102,rect_bar.end.y-10),Vector2(-102+204*ratio,rect_bar.end.y-10),Color("ffca53") if cycle.phase!="grow" else Color("a5e274"),5.,true)
+		return
 	draw_style_box(progress_track,bar)
 	if ratio>0:
 		var inner:=bar.grow(-2)

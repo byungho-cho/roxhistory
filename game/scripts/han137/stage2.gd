@@ -1,7 +1,6 @@
 extends Node2D
 var home:Vector2
 var goal:Vector2
-var center:Vector2
 var floorfx=Node2D.new()
 var spirit=preload("res://scripts/han_res070/ultimate/summon.gd").new()
 var plane=ColorRect.new()
@@ -88,7 +87,7 @@ func prepare():
   ice.append([p,Vector2(v.x*.49,-1.)*height,rng.randf_range(7.,14.),228.+floor(j/4.)*3.+rng.randf_range(0.,2.),250.+(j%2)*5.])
 func setup(h:Vector2,g:Vector2):
  prepare()
- home=h;goal=g;center=h.lerp(g,.54)
+ home=h;goal=g # Use the locked target's ground point for every frost layer.
  floorfx.z_index=int(minf(h.y,g.y))-10
  spirit.z_index=int(h.y)-60
  for j in ice.size():ice[j][0]=goal+ice_offsets[j]
@@ -106,7 +105,7 @@ func animate(frame,pos,tip):
  # hail_ground multiplies all channels by a zero field outside this interval.
  mist.visible=f>112. and f<302.
  if mist.visible:
-  mist.position=center.lerp(goal,smoothstep(182.,231.,f))-mist.size*.5
+  mist.position=goal-mist.size*.5
   mist.material.set_shader_parameter("frame",f)
  spirit.visible=f<241
  if spirit.visible:spirit.sample(f/60.,Vector2(lerpf(home.x,runner.x,.65)-12.,home.y-87.),tip,0.,1.70)
@@ -138,7 +137,7 @@ func ring(c:Node2D,p:Vector2,r:float,opacity:float,phase:float,span:float,width:
 func ground():
  if f<=113. or f>=263.:return
  var a=smoothstep(113.,169.,f)*(1.-smoothstep(221.,263.,f))
- var p=center.lerp(goal,smoothstep(187.,236.,f))
+ var p=goal
  glow(floorfx,p,Vector2(219,92),Color(.02,.31,.88,.38*a))
  for i in 48:
   var r=135.+cos(i*13.+f*.058)*17.
@@ -212,7 +211,7 @@ func _draw():
   for i in 55:
    var a=i*2.4+f*.036
    var u=fmod(i*.037+f*.018,1.)
-   var p=center+Vector2(cos(a),sin(a)*.39)*(134.+19.*sin(i*1.7))-Vector2(0,u*u*46.)
+   var p=goal+Vector2(cos(a),sin(a)*.39)*(134.+19.*sin(i*1.7))-Vector2(0,u*u*46.)
    var life=sin(PI*u)*pulse(130.,183.,245.)
    glow(self,p,Vector2(4,5),Color(.11,.66,1.,life*.74))
    tips.append(p)

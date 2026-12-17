@@ -57,6 +57,13 @@ func assign(id:String,job:String,building:String="")->bool:
 	var item:=entry(id);item.job=job;item.building=building if job in ["farmer","guard","wood","stone"] else ""
 	if not next.has("resident_jobs"):next.resident_jobs={}
 	next.resident_jobs[id]=item
+	# Persist only with the first guided assignment. Existing farmers never opt in retroactively.
+	if job=="farmer" and next.get("guided_intro",false) and not next.get("tutorial_skipped",false) and FirstQuests.current(model.state)==7:
+		var cycle:=FarmProduction.entry(model,building)
+		if cycle.phase=="prepare":
+			if not next.has("farm_cycles"):next.farm_cycles={}
+			cycle.first_sowing=true
+			next.farm_cycles[building]=cycle
 	var ok:=_commit(next)
 	if ok:model.release_gather(id)
 	return ok
@@ -118,12 +125,15 @@ func deposit(id:String)->bool:
 	if not ResourceStorage.destination(model,kind,Vector2.ZERO).is_finite():return false
 
 	var next:=model.state.duplicate(true)
+	var guided:bool=kind=="grain" and item.cargo.has("first_plot")
 	var delivered:=ResourceStorage.receive(model,next,kind,amount)
 	if delivered==0:return false
 	if delivered==amount:item.cargo={}
 	else:item.cargo.amount=amount-delivered
 	next.resident_jobs[id]=item
-	return _commit(next)
+	if not _commit(next):return false
+	if guided:model.first_grain_stored.emit(id,delivered,amount-delivered)
+	return true
 
 func assigned_to(building:String)->String:
 	for id in assigned_ids(building):return id

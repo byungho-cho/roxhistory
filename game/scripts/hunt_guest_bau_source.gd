@@ -88,6 +88,7 @@ func _setup_actor() -> void:
 				ink.shader=preload("res://scripts/bau18/Bau-Body.gdshader")
 				ink.set_shader_parameter("cloth",original.albedo_texture)
 			m.material_override=ink
+	prep28()
 	gear=GEAR.instantiate()
 	model.add_child(gear)
 	rest_totem=gear.get_meta("rest")
@@ -109,5 +110,72 @@ func _set_pose(clip:String,phase:float)->void:
 	animator.advance(maxf(0.,phase-last_age))
 	animator.seek(minf(at,length),true)
 	last_age=phase
+	apply28(clip,at)
 	rig.force_update_all_bone_transforms()
 	gear.global_transform=rig.global_transform*rig.get_bone_global_pose(spine)*spine_offset
+
+var palms28={}
+var clips28={}
+func prep28():
+	var data=JSON.parse_string(FileAccess.get_file_as_string("res://scripts/retouch170/palms28.json"))
+	clips28=data
+	for node in model.find_children("*","MeshInstance3D",true,false):
+		var k=String(node.name)
+		if not data.has(k):continue
+		var arrays=node.mesh.surface_get_arrays(0)
+		var rest=arrays[Mesh.ARRAY_VERTEX]
+		var points=[]
+		for v in data[k][0]:points.append(Vector3(v[0],v[1],v[2]))
+		var order=[]
+		var err=0.
+		for x in rest:
+			var at=0
+			var dist=INF
+			for j in points.size():
+				var d=x.distance_squared_to(points[j])
+				if d<dist:
+					dist=d
+					at=j
+			order.append(at)
+			err=maxf(err,sqrt(dist))
+		print("PALM ",k," ",err)
+		assert(err<.001)
+		var mesh=ArrayMesh.new()
+		mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED
+		var morphs=[]
+		for i in [1,2]:
+			mesh.add_blend_shape("Spread" if i==1 else "Cup")
+			var target=[]
+			target.resize(Mesh.ARRAY_MAX)
+			var pos=PackedVector3Array()
+			for n in order:
+				var u=data[k][i][n]
+				pos.append(Vector3(u[0],u[1],u[2]))
+			target[Mesh.ARRAY_VERTEX]=pos
+			var normals=PackedVector3Array()
+			normals.resize(pos.size())
+			var ix=arrays[Mesh.ARRAY_INDEX]
+			for q in range(0,ix.size(),3):
+				var a=ix[q];var b=ix[q+1];var c=ix[q+2]
+				var nn=(pos[c]-pos[a]).cross(pos[b]-pos[a])
+				for j in [a,b,c]:normals[j]+=nn
+			for n in normals.size():
+				normals[n]=normals[n].normalized()
+				if normals[n].dot(arrays[1][n])<0:normals[n]=-normals[n]
+			target[Mesh.ARRAY_NORMAL]=normals
+			target[Mesh.ARRAY_TANGENT]=arrays[Mesh.ARRAY_TANGENT]
+			morphs.append(target)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,morphs)
+		node.mesh=mesh
+		palms28[k]=node
+func apply28(clip,t):
+	for k in palms28:
+		var v=Vector2.ZERO
+		if clips28.has(clip):
+			var ar=clips28[clip][k]
+			var a=clampf(t*60.,0.,ar.size()-1)
+			var n=int(a)
+			var st=ar[n];var en=ar[mini(n+1,ar.size()-1)]
+			v=Vector2(st[0],st[1]).lerp(Vector2(en[0],en[1]),a-n)
+		palms28[k].set_blend_shape_value(0,v.x)
+		palms28[k].set_blend_shape_value(1,v.y)

@@ -50,6 +50,10 @@ static func harvest(model:GameState,id:String,key:String)->bool:
 	# Each cut becomes exactly one load; the next cut waits for actual delivery
 	# and the farmer's walk back to the field. No remote inventory credit.
 	worker.cargo={"kind":"grain","amount":amount}
+	if cycle.get("first_sowing",false) and not model.state.get("tutorial_skipped",false):
+		worker.cargo.first_plot=key
+		worker.cargo.first_batch=amount
+	cycle.erase("first_sowing")
 	cycle.cuts+=1;cycle.phase="harvest"
 	if int(cycle.cuts)>=CUTS[level]:cycle.phase="prepare";cycle.elapsed=0.0;cycle.cuts=0
 	var next:=model.state.duplicate(true)

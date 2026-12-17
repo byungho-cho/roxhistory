@@ -96,7 +96,7 @@ func _ready()->void:
 	if village_step>=0:
 		var cell:=AtlasTexture.new()
 		cell.atlas=picture_cache
-		var mood:=2 if village_step==4 else village_step
+		var mood:=2 if village_step==4 else (3 if village_step==5 else village_step)
 		cell.region=Rect2(627*(mood%2),627*int(mood/2),627,603)
 		cell.filter_clip=true
 		picture_cache=cell
@@ -121,6 +121,7 @@ func _ready()->void:
 	FigmaArt.text(panel_group,"길잡이",Rect2(tx+20,top,66,line_h),18,FigmaArt.BODY,GOLD,false)
 	var current:=maxi(village_step,0)+1
 	var segment:="첫 마을   %d / 3" % current if village_step<3 else "첫 이웃   %d / 2"%(village_step-2)
+	if village_step==5:segment="마을 성장   1 / 2"
 	FigmaArt.text(panel_group,segment,Rect2(pw-149,top,123,line_h),16,FigmaArt.BODY,Color("ffdf9e"))
 	var title:=FigmaArt.text(panel_group,heading,Rect2(tx,45,pw-tx-25,41),30,FigmaArt.TITLE,PAPER,false)
 	title.add_theme_constant_override("shadow_offset_y",2)
@@ -132,7 +133,8 @@ func _ready()->void:
 		"아래 ‘건설’을 눌러\n촌장집을 지어 보세요.",
 		"이제 주민이 머물 움집을\n지어 볼까요?",
 		"움집이 완성됐어요.\n첫 주민을 만나 볼까요?",
-		"이제 함께 마을을 가꿔요.\n다음은 촌장집 업그레이드예요."
+		"촌장집을 2단계로 올리면\n움집을 한 채 더 지을 수 있어요.",
+		"마을 경계가 넓어졌어요.\n이제 건설에서 농장을 지어 볼까요?"
 	][village_step+1]
 	text_scroll=ScrollContainer.new()
 	text_scroll.position=Vector2(tx,86)
@@ -155,7 +157,7 @@ func _ready()->void:
 	ink.add_theme_constant_override("line_separation",2)
 	ink.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
 	var copy:=message
-	for keyword in [["빛나는 나무","목재"],["바위","석재"],["‘건설’","촌장집"],["주민","움집"],["움집","첫 주민"],["함께","촌장집 업그레이드"]][village_step+1]:
+	for keyword in [["빛나는 나무","목재"],["바위","석재"],["‘건설’","촌장집"],["주민","움집"],["움집","첫 주민"],["촌장집","2단계","움집"],["마을 경계","건설","농장"]][village_step+1]:
 		copy=copy.replace(keyword,"[color=#ffcf59]"+keyword+"[/color]")
 	ink.text=copy
 	text_scroll.add_child(ink)
@@ -164,7 +166,7 @@ func _ready()->void:
 	next_hint=picture(action,KEY,Rect2(Vector2.ZERO,action.size))
 	next_hint.name="GuideAdvanceHint"
 	shine=shader_for(next_hint,preload("res://scripts/first_guide_glint.gdshader"))
-	cue=FigmaArt.text(action,["시작하기","보상 받기","보상 받기","보상 받기","주민 보기","마을로"][village_step+1],Rect2(0,0,168,52),21,FigmaArt.TITLE,Color("4a2005"))
+	cue=FigmaArt.text(action,["시작하기","보상 받기","보상 받기","보상 받기","주민 보기","마을로","좋아요"][village_step+1],Rect2(0,0,168,52),21,FigmaArt.TITLE,Color("4a2005"))
 	touch_halo=plane(action,"TouchLight",Rect2(Vector2.ZERO,action.size))
 	touch_halo.draw.connect(draw_press)
 	action.accessibility_name=cue.text
@@ -333,7 +335,7 @@ func draw_trim()->void:
 	for i in (2 if village_step>=3 else 3):
 		var pos:=Vector2(pw-197+13*i,y)
 		gem(a,pos,5.,GOLD)
-		if i>(village_step-3 if village_step>=3 else village_step):gem(a,pos,3.5,Color("154347"))
+		if i>(0 if village_step==5 else (village_step-3 if village_step>=3 else village_step)):gem(a,pos,3.5,Color("154347"))
 		if village_step<0 and i==0:gem(a,pos,2.4,PAPER)
 	if tall:return
 	for i in 19:
@@ -437,7 +439,7 @@ func draw_response()->void:
 	for i in 5:
 		var s:=fposmod(t*.68+.2*i,1.)
 		spark(q+Vector2.from_angle(i*2.4+t)*21.*scale_fit,3.5*scale_fit,sin(s*PI)*.81)
-	if village_step==3:return
+	if village_step in [3,5]:return
 	if village_step==0:
 		var thumb:=tf*Vector2(width*.78,height*.42)
 		for j in 3:

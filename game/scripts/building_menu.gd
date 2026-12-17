@@ -148,6 +148,9 @@ func show_at(screen_point:Vector2)->bool:
 	if not framing_active:saved_camera_offset=app.world.player.camera.offset;framing_active=true
 	selected_key=key;state_dirty=true;layout_bounds=Rect2();action_side=0.
 	get_parent().move_child(self,get_parent().get_child_count()-1) # GUI hit order also precedes resident bubbles.
+	focus_left=6.0 if focus_farmer() else 0.
+	upgrade_button.visible=focus_left<=0.
+	demolish_button.visible=focus_left<=0.
 	show();refresh()
 	if visible:
 		focus_visual.select(key)
@@ -221,6 +224,9 @@ func position_info()->void:
 		pointer.global_position=Vector2(clampf(tip.x,at.x+12.,at.x+info.size.x-12.),at.y+info.size.y).round()
 	info.global_position=at.round()
 
+var focus_left:=0.
+func focus_farmer()->bool:
+	return selected_key.begins_with("farm:") and is_instance_valid(app.tutorial) and app.tutorial.farm_guided() and FirstQuests.current(app.model.state)==7 and app.resident_panel.bubbles.has(selected_key) and not app.resident_panel.waiting(ResidentJobs.new(app.model)).is_empty()
 func refresh_info(owned:Dictionary)->void:
 	info_elapsed=0.
 	if owned.is_empty():return
@@ -257,6 +263,8 @@ func refresh_info(owned:Dictionary)->void:
 		if not missing.is_empty():reason="업그레이드에 "+" · ".join(missing)+" 부족"
 	var message:=reason if not reason.is_empty() else status
 	if not reason.is_empty() and not status.is_empty():message=status+"\n"+reason
+	if focus_left>0. and focus_farmer():
+		message="주민 초상을 눌러 농부를 배정하세요."
 	detail.text=message
 	detail.visible=not message.is_empty()
 	if info.size!=info.get_combined_minimum_size():info.reset_size()
@@ -338,6 +346,13 @@ func refresh_position()->void:
 func _process(_delta:float)->void:
 	if not visible:return
 	if app.modal or app.world_map_open or not app.application_active or app.screen!="play":close();return
+	if focus_left>0.:
+		focus_left=maxf(0.,focus_left-_delta)
+		if focus_left<=0.:
+			upgrade_button.show()
+			demolish_button.show()
+			state_dirty=true
+			play_entrance()
 	info_elapsed+=_delta
 	if not state_dirty and info_elapsed>=.5:
 		info_elapsed=0.

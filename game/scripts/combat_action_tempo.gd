@@ -4,9 +4,9 @@ extends RefCounted
 const RATES := {
 	"hangyeol": {"attack":1.2,"skill":1.3,"chain":1.0},
 	"uram": {"attack":1.5,"skill":1.6,"chain":1.3},
-	"saebom": {"attack":1.25,"skill":1.2,"chain":1.5},
-	"gahui": {"attack":1.5,"skill":1.3,"chain":1.5},
-	"bau": {"attack":1.44,"skill":1.0,"chain":1.0},
+	"saebom": {"attack":1.0,"skill":1.0,"chain":1.0},
+	"gahui": {"attack":1.0,"skill":1.0,"chain":1.0},
+	"bau": {"attack":1.0,"skill":1.0,"chain":1.0},
 }
 static func rate(hero:String, action:String, parry:=false)->float:
 	if parry:return 1.0

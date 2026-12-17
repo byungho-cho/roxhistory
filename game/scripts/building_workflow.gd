@@ -137,7 +137,10 @@ func update_scaffold()->void:
 		scaffold.modulate.a=smoothstep(0,.12,progress)
 func _process(delta:float)->void:
 	if not pending_growth_notice.is_empty() and app.screen=="play" and not app.modal and not app.choosing_plot and not app.world_map_open and app.application_active:
-		app.show_character_guide(pending_growth_notice,"넓어진 마을에서 채집하고 새로운 건물을 지어 보세요.",Callable(),false)
+		if app.model.chief_level()==2 and app.model.state.get("guided_intro",false) and not app.model.state.get("tutorial_skipped",false) and FirstQuests.current(app.model.state)==6:
+			app.show_character_guide("촌장집이 2단계가 됐어요!", "건설에서 농장을 지어 보세요.",app.tutorial.invite_farm,false,5)
+		else:
+			app.show_character_guide(pending_growth_notice,"넓어진 마을에서 채집하고 새로운 건물을 지어 보세요.",Callable(),false)
 		app.audio.cue("unlock_once")
 		pending_growth_notice=""
 	scaffold_fade_left=maxf(0,scaffold_fade_left-delta);update_scaffold()

@@ -3,6 +3,7 @@ extends RefCounted
 
 signal notification_requested(event:String,payload:Dictionary)
 signal resident_party_arrived
+signal first_grain_stored(worker_id:String, accepted:int, left:int)
 signal changed
 signal farm_clock_changed(keys: Array[String])
 signal failed(message: String)

@@ -2796,7 +2796,7 @@ func show_character_guide(title:String,body:String,after:Callable=Callable(),pla
 		world.player.direction=Vector2.ZERO
 		world.player.presentation_paused=true
 	modal=true;toast_time=0
-	if village_step>=-1 and village_step<=4:
+	if village_step>=-1 and village_step<=5:
 		overlay=preload("res://scripts/village_story.gd").new(self,title,body)
 		overlay.village_step=village_step
 	else:
@@ -2805,7 +2805,7 @@ func show_character_guide(title:String,body:String,after:Callable=Callable(),pla
 	if after.is_valid():overlay.completions.append(after)
 	if play_sound:
 		if village_step==-2:audio.cue("guide_open")
-		else:audio.story_cue(["welcome","timber","rock","home","welcome","settled"][village_step+1])
+		else:audio.story_cue(["welcome","timber","rock","home","welcome","settled","welcome"][village_step+1])
 
 func close_modal(play_guide_sound := true) -> void:
 	if is_instance_valid(building_workflow):building_workflow.confirmation_target=-1

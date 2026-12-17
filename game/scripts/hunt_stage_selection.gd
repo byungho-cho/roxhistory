@@ -282,7 +282,7 @@ func _ready() -> void:
 			RenderingServer.frame_post_draw.connect(mark_entry_presented,CONNECT_ONE_SHOT)
 
 	if not app.model.state.get("tutorial_skipped",false) and not bool(app.chapter_one_story_completions().get(HUNT_CHAPTER_ONE.STAGE_KEYS[0],false)):
-		hint=preload("res://scripts/han_first_hint.gd").new()
+		hint=preload("res://scripts/hunt_field_hint.gd").new()
 		hint.quiet=static_motion
 		add_child(hint)
 		boss_tag=Label.new()
@@ -317,8 +317,11 @@ func _process(delta: float) -> void:
 	if is_instance_valid(hint):
 		if entry_finished and not info_hidden and app.application_active and not app.modal and not information_loading and not has_node("ChapterPreview") and is_instance_valid(enemy_info) and enemy_info.visible and app.chapter_one_story_number(app.hunt_stage)==1:
 			var info: Rect2 = get_global_transform().affine_inverse()*enemy_info.get_global_rect()
-			hint.present("한결   ·   첫 사냥", "첫 상대는 꽃사슴! ‘전투 준비’를 눌러요.",Vector2((size.x-hint.size.x)*.5,maxf(64,info.position.y-90)))
+			var button_rect:Rect2=get_global_transform().affine_inverse()*prepare_button.get_global_rect()
+			var at:=Vector2((size.x-354.)*.5,maxf(67.,info.end.y-170.))
+			hint.present_step("route","첫 사냥   ·   1-1 초원","꽃사슴 발견! 전투 준비를 눌러 주세요","전투 준비",at,button_rect,prepare_button.is_pressed())
 		else:hint.hide()
+		if is_instance_valid(enemy_info):enemy_info.modulate.a=0. if hint.visible else 1.
 		boss_tag.visible = hint.visible
 		boss_tag.position = Vector2(shadow.position.x+shadow.size.x*.5-58,boar.position.y-21)
 	if app.application_active:
@@ -880,52 +883,43 @@ func open_rules() -> void:
 		panel.position=(area-panel.size*factor)*.5
 	overlay.resized.connect(fit_panel)
 	fit_panel.call()
-	art(panel,"rules-panel-parchment.png",Rect2(Vector2.ZERO,panel.size))
-	var heading := title(panel,"사냥 규칙",Rect2(48,30,320,58),48,Color("3a2112"),SERIF)
-	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	art(panel,"rules-panel-divider.png",Rect2(30,112,1220,1))
-	var close := action(panel,Rect2(1168,27,64,64),app.close_modal)
+	var ink:=preload("res://scripts/hunt_guide_ink.gd").new()
+	ink.rules=true
+	ink.unit=1.8
+	ink.size=panel.size
+	panel.add_child(ink)
+	var close:=action(panel,Rect2(1165,20,96,96),app.close_modal)
 	close.name="HuntRulesClose"
 	close.accessibility_name="사냥 규칙 닫기"
-	art(close,"rules-panel-close.png",Rect2(Vector2.ZERO,close.size))
-	var statements := [
-		"전장을 고르고 [b]전투 준비[/b]를 누르세요. 첫 사냥은 한결 혼자 나섭니다.",
-		"[b]기본 공격[/b]은 자동입니다. 스킬 버튼이 빛나면 눌러서 사용하세요.",
-		"초원 [b]1-5[/b]에는 강적, [b]1-10[/b]에는 최종 보스가 기다립니다.",
-		"이기면 [b]다음 전장[/b]이 열립니다. 이긴 전장은 다시 도전할 수 있습니다.",
-		"[b]1-1~1-4 첫 도전[/b]은 편성이 정해져 있습니다. 이후에는 동료 1~3명을 고르세요.",
-		"[b]패링 성공[/b] 후 동료 버튼이 빛나면 시간이 끝나기 전에 눌러 연계하세요.",
+	var mark:=preload("res://scripts/hunt_guide_ink.gd").new()
+	mark.close_icon=true
+	mark.size=close.size
+	close.add_child(mark)
+	close.button_down.connect(func():mark.modulate=Color("ffe2ad"))
+	close.button_up.connect(func():mark.modulate=Color.WHITE)
+	var statements:=[
+		"전장을 고르고 [b]전투 준비[/b]를 누르세요. 첫 사냥에는 한결 혼자 나서요.",
+		"기본 공격은 자동이에요. 스킬 버튼이 빛나면 눌러 보세요.",
+		"초원 [b]1-5[/b]에는 강적이, [b]1-10[/b]에는 최종 보스가 나타나요.",
+		"승리하면 [b]다음 전장[/b]이 열려요. 이긴 전장에 다시 도전할 수도 있어요.",
+		"[b]1-1~1-4[/b] 첫 도전은 편성이 정해져요. 이후엔 1~3명을 고르세요.",
+		"[b]패링 성공[/b] 후 시간이 끝나기 전에 빛나는 동료 버튼을 눌러요."
 	]
-	for index in statements.size():
-		var y := 150.0+index*88.0
-		var badge := Panel.new()
-		panel.add_child(badge)
-		badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		badge.position=Vector2(48,y)
-		badge.size=Vector2(54,44)
-		var style := StyleBoxFlat.new()
-		style.bg_color=Color(.71,.47,.20,.17)
-		style.border_color=Color(.71,.47,.20,.35)
-		style.set_border_width_all(1)
-		style.set_corner_radius_all(4)
-		badge.add_theme_stylebox_override("panel",style)
-		title(badge,"%02d"%(index+1),Rect2(Vector2.ZERO,badge.size),24,Color("683b19"))
-		var sentence := RichTextLabel.new()
-		sentence.name = "HuntRule%d"%(index+1)
-		panel.add_child(sentence)
-		sentence.position=Vector2(124,y)
-		sentence.size=Vector2(1108,80)
-		sentence.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		sentence.fit_content=true
-		sentence.bbcode_enabled=true
-		sentence.scroll_active=false
-		sentence.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		sentence.add_theme_font_override("normal_font",regular_font)
-		sentence.add_theme_font_override("bold_font",bold_font)
-		sentence.add_theme_font_size_override("normal_font_size",28)
-		sentence.add_theme_font_size_override("bold_font_size",28)
-		sentence.add_theme_color_override("default_color",Color("472916"))
-		sentence.text=statements[index]
+	for i in statements.size():
+		var row:=RichTextLabel.new()
+		row.name="HuntRule%d"%(i+1)
+		row.position=Vector2(368,171+i*94)
+		row.size=Vector2(862,66)
+		row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		row.bbcode_enabled=true
+		row.scroll_active=false
+		row.add_theme_font_override("normal_font",ink.typeface(500))
+		row.add_theme_font_override("bold_font",ink.typeface(750))
+		row.add_theme_font_size_override("normal_font_size",27)
+		row.add_theme_font_size_override("bold_font_size",27)
+		row.add_theme_color_override("default_color",Color("e2eaf8"))
+		row.text=statements[i].replace("[b]","[color=#ffda99][b]").replace("[/b]","[/b][/color]")
+		panel.add_child(row)
 
 func art(parent: Control, asset: String, rect: Rect2) -> TextureRect:
 	var picture: TextureRect = app.picture(parent,load(FINAL_ART+asset),rect)

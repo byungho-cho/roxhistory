@@ -4450,7 +4450,7 @@ func _sample_approved_han(u:Dictionary,dt:float):
 		view.position=u.feet
 	elif u.has("han_boss_knockdown") or elapsed-float(u.get(HanStrongHitVisual.START,-INF))<StoryHan.APPROVED_HEAVY_RECOIL.length:
 		action="reaction"
-	adapter.pose(action,dt,age,u.get("pattern",0))
+	adapter.pose(action,dt,han_approach.phase if action in ["walk","run"] else age,u.get("pattern",0))
 	if ended or u.hp<=0:return
 	var project:Callable=story_han_blade.projection
 	var blade:Transform3D=adapter.blade_transform()

@@ -113,7 +113,8 @@ func show_home()->void:
 	if not is_instance_valid(app.world) or app.screen!="play" or app.model.built_count()==0:return
 	var home:Vector2=app.model.home_position(0)
 	var chief:Vector2=app.model.building_position("chief")
-	app.tutorial.move_view(home.lerp(chief,.36)-Vector2(0,47.),1.,1.05)
+	app.tutorial.move_view(home.lerp(chief,.77)-Vector2(0,52.),1.,1.05)
+	app.tutorial.invite_chief()
 func _process(delta:float)->void:
 	if not is_instance_valid(app.world):return
 	tick_neighbor(delta)
@@ -131,6 +132,9 @@ func _process(delta:float)->void:
 		if visit_check_elapsed>=1.0:
 			visit_check_elapsed=0.0;app.model.ensure_family_visit()
 	bubble.visible=app.model.family_available() and not app.modal and not app.world_map_open
+	if bubble.visible and is_instance_valid(app.tutorial) and app.tutorial.farm_guided() and app.tutorial.farm_mode in ["menu","check","site","work","person","ready","built","done"] and app.tutorial.beat_time<8.6:
+		bubble.hide()
+	if bubble.visible and is_instance_valid(app.tutorial) and (app.tutorial.crop_note.visible or app.tutorial.first_delivery.visible or app.tutorial.hunt_invite.visible):bubble.hide()
 	if not bubble.visible:return
 	var first:=first_neighbor()
 	background.visible=not first

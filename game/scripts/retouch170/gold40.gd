@@ -22,13 +22,9 @@ func bind_pose(rig:Skeleton3D)->void:
   if k=="Hips":hips=j;hip_rest=base
 func pose35():
  var adapter=battle.campaign_saebom.v3_adapter
+ if adapter.player.assigned_animation!="11_Warp":adapter.player.play("11_Warp",0.)
+ adapter.player.seek(clampf(battle.units[2].age,0.,2.1),true)
  var rig:Skeleton3D=adapter.rig
- bind_pose(rig)
- var row=poses35[mini(126,frame35*2)]
- for i in joint_ids.size():
-  var q:Array=row[joint_keys[i]]
-  rig.set_bone_pose_rotation(joint_ids[i],rest_rotations[i]*Quaternion(q[0],-q[2],q[1],q[3]).normalized())
- if hips>=0:rig.set_bone_pose_position(hips,hip_rest*Vector3(row.pos[0],-row.pos[2],row.pos[1]))
  rig.force_update_all_bone_transforms()
  adapter.blade.get_parent().on_skeleton_update()
  adapter.donor.view.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -41,7 +37,9 @@ func update():
  if f>=39.:current_ground=(near-axis*8.).lerp(far,smoothstep(0.,1.,pow(clampf((f-39.)/6.,0.,1.),1.47)))
  if f>=45.:current_ground=far+axis*9.*(1.-pow(1.-clampf((f-45.)/4.,0.,1.),2.))
  if f>=50.:
-  var phase=[0.,.015,.088,.265,.605,.909,1.][clampi(int(f)-50,0,6)]
+  var ramp=[0.,.015,.088,.265,.605,.909,1.]
+  var a0=clampi(int(f)-50,0,5)
+  var phase=lerpf(ramp[a0],ramp[a0+1],clampf(f-50.-a0,0.,1.))
   current_ground=(far+axis*9.).lerp(home,phase)
  if f>=56.:current_ground=home-axis*10.*sin(PI*clampf((f-56.)/6.,0.,1.))*(1.-smoothstep(56.,62.,f))
 

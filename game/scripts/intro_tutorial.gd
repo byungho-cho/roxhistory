@@ -86,6 +86,16 @@ func sync_controls()->void:
 	begin_village()
 
 func _process(delta: float) -> void:
+	tick_field(delta)
+	if not crop_note.is_inside_tree():add_child(crop_note)
+	crop_note.follow(self,app,delta)
+	if not first_delivery.is_inside_tree():
+		add_child(first_delivery)
+		first_delivery.bind_app(app)
+	first_delivery.update_run(delta)
+	first_hunt_invitation(delta)
+	if first_delivery.visible and first_delivery.step!="cut":crop_note.hide()
+	tick_chief_step(delta)
 	sync_controls()
 	if is_instance_valid(app.world) and is_instance_valid(app.world.feedback):
 		app.world.feedback.story_details=focused and not reduced
@@ -262,6 +272,9 @@ var under:=StyleBoxFlat.new()
 var gild:=StyleBoxFlat.new()
 
 func _ready()->void:
+	prompt_box.set_border_width_all(1)
+	prompt_box.set_corner_radius_all(12)
+	prompt_box.shadow_size=4
 	shade=ColorRect.new()
 	shade.show_behind_parent=true
 	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -557,6 +570,8 @@ func draw_progress(step:int,done:bool,site:Vector2,progress:float,age_done:float
 	draw_set_transform(Vector2.ZERO)
 
 func _draw()->void:
+	draw_chief_step()
+	draw_farm_step()
 	if exit_clock>=0.:draw_village()
 	draw_arrival()
 	if not active() or app.modal or not app.application_active:return
@@ -920,3 +935,429 @@ func draw_arrival()->void:
 		if not quiet:ripple(q,36.+20.*f,.8*(1.-f),.44)
 		var pt:Vector2=app.family.bubble.get_global_rect().end-Vector2(3,14)
 		draw_texture_rect(HAND,Rect2(pt-HAND_TIP*55.+Vector2(0,-5.*sin(PI*f)),Vector2.ONE*55.),false)
+
+# A quiet invitation after the welcome. No state change or input capture.
+var chief_time:=-1.
+var chief_menu_seen:=false
+func invite_chief()->void:
+	if FirstQuests.current(app.model.state)!=5 or app.model.chief_level()!=1 or app.model.state.has("chief_upgrade"):return
+	if not app.model.state.get("guided_intro",false) or app.model.state.get("tutorial_skipped",false):return
+	prompt_box.set_border_width_all(1)
+	prompt_box.set_corner_radius_all(12)
+	prompt_box.shadow_size=5
+	prompt_box.shadow_offset=Vector2(0,2)
+	chief_menu_seen=false
+	chief_time=0.
+
+func tick_chief_step(delta:float)->void:
+	if chief_time<0. or not app.application_active:return
+	if app.screen!="play" or not is_instance_valid(app.world) or app.modal or app.world_map_open or app.choosing_plot or app.build_side.visible or app.first_book.visible or not app.task.is_empty() or app.model.state.has("chief_upgrade") or FirstQuests.current(app.model.state)!=5:
+		chief_time=-1.
+		return
+	if app.building_menu.visible:
+		if app.building_menu.selected_key!="chief":
+			chief_time=-1.
+			return
+		if not chief_menu_seen:
+			chief_menu_seen=true
+			chief_time=.34
+	elif chief_menu_seen:
+		chief_time=-1.
+		return
+	chief_time+=delta
+	if chief_time>6.2:chief_time=-1.
+
+func draw_chief_step()->void:
+	if chief_time<0. or app.modal or app.screen!="play" or not app.application_active:return
+	var a:=smoothstep(.66,1.03,chief_time)*(1.-smoothstep(5.72,6.15,chief_time))
+	if a<=.001:return
+	var quiet:bool=app.reduced_ui_motion()
+	var ready:bool=app.model.can_upgrade_chief()
+	if chief_menu_seen:
+		var target:Control=app.building_menu.upgrade_button
+		if target.is_visible_in_tree() and ready and not quiet:
+			var rect:=target.get_global_rect()
+			var focus:=rect.get_center()-Vector2(0,rect.size.y*.12)
+			ripple(focus,rect.size.x*.42,a*(.64+.23*sin(4.*chief_time)),1.)
+		return
+	var xf:Transform2D=app.world.get_global_transform_with_canvas()
+	var roof:Vector2=xf*(app.model.building_position("chief")-Vector2(0,82))
+	var at:Vector2=roof-Vector2(0,37)
+	if not Rect2(Vector2(102,app.safe.y+80),Vector2(app.w-204,app.h-191-app.safe.y)).has_point(at):return
+	if app.quest_hud.get_global_rect().grow(12).intersects(Rect2(at-Vector2(94,18),Vector2(188,42))):return
+	if not quiet:at.y+=1.5*sin(3.8*chief_time)
+	whisper(at,"촌장집 · 2단계로" if ready else "촌장집 · 재료 확인",a,true)
+	if not quiet:glint(at+Vector2(0,29),4.,a*(.7+.3*sin(chief_time*5.)))
+
+# First farm. All guidance is painted on the passive tutorial layer.
+var field_site:=Vector2.INF
+var field_key:=""
+var farm_mode:=""
+var beat_time:=0.
+var just_planted:=false
+var just_assigned:=false
+var first_delivery:=preload("res://scripts/first_delivery.gd").new()
+var crop_note:=preload("res://scripts/first_sowing.gd").new()
+
+var farm_step:=-1
+var farm_quiet:=false
+var farm_wait:=0.
+func invite_farm()->void:
+	phase_farm("offer")
+
+func farm_guided()->bool:
+	return app.screen=="play" and is_instance_valid(app.world) and app.model.state.get("guided_intro",false) and not app.model.state.get("tutorial_skipped",false)
+
+const FIELD_IMAGE:=preload("res://assets/farm/d0025/farm-world-empty-l1.png")
+func pick_field()->Vector2:
+	var h:Vector2=app.model.building_position("chief")
+	var obstructed:Array[Rect2]=[]
+	for obj in app.world.art_nodes.values():
+		if not is_instance_valid(obj) or not obj.is_visible_in_tree():continue
+		var image:=obj.get_child(0) as Sprite2D
+		if image and image.visible:
+			obstructed.append(image.global_transform*image.get_rect())
+	var view:Rect2=app.world.player.camera_bounds()
+	var half:Vector2=get_viewport_rect().size*.5/(app.world.player.camera.zoom*1.19/app.world.player.zoom_factor)
+	var best:=Vector2.INF
+	var best_weight:=INF
+	for rad:float in [355.,425.,505.,585.,665.]:
+		for offset in range(24):
+			var q:=h+Vector2.from_angle(TAU*offset/24.)*rad
+			var pad:=Rect2(q-Vector2(128,98),Vector2(256,196))
+			var hidden:=false
+			for obj in obstructed:
+				if obj.intersects(pad):
+					hidden=true
+					break
+			if hidden:continue
+			var focus:=q-Vector2(0,43)
+			var fit:=focus.clamp(view.position+half,view.end-half)
+			var weight:=rad*.39+focus.distance_to(fit)*2.1+absf(q.y-h.y-299.)*.25+absf(q.x-h.x-80.)*.09
+			if pad.grow(45.).has_point(app.world.player.position):weight+=230.
+			if weight>=best_weight:continue
+			if not app.world.placement_requirement("farm",q).is_empty():continue
+			best=q
+			best_weight=weight
+	return best
+
+func phase_farm(tag:String)->void:
+	if tag==farm_mode:return
+	farm_mode=tag
+	beat_time=0.
+
+func tick_field(dt:float)->void:
+	if not is_instance_valid(app.world) or not app.application_active:return
+	if not farm_guided():
+		phase_farm("")
+		return
+	var task_index:=FirstQuests.current(app.model.state)
+	if task_index!=farm_step:
+		if task_index==7 and farm_step==6 and just_planted:
+			farm_wait=1.25
+		farm_step=task_index
+		phase_farm("")
+	if farm_step not in [6,7] and not just_assigned:
+		phase_farm("")
+		return
+	if app.modal or app.world_map_open or app.village_entry_active() or not app.task.is_empty():
+		phase_farm("")
+		return
+	beat_time+=dt
+	farm_quiet=app.reduced_ui_motion()
+	if just_assigned:
+		if app.building_menu.visible or app.choosing_plot or app.build_side.visible or beat_time>3.4:
+			just_assigned=false
+			phase_farm("")
+		else:phase_farm("done")
+		return
+	if farm_step==6:
+		field_key=""
+		if app.model.pending_construction_count("farm")>0:
+			just_planted=true
+			field_site=Vector2.INF
+			phase_farm("work")
+		elif app.build_side.visible:
+			field_site=Vector2.INF
+			phase_farm("menu")
+		elif app.choosing_plot and app.build_kind=="farm":
+			if farm_mode!="site" and farm_mode!="check":
+				field_site=pick_field()
+				if field_site.is_finite():
+					if is_instance_valid(app.toast_label) and app.toast_label.text=="농장을 지을 위치를 눌러 주세요":app.toast_time=0.
+					move_view(field_site-Vector2(0,45),1.19,.79)
+			phase_farm("check" if app.build_preview.active() else "site")
+		elif app.choosing_plot or app.building_menu.visible:phase_farm("")
+		else:
+			just_planted=false
+			field_site=Vector2.INF
+			phase_farm("offer")
+		return
+	if app.choosing_plot or app.build_side.visible:
+		phase_farm("")
+		return
+	if field_key.is_empty() or app.model.lookup_building(field_key).is_empty():
+		field_key=""
+		for farm in app.model.facilities():
+			if farm.kind=="farm":
+				field_key="farm:"+str(farm.uid)
+				break
+		if field_key.is_empty():
+			phase_farm("")
+			return
+	if app.building_menu.visible:
+		farm_wait=0.
+		phase_farm("person" if app.building_menu.selected_key==field_key else "")
+	elif farm_wait>0.:
+		farm_wait=maxf(0.,farm_wait-dt)
+		phase_farm("ready")
+	else:phase_farm("built")
+
+func clear_field_label(at:Vector2)->bool:
+	var rect:=Rect2(at-Vector2(71,19),Vector2(142,45))
+	if rect.position.x<app.safe.x+5 or rect.position.y<app.safe.y+66 or rect.end.x>app.w-app.safe.x-5 or rect.end.y>app.h-app.safe.y-18:return false
+	if app.quest_hud.is_visible_in_tree() and app.quest_hud.get_global_rect().grow(5).intersects(rect):return false
+	return true
+
+func mark_target(box:Rect2,a:float)->void:
+	var r:=box.grow(3.)
+	var tint:=Color(1.,.81,.34,a)
+	for corner:Vector2 in [r.position,r.end,Vector2(r.position.x,r.end.y),Vector2(r.end.x,r.position.y)]:
+		var d:=(r.get_center()-corner).sign()
+		for layer in [0,1]:
+			var col:=Color(.22,.105,.018,.76*a) if layer==0 else tint
+			var w:=4.6 if layer==0 else 2.25
+			draw_polyline(PackedVector2Array([corner+Vector2(0,14*d.y),corner,corner+Vector2(14*d.x,0)]),col,w,true)
+		if not farm_quiet:glint(corner,3.8,a*.93)
+
+func draw_farm_step()->void:
+	if farm_mode in ["","check","work"] or app.modal or app.screen!="play" or app.world_map_open or not app.application_active:return
+	var t:=beat_time
+	var a:=1. if farm_quiet else smoothstep(.22,.52,t)
+	if farm_mode not in ["done","site"]:a*=1.-smoothstep(8.,8.6,t)
+	if a<.001:return
+	var wave:=.45 if farm_quiet else .5+.5*sin(t*4.)
+	var tf:Transform2D=app.world.get_global_transform_with_canvas()
+	match farm_mode:
+		"offer":
+			if not app.building_workflow.build_block_reason("farm").is_empty():return
+			if not app.build_button.is_visible_in_tree() or app.build_button.disabled:return
+			var box:Rect2=app.build_button.get_global_rect()
+			whisper(Vector2(box.get_center().x,box.position.y-24.),"농장 짓기",a,true)
+		"menu":
+			var side:Control=app.build_side
+			if not side.visible or side.reveal<.98 or not side.visible_kinds.has("farm"):return
+			var box:Rect2=side.entries.farm.get_global_rect()
+			if not side.clip.get_global_rect().grow(3.).encloses(box):return
+			mark_target(box.grow(-10),a*(.77+.23*wave))
+			whisper(Vector2(box.get_center().x,box.position.y-29.),"농장 선택",a,true)
+		"site":
+			if not field_site.is_finite() or not app.choosing_plot or app.build_preview.active():return
+			var q:=tf*field_site
+			var at:=q-Vector2(0,92.)
+			if q.x<72. or q.x>app.w-72. or q.y>app.h-94. or q.y<124.:return
+			var k:=a*(1. if farm_quiet else smoothstep(.48,.84,t))
+			ripple(q,62.+4.*wave,k,.46)
+			var slot:=BuildingVisuals.display_rect("farm",1,230.)
+			draw_texture_rect(FIELD_IMAGE,tf*Rect2(field_site+slot.position,slot.size),false,Color(1.,1.,.95,.62*k))
+			if clear_field_label(at):whisper(at,"추천 터",k,true)
+			draw_texture_rect(HAND,Rect2(q-HAND_TIP*68.-Vector2(0,6.*wave),Vector2.ONE*68.),false,Color(1,1,1,k))
+		"ready","built","person","done":
+			if field_key.is_empty() or not app.resident_panel.bubbles.has(field_key):return
+			var b:Control=app.resident_panel.bubbles[field_key]
+			var center:Vector2=tf*app.model.building_position(field_key)
+			var at:=center-Vector2(0,100)
+			if farm_mode=="person":
+				if not b.is_visible_in_tree():return
+				var box:=b.get_global_rect()
+				mark_target(box,a)
+				if not farm_quiet:glint(box.position-Vector2(5,4),5.+wave*2.,a)
+				return
+			if farm_mode=="ready":
+				if not farm_quiet:
+					ripple(center,54.+26.*t,1.-smoothstep(.6,1.25,t),.5)
+					for i in 12:
+						glint(center+Vector2(cos(i*2.4)*56.,-20.-fposmod(i*11.,34.)-24.*t),3.+i%3,a*(1.-smoothstep(.51,1.18,t)))
+				return
+			if farm_mode=="built":
+				if clear_field_label(at):whisper(at,"농장 선택",a,true)
+				ripple(center,62.+wave*3.,a*.76,.49)
+				return
+			a*=1.-smoothstep(2.96,3.39,t)
+			var near:float=app.quest_hud.get_global_rect().end.x+125.
+			if at.x<near and app.quest_hud.is_visible_in_tree():at.x=minf(near,app.w-132.)
+			if clear_field_label(at):harvest_badge(at,a,t)
+			if not farm_quiet:
+				for i in 14:
+					var life:=clampf((t-fposmod(i*.1,.45))/1.8,0.,1.)
+					glint(center+Vector2(cos(i*2.4)*(48.+32.*life),sin(i*2.4)*19.-87.*life),3.+i%3,sin(PI*life)*a)
+
+
+func harvest_badge(p:Vector2,a:float,t:float)->void:
+	var k:=1. if farm_quiet else .95+.05*smoothstep(0.,.46,t)+.046*sin(clampf((t-.22)*5.,0.,PI))
+	draw_set_transform(p,0.,Vector2(k,k))
+	var shadow:=Color(.03,.11,.10,.98*a)
+	var light:=Color(1.,.84,.54,a)
+	var points:=PackedVector2Array([Vector2(-109,0),Vector2(-96,-21),Vector2(96,-21),Vector2(109,0),Vector2(96,21),Vector2(-96,21)])
+	draw_colored_polygon(points,shadow)
+	points.append(points[0])
+	draw_polyline(points,Color(.37,.19,.06,a),4.,true)
+	draw_polyline(points,light,1.5,true)
+	draw_texture_rect(preload("res://assets/ui/resource-bars/corn.png"),Rect2(-87,-15,33,30),false,Color(1,1,1,a))
+	draw_string(FigmaArt.TITLE,Vector2(-51,7),"농부 배정 완료",HORIZONTAL_ALIGNMENT_CENTER,140,18,Color(1.,.95,.79,a))
+	draw_set_transform(Vector2.ZERO)
+
+# Guided first assignment only. Leave the general job picker and replacement logic intact.
+var farmer_grade:=1
+var panel:Control
+var farmer_key:=""
+var farmer_id:=""
+var candidate:Control
+var accepting:=false
+func offer_farmer(key:String)->bool:
+	if not farm_guided() or FirstQuests.current(app.model.state)!=7 or not key.begins_with("farm:") or app.modal:return false
+	var jobs:=ResidentJobs.new(app.model)
+	var idle:Array=app.resident_panel.waiting(jobs)
+	if idle.size()!=1 or not app.resident_panel.available_slots("farmer",jobs,key).has(key):return false
+	farmer_key=key
+	farmer_grade=int(app.model.lookup_building(key).data.get("level",1))
+	farmer_id=idle.front()
+	accepting=false
+	app.gestures.clear()
+	app.modal=true
+	app.world.player.presentation_paused=true
+	app.sync_audio()
+	app.audio.cue("popup_open")
+	panel=Control.new()
+	panel.size=Vector2(app.w,app.h)
+	panel.name="FirstFarmer"
+	panel.z_index=50
+	app.overlay=panel
+	app.ui.add_child(panel)
+	panel.set_meta("back_action",defer_farmer)
+	var backdrop:=ColorRect.new()
+	backdrop.size=panel.size
+	backdrop.color=Color("02151aa8")
+	backdrop.mouse_filter=MOUSE_FILTER_IGNORE
+	panel.add_child(backdrop)
+	candidate=Control.new()
+	candidate.size=Vector2(674,300)
+	var k:=minf((app.w-2.*app.safe.x-48.)/674.,(app.h-2.*app.safe.y)/494.)
+	candidate.scale=Vector2.ONE*k
+	candidate.position=(panel.size-candidate.size*k)*.5
+	candidate.mouse_filter=MOUSE_FILTER_IGNORE
+	panel.add_child(candidate)
+	candidate.draw.connect(farmer_card)
+	var close:=DemoButton.new()
+	close.name="Later"
+	close.size=Vector2(50,50)
+	close.position=Vector2(611,10)
+	close.accessibility_name="나중에 배정하기"
+	for state in ["normal","pressed","focus","hover"]:close.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	candidate.add_child(close)
+	preload("res://scripts/story_medal.gd").attach(close,false)
+	close.get_child(0).scale=Vector2.ONE*.68
+	close.get_child(0).position=Vector2.ONE*7.4
+	close.enable_art_feedback()
+	close.pressed.connect(defer_farmer)
+	var button:DemoButton=FigmaArt.button(candidate,"gold",Rect2(273,206,335,64),"",confirm_farmer,app)
+	button.name="AssignFarmer"
+	button.accessibility_name="농부로 배정하기"
+	FigmaArt.text(button,"농부로 배정하기",Rect2(0,0,335,64),23,FigmaArt.TITLE,Color("472005"))
+	button.enable_art_feedback()
+	if not app.reduced_ui_motion():
+		var open:=panel.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		open.tween_property(panel,"modulate:a",1.,.22).from(0.)
+		open.tween_property(candidate,"position:y",candidate.position.y,.34).from(candidate.position.y+19.)
+	return true
+
+func farmer_card()->void:
+	var c:=candidate
+	var art:Control=app.first_book
+	var gold:=Color("f5d18c")
+	var cream:=Color("fff1d1")
+	art.panel(c,Rect2(0,0,674,300),Color("061c23"),Color("75421a"),24,3,16)
+	art.panel(c,Rect2(4,4,666,292),Color("0a2a30"),gold,21,2)
+	art.panel(c,Rect2(9,9,656,282),Color("08252b"),Color("a27540"),17)
+	art.panel(c,Rect2(21,21,213,258),Color("1e4843"),Color("d3ab64"),15,2)
+	for j in 7:
+		c.draw_circle(Vector2(128,139),96.-j*10.,Color("ffcc5a0e"),true,-1,true)
+	for j in 22:
+		var p:=Vector2(128,139)+Vector2.from_angle(j*TAU/22.)*91.
+		art.diamond(c,p,2.2 if j%2==0 else 1.1,Color("edd198a8"))
+	c.draw_texture_rect(app.resident_panel.portrait_for(farmer_id),Rect2(23,42,209,209),false)
+	art.panel(c,Rect2(37,222,181,42),Color("102528"),Color("f1cb84"),10,2,3)
+	art.words(c,app.resident_panel.display_name(farmer_id),Vector2(39,250),177.,20,cream,FigmaArt.TITLE)
+	art.diamond(c,Vector2(279,46),5.,gold)
+	c.draw_string(FigmaArt.BODY,Vector2(295,52),"첫 농장",HORIZONTAL_ALIGNMENT_LEFT,104,18,gold)
+	art.line(c,Vector2(367,46),Vector2(440,46),Color("bb8d4c"))
+	art.diamond(c,Vector2(451,46),4.,gold)
+	art.diamond(c,Vector2(463,46),4.,gold)
+	c.draw_string(FigmaArt.BODY,Vector2(482,52),"마을 성장   2 / 2",HORIZONTAL_ALIGNMENT_LEFT,126,16,gold)
+	c.draw_string(FigmaArt.TITLE,Vector2(272,98),"농부를 배정할까요?",HORIZONTAL_ALIGNMENT_LEFT,360,29,cream)
+	art.panel(c,Rect2(273,118,335,72),Color("123939"),Color("42625a"),12)
+	art.fit(c,preload("res://assets/ui/construction-side-v006/menu-farm.png"),Rect2(279,120,86,65))
+	c.draw_string(FigmaArt.BODY,Vector2(375,147),"농장  ·  %d단계"%farmer_grade,HORIZONTAL_ALIGNMENT_LEFT,225,17,gold)
+	c.draw_string(FigmaArt.BODY,Vector2(375,172),"밭을 갈고 곡식을 키워요.",HORIZONTAL_ALIGNMENT_LEFT,225,17,cream)
+
+func defer_farmer()->void:
+	if accepting or app.overlay!=panel:return
+	app.close_modal()
+	app.audio.cue("popup_close")
+
+func confirm_farmer()->void:
+	if accepting or app.overlay!=panel:return
+	accepting=true
+	var jobs:=ResidentJobs.new(app.model)
+	var free:bool=app.resident_panel.waiting(jobs).has(farmer_id) and app.resident_panel.available_slots("farmer",jobs,farmer_key).has(farmer_key)
+	if not free or not jobs.assign(farmer_id,"farmer",farmer_key):
+		app.close_modal()
+		app.toast("일할 수 있는 주민과 농장을 다시 확인해 주세요.")
+		return
+	app.close_modal()
+	app.building_menu.close()
+	app.audio.story_cue("settled")
+	field_key=farmer_key
+	just_assigned=true
+	phase_farm("done")
+	move_view(app.model.building_position(farmer_key)-Vector2(0,81),1.55,1.18)
+
+# After the first delivery the invitation is optional. Never move the menu or seize input.
+var hunt_invite:=preload("res://scripts/han_first_hint.gd").new()
+var hunt_invite_clock:=0.
+var hunt_invite_done:=false
+var hunt_invite_delay:=0.
+var hunt_entry:Control
+
+func first_hunt_invitation(dt:float)->void:
+	if not hunt_invite.is_inside_tree():
+		add_child(hunt_invite)
+		hunt_invite.name="HuntInvitation"
+		hunt_invite.hide()
+	if hunt_invite_done:return
+	hunt_invite.hide()
+	if not farm_guided() or not app.application_active or FirstQuests.current(app.model.state)!=-1:return
+	if app.model.state.get("first_combat_controls_learned",false) or app.model.state.get("hunt_ch1_intro_seen",false) or int(app.model.state.get("hunt_cleared",0))>0:
+		hunt_invite_done=true
+		return
+	if not first_delivery.unobstructed() or first_delivery.step!="" or crop_note.visible or not app.chrome.story_receipts.is_empty():return
+	var farms:Dictionary=app.model.state.get("farm_cycles",{})
+	if farms.is_empty():return
+	for c in farms.values():
+		if c.get("first_sowing",false):return
+	for j in app.model.state.get("resident_jobs",{}).values():
+		if j.get("cargo",{}).has("first_plot"):return
+	if not is_instance_valid(hunt_entry):hunt_entry=app.action_row.get_node_or_null("HuntButton")
+	if not is_instance_valid(hunt_entry) or not hunt_entry.is_visible_in_tree() or hunt_entry.disabled:return
+	hunt_invite_delay+=dt
+	if hunt_invite_delay<.45:return
+	var target:Rect2=get_global_transform().affine_inverse()*hunt_entry.get_global_rect()
+	var anchor:=Vector2(clampf(target.get_center().x-177.,app.safe.x+12.,app.w-366.-app.safe.x),target.position.y-113.)
+	if not Rect2(Vector2.ZERO,Vector2(app.w,app.h)).has_point(target.get_center()):return
+	hunt_invite_clock+=dt
+	if hunt_invite_clock>10.:
+		hunt_invite_done=true
+		return
+	hunt_invite.quiet=app.reduced_ui_motion()
+	hunt_invite.fade=1. if hunt_invite.quiet else 1.-smoothstep(9.5,10.,hunt_invite_clock)
+	hunt_invite.present_step("village","길잡이   ·   첫 사냥","사냥을 눌러 초원으로 가요","사냥",anchor,target,hunt_entry.is_pressed())

@@ -520,6 +520,7 @@ func building_at_bubble(screen_point: Vector2) -> String:
 
 func open_bubble_assignment(key: String) -> void:
 	if assignment_menu_open(key) and not app.choosing_plot and not app.modal:
+		if app.tutorial.offer_farmer(key):return
 		show_building(key)
 
 func _process(_delta:float)->void:
@@ -546,7 +547,13 @@ func _process(_delta:float)->void:
 			var visual:=Panel.new();visual.name="BubbleVisual";visual.mouse_filter=Control.MOUSE_FILTER_IGNORE;visual.add_theme_stylebox_override("panel",frame);visual.size=Vector2(46,44);visual.pivot_offset=Vector2(23,22);button.add_child(visual)
 			var portrait:=art(visual,icon("idle"),Vector2.ZERO);portrait.name="AssignmentPortrait";portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);bubbles[key]=button
 		var button:DemoButton=bubbles[key];var occupant:=ResidentJobs.new(app.model).assigned_to(key)
-		button.get_node("BubbleVisual/AssignmentPortrait").modulate.a=1.0 if key=="chief" or not occupant.is_empty() else .18
+		var face:TextureRect=button.get_node("BubbleVisual/AssignmentPortrait")
+		var hint:bool=key.begins_with("farm:") and is_instance_valid(app.tutorial) and app.tutorial.farm_guided() and FirstQuests.current(app.model.state)==7
+		var candidates:Array=waiting(ResidentJobs.new(app.model)) if hint else []
+		var portrait_id:String=candidates[0] if candidates.size()==1 else occupant
+		var shown:bool=not portrait_id.is_empty() and key.begins_with("farm:") and is_instance_valid(app.tutorial) and (hint or (key==app.tutorial.farmer_key and occupant==app.tutorial.farmer_id))
+		face.texture=portrait_for(portrait_id) if shown else icon("idle")
+		face.modulate.a=1.0 if key=="chief" or shown or not occupant.is_empty() else .18
 		var emphasized := assignment_menu_open(key)
 		var input_filter := Control.MOUSE_FILTER_STOP if emphasized and not app.choosing_plot else Control.MOUSE_FILTER_IGNORE
 		if button.mouse_filter != input_filter:

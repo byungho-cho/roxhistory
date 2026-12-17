@@ -25,6 +25,13 @@ func create():
  mat.specular_mode=BaseMaterial3D.SPECULAR_DISABLED
  mesh.set_surface_override_material(0,mat)
  player=model.find_children("*","AnimationPlayer",true,false)[0]
+ var retouch=load("res://scripts/saebom83/sae26.res")
+ var lib=player.get_animation_library("").duplicate(false)
+ player.remove_animation_library("")
+ for k in retouch.get_animation_list():
+  lib.remove_animation(k)
+  lib.add_animation(k,retouch.get_animation(k))
+ player.add_animation_library("",lib)
  player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
  var knife=(load(DAGGER) as PackedScene).instantiate()
  blade=knife.find_child("Base_StoneDagger",true,false)

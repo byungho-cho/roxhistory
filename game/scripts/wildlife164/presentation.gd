@@ -174,6 +174,9 @@ func forest_pose(method,age,clock,contact,dist,direction,b):
 			index=3 if age<contact-.4 else 4
 			phase=age/maxf(.01,contact-.4) if index==3 else (age-contact+.4)/1.483
 		var seq=SEGMENTS[index]
+		if d.id=="Tiger" and method=="walk" and clock-recoil_at>=1.83 and clock-recoil_at<2.8:
+			seq=[582,57]
+			phase=(clock-recoil_at-1.83)/.97
 		if not player.is_playing():player.play("Lynx" if d.id=="Lynx" else "Baekdu")
 		player.seek((seq[0]+seq[1]*clampf(phase,0.,1.))/60.,true)
 		d.rig.pivot.hide()

@@ -69,7 +69,7 @@ func sync():
 	var redraw_ground=skill or was_skill or not ground.visible
 	was_skill=skill
 	if skill:
-		general.frame35=clampi(floori(u.age*30.+.00001),0,63)
+		general.frame35=clampf(float(u.age)*30.,0.,63.)
 		general.update()
 		general.pose35()
 		var ring=b.units[2].ring

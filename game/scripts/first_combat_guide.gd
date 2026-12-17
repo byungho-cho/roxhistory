@@ -2,11 +2,12 @@ extends Control
 ## Learn only from a real two-point spend. Never generate an action.
 const RECEIPT := "first_combat_controls_learned"
 var field: Control
-var panel := preload("res://scripts/han_first_hint.gd").new()
+var panel := preload("res://scripts/hunt_field_hint.gd").new()
 var copy := panel.copy
 var watched: Control
 var previous_sp := 0.0
 var confirmed := 0.0
+var sounded:=false
 var start: Control
 
 func _init(owner_field: Control) -> void:
@@ -38,8 +39,10 @@ func _display(delta:float) -> bool:
 	if not field.running:
 		if not is_instance_valid(start) or not start.is_visible_in_tree() or start.disabled or field.combat_layout:return false
 		var r:Rect2 = inverse*start.get_global_rect()
-		panel.present("한결   ·   첫 사냥", "제가 나설게요. ‘전투 시작’을 눌러요.",Vector2(clampf(r.get_center().x-202,24,size.x-364),r.position.y-107),Vector2(r.get_center().x,r.position.y-4))
+		panel.present_step("deploy","한결  ·  출전 준비","전투 시작을 눌러 주세요","전투 시작",Vector2(clampf(r.get_center().x-202,24,size.x-348),r.position.y-106),r,start.is_pressed())
 		return true
+	if is_instance_valid(field.stone_opening):return false
+	if is_instance_valid(field.formation_vs) and field.formation_vs.is_visible_in_tree() and field.formation_vs.modulate.a>.12:return false
 	var hud:Control
 	if is_instance_valid(field.chapter_story_battle):hud=field.chapter_story_battle.huds[0]
 	elif not field.party_cards.is_empty():hud=field.party_cards[0].hud
@@ -50,16 +53,21 @@ func _display(delta:float) -> bool:
 		hud.requested.connect(_requested)
 	previous_sp=charge()
 	var rect:Rect2=inverse*hud.badge_button.get_global_rect()
-	var pos:=Vector2(rect.position.x-panel.size.x-31.0,minf(rect.get_center().y-38.0,size.y-92))
-	if pos.x<18.0:pos=Vector2(18,rect.position.y-104)
+	var pos:=Vector2(rect.position.x-panel.size.x-31.0,minf(rect.get_center().y-39.0,size.y-92))
+	if pos.x<12.:pos=Vector2(12,rect.position.y-106)
+	panel.fade=1.
 	if bool(app.model.state.get(RECEIPT,false)):
 		if confirmed<=0:return false
 		confirmed-=delta
-		panel.present("한결   ·   일섬 성공!", "다시 빛나면 한 번 더 쓸 수 있어요.",pos)
+		panel.fade=1. if panel.quiet else smoothstep(0.,.34,confirmed)
+		panel.present_step("cast","일섬 발동","다시 빛나면 또 눌러요","다시 빛나면",pos)
 	elif hud.badge_button.disabled:
-		panel.present("한결   ·   첫 사냥", "기본 공격은 자동이에요. 스킬 충전 중!",pos)
+		panel.present_step("auto","일섬 충전 중","기본 공격은 자동이에요","자동",pos,Rect2(),false,previous_sp)
 	else:
-		panel.present("한결   ·   일섬 준비 완료", "빛나는 파란 스킬 버튼을 눌러 보세요.",pos,rect.get_center(),rect.size.x*.5,true)
+		if not sounded:
+			sounded=true
+			app.audio.story_cue("lift")
+		panel.present_step("ready","일섬 준비 완료","파란 스킬 버튼을 눌러요","파란 스킬",pos,rect,hud.badge_button.is_pressed())
 	return true
 
 func _requested(action: String) -> void:
@@ -67,4 +75,4 @@ func _requested(action: String) -> void:
 	if action!="skill" or charge()>previous_sp-1.99:return
 	var next:Dictionary=field.app.model.state.duplicate(true)
 	next[RECEIPT]=true
-	if field.app.model.commit(next):confirmed=1.35
+	if field.app.model.commit(next):confirmed=1.58

@@ -2901,6 +2901,7 @@ func finish_battle_transition() -> void:
 		var han: HybridCharacter = hunters[0]
 		battle_han_view = HanModel.new()
 		battle_han_view.duel_binding = true
+		battle_han_view.hunt137 = stage_one_one and _uses_forest_duel_spacing()
 		battle_han_view.tune_duel_attacks = deer is NativeBoar and deer.native_species == "forest"
 		han.add_child(battle_han_view)
 		if not battle_han_view.bind_duel(han.pivot, null, han.camera):
@@ -4352,6 +4353,19 @@ func _make_story_cutin(slot: int) -> void:
 	story_cutin.z_index=2000
 	story_cutin.hide()
 	add_child(story_cutin)
+	# Preserve the original touch bounds, body art, text reveal and story clock.
+	var frame:=story_cutin.panel_group.get_node("CreamPanel") as TextureRect
+	frame.self_modulate.a=0.
+	var ink:=preload("res://scripts/hunt_guide_ink.gd").new()
+	ink.story=true
+	story_cutin.content.position.y+=13.
+	story_cutin.content.size.y-=13.
+	story_cutin.text_column.add_theme_constant_override("separation",24)
+	ink.unit=1.5
+	ink.size=frame.size
+	frame.add_child(ink)
+	story_cutin.text_labels[0].add_theme_color_override("font_color",ink.GOLD)
+	story_cutin.text_labels[1].add_theme_color_override("font_color",ink.PAPER)
 	if slot == 1:
 		story_cutin.set_process(false)
 		story_cutin.attach_timed_motion(preload("res://assets/ui/village-guidance/hunt-uram-entrance.ogv"))
@@ -4959,6 +4973,7 @@ func _uses_approved_han_hunt() -> bool:
 
 
 func _first_hunt_entry_duration() -> float:
+	if _solo_r7():return HanHuntGrip.DURATION # preserve first-hunt timing
 	if battle_han_view != null and battle_han_view.hunt137:return 0.0
 	return HanHuntGrip.DURATION if _uses_approved_han_hunt() else HanEntryDraw.DURATION
 
@@ -4986,7 +5001,7 @@ func _resolve_han_hunt_basic() -> void:
 			impact_pending = false
 		return
 	if not han_hunt_basic_origin.is_finite():
-		han_hunt_basic_origin = _project_first_hunt_han(battle_han_view.approved_weapon.to_global(HanModel.APPROVED_BLADE_TIP))
+		han_hunt_basic_origin = _project_first_hunt_han(battle_han_view.v3_adapter.blade_transform()*HanModel.APPROVED_BLADE_TIP if _solo_r7() else battle_han_view.approved_weapon.to_global(HanModel.APPROVED_BLADE_TIP))
 	var flight := clampf(inverse_lerp(.31, HanHuntBasicTrail.CONTACT, phase), 0.0, 1.0)
 	_han_hunt_contact_effect().sweep(han_hunt_basic_origin, target, flight)
 	if flight >= 1.0:
@@ -5052,6 +5067,25 @@ func _present_han_hunt_dash(hunter: Node2D) -> void:
 		hunt_audio.cue(HanRes070.BASIC_SOUND)
 
 
+func _solo_r7() -> bool:
+	return battle_han_view!=null and battle_han_view.hunt137 and is_instance_valid(battle_han_view.v3_adapter) and battle_han_view.v3_adapter.has_method("pose")
+
+func _pose_solo_han(delta:float,walking:bool)->void:
+	if not _solo_r7():return
+	var adapter=battle_han_view.v3_adapter
+	adapter.battle=true
+	if walking:
+		adapter.pose("walk",delta,han_approach.phase)
+	elif is_instance_valid(first_hunt_res070) and first_hunt_res070.active and not first_hunt_res070.ultimate:
+		adapter.pose("skill",delta,first_hunt_res070.action_age(manual_combat_clock))
+	elif is_finite(han_entry_draw_at) and manual_combat_clock-han_entry_draw_at<HanHuntGrip.DURATION and pose!="auto_thrust":
+		adapter.pose("set",delta,manual_combat_clock-han_entry_draw_at)
+	elif pose=="auto_thrust":
+		var phase:=HanHuntBasicTrail.phase(manual_combat_clock-han_hunt_basic_at,_approved_han_basic_span())
+		adapter.pose("solo_cut",delta,phase*(20./60.)/.435)
+	else:
+		adapter.pose("idle",delta,0.)
+
 func _present_han_hunt_basic() -> void:
 	var age := HanHuntBasicTrail.phase(manual_combat_clock - han_hunt_basic_at, _approved_han_basic_span())
 	han_hunt_grip.show_single_cut(age, manual_combat_clock)
@@ -5059,7 +5093,14 @@ func _present_han_hunt_basic() -> void:
 		han_hunt_trace = HanHuntBasicTrail.new()
 		han_hunt_trace.z_index = 5
 		battlefield.add_child(han_hunt_trace)
-	han_hunt_trace.sample_weapon(age, battle_han_view, _project_first_hunt_han)
+	if _solo_r7():
+		_pose_solo_han(0.,false)
+		var a=battle_han_view.v3_adapter
+		var tip:Vector3=a.blade_transform()*HanModel.APPROVED_BLADE_TIP
+		var trunk:Vector3=a.rig.to_global(a.rig.get_bone_global_pose(a.ids.Spine).origin)
+		han_hunt_trace.sample(age,_project_first_hunt_han(tip),_project_first_hunt_han(trunk))
+	else:
+		han_hunt_trace.sample_weapon(age, battle_han_view, _project_first_hunt_han)
 	if age >= HanHuntBasicTrail.SOUND and not han_hunt_basic_sound:
 		han_hunt_basic_sound = true
 		hunt_audio.cue(HanRes070.BASIC_SOUND)
@@ -5259,6 +5300,7 @@ func update_actors(delta: float) -> void:
 			if stage_han and battle_han_view != null:
 				if _uses_approved_han_hunt() and running:
 					_present_approved_han_hunt(hunter, han_walking, waiting_for_melee, base)
+					_pose_solo_han(delta,han_walking)
 					han_head_ground = hunter.position
 				elif han_walking:
 					han_approach.sample(battle_han_view,base,base.distance_to(first_hunt_attack_ground),FIRST_HUNT_WALK_SPEED,_project_first_hunt_han)

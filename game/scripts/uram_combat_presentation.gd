@@ -21,14 +21,20 @@ var spine: int
 var right: int
 var left: int
 
-var guard_curve=preload("res://scripts/retouch170/guard.json").data
+var shield_path25=preload("res://scripts/retouch170/plate.json").data
+var prep_curve=preload("res://scripts/retouch170/guard_pre.json").data
+var guard_curve=preload("res://scripts/retouch170/guard22.json").data
 func _ready() -> void:
 	var model := (load(MODEL) as PackedScene).instantiate()
 	add_child(model)
 	model.scale = Vector3.ONE*.935
 	skeleton = model.find_children("*","Skeleton3D",true,false)[0]
 	animation = model.find_children("*","AnimationPlayer",true,false)[0]
-	preload("res://scripts/retouch170/clips.gd").bind(animation,skeleton,preload("res://scripts/retouch170/uram.res"),true)
+	var lib22=animation.get_animation_library("").duplicate(false)
+	lib22.add_animation("09_UramBreath",lib22.get_animation("10_UramDouble").duplicate())
+	animation.remove_animation_library("")
+	animation.add_animation_library("",lib22)
+	preload("res://scripts/retouch170/clips.gd").bind(animation,skeleton,preload("res://scripts/retouch170/uram22.res"),true)
 	animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	body = model.find_child("Mesh_0",true,false)
 	shield = model.find_child("Uram_Large_Shield",true,false)
@@ -71,13 +77,13 @@ func sample_review_walk(age:float,running:=false) -> void:
 	_pose("07_Run" if running else "06_Walk",age,true)
 
 func sample_review_ready(_age:float) -> void:
-	_pose("09_Ready",READY)
+	_pose("09_UramBreath",0.)
 
 func sample_review_idle(age:float) -> void:
-	sample_review_ready(age)
+	_pose("09_UramBreath",age,true)
 
 func sample_spirit_bash(age:float,clip:String) -> void:
-	_pose(clip,age*1.15)
+	_pose(clip,age)
 
 func sample_spirit_taunt(age:float) -> void:
 	_pose("11_Taunt",age)
@@ -90,6 +96,8 @@ func sample_review_slam(age:float) -> void:
 	var socket:=skeleton.get_bone_global_pose(spine)
 	var local:=socket*back.interpolate_with(socket.affine_inverse()*front,amount)
 	local.origin+=Vector3(-.69,.14,0)*sin(amount*PI)
+	var index25:=mini(119,int(amount*120.))
+	local.origin.z+=lerpf(shield_path25[index25][4],shield_path25[index25+1][4],amount*120.-index25)
 	shield.global_transform=skeleton.global_transform*local
 	if age>=1.62 and age<2.21:
 		shield.set_meta("review_ground_point",skeleton.to_global(Vector3(local.origin.x,0.,local.origin.z)))
@@ -163,15 +171,27 @@ func sample_review_parry(age:float,phase:float,successful:bool,anticipating:bool
 	var stamp_t:=clampf((age-1.48)/(.14 if ultimate else .17),0.,1.)
 	var raise_weight:=smoothstep(.28,1.35,age)
 	var stamp:=stamp_t*stamp_t
+	var idx22:=clampf(age*60.,0.,99.)
+	var start22:=mini(int(idx22),98)
+	var a22:Array=prep_curve[start22]
+	var b22:Array=prep_curve[start22+1]
+	var w22:=idx22-start22
+	var sink:=lerpf(a22[3],b22[3],w22)
+	if not ultimate:
+		stamp=lerpf(a22[0],b22[0],w22)
+		raise_weight=lerpf(a22[1],b22[1],w22)
+		guard=lerpf(a22[2],b22[2],w22)
 	var pull:=smoothstep(.22,.41,age)
 	if ultimate:guard*=1.-smoothstep(2.22,2.91,age)
 	elif successful:guard*=1.-smoothstep(1.12,1.68,phase)
 	elif not anticipating:guard*=1.-smoothstep(1.10,1.55,age)
+	var buffer25:=0.
 	var recoil:=smoothstep(0.,.09,phase)*(1.-smoothstep(.17,.29,phase)) if successful else 0.
 	var drive:=smoothstep(.18,.31,phase)*(1.-smoothstep(.43,.92,phase)) if successful else 0.
 	if successful and phase>=0. and phase<1.2:
 		var t:=phase*60.
 		var f:=floori(t)
+		buffer25=lerpf(guard_curve[f][2],guard_curve[f+1][2],t-f)
 		recoil=lerpf(guard_curve[f][0],guard_curve[f+1][0],t-f)
 		drive=lerpf(guard_curve[f][1],guard_curve[f+1][1],t-f)
 	var forward:Vector3=(skeleton.global_basis.inverse()*(get_parent() as Node3D).global_basis.z).normalized()
@@ -187,22 +207,44 @@ func sample_review_parry(age:float,phase:float,successful:bool,anticipating:bool
 	var from_shield:=shield.global_transform
 	var shield_scale:=shield.global_basis.get_scale()
 	# V10 carries the shield on the spine. Use a grip on each side of the plate.
-	var right_grip:=Vector3(.16,.06,-.10)
+	var right_grip:=Vector3(-.17,.068,-.135)
 	var bounds:=_review_shield_bounds()
 	var normal:=skeleton.global_basis*forward
 	normal=Vector3(normal.x,0.,normal.z).normalized()
 	var across:=Vector3.UP.cross(normal).normalized()
 	var basis:=Basis(across,Vector3.UP,normal).scaled(shield_scale)
-	var base_center:=skeleton.to_global(hip_base)+normal*world_reach*((.66 if variant=="1" else .91-.46*pull-.055*recoil)+.11*drive)
+	var base_center:=skeleton.to_global(hip_base)+normal*world_reach*((.79 if variant=="1" else .91-.46*pull-.055*recoil)+.21*drive)
 	var lift:=(.10+(1.10 if ultimate else .90)*raise_weight)*(1.-stamp)
 	base_center.y=ground_y+bounds.size.y*shield_scale.y*.5+(.006+lift*guard)*world_reach
 	shield.set_meta("review_ground_point",Vector3(base_center.x,ground_y,base_center.z))
 	var planted:=Transform3D(basis,base_center-basis*bounds.get_center())
 	var plate:=from_shield.interpolate_with(planted,guard)
-	plate.origin+=across*world_reach*.32*sin(PI*guard)+Vector3.UP*world_reach*.08*sin(PI*guard)
+	if guard>0. and guard<1. and not ultimate:
+		var frame25:float=clampf(guard*120.,0.,120.)
+		var i25:=mini(119,int(frame25))
+		var path25:=PackedFloat32Array()
+		for k in 4:path25.append(lerpf(shield_path25[i25][k],shield_path25[i25+1][k],frame25-i25))
+		var size25:float=(skeleton.global_basis*up).length()
+		plate.origin+=(across*path25[0]+Vector3.UP*path25[1]+normal*path25[2])*size25
+		var start25:=Basis(Vector3.UP,PI)*from_shield.basis.orthonormalized()
+		plate.basis=Basis(Vector3.UP,path25[3])*start25.slerp(planted.basis.orthonormalized(),guard).scaled(shield_scale)
+	elif ultimate:
+		plate.origin+=across*world_reach*.32*sin(PI*guard)+Vector3.UP*world_reach*.08*sin(PI*guard)
 	var seat:float=(.14-.14*raise_weight*(1.-stamp)+(.42 if ultimate else .36)*stamp)*guard
+	if not ultimate:seat=sink*guard
 	var set_back:float=.065*guard if variant=="1" else (-.045+.19*pull)*guard
 	var shift:=reach*(-up*(seat+.035*recoil)-forward*(set_back+.060*recoil)+forward*(.13*drive+(.065*stamp*guard if ultimate else 0.)))
+	if not ultimate:
+		var outside:Vector3=(feet[0].origin-feet[1].origin).normalized()
+		outside=(outside-up*outside.dot(up)-forward*outside.dot(forward)).normalized()
+		var brace:float=lerpf(a22[4],b22[4],w22)
+		var lift25:float=lerpf(a22[5],b22[5],w22)
+		var load25:float=lerpf(a22[6],b22[6],w22)
+		var release:float=smoothstep(1.202,1.633,phase) if successful else (0.0 if anticipating else smoothstep(1.1,1.55,age))
+		var gate:float=1.-release
+		var step25:Vector3=feet[0].origin+(outside*.043+forward*.095)*brace*gate+up*(lift25*gate+.136*release*gate*brace)
+		feet[0].origin=step25
+		shift+=-up*reach*buffer25-outside*(load25*gate+.128*release*gate*brace+.016*recoil-.016*drive)
 	var parent:=skeleton.get_bone_parent(hips)
 	var local_shift:=skeleton.get_bone_global_pose(parent).basis.inverse()*shift if parent>=0 else shift
 	skeleton.set_bone_pose_position(hips,skeleton.get_bone_pose_position(hips)+local_shift)
@@ -211,8 +253,21 @@ func sample_review_parry(age:float,phase:float,successful:bool,anticipating:bool
 		var side:String=["Left","Right"][i]
 		var foot:=skeleton.find_bone(side+"Foot")
 		var goal:=feet[i].origin
-		if feet[i].origin.dot(forward)>feet[1-i].origin.dot(forward):goal+=forward*reach*(.045*drive+(.10 if ultimate else .070)*guard*(stamp if variant=="1" else pull))
-		_bash_aim(foot,[skeleton.find_bone(side+"Leg"),skeleton.find_bone(side+"UpLeg")],goal)
+		var thigh:=skeleton.find_bone(side+"UpLeg")
+		var shin:=skeleton.find_bone(side+"Leg")
+		var h0:=skeleton.get_bone_global_pose(thigh).origin
+		var k0:=skeleton.get_bone_global_pose(shin).origin
+		var f0:=skeleton.get_bone_global_pose(foot).origin
+		var l0:=k0.distance_to(h0)
+		var l1:=k0.distance_to(f0)
+		var dir:=(goal-h0).normalized()
+		var dist:=clampf(goal.distance_to(h0),absf(l0-l1)+.001,l0+l1-.001)
+		var offset:=(dist*dist+l0*l0-l1*l1)/(2.*dist)
+		var pole:=k0-(h0+f0)*.5
+		var knee:=h0+dir*offset+pole.slide(dir).normalized()*sqrt(maxf(0.,l0*l0-offset*offset))
+		_rotate_around_bone(thigh,Quaternion((k0-h0).normalized(),(knee-h0).normalized()))
+		var delta:=skeleton.get_bone_global_pose(foot).origin-knee
+		_rotate_around_bone(shin,Quaternion(delta.normalized(),(goal-knee).normalized()))
 		var rotation:=skeleton.get_bone_global_pose(foot).basis.orthonormalized().get_rotation_quaternion()
 		_rotate_around_bone(foot,feet[i].basis.orthonormalized().get_rotation_quaternion()*rotation.inverse())
 	var lean:=deg_to_rad((8.-17.*raise_weight*(1.-stamp)+14.*stamp)*guard-4.*recoil+8.*drive)
@@ -226,9 +281,15 @@ func sample_review_parry(age:float,phase:float,successful:bool,anticipating:bool
 		var outward:=shoulder-skeleton.get_bone_global_pose(skeleton.find_bone("Spine")).origin
 		outward=(outward-up*outward.dot(up)).normalized()
 		var world_goal:Vector3=planted*right_grip
-		if side=="Left":world_goal=base_center-across*world_reach*.17+Vector3.UP*world_reach*.12-normal*world_reach*.15
+		if side=="Left":world_goal=planted*Vector3(.17,.068,-.135)
 		var goal:=skeleton.to_local(world_goal)
-		_two_bone_arm(side,start.lerp(goal,guard),outward*.80-up*.45)
+		var cached: Array[Quaternion]=[]
+		var bones: Array[int]=[arm,skeleton.find_bone(side+"ForeArm"),hand]
+		for idx in bones:cached.append(skeleton.get_bone_pose_rotation(idx))
+		_two_bone_arm(side,start.lerp(goal,guard),outward*.80-up*.34-forward*.59)
+		for j in bones.size():
+			skeleton.set_bone_pose_rotation(bones[j],cached[j].slerp(skeleton.get_bone_pose_rotation(bones[j]),smoothstep(.0,.64,guard)))
+		skeleton.force_update_all_bone_transforms()
 	shield.global_transform=plate
 
 func _review_shield_bounds()->AABB:

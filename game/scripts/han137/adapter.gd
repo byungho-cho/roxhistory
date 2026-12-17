@@ -56,6 +56,9 @@ func pose(move,dt,age,pattern=0):
  var clip="HanBasicA"
  var t=0.
  match move:
+  "set":clip="HanReady";t=clampf(age,0.,2.1)
+  "walk","run":clip="HanCarry";t=fposmod(age,1.)
+  "solo_cut":clip="HanSolo";t=clampf(age,0.,1.)
   "attack":
    clip="HanBasicB" if pattern==1 else "HanBasicA"
    t=Tempo.sample(age)
@@ -68,7 +71,7 @@ func pose(move,dt,age,pattern=0):
  player.seek(t,true)
  rig.force_update_all_bone_transforms()
  elapsed+=dt
- if move in ["attack","skill","chain","guard"]:
+ if move in ["solo_cut","attack","skill","chain","guard"]:
   stride=0.;ready_weight=1.
   return
  var gait=move in ["walk","run"]
@@ -77,17 +80,17 @@ func pose(move,dt,age,pattern=0):
  if move in ["death","reaction"]:
   follow_driver(false,1.)
   return
- var breath=sin(elapsed*3.96)
- var yaw=(-34.+1.5*breath)*(1.-ready_weight)+stride*4.*sin(elapsed*15.)
+ var breath=sin(elapsed*3.42)
+ var yaw=(-34.+1.5*breath)*(1.-ready_weight)
  var root_pos=rig.get_bone_pose_position(ids.Hips)
- root_pos.y+=.013*breath+.019*stride*sin(elapsed*30.)
+ root_pos.y+=.006*breath
  rig.set_bone_pose_position(ids.Hips,root_pos)
  for k in ["Spine","Spine1","Spine2","Neck"]:
   var i=ids[k]
   var par=rig.get_bone_global_pose(rig.get_bone_parent(i)).basis.orthonormalized()
   var basis=rig.get_bone_global_pose(i).basis.orthonormalized()
   var turn=yaw*(-.92 if k=="Neck" else 1./3.)
-  var pitch=stride*(2. if k!="Neck" else -4.)+breath*.39
+  var pitch=breath*.23
   rig.set_bone_pose_rotation(i,(par.inverse()*Basis(Vector3.UP,deg_to_rad(turn))*Basis(Vector3.RIGHT,deg_to_rad(pitch))*basis).get_rotation_quaternion())
  if stride>0.:follow_driver(true,stride,gait)
 
