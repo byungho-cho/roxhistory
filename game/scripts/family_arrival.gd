@@ -137,6 +137,9 @@ func _process(delta:float)->void:
 	if bubble.visible and is_instance_valid(app.tutorial) and (app.tutorial.crop_note.visible or app.tutorial.first_delivery.visible or app.tutorial.hunt_invite.visible):bubble.hide()
 	if not bubble.visible:return
 	var first:=first_neighbor()
+	if not first and is_instance_valid(app.building_menu) and app.building_menu.visible:
+		bubble.hide()
+		return
 	background.visible=not first
 	headline.visible=not first
 	portrait.visible=not first
@@ -345,7 +348,9 @@ func draw_motes()->void:
 			var r:=sin(PI*t)*(4.4 if done else 2.7)
 			if r<=.1:continue
 			c.draw_circle(pt,r*1.6,Color(1.,.67,.15,.18),true,-1,true)
-			c.draw_colored_polygon(PackedVector2Array([pt-Vector2(r*.58,0),pt-Vector2(0,r),pt+Vector2(r*.58,0),pt+Vector2(0,r)]),Color("fff5b9"))
+			c.draw_set_transform(pt,0.,Vector2(r*.58,r))
+			c.draw_colored_polygon(PackedVector2Array([Vector2.LEFT,Vector2.UP,Vector2.RIGHT,Vector2.DOWN]),Color("fff5b9"))
+			c.draw_set_transform(Vector2.ZERO)
 
 func cancel_ask()->void:
 	if phase!="ask":return

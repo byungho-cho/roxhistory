@@ -21,11 +21,19 @@ func dismiss_guides():
 			app.overlay.finish_reveal();app.overlay.advance()
 		elif app.modal:app.close_modal()
 		await frames(2)
+func wait_for_neighbor(condition:Callable, seconds:float, label:String)->bool:
+	var timeout:=create_timer(seconds)
+	while not condition.call() and timeout.time_left>0.:
+		await process_frame
+	var ok:bool=condition.call()
+	check(ok,label)
+	return ok
+
 func screenshot(name:String):
 	if DisplayServer.get_name()=="headless":return
 	await frames(33)
 	await RenderingServer.frame_post_draw
-	var directory:="user://tests/first-play-433/captures/" if OS.has_feature("android") else "E:/RoxHistory/Renders/First-Play-433/"
+	var directory:="user://tests/first-play-433/captures/" if OS.has_feature("android") else "user://tests/first-play-433/captures/"
 	DirAccess.make_dir_recursive_absolute(directory)
 	root.get_texture().get_image().save_png(directory+name+".png")
 func run():
@@ -79,8 +87,13 @@ func run():
 	check(app.model.claim_quest_reward(2),"chief tutorial reward")
 	check(app.model.begin_construction("hut",Vector2(900,900),now) and app.model.finish_constructions(now+60),"normal first home build completes")
 	check(app.model.ensure_family_visit(),"first resident arrives")
-	await frames(12);await dismiss_guides();await create_timer(.7).timeout
-	app.family._process(0.0)
+	await dismiss_guides()
+	if not await wait_for_neighbor(func():return app.model.state.get("resident_guide_seen",false),6.,"arrival guide opened"):
+		quit(1);return
+	await dismiss_guides()
+	if not await wait_for_neighbor(func():return app.family.bubble.is_visible_in_tree() and not app.modal,4.,"invitation visible"):
+		quit(1);return
+	await create_timer(1.15).timeout
 	check(app.family.bubble.visible and app.family.bubble.get_global_rect().end.y<app.action_row.get_global_rect().position.y,"resident entire bubble clears bottom toolbar")
 	var visible_party:=true
 	for visitor in app.world.visitors:
@@ -89,7 +102,17 @@ func run():
 	check(visible_party and not app.world.visitors.is_empty(),"resident body visible above toolbar after arrival guide")
 	await screenshot("03-resident-visible")
 	tap(app.family.bubble.get_global_rect().get_center());await frames()
-	check(app.model.resident_count()==1 and "first_resident" in app.model.state.quests_done,"one real bubble touch admits resident and completes quest")
+	if not await wait_for_neighbor(func():return app.family.phase=="ask" and app.family.accept.is_visible_in_tree(),2.,"bubble opens welcome panel"):
+		quit(1);return
+	check(app.model.resident_count()==0,"no admission before confirmation")
+	await create_timer(.45).timeout
+	await screenshot("03b-confirm-neighbor")
+	tap(app.family.accept.get_global_rect().get_center())
+	if not await wait_for_neighbor(func():return app.model.resident_count()==1,15.,"resident arrives after confirmation"):
+		quit(1);return
+	check("first_resident" in app.model.state.quests_done,"admission completes quest")
+	var joined=GameState.new(SaveStore.new(folder))
+	check(joined.resident_count()==1 and not joined.family_available(),"first resident persisted exactly once")
 	await dismiss_guides()
 	app.open_hunt();await frames()
 	var selection=app.stage.get_node("HuntStageSelection")

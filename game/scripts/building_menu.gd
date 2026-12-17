@@ -23,6 +23,7 @@ var pointer:Polygon2D
 var layout_info_size:=Vector2.ZERO
 var side_actions:=false
 var action_side:=0.
+var info_side:=0.
 const ROOT:="res://assets/ui/building-menu-v001/"
 func _init(owner_app:Node)->void:app=owner_app
 static func art(file:String)->Texture2D:
@@ -95,6 +96,8 @@ func _ready()->void:
 	app.model.changed.connect(func():state_dirty=true)
 	hide()
 	focus_visual=preload("res://scripts/building_selection_focus.gd").new(app)
+	# Sample the overlay after refresh_position has finished adjusting the camera.
+	focus_visual.process_priority=process_priority+1
 	get_parent().add_child.call_deferred(focus_visual)
 	focus_visual.hide();focus_visual.set_process(false)
 func close()->void:
@@ -146,7 +149,7 @@ func show_at(screen_point:Vector2)->bool:
 	if key.is_empty():return false
 	app.cancel_build_preview();app.build_side.hide();app.navigation.cancel()
 	if not framing_active:saved_camera_offset=app.world.player.camera.offset;framing_active=true
-	selected_key=key;state_dirty=true;layout_bounds=Rect2();action_side=0.
+	selected_key=key;state_dirty=true;layout_bounds=Rect2();action_side=0.;info_side=0.
 	get_parent().move_child(self,get_parent().get_child_count()-1) # GUI hit order also precedes resident bubbles.
 	focus_left=6.0 if focus_farmer() else 0.
 	upgrade_button.visible=focus_left<=0.
@@ -210,6 +213,11 @@ func position_info()->void:
 		var pad:=VillageLayout.foundation_rect(6 if selected_key=="chief" else 4)
 		pad.position+=app.model.building_position(selected_key)
 		var silhouette:=layout_bounds.merge(app.world.get_global_transform_with_canvas()*pad)
+		if not side_actions:
+			# Keep the current side across the screen midpoint while it still fits.
+			if info_side>0. and silhouette.end.x+12.<=right:side=1.
+			elif info_side<0. and silhouette.position.x-info.size.x-12.>=left:side=-1.
+			info_side=side
 		at.x=silhouette.end.x+12. if side>0 else silhouette.position.x-info.size.x-12.
 		if side_actions:at.x=position.x+(size.x-info.size.x)*.5
 		at.x=clampf(at.x,left,right)

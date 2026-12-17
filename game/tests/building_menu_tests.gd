@@ -53,6 +53,20 @@ func run()->void:
 	menu.close()
 	check(not menu.framing_active and app.world.player.camera.offset.is_equal_approx(offset),"Restore camera on normal close")
 	check(menu.show_at(sprite.get_global_transform_with_canvas()*Vector2.ZERO),"Reopen menu")
+	await frames(20)
+	await process_frame
+	var drift:=0.
+	for direction in [Vector2.UP,Vector2.RIGHT,Vector2.LEFT,Vector2.DOWN]:
+		for i in 18:
+			app.world.player.pan_camera(direction*14.,true)
+			await process_frame
+			if not menu.visible:break
+			plot=focus.stones.get_global_transform_with_canvas()*VillageLayout.foundation_rect(4)
+			facade=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
+			light=focus.material.get_shader_parameter("focus")
+			drift=maxf(drift,(focus.get_global_transform_with_canvas()*light).distance_to(plot.merge(facade).get_center()))
+	print("Building focus max drift ",drift)
+	check(menu.visible and drift<1.,"Highlight tracks final camera framing while dragging")
 	app.switch_map_scene()
 	await frames(4)
 	check(not menu.visible and app.world_map_open,"Map closes menu")
