@@ -282,9 +282,17 @@ func credit_hunt_meat(next: Dictionary, amount: int) -> int:
 	return granted
 
 
+static func gate_ready(data: Dictionary) -> bool:
+	if not data.get(HuntChapterOneCatalog.CLEARS_KEY,{}).get(HuntChapterOneCatalog.ALL_KEYS[39],false):return false
+	for facility in data.get("facilities",[]):
+		if facility.get("kind","")=="shrine" and int(facility.get("level",0))>=1:return true
+	return false
+
 func commit(next: Dictionary, reset: bool = false, farm_clock_keys: Array[String] = []) -> bool:
 	if not FirstQuests.valid(next):return false
 	FirstQuests.reconcile(next,not reset and not next.has("quests_done"))
+	if not next.get("bangudae_gate_open",false) and gate_ready(next):
+		next.bangudae_gate_open=true
 	if not store.save_game(next,reset):
 		failed.emit(store.message)
 		return false

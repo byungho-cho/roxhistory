@@ -2417,10 +2417,19 @@ func _tick_join_cast(delta: float) -> void:
 	_present_han_cinema()
 
 
+var guest_support
+
+func prepare_support(id:String)->void:
+	if is_instance_valid(guest_support):return
+	guest_support=preload("res://scripts/story_support.gd").new()
+	guest_support.hero=id
+	add_child(guest_support)
+
 func _step(dt:float)->void:
 	if not story_outcome.is_empty():return
 	elapsed+=dt
 	strike_cues.clear()
+	if guest_support!=null:guest_support.advance(self)
 	if not carried_shots.is_empty():_advance_launched()
 	var demonstrating:=story_demo_active()
 	if demonstrating:join_presentation_seconds+=dt
@@ -2972,7 +2981,7 @@ func _miss(i:int,j:int,key:String)->void:
 func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false) -> void:
 	var target:=units[j]
 	var hp_before := int(target.hp)
-	if j < ally_slots and elapsed < float(target.get("protected_until",0.)):
+	if j < ally_slots and elapsed < maxf(float(target.get("protected_until",0.)),float(target.get("guest_shield",0.))):
 		amount = preload("res://scripts/hunt_followup_00133.gd").protected_damage(amount)
 	target.hp=maxi(0,hp_before-amount)
 	if j >= ally_slots and hp_before > 0 and target.hp == 0 and not story_encounter.is_empty():

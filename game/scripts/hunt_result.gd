@@ -131,6 +131,12 @@ func _ready() -> void:
 	build_actions()
 	if won:
 		build_rewards()
+		if reward.get("joined","") in ["gahui","bau"]:
+			var arrival=preload("res://scripts/story_arrival.gd").new()
+			arrival.hero=reward.joined
+			arrival.app=app
+			add_child(arrival)
+			arrival.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	else:
 		write(title_group,"전력을 정비하고 다시 도전하세요.",Rect2(0,160,432,32),20,Color("f4e7cc"))
 		title_group.get_child(title_group.get_child_count()-1).name="DefeatMessage"
@@ -333,6 +339,7 @@ func dismiss_level_up()->bool:
 func build_rewards() -> void:
 	var unlocked: bool = progression_advanced and app.next_hunt_stage_id() >= 0
 	var message := "진행 보상 · 다음 전장 해금" if unlocked else ("진행 보상" if progression_advanced else "이미 완료한 전장입니다.")
+	if reward.get("discovery",false):message="숨은 길을 발견했습니다"
 	progress_note = app.label(title_group,message,18,Color("f1daaf"))
 	progress_note.name="ResultProgressNotice"
 	progress_note.add_theme_font_override("font",RESULT_SERIF)

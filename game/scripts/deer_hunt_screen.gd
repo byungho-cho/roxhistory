@@ -4187,6 +4187,9 @@ func _start_chapter_story_preview() -> void:
 		battle.show()
 	else:canvas.add_child(battle)
 	chapter_story_battle = battle
+	var guest:String={20:"gahui",30:"bau"}.get(chapter_story_number,"")
+	if guest!="" and guest not in ChapterOneCatalog.replay_opening_party(app.chapter_one_story_completions(),app.model.state.get(ChapterOneCatalog.RECRUITS_KEY,[])):
+		battle.prepare_support(guest)
 	battle.combat_ground=ground
 	update_camera(0.0)
 	if battle.units.is_empty():

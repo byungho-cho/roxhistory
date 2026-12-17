@@ -1721,6 +1721,73 @@ void fragment() {
 	update_hud()
 	intro_probe_step("hud_total",hud_started)
 
+var gate_hint_pending:=false
+var gate
+var gate_poll:=0.
+
+func check_village_gate(delta:float)->void:
+	if is_instance_valid(gate):
+		if not gate.closing and not is_instance_valid(overlay):modal=true
+		return
+	if not application_active or modal or model.busy or choosing_plot or toast_time>0. or stage.has_meta("gate_checked"):return
+	gate_poll-=delta
+	if gate_poll>0.:return
+	gate_poll=.35
+	if not model.state.get("bangudae_gate_open",false) and not model.state.get(HUNT_CHAPTER_ONE.CLEARS_KEY,{}).get(HUNT_CHAPTER_ONE.ALL_KEYS[39],false):return
+	if (is_instance_valid(tutorial) and (tutorial.focused or tutorial.active())) or (is_instance_valid(first_book) and first_book.visible):return
+	if build_side.visible or is_instance_valid(craft_menu) or (is_instance_valid(building_menu) and building_menu.visible):return
+	if model.state.get("bangudae_gate_seen",false):
+		stage.set_meta("gate_checked",true)
+		return
+	if not model.state.get("bangudae_gate_open",false):
+		if not GameState.gate_ready(model.state):
+			if not gate_hint_pending:return
+			gate_hint_pending=false
+			if model.pending_construction_count("shrine")>0:
+				toast("신당이 완공되면 반구대 돌문이 열립니다.")
+			elif model.chief_level()<BuildingRules.REQUIRED_HQ.shrine:
+				toast("반구대 돌문 · 신당 건설에 촌장집 Lv.3 필요")
+			else:
+				show_modal("반구대의 숨은 길","신당을 완공하면 반구대 돌문이 열립니다.",[{"text":"나중에","action":close_modal},{"text":"건설 메뉴","action":gate_construction,"primary":true}])
+			return
+		if not model.commit(model.state.duplicate(true)):
+			stage.set_meta("gate_checked",true)
+			return
+		if modal:return
+	stage.set_meta("gate_checked",true)
+	gate_hint_pending=false
+	gestures.clear()
+	if is_instance_valid(joystick):joystick.clear()
+	world.player.direction=Vector2.ZERO
+	world.player.presentation_paused=true
+	modal=true
+	sync_audio()
+	gate=preload("res://scripts/bangudae_gate.gd").new()
+	gate.app=self
+	ui.add_child(gate)
+	gate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func gate_construction()->void:
+	close_modal()
+	construction_menu()
+
+func open_folio() -> void:
+	if modal or screen not in ["play","relic_codex"] or not application_active:return
+	if screen=="play" and (world_map_open or map_transition_active or village_entry_active() or (is_instance_valid(tutorial) and tutorial.active())):return
+	gestures.clear()
+	if is_instance_valid(joystick):joystick.clear()
+	if is_instance_valid(world):
+		world.player.direction=Vector2.ZERO
+		world.player.presentation_paused=true
+	modal=true
+	sync_audio()
+	var book=preload("res://scripts/folio181.gd").new()
+	book.app=self
+	overlay=book
+	book.z_index=1000
+	ui.add_child(book)
+	book.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
 func open_relic_codex() -> void:
 	if screen != "play" or modal or world_map_open or map_transition_active or not application_active or village_entry_active(): return
 	if is_instance_valid(tutorial) and tutorial.active(): return
@@ -1978,6 +2045,8 @@ func first_construction_locked()->bool:
 	return not model.state.get("tutorial_skipped",false) and model.chief_level()==0 and model.pending_construction_count("chief")==0 and FirstQuests.current(model.state) in [0,1]
 
 func _process(delta: float) -> void:
+	if screen=="play" and is_instance_valid(stage) and stage.has_node("FolioEntry"):
+		stage.get_node("FolioEntry").visible=stage.get_node("JournalButton").visible and not world_map_open and not map_transition_active
 	if windows_unfocused_since >= 0:
 		update_windows_idle(Time.get_ticks_msec())
 	performance_diagnostics.tick(self,delta)
@@ -2017,6 +2086,7 @@ func _process(delta: float) -> void:
 		return
 	show_mounted_patch_notes()
 	show_pending_quest_guide()
+	check_village_gate(delta)
 	update_return_village_button()
 	if application_active:
 		farm_tick+=delta
@@ -2818,7 +2888,7 @@ func close_modal(play_guide_sound := true) -> void:
 		if overlay.has_meta("restore_stage_visibility") and is_instance_valid(stage):stage.visible=overlay.get_meta("restore_stage_visibility")
 		retire_modal(overlay)
 	overlay = null
-	modal = false
+	modal = is_instance_valid(gate) and not gate.closing
 	if is_instance_valid(joystick): joystick.clear()
 	if is_instance_valid(world): world.player.presentation_paused = not application_active
 	if screen == "intro" and hunt_intro_pending:
@@ -3397,6 +3467,7 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 	var best_improved := false
 	var meat_awarded := 0
 	var relic:=""
+	var joined:=""
 	if story > 0:
 		var next_story := HUNT_CHAPTER_ONE.after_first_win(story, chapter_one_story_completions())
 		if not next_story.is_empty():
@@ -3406,7 +3477,9 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 			if story in [20,30]:
 				var hero:String="gahui" if story==20 else "bau"
 				var owned:Array=next.get(HUNT_CHAPTER_ONE.RECRUITS_KEY,[]).duplicate()
-				if hero not in owned:owned.append(hero)
+				if hero not in owned:
+					owned.append(hero)
+					joined=hero
 				next[HUNT_CHAPTER_ONE.RECRUITS_KEY]=owned
 			next.hunt_cleared = maxi(int(next.get("hunt_cleared", 0)), HUNT_CHAPTER_ONE.legacy_prefix(next_story))
 			progress = true
@@ -3430,8 +3503,13 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 	if battle != null:
 		recorded_hunt_win_id = battle.get_instance_id()
 		if relic!="" and story<=10:show_craft_reward(relic)
-		elif relic!="":toast("%s 획득"%CraftRules.LABEL[relic]+{20:" · 가희 합류",30:" · 바우 합류"}.get(story,""),3.)
-	return {"meat":meat_awarded} if meat_awarded > 0 else {}
+		elif relic!="":toast("%s 획득"%CraftRules.LABEL[relic],3.)
+	var result:Dictionary={"meat":meat_awarded} if meat_awarded > 0 else {}
+	if joined!="" and battle!=null:result.joined=joined
+	if story==40 and progress and not model.state.get("bangudae_gate_seen",false):
+		result.discovery=true
+		gate_hint_pending=not model.state.get("bangudae_gate_open",false)
+	return result
 
 
 func retry_hunt() -> void:
@@ -3448,6 +3526,12 @@ func close_hunt() -> void:
 	show_screen("hunt_select")
 
 func go_back() -> void:
+	if is_instance_valid(gate) and not is_instance_valid(overlay):
+		gate.skip()
+		return
+	if modal and is_instance_valid(overlay) and overlay.name=="HaedongFolio":
+		close_modal()
+		return
 	if is_instance_valid(record_credits): return
 	if screen=="play" and not modal and is_instance_valid(first_book) and first_book.visible:
 		first_book.hide()

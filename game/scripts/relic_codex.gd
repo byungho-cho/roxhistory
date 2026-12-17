@@ -445,7 +445,11 @@ func _render() -> void:
 	if current_book >= 2:
 		_book_close(Rect2(bounds.end.x-112,bounds.position.y+26,60,60))
 		_paper(STUDY.NAMES[current_book],Rect2(bounds.position+Vector2(92,27),Vector2(480,58)),42)
-		_paper("준비 중",Rect2(bounds.position,bounds.size),63,Color("713b14"),CENTER)
+		if current_book==3:
+			var link:=QuestRewards.gold_button(app,canvas,"OpenFolio",Rect2(bounds.get_center()-Vector2(166,42),Vector2(332,84)),app.open_folio)
+			QuestRewards.caption(app,link,"해동의 서  ·  영웅 소환",Rect2(Vector2.ZERO,link.size),30,Color("42240e"))
+		else:
+			_paper("준비 중",Rect2(bounds.position,bounds.size),63,Color("713b14"),CENTER)
 	elif selected >= 0:
 		_header(CHAPTER_RELICS[chapter][selected][1],"")
 		_detail()

@@ -52,6 +52,13 @@ static func install_entry(app:Node)->Label:
 	var at:=Vector2(VillageHudArt.inset(app).x,VillageHudArt.footer(app))
 	var journal:=art_button(app,app.stage,"JournalButton",Rect2(at,Vector2(82,103)*k),app.quest_details)
 	journal.z_index=35
+	var summon:=art_button(app,app.stage,"FolioEntry",Rect2(at-Vector2(0,journal.size.y*1.06),journal.size),app.open_folio)
+	summon.z_index=35
+	app.picture(summon,VillageHudArt.PLINTH,Rect2(Vector2(3,45)*k,Vector2(75,52)*k))
+	var upper:=Vector2(72.84,70.72)
+	var pivot:=Vector2(.5,.7093)*upper
+	app.picture(summon,preload("res://assets/ui/folio181/menu-upper.png"),Rect2((Vector2(41-upper.x*.5,13)-pivot*.10)*k,upper*k*1.10))
+	caption(app,summon,"영웅 소환",Rect2(Vector2(9.5,69)*k,Vector2(62,20)*k),roundi(11*k),CREAM)
 	entry_art(app,journal,VillageHudArt.MISSION,"임무",1.0)
 	var button:=art_button(app,app.stage,"QuestRewardEntry",Rect2(at+Vector2(91*k,0),Vector2(82,103)*k),func():
 		if not app.modal and not app.world_map_open and not app.map_transition_active:open(app),"")
