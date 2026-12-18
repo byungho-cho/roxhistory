@@ -40,6 +40,13 @@ $project = Get-Content -Raw (Join-Path $repo 'game/project.godot')
 $version = [regex]::Match($project, '(?m)^config/version="(\d+\.\d+\.\d+)"').Groups[1].Value
 if (-not $version) { throw 'Project version is missing.' }
 $fullPackage = [regex]::Match($project,'(?m)^distribution/full_apk_version="([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
+if (!$WindowsOnly -and $fullPackage -and $version -eq $fullPackage) {
+    $bootstrapText = Get-Content -Raw (Join-Path $repo 'game/patch_test/bootstrap.gd')
+    if (!$bootstrapText.Contains('const BASE_VERSION := "' + $version + '"') -or
+        !$bootstrapText.Contains('const RELEASE_ROOT := "https://github.com/byungho-cho/roxhistory/releases/download/android-patches-' + $version + '/"')) {
+        throw 'Full Android package must use its own embedded patch baseline and release channel.'
+    }
+}
 if ($fullPackage -and ([version]$version).Minor -ne ([version]$fullPackage).Build) {
     throw "Version middle component must match the latest full-package build ($fullPackage)."
 }
