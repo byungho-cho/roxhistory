@@ -2,7 +2,8 @@ extends Control
 
 const Ink = preload("res://scripts/hunt_guide_ink.gd")
 const KEY := "boss_manual_wins_158"
-const BOSSES := [45,50]
+# One stage key per boss. Keep 45 and 50 compatible with existing saves.
+const BOSSES := [5, 10, 15, 20, 25, 30, 35, 40, 45, 50]
 var rank := 0
 var counts := [0,0,0]
 var hold := 0.
@@ -85,28 +86,33 @@ func txt(value:String,x:float,y:float,sz:int,ink:Color,weight:=750,center:=false
 	var w:=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
 	draw_string(font,Vector2(roundf(x-w*.5 if center else x),y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,ink)
 
+# Keep the tier identifiable with AUTO off. Lit fill means assistance is active.
+const TIER_INK := [Color("c0cbd7"), Color("47ffbe"), Color("63caff"), Color("ffdb55")]
+const TIER_IDLE := [Color("1a2532"), Color("0a302c"), Color("0c254a"), Color("39230d")]
+const TIER_ON := [Color("32475c"), Color("006049"), Color("104da5"), Color("8a4305")]
+
 func _draw() -> void:
-	var gold:=Color("f7d08a")
-	var accent:=Color("7ef5e0") if active else gold
+	var accent:Color=TIER_INK[rank]
 	var pale:=Color("fff6dd")
-	box(Rect2(-27,0,54,19),9,Color("0a3540" if active else "162330"),accent)
-	txt("Lv.%d"%rank,-11.,13.,11,accent,850,true)
+	var fill:Color=TIER_ON[rank] if active else TIER_IDLE[rank]
+	box(Rect2(-27,0,54,19),9,fill,accent)
+	txt("Lv.%d"%rank,-11.,13.,11,Color.WHITE if active else accent,850,true)
 	for k in 3:
 		var pos:=Vector2(4.+k*6.,9.5)
-		draw_colored_polygon(PackedVector2Array([pos+Vector2.UP*3.5,pos+Vector2.RIGHT*2.5,pos+Vector2.DOWN*3.5,pos+Vector2.LEFT*2.5]),accent if k<rank else Color("536272"))
+		draw_colored_polygon(PackedVector2Array([pos+Vector2.UP*3.5,pos+Vector2.RIGHT*2.5,pos+Vector2.DOWN*3.5,pos+Vector2.LEFT*2.5]),accent if k<rank else Color("ffffff38"))
 	if not opened:return
 	var at:=Vector2(-148.,30.)
 	draw_set_transform(at)
-	box(Rect2(0,0,244,129),10,Color("101e2dfc"),Color("bf9557"))
-	draw_colored_polygon(PackedVector2Array([Vector2(141,1),Vector2(148,-6),Vector2(155,1)]),Color("cda665"))
+	box(Rect2(0,0,244,129),10,Color("101e2dfc"),accent.darkened(.22))
+	draw_colored_polygon(PackedVector2Array([Vector2(141,1),Vector2(148,-6),Vector2(155,1)]),accent.darkened(.22))
 	txt("자동 전투 숙련도",15,24,15,pale,850)
 	txt("Lv.%d"%rank if rank<3 else "Lv.3  최고",200,24,14,accent,850,true)
 	draw_line(Vector2(15,35),Vector2(229,35),Color("425063"),1.)
 	var line:="직접 %d성 이상 승리"%(rank+1) if rank<2 else "직접 3성 승리"
 	var done:int=counts[mini(rank,2)]
 	txt("다음 단계  ·  "+line if rank<3 else "최고 단계 달성",15,56,12,pale)
-	txt("%d / 3회"%done,202,56,13,gold,800,true)
+	txt("%d / 3회"%done,202,56,13,accent,800,true)
 	for i in 3:
-		draw_rect(Rect2(15+73*i,64,68,4),gold if i<done else Color("394856"))
+		draw_rect(Rect2(15+73*i,64,68,4),accent if i<done else Color("394856"))
 	txt("보스별 누적  ·  자동 스킬 사용 시 제외",15,90,12,Color("b4cde0"),600)
 	txt("패링과 궁극기는 직접 사용하세요",15,112,13,Color("86e0e2"))

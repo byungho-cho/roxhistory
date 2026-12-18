@@ -3,6 +3,7 @@ extends Node2D
 signal skill_started(hero: String, move: String, cost: int)
 var auto_skills := false
 # Free hunts only. One ordinary cast per team beat. Portrait inputs stay manual.
+const AutoMastery = preload("res://scripts/auto_mastery158.gd")
 const ASSIST_INTERVAL := 6.0
 const ASSIST_RECOVERY := 11.0
 var assist_due := ASSIST_INTERVAL
@@ -143,11 +144,11 @@ func _guide_link() -> void:
 		link_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hud_parent.add_child(link_banner)
 		link_banner.draw.connect(_paint_link)
-	if _free_hunt() and auto_skills != assist_seen:
+	if _uses_skill_assist() and auto_skills != assist_seen:
 		assist_seen = auto_skills
 		if not chain_window.active() and link_until < input_seconds:
 			var notice := "AUTO   일반 스킬 보조   ·   패링은 직접"
-			if story_encounter.get("number",0) in [45,50]:
+			if _scheduled_boss():
 				notice = "AUTO Lv.%d   ·   길게 눌러 숙련도 보기" % mastery
 			_signal_link(notice if auto_skills else "직접 조작", 2.6 if auto_skills else 1.0)
 	var message := link_notice if input_seconds < link_until else ""
@@ -313,9 +314,14 @@ func _paint_armor_notice(c: Control, face: Font, opened: bool) -> void:
 func _free_hunt() -> bool:
 	return int(story_encounter.get("number", 0)) >= 6
 
+# The 1-5 lesson keeps its fixed party and first charge, but uses the same
+# counted ordinary casts as every other boss. No portrait taps from AUTO.
+func _uses_skill_assist() -> bool:
+	return _free_hunt() or _scheduled_boss()
+
 var mastery := 0
 func _assist_step() -> void:
-	if not auto_skills or not _free_hunt() or battle_elapsed() < assist_due: return
+	if not auto_skills or not _uses_skill_assist() or battle_elapsed() < assist_due: return
 	if mastery == 0 and boss_guard < 1. and units[1].hp > 0 and charge_count < int(story_encounter.get("charges",3)) and battle_elapsed() + 6.0 >= next_charge: return
 	if chain_window.active() or _pending_uram_skill() >= ally_slots or input_paused or ended: return
 	for offset in ally_slots:
@@ -497,7 +503,7 @@ func _scheduled_charge_stage() -> bool:
 	return stag_practice or story_encounter.has("schedule") or story_encounter.get("number", 0) in [5, 6, 7, 8, 9, 10]
 
 func _scheduled_boss() -> bool:
-	return story_encounter.get("number", 0) in [5, 10,15,20,25,30,35,40,45,50]
+	return story_encounter.get("number", 0) in AutoMastery.BOSSES
 
 func _finish_charge() -> void:
 	if charge_count < int(story_encounter.get("charges",3)) and not ended:
@@ -1351,7 +1357,7 @@ func _guard_contact(defender:Dictionary,attacker:int,blocked:bool)->void:
 
 func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=false)->void:
 	if committing_skill or i<0 or i>=ally_slots:return
-	if automatic and _free_hunt() and key != "skill": return
+	if automatic and _uses_skill_assist() and key != "skill": return
 	var u:=units[i]
 	var role:=StringName(u.id)
 	var participant:bool=not tutorial and not story_encounter.is_empty() and chain_window.order.has(role) and chain_window.skills.get(role)==key
@@ -2782,7 +2788,7 @@ func _step(dt:float)->void:
 		if float(u.get("uram_splash_stun_until",0.))>elapsed:continue
 		if i < ally_slots and not demonstrating:
 			u.sp = SkillCharge.advance(u.sp, dt)
-			if not _free_hunt() and auto_skills and _free_to_cast(i) and not (chain_window.active() and chain_window.order.has(StringName(u.id))):
+			if not _uses_skill_assist() and auto_skills and _free_to_cast(i) and not (chain_window.active() and chain_window.order.has(StringName(u.id))):
 				var chain_ready: bool = u.sp + .000001 >= 3.0 and story_allows(i, "chain")
 				if i == 1: chain_ready = chain_ready and _squad_guard_candidate() >= 0
 				if chain_ready: _request("chain", i, false, true, true)
