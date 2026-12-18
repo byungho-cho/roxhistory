@@ -144,7 +144,7 @@ func draw(canvas: CanvasItem, now: float, shield: Vector2, waist: Vector2, foot:
 	if phase<0. or phase>1.63:return
 	var visual_scale:float=parry_hint.get("scale",parry.scale)
 	var facing:float=parry.sign_x
-	_draw_frame(canvas,Art.PARRY_GLINT_TEXTURES,Art.PARRY_GLINT_FRAMES,_frame(phase),parry.contact_point,visual_scale*1.65,facing)
+	_draw_frame(canvas,Art.PARRY_GLINT_TEXTURES,Art.PARRY_GLINT_FRAMES,_frame(phase),parry.contact_point,visual_scale*1.25,facing,Vector2.ZERO,Color(1.,.86,.65,.50))
 	var spirit_age:=lerpf(1.72,1.94,smoothstep(0.,.15,phase))
 	if phase>=.15:spirit_age=lerpf(1.94,2.10,smoothstep(.15,.30,phase))
 	if phase>=.30:spirit_age=2.10+.32*(phase-.30)
@@ -212,7 +212,7 @@ static func _frame(age: float) -> int:
 	return floori(age * 30.0 + .0001) if is_finite(age) else -1
 
 
-static func _draw_frame(canvas: CanvasItem, textures: Array, frames: Array, index: int, origin: Vector2, visual_scale: float, sign_x: float, path := Vector2.ZERO) -> void:
+static func _draw_frame(canvas: CanvasItem, textures: Array, frames: Array, index: int, origin: Vector2, visual_scale: float, sign_x: float, path := Vector2.ZERO, tint := Color.WHITE) -> void:
 	if index < 0 or index >= frames.size():
 		return
 	var frame: Array = frames[index]
@@ -221,7 +221,7 @@ static func _draw_frame(canvas: CanvasItem, textures: Array, frames: Array, inde
 	var size := Vector2(frame[3], frame[4])
 	var offset := Vector2(frame[5], frame[6])
 	canvas.draw_set_transform(origin + path * float(frame[7]), 0.0, Vector2(sign_x, 1.0) * visual_scale)
-	canvas.draw_texture_rect_region(textures[frame[0]], Rect2(offset, size), Rect2(Vector2(frame[1], frame[2]), size))
+	canvas.draw_texture_rect_region(textures[frame[0]], Rect2(offset, size), Rect2(Vector2(frame[1], frame[2]), size),tint)
 	canvas.draw_set_transform(Vector2.ZERO)
 
 

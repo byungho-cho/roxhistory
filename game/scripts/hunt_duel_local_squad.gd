@@ -9,13 +9,23 @@ var assist_due := ASSIST_INTERVAL
 var assist_slot := 0
 var assist_count := 0
 # Received damage under intact guard. One table per encounter, shared by all parties.
-const GUARD_TAKEN := {10:.53, 15:.30, 20:.34, 25:.24, 30:.24, 35:.21, 40:.23, 45:.28, 50:.31}
+const GUARD_TAKEN := {5:.72, 10:.59, 15:.30, 20:.34, 25:.24, 30:.24, 35:.21, 40:.23, 45:.28, 50:.31}
 var armor_broken := false
 var break_contact := false
 var break_until := -1.
 var brace_until := -1.
 var resolved_charge := -1
 var boss_guard := 1.0
+
+# Shared by solo bosses. Apply the bonus once on Uram's counter, after scaling.
+const FRACTURE_BONUS := .05
+
+func _parry_feedback_enabled() -> bool:
+	# Include the teaching boar without changing fixed formation or AUTO policy.
+	return _free_hunt() or story_encounter.get("number",0) == 5
+
+func _break_power() -> float:
+	return 2.0
 
 func _resolve_armor(blocked: bool) -> void:
 	if boss_guard >= 1. or charge_count == resolved_charge: return
@@ -30,11 +40,12 @@ func _resolve_armor(blocked: bool) -> void:
 		brace_until = elapsed + (5.0 if int(story_encounter.number)%10 == 0 else 3.0)
 
 func _armor_multiplier() -> float:
-	if elapsed < break_until: return 1.5
+	if elapsed < break_until: return _break_power()
 	if _spent_guard(): return 1.0
 	var value := .80 if armor_broken else boss_guard
 	if _exhausted():
 		# Leave a narrow finish for a support party after the chief spends all three specials.
+		if story_encounter.number == 45: return .40
 		if story_encounter.number == 50: return .43
 		return maxf(.32, boss_guard + .08)
 	return value * .5 if elapsed < brace_until else value
@@ -48,6 +59,24 @@ func _exhausted() -> bool:
 # Free-hunt 15.6. A cast ticket is scoped to one attack, not a period of invulnerability.
 var guard_serial := 0
 var guard_stop := 0.0
+var parry_impact_time := -100.
+var recoil_axis := Vector2.RIGHT
+
+# Real-time presentation. The strike is already confirmed when this starts.
+func parry_offset() -> Vector2:
+	var t := input_seconds - parry_impact_time
+	if t<0. or t>=.23 or ended or input_paused or effect_level>=2 or han_cinema_active():return Vector2.ZERO
+	var envelope := 1.-smoothstep(.008,.23,t)
+	var force := -sin(t*54.)*5.2
+	var side := sin(t*73.)*1.32
+	return (recoil_axis*force+recoil_axis.orthogonal()*side)*envelope*(1. if effect_level==0 else .42)
+
+# Integral of a .38x hold, then smooth recovery. Independent of render FPS.
+func _parry_time_loss(t:float)->float:
+	var x := clampf(t-.09,0.,.25)
+	var u := clampf((x-.06)/.19,0.,1.)
+	return .62*(x-.19*(u*u*u-.5*u*u*u*u))
+
 var guard_note := ""
 var guard_note_until := -1.
 var guard_fx: Node2D
@@ -57,16 +86,18 @@ func _guard_time(source: int) -> float:
 	return float(units[source].contact)-float(units[source].age)
 
 func _guard_result(i:int, ok:bool) -> void:
-	if not _free_hunt(): return
+	if not _parry_feedback_enabled(): return
 	var source := units[i]
 	var u := units[1]
 	if ok:
 		guard_note = "패링 성공"
 		guard_stop = .09
+		parry_impact_time = input_seconds
+		recoil_axis = Vector2(u.feet).direction_to(source.feet)
 		pose_transition = true
 		if is_instance_valid(guard_fx):
 			var pos := Vector2(u.feet)+Vector2(0,-41)+Vector2(u.feet).direction_to(source.feet)*27.
-			guard_fx.strike(pos,input_seconds,hud_sound_enabled,effect_level)
+			guard_fx.strike(pos,input_seconds,hud_sound_enabled,effect_level,Vector2(u.feet).direction_to(source.feet))
 	elif u.get("parry_try",-1) == source.get("parry_id",-2):
 		guard_note = str(u.get("parry_error",""))
 	else:
@@ -79,7 +110,7 @@ func _guard_result(i:int, ok:bool) -> void:
 func _valid_guard(i:int, key:String, u:Dictionary) -> bool:
 	if u.move!="chain" or bool(u.get("uram_ultimate_active",false)): return false
 	if key!="skill" and _scheduled_charge_stage():return false
-	if _free_hunt() and local_melee_polish and uram_res072 != null and key=="skill":
+	if _parry_feedback_enabled() and local_melee_polish and uram_res072 != null and key=="skill":
 		var source:=units[i]
 		return (source.hp>0 and source.move=="skill" and source.victim==1
 			and int(u.get("guard_source",-1))==i and not u.get("guarded",false)
@@ -90,6 +121,14 @@ var link_banner: Control
 var link_notice := ""
 var link_until := -1.0
 var assist_seen := false
+var taunt_cast := false
+
+func _suggest_taunt() -> bool:
+	if auto_skills or taunt_cast or charge_count > 0 or story_encounter.get("number",0) not in [44,48,49]:
+		return false
+	var t := battle_elapsed()
+	return t >= 2.0 and t < 7.0 and _free_to_cast(1) and story_allows(1,"skill") and story_allows(1,"chain") and float(units[1].get("uram_splash_stun_until",0.)) <= elapsed
+
 
 func _signal_link(message: String, seconds: float) -> void:
 	if not _free_hunt(): return
@@ -97,19 +136,23 @@ func _signal_link(message: String, seconds: float) -> void:
 	link_until = input_seconds + seconds
 
 func _guide_link() -> void:
-	if not _free_hunt() or not is_instance_valid(hud_parent): return
+	if not _parry_feedback_enabled() or not is_instance_valid(hud_parent): return
 	if not is_instance_valid(link_banner):
 		link_banner = Control.new()
 		link_banner.name = "HuntManualLink"
 		link_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hud_parent.add_child(link_banner)
 		link_banner.draw.connect(_paint_link)
-	if auto_skills != assist_seen:
+	if _free_hunt() and auto_skills != assist_seen:
 		assist_seen = auto_skills
 		if not chain_window.active() and link_until < input_seconds:
-			_signal_link("AUTO   일반 스킬 보조   ·   패링은 직접" if auto_skills else "직접 조작", 2.6 if auto_skills else 1.0)
+			var notice := "AUTO   일반 스킬 보조   ·   패링은 직접"
+			if story_encounter.get("number",0) in [45,50]:
+				notice = "AUTO Lv.%d   ·   길게 눌러 숙련도 보기" % mastery
+			_signal_link(notice if auto_skills else "직접 조작", 2.6 if auto_skills else 1.0)
 	var message := link_notice if input_seconds < link_until else ""
 	var hot := false
+	var armor_notice := 0
 	var source := _pending_uram_skill()
 	var enabled := source>=ally_slots and story_allows(1,"chain")
 	var left := _guard_time(source) if enabled else -1.
@@ -129,28 +172,41 @@ func _guide_link() -> void:
 					hot = valid
 					message = "지금 패링!" if hot else "패링 준비"
 				elif units[1].sp+.000001<3.:
-					message = "패링   ·   3 SP 필요"
+					# Avoid a split-second SP warning when the gauge will fill before the window.
+					var recharge := SkillCharge.remaining_seconds(units[1].sp, 3.)
+					var ready_soon: bool = story_encounter.get("number",0) in [44,48,49] and recharge <= .35 and recharge < left - URAM_GUARD_EARLIEST
+					message = "패링 준비" if ready_soon and _free_to_cast(1) else "패링   ·   3 SP 필요"
 		elif input_seconds<guard_note_until and not guard_note.is_empty():
 			message = guard_note
+	if message.is_empty() and not chain_window.active() and not enabled and _suggest_taunt():
+		message = "우람으로 먼저 도발하세요" if units[1].sp + .000001 >= 2. else "도발 2 SP   ·   패링 3 SP"
 	if boss_guard < 1. and units[ally_slots].hp > 0:
 		if message.is_empty() and not chain_window.active() and not enabled:
 			if elapsed < break_until:
-				message = "방어 붕괴    피해 ×1.5    %.1f초" % (break_until - elapsed)
+				armor_notice = 1
+				message = "방어 붕괴    피해 ×%s    %.1f초" % [str(_break_power()).trim_suffix(".0"), break_until - elapsed]
 				hot = true
 			elif elapsed < brace_until:
+				armor_notice = -1
 				message = "보스 방어 강화    %.1f초" % (brace_until - elapsed)
 			elif _spent_guard() and float(story_encounter.seconds) - battle_elapsed() > 12.:
 				message = "기력 소진    방어 해제"
 			elif _exhausted() and elapsed < brace_until + 1.6:
 				message = "지침    방어 약화"
-			elif battle_elapsed() > 3. and battle_elapsed() < 6. and units[1].hp > 0:
-				message = "패링으로 철벽을 깨세요"
+			elif battle_elapsed() > 3. and battle_elapsed() < 6.:
+				if units[1].hp > 0:
+					message = "패링으로 철벽을 깨세요"
+				elif boss_guard < 1.:
+					message = "특수 공격 소진 후 방어 약화"
 	if chain_window.active() and input_seconds<guard_note_until: message=guard_note
 	link_banner.visible = not message.is_empty() and not ended and not input_paused and not story_controls_locked()
 	if link_banner.visible:
 		# Party controls follow the bottom safe edge. Mirror that offset for the header.
 		var bottom := hud_parent.get_parent().get_parent() as Control
-		link_banner.position = Vector2(480., 94. - 2. * bottom.position.y if bottom else 94.)
+		# Share the metal tip of the VS crest, keeping the clock and unit plates clear.
+		var row_y := 91.0 if armor_notice != 0 else 94.0
+		link_banner.position = Vector2(480., row_y - 2. * bottom.position.y if bottom else row_y)
+		link_banner.set_meta("armor_notice", armor_notice)
 		link_banner.set_meta("copy",message)
 		link_banner.set_meta("hot",hot)
 		link_banner.queue_redraw()
@@ -160,6 +216,10 @@ func _paint_link() -> void:
 	var copy := str(c.get_meta("copy",""))
 	var hot := bool(c.get_meta("hot",false))
 	var face := CHARGE_INK.typeface(800)
+	var armor := int(c.get_meta("armor_notice",0))
+	if armor != 0:
+		_paint_armor_notice(c, face, armor > 0)
+		return
 	var success := copy.begins_with("패링 성공")
 	var mistake := copy.begins_with("조금 ")
 	var size_px := 17 if hot or success else 15
@@ -214,15 +274,53 @@ func _paint_link() -> void:
 	c.draw_string(face, Vector2(21.-w+extra,roundf(y)),copy,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px,Color("fff2d6"))
 
 
+# Stable columns keep the title and multiplier still as tenths change.
+func _paint_armor_notice(c: Control, face: Font, opened: bool) -> void:
+	var chief := int(story_encounter.number) % 10 == 0
+	var seconds := (break_until if opened else brace_until) - elapsed
+	var duration := (8.0 if chief else 7.0) if opened else (5.0 if chief else 3.0)
+	var accent := Color("80f8bf") if opened else Color("ffa982")
+	var edge := Color("e8bd75")
+	var panel := Color("100f10", .90)
+	var frame := PackedVector2Array([Vector2(-151,0),Vector2(-137,-16),Vector2(137,-16),Vector2(151,0),Vector2(137,16),Vector2(-137,16)])
+	c.draw_polyline(frame,Color("251407",.44),4.,true)
+	c.draw_colored_polygon(frame,panel)
+	frame.append(frame[0])
+	c.draw_polyline(frame,edge,1.1,true)
+	for side in [-1.,1.]:
+		var tip := Vector2(139.*side,0)
+		c.draw_colored_polygon(PackedVector2Array([tip+Vector2(-3,0),tip+Vector2(0,-3),tip+Vector2(3,0),tip+Vector2(0,3)]),edge)
+	for x in [-28.,59.]:
+		c.draw_line(Vector2(x,-8),Vector2(x,7),Color(edge,.48),1.,true)
+	var crest := PackedVector2Array([Vector2(-127,-8),Vector2(-118,-10),Vector2(-109,-8),Vector2(-111,2),Vector2(-118,8),Vector2(-125,2),Vector2(-127,-8)])
+	c.draw_colored_polygon(crest,Color(accent,.14))
+	c.draw_polyline(crest,accent,1.4,true)
+	if opened:
+		c.draw_polyline(PackedVector2Array([Vector2(-116,-10),Vector2(-120,-2),Vector2(-116,-2),Vector2(-120,7)]),accent,1.6,true)
+	else:
+		c.draw_line(Vector2(-118,-6),Vector2(-118,4),accent,2.,true)
+		c.draw_line(Vector2(-123,-2),Vector2(-113,-2),accent,2.,true)
+	var baseline := roundf((face.get_ascent(17)-face.get_descent(17))*.5)-1.
+	c.draw_string(face,Vector2(-105,baseline),"방어 붕괴" if opened else "방어 강화",HORIZONTAL_ALIGNMENT_CENTER,74,17,Color("fff2d9"))
+	var power := "피해 ×" + str(_break_power()).trim_suffix(".0") if opened else "피해 감소"
+	c.draw_string(face,Vector2(-26,baseline),power,HORIZONTAL_ALIGNMENT_CENTER,83,17,accent)
+	var clock := "%.1f초" % (maxf(1.,ceilf(seconds*10.))*.1)
+	c.draw_string(face,Vector2(61,baseline),clock,HORIZONTAL_ALIGNMENT_CENTER,70,17,Color("ffda92"))
+	c.draw_rect(Rect2(-131,12,262,2),Color("020b12"))
+	c.draw_rect(Rect2(-131,12,262*clampf(seconds/duration,0.,1.),2),Color("fff4cd"))
+
+
 func _free_hunt() -> bool:
 	return int(story_encounter.get("number", 0)) >= 6
 
+var mastery := 0
 func _assist_step() -> void:
 	if not auto_skills or not _free_hunt() or battle_elapsed() < assist_due: return
-	if boss_guard < 1. and units[1].hp > 0 and charge_count < int(story_encounter.get("charges",3)) and battle_elapsed() + 6.0 >= next_charge: return
+	if mastery == 0 and boss_guard < 1. and units[1].hp > 0 and charge_count < int(story_encounter.get("charges",3)) and battle_elapsed() + 6.0 >= next_charge: return
 	if chain_window.active() or _pending_uram_skill() >= ally_slots or input_paused or ended: return
 	for offset in ally_slots:
 		var i := (assist_slot + offset) % ally_slots
+		if mastery>0 and i==1 and charge_count<int(story_encounter.get("charges",3)):continue
 		var u: Dictionary = units[i]
 		if u.sp + .000001 < 2.0 or not _free_to_cast(i) or not story_allows(i, "skill"): continue
 		if float(u.get("uram_splash_stun_until", 0.0)) > elapsed: continue
@@ -231,6 +329,9 @@ func _assist_step() -> void:
 		if float(u.sp) < charge:
 			assist_count += 1
 			assist_due = battle_elapsed() + (ASSIST_RECOVERY if assist_count % 2 == 0 else ASSIST_INTERVAL)
+			if mastery>0:
+				var gap := float([0.,3.65,2.8,.48][mastery])
+				assist_due=battle_elapsed()+gap
 			assist_slot = (i + 1) % ally_slots
 			return
 
@@ -287,6 +388,7 @@ const FrontlineActions = preload("res://scripts/hunt_production_frontline_action
 const Presenter = preload("res://scripts/duel_motion_presenter.gd")
 const HUD = preload("res://scripts/duel_skill_hud.gd")
 const UramCounterWave=preload("res://scripts/duel_uram_counter_wave.gd")
+const RolePlate = preload("res://scripts/battle_role_plate.gd")
 const Head = preload("res://scripts/battle_head_hud.gd")
 const CastHud=preload("res://scripts/hunt_production_hunt_presentation.gd")
 const CastArt=preload("res://scripts/hunt_production_prey_effects.gd")
@@ -677,6 +779,7 @@ func _prepare_layers()->void:
 	paint=Node2D.new();paint.z_index=600;add_child(paint)
 	paint.draw.connect(_paint)
 	bars_paint=Node2D.new();bars_paint.self_modulate.a=.8;bars_paint.z_index=601;add_child(bars_paint)
+	bars_paint.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	bars_paint.draw.connect(_paint_bars)
 	damage_numbers.z_index = 604
 	add_child(damage_numbers)
@@ -967,6 +1070,9 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			var sweep := preload("res://scripts/wildlife/deer.gd").new()
 			add_child(sweep)
 			u.tusk_fx = sweep
+		var role := RolePlate.Roles.hero_role(id) if ally else "enemy-melee"
+		var displayed_level := int(_campaign_ally_stats(i).get("level",1)) if ally else int(u.get("level",1))
+		u.role_plate = RolePlate.make(role,displayed_level)
 		units.append(u)
 		_play(u,"idle")
 	staged_actors.clear()
@@ -1116,7 +1222,7 @@ func grant_sp()->void:
 
 func _play(u:Dictionary,key:String)->void:
 	if u.slot == 0:u.erase("parry_finisher")
-	if int(u.slot)>=ally_slots and _free_hunt():
+	if int(u.slot)>=ally_slots and _parry_feedback_enabled():
 		guard_serial += 1
 		u.parry_id = guard_serial
 	if u.slot == 1:
@@ -1126,7 +1232,12 @@ func _play(u:Dictionary,key:String)->void:
 	pose_transition = true
 	# End of recovery or interruption, never the contact frame.
 	if u.slot == ally_slots and u.move == "skill" and key != "skill":
-		if _scheduled_boss() and u.hp > 0:_finish_charge()
+		if _scheduled_boss() and u.hp > 0:
+			# A cancelled special spent its slot, but neither hit nor earned a parry.
+			if boss_guard < 1. and charge_count > 0 and resolved_charge < charge_count:
+				resolved_charge = charge_count
+				brace_until = elapsed
+			_finish_charge()
 		if story_encounter.get("number",0) == 5:story_first_charge_resolved = true
 	if chain_window.active() and not chain_window.guard_confirmed:
 		if int(u.slot)==guard_source_slot or StringName(u.id)==chain_window.order[0]:
@@ -1430,7 +1541,7 @@ func _begin_uram_spirit_parry(fallback: int) -> void:
 	_begin(1, "chain", target)
 	var uram := units[1]
 	uram.guard_source = committed
-	if _free_hunt() and units[incoming].move=="skill":
+	if _parry_feedback_enabled() and incoming >= ally_slots and units[incoming].move=="skill":
 		uram.parry_try = int(units[incoming].get("parry_id",-1))
 		uram.parry_error = "" if committed == incoming else ("조금 빨랐어요" if _guard_time(incoming)>=URAM_GUARD_EARLIEST else "조금 늦었어요")
 	uram.contact = -1.0
@@ -1517,6 +1628,10 @@ func _advance_uram_spirit_parry() -> void:
 	if not cast.has("hit_at") or cast.has("counter_applied") or elapsed + .000001 < float(cast.hit_at) + UramRes072.PARRY_SHOVE:
 		return
 	cast.counter_applied = true
+	if is_instance_valid(guard_fx) and _parry_feedback_enabled():
+		var enemy := units[int(cast.source)]
+		if enemy.hp > 0:
+			guard_fx.shatter(Vector2(enemy.feet) - Vector2(0,38),input_seconds,hud_sound_enabled)
 	uram_ordinary_impact.emit()
 	story_contact_audio.emit("campaign_uram_counter", 3)
 	_apply_uram_story_counter(int(cast.source))
@@ -1639,6 +1754,7 @@ func _begin(i:int,key:String,target:int)->void:
 			if selected >= ally_slots:
 				u.victim = selected
 			var point := _ranged_impact_anchor(units[u.victim], units[u.victim].feet - Vector2(0, 25))
+			taunt_cast = true
 			uram_res072.taunt = {"at": elapsed, "tempo":Tempo.rate("uram","skill"), "target": selected, "point": point, "sign_x": _uram_spirit_direction(u.victim), "scale": _uram_spirit_scale()}
 		dur = u.actor.duration
 	if local_melee_polish and i==1:
@@ -1978,6 +2094,8 @@ func tick(delta:float,paused:bool,real_delta:float=-1.0,input_delta:float=-1.0,f
 		input_seconds += reading_delta
 		chain_window.advance(input_seconds)
 	# Stop only the battle simulation; input time, settings, and sound stay live.
+	var hit_age := input_seconds-parry_impact_time
+	var active_delta := reading_delta
 	if guard_stop>0. and not input_paused and not ended:
 		var taken := minf(guard_stop,reading_delta)
 		guard_stop -= taken
@@ -1986,6 +2104,10 @@ func tick(delta:float,paused:bool,real_delta:float=-1.0,input_delta:float=-1.0,f
 			_sync_skill_huds(0.)
 			return
 		delta *= 1.-taken/reading_delta
+		active_delta-=taken
+	if not input_paused and not ended and active_delta>0. and hit_age-active_delta<.34 and not han_cinema_active():
+		var loss := _parry_time_loss(hit_age)-_parry_time_loss(hit_age-active_delta)
+		delta *= clampf(1.-loss/active_delta,.38,1.)
 	if _tick_story_deer_shove(wall_delta) or _tick_story_han_stand_up(wall_delta) or _tick_story_entry(reading_delta if reading else wall_delta):return
 	if story_demo_active():
 		story_demo.tick(reading_delta if reading else wall_delta)
@@ -3209,7 +3331,7 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := fa
 		# One visible counter hit. The fracture itself never crits or chains.
 		if shatter and break_contact and elapsed < break_until:
 			break_contact = false
-			amount += roundi(float(target.max_hp) * .10)
+			amount += roundi(float(target.max_hp) * FRACTURE_BONUS)
 			large = true
 	target.hp=maxi(0,hp_before-amount)
 	if j >= ally_slots and hp_before > 0 and target.hp == 0 and not story_encounter.is_empty():
@@ -4150,8 +4272,33 @@ func _paint_protection_status()->void:
 
 func _squad_hp_anchor(u: Dictionary) -> Vector2:
 	var height:=float({"adult":122.,"juvenile":97.,"forest":106.,"stag":122.,"uram":122.,"bau":122.}.get(u.id,111.))
-	if u.slot>=ally_slots and story_encounter.get("number",0) in [45,50]:height+=42.
-	return Vector2(u.feet.x,maxf(50.,u.feet.y-height-5.))+u.get("visual_offset",Vector2.ZERO)
+	if u.slot>=ally_slots and story_encounter.get("number",0) in [45,50]:height+=35.
+	var x := 20.
+	var top := 50.
+	var chapter_five := int(story_encounter.get("number",0)) >= 41
+	if u.slot >= ally_slots and chapter_five and units.size() > ally_slots+1:
+		# Chapter 5 foot soldiers share wildlife slot IDs; use their actual stature.
+		height = 122.
+		top = 16.
+		x += 8.
+		for index in range(ally_slots,units.size()):
+			var other: Dictionary = units[index]
+			if other.hp<=0:continue
+			var dy := float(u.feet.y-other.feet.y)
+			if dy<=0. or dy>128.:continue
+			var near := clampf(90.-float(u.feet.x-other.feet.x),0.,85.)
+			x = maxf(x, 19.+near*(1.-smoothstep(100.,128.,dy)))
+			top=maxf(top,maxf(16.,other.feet.y-127.)+24.)
+	elif u.slot < ally_slots:
+		x += 10.
+		for index in ally_slots:
+			var other: Dictionary = units[index]
+			if index==u.slot or other.hp<=0:continue
+			var dy := float(u.feet.y-other.feet.y)
+			if dy<=0. or dy>=130.:continue
+			var dx := float(u.feet.x-other.feet.x)
+			x += clampf(80.-absf(dx),0.,54.)*clampf(dx/24.,-1.,1.)*smoothstep(22.,53.,dy)*(1.-smoothstep(85.,130.,dy))
+	return Vector2(u.feet.x+x,maxf(top,u.feet.y-height-5.))+u.get("visual_offset",Vector2.ZERO)
 
 func status_pose(u:Dictionary,kind:String,age:float)->Vector3:
 	var names:Array=[]
@@ -4174,7 +4321,8 @@ func _paint_bars()->void:
 		var u := units[i]
 		if u.hp<=0:continue
 		if i==2 and approved_saebom==null and (u.move=="skill" and not ArcReview.present(float(u.age)*ArcReview.ACTION_FPS)):continue
-		var at:Vector2=u.feet-Vector2(27.6,81) if story_encounter.is_empty() else _squad_hp_anchor(u) - Vector2(27.6,0)
+		var at:Vector2=u.feet-Vector2(9.6,81) if story_encounter.is_empty() else _squad_hp_anchor(u) - Vector2(27.6,0)
+		RolePlate.paint(bars_paint,at+Vector2(0,5),u.role_plate)
 		var back:=Rect2(at,Vector2(55.2,10))
 		bars_paint.draw_rect(back,Color("211f23"))
 		var allied: bool = (u.id != "forest") if story_encounter.is_empty() else i < ally_slots
@@ -4191,9 +4339,9 @@ func _paint_guard(at: Vector2) -> void:
 	var open := elapsed < break_until
 	var tough := elapsed < brace_until
 	var fractured := armor_broken or _exhausted()
-	var tint := Color("ffcf62") if open else (Color("e6ceae") if fractured else Color("9ae1ff"))
+	var tint := Color("40ff8a") if open else (Color("e6ceae") if fractured else Color("9ae1ff"))
 	if tough: tint = Color("ff9575")
-	var pos := at + Vector2(-12,4)
+	var pos := at + Vector2(67,4)
 	var pts := PackedVector2Array([Vector2(-8,-6),Vector2(0,-9),Vector2(8,-6),Vector2(7,3),Vector2(0,10),Vector2(-7,3)])
 	for k in pts.size(): pts[k] += pos
 	bars_paint.draw_colored_polygon(pts, Color("182435"))
@@ -4214,8 +4362,8 @@ func _paint_guard(at: Vector2) -> void:
 	if open or tough:
 		var span := (8. if int(story_encounter.number)%10 == 0 else 7.) if open else (5. if int(story_encounter.number)%10 == 0 else 3.)
 		var fill := clampf(((break_until if open else brace_until)-elapsed)/span,0.,1.)
-		bars_paint.draw_rect(Rect2(at+Vector2(0,-5),Vector2(55.2,4)),Color("211f23"))
-		bars_paint.draw_rect(Rect2(at+Vector2(1,-4),Vector2(53.2*fill,2)),tint)
+		bars_paint.draw_rect(Rect2(at+Vector2(0,-6),Vector2(55.2,5)),Color("0b211b") if open else Color("211f23"))
+		bars_paint.draw_rect(Rect2(at+Vector2(1,-5),Vector2(53.2*fill,3)),tint)
 
 func _shows_charge_clock(i:int, u:Dictionary)->bool:
 	if i != ally_slots or ended or u.hp <= 0 or u.move == "skill":return false

@@ -99,7 +99,7 @@ func step(b):
   var he:Vector3=b.status_pose(e,"warning",b.elapsed-pop_start)
   mark=Vector2(he.x,he.y)
   lit=b._squad_guard_candidate()==source and u.sp>=3. and b._free_to_cast(1) and b.story_allows(1,"chain")
-  accepted=b._free_hunt() and u.get("parry_try",-1)==e.get("parry_id",-2)
+  accepted=b._parry_feedback_enabled() and u.get("parry_try",-1)==e.get("parry_id",-2)
   if accepted:lit=false
   elif u.move=="chain" and u.get("guard_source",-1)==source:lit=true
  elif live:

@@ -60,6 +60,7 @@ var chapter_prep_foes: Array[NativeBoar] = []
 var chapter_prep_foe_tags: Array[Control] = []
 var chapter_prep_setup_ok := false
 var stage_one_one:=false
+const RolePlate = preload("res://scripts/battle_role_plate.gd")
 var story_party_stats: Array[Dictionary] = []
 var battle_toggles_unlocked:=false
 var branch_header:Control
@@ -300,6 +301,8 @@ const BATTLE_SPEED := 1.0
 var speed := BATTLE_SPEED:
 	set(_value):
 		speed=BATTLE_SPEED
+const AutoMastery=preload("res://scripts/auto_mastery158.gd")
+var auto_info:AutoMastery
 var auto_button: DemoButton
 const HuntPowerUI := preload("res://scripts/hunt_power_lock.gd")
 const PowerEntryArt := preload("res://assets/ui/hunt-lock/lock-entry.png")
@@ -484,6 +487,7 @@ func _entry_field() -> void:
 		if i < 3: rules.apply_growth(i, HeroGrowth.secondary_effect_multiplier(level))
 		if chapter_story_number > 0:
 			var stats := HeroGrowth.equipped(app.model.state, HeroGrowth.HEROES[i], level)
+			stats.level = level
 			story_party_stats.append(stats)
 			rules.party_max_hp[i] = int(stats.hp)
 			rules.party_hp[i] = int(stats.hp)
@@ -1788,6 +1792,7 @@ func toggle_control(parent: Control, rect: Rect2, label: String, asset: String, 
 	return button
 
 func toggle_auto() -> void:
+	if is_instance_valid(auto_info) and auto_info.consumed(): return
 	if not battle_toggles_unlocked or exit_popup or app.modal or result_shown or _story_bottom_controls_locked():return
 	hunt_audio.cue("S06")
 	rules.set_auto(running and not rules.auto_enabled)
@@ -1820,6 +1825,8 @@ func update_toggles() -> void:
 	icon.texture=load("res://assets/ui/hunt-readiness/AUTO-%d.png"%int(active))
 	auto_button.set_meta("active",active)
 	auto_button.accessibility_description="AUTO %s"%("ON" if active else "OFF")
+	if is_instance_valid(auto_info):
+		auto_button.accessibility_description+=" · 숙련도 %d단계 · 길게 눌러 진행도 보기"%auto_info.rank
 	for button in [auto_button,speed_button]:
 		var art = button.get_node_or_null("StoneControlsArt")
 		if art:art.show_state(active,battle_speed)
@@ -1848,10 +1855,12 @@ func build_combat() -> void:
 		hud.requested.connect(_on_party_skill_requested.bind(index))
 		party_cards.append({"hud":hud,"button":hud.chain_button,"portrait":hud.portrait,"charges":hud.orbs,"hp":hud.hp})
 		var head:=NativeHud.create_head(combat_controls,true)
+		RolePlate.attach(head.panel, ReadinessArt.hero_role(FORMATION_HERO_IDS[index]), HeroGrowth.read(app.model.state,HeroGrowth.HEROES[index]).level)
 		head_headers.append(head)
 		hunter_markers.append(head.panel)
 		hunter_field_bars.append(head.bar)
 	var enemy:=NativeHud.create_head(combat_controls,false)
+	RolePlate.attach(enemy.panel,"enemy-melee",ChapterOneCatalog.prey_level(chapter_story_number))
 	head_headers.append(enemy)
 	prey_hud=enemy.panel
 	prey_hp=enemy.bar
@@ -4220,6 +4229,14 @@ func _start_chapter_story_preview() -> void:
 		battle.show()
 	else:canvas.add_child(battle)
 	chapter_story_battle = battle
+	if is_instance_valid(auto_info):
+		auto_info.hide()
+		auto_info.queue_free()
+	if chapter_story_number in AutoMastery.BOSSES:
+		auto_info=AutoMastery.new()
+		auto_info.bind(auto_button,chapter_story_number,app.model.state)
+		battle.mastery=auto_info.rank
+		battle.assist_due=[6.,5.,4.5,4.05][battle.mastery]
 	var guest:String={20:"gahui",30:"bau"}.get(chapter_story_number,"")
 	if guest!="" and guest not in ChapterOneCatalog.replay_opening_party(app.chapter_one_story_completions(),app.model.state.get(ChapterOneCatalog.RECRUITS_KEY,[])):
 		battle.prepare_support(guest)
@@ -4911,7 +4928,9 @@ func update_camera(delta: float) -> void:
 		battlefield.scale=frame.get_scale()
 		battlefield.rotation=frame.get_rotation()
 		ground.position=art.position+correction;ground.size=art.size
-		if is_instance_valid(chapter_story_battle):chapter_story_battle.transform=frame
+		if is_instance_valid(chapter_story_battle):
+			chapter_story_battle.transform=frame
+			_apply_parry_camera()
 		return
 	var camera_center := _battlefield_camera_center()
 	var keep_preparation_frame := use_common_meadow and stage_one_one
@@ -4980,6 +4999,18 @@ func update_camera(delta: float) -> void:
 	else:
 		ground.scale = background_scale.max(Vector2.ONE)
 		ground.position = ((size-size*ground.scale)*.5+background_pan).clamp(size-size*ground.scale,Vector2.ZERO)
+
+	_apply_parry_camera()
+
+func _apply_parry_camera() -> void:
+	if not is_instance_valid(chapter_story_battle):return
+	var push:Vector2=chapter_story_battle.parry_offset()
+	if push.is_zero_approx():return
+	# Camera calculations above restore a clean transform each step. UI lives outside this node.
+	chapter_story_battle.position += push
+	var room := size-ground.size*ground.scale
+	if room.x<=0. and room.y<=0.:
+		ground.position=(ground.position+push*canvas.scale).clamp(room,Vector2.ZERO)
 
 func _uses_approved_han_hunt() -> bool:
 	return first_hunt_crescents != null and _uses_forest_duel_spacing()
@@ -5504,7 +5535,12 @@ func update_actors(delta: float) -> void:
 		points.append(transform*(anchor+Vector2(0,-rise*ally_display_correction(hunters[i].display))))
 	var head_prey := prey_start if independent_prey and not running else first_hunt_prey_ground if independent_prey else prey_visual_anchor
 	points.append(transform*(head_prey+Vector2(0,-deer.world_height*deer.scale.y*ally_display_correction(deer.display)-15)))
-	NativeHud.sync_heads(head_headers,points,transform*Rect2(8,70,944,350),NativeHud.HP_FADE_SECONDS if arrival_finished and (transition_elapsed>=0.0 or running) else -INF,[],17.0 if forest_duel and running else 0.0)
+	var reveal := NativeHud.HP_FADE_SECONDS if arrival_finished and (transition_elapsed>=0.0 or running) else -INF
+	if chapter_one_solo:
+		# Only the two visible markers take part in spacing.
+		NativeHud.sync_heads([head_headers[0],head_headers[-1]],[points[0],points[-1]-Vector2(0,5)],transform*Rect2(8,70,944,350),reveal,[],40. if running else 0.)
+	else:
+		NativeHud.sync_heads(head_headers,points,transform*Rect2(8,70,944,350),reveal,[],17. if forest_duel and running else 0.)
 	if first_hunt_end_age >= 0.0:
 		prey_hud.hide()
 	for i in prep_tags.size():

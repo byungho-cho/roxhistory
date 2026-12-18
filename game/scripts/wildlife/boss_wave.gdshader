@@ -38,6 +38,11 @@ void fragment(){
   ring*=.50*smoothstep(-.265,-.058,t);
   intensity*=.70*smoothstep(-.155,0.,t);
  }
+ if(!failed){
+  intensity*=.35;
+  pulse*=.32;
+  ring*=.68;
+ }
  float shade=edge*pre*.26;
  vec3 tint=failed?vec3(1.,.47,.16):vec3(.47,.97,.81);
  vec3 c=vec3(.014,.052,.071)*shade+tint*(intensity+ring*.75+edge*.04*pre);

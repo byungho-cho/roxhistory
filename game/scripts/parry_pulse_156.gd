@@ -4,6 +4,12 @@ extends Node2D
 static var clips := {}
 var note := AudioStreamPlayer.new()
 var metal := AudioStreamPlayer.new()
+var slam := AudioStreamPlayer.new()
+var front := ColorRect.new()
+var light := ShaderMaterial.new()
+var released := -1.0
+var axis := Vector2.RIGHT
+var target_pos := Vector2.ZERO
 var last_note := -1
 var lead := -1.0
 var grade := 0
@@ -44,13 +50,23 @@ static func tone(impact: bool) -> AudioStreamWAV:
 func setup(b: Node, hud: Node) -> void:
 	hud.add_child(self)
 	z_index = 11
-	field.z_index = 1802
+	field.z_index = 600
 	b.add_child(field)
 	field.draw.connect(_paint_contact)
-	for a in [note,metal]:
+	front.position = Vector2(-460,-256)
+	front.size = Vector2(920,512)
+	front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	light.shader = preload("res://scripts/parry158.gdshader")
+	front.material = light
+	field.add_child(front)
+	note.stream = tone(false)
+	metal.stream = preload("res://scripts/parry158_block.res")
+	slam.stream = preload("res://scripts/parry158_rupture.res")
+	note.volume_db = -14.
+	metal.volume_db = -6.0
+	slam.volume_db = -7.5
+	for a in [note,metal,slam]:
 		a.bus = &"Combat"
-		a.stream = tone(a == metal)
-		a.volume_db = -12.5 if a == metal else -14.0
 		add_child(a)
 	field.hide()
 	hide()
@@ -72,12 +88,23 @@ func _mix(db: float) -> void:
 func _exit_tree() -> void:
 	_mix(0.)
 
-func strike(point: Vector2, clock: float, sound: bool, fx: int) -> void:
+func strike(point: Vector2, clock: float, sound: bool, fx: int, direction := Vector2.RIGHT) -> void:
+	released = -1.
+	axis = direction if direction.length_squared() > .01 else Vector2.RIGHT
+	light.set_shader_parameter("aim",axis)
+	light.set_shader_parameter("intensity",1.0 if fx==0 else .64)
 	burst = clock
 	now = clock
 	field.position = point
 	grade = fx
 	if sound: metal.play()
+
+func shatter(point: Vector2, clock: float, sound: bool) -> void:
+	if burst < 0. or released >= 0.: return
+	released = clock
+	target_pos = point - field.position
+	light.set_shader_parameter("target",target_pos)
+	if sound: slam.play()
 
 func sync(b, left: float, serial: int, can_tap: bool, active: bool) -> void:
 	now = b.input_seconds
@@ -86,6 +113,7 @@ func sync(b, left: float, serial: int, can_tap: bool, active: bool) -> void:
 	if not sound:
 		note.stop()
 		metal.stop()
+		slam.stop()
 	var pre := clampf(.46 * float(b.hud_charge_rate),.46,1.)
 	lead = (left-b.URAM_GUARD_EARLIEST)/pre
 	visible = not stopped and can_tap and lead>0. and lead<=1.
@@ -100,11 +128,16 @@ func sync(b, left: float, serial: int, can_tap: bool, active: bool) -> void:
 	var dt := clampf(now-mix_clock,0.,.10)
 	mix_clock = now
 	if stopped or not sound: _mix(0.)
+	elif burst>=0. and now-burst<.54: _mix(move_toward(duck_db,-4.5,dt*80.))
 	elif visible or active: _mix(move_toward(duck_db,-3.6,dt*34.))
 	elif duck_db != 0.: _mix(move_toward(duck_db,0.,dt*13.))
 	var age := now-burst
-	field.visible = not stopped and grade<2 and burst>=0. and age>=0. and age<.40
-	if field.visible: field.queue_redraw()
+	var echo := now-released if released>=0. else -1.
+	field.visible = not stopped and grade<2 and burst>=0. and age>=0. and (age<.55 or (echo>=0. and echo<.76))
+	if field.visible:
+		light.set_shader_parameter("age",age)
+		light.set_shader_parameter("release",echo)
+		field.queue_redraw()
 
 func _draw() -> void:
 	var a := smoothstep(0.,.25,1.-lead)
@@ -119,27 +152,27 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([q+v,q-n*8.,q-v,q-n*3.]),Color("fff5c9",a))
 
 func _paint_contact() -> void:
-	var t := clampf((now-burst)/.40,0.,1.)
-	var fade := pow(1.-t,2.)
-	var q := 1.-pow(1.-t,3.)
-	var core := Vector2.ZERO
-	var tint := Color("ffe59a",fade)
-	var r := 10.+47.*q
-	for k in 6:
-		field.draw_circle(core,3.+k*4.,Color(1.,.71,.19,.115*fade),true,-1.,true)
-	for side in [0.,PI]:
-		var w := 1.25-.72*q
-		field.draw_arc(core,r,side-w,side+w,36,Color(1.,.74,.29,.36*fade),6.,true)
-		field.draw_arc(core,r,side-w,side+w,36,Color(1.,.96,.81,fade),2.,true)
-	for k in (12 if grade==0 else 6):
-		var d := Vector2.from_angle(k*2.4+.3)
-		var v := d.orthogonal()*(2. if k%3==0 else 1.1)
-		var p := d*(9.+q*(22.+fmod(float(k)*17.3,41.)))
-		var length := (1.-q)*17.+2.
-		field.draw_colored_polygon(PackedVector2Array([p-v,p+d*length,p+v,p-d*length*.4]),tint)
-	var u := Vector2.from_angle(-.44)*(1.-q)
-	for j in 2:
-		var v := u.orthogonal()
-		var l := 47. if j==0 else 25.
-		field.draw_colored_polygon(PackedVector2Array([u*l,v*3.5,-u*l,-v*3.5]),Color(1.,1.,.93,fade))
-		u = v
+	var age := now-burst
+	if age < .52:
+		_sparks(Vector2.ZERO, age, false)
+	if released>=0. and now>=released:
+		_sparks(target_pos, now-released, true)
+
+func _sparks(origin: Vector2, seconds: float, armor: bool) -> void:
+	var count := 27 if grade==0 else 12
+	for k in count:
+		var life := (.40 if armor else .29)+fmod(k*.181, .21)
+		var t := (seconds-fmod(k*.0357,.073))/life
+		if t<0. or t>=1.: continue
+		var d := axis.rotated(k*2.39996)
+		if armor: d=(d+axis*.46).normalized()
+		var q := 1.-pow(1.-t,3.)
+		var span := (60.+fmod(k*73.21,137.))*(1. if armor else .76)
+		var tip := origin+d*(8.+q*span)+Vector2(0.,(95.*t-47.)*t)
+		var side := d.orthogonal()*(1.+fmod(k*.82,1.85))*(1.-t)
+		var tail := d*(5.+(34.+fmod(k*11.,45.))*pow(1.-t,5.))
+		var fill := Color("80c4d1" if armor and k%3!=0 else "eaae57",1.-t*t)
+		var mid := tip-tail*.22
+		field.draw_colored_polygon(PackedVector2Array([tip,mid+side,tip-tail,mid-side]),fill)
+		if grade==0 and t<.55:
+			field.draw_line(tip,tip-tail*.60,Color(1.,.88,.62,.65*(1.-t)),1.15,true)

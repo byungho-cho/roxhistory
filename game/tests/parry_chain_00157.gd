@@ -138,7 +138,15 @@ func play(scenario,rate,stage:=10):
    var amount=impacts.front()
    confirmed_loss=amount.loss
    print("FINISH ",rate," damage=",confirmed_loss," rally=",b.units[0].rally-b.elapsed)
-   ck(amount.font_size==32 and confirmed_loss==(216 if stage==10 else 144),"full contact with rally")
+   # A full chain snapshots rally on input. Boss vulnerability is checked at impact.
+   var stored_power = b.units[0].get("parry_finisher",0.)
+   ck(is_equal_approx(float(stored_power),144.),"snapshot keeps rally through the windup")
+   var solo:bool = stage==10
+   var opened:bool = b.elapsed < b.break_until
+   ck(opened==solo,"the 1-10 strike lands in the break, 1-9 has no boss armor")
+   var combo := 216 if solo else 144
+   var expected := combo * 2 if solo else combo
+   ck(amount.font_size==32 and confirmed_loss==expected,"one solo adjustment, one break multiplier")
    if stage==9:
     print("SPLASH ",impacts)
     ck(impacts.size()==3 and impacts[1].loss==72 and impacts[2].loss==72 and impacts[1].victim!=impacts[2].victim,"half damage on each other target")

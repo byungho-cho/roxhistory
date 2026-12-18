@@ -53,11 +53,12 @@ static func create_compact(parent:Node,ally:bool)->Dictionary:
 static func layout_compact(headers:Array,points:Array,bounds:Rect2,first_ally_drop:=0.0)->void:
 	var occupied:Array[Rect2]=[]
 	for i in headers.size():
-		var base:Vector2=(points[i]-Vector2(COMPACT_OUTER.x*.5,COMPACT_OUTER.y+COMPACT_CLEARANCE)).clamp(bounds.position,bounds.end-COMPACT_OUTER)
-		if i==0:base.y=minf(base.y+first_ally_drop,bounds.end.y-COMPACT_OUTER.y)
-		var chosen:=Rect2(base,COMPACT_OUTER)
-		for offset in [Vector2.ZERO,Vector2(0,-9),Vector2(-64,0),Vector2(64,0)]:
-			chosen=Rect2((base+offset).clamp(bounds.position,bounds.end-COMPACT_OUTER),COMPACT_OUTER)
+		var full := Vector2(COMPACT_OUTER.x+54.,20.)
+		var base := (Vector2(points[i])-Vector2(full.x*.5,full.y+COMPACT_CLEARANCE-6)).clamp(bounds.position,bounds.end-full)
+		if i==0:base.y=minf(base.y+first_ally_drop,bounds.end.y-full.y)
+		var chosen:=Rect2(base,full)
+		for offset in [Vector2.ZERO,Vector2(0,-24),Vector2(0,24),Vector2(-118,0),Vector2(118,0)]:
+			chosen=Rect2((base+offset).clamp(bounds.position,bounds.end-full),full)
 			if not occupied.any(func(other):return other.grow(2).intersects(chosen)):break
-		headers[i].panel.position=chosen.position
+		headers[i].panel.position=chosen.position+Vector2(54,7)
 		occupied.append(chosen)

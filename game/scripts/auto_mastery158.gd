@@ -1,0 +1,112 @@
+extends Control
+
+const Ink = preload("res://scripts/hunt_guide_ink.gd")
+const KEY := "boss_manual_wins_158"
+const BOSSES := [45,50]
+var rank := 0
+var counts := [0,0,0]
+var hold := 0.
+var opened := false
+var active := false
+var stage := 0
+var btn: Button
+var hint_time := 0.
+
+static func level(wins:Array) -> int:
+	for i in [2,1,0]:
+		if wins[i]>=3:return i+1
+	return 0
+
+static func read(data:Dictionary, n:int) -> Array:
+	return data.get(KEY,{}).get(str(n),[0,0,0]).duplicate()
+
+static func earn(data:Dictionary, n:int, stars:int, assisted:bool) -> bool:
+	if n not in BOSSES or assisted or stars<1 or stars>3:return false
+	var wins:=read(data,n)
+	var changed:=false
+	for i in stars:
+		if wins[i]<3:
+			wins[i]+=1
+			changed=true
+	if changed:
+		if not data.has(KEY):data[KEY]={}
+		data[KEY][str(n)]=wins
+	return changed
+
+func bind(button:Button, n:int, data:Dictionary) -> void:
+	btn=button
+	name="AutoMastery"
+	mouse_filter=MOUSE_FILTER_IGNORE
+	z_index=30
+	stage=n
+	counts=read(data,n)
+	rank=level(counts)
+	btn.get_parent().add_child(self)
+	position=btn.position+Vector2(btn.size.x*.5,btn.size.y+1)
+	queue_redraw()
+
+func _process(delta:float) -> void:
+	position=btn.position+Vector2(btn.size.x*.5,btn.size.y+1)
+	visible=btn.visible
+	var was:=opened
+	var before:=active
+	active=bool(btn.get_meta("active",false))
+	if not btn.is_visible_in_tree() or btn.disabled:
+		hold=0.
+		opened=false
+		hint_time=0.
+	elif btn.button_pressed or btn.get("finger")>=0:
+		hold+=delta
+		if hold>=.40:
+			opened=true
+			hint_time=1.8
+	else:
+		hold=0.
+		hint_time=maxf(0.,hint_time-delta)
+		opened=hint_time>0.
+	if was!=opened or active!=before:queue_redraw()
+
+func consumed() -> bool:
+	return hold>=.40
+
+func box(rect:Rect2,r:int,fill:Color,edge:Color)->void:
+	var skin:=StyleBoxFlat.new()
+	skin.bg_color=fill
+	skin.set_corner_radius_all(r)
+	skin.set_border_width_all(1)
+	skin.border_color=edge
+	skin.shadow_size=3
+	skin.shadow_offset=Vector2(0,2)
+	skin.shadow_color=Color(0,0,0,.35)
+	draw_style_box(skin,rect)
+
+func txt(value:String,x:float,y:float,sz:int,ink:Color,weight:=750,center:=false) -> void:
+	var font:=Ink.typeface(weight)
+	var w:=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
+	draw_string(font,Vector2(roundf(x-w*.5 if center else x),y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,ink)
+
+func _draw() -> void:
+	var gold:=Color("f7d08a")
+	var accent:=Color("7ef5e0") if active else gold
+	var pale:=Color("fff6dd")
+	box(Rect2(-27,0,54,19),9,Color("0a3540" if active else "162330"),accent)
+	txt("Lv.%d"%rank,-11.,13.,11,accent,850,true)
+	for k in 3:
+		var pos:=Vector2(4.+k*6.,9.5)
+		draw_colored_polygon(PackedVector2Array([pos+Vector2.UP*3.5,pos+Vector2.RIGHT*2.5,pos+Vector2.DOWN*3.5,pos+Vector2.LEFT*2.5]),accent if k<rank else Color("536272"))
+	if not opened:return
+	var at:=Vector2(-148.,30.)
+	draw_set_transform(at)
+	box(Rect2(0,0,244,129),10,Color("101e2dfc"),Color("bf9557"))
+	draw_colored_polygon(PackedVector2Array([Vector2(141,1),Vector2(148,-6),Vector2(155,1)]),Color("cda665"))
+	txt("자동 전투 숙련도",15,24,15,pale,850)
+	txt("Lv.%d"%rank if rank<3 else "Lv.3  최고",200,24,14,accent,850,true)
+	draw_line(Vector2(15,35),Vector2(229,35),Color("425063"),1.)
+	var line:="직접 %d성 이상 승리"%(rank+1) if rank<2 else "직접 3성 승리"
+	var done:int=counts[mini(rank,2)]
+	txt("다음 단계  ·  "+line if rank<3 else "최고 단계 달성",15,56,12,pale)
+	txt("%d / 3회"%done,202,56,13,gold,800,true)
+	for i in 3:
+		draw_rect(Rect2(15+73*i,64,68,4),gold if i<done else Color("394856"))
+	txt("보스별 누적  ·  자동 스킬 사용 시 제외",15,90,12,Color("b4cde0"),600)
+	txt("패링과 궁극기는 직접 사용하세요",15,112,13,Color("86e0e2"))

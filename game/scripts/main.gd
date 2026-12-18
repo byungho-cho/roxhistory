@@ -3473,6 +3473,9 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 			return {}
 	var story := chapter_one_story_number(hunt_stage)
 	var next := model.state.duplicate(true)
+	var mastery_changed:=false
+	if battle != null and story in [45,50] and is_instance_valid(battle.chapter_story_battle) and not battle.chapter_record_entry:
+		mastery_changed=preload("res://scripts/auto_mastery158.gd").earn(next,story,stars,battle.chapter_story_battle.assist_count>0)
 	var progress := false
 	var best_improved := false
 	var meat_awarded := 0
@@ -3507,7 +3510,7 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 			var prize:String={5:"handaxe",10:"chopper"}.get(story,"")
 			if progress and story>10:prize=HUNT_CHAPTER_ONE.Expansion.PRIZES.get(story,"")
 			if prize!="" and CraftRules.grant(next,prize):relic=prize
-	if (progress or best_improved or meat_awarded > 0 or relic!="") and not model.commit(next):
+	if (progress or best_improved or mastery_changed or meat_awarded > 0 or relic!="") and not model.commit(next):
 		toast("사냥 결과를 저장하지 못했습니다.")
 		return {}
 	if battle != null:
