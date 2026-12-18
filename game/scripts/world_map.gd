@@ -167,8 +167,16 @@ func pin(i:int)->Vector2:
 func known()->bool:
 	return app.model.state.get("river_neighbor",0) in [1,2]
 
+func home_tag()->Rect2:
+	var width:=clampf((zoom-1.)*95.,56.,177.)*1.16
+	var height:float=HUTS[0].get_height()*width/HUTS[0].get_width()
+	return Rect2(pin(0)+Vector2(-70,height*.2),Vector2(140,36))
+
 func enter_village(at:Vector2)->void:
 	if not visible or app.modal or app.map_transition_active:return
+	if zoom>=1.16 and home_tag().has_point(at):
+		app.toggle_world_map()
+		return
 	if known():
 		var joined:=int(app.model.state.river_neighbor)
 		var pick:=Geometry2D.get_closest_point_to_segment(at,pin(joined),pin(3))
@@ -214,6 +222,13 @@ func draw_region()->void:
 		var w:=clampf((zoom-1.)*95.,56.,177.)*(1.16 if i==0 else 1.)
 		var dim:Vector2=HUTS[i].get_size()*w/HUTS[i].get_width()
 		draw_texture_rect(HUTS[i],Rect2(at-Vector2(dim.x*.5,dim.y*.74),dim),false)
+		if i==0:
+			var badge:=home_tag()
+			draw_style_box(preload("res://scripts/village_ui.gd").plate(Color("112a29f2"),tint,14,3),badge)
+			draw_string(FONT,badge.position+Vector2(3,25),labels[0],HORIZONTAL_ALIGNMENT_CENTER,114,18,Color("fff1d4"))
+			var arrow:=badge.position+Vector2(122,18)
+			draw_polyline(PackedVector2Array([arrow-Vector2(3,5),arrow+Vector2(2,0),arrow+Vector2(-3,5)]),tint,2.,true)
+			continue
 		label_box.border_color=tint
 		draw_style_box(label_box,Rect2(at+Vector2(-64,dim.y*.2),Vector2(128,32)))
 		draw_string(FONT,at+Vector2(-64,dim.y*.2+22),labels[i],HORIZONTAL_ALIGNMENT_CENTER,128,17,tint)

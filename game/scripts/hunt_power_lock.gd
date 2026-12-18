@@ -3,13 +3,13 @@ extends Control
 const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
 const Automation := preload("res://scripts/hunt_automation.gd")
 const AssetPath := "res://assets/ui/hunt-lock/"
-const CloseArt := preload("res://assets/ui/d0020/popup-close-charcoal.svg")
+const Field=preload("res://scripts/field_skin.gd")
 const GrainArt := preload("res://assets/ui/resource-bars/corn.png")
 const Gold := Color("edc27a")
 const White := Color("edf0f2")
 const Gray := Color("a8adb5")
 const Red := Color("ff7068")
-const PanelSize := Vector2(408, 383)
+const PanelSize := Vector2(540, 449)
 const TrackSize := Vector2(286, 47)
 const HandleSize := 37.0
 const HandleInset := 5.0
@@ -36,7 +36,7 @@ var _settings: Control
 var _sleep: Control
 var _panels: Array[Panel] = []
 var _headings: Array[Label] = []
-var _mode_icons: Array[TextureRect] = []
+var _mode_icons: Array[Button] = []
 var _detail: Control
 var _count_label: Label
 var _daily_label: Label
@@ -45,8 +45,7 @@ var _minus: Button
 var _plus: Button
 var _confirm: Button
 var _confirm_plate: Panel
-var _minus_icon: TextureRect
-var _plus_icon: TextureRect
+var _balance:Label
 var _stage_label: Label
 var _status_label: Label
 var _status_badge: Panel
@@ -80,7 +79,7 @@ func open_settings(key: String) -> void:
 	selected_mode = int(plan.get("mode", Automation.Mode.ADVANCE))
 	count = clampi(int(plan.get("count", 3)), 1, Automation.MAX_RUNS)
 	configuring = true
-	_shade.color = Color(0.03, 0.035, 0.045, 0.38)
+	_shade.color = Color("020c1b9e")
 	_settings.show()
 	_sleep.hide()
 	show()
@@ -141,68 +140,67 @@ func _build_settings() -> void:
 	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700.0}
 	_settings.theme = Theme.new()
 	_settings.theme.default_font = font
-	var plate := _gradient_panel(_settings, Rect2(Vector2.ZERO, PanelSize),
-		PackedColorArray([Color("24262be0"), Color("111216e6"), Color("060708f2")]),
-		PackedFloat32Array([0, .44, 1]), Color("9ea6b2c7"), 18)
-	_panel(plate, Rect2(5, 5, 398, 373), Color.TRANSPARENT, Color("8087947d"), 14)
-	_label(plate, "자동사냥", Rect2(0, 25.5, 408, 26), 22, Color("f2c987"), true)
-	var close := _button(plate, "CloseHuntPowerSettings", Rect2(365, 5, 38, 38), close_settings)
-	close.accessibility_name = "닫기"
-	var close_picture := _art(close, CloseArt, Rect2(9.75, 6.125, 20, 21.25))
-	var shader := Shader.new()
-	shader.code = "shader_type canvas_item; void fragment() { COLOR = vec4(vec3(0.68), texture(TEXTURE, UV).a); }"
-	var material := ShaderMaterial.new()
-	material.shader = shader
-	close_picture.material = material
-	var names := ["자동 진행(다음 스테이지 이어서하기)", "자동 반복(현재 스테이지 반복하기)"]
-	for i in names.size():
-		var panel := _panel(plate, Rect2(19, 0, 370, 42), Color.TRANSPARENT, Color.TRANSPARENT, 6)
-		var header := _button(panel, ["HuntAutoAdvance", "HuntAutoRepeat"][i], Rect2(0, 0, 370, 42), _select.bind(i))
-		header.accessibility_name = names[i]
-		_headings.append(_label(header, names[i], Rect2(11.5, 0, 300, 42), 14, Gold))
-		_mode_icons.append(_art(header, null, Rect2(327.25, 6.5, 29, 29)))
-		_panels.append(panel)
-	_detail = _group(plate, Vector2.ZERO)
-	var line := ColorRect.new()
-	line.color = Color("a3855966")
-	line.position = Vector2(11.5, 0)
-	line.size = Vector2(347, .5)
-	line.mouse_filter = MOUSE_FILTER_IGNORE
-	_detail.add_child(line)
-	_label(_detail, "사냥 횟수", Rect2(11.5, 9.5, 124, 21.5), 13, White)
-	_minus = _button(_detail, "HuntCountMinus", Rect2(235, 2, 43, 39), _change_count.bind(-1))
-	_minus.accessibility_name = "사냥 횟수 줄이기"
-	_minus_icon = _art(_minus, null, Rect2(11.5, 9, 20.5, 20.5))
-	_plus = _button(_detail, "HuntCountPlus", Rect2(321, 2, 43, 39), _change_count.bind(1))
-	_plus.accessibility_name = "사냥 횟수 늘리기"
-	_plus_icon = _art(_plus, null, Rect2(10, 9, 20.5, 20.5))
-	var count_frame := _panel(_detail, Rect2(275.5, 8.5, 47, 25.5), Color.TRANSPARENT, Color("a385596e"), 5)
-	_count_label = _label(count_frame, "", Rect2(0, 0, 47, 25.5), 13, White, true)
-	_count_label.name = "HuntRequestedCount"
-	var meter := _panel(_detail, Rect2(11.5, 40.5, 346, 30), Color("1a1c2175"), Color("c2a17066"), 5)
-	_daily_label = _label(meter, "", Rect2(8.5, 5, 146.5, 20), 12, White)
-	_daily_label.name = "HuntDailyCount"
-	var divider := ColorRect.new()
-	divider.color = Color("a3855980")
-	divider.mouse_filter = MOUSE_FILTER_IGNORE
-	divider.position = Vector2(166, 6)
-	divider.size = Vector2(1, 17)
-	meter.add_child(divider)
-	_art(meter, GrainArt, Rect2(170, 5.5, 18.5, 18.5))
-	_grain_label = _label(meter, "", Rect2(196, 5, 141.5, 20), 12, Gold)
-	_grain_label.name = "HuntExpectedGrain"
-	_confirm = _button(plate, "ConfirmHuntPowerLock", Rect2(19, 322.5, 370, 33), _confirm_settings)
-	_confirm.text = "확인"
-	_confirm.add_theme_font_size_override("font_size", 16)
-	_confirm.add_theme_color_override("font_color", Color("13171e"))
-	_confirm.add_theme_color_override("font_hover_color", Color("13171e"))
-	_confirm.add_theme_color_override("font_pressed_color", Color("13171e"))
-	_confirm.add_theme_color_override("font_disabled_color", Color("bbbfc7"))
-	_confirm_plate = _gradient_panel(plate, Rect2(19, 322.5, 370, 33),
-		PackedColorArray([Color("e3e5eb"), Color("adb5bf"), Color("757d8c")]),
-		PackedFloat32Array([0, .46, 1]), Color("f5f7faa3"), 8)
-	plate.move_child(_confirm_plate, _confirm.get_index())
+	var plate:=Field.metal(_settings,Rect2(Vector2.ZERO,PanelSize),1.,66.)
+	_label(plate,"자동사냥",Rect2(0,8,540,51),24,Field.WHITE,true)
+	var close:=_button(plate,"CloseHuntPowerSettings",Rect2(504,-15,52,52),close_settings)
+	close.accessibility_name="닫기"
+	Field.cross(close,21.)
+	for i in 2:
+		var tile:=_panel(plate,Rect2(24+i*252,82,240,108),Field.NAVY,Field.STEEL,10)
+		var key:String=["HuntAutoAdvance","HuntAutoRepeat"][i]
+		var b:=_button(tile,key,Rect2(0,0,240,108),_select.bind(i))
+		var title:String=["자동 진행","자동 반복"][i]
+		var desc:String=["승리하면 다음 단계로","현재 단계에서 반복"][i]
+		b.accessibility_name=title+" "+desc
+		_headings.append(_label(b,title,Rect2(70,16,130,39),20,Gold))
+		_label(b,desc,Rect2(8,58,224,36),15,Field.SILVER,true)
+		_mode_icons.append(b)
+		_panels.append(tile)
+		b.draw.connect(func():draw_mode(b,i))
+	_detail=_group(plate,Vector2(24,204))
+	_label(_detail,"사냥 횟수",Rect2(6,0,141,46),18,Field.WHITE)
+	_minus=_button(_detail,"HuntCountMinus",Rect2(286,0,53,46),_change_count.bind(-1))
+	_plus=_button(_detail,"HuntCountPlus",Rect2(435,0,53,46),_change_count.bind(1))
+	for button in [_minus,_plus]:
+		button.accessibility_name="횟수 줄이기" if button==_minus else "횟수 늘리기"
+		button.draw.connect(func():
+			var mid:Vector2=button.size*.5
+			var c:=Color("62778e") if button.disabled else Field.ICE
+			button.draw_circle(mid,19.,Color("203853"),true,-1,true)
+			button.draw_arc(mid,18.,0.,TAU,60,c,1.25,true)
+			button.draw_line(mid-Vector2(8,0),mid+Vector2(8,0),c,2.3,true)
+			if button==_plus:button.draw_line(mid-Vector2(0,8),mid+Vector2(0,8),c,2.3,true))
+	_count_label=_label(_detail,"",Rect2(340,0,94,46),21,Field.WHITE,true)
+	_count_label.name="HuntRequestedCount"
+	var stats:=_panel(_detail,Rect2(0,61,492,54),Color("091a30"),Color("47607d"),8)
+	_daily_label=_label(stats,"",Rect2(16,0,172,54),15,White)
+	_daily_label.name="HuntDailyCount"
+	_art(stats,GrainArt,Rect2(185,14,28,26))
+	_grain_label=_label(stats,"",Rect2(221,0,108,54),15,Gold)
+	_grain_label.name="HuntExpectedGrain"
+	_balance=_label(stats,"",Rect2(319,0,155,54),15,Field.SILVER)
+	_balance.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	_label(plate,"설정 후 전투 중에 절전 잠금을 누르면 시작해요.",Rect2(16,322,508,44),15,Field.SILVER,true)
+	_confirm_plate=_gradient_panel(plate,Rect2(24,373,492,51),PackedColorArray([Color("ffe4a1"),Color("e4ad51"),Color("bd8335")]),PackedFloat32Array([0,.64,1]),Color("ffe0a0"),10)
+	_confirm=_button(plate,"ConfirmHuntPowerLock",Rect2(24,373,492,51),_confirm_settings)
+	_confirm.add_theme_font_size_override("font_size",18)
+	for st in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:_confirm.add_theme_color_override(st,Color("37200d"))
+	_confirm.add_theme_color_override("font_disabled_color",Color("ffe1bb"))
 
+func draw_mode(b:Button,i:int):
+	var on:=selected_mode==i
+	var c:=Field.GOLD if on else Field.STEEL
+	var mid:=Vector2(42,35)
+	if i==0:
+		for j in [-6,6]:
+			b.draw_polyline(PackedVector2Array([mid+Vector2(j-4,-10),mid+Vector2(j+5,0),mid+Vector2(j-4,10)]),c,3.,true)
+	else:
+		b.draw_arc(mid,12,-1.65,3.53,48,c,2.7,true)
+		b.draw_polyline(PackedVector2Array([mid+Vector2(-5,-18),mid+Vector2(2,-12),mid+Vector2(-5,-6)]),c,2.6,true)
+	var pt:=Vector2(211,30)
+	b.draw_circle(pt,11,Field.GOLD if on else Field.NAVY,true,-1,true)
+	b.draw_arc(pt,11,0,TAU,36,c,1.4,true)
+	if on:b.draw_polyline(PackedVector2Array([pt+Vector2(-6,0),pt+Vector2(-2,4),pt+Vector2(6,-5)]),Field.NAVY,2.4,true)
 
 
 func _build_sleep() -> void:
@@ -220,46 +218,42 @@ func _build_sleep() -> void:
 
 
 func _select(mode: int) -> void:
+	if selected_mode!=mode:app.audio.cue("ui")
 	selected_mode = mode
 	_refresh_settings()
 
 
 func _change_count(change: int) -> void:
+	app.audio.cue("ui")
 	count = clampi(count + change, 1, Automation.MAX_RUNS)
 	_refresh_settings()
 
 
 func _refresh_settings() -> void:
-	var y := 101.5
 	for i in _panels.size():
-		var active: bool = i == selected_mode
-		_panels[i].position.y = y
-		_panels[i].size.y = 119 if active else 42
-		_panels[i].add_theme_stylebox_override("panel", _style(
-			Color("36383def") if active else Color("1b1d20e6"),
-			Color("a38559a3") if active else Color("595e6994"), 6))
-		_headings[i].add_theme_color_override("font_color", Gold if active else Gray)
-		var prefix := "advance" if i == Automation.Mode.ADVANCE else "repeat"
-		_mode_icons[i].texture = _texture(prefix + ("-active" if active else "-inactive"))
-		if active:
-			_detail.position = Vector2(19, y + 42.5)
-		y += _panels[i].size.y + 10
-	_detail.get_parent().move_child(_detail, -1)
+		var active:=i==selected_mode
+		_panels[i].add_theme_stylebox_override("panel",Field.V.plate(Color("284365") if active else Color("142940"),Field.GOLD if active else Color("45617c"),10))
+		_headings[i].add_theme_color_override("font_color",Field.GOLD if active else Field.SILVER)
+		_mode_icons[i].queue_redraw()
+
 	var available := int(app.model.state.get("grain", 0))
 	var required := count * Automation.ENTRY_GRAIN
 	var shortage := available < required
 	var daily := Automation.remaining_today(app.model.state, stage_key)
 	_count_label.text = "%d회" % count
-	_daily_label.text = "남은 횟수 %d회" % daily
-	_grain_label.text = "예상 곡식 %d/%d" % [required, available]
-	_grain_label.add_theme_color_override("font_color", Red if shortage else Gold)
-	_minus.disabled = count == 1
-	_plus.disabled = count >= mini(daily, mini(Automation.MAX_RUNS, available / Automation.ENTRY_GRAIN))
-	_minus_icon.texture = _texture("minus-disabled" if _minus.disabled else "minus-active")
-	_plus_icon.texture = _texture("plus-disabled" if _plus.disabled else "plus-active")
-	_confirm.disabled = shortage or count > daily
-	_confirm.modulate.a = .45 if _confirm.disabled else 1.0
-	_confirm_plate.modulate.a = _confirm.modulate.a
+	_daily_label.text="오늘 남은 횟수  %d회"%daily
+	_grain_label.text="필요  %d"%required
+	_balance.text="보유  %d"%available
+	_balance.add_theme_font_size_override("font_size",13 if available>99999999 else 15)
+	_grain_label.add_theme_color_override("font_color",Red if shortage else Gold)
+	_minus.disabled=count==1
+	_plus.disabled=count>=mini(daily,mini(Automation.MAX_RUNS,available / Automation.ENTRY_GRAIN))
+	_confirm.disabled=shortage or count>daily
+	_confirm.text="오늘 횟수 소진" if daily<=0 else "남은 횟수 초과" if count>daily else "곡식 %d개 부족"%(required-available) if shortage else ("자동 진행" if selected_mode==0 else "자동 반복")+"  ·  %d회 설정"%count
+	_confirm_plate.modulate.a=.15 if _confirm.disabled else 1.
+	_confirm.accessibility_name=_confirm.text
+	_minus.queue_redraw()
+	_plus.queue_redraw()
 
 
 func _confirm_settings() -> void:

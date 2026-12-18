@@ -899,6 +899,9 @@ func advance_opening(delta: float) -> void:
 
 
 func show_version_notes(version: String, after_update := false) -> void:
+	if not after_update:
+		preload("res://scripts/village_details.gd").updates(self,version)
+		return
 	var placeholder := show_modal("","",[],false,true,false,Vector2.ZERO,false,true)
 	var panel := placeholder.get_parent().get_parent()
 	overlay.remove_child(panel)
@@ -1639,6 +1642,7 @@ void fragment() {
 			craft_button=b
 			b.icon=preload("res://assets/ui/forge526/main-craft-icon.png")
 		if caption=="가방":b.name="InventoryButton"
+		if caption=="건설":b.name="BuildingTrayButton"
 		var action_style:=StyleBoxFlat.new();action_style.bg_color=Color.TRANSPARENT;action_style.set_content_margin_all(2)
 		for state in ["normal","hover","pressed","disabled"]:b.add_theme_stylebox_override(state,action_style)
 		if caption == "도감":
@@ -1917,7 +1921,14 @@ func switch_map_scene()->void:
 		village_icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;village_icon.position=Vector2(0,2);village_icon.size=Vector2(48,43)
 		village_icon.mouse_filter=Control.MOUSE_FILTER_IGNORE;home_face.add_child(village_icon)
 	home_face.visible=world_map_open
-	map_toggle.hint_text=""
+	map_toggle.hint_text="마을로 돌아가기" if world_map_open else "세계 지도"
+	map_toggle.accessibility_name=map_toggle.hint_text
+	var badge=map_toggle.get_node_or_null("MapReturn")
+	if badge==null:
+		badge=preload("res://scripts/workshop_skin.gd").pane(map_toggle,Rect2(-18,map_toggle.size.y+3,92,30),Color("142c2bfa"),Color("c3a46a"),12,2)
+		badge.name="MapReturn"
+		Skin201.label_on(badge,"마을 복귀",Rect2(0,0,92,30),16,Color("ffe4aa"),true)
+	badge.visible=world_map_open
 	if world_map_open:
 		world.player.direction=Vector2.ZERO
 		return_village_button.hide()
@@ -2404,43 +2415,10 @@ func show_demolition_confirmation(key:String)->void:
 	if modal or not application_active or screen!="play":return
 	var quote:=model.demolition_quote(key)
 	if quote.is_empty():toast("현재 철거할 수 없는 건물이에요");return
-	var departures := int(quote.departures)
-	var scroll := show_modal("건물을 철거할까요?","",[
-		{"text":"취소","action":close_modal},
-		{"text":"철거","action":confirm_demolition.bind(key),"color":"red"},
-	],false,true,false,Vector2(432,300 if departures>0 else 252),false,false,"popup_open","s")
-	var layout := scroll.get_parent()
-	var header := layout.get_node("ModalHeader")
-	header.get_node("ModalClose").hide()
-	var heading := header.find_child("ModalTitle",true,false) as Label
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.add_theme_font_override("font",FigmaArt.BODY)
-	heading.add_theme_font_size_override("font_size",25)
-	heading.add_theme_color_override("font_color",Color("423021"))
-	SharedPopupArt.update_header_title(heading)
-	var actions := layout.find_child("ModalActions",true,false) as HBoxContainer
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	var content := VBoxContainer.new()
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation",8)
-	scroll.add_child(content)
-	var message := label(content,"철거하면 일부 자원을 돌려받아요.",16)
-	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	message.add_theme_font_override("font",FigmaArt.BODY)
-	var refund := HBoxContainer.new()
-	refund.name = "DemolitionRefund"
-	refund.alignment = BoxContainer.ALIGNMENT_CENTER
-	refund.add_theme_constant_override("separation",18)
-	content.add_child(refund)
-	for resource in ["wood","stone"]:
-		var item := HBoxContainer.new()
-		refund.add_child(item)
-		picture(item,DemoArt.icon(resource),Rect2()).custom_minimum_size = Vector2(29,29)
-		var amount := label(item,"%d개"%int(quote[resource]),17)
-		amount.add_theme_font_override("font",FigmaArt.BODY)
-		amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	if departures>0:
-		paragraph(content,"수용 인원이 줄어 주민 %d명이 무작위로 떠나며 배정이 해제됩니다. 운반 짐은 즉시 마을 자원에 반환합니다."%departures,14)
+	var n:=int(quote.departures)
+	var reason:="철거한 건물은 되돌릴 수 없어요."
+	if n>0:reason="주민 %d명이 무작위로 떠나고 배정이 풀려요.\n운반 중인 짐은 마을 자원으로 돌아와요."%n
+	preload("res://scripts/village_details.gd").confirm(self,BuildingWorkflow.building_name(quote.kind)+" 철거",reason,"","철거",close_modal,confirm_demolition.bind(key),quote)
 	demolition_key=key
 
 func confirm_demolition(key:String)->void:
@@ -2680,9 +2658,7 @@ func set_performance_hud(enabled:bool)->void:
 
 func confirm_delete_performance_logs() -> void:
 	var logs:=PerformanceDiagnostics.log_summary()
-	show_modal("진단 로그를 삭제할까요?","%d개 · %s를 삭제합니다. 기록이 켜져 있으면 새 로그가 다시 쌓입니다."%[logs.count,String.humanize_size(logs.bytes)],[
-		{"text":"취소","action":show_development_settings},
-		{"text":"삭제","action":delete_performance_logs}],false,true,false,Vector2.ZERO,true)
+	preload("res://scripts/village_details.gd").confirm(self,"진단 로그 삭제","진단 로그 %d개(%s)를 삭제해요."%[logs.count,String.humanize_size(logs.bytes)],"기록 기능이 켜져 있으면 새 로그가 쌓여요.","로그 삭제",show_development_settings,delete_performance_logs)
 
 func delete_performance_logs() -> void:
 	var failed:=performance_diagnostics.delete_logs()
@@ -2713,10 +2689,7 @@ func set_performance_diagnostics(enabled:bool)->void:
 func confirm_hero_growth_reset(return_action := Callable()) -> void:
 	if model.state.is_empty(): return
 	var back: Callable = return_action if return_action.is_valid() else show_development_settings
-	show_modal("캐릭터 레벨을 초기화할까요?", "모든 캐릭터의 레벨과 경험치만 Lv.1·0으로 되돌립니다. 사용한 고기는 돌려주지 않으며, 영입과 사냥 진행은 그대로입니다.", [
-		{"text": "취소", "action": back},
-		{"text": "레벨 초기화", "action": _reset_hero_growth.bind(back)},
-	], false, true, false, Vector2(620, 300), true)
+	preload("res://scripts/village_details.gd").confirm(self,"영웅 성장 초기화","모든 영웅이 Lv.1, 경험치 0으로 돌아가요.\n사용한 고기는 돌려받을 수 없어요.","보유 영웅과 사냥 진행은 유지돼요.","레벨 초기화",back,_reset_hero_growth.bind(back))
 
 func _reset_hero_growth(return_action: Callable) -> void:
 	if not model.reset_hero_growth():
@@ -2726,8 +2699,8 @@ func _reset_hero_growth(return_action: Callable) -> void:
 	toast("캐릭터 레벨과 경험치를 초기화했습니다.")
 
 func confirm_progress_reset()->void:
-	show_modal("진행을 초기화할까요?","진행과 자원을 지우고 소리·디버그 설정은 유지합니다. 삭제한 진행은 되돌릴 수 없습니다.",[
-		{"text":"취소","action":show_development_settings},{"text":"초기화","action":reset_progress}],false,true,false,Vector2.ZERO,true)
+	preload("res://scripts/village_details.gd").confirm(self,"진행 초기화","진행 기록과 자원이 모두 지워져요.\n삭제한 기록은 복구할 수 없어요.","소리 설정과 디버그 설정은 유지돼요.","진행 초기화",show_development_settings,reset_progress)
+
 func reset_progress()->void:
 	tutorial_choice_made=false
 	skip_tutorial=false
@@ -2740,10 +2713,7 @@ func reset_progress()->void:
 	close_modal();show_screen("title")
 
 func confirm_development_reset()->void:
-	show_modal("게임을 초기화할까요?","진행·자원·소리 설정을 모두 삭제하고 첫 실행 안내로 돌아갑니다.\n삭제한 데이터는 되돌릴 수 없습니다.",[
-		{"text":"취소","action":show_development_settings},
-		{"text":"완전 초기화","action":full_reset}],false,true,false,Vector2.ZERO,true)
-	enable_settings_backdrop()
+	preload("res://scripts/village_details.gd").confirm(self,"게임 전체 초기화","진행 기록과 자원, 소리 설정을 모두 삭제해요.\n삭제한 데이터는 복구할 수 없어요.","초기화하면 첫 실행 안내로 돌아가요.","완전 초기화",show_development_settings,full_reset)
 
 func show_sound_settings(return_action := Callable()) -> void:
 	SoundSettings.open(self, return_action)
@@ -2762,11 +2732,7 @@ func set_audio_preference(key: String, value: Variant) -> bool:
 	return true
 
 func show_about() -> void:
-	var c := DemoConfig.get_data()
-	var scroll := show_modal("RoxHistory · v"+str(ProjectSettings.get_setting("application/config/version")),c.history.fact+"\n\n"+c.history.fiction+"\n\n지역 선택 음악과 자연음, 채집·건설 효과음을 제공합니다. 곡식은 농장에서 생산합니다. 구리 화폐 수입 규칙은 준비 중입니다.",[
-		{"text":"돌아가기","primary":true,"action":show_game_settings}],false,true)
-	preload("res://scripts/game_settings_menu.gd").detail_header(self,scroll,"AboutBack")
-	enable_settings_backdrop()
+	preload("res://scripts/village_details.gd").guide(self)
 
 func show_modal(title: String, body: String, actions: Array, compact: bool = false, preserve_work:bool=false, brief:bool=false, panel_size:Vector2=Vector2.ZERO,confirmation:bool=false,custom_panel:=false, opening_cue := "popup_open", stone_format := "") -> ScrollContainer:
 	if is_instance_valid(region_selection):region_selection.cancel_input()
@@ -3139,11 +3105,7 @@ func close_hunt_loading()->void:
 func confirm_hunt_progress_reset(on_reset: Callable) -> void:
 	if screen != "hunt_select" or hunt_preparing or modal or model.state.is_empty():
 		return
-	show_modal("사냥 진행을 초기화할까요?", "사냥 클리어와 획득 별, 열린 사냥 단계가 초기화되고 1-1부터 다시 시작합니다.\n마을·건물, 보유 영웅과 레벨·장비, 자원, 다른 설정은 그대로입니다.", [
-		{"text": "취소", "action": close_modal},
-		{"text": "사냥 초기화", "action": _reset_hunt_progress.bind(on_reset)},
-	], false, true, false, Vector2(620, 330))
-
+	preload("res://scripts/village_details.gd").confirm(self,"사냥 진행 초기화","사냥 기록과 별, 해금한 단계가 모두 지워져요.\n다시 1-1부터 시작해요.","마을과 건물, 영웅과 장비, 자원 및 설정은 유지돼요.","사냥 초기화",close_modal,_reset_hunt_progress.bind(on_reset))
 
 func _reset_hunt_progress(on_reset: Callable) -> void:
 	if screen != "hunt_select" or hunt_preparing or not modal or model.state.is_empty():
@@ -3852,38 +3814,4 @@ func enable_settings_backdrop()->void:
 				close_modal())
 
 func show_notification_settings()->void:
-	var scroll := show_modal("알림 설정", "", [{"text":"확인","primary":true,"action":close_modal}], false, true, false, Vector2(610,400))
-	preload("res://scripts/game_settings_menu.gd").detail_header(self,scroll,"NotificationBack")
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 9)
-	scroll.add_child(list)
-	var titles := {"construction":"건축 완료", "upgrade":"업그레이드 완료", "arrival":"새 주민 도착"}
-	for event in VillageNotifications.EVENTS:
-		var panel := PanelContainer.new()
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color("805b2e12")
-		style.set_corner_radius_all(7)
-		style.content_margin_left = 14
-		style.content_margin_right = 14
-		panel.add_theme_stylebox_override("panel", style)
-		list.add_child(panel)
-		var row := HBoxContainer.new()
-		panel.add_child(row)
-		var text := label(row, titles[event], 17)
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var toggle := SettingsSwitch.new()
-		toggle.name = String(event).capitalize()+"NotificationSwitch"
-		row.add_child(toggle)
-		var target: String = event
-		var refresh := func():
-			var enabled: bool = VillageNotifications.setting(model.state, target)
-			toggle.show_state(enabled)
-			toggle.set_meta("semantic_text",titles[target]+" "+toggle.text)
-		refresh.call()
-		toggle.pressed.connect(func():
-			audio.cue("ui")
-			var enabled: bool = VillageNotifications.setting(model.state, target)
-			if VillageNotifications.set_enabled(model, target, not enabled):
-				if not enabled and village_alerts:village_alerts.request_permission()
-				refresh.call())
+	preload("res://scripts/village_details.gd").alerts(self)

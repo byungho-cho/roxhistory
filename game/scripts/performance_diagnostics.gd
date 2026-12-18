@@ -146,6 +146,7 @@ func _publish(app:Node,sample:Dictionary,now:int)->void:
 
 static func log_files() -> PackedStringArray:
 	var files:=PackedStringArray()
+	if not DirAccess.dir_exists_absolute(RUNS):return files
 	for name in DirAccess.get_files_at(RUNS):
 		if name.ends_with(".jsonl"):files.append(name)
 	return files

@@ -1,181 +1,375 @@
 class_name QuestScreen
 extends RefCounted
 
-const INK := Color("49321e")
-const JOURNAL := "res://assets/ui/d0050/"
+const Village = preload("res://scripts/village_ui.gd")
+const EXTENT := Vector2(1160,624)
+const STEP := 98
+const GUIDE := [
+	"나무가 있는 곳으로 이동해 직접 채집하세요.",
+	"돌이 있는 곳으로 이동해 직접 채집하세요.",
+	"건설할 자리를 고른 뒤 완공을 기다리세요.",
+	"건설 메뉴에서 움집을 고르세요.",
+	"마을에 찾아온 손님에게 말을 걸어 보세요.",
+	"촌장집을 선택하고 업그레이드를 누르세요.",
+	"건설 메뉴에서 농장을 고르세요.",
+	"농장을 선택하고 주민 추가를 누르세요."
+]
+const REWARD_NAME := ["목재", "석재", "곡식"]
+const SCENES := ["res://assets/ui/chapters541/2.png", "res://assets/ui/forest-selection-preview/Ch03-Bangudae.webp",
+	"res://era_art/pre.png","res://assets/ui/d0031/bag.png","res://tutorial_art/first-light.png","res://era_art/pre.png",
+	"res://assets/ui/ch01-hill/selection.png","res://tutorial_art/first-light.png"]
+const BANNER := """
+shader_type canvas_item;
+uniform vec2 crop=vec2(1.);
+uniform vec2 origin=vec2(0.);
+uniform float finished=0.;
+uniform float motion=0.;
+void fragment(){
+	vec2 uv=UV;
+
+	vec3 art=texture(TEXTURE,origin+uv*crop).rgb;
+	float m=smoothstep(0.24,0.78,UV.x);
+	m*=1.-.42*smoothstep(.48,.62,UV.y)*(1.-smoothstep(.55,.73,UV.x));
+	float floorMask=smoothstep(0.70,1.,UV.y);
+	vec3 ink=mix(vec3(0.048,0.102,0.106),vec3(0.07,0.156,0.155),1.-UV.y);
+	vec3 c=mix(ink,art,(0.075*smoothstep(.14,.35,UV.x)+0.925*m)*(1.-0.59*floorMask));
+	c+=finished*vec3(.19,.081,.014)*(1.-UV.y)*(.6+.4*sin(UV.x*49.+UV.y*9.+TIME*.7*motion));
+	c+=vec3(0.22,0.135,0.045)*motion*max(0.,sin(TIME*1.5))*smoothstep(0.5,1.,UV.x)*pow(max(0.,1.-UV.y),3.);
+	COLOR=vec4(c,1.)*COLOR.a;
+}"""
 var app: Node
 var panel: Panel
-var body: Control
-var tabs: Array[DemoButton] = []
+var list: ScrollContainer
+var entries: Array[DemoButton] = []
+var details: Control
+var summary: Control
 var selected := 0
+var snapshot := []
+var art_shader: Shader
+var busy := false
+var prevent_tap_until:=0
+
+class Motes extends Node2D:
+	var t:=0.
+	func _process(dt:float)->void:
+		t+=dt
+		queue_redraw()
+	func _draw()->void:
+		for i in 12:
+			var p:=fposmod(i*.629+t*.17,1.)
+			var at:=Vector2(336+fmod(i*89.,343.)+sin(t*.76+i)*11.,209.-p*193.)
+			var alpha:=sin(p*PI)*(.55+.29*sin(t*2.+i))
+			draw_circle(at,5,Color(1.,.68,.20,.16*alpha),true,-1,true)
+			draw_circle(at,1.1+i%3*.3,Color(1.,.93,.58,alpha),true,-1,true)
+
+class TrackMark extends Control:
+	var state: String
+	func _draw() -> void:
+		var c:=size*.5
+		var col:=Color("f5cd82") if state=="pending" else Color("a7d8bd") if state=="paid" else Color("f1d195") if state=="now" else Color("91a6a2")
+		if state=="locked":
+			draw_arc(c+Vector2(0,-3),5.,PI,TAU,22,col,2.3,true)
+			draw_style_box(Village.plate(col,Color.TRANSPARENT,3),Rect2(c-Vector2(8,3),Vector2(16,13)))
+			draw_circle(c+Vector2(0,3),2,Color("263331"),true,-1,true)
+			return
+		if state=="now":
+			draw_arc(c,11.,0,TAU,40,col,1.75,true)
+			draw_colored_polygon(PackedVector2Array([c+Vector2(0,-7),c+Vector2(5,0),c+Vector2(0,7),c-Vector2(5,0)]),col)
+			return
+		draw_circle(c,12,Color(col,.12),true,-1,true)
+		draw_arc(c,12,0,TAU,48,Color(col,.65),1.4,true)
+		draw_polyline(PackedVector2Array([c+Vector2(-6,0),c+Vector2(-1.5,4.5),c+Vector2(6,-4.5)]),col,2.7,true)
 
 func _init(owner_app: Node) -> void:
-	app = owner_app
+	app=owner_app
 
-func open() -> void:
-	var room := Vector2(app.w,app.h) - Vector2(app.safe)*2.0 - Vector2(16,16)
-	var dimensions := Vector2(1166,629)
-	var factor := minf(room.x/dimensions.x,room.y/dimensions.y)
-	panel = QuestRewards.dialog(app,"QuestScreen",dimensions,factor)
-	panel.add_theme_stylebox_override("panel",SharedPopupArt.panel_style("wood","l"))
-	var inset := SharedPopupArt.INSET
-	var heading := text(panel,"여정의 기록",Rect2(inset,inset,157,51),28)
-	heading.position += SharedPopupArt.title_ink_offset(heading)
-	var close := HudButtons.create_modal_close(panel,app.close_modal,"QuestClose",1.5,56.0)
-	SharedPopupArt.close_icon(close)
-	close.position = Vector2(dimensions.x-inset-close.size.x,inset)
-	var tab_font := FontVariation.new()
-	tab_font.base_font = FigmaArt.NOTO
-	tab_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):700.0}
-	for index in 2:
-		var tab := QuestRewards.art_button(app,panel,"QuestTab%d"%index,Rect2(192+index*116,inset,116,51),func():
-			select_tab(index))
-		tab.text = ["이야기","생활"][index]
-		tab.add_theme_font_override("font",tab_font)
-		tab.add_theme_font_size_override("font_size",23)
-		tabs.append(tab)
-	body = Control.new()
-	body.position.y = inset+51
-	panel.add_child(body)
-	selected = maxi(0,FirstQuests.current(app.model.state))
-	select_tab(0)
+func _group(parent: Control, bounds: Rect2) -> Control:
+	var box:=Control.new()
+	box.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	box.position=bounds.position
+	box.size=bounds.size
+	parent.add_child(box)
+	return box
 
-func select_tab(index: int) -> void:
-	for item in tabs.size():
-		var skin := journal_skin("tab-selected" if item==index else "tab-unselected")
-		for state in ["normal","hover","pressed","focus"]:
-			tabs[item].add_theme_stylebox_override(state,skin)
-			var font_color := "font_color" if state == "normal" else "font_%s_color"%state
-			tabs[item].add_theme_color_override(font_color,Color("9d302b") if item == index else INK)
-	app.clear_children(body)
-	var active_x := 192 + index*116
-	var inset := SharedPopupArt.INSET
-	QuestRewards.rule(body,Rect2(inset,0,active_x-inset,1))
-	QuestRewards.rule(body,Rect2(active_x+116,0,panel.size.x-inset-active_x-116,1))
-	if index == 0:
-		story()
-	else:
-		text(body,"등록된 생활 임무가 없어요.",Rect2(35,31,884,48),25)
+func _label(parent: Control, t:String, r:Rect2, px:int, ink:Color, align:=HORIZONTAL_ALIGNMENT_LEFT)->Label:
+	var l:=Village.label_on(parent,t,r,px,ink)
+	l.horizontal_alignment=align
+	return l
 
-func story() -> void:
-	var bottom := panel.size.y-SharedPopupArt.INSET-body.position.y
-	QuestRewards.rule(body,Rect2(375,20,1,bottom-20))
-	var scroll := DevelopmentSettingsScroll.new()
-	scroll.name = "QuestList"
-	scroll.position = Vector2(SharedPopupArt.INSET,30)
-	scroll.size = Vector2(332,468)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(scroll)
-	var rail := scroll.get_v_scroll_bar()
-	var track := journal_skin("scroll-rail",4)
-	track.content_margin_left = 5
-	track.content_margin_right = 5
+func _rule(parent:Control,r:Rect2,c:=Color("e4bc7659"))->void:
+	QuestRewards.rule(parent,r).color=c
+
+func _state(i:int)->String:
+	var s:Dictionary=app.model.state
+	var id:String=FirstQuests.IDS[i]
+	if id in s.get("quests_claimed",[]):return "paid"
+	if id in s.get("quests_done",[]):return "pending"
+	return "now" if FirstQuests.current(s)==i else "locked"
+
+func _first()->int:
+	var current:=FirstQuests.current(app.model.state)
+	if current>=0:return current
+	var due:=FirstQuests.pending(app.model.state)
+	return due[0] if not due.is_empty() else FirstQuests.IDS.size()-1
+
+func open()->void:
+	var room:=Vector2(app.w,app.h)-Vector2(app.safe)*2.-Vector2(48,48)
+	var k:=minf(room.x/EXTENT.x,room.y/EXTENT.y)*.957
+	panel=QuestRewards.dialog(app,"QuestScreen",EXTENT,k)
+	app.overlay.get_child(0).color=Color("060e13a3")
+	panel.set_meta("journal_controller",self)
+	Village.frame(panel,0,true)
+	var x:=QuestRewards.art_button(app,panel,"QuestClose",Rect2(0,0,60,60),app.close_modal)
+	Village.corner(panel,x)
+	app.picture(panel,VillageHudArt.MISSION,Rect2(34,18,56,64))
+	_label(panel,"여정의 기록",Rect2(104,13,275,68),36,Village.IVORY)
+	summary=_group(panel,Rect2(416,15,694,66))
+	_rule(panel,Rect2(34,93,1092,1.5))
+	_rule(panel,Rect2(406,116,1,468))
+	list=DevelopmentSettingsScroll.new()
+	list.name="QuestList"
+	list.position=Vector2(32,118)
+	list.size=Vector2(357,STEP*5-10)
+	list.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	list.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
+	panel.add_child(list)
+	var rail:=list.get_v_scroll_bar()
+	var track:=Village.plate(Color("101e21"),Color.TRANSPARENT,3)
+	track.content_margin_left=4
+	track.content_margin_right=3
 	rail.add_theme_stylebox_override("scroll",track)
-	for state in ["grabber","grabber_highlight","grabber_pressed"]:
-		rail.add_theme_stylebox_override(state,journal_skin("scroll-thumb",4))
-	var inset := MarginContainer.new()
-	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inset.add_theme_constant_override("margin_right",8)
-	scroll.add_child(inset)
-	var rows := VBoxContainer.new()
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override("separation",12)
-	inset.add_child(rows)
-	var details := Control.new()
-	details.position = Vector2(396,20)
-	body.add_child(details)
-	var state: Dictionary = app.model.state
-	var current := FirstQuests.current(state)
-	var row_buttons: Array[DemoButton] = []
-	for index in FirstQuests.IDS.size():
-		var row := QuestRewards.art_button(app,rows,"QuestStory%d"%index,Rect2(0,0,318,84),func():
-			selected = index
-			for row_index in row_buttons.size():
-				style_row(row_buttons[row_index],row_index == selected)
-			render_details(details,current))
-		row.custom_minimum_size = Vector2(0,84)
-		# Only the background changes on press. Preserve all content transforms.
+	for bar in ["grabber","grabber_highlight","grabber_pressed"]:
+		rail.add_theme_stylebox_override(bar,Village.plate(Color("b6a37c"),Color.TRANSPARENT,4))
+	var margin:=MarginContainer.new()
+	margin.add_theme_constant_override("margin_right",10)
+	margin.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	list.add_child(margin)
+	var rows:=VBoxContainer.new()
+	rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation",10)
+	margin.add_child(rows)
+	for i in FirstQuests.IDS.size():
+		var row:=QuestRewards.art_button(app,rows,"QuestStory%d"%i,Rect2(0,0,340,STEP-10),_select.bind(i))
+		row.custom_minimum_size=Vector2(0,STEP-10)
 		row.set_process(false)
-		row_buttons.append(row)
-		style_row(row, index == selected)
-		app.picture(row,QuestRewards.objective_icon(index),Rect2(10,14,49,55))
-		text(row,FirstQuests.TITLES[index],Rect2(72,13,237,31),21)
-		text(row,status(index,current,state),Rect2(72,48,210,24),16,Color("55723d") if index == current else Color("80613f"))
-	render_details(details,current)
-	var scroll_at := clampi(selected-2,0,FirstQuests.IDS.size()-5)
-	if scroll_at > 0:
-		scroll.set_deferred("scroll_vertical",scroll_at*96)
+		entries.append(row)
+	details=_group(panel,Rect2(428,118,700,478))
+	art_shader=Shader.new()
+	art_shader.code=BANNER
+	selected=_first()
+	_refresh()
+	list.set_deferred("scroll_vertical",STEP*clampi(selected-2,0,maxi(0,entries.size()-5)))
+	app.model.changed.connect(_changed)
+	panel.tree_exiting.connect(_detach)
 
-func style_row(row: DemoButton, active: bool) -> void:
-	var skin := journal_skin("list-selected" if active else "list-normal")
-	var pressed := skin.duplicate() as StyleBoxTexture
-	pressed.modulate_color = Color(1,1,1,.82)
-	for style in ["normal","hover","pressed","focus"]:
-		row.add_theme_stylebox_override(style,pressed if style=="pressed" else skin)
+func _detach()->void:
+	if app.model.changed.is_connected(_changed):app.model.changed.disconnect(_changed)
 
-func journal_skin(part: String, cap := 9) -> StyleBoxTexture:
-	var skin := StyleBoxTexture.new()
-	skin.texture = load(JOURNAL+"journal-"+part+".png")
-	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
-		skin.set_texture_margin(side,cap)
-		skin.set_content_margin(side,0)
-	return skin
+func _changed()->void:
+	if busy or not is_instance_valid(panel) or not panel.is_inside_tree():return
+	if snapshot!=[app.model.state.get("quests_done",[]),app.model.state.get("quests_claimed",[])]:_refresh()
 
-func render_details(details: Control, current: int) -> void:
+func _refresh()->void:
+	snapshot=[app.model.state.get("quests_done",[]),app.model.state.get("quests_claimed",[])].duplicate(true)
+	app.clear_children(summary)
+	var done:=0
+	var unpaid:=0
+	for i in entries.size():
+		var st:=_state(i)
+		if st=="paid" or st=="pending":done+=1
+		if st=="pending":unpaid+=1
+		var row:=entries[i]
+		app.clear_children(row)
+		var title:String=FirstQuests.TITLES[i]
+		var status:String={"paid":"수령 완료","now":"진행 중","pending":"보상 받기","locked":"잠김"}[st]
+		row.accessibility_name=title+" · "+status
+		var icon:TextureRect=app.picture(row,QuestRewards.objective_icon(i),Rect2(14,12,65,64))
+		if st=="locked":icon.modulate=Color("b9c8c7b0")
+		_label(row,title,Rect2(93,9,208,36),22,Color("a4bab4") if st=="locked" else Color("fff2d9"))
+		_label(row,status,Rect2(94,46,198,29),18,Color("abcec0") if st=="paid" else Village.GOLD if st=="pending" or st=="now" else Color("9baba8"))
+		if st=="pending":
+			app.picture(row,VillageHudArt.REWARD,Rect2(284,23,41,42))
+		else:
+			var mark:=TrackMark.new()
+			mark.state=st
+			mark.position=Vector2(282,22)
+			mark.size=Vector2(44,44)
+			mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			row.add_child(mark)
+		_paint_row(i)
+	if _finished():
+		_label(summary,"모두 완료",Rect2(144,9,132,48),20,Village.GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+	elif unpaid>0:
+		app.picture(summary,VillageHudArt.REWARD,Rect2(117,11,42,44))
+		_label(summary,"받을 보상  %d"%unpaid,Rect2(167,9,145,48),20,Village.GOLD)
+	_label(summary,"이야기 임무",Rect2(306,9,131,48),20,Village.MUTED)
+	for i in entries.size():
+		var col:=Color("f4ca7c") if _state(i) in ["paid","pending"] else Color("475653")
+		_rule(summary,Rect2(432+i*22,29,18,7),col)
+	_label(summary,"%d / %d"%[done,entries.size()],Rect2(605,9,83,48),23,Village.IVORY,HORIZONTAL_ALIGNMENT_RIGHT)
+	_detail()
+
+func _paint_row(i: int)->void:
+	var active:=i==selected
+	var b:=entries[i]
+	var skin:=Village.plate(Color("374439") if active else Color("1e3433"),Color("efc476") if active else Color("425955"),10)
+	if active:skin.set_border_width_all(2)
+	for state in ["normal","focus","hover","pressed"]:
+		var edit:=skin.duplicate() as StyleBoxFlat
+		if state=="pressed":edit.bg_color=edit.bg_color.lightened(.12)
+		elif state=="hover":edit.bg_color=edit.bg_color.lightened(.04)
+		b.add_theme_stylebox_override(state,edit)
+
+func _select(i:int)->void:
+	if i==selected or busy:return
+	var before:=selected
+	selected=i
+	_paint_row(before)
+	_paint_row(i)
+	_detail()
+	if not app.reduced_ui_motion():
+		details.modulate.a=.6
+		details.create_tween().tween_property(details,"modulate:a",1.,.16)
+
+func _banner()->void:
+	var holder:=Panel.new()
+	holder.size=Vector2(700,227)
+	holder.add_theme_stylebox_override("panel",Village.plate(Color("101e21"),Color.TRANSPARENT,12))
+	holder.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
+	holder.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	details.add_child(holder)
+	var tex:Texture2D=load(SCENES[selected])
+	var pic:TextureRect=app.picture(holder,tex,Rect2(Vector2.ZERO,holder.size))
+	pic.stretch_mode=TextureRect.STRETCH_SCALE
+	var mat:=ShaderMaterial.new()
+	mat.shader=art_shader
+	pic.material=mat
+	var crop:=Vector2.ONE
+	crop.y=(tex.get_width()/float(tex.get_height()))/(holder.size.x/holder.size.y)
+
+	if selected==2:crop=Vector2(.8,.8*crop.y)
+	if selected==5:crop=Vector2(.63,.63*crop.y)
+	if selected in [4,7]:crop=Vector2(.52,.52*crop.y)
+	var origin:Vector2=(Vector2.ONE-crop)*.5
+	if selected==2:origin=Vector2(.0,.355-crop.y*.5)
+	if selected==5:origin=Vector2(.084,.419-crop.y*.5)
+	if selected in [4,7]:origin=Vector2(.48,.413-crop.y*.5)
+	if selected==6:origin.y=minf(.115,1.-crop.y)
+	if selected==0:origin.y=0.
+	if selected==4:origin.y=.31
+	mat.set_shader_parameter("origin",origin)
+	mat.set_shader_parameter("crop",crop)
+	mat.set_shader_parameter("finished",1. if _finished() and selected==entries.size()-1 else 0.)
+	mat.set_shader_parameter("motion",0. if app.reduced_ui_motion() else 1.)
+	if selected==6:app.picture(holder,QuestRewards.objective_icon(6),Rect2(462,25,215,188))
+	if selected==0:app.picture(holder,preload("res://assets/environment/tree-v018.png"),Rect2(409,-57,306,292))
+	if selected==1:app.picture(holder,preload("res://assets/environment/rock-v018.png"),Rect2(477,90,175,128))
+	if selected==4:app.picture(holder,QuestRewards.objective_icon(4),Rect2(437,4,236,253))
+	if selected==7:app.picture(holder,preload("res://village_story/pathfinder.png"),Rect2(414,5,286,306))
+	if not app.reduced_ui_motion():
+		var dust:=Motes.new()
+		dust.position=Vector2(0,0)
+		holder.add_child(dust)
+	var frame:=Panel.new()
+	frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	frame.size=holder.size
+	frame.add_theme_stylebox_override("panel",Village.plate(Color.TRANSPARENT,Color("c3a66a96"),12))
+	details.add_child(frame)
+	var finale:=_finished() and selected==entries.size()-1
+	_label(details,"이야기  %02d"%(selected+1),Rect2(32,28,142,36),21,Village.GOLD)
+	_rule(details,Rect2(154,47,69,1),Color("e4bc7688"))
+	_label(details,"첫 여정 완료" if finale else FirstQuests.TITLES[selected],Rect2(30,66,530,66),42,Color("ffde93") if finale else Color("fff4d6"))
+	var line:=_label(details,"여덟 가지 임무로 마을의 기틀을 다졌어요." if finale else FirstQuests.OBJECTIVES[selected],Rect2(32,142,620,43),23,Color("ffffff"))
+	line.add_theme_color_override("font_shadow_color",Color("101b19"))
+	line.add_theme_constant_override("shadow_offset_y",2)
+	line.add_theme_constant_override("shadow_offset_x",1)
+
+func _finished()->bool:
+	return FirstQuests.current(app.model.state)<0 and FirstQuests.pending(app.model.state).is_empty()
+
+func _detail()->void:
 	app.clear_children(details)
-	app.picture(details,QuestRewards.objective_icon(selected),Rect2(0,0,145,120))
-	text(details,"이야기 · "+status(selected,current,app.model.state),Rect2(164,10,530,24),19,Color("80613f"))
-	text(details,FirstQuests.TITLES[selected],Rect2(164,43,550,45),34)
-	text(details,FirstQuests.OBJECTIVES[selected],Rect2(164,93,540,31),20)
-	var footer := SharedPopupArt.content_rect(panel.size).end-body.position-details.position
-	QuestRewards.rule(details,Rect2(0,143,footer.x,1))
-	var status_box := Panel.new()
-	status_box.position = Vector2(0,footer.y-191)
-	status_box.size = Vector2(footer.x,88)
-	status_box.add_theme_stylebox_override("panel",journal_skin("goal-card"))
-	details.add_child(status_box)
-	var done: bool = FirstQuests.IDS[selected] in app.model.state.get("quests_done",[])
-	text(status_box,"임무 진행",Rect2(18,12,240,29),21)
-	var tally := text(status_box,"%d / 1" % int(done),Rect2(footer.x-168,12,150,29),20)
-	tally.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var progress := ProgressBar.new()
-	progress.position = Vector2(18,52)
-	progress.size = Vector2(footer.x-36,14)
-	progress.max_value = 1
-	progress.value = int(done)
-	progress.show_percentage = false
-	for part in ["background","fill"]:
-		var track_style := StyleBoxFlat.new()
-		track_style.bg_color = Color("7d9a58") if part == "fill" else Color("dac9a6")
-		track_style.set_corner_radius_all(5)
-		progress.add_theme_stylebox_override(part,track_style)
-	status_box.add_child(progress)
-	var reward := Panel.new()
-	reward.position = Vector2(0,footer.y-73)
-	reward.size = Vector2(474,73)
-	reward.add_theme_stylebox_override("panel",journal_skin("reward-card"))
-	details.add_child(reward)
-	text(reward,"보상",Rect2(17,22,85,32),22)
-	var kind: String = FirstQuests.INTRO_KINDS[selected] if selected < FirstQuests.INTRO_KINDS.size() else "grain"
-	app.picture(reward,PlayChrome.CORN_ICON if kind == "grain" else DemoArt.icon(kind),Rect2(104,9,57,55))
-	var amount := FirstQuests.INTRO_AMOUNT if selected < FirstQuests.INTRO_KINDS.size() else FirstQuests.MANUAL_AMOUNT
-	text(reward,str(amount),Rect2(174,22,110,32),22)
-	var track := QuestRewards.art_button(app,details,"QuestTrack",Rect2(footer-Vector2(228,73),Vector2(228,73)),func():
+	_banner()
+	var st:=_state(selected)
+	var locked:=st=="locked"
+	var ready:=st=="pending"
+	var paid:=st=="paid"
+	var intro:=selected<FirstQuests.INTRO_KINDS.size()
+	var qty:=FirstQuests.INTRO_AMOUNT if intro else FirstQuests.MANUAL_AMOUNT
+	var kind:String=FirstQuests.INTRO_KINDS[selected] if intro else "grain"
+	var resource:String=REWARD_NAME[selected] if intro else "곡식"
+	var left:String={"locked":"잠김","paid":"완료","pending":"완료","now":"진행 중"}[st]
+	var help:String=GUIDE[selected]
+	if ready:help="임무를 마쳤어요. 보상을 받으세요."
+	elif st=="now" and selected==7 and _farm_key()!="":help="주민 추가를 눌러 일할 주민을 고르세요."
+	elif paid:help="진행 중인 임무는 ‘%s’입니다."%FirstQuests.TITLES[FirstQuests.current(app.model.state)] if FirstQuests.current(app.model.state)>=0 else "보상을 받았어요."
+	elif locked:
+		var req:=maxi(0,FirstQuests.current(app.model.state))
+		help="먼저 ‘%s’ 임무를 완료하세요."%FirstQuests.TITLES[req]
+	if paid and _finished() and selected==entries.size()-1:
+		help="농부 배정까지 모든 임무의 보상을 받았어요."
+	var badge:=Panel.new()
+	badge.position=Vector2(2,270)
+	badge.size=Vector2(106,46)
+	badge.add_theme_stylebox_override("panel",Village.plate(Color("263f3b"),Color("627969"),22))
+	details.add_child(badge)
+	_label(badge,left,Rect2(0,0,106,46),20,Color("b9ead0") if paid or ready else Village.IVORY,HORIZONTAL_ALIGNMENT_CENTER)
+	_label(details,help,Rect2(128,263,575,60),22,Village.MUTED)
+	_rule(details,Rect2(0,359,700,1.5))
+	_label(details,"임무 보상",Rect2(3,386,120,68),22,Village.MUTED)
+	app.picture(details,PlayChrome.CORN_ICON if kind=="grain" else DemoArt.icon(kind),Rect2(126,385,72,68))
+	var amount:=_label(details,"+%d"%qty,Rect2(203,385,172,68),29,Village.IVORY)
+	amount.accessibility_name="%s +%d"%[resource,qty]
+	var action:=QuestRewards.art_button(app,details,"QuestTrack",Rect2(438,380,262,80),_act,"" if ready else "ui")
+	Village.action(action,paid and not _finished())
+	action.disabled=paid or locked or (ready and QuestRewards.in_sample(app))
+	action.hint_text="이미 받은 보상이에요." if paid else help
+	action.text={"locked":"잠김","now":"임무 추적","pending":"보상 받기","paid":"수령 완료"}[st]
+	if selected==7 and st=="now" and _farm_key()!="":action.text="농장으로 가기"
+	if paid and _finished() and selected==entries.size()-1:
+		action.disabled=false
+		action.text="마을로 돌아가기"
+	elif paid and not _finished():
+		action.disabled=false
+		action.text="현재 임무 보기" if FirstQuests.current(app.model.state)>=0 else "남은 보상 보기"
+	action.accessibility_name=action.text
+	action.add_theme_font_size_override("font_size",26)
+
+func _farm_key()->String:
+	if not is_instance_valid(app.resident_panel) or app.choosing_plot:return ""
+	var keys:Array=app.resident_panel.open_slots("farmer",ResidentJobs.new(app.model))
+	return keys.front() if keys.size()==1 else ""
+
+func _act()->void:
+	if busy or Time.get_ticks_msec()<prevent_tap_until or not is_instance_valid(app.overlay) or not app.overlay.is_ancestor_of(panel):return
+	var st:=_state(selected)
+	if st=="paid":
+		if _finished():
+			app.close_modal()
+		else:
+			_select(_first())
+			list.scroll_vertical=STEP*clampi(selected-2,0,maxi(0,entries.size()-5))
+	elif st=="now":
+		var farm:=_farm_key() if selected==7 else ""
 		app.close_modal()
-		app.guide_current_quest())
-	var track_skin := journal_skin("track-gold-face")
-	for style in ["normal","hover","pressed","focus","disabled"]:
-		track.add_theme_stylebox_override(style,track_skin)
-	track.disabled = selected != current
-	track.modulate.a = .55 if track.disabled else 1.0
-	app.picture(track,DemoArt.icon("compass"),Rect2(34,20,31,31))
-	text(track,"임무 추적",Rect2(76,20,149,36),24)
-
-func status(index: int,current: int,state: Dictionary) -> String:
-	var id: String = FirstQuests.IDS[index]
-	if id in state.get("quests_claimed",[]): return "수령 완료"
-	if id in state.get("quests_done",[]): return "보상 미수령"
-	return "진행 중" if index == current else "잠김"
-
-func text(parent: Control,value: String,rect: Rect2,font_size: int,color := INK) -> Label:
-	return FigmaArt.text(parent,value,rect,font_size,FigmaArt.NOTO,color,false)
+		if farm!="" and app.screen=="play" and not app.modal:
+			if is_instance_valid(app.tutorial) and app.tutorial.offer_farmer(farm):return
+			app.resident_panel.show_building(farm)
+		else:app.guide_current_quest()
+	elif st=="pending" and not QuestRewards.in_sample(app):
+		busy=true
+		if selected<FirstQuests.INTRO_KINDS.size():
+			app.close_modal()
+			app.claim_intro_reward(selected)
+			return
+		var origin:=details.get_global_transform_with_canvas()*Vector2(162,420)
+		if QuestRewards.take(app,selected):
+			app.chrome.quest_reward_effect(PackedVector2Array([origin]),FirstQuests.MANUAL_AMOUNT,false)
+			prevent_tap_until=Time.get_ticks_msec()+480
+			if _finished():selected=entries.size()-1
+			_refresh()
+			if _finished():list.scroll_vertical=STEP*maxi(0,entries.size()-5)
+			if not app.reduced_ui_motion():
+				details.modulate.a=.65
+				details.create_tween().tween_property(details,"modulate:a",1.,.22)
+		busy=false

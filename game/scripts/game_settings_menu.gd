@@ -18,7 +18,7 @@ static func open(app: Node) -> void:
 		["전투 이펙트","전투 중에 표시할 효과의 범위를 정해요","full",app.show_combat_effect_settings],
 		["사운드 설정","배경음과 효과음, 전투음을 조절해요","audio",app.show_sound_settings],
 		["알림 설정","받고 싶은 알림을 선택해요","bell",app.show_notification_settings],
-		["게임 안내","게임 이용 방법과 도움말을 확인해요","book",app.show_about],
+		["게임 안내","주민 배정부터 자동사냥까지 살펴봐요","book",app.show_about],
 	]:
 		var row:=ui.hit(ui.panel,"Entry"+item[2],item[0],Rect2(30,y,660,76),item[3])
 		for key in ["normal","hover","pressed"]:
@@ -37,6 +37,7 @@ static func open(app: Node) -> void:
 	var version := String(ProjectSettings.get_setting("application/config/version"))
 	var notes: DemoButton = app.button(footer, "", app.show_version_notes.bind(version))
 	notes.name = "RunningVersionNotes"
+	notes.accessibility_name="업데이트 내역 "+version
 	notes.set_meta("semantic_text", version)
 	notes.custom_minimum_size = Vector2(78,48)
 	for state in ["normal","hover","pressed","focus"]:
@@ -44,7 +45,7 @@ static func open(app: Node) -> void:
 	var bold := FontVariation.new()
 	bold.base_font = FigmaArt.NOTO
 	bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):700.0}
-	var version_label: Label = app.label(notes,version,17,ui.soft)
+	var version_label: Label = app.label(notes,"업데이트 내역  ›",18,ui.bright)
 	version_label.name = "VersionLabel"
 	version_label.add_theme_font_override("font",bold)
 	version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -72,7 +73,7 @@ static func open(app: Node) -> void:
 	home.custom_minimum_size = Vector2(137, SharedPopupArt.WOOD_ACTION_HEIGHT)
 	Field.V.action(home)
 	# Center the copy link in the footer independently of the outer actions.
-	_anchor_footer_item(notes, 0.0, 0.0, 106.0, 48.0)
+	_anchor_footer_item(notes, 0.0, 0.0, 172.0, 48.0)
 	_anchor_footer_item(apk_link, .5, -110.0, 110.0, 48.0)
 	_anchor_footer_item(home, 1.0, -137.0, 0.0, SharedPopupArt.WOOD_ACTION_HEIGHT)
 

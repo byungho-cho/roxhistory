@@ -165,9 +165,12 @@ func add_card(kind: String) -> void:
 	var values: Dictionary = app.model.building_cost(kind,1)
 	for i in 2:
 		var resource := ["wood","stone"][i] as String
-		var x := 27.0 + i*69.0
-		app.picture(cost,DemoArt.icon(resource),Rect2(x,156,21,21))
-		FigmaArt.text(cost,str(values.get(resource,0)),Rect2(x+23,154,42,24),14,FigmaArt.BODY,INK,false)
+		var x := 10.0 + i*73.0
+		var tile:=preload("res://scripts/workshop_skin.gd").pane(cost,Rect2(x,146,69,38),Color("542f1d"),Color("ce984b"),10,0)
+		tile.name=resource
+		app.picture(tile,DemoArt.icon(resource),Rect2(3,7,24,24))
+		var value:=FigmaArt.text(tile,str(values.get(resource,0)),Rect2(27,0,39,38),17,FigmaArt.BODY,Color("ffedc8"))
+		value.name="Required"
 	var restriction := layer(composition)
 	restriction.name = "Restriction"
 	var lock: TextureRect = app.picture(restriction,IntegratedMenuArt.lock_icon(),Rect2(8,158,15,17))
@@ -234,7 +237,26 @@ func refresh() -> void:
 		art.material = gray if locked else null
 		for image in art.get_children():
 			image.material = art.material
-		card.art_feedback.get_node("Composition/Cost").visible = reason.is_empty()
+		var costs:=card.art_feedback.get_node("Composition/Cost")
+		costs.visible=reason.is_empty()
+		if costs.visible:
+			for id in ["wood","stone"]:
+				var cell:Panel=costs.get_node(id)
+				var value:Label=cell.get_node("Required")
+				var required:=int(value.text)
+				var missing:=maxi(0,required-int(app.model.state.get(id,0)))
+				if int(cell.get_meta("short",-1))==missing:continue
+				cell.set_meta("short",missing)
+				cell.add_theme_stylebox_override("panel",preload("res://scripts/village_ui.gd").plate(Color("8c3220") if missing else Color("482f1ee7"),Color("ffb27e") if missing else Color("ba8c53"),9))
+				var note:Label=cell.get_node_or_null("Missing")
+				if not note:
+					note=FigmaArt.text(cell,"",Rect2(0,18,69,19),12,FigmaArt.BODY,Color("ffe9b5"))
+					note.name="Missing"
+				value.size.y=21 if missing else 38
+				value.add_theme_font_size_override("font_size",15 if missing else 17)
+				cell.get_child(0).position.y=1 if missing else 7
+				cell.get_child(0).size=Vector2.ONE*(19 if missing else 24)
+				note.text="%d 부족"%missing if missing else ""
 		var restriction: Control = card.art_feedback.get_node("Composition/Restriction")
 		restriction.visible = not reason.is_empty()
 		restriction.get_node("Locked").visible = locked

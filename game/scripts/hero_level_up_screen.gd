@@ -128,6 +128,10 @@ var level_text: Label
 var xp_text: Label
 var remaining_text: Label
 var meat_text: Label
+var growth_hint:Label
+var roster_count:Label
+var status_plate:Panel
+var cta_label:Label
 var xp_fill: Panel
 var before_text: Array[Label] = []
 var growth_stat_names: Array[Label] = []
@@ -238,7 +242,7 @@ func fit() -> void:
 	growth_panel.position = Vector2(viewport.position.x+maxf(57.,safe.x/factor),viewport.get_center().y-PANEL_HEIGHT*.5)
 	roster_frame.position=Vector2(viewport.end.x-maxf(48.,safe.x/factor)-ROSTER_WIDTH,growth_panel.position.y)
 	roster_scroll.position=roster_frame.position+Vector2(26,30)
-	board.get_node("RecruitHero").position=roster_frame.position+Vector2(26,422)
+
 	active_background.position = viewport.position
 	active_background.size = viewport.size
 	valley_viewport = viewport
@@ -514,15 +518,16 @@ func make_growth() -> void:
 	app.picture(growth_panel,DemoArt.icon("meat"),Rect2(26,342,37,35))
 	meat_text=text_at(growth_panel,"",Rect2(167,345,170,30),20,Color("f1d6a1"),HORIZONTAL_ALIGNMENT_RIGHT,true)
 	upgrade=action(growth_panel,Rect2(26,422,311,68),"FeedHero",Callable())
-	make_final_cta(upgrade,"레벨업",preload(FINAL_ART+"cta-levelup-gold.png"))
+	growth_hint=text_at(growth_panel,"",Rect2(14,377,335,36),20,Color("dbe9e7"),HORIZONTAL_ALIGNMENT_CENTER)
+	app.picture(upgrade,preload(FINAL_ART+"cta-levelup-gold.png"),Rect2(Vector2.ZERO,upgrade.size)).name="ApprovedCTA"
+	status_plate=panel_at(upgrade,Rect2(Vector2.ZERO,upgrade.size),Color("172930e5"),Color("899995"),2,11)
+	cta_label=text_at(upgrade,"",Rect2(Vector2.ZERO,upgrade.size),30,CREAM,HORIZONTAL_ALIGNMENT_CENTER,true)
+	upgrade.focus_mode=Control.FOCUS_NONE
 	debug_growth_reset=action(board,Rect2(48,849,122,44),"HeroGrowthResetShortcut",app.confirm_hero_growth_reset.bind(app.close_modal))
 	panel_at(debug_growth_reset,Rect2(0,0,122,44),Color("294651d9"),Color("a0b8b080"),1,10)
 	text_at(debug_growth_reset,"초기화",Rect2(0,0,122,44),20,CREAM,HORIZONTAL_ALIGNMENT_CENTER,true)
 
-func make_final_cta(button:Button,label:String,texture:Texture2D)->void:
-	app.picture(button,texture,Rect2(Vector2.ZERO,button.size)).name="ApprovedCTA"
-	text_at(button,label,Rect2(Vector2.ZERO,button.size),32,Color("142d43") if label=="모집" else Color("352313"),HORIZONTAL_ALIGNMENT_CENTER,true)
-	button.focus_mode=Control.FOCUS_NONE
+
 
 func make_celebration_caption() -> void:
 	celebration_caption = Control.new()
@@ -626,8 +631,8 @@ func make_roster() -> void:
 	roster_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;roster_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	place(board,roster_scroll,Rect2(ROSTER_X+26,240.5,228,364))
 	roster_content=Control.new();roster_content.mouse_filter=Control.MOUSE_FILTER_IGNORE;roster_content.custom_minimum_size=Vector2(228,364);roster_scroll.add_child(roster_content)
-	var recruit:=action(board,Rect2(ROSTER_X+26,632.5,228,68),"RecruitHero",Callable())
-	make_final_cta(recruit,"모집",preload(FINAL_ART+"cta-recruit-skyblue.png"));recruit.disabled=true
+	var foot:=panel_at(roster_frame,Rect2(18,413,244,86),Color("152c36"),Color("677974"),1,11)
+	roster_count=text_at(foot,"",Rect2(0,0,244,86),24,Color("f3d899"),HORIZONTAL_ALIGNMENT_CENTER,true)
 	roster_divider=panel_at(roster_content,Rect2(0,228,228,2),Color("9bb4b082"))
 	for i in DATA.size():
 		var card:=action(roster_content,Rect2(0,0,102,102),"HeroCard"+str(i),choose.bind(i))
@@ -704,7 +709,18 @@ func refresh() -> void:
 		after_text[i].text = str(next_stats.get("chain" if counter_row else key, "—"))
 		after_text[i].add_theme_color_override("font_color", Color("c1e0a3") if has_next else Color("f7ebd3"))
 	upgrade.disabled = not HeroGrowth.can_feed(state, id)
-	upgrade.modulate.a=1.0
+	status_plate.visible=upgrade.disabled
+	upgrade.get_node("ApprovedCTA").visible=not upgrade.disabled
+	var at_limit:bool=not has_next
+	var missing:=int(state.get("meat",0))<=0
+	cta_label.text="미영입" if preview_only else "레벨 한도 도달" if at_limit else "고기 부족" if missing else "레벨업"
+	upgrade.accessibility_name=cta_label.text
+	cta_label.add_theme_color_override("font_color",Color("e3e9e5") if upgrade.disabled else Color("352313"))
+	growth_hint.text="영입 후에 성장할 수 있어요" if preview_only else ("다음 장에서 한도가 올라요" if limit<20 else "최고 레벨에 도달했어요") if at_limit else "사냥에서 고기를 얻어요" if missing else "길게 눌러 연속 사용"
+	var owned_count:=0
+	for key in HeroGrowth.HEROES:
+		if HeroGrowth.owns(state,key):owned_count+=1
+	roster_count.text="보유 영웅   %d / %d"%[owned_count,HeroGrowth.HEROES.size()]
 
 	var hero: Array = DATA[selected]
 	hero_name.text = hero[0]
