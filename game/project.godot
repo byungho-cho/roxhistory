@@ -4,7 +4,7 @@ config_version=5
 config/name="해동록: 한반도"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="RoxHistory"
-config/version="0.554.556"
+config/version="0.554.557"
 config/build_date="2026.12.18"
 boot_splash/show_image=true
 boot_splash/image="res://assets/ui/haedongrok-launch/opening-first.png"
@@ -43,7 +43,7 @@ pointing/emulate_mouse_from_touch=false
 
 [roxhistory]
 distribution/full_apk_version="0.554.554"
-distribution/full_windows_version="0.531.547"
+distribution/full_windows_version="0.554.557"
 distribution/reset_patch_channel_enabled=true
 
 inventory/capacity=64
