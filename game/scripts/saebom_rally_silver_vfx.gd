@@ -35,22 +35,6 @@ static func wings(layer:CanvasItem,feet:Vector2,t:float)->void:
 		for j in INNER.size():_feather(layer,join,Vector2(11.+.4*j,-5.+.76*j),INNER[j],j+2,side,t,spread,flap,alpha)
 		for j in SMALL.size():_feather(layer,join,Vector2(9.+.31*j,-2.+1.2*j),SMALL[j],j+3,side,t,spread,flap,alpha)
 
-static func campaign_wing(layer: CanvasItem, age: float, side: float, sweep: Vector2, near: bool) -> void:
-	if age < .62 or age >= 3.74:
-		return
-	var fraction := clampf((age - .62) * 1.3 / .27, 0.0, 1.0)
-	var spread := smoothstep(0.0, 1.0, fraction)
-	var clock := lerpf(.08, .56, fraction) + maxf(0.0, age - .89)
-	var alpha := spread * (1.0 - smoothstep(2.82, 3.74, age))
-	var flap := 1.0 + .065 * lerpf(sin(clock * 13.0), sin(.82 * 13.0), smoothstep(.71, .82, clock))
-	var origin := Vector2(2.0 * side, 1.2) if near else Vector2.ZERO
-	for j in PRIMARY.size():
-		_feather(layer, origin, Vector2(13.0 + .55 * j, -3.0 + .25 * j), PRIMARY[j], j + 1, side, clock, spread, flap, alpha, sweep, near)
-	for j in INNER.size():
-		_feather(layer, origin, Vector2(11.0 + .4 * j, -5.0 + .76 * j), INNER[j], j + 2, side, clock, spread, flap, alpha, sweep, near)
-	for j in SMALL.size():
-		_feather(layer, origin, Vector2(9.0 + .31 * j, -2.0 + 1.2 * j), SMALL[j], j + 3, side, clock, spread, flap, alpha, sweep, near)
-
 static func _feather(layer:CanvasItem,join:Vector2,root:Vector2,tip:Vector3,j:int,side:float,t:float,spread:float,flap:float,alpha:float,sweep:=Vector2.ZERO,near:=false)->void:
 	var axis:=Vector2(side*(.24+.76*spread)*flap,.6+.4*spread)*SCALE
 	var a:=join+root*axis

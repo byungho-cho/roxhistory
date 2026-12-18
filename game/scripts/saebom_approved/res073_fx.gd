@@ -17,9 +17,6 @@ static func palm(hip: Vector2, frame: int, scale: float, facing: float) -> Vecto
 	var offset := Vector2(lerpf(.04, .58, throw), lerpf(-.72, -.27, throw)) * size
 	return hip + (Vector2(-3.0 * gather, 1.0) + offset.rotated(angle)) * Vector2(facing, 1.0) * scale
 
-static func draw_spirit(layer: Node2D, frame: int, hip: Vector2, scale: float, facing: float) -> void:
-	Atlas.draw(layer, Frames.SPIRIT_PAGES, Frames.SPIRIT_FRAMES, frame, hip, scale, facing)
-
 static func draw_blade(layer: Node2D, frame: int, hand: Vector2, target: Vector2, scale: float) -> void:
 	if frame < 48 or frame >= GROUND_FRAME:
 		return
@@ -80,23 +77,6 @@ static func draw_bolt(layer: Node2D, index: int, age: float, start: Vector2, tar
 
 static func draw_ground(layer: Node2D, age: float, floor_point: Vector2, scale: float) -> void:
 	Atlas.draw(layer, Frames.GROUND_PAGES, Frames.GROUND_FRAMES, floori(age * 30.0 + .0001), floor_point, scale)
-
-static func spin_wake(layer:Node2D, frame:int, hip:Vector2, scale:float, facing:float)->void:
-	if frame<36 or frame>67:return
-	var progress:=clampf((frame-36.)/29.,0.,1.)
-	var visibility:=smoothstep(36.,42.,frame)*(1.-smoothstep(59.,67.,frame))
-	var angle:=progress*TAU*1.12
-	for strand in 2:
-		var previous:=Vector2.ZERO
-		for k in 24:
-			var u:=k/23.
-			var a:=angle-u*1.95+strand*.24
-			var radius:=((22.+9.*sin(progress*PI))*(1.-.17*u)+strand*2.)*scale
-			var point:=hip+Vector2(cos(a)*radius*facing,sin(a)*radius*.36-(progress*22.+7.*u)*scale)
-			if k>0:
-				var width:=(1.-u)*visibility
-				layer.draw_line(previous,point,Color(1.,.79+.15*strand,.40+.21*strand,.74*width),maxf(.65,(1.+1.9*width)*scale),true)
-			previous=point
 
 static func burst(layer:Node2D,age:float,center:Vector2,axis:Vector2,scale:float)->void:
 	if age<0. or age>.36:return

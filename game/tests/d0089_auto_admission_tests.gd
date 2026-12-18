@@ -38,7 +38,7 @@ func run():
  check(not is_instance_valid(app.hunt_power_ui) or not app.hunt_power_ui.configuring,"direct first challenge cannot open settings")
  check(is_equal_approx(select.prepare_button.position.x,830.5) and is_equal_approx(select.auto_hunt_button.position.x,555.5),"footer order and coordinates")
  check(is_equal_approx(select.prepare_button.position.x-select.auto_hunt_button.position.x-select.auto_hunt_button.size.x,28.0),"footer gap 28px")
- check(select.auto_hunt_button.get_node("FooterPlate").texture.resource_path.ends_with("quick-stone.png"),"blue-gray approved quick sortie art")
+ check(select.auto_hunt_button.get_node("FooterPlate").texture.resource_path.ends_with("auto-plate.png"),"blue-gray approved quick sortie art")
  seed_state(7)
  app.hunt_auto.begin(Auto.Mode.ADVANCE,3)
  print("ISSUE8 ",app._hunt_auto_entry_issue(Catalog.route_id(8))," COMPLETED ",app.chapter_one_story_completions())

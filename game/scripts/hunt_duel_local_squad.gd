@@ -773,13 +773,6 @@ func configure_spotlight(dust:Callable,flash:Callable,stars:Callable,duration:fl
 	parry_front=Node2D.new();parry_front.z_index=602;add_child(parry_front)
 	parry_front.draw.connect(_paint_parry_front)
 
-func configure_uram_ground(draw_wave:Callable,thump:Callable=Callable())->void:
-	uram_ground_draw=draw_wave
-	uram_ground_sound=thump
-	uram_ground_layer=Node2D.new()
-	add_child(uram_ground_layer);move_child(uram_ground_layer,0)
-	uram_ground_layer.draw.connect(_paint_uram_ground)
-
 func _paint_uram_ground()->void:
 	for fan in uram_short_fans:
 		if bool(fan.get("shout",false)):continue
@@ -1702,16 +1695,6 @@ func han_cinema_active() -> bool:
 func han_res070_ultimate_active() -> bool:
 	return is_instance_valid(han_finish) and han_finish.visible
 
-func _start_legacy_han_cinema(unit: Dictionary, target: int) -> void:
-	if han_cinema == null:
-		han_cinema = HanCinema.new()
-		han_cinema.install(self, han_ground_layer, 606, neutral_actor_frame)
-		han_chain_frames = HanSkillImpact.load_chain(192)
-	han_cinema_forward = (unit.feet as Vector2).direction_to(units[target].feet)
-	han_cinema.begin()
-	unit.actor.duration = HanCinema.ATTACK_DURATION
-	unit.contact = HanCinema.IMPACT_POSE_TIME
-
 func _start_story_han_res070(unit: Dictionary, target: int, ultimate: bool) -> void:
 	if is_instance_valid(story_han_res070) and story_han_res070.active: story_han_res070.cancel()
 	story_han_blade.clear_history()
@@ -1971,13 +1954,6 @@ func battle_elapsed() -> float:
 func story_entry_fraction()->float:
 	return clampf((story_entry_clock-STORY_JOIN_SECONDS)/STORY_CUTIN_SECONDS,0.0,1.0)
 
-func story_uram_cutin_age() -> float:
-	if story_join_slot == 1 and join_cast in [JoinCast.URAM, JoinCast.HAN_WAIT]:
-		var age := elapsed - story_uram_opening_hit_at
-		if age < STORY_CUTIN_SECONDS:
-			return age
-	return -1.0
-
 func _story_position_clear(spot:Vector2)->bool:
 	for unit in units:
 		if unit.hp>0 and spot.distance_squared_to(unit.feet)<36.0*36.0:return false
@@ -2050,21 +2026,6 @@ const STORY_SHOVE_GROUND_EXTRA := 18.
 const STORY_SHOVE_SLIDE_END := 1.09
 const STORY_URAM_ENTRY_ADVANCE := 30.
 
-func _sample_story_han_shove_fly_up(actor, age: float, recovery := 0.0) -> void:
-	# Presentation only: the original 1-3 story timeline owns displacement, hop, and end.
-	# Frame the exact Meshy #7 sleeve/body rotation on Han's native stone-spear skeleton.
-	var skeleton: Skeleton3D = actor.preview.skeleton
-	var time := minf(.16+minf(age,.58)*1.20,HAN_STORY_SHOVE_FLY_UP.length-.00001)
-	var weight := smoothstep(0.0, .058, age) * (1.0 - recovery)
-	if weight <= 0.0: return
-	for track in HAN_STORY_SHOVE_FLY_UP.get_track_count():
-		var path := HAN_STORY_SHOVE_FLY_UP.track_get_path(track)
-		var bone := skeleton.find_bone(path.get_subname(0))
-		if bone < 0: continue
-		var rotation := HAN_STORY_SHOVE_FLY_UP.rotation_track_interpolate(track, time)
-		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(rotation, weight))
-	skeleton.force_update_all_bone_transforms()
-
 static func _story_han_shove_pose_time(wall:float)->float:
 	const RAMP := 1.50
 	const SLOW := .01
@@ -2077,18 +2038,6 @@ func _story_han_shove_air_path(t:float)->Vector2:
 	var original_end:=Vector2(maxf(165.,story_deer_shove_han.x-STORY_SHOVE_AIR_TRAVEL),story_deer_shove_han_end.y)
 	var flight:=clampf((t-STORY_SHOVE_CONTACT)/.65,0.,1.)
 	return story_deer_shove_han.lerp(original_end,1.-pow(1.-flight,1.28))
-
-func _story_han_shove_path(t:float)->Vector2:
-	if t<=STORY_SHOVE_LAND:return _story_han_shove_air_path(t)
-	if t>=STORY_SHOVE_SLIDE_END:return story_deer_shove_han_end
-	var start:=_story_han_shove_air_path(STORY_SHOVE_LAND)
-	var to:=story_deer_shove_han_end
-	var span:=STORY_SHOVE_SLIDE_END-STORY_SHOVE_LAND
-	var u:float=(t-STORY_SHOVE_LAND)/span
-	var speed:=_story_han_shove_air_path(STORY_SHOVE_LAND-.0001).distance_to(start)/.0001
-	var tangent:=minf(2.3,speed*span/maxf(start.distance_to(to),.001))
-	var progress:float=u*u*(3.-2.*u)+tangent*u*(1.-u)*(1.-u)
-	return start.lerp(to,progress)
 
 func _tick_story_deer_shove(real_delta:float)->bool:
 	if story_deer_shove_clock<0.0:return false
@@ -4219,14 +4168,6 @@ func _ranged_visible_age(u:Dictionary)->float:
 	# Keep combat timing. Reach the already-authored throw pose at the original squad launch tick.
 	if age<=launch:return age/launch*authored
 	return lerpf(authored,duration,clampf((age-launch)/(duration-launch),0.,1.))
-
-func _pose_ranged_release(u:Dictionary)->void:
-	var actor=u.actor
-	var view:HybridCharacter=actor.preview
-	# Only correct native launch presentation; original timed release event remains.
-	actor.sample(_ranged_visible_age(u),false)
-	var skeleton:Skeleton3D=view.skeleton
-	skeleton.force_update_all_bone_transforms()
 
 func _ranged_impact_anchor(u:Dictionary,fallback:Vector2)->Vector2:
 	var view:HybridCharacter=u.actor.preview

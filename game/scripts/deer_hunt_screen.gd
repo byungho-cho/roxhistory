@@ -1199,13 +1199,6 @@ func _play_vs_collision() -> void:
 	app.audio.hold_hunt_vs_cue(hunt_audio.VS_COLLISION.get_length() + AudioServer.get_output_latency())
 
 
-func show_match_impact(elapsed: float) -> void:
-	match_impact.visible = elapsed>=0.0 and elapsed<.42
-	if match_impact.visible:
-		var frame := floori(elapsed*30.0)
-		impact_atlas.region = Rect2((frame%4)*320,floori(frame/4.0)*320,320,320)
-
-
 func crop(texture: Texture2D, rect: Rect2) -> AtlasTexture:
 	var result := AtlasTexture.new()
 	result.atlas = texture
@@ -1275,9 +1268,9 @@ func build_preparation() -> void:
 	prep_image(prep_bag_button,preload(PREP_02E_DIR+"bag.png"),Rect2(0,0,92,102),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 	prep_image(footer_right,preload(PREP_02E_DIR+"quick-shadow.svg"),Rect2(1073.5,893.5,251,28))
 	prep_image(footer_right,preload(PREP_02E_DIR+"start-shadow.svg"),Rect2(1335.2,893.2,274.6,28.6))
-	var start := prep_action("전투 시작",Rect2(1335,824,286,90),Rect2(91,19,164,50),30,preload(PREP_02E_DIR+"start-stone.png"),start_combat,Color("572d14"),false)
+	var start := prep_action("전투 시작",Rect2(1335,824,286,90),Rect2(91,19,164,50),30,preload("res://assets/ui/d0097/figma-final/prepare-plate.png"),start_combat,Color("572d14"),false)
 	start.name = "StartBattle"
-	var quick := prep_action("빠른 출전",Rect2(1073,824,247,90),Rect2(63,19,149,50),26,preload(PREP_02E_DIR+"quick-stone.png"),quick_deploy,Color("f9ead0"))
+	var quick := prep_action("빠른 출전",Rect2(1073,824,247,90),Rect2(63,19,149,50),26,preload("res://assets/ui/d0097/figma-final/auto-plate.png"),quick_deploy,Color("f9ead0"))
 	quick.name="QuickDeploy"
 	quick_deploy_button = quick
 	_refresh_quick_deploy()
@@ -1880,13 +1873,6 @@ func build_level(marker: Control, ally: bool, role:String="", index := 0) -> voi
 	label.add_theme_constant_override("outline_size",3)
 	label.add_theme_color_override("font_outline_color",Color.BLACK)
 
-
-func artwork_button(parent: Control, rect: Rect2, label: String, asset: String, action: Callable, ink := Color("fff0d0")) -> DemoButton:
-	var button := make_button(parent,"",rect,action)
-	clear_button_art(button)
-	app.picture(button,load(ART+asset),Rect2(Vector2.ZERO,rect.size))
-	caption(button,label,Rect2(Vector2.ZERO,rect.size),24,ink)
-	return button
 
 func open_preparation_sound() -> void:
 	if not arrival_finished or not preparation.visible or start_pending or transition_elapsed>=0.0 or running or result_shown or exit_popup or app.modal or not app.application_active:return
@@ -2978,19 +2964,6 @@ func finish_battle_transition() -> void:
 		battlefield.queue_redraw()
 		update_actors(0.)
 		battle_vfx_under.queue_redraw()
-
-func _first_hunt_art_frame_ratio() -> float:
-	return 1.0 if pc_hunt_frame_locked else PREP_PC_FRAME_ZOOM
-
-
-func _install_first_hunt_visual_scale(display: Sprite2D, scale_factor: float) -> void:
-	var effect := ShaderMaterial.new()
-	effect.shader = FirstHuntVisualScale
-	effect.set_shader_parameter("visual_scale", scale_factor)
-	display.material = effect
-	_sync_first_hunt_visual_origin(display)
-
-
 
 const ActorSize := preload("res://scripts/battlefield_actor_size.gd")
 const ALLY_STANDARD_WIDTH_PX := ActorSize.ALLY_WIDTH
@@ -4803,26 +4776,8 @@ func _advance_hunt_frame(delta: float, final_step := true) -> void:
 ## Do not alter target selection, incoming counter HP, attack clocks or AI.
 ## Only an already scheduled counter into a genuinely near Saebom may occupy
 ## the safe finish pocket; the next different target releases it smoothly.
-func _saebom_safe_position(base:Vector2, desired:Vector2) -> Vector2:
-	var candidate := Vector2(clampf(desired.x,50.0,910.0),clampf(desired.y,85.0,452.0))
-	for i in range(3):
-		if i == RULES.SAEBOM or rules.party_hp[i] <= 0: continue
-		var buddy:Vector2 = hunters[i].position
-		var min_gap := minf(25.0,base.distance_to(buddy))
-		if candidate.distance_to(buddy) < min_gap-.1: return base
-	var min_deer_gap := minf(32.0,base.distance_to(deer.position))
-	if candidate.distance_to(deer.position) < min_deer_gap-.1: return base
-	return candidate
-
 static func _saebom_hop_envelope(phase:float) -> float:
 	return smoothstep(.09,.34,phase)*(1.0-smoothstep(.81,1.0,phase))
-
-func _saebom_palm_metric(hero:SaebomRig) -> Vector3:
-	if not hero.has_anchor("hand.R"): return Vector3.INF
-	var rig:Skeleton3D = hero.skeleton
-	rig.force_update_all_bone_transforms()
-	var palm := rig.find_bone("hand.R")
-	return _stone_metric_point(hero.camera,hero.display,rig.to_global(rig.get_bone_global_pose(palm).origin))
 
 func _stone_metric_point(camera:Camera3D, display:Sprite2D, world_point:Vector3) -> Vector3:
 	var inv := battlefield.get_global_transform().affine_inverse()
@@ -4861,22 +4816,6 @@ func _deer_stone_capsule() -> Dictionary:
 		return {}
 	var radius := clampf(a.distance_to(b)*.30,.32,.62) if _prey_is_adult() else clampf(a.distance_to(b)*.30,.21,.43)
 	return {"a":a, "b":b, "radius":radius}
-
-func _ensure_stone_overlay() -> void:
-	if is_instance_valid(stone_overlay):
-		return
-	stone_overlay = layer(battlefield)
-	stone_overlay.z_index = 2
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0.0,.25,.57,1.0])
-	gradient.colors = PackedColorArray([Color.WHITE,Color(1,1,1,.65),Color(1,1,1,.15),Color(1,1,1,0)])
-	stone_glow = GradientTexture2D.new()
-	stone_glow.width = 128
-	stone_glow.height = 128
-	stone_glow.fill = GradientTexture2D.FILL_RADIAL
-	stone_glow.fill_from = Vector2(.5,.5)
-	stone_glow.fill_to = Vector2(1,.5)
-	stone_glow.gradient = gradient
 
 func update_combat_ui(delta := 0.0) -> void:
 	var weight := 1.0-exp(-delta*15.0)

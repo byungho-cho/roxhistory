@@ -72,10 +72,6 @@ func apply_growth(index: int, multiplier: float) -> void:
 	party_max_hp[index] = roundi(PARTY_HP[index] * multiplier)
 	party_hp[index] = party_max_hp[index]
 
-func enable_motion_trial() -> void:
-	deer_max_hp = MAX_HP * 10
-	deer_hp = deer_max_hp
-
 func living_from(start: int) -> int:
 	for offset in party_hp.size():
 		var index := (start+offset)%party_hp.size()

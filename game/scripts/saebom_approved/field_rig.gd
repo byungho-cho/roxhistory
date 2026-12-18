@@ -123,50 +123,6 @@ func _project(pos:Vector3)->Vector2:
 	if projection.is_valid():return projection.call(view,pos)
 	return view.position+(view.display.position+view.camera.unproject_position(pos)*view.display.scale)*view.scale
 
-func shape_throw(frame:float) -> void:
-	var volley:=smoothstep(0.,5.,frame)*(1.-smoothstep(31.,45.,frame))
-	var coil:=smoothstep(27.,41.,frame)*(1.-smoothstep(41.,53.,frame))
-	var gather:=smoothstep(48.,60.,frame)*(1.-smoothstep(63.,70.,frame))
-	var follow:=smoothstep(63.,69.,frame)*(1.-smoothstep(70.,83.,frame))
-	var absorb:=smoothstep(68.,74.,frame)*(1.-smoothstep(75.,85.,frame))
-	var phase:=(frame-8.)*TAU/8.
-	# Lead with the chest, let the free arm follow the turn through a wider arc.
-	turn_joint("Spine",Vector3.UP,volley*(2.+5.*cos(phase+.70))-12.*coil-9.*gather+15.*follow)
-	turn_joint("Spine01",Vector3.RIGHT,3.*coil-5.*gather+6.*follow+4.*absorb)
-	turn_joint("Spine02",Vector3.FORWARD,volley*2.4*sin(phase+.35)+7.*coil-9.*follow)
-	turn_joint("LeftShoulder",Vector3.FORWARD,-3.*gather+5.*follow)
-	turn_joint("LeftArm",Vector3.UP,12.*coil-8.*gather+10.*follow)
-	turn_joint("LeftForeArm",Vector3.RIGHT,-6.*coil+7.*follow)
-	turn_joint("RightShoulder",Vector3.UP,-6.*gather+10.*follow)
-	turn_joint("RightArm",Vector3.UP,-8.*gather+6.*follow)
-	if volley<.001:return
-	var side:=(rig.get_bone_global_rest(rig.find_bone("LeftArm")).origin-rig.get_bone_global_rest(rig.find_bone("RightArm")).origin).normalized()
-	var up:=Vector3.UP
-	side=side.slide(up).normalized()
-	var front:=side.cross(up).normalized()
-	var open:=(1.+cos(phase))*.5
-	var sweep:=sin(phase)
-	var four:=smoothstep(21.,34.,frame)
-	for i in 2:
-		var throwing:=i==0
-		var prefix:="Right" if throwing else "Left"
-		var arm:=rig.find_bone(prefix+"Arm")
-		var elbow:=rig.find_bone(prefix+"ForeArm")
-		var hand:=rig.find_bone(prefix+"Hand")
-		var length:=joint_pos(arm).distance_to(joint_pos(elbow))+joint_pos(hand).distance_to(joint_pos(elbow))
-		var offset:Vector3
-		var pole:Vector3
-		if throwing:
-			# The outward and return paths form an oval, meeting without a hard stop.
-			offset=front*(.31+.54*open)+side*(-.27+.28*open+.17*sweep)+up*(-.27+.35*open-.13*sweep+.12*four)
-			pole=-side*.87-up*.52+front*.08*sweep
-		else:
-			var counter:=sin(phase-.72)
-			offset=side*(.35+.13*open+.10*four)+up*(-.44+.14*counter+.11*four)+front*(.23-.15*counter)
-			pole=side*.83-up*.63
-		var goal:=joint_pos(arm)+length*offset
-		reach(arm,elbow,hand,joint_pos(hand).lerp(goal,volley*(.95 if throwing else .70)),pole)
-
 func turn_joint(bone:String,axis:Vector3,degrees:float) -> void:
 	var i:=rig.find_bone(bone)
 	if i>=0:
@@ -198,13 +154,6 @@ func reach(a:int,b:int,c:int,goal:Vector3,pole:Vector3) -> void:
 	var elbow:=root+dir*along+normal*sqrt(maxf(0.,l1*l1-along*along))
 	point_joint(a,b,elbow)
 	point_joint(b,c,root+dir*depth)
-
-
-func rotate_about(id:int,axis:Vector3,degrees:float)->void:
-	var q:=rig.get_bone_global_pose(id).basis.orthonormalized().get_rotation_quaternion()
-	var p:=rig.get_bone_parent(id)
-	var parent_q:=Quaternion.IDENTITY if p<0 else rig.get_bone_global_pose(p).basis.orthonormalized().get_rotation_quaternion()
-	rig.set_bone_pose_rotation(id,(parent_q.inverse()*Quaternion(axis,deg_to_rad(degrees))*q).normalized())
 
 
 func return_pose(f:float)->void:

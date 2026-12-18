@@ -86,22 +86,6 @@ func sample_bite(age: float, contact: float, from_point: Vector2, to_point: Vect
 	queue_redraw()
 
 
-func sample_charge(age: float, view: HybridCharacter, floor_point: Vector2, project: Callable) -> void:
-	if age < last_sample: reset()
-	last_sample = age
-	live_skill = true
-	skill_age = age
-	skill_ground = floor_point
-	if age < RETREAT_TRACE_SECONDS:
-		for side in SOLE_BONES.size():
-			var joint: int = view.skeleton.find_bone(SOLE_BONES[side])
-			var sole: Vector3 = view.skeleton.to_global(view.skeleton.get_bone_global_pose(joint) * SOLE_OFFSETS[side])
-			var planted: Vector3 = view.skeleton.to_global(view.skeleton.get_bone_global_rest(joint) * SOLE_OFFSETS[side])
-			var height: float = (sole.y - planted.y) / view.skeleton.global_basis.y.length()
-			_track_sole(side, height, project.call(view, sole), project.call(view, Vector3(sole.x, planted.y, sole.z)))
-	queue_redraw()
-
-
 func contact(point: Vector2, skill: bool) -> void:
 	if skill:
 		charge_hit = point

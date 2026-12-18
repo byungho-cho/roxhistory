@@ -6,13 +6,6 @@ var active_tex:Texture2D
 var batch_points:PackedVector2Array
 var batch_colors:PackedColorArray
 var batch_tris:PackedInt32Array
-func draw_wings(layer:Node2D,tex:Texture2D,center:Vector2,elapsed:float,scale0:float=1.,front:bool=false):
- active_tex=tex
- layer.draw_set_transform(center,0.,Vector2.ONE*scale0)
- batch_points.clear(); batch_colors.clear(); batch_tris.clear()
- _draw_wings(layer,Vector2.ZERO,elapsed,front)
- if not batch_tris.is_empty():RenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(),batch_tris,batch_points,batch_colors)
- layer.draw_set_transform(Vector2.ZERO)
 func draw_ally(layer:Node2D,tex:Texture2D,feet:Vector2,elapsed:float,scale0:float=1.,front:bool=false):
  active_tex=tex
  layer.draw_set_transform(feet,0.,Vector2.ONE*scale0)

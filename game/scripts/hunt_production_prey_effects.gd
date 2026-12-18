@@ -24,16 +24,6 @@ func _soft_light(center:Vector2,extent:Vector2,tint:Color,alpha:float,layer:Node
 	if alpha>0.0:layer.draw_texture_rect(soft,Rect2(center-extent*.5,extent),false,Color(tint,alpha))
 
 ## Bounds of an actual projected floor ellipse, not head/camera screen-center.
-func draw_ground_ring(layer: Node2D, bounds: Rect2, allied: bool) -> void:
-	if not bounds.has_area():return
-	var spread:=bounds.size/.62
-	var disk:=Rect2(bounds.get_center()-spread*.5,spread)
-	var rich:=Color("1b9df0") if allied else Color("e33830")
-	var core:=Color("c2f6ff") if allied else Color("ffbeb1")
-	layer.draw_texture_rect(floor_light_wash,disk,false,Color(rich,.86))
-	layer.draw_texture_rect(floor_light_halo,disk,false,Color(rich,.90))
-	layer.draw_texture_rect(floor_light_core,disk,false,Color(core,.96))
-
 ## Continuous charge trail history: call only for actual native movement.
 static func sample_wake(wake: Array, tip: Vector2, foot: Vector2, clock: float) -> void:
 	prune_wake(wake,clock)

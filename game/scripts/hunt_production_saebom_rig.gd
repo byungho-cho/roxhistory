@@ -69,14 +69,6 @@ func animate(delta:float,movement:Vector2,phase:float,walking:bool,action:String
   resident_sample("idle",clock)
 
 # The release scheduler may sample the authored 2SP native release without moving the unit.
-func sample_native_release(key:String,native_seconds:float) -> void:
- if not is_instance_valid(animation):return
- var clip:String = CLIP_MAP.get(key,"idle")
- animation.play(clip)
- animation.advance(0.0)
- animation.seek(clampf(native_seconds,0.0,animation.get_animation(clip).length),true)
- skeleton.force_update_all_bone_transforms()
-
 func has_anchor(bone_name:String) -> bool:
  return is_instance_valid(skeleton) and skeleton.find_bone(bone_name)>=0
 

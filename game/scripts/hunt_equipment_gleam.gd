@@ -26,18 +26,6 @@ static func spear(layer: Node2D, _soft: Texture2D, tip: Vector2, hand: Vector2) 
 	_halo(layer,center,Vector2(length*2.0,length*1.22),axis.angle(),Color(.26,.64,1,.25))
 	_halo(layer,center,Vector2(length*1.46,length*.71),axis.angle(),Color(.57,.85,1,.36))
 
-static func blade_glow(layer: CanvasItem, palm: Vector2, direction: Vector2) -> void:
-	if not palm.is_finite() or direction.is_zero_approx(): return
-	var heading := direction.normalized()
-	var center := palm+heading*12.0
-	_halo(layer,center,Vector2(37,23),heading.angle(),Color(1.0,.75,.26,.49))
-	_halo(layer,center+heading*3.0,Vector2(25,13),heading.angle(),Color(1.0,.93,.67,.59))
-
-static func blade_core(layer: CanvasItem, palm: Vector2, direction: Vector2) -> void:
-	if not palm.is_finite() or direction.is_zero_approx(): return
-	var heading := direction.normalized()
-	_halo(layer,palm+heading*12.0,Vector2(22,14),heading.angle(),Color(1.0,.96,.77,.39))
-
 static func shield(layer: Node2D, _soft: Texture2D, view: HybridCharacter) -> void:
 	var mesh: MeshInstance3D = view.shield
 	if not is_instance_valid(mesh) or not mesh.is_visible_in_tree() or not mesh.mesh is QuadMesh: return

@@ -85,38 +85,3 @@ static func tag_deer(mesh,rig):
  print("HORN_ONLY_VERTICES ",tagged)
  _remember_mask("deer",old,bindings,fresh)
  mesh.mesh=fresh;mesh.set_meta("simple_deer_regions",true)
-
-
-
-
-
-
-static func mark_body(mesh:MeshInstance3D,rig:Skeleton3D):
- var old=mesh.mesh
- var bindings=PackedByteArray()
- for bind in mesh.skin.get_bind_count():
-  var bone=mesh.skin.get_bind_bone(bind)
-  if bone<0:bone=rig.find_bone(mesh.skin.get_bind_name(bind))
-  var name=rig.get_bone_name(bone)
-  bindings.append(1 if "Hand" not in name and "Arm" not in name and "Shoulder" not in name else 0)
- var cached=_cached_mask("body",old,bindings)
- if cached!=null:
-  mesh.mesh=cached;return
- var a=old.surface_get_arrays(0)
- var verts=a[Mesh.ARRAY_VERTEX];var bones=a[Mesh.ARRAY_BONES];var weights=a[Mesh.ARRAY_WEIGHTS]
- var colors=PackedColorArray()
- var count=bones.size()/verts.size()
- for i in verts.size():
-  var bw=0.
-  for k in count:
-   if bindings[bones[i*count+k]]:bw+=weights[i*count+k]
-  colors.append(Color(bw,0.,0.,1.))
- a[Mesh.ARRAY_COLOR]=colors
- var new=ArrayMesh.new()
- for i in old.get_blend_shape_count():new.add_blend_shape(old.get_blend_shape_name(i))
- new.blend_shape_mode=old.blend_shape_mode
- new.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,old.surface_get_blend_shape_arrays(0))
- new.surface_set_material(0,old.surface_get_material(0))
- _remember_mask("body",old,bindings,new)
- mesh.mesh=new
-

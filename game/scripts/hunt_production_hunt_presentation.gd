@@ -175,22 +175,6 @@ func draw_spear_glow(layer: Node2D, tip: Vector2, hand: Vector2, visual_clock: f
 	layer.draw_set_transform(Vector2.ZERO)
 
 ## Project the actual club circumference, not a glow over Uram's hand or body.
-static func club_head_samples(club: MeshInstance3D) -> PackedVector3Array:
-	var points:=PackedVector3Array()
-	if not is_instance_valid(club) or club.mesh==null or not club.visible:return points
-	var box:=club.get_aabb()
-	var center:=box.get_center()
-	for i in 8:
-		var phase:=TAU*float(i)/8.
-		points.append(club.to_global(Vector3(box.end.x-box.size.x*.11,center.y+box.size.y*.43*cos(phase),center.z+box.size.z*.43*sin(phase))))
-	return points
-
-func draw_club_glow(layer: Node2D, projected_samples: PackedVector2Array) -> void:
-	for mark in projected_samples:
-		if not mark.is_finite():continue
-		_light(layer,mark,Vector2(13,11),Color("e96c23"),.24)
-		_light(layer,mark,Vector2(5,4),Color("ffbc64"),.33)
-
 ## Use one point: held stone or active projectile. Do not draw while prop is hidden.
 
 func draw_round_icon(layer:Node2D,center:Vector2,icon:Texture2D,alpha:float,side:float)->void:

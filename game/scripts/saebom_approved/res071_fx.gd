@@ -44,23 +44,6 @@ static func draw_skill(layer: Node2D, age: float, head: Vector2, scale: float, f
 	_atlas(layer, SKILL_SPIRIT, frame, Vector2i(320, 224), Vector2i(6, 7),
 		head, Vector2(160, 139), scale, facing)
 
-static func draw_knife(layer: Node2D, frame: int, from: Vector2, target: Vector2, scale: float) -> void:
-	if frame < 62 or frame > SKILL_GROUND_FRAME: return
-	var phase := clampf((frame - 65.0) / 7.0, 0.0, 1.0)
-	var tip := from.lerp(target, phase) - Vector2(0, 10.0 * sin(PI * phase) * scale)
-	var length := (35.0 + 105.0 * smoothstep(0.0, 1.0, phase * 1.7)) * smoothstep(61.0, 65.0, frame) * scale
-	var size := Vector2(length, length * .38)
-	var cell := Vector2((frame - 62) % 4 * 384, floori((frame - 62) / 4.0) * 128)
-	layer.draw_set_transform(tip, (target - from).angle())
-	layer.draw_texture_rect_region(SKILL_BLADE[0], Rect2(Vector2(-size.x, -size.y * .5), size), Rect2(cell, Vector2(384, 128)))
-	layer.draw_set_transform_matrix(Transform2D.IDENTITY)
-
-static func draw_ground_hit(layer: Node2D, age: float, floor_point: Vector2, scale: float) -> void:
-	var frame := frame_at(age)
-	if frame < 0 or frame >= 18: return
-	_atlas(layer, SKILL_GROUND, frame, Vector2i(240, 160), Vector2i(6, 3),
-		floor_point, Vector2(120, 104), scale)
-
 static func draw_rally(layer: Node2D, age: float, feet: Vector2, scale: float, facing: float) -> void:
 	var frame := frame_at(age)
 	if frame < 20 or frame >= 124:

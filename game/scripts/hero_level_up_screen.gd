@@ -560,12 +560,6 @@ func rise_celebration(value: float) -> void:
 	celebration_lift = value
 	celebration_text.position.y = -value
 
-func make_wood_button(button: Button, label: String) -> void:
-	var area := Rect2(Vector2.ZERO, button.size)
-	picture(button, "levelup-wood-cta-blank.png", area, TextureRect.STRETCH_SCALE)
-	text_at(button, label, area, 36, Color("371c06"), HORIZONTAL_ALIGNMENT_CENTER, true)
-	button.focus_mode = Control.FOCUS_NONE
-
 func apply_skill_outline(label: Label) -> void:
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 3)

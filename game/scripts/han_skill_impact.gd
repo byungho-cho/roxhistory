@@ -56,12 +56,3 @@ static func make_contact_glow() -> GradientTexture2D:
 	gradient.colors = PackedColorArray([Color(1,1,1,.95), Color(1,1,1,.65), Color(1,1,1,.18), Color(1,1,1,0)])
 	glow.gradient = gradient
 	return glow
-
-static func draw_chain_flash(layer: CanvasItem, glow: Texture2D, point: Vector2, elapsed: float, scale_factor := 1.0) -> void:
-	var peak := 1.0 - smoothstep(.025, .155, elapsed)
-	if peak <= 0.0:
-		return
-	var spread := Vector2(93, 70) * scale_factor
-	var core := Vector2(28, 24) * scale_factor
-	layer.draw_texture_rect(glow, Rect2(point - spread * .5, spread), false, Color("36afff", peak * .85))
-	layer.draw_texture_rect(glow, Rect2(point - core * .5, core), false, Color("f2fcff", peak))

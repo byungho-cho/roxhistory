@@ -102,15 +102,6 @@ func sample_review_slam(age:float) -> void:
 	if age>=1.62 and age<2.21:
 		shield.set_meta("review_ground_point",skeleton.to_global(Vector3(local.origin.x,0.,local.origin.z)))
 
-func _bash_aim(tip: int, joints: Array, goal: Vector3) -> void:
-	for iteration in 9:
-		for joint: int in joints:
-			var center := skeleton.get_bone_global_pose(joint).origin
-			var from := skeleton.get_bone_global_pose(tip).origin-center
-			var towards := goal-center
-			if from.length_squared() > .000001 and towards.length_squared() > .000001:
-				_rotate_around_bone(joint,Quaternion.IDENTITY.slerp(Quaternion(from.normalized(),towards.normalized()),.65))
-
 func projected_shield_height(camera: Camera3D) -> float:
 	var top := camera.unproject_position(shield.to_global(Vector3(0, SHIELD_RIM, 0)))
 	var bottom := camera.unproject_position(shield.to_global(Vector3(0, -SHIELD_RIM, 0)))

@@ -163,41 +163,6 @@ func draw(canvas: CanvasItem, now: float, shield: Vector2, waist: Vector2, foot:
 
 
 
-func _draw_bull_head(canvas: CanvasItem, flight: float, launch: Vector2, target: Vector2, scale_factor: float, facing: float, range_px: float) -> void:
-	if flight < 0. or flight >= 18.:
-		return
-	var ray := target-launch
-	var reach := ray.length()
-	if reach < 1. or range_px <= reach: return
-	var direction := ray/reach
-	var u := clampf(flight/3.3,0.,1.)
-	var exit_u := clampf((flight-3.3)/14.7,0.,1.)
-	var distance_px := reach * u*(.82+.18*u)
-	# Carry the release velocity through impact and ease off toward the exit.
-	var tangent := minf(reach*2.*1.18,1.85*(range_px-reach))
-	distance_px += exit_u*(tangent+(range_px-reach-tangent)*exit_u)
-	var progress := clampf(distance_px/range_px,0.,1.)
-	var size_curve := progress*(1.46-.46*progress)
-	var width := scale_factor*lerpf(34.,148.,size_curve)
-	var size := Vector2(width,width*301./384.)
-	var muzzle := Vector2(.80,.84)
-	var aim_angle := atan2(direction.y,absf(direction.x))-.57
-	var tip := launch+direction*distance_px
-	canvas.draw_set_transform(tip,aim_angle*facing,Vector2(facing,1.))
-	var wake := smoothstep(0.,3.8,flight)*(1.-smoothstep(.51,.97,progress))
-	for lane in 3:
-		var points := PackedVector2Array()
-		var colors := PackedColorArray()
-		for j in 12:
-			var t := j/11.
-			var curl := sin(4.4*t+.22*flight+lane)*.052*t
-			var behind := minf(distance_px*.68,width*.68)*t
-			points.append(Vector2(-width*.44-behind,size.y*(-.41+.13*lane+curl)-behind*.34))
-			colors.append(Color(1.,.57+.075*lane,.24,.42*wake*sin(PI*t)*(1.-.35*t)))
-		canvas.draw_polyline_colors(points,colors,maxf(.8,width*.021),true)
-	_draw_jingak_surface(canvas,size,muzzle,flight,progress)
-	canvas.draw_set_transform(Vector2.ZERO)
-
 # Warp and dissolve the rear of the mane first. Keep the face and horns legible.
 func _draw_jingak_surface(canvas: CanvasItem, size: Vector2, muzzle: Vector2, flight: float, progress: float) -> void:
 	const NX := 18

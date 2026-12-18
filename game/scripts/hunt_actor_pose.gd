@@ -97,17 +97,6 @@ func screen_anchor()->Vector2:
 	var point=skeleton.global_transform*skeleton.get_bone_global_pose(bone).origin
 	return preview.position+(preview.display.position+preview.camera.unproject_position(point)*preview.display.scale)*preview.scale
 
-func face_support(target:Vector2)->void:
-	# Calibrate the authored palm gesture, then invert the current camera's
-	# ground projection. Actor ground markers are not always at chest centers.
-	var origin=preview.camera.unproject_position(Vector3.ZERO)
-	var x=preview.camera.unproject_position(Vector3.RIGHT)-origin
-	var z=preview.camera.unproject_position(Vector3.BACK)-origin
-	for i in 2:
-		var delta=target-screen_anchor()
-		var world=Vector2(delta.cross(z),x.cross(delta))/x.cross(z)
-		preview.pivot.rotation.y=atan2(world.x,world.y)-support_yaw
-
 func configure(battle:bool, angles := Hunt.BattlefieldCamera.DEFAULT_ANGLES)->void:
 	if preview is SaebomResident:preview.saebom_combat_view=battle
 	var animal := ANIMALS.has(key)

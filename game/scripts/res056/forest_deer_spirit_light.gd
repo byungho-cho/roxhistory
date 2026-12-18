@@ -37,36 +37,6 @@ func glow(layer: Node2D, center: Vector2, size: Vector2, tint: Color, alpha: flo
 	if alpha > 0.002:
 		layer.draw_texture_rect(soft, Rect2(center-size*0.5, size), false, Color(tint, alpha))
 
-func draw_cast(layer: Node2D, hoof: Vector2, tip: Vector2, progress: float, armed: bool,
-		wake: Array, clock: float, parry_clock: float, ring: Texture2D) -> void:
-	var release := 1.0-smoothstep(0.02, 0.33, parry_clock) if parry_clock >= 0.0 else 1.0
-	if wake.size() >= 2 and release > 0.0:
-		draw_wake(layer, wake, clock, release)
-	if progress < 0.0:
-		return
-	if progress >= 1.0:
-		if armed:
-			glow(layer, tip, Vector2(39, 29), JADE, 0.67)
-			glow(layer, tip, Vector2(15, 10), PEARL, 0.82)
-		return
-
-	# Retain the native floor warning, contraction and final hold.
-	var power := smoothstep(0.01, 0.20, progress)
-	var contraction := lerpf(1.0, 0.04, smoothstep(0.07, 0.65, progress))
-	var ring_fade := power * (1.0-smoothstep(0.59, 0.68, progress))
-	var extent := Vector2(68, 26) * contraction
-	glow(layer, hoof, extent*1.47, JADE, ring_fade*0.45)
-	layer.draw_texture_rect(ring, Rect2(hoof-extent*0.5,extent), false, Color(MINT, ring_fade*0.73))
-	for i in 7:
-		var angle := i*2.39996 + progress*1.12
-		var pos := hoof + Vector2(cos(angle), sin(angle)*0.32)*contraction*(36.0+float(i%3)*8.0)
-		glow(layer, pos, Vector2(11, 7), MINT, ring_fade*(0.32+0.18*sin(i*1.7+progress*7.0)))
-	var focus := smoothstep(0.56, 0.66, progress)
-	var crest := 1.0 + 0.28*smoothstep(0.94, 1.0, progress)
-	glow(layer, hoof, Vector2(44, 29)*crest, JADE, focus*0.62)
-	glow(layer, hoof, Vector2(24, 14)*crest, MINT, focus*0.81)
-	glow(layer, hoof, Vector2(10, 7)*crest, PEARL, focus*0.83)
-
 func draw_wake(layer: Node2D, wake: Array, clock: float, release: float, compact := false) -> void:
 	if wake.size() < 2 or release <= 0.0:
 		return

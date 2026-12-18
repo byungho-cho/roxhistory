@@ -201,13 +201,6 @@ static func paint_cuts(layer:Node2D,f:float,home:Vector2,prey:Vector2,sc:float)-
 			scratch(layer,center,angle,(23.+i*3.+5.*(1.-fade))*sc*1.5,(3.8+i*.5)*sc*1.5,fade)
 			sparks(layer,center,hit,i,sc,true)
 
-static func spirit_arm_point(p:Vector2,turn:float)->Vector2:
-	var shoulder:=Vector2(67,74)
-	var a:=Vector2(45,54)
-	var region:=1.-smoothstep(10.,31.,Geometry2D.get_closest_point_to_segment(p,a,shoulder).distance_to(p))
-	var lock:=smoothstep(1.,19.,shoulder.distance_to(p))*(1.-smoothstep(56.,72.,p.x))*smoothstep(40.,49.,p.y)
-	return shoulder+(p-shoulder).rotated(turn*region*lock)
-
 static var tail_drag:=Vector2.ZERO
 static func spirit_presence_point(p:Vector2,opening:float)->Vector2:
 	# One broad shoulder/wing breath, never an isolated wrist or elbow twitch.
@@ -226,106 +219,6 @@ static var headpiece_detach:=0.
 static func headpiece_mask(p:Vector2)->float:
 	return smoothstep(31.,42.,p.x)*(1.-smoothstep(108.,117.,p.x))*smoothstep(3.,10.,p.y)*(1.-smoothstep(40.,48.,p.y))
 static var arm_meshes:Dictionary={}
-static func paint_spirit(layer:Node2D,turn:float,alpha:float)->void:
-	var cell:Array=Crane.SPIRIT_FRAMES[56]
-	var size:=Vector2(cell[3],cell[4])
-	var tex:Texture2D=Crane.SPIRIT_PAGES[cell[0]]
-	var key:=roundi(turn*100.)*101+roundi(headpiece_detach*100.)+roundi(tail_drag.x*3.)*100000
-	if arm_meshes.has(key):
-		layer.draw_mesh(arm_meshes[key],tex,Transform2D.IDENTITY,Color(1.,.98,.91,alpha))
-		return
-	var origin:=Vector2(cell[1],cell[2])
-	var vertices:=PackedVector3Array()
-	var coords:=PackedVector2Array()
-	var colors:=PackedColorArray()
-	var indices:=PackedInt32Array()
-	const COLS:=20
-	const ROWS:=22
-	for y in ROWS+1:
-		for x in COLS+1:
-			var p:=size*Vector2(float(x)/COLS,float(y)/ROWS)
-			var v:=spirit_presence_point(p,turn)
-			vertices.append(Vector3(v.x,v.y,0.))
-			colors.append(Color(1.,1.,1.,1.-headpiece_detach*headpiece_mask(p)))
-			coords.append((origin+p.clamp(Vector2(.5,.5),size-Vector2(.5,.5)))/tex.get_size())
-			if x<COLS and y<ROWS:
-				var i:=y*(COLS+1)+x
-				indices.append_array(PackedInt32Array([i,i+1,i+COLS+1,i+1,i+COLS+2,i+COLS+1]))
-	var arrays:=[]
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX]=vertices
-	arrays[Mesh.ARRAY_COLOR]=colors
-	arrays[Mesh.ARRAY_TEX_UV]=coords
-	arrays[Mesh.ARRAY_INDEX]=indices
-	var mesh:=ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	arm_meshes[key]=mesh
-	layer.draw_mesh(mesh,tex,Transform2D.IDENTITY,Color(1.,.98,.91,alpha))
-
-static func spirit_blade(layer:Node2D,palm:Vector2,angle:float,pulse:float,opacity:float)->void:
-	var axis:=Vector2.from_angle(angle)
-	var normal:=axis.orthogonal()
-	var hilt:=palm+axis*2.
-	var ridge:=PackedVector2Array()
-	var spine:=PackedVector2Array()
-	var edge:=PackedVector2Array()
-	for i in 15:
-		var t:=float(i)/14.
-		var center:=hilt+axis*(t*51.)+normal*(6.*t*t)
-		var width:=(.7+3.8*pow(sin(PI*t),.80))*(1.-smoothstep(.78,1.,t))
-		ridge.append(center)
-		spine.append(center-normal*width*.70)
-		edge.append(center+normal*width)
-	var reverse_ridge:=ridge.duplicate()
-	reverse_ridge.reverse()
-	spine.append_array(reverse_ridge)
-	edge.append_array(reverse_ridge)
-	layer.draw_colored_polygon(spine,Color(1.,.77,.21,.94*opacity))
-	layer.draw_colored_polygon(edge,Color(1.,.99,.78,.99*opacity))
-	layer.draw_line(palm-axis*4.,hilt,Color(1.,.73,.31,.95*opacity),2.1,true)
-	layer.draw_line(hilt-normal*3.,hilt+normal*3.,Color(1.,.95,.68,opacity),1.4,true)
-	if absf(pulse)<.01:return
-	var fan:=PackedVector2Array()
-	for i in 19:
-		var u:=float(i)/18.
-		var dir:=Vector2.from_angle(angle-(1.-u)*pulse*1.22)
-		fan.append(palm+dir*(46.+3.*u)+dir.orthogonal()*4.)
-	ribbon(layer,fan,3.8,Color(1.,.61,.12,.44*absf(pulse)*opacity))
-	ribbon(layer,fan,1.45,Color(1.,.96,.63,.94*absf(pulse)*opacity))
-
-static func crane_whole_path(f:float,home:Vector2,prey:Vector2,sc:float)->Vector2:
-	var origin:=home+Vector2(0.,-19.)*sc
-	var axis:=home.direction_to(prey)
-	var load:=origin-axis*12.*sc+Vector2.UP*3.*sc
-	# The blade reaches the target at64; the body continues past it without a stop.
-	var contact:=prey-axis*88.*sc+Vector2.DOWN*7.*sc
-	var exit_point:=prey+axis*180.*sc+Vector2.UP*6.*sc
-	if f<50.:return origin
-	if f<56.:return origin.lerp(load,smoothstep(50.,56.,f))
-	if f<64.:
-		var u:=pow(clampf((f-56.)/8.,0.,1.),1.35)
-		return load.bezier_interpolate(load+axis*27.*sc+Vector2.UP*8.*sc,contact-axis*22.*sc,contact,u)
-	return contact.lerp(exit_point,clampf((f-64.)/12.,0.,1.))
-
-static func crane_cut_trail(layer:Node2D,f:float,prey:Vector2,sc:float)->void:
-	if f<61. or f>=81.:return
-	var head:=smoothstep(61.,66.,f)
-	var tail:=smoothstep(66.,81.,f)
-	if head-tail<.02:return
-	var center:=prey+Vector2.UP*35.*sc
-	var points:=PackedVector2Array()
-	for k in 26:
-		var u:=lerpf(tail,head,float(k)/25.)
-		var a:=center+Vector2(-58.,-18.)*sc
-		var b:=center+Vector2(4.,1.)*sc
-		var c:=center+Vector2(66.,20.)*sc
-		points.append(a.lerp(b,u).lerp(b.lerp(c,u),u))
-	var alpha:=1.-smoothstep(67.,81.,f)
-	ribbon(layer,points,8.2*sc,Color(1.,.58,.10,.24*alpha))
-	ribbon(layer,points,4.5*sc,Color(1.,.83,.32,.88*alpha))
-	ribbon(layer,points,1.55*sc,Color(1.,1.,.89,alpha))
-
-
 const GEUMHAK_POSES := [preload("res://scripts/saebom_approved/geumhak_v16/pose0.png"),preload("res://scripts/saebom_approved/geumhak_v16/pose1.png"),preload("res://scripts/saebom_approved/geumhak_v16/pose2.png")]
 
 static func draw_geumhak_pose(layer:Node2D,index:int,alpha:float,sc:float)->void:
@@ -448,26 +341,6 @@ static func paint_flying_headpiece(layer:Node2D,alpha:float)->void:
 		arrays[Mesh.ARRAY_VERTEX]=vertices;arrays[Mesh.ARRAY_TEX_UV]=uv;arrays[Mesh.ARRAY_COLOR]=colors;arrays[Mesh.ARRAY_INDEX]=indices
 		headpiece_mesh=ArrayMesh.new();headpiece_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	layer.draw_mesh(headpiece_mesh,tex,Transform2D.IDENTITY,Color(1.,.98,.86,alpha))
-
-static func crane_bird_orbit(layer:Node2D,f:float,home:Vector2,prey:Vector2,sc:float)->void:
-	if f<6. or f>72.:return
-	var t:=clampf((f-6.)/66.,0.,1.)
-	var cell:Array=Crane.SPIRIT_FRAMES[56]
-	var size:=2.475*sc
-	var origin:=home+Vector2(0.,-19.)*sc+(Vector2(cell[5],cell[6])+Vector2(78,27))*size
-	var pos:=crane_bird_position(t,origin,prey,sc)
-	var direction:=crane_bird_position(minf(1.,t+.012),origin,prey,sc)-crane_bird_position(maxf(0.,t-.012),origin,prey,sc)
-	var fade:=smoothstep(0.,.06,t)*(1.-smoothstep(.90,1.,t))
-	var face:=1. if direction.x>=0. else -1.
-	var bank:=clampf(atan2(direction.y,absf(direction.x)),-.55,.55)*face
-	var trail:=PackedVector2Array()
-	for i in 15:
-		trail.append(crane_bird_position(maxf(0.,t-float(14-i)*.0025),origin,prey,sc))
-	ribbon(layer,trail,1.8*sc,Color(1.,.86,.48,.33*fade))
-	layer.draw_set_transform(pos,bank,Vector2(face*size,size))
-	paint_flying_headpiece(layer,fade)
-	layer.draw_set_transform_matrix(Transform2D.IDENTITY)
-
 
 const HYBRID := [preload("res://scripts/saebom_approved/hybrid_v6/pose0.png"),preload("res://scripts/saebom_approved/hybrid_v6/pose1.png"),preload("res://scripts/saebom_approved/hybrid_v6/pose2.png"),preload("res://scripts/saebom_approved/hybrid_v6/pose3.png")]
 static func avatar_alpha(f:float)->float:

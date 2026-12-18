@@ -112,12 +112,6 @@ func _build_title() -> void:
 		add_child(title_sprite)
 		_request_title_page(0)
 
-func warm_title_until(time: float) -> void:
-	var end := mini(title_frames.size(), ceili(time * title_fps))
-	for i in end:
-		var frame: Variant = title_frames[i]
-		if frame != null: _request_title_page(int(frame.atlas))
-
 func _flow(bottom:bool)->ColorRect:
 	var layer:=ColorRect.new();layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(layer)

@@ -1972,7 +1972,7 @@
       "notes": "Full 216x240 approved composition including Korean label; target 72x80. Disabled alpha already 35%."
     },
     "UI-BUILD-COST-BRUSH": {
-      "file": "res://assets/ui/review-v052/cost-brush.png",
+      "file": "res://assets/ui/building-menu-v001/brush-black-v003.png",
       "source_size": [
         2172,
         724

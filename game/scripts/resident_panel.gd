@@ -43,7 +43,7 @@ func status(id:String)->String:
 	return "일을 배정해 주세요"
 func icon(job:String)->Texture2D:
 	match job:
-		"farmer":return preload("res://assets/ui/resident-work-v001/grain.png")
+		"farmer":return preload("res://assets/ui/resources-approved-v001/seeds.png")
 		"guard":return preload("res://assets/ui/construction-side-v006/outpost.png")
 		"wood","stone":return DemoArt.icon(job)
 	return preload("res://assets/ui/resident-work-v001/resident.png")
@@ -181,14 +181,6 @@ func update_delivery_label(line:Label)->void:
 	if line.text!=message:
 		line.text=message
 		line.add_theme_color_override("font_color",Color("ffb298") if full else Color("d2ece4"))
-
-func textured_action(parent: Control, caption: String, callback: Callable, texture: Texture2D) -> DemoButton:
-	var button := action(parent,caption,callback)
-	button.get_node("AssignmentActionSkin").hide()
-	var art_rect: TextureRect = app.picture(button,texture,Rect2())
-	art_rect.show_behind_parent = true
-	art_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	return button
 
 func show_summary(_page:int=0)->void:
 	if app.screen!="play" or not app.application_active or app.world_map_open:return

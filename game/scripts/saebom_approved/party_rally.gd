@@ -132,35 +132,6 @@ func sigil(c:Node2D,tex:Texture2D,p:Vector2,r:float,t:float,life:float):
   c.draw_polyline(pts,Color(PALE,.93*life),1.45,true)
   arc(c,p,r+6.,.42,a,a+.36,GOLD,2.9,life)
 
-func ground_surge(c:Node2D,tex:Texture2D,t:float,origin:Vector2,dest:Vector2,i:int):
- var birth:=.88+.13*i
- var u:float=(t-birth)/(arrival(i)-birth)
- if u<=0. or u>1.40:return
- var head:=clampf(u,0,1)
- var g:=1.-smoothstep(1.,1.40,u)
- var center:=ground_path(origin,dest,head,i)
- var d:=(dest-origin).normalized()
- for j in range(22):
-  var a:=maxf(0.,head-.45+.45*j/22.)
-  var b:=maxf(0.,head-.45+.45*(j+1)/22.)
-  if b<=a:continue
-  var p:=ground_path(origin,dest,a,i);var q:=ground_path(origin,dest,b,i)
-  var k:=(j+1)/22.
-  c.draw_line(p,q,Color(DEEP_AMBER,g*k*.9),5.+k*14.,true)
-  c.draw_line(p,q,Color(LIGHT_GOLD,g*k*.96),1.8+k*5.,true)
- var n:=d.orthogonal()
- for j in 3:
-  var tip:=center-d*j*9.
-  var width:=22.-j*4.
-  var pts:=PackedVector2Array()
-  for k in 33:
-   var v:float=k/16.-1.
-   pts.append(tip+n*v*width-d*(v*v*13.))
-  c.draw_polyline(pts,Color(DEEP_AMBER,g*.91),5.4,true)
-  c.draw_polyline(pts,Color(PALE,g*(1.-j*.21)),2.6,true)
- glow(c,tex,center,Vector2(52,30),FLARE,g*.96)
- spark(c,center,5.2,PALE,g*.86)
-
 func reception(c:Node2D,tex:Texture2D,p:Vector2,chest:Vector2,t:float,v:int,front:bool,marker_base:=Vector2.INF):
  if t<0. or t>1.5:return
  var life:=1.-smoothstep(.75,1.50,t)

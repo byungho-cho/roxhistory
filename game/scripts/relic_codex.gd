@@ -1102,12 +1102,6 @@ func _hit(parent: Control, id: String, caption: String, rect: Rect2, action: Cal
 		item.add_theme_stylebox_override(style,StyleBoxEmpty.new())
 	return item
 
-func _gold_action(id: String, title: String, rect: Rect2, action: Callable) -> DemoButton:
-	var button := _hit(canvas,id,title,rect,action)
-	_surface(button,Rect2(Vector2.ZERO,rect.size),"f2d493","b58847",Color("ffe0a0"),12,1.4)
-	_text(button,title,Rect2(27,0,rect.size.x-27,rect.size.y),25,INK,true,HORIZONTAL_ALIGNMENT_CENTER)
-	return button
-
 func _badge(parent: Control, value: String, rect: Rect2, fresh := false) -> void:
 	_surface(parent,rect,"952e20" if fresh else "533c20","952e20" if fresh else "533c20",Color("d97854") if fresh else ACCENT,14,1.0)
 	_text(parent,value,rect,20,IVORY if fresh else GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)

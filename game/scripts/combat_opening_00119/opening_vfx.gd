@@ -21,7 +21,7 @@ func _ready():
  var add=CanvasItemMaterial.new();add.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD;material=add
  dim=ColorRect.new();dim.mouse_filter=Control.MOUSE_FILTER_IGNORE;dim.size=viewport_size;dim.color=Color(0,0,0,0);dim.z_index=-5;add_child(dim)
  burst=ColorRect.new();burst.mouse_filter=Control.MOUSE_FILTER_IGNORE;burst.size=viewport_size;var bm=ShaderMaterial.new();bm.shader=preload(ROOT+"/burst.gdshader");bm.set_shader_parameter("viewport_size",viewport_size);bm.set_shader_parameter("origin",center);burst.material=bm;add_child(burst)
- var tex=preload("res://assets/ui/combat-opening-00119/vs-source.png")
+ var tex=preload("res://assets/ui/hunt-prep-02e/vs-stone.png")
  aura=Sprite2D.new();aura.texture=tex;var am=ShaderMaterial.new();am.shader=preload(ROOT+"/stone_aura.gdshader");aura.material=am;add_child(aura)
  for i in 3:
   var s=Sprite2D.new();s.texture=tex;s.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR

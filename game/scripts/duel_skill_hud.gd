@@ -298,10 +298,6 @@ func _panel(parent:Node,rect:Rect2,bg:Color,border:Color,radius:float,width:int)
 	var style:=StyleBoxFlat.new();style.bg_color=bg;style.border_color=border;style.set_border_width_all(width);style.set_corner_radius_all(roundi(radius));p.add_theme_stylebox_override("panel",style);parent.add_child(p);return p
 func _label(parent:Node,value:String,rect:Rect2,px:int)->Label:
 	var l:=Label.new();l.position=rect.position;l.size=rect.size;l.text=value;l.mouse_filter=MOUSE_FILTER_IGNORE;var font:=FontVariation.new();font.base_font=preload("res://assets/fonts/NotoSansKR.ttf");font.variation_opentype={TextServerManager.get_primary_interface().name_to_tag("wght"):700.0};l.add_theme_font_override("font",font);l.add_theme_font_size_override("font_size",px);l.add_theme_color_override("font_color",Color("f7f0d9"));l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;parent.add_child(l);return l
-func _rounded_glow(parent:Node,rect:Rect2,colors:Array,radius:float)->TextureRect:
-	var mask:=_panel(parent,rect,Color.WHITE,Color.TRANSPARENT,radius,0)
-	mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
-	return Art.picture(mask,_glow(colors),Rect2(Vector2.ZERO,rect.size))
 func _glow(colors:Array,middle:=.58)->GradientTexture2D:
 	var texture:=GradientTexture2D.new();texture.width=96;texture.height=96;texture.fill=GradientTexture2D.FILL_RADIAL;texture.fill_from=Vector2(.5,.5);texture.fill_to=Vector2(1,.5);texture.gradient=Gradient.new();texture.gradient.offsets=PackedFloat32Array([0,middle,1]);texture.gradient.colors=PackedColorArray(colors);return texture
 var portrait_feedback_enabled:=false
@@ -552,13 +548,6 @@ var ultimate_rim_halo:TextureRect
 const READY_RIM_NORMAL_TIMES := [0.,.06,.185,.305,.5,1.]
 const READY_RIM_ULTIMATE_TIMES := [0.,.135,.26,.38,.5,1.]
 const READY_RIM_VALUES := [.46,1.,.74,.9,.74,.74]
-func _ready_rim_alpha(age:float,ultimate:bool)->float:
-	# Figma 5371:2 / 5371:22 share the authored two-second opacity timeline.
-	var times:Array=READY_RIM_ULTIMATE_TIMES if ultimate else READY_RIM_NORMAL_TIMES
-	var phase:=fposmod(age,2.)/2.
-	for i in range(1,times.size()):
-		if phase<=times[i]:return lerpf(READY_RIM_VALUES[i-1],READY_RIM_VALUES[i],(phase-times[i-1])/(times[i]-times[i-1]))
-	return .74
 func _circle_material(code:String)->ShaderMaterial:
 	var shader:=Shader.new();shader.code=code
 	var material:=ShaderMaterial.new();material.shader=shader
