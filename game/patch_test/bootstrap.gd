@@ -36,15 +36,7 @@ var cache := ("user://rox-windows-patches-" if windows_channel else "user://rox-
 var index := cache + "current.json"
 var shade:ColorRect
 var popup:CenterContainer
-enum Phase { IDLE, CHECKING, AVAILABLE, CURRENT, DOWNLOADING, VERIFYING, READY, CHECK_FAILED, DOWNLOAD_FAILED,
-	APK_READY, APK_PERMISSION, APK_INSTALLING, APK_INSTALL_FAILED }
-const APK_CHANNEL := "https://github.com/byungho-cho/roxhistory/releases/download/android-apk-channel-0.379.436/apk-latest.json"
-var apk_bridge: Object
-var android_activity: Object
-var installed_apk := {}
-var checking_apk := false
-var apk_selected := false
-var apk_candidate := {}
+enum Phase { IDLE, CHECKING, AVAILABLE, CURRENT, DOWNLOADING, VERIFYING, READY, CHECK_FAILED, DOWNLOAD_FAILED }
 var phase := Phase.IDLE
 var dialog: Control
 var verification_generation := 0
@@ -116,7 +108,6 @@ func _ready() -> void:
 	request.body_size_limit = 8192
 	add_child(request)
 	request.request_completed.connect(request_completed)
-	setup_apk_bridge()
 	if OS.has_feature("android"):
 		system_patch = ANDROID_PATCH.new()
 		_restore_system_patch()
@@ -214,14 +205,12 @@ func leave_title() -> void:
 
 func close_popup()->void:
 	if restart_pending:return
-	if apk_selected and downloading:apk_bridge.cancel()
 	_clear_system_patch()
 	verification_generation += 1
 	if popup.visible:
 		request.cancel_request()
 		discard(cache + "incoming.part")
 	downloading=false
-	checking_apk = false
 	phase = Phase.IDLE
 	progress_bar.hide()
 	if popup.visible:Input.emulate_mouse_from_touch = previous_mouse_emulation
@@ -231,9 +220,7 @@ func close_popup()->void:
 
 func _process(elapsed: float) -> void:
 	advance_restart_countdown(elapsed)
-	if apk_bridge and apk_selected:
-		poll_apk()
-	if phase==Phase.DOWNLOADING and not apk_selected:
+	if phase==Phase.DOWNLOADING:
 		if system_patch_job >= 0:
 			_poll_system_patch(elapsed)
 			return
@@ -250,7 +237,7 @@ func _notification(what: int) -> void:
 		patch_last_progress_ms = Time.get_ticks_msec()
 
 func advance_restart_countdown(seconds: float) -> void:
-	if phase != Phase.READY or not restart_pending or apk_selected or restart_dispatched or restart_remaining < 0.0:return
+	if phase != Phase.READY or not restart_pending or restart_dispatched or restart_remaining < 0.0:return
 	if is_instance_valid(launch_app) and not launch_app.application_active:return
 	restart_remaining = maxf(0.0, restart_remaining - maxf(0.0, seconds))
 	var shown := ceili(restart_remaining)
@@ -261,7 +248,7 @@ func advance_restart_countdown(seconds: float) -> void:
 
 func patch_download_stalled(received:int,now:int)->bool:
 	# Response headers/elapsed wall time are not progress. Only new body bytes
-	# restart the idle window; metadata and native APK transfers keep their policy.
+	# Restart the idle window when the patch makes progress.
 	if received>patch_received:
 		patch_received=received
 		patch_last_progress_ms=now
@@ -284,38 +271,30 @@ func render_phase() -> void:
 		Phase.CHECKING:
 			dialog.render("업데이트 확인 중…","새 버전이 있는지 확인하고 있습니다.","","","",false,"닫기","")
 		Phase.AVAILABLE:
-			dialog.render("앱 업데이트" if apk_selected else "게임 업데이트","새 버전이 준비되었습니다.\n게임 파일을 다운로드할까요?",
-				"다운로드 용량 %.1f MB"%(int(apk_candidate.size)/1000000.0) if apk_selected else transfer_summary(),
-				str(installed_apk.version if apk_selected else ProjectSettings.get_setting("application/config/version",embedded_version))+"   →",apk_candidate.version if apk_selected else candidate.version,false,"나중에","다운로드" if apk_selected else "업데이트 받기")
+			dialog.render("게임 업데이트","새 버전이 준비되었습니다.\n게임 파일을 다운로드할까요?",
+				transfer_summary(),
+				str(ProjectSettings.get_setting("application/config/version",embedded_version))+"   →",candidate.version,false,"나중에","업데이트 받기")
 		Phase.CURRENT:
 			dialog.render("이미 최신 버전입니다","현재 버전으로 게임을 시작할 수 있습니다.","","","",false,"닫기","")
 		Phase.DOWNLOADING:
-			dialog.render("업데이트 다운로드 중","새 게임 파일을 받고 있습니다.\n잠시만 기다려 주세요.",transfer_summary() if not apk_selected else "","","",true,"","")
+			dialog.render("업데이트 다운로드 중","새 게임 파일을 받고 있습니다.\n잠시만 기다려 주세요.",transfer_summary(),"","",true,"","")
 		Phase.VERIFYING:
 			dialog.render("파일 확인 중…","내려받은 게임 파일을 확인하고 있습니다.","","","",true,"","")
 		Phase.READY:
 			dialog.render("업데이트 완료","새 버전을 적용한 뒤 로고와 인트로를 거쳐 게임을 시작합니다.",
 				"%d초 후 자동으로 시작합니다. 터치하면 바로 시작합니다." % ceili(maxf(0.0,restart_remaining)) if failure_message.is_empty() else failure_message,
 				"새 버전",candidate.version,false,"","게임 재실행",220.0)
-		Phase.APK_READY:
-			dialog.render("설치 준비 완료","Android 설치 화면에서 확인해 주세요.","설치 후 게임을 다시 열어 주세요.","새 앱 버전",apk_candidate.version,false,"나중에","설치하기")
-		Phase.APK_PERMISSION:
-			dialog.render("이 앱의 설치 허용이 필요합니다","설정에서 RoxHistory의 앱 설치를 허용해 주세요.","허용한 뒤 돌아와 설치할 수 있습니다.","","",false,"나중에","설정 열기")
-		Phase.APK_INSTALLING:
-			dialog.render("설치 확인 대기","Android 설치 화면에서 확인해 주세요.","설치 후 게임을 다시 열어 주세요.","","",false,"닫기","")
-		Phase.APK_INSTALL_FAILED:
-			dialog.render("앱을 설치하지 못했습니다",failure_message,"기존 앱에서 계속하거나 다시 시도할 수 있습니다.","","",false,"나중에","다시 시도")
 		Phase.CHECK_FAILED, Phase.DOWNLOAD_FAILED:
 			dialog.render("업데이트를 진행하지 못했습니다",failure_message,"연결 상태를 확인한 뒤 다시 시도해 주세요.","","",false,"닫기","다시 시도")
 		_:
 			dialog.render("게임 업데이트","","","","",false,"닫기","")
 
-	if phase in [Phase.READY, Phase.APK_READY]:
+	if phase == Phase.READY:
 		progress_bar.value = 100.0
 		progress_text.text = "100%"
 		if is_instance_valid(launch_view): launch_view.mark_verified()
 	if is_instance_valid(launch_view):
-		var secondary: String = close_button.get_node("Caption").text if apk_selected and close_button.visible else ""
+		var secondary := ""
 		var message := status.text
 		if not failure_message.is_empty(): message = failure_message
 		launch_view.present(message, dialog.body.text,
@@ -335,7 +314,6 @@ func begin_manifest_check(url: String) -> bool:
 	candidate.clear()
 	delta.clear()
 	delta_fallback = false
-	apk_selected = false
 	failure_message = ""
 	phase = Phase.CHECKING
 	render_phase()
@@ -343,11 +321,6 @@ func begin_manifest_check(url: String) -> bool:
 	request.cancel_request()
 	request.download_file = ""
 	request.body_size_limit = 8192
-	checking_apk = false
-	if checking_apk:
-		request.timeout = 2.0
-		if request.request(APK_CHANNEL)==OK:return true
-		checking_apk = false
 	return begin_pck_check()
 
 func begin_pck_check() -> bool:
@@ -359,20 +332,7 @@ func begin_pck_check() -> bool:
 	return false
 
 func request_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if phase not in [Phase.CHECKING,Phase.DOWNLOADING] or (downloading and apk_selected):return
-	if checking_apk:
-		checking_apk = false
-		apk_candidate = verified_apk_catalog(body) if result==HTTPRequest.RESULT_SUCCESS and code==200 else {}
-		if apk_candidate.is_empty():
-			# Reuse the request only after the current signal has unwound.
-			call_deferred("begin_pck_check")
-		else:
-			apk_selected = true
-			phase = Phase.AVAILABLE
-			check_status = ""
-			render_phase()
-			if title_active:show_popup()
-		return
+	if phase not in [Phase.CHECKING,Phase.DOWNLOADING]:return
 	request.timeout = 30.0
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		show_failure()
@@ -405,14 +365,13 @@ func release_title_update() -> void:
 	if phase == Phase.AVAILABLE:
 		show_popup()
 		call_deferred("primary_action")
-	elif phase in [Phase.DOWNLOADING, Phase.VERIFYING, Phase.READY, Phase.DOWNLOAD_FAILED,
-		Phase.APK_READY, Phase.APK_PERMISSION, Phase.APK_INSTALLING, Phase.APK_INSTALL_FAILED]:
+	elif phase in [Phase.DOWNLOADING, Phase.VERIFYING, Phase.READY, Phase.DOWNLOAD_FAILED]:
 		show_popup()
 
 
 func has_title_update() -> bool:
 	return phase in [Phase.AVAILABLE, Phase.DOWNLOADING, Phase.VERIFYING, Phase.READY,
-		Phase.DOWNLOAD_FAILED, Phase.APK_READY, Phase.APK_PERMISSION, Phase.APK_INSTALLING, Phase.APK_INSTALL_FAILED]
+		Phase.DOWNLOAD_FAILED]
 
 
 func _finish_patch_download() -> void:
@@ -459,19 +418,6 @@ func _finish_patch_download() -> void:
 func primary_action() -> void:
 	if phase==Phase.CHECK_FAILED:
 		begin_manifest_check(check_url)
-	elif apk_selected:
-		match phase:
-			Phase.AVAILABLE, Phase.DOWNLOAD_FAILED: start_apk_download()
-			Phase.APK_READY, Phase.APK_INSTALL_FAILED:
-				if not apk_bridge.allowed(android_activity):
-					phase = Phase.APK_PERMISSION
-				elif apk_bridge.install(android_activity):
-					phase = Phase.APK_INSTALLING
-				else:
-					phase = Phase.DOWNLOAD_FAILED
-					failure_message = "설치 파일을 다시 받아 주세요."
-				render_phase()
-			Phase.APK_PERMISSION: apk_bridge.openPermission(android_activity)
 	elif phase in [Phase.AVAILABLE,Phase.DOWNLOAD_FAILED,Phase.READY]:
 		download_patch()
 
@@ -612,84 +558,8 @@ func _clear_system_patch() -> void:
 	discard(cache + "system-download.cfg")
 
 
-func setup_apk_bridge() -> void:
-	if not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime"):return
-	apk_bridge = Engine.get_singleton("JavaClassWrapper").wrap("com.roxhistory.notifications.GameApkUpdate")
-	if not apk_bridge:return
-	android_activity = Engine.get_singleton("AndroidRuntime").getActivity()
-	if not android_activity:
-		apk_bridge = null
-		return
-	var data: Variant = JSON.parse_string(apk_bridge.installed(android_activity))
-	if data is Dictionary:installed_apk = data
-	if str(apk_bridge.snapshot()).begins_with("installed:"):
-		check_status = "앱 업데이트가 완료되었습니다."
-	elif str(apk_bridge.snapshot()).begins_with("install_interrupted:"):
-		check_status = "앱 설치를 완료하지 못했습니다."
-
 func is_manifest_check_pending() -> bool:
 	return phase==Phase.CHECKING
-
-func verified_apk_catalog(body: PackedByteArray) -> Dictionary:
-	var data := verify_payload(body)
-	if data.get("schema")!=1 or data.get("kind")!="apk" or data.get("package")!=installed_apk.get("package"):
-		return {}
-	var syntax := RegEx.new()
-	syntax.compile("^[0-9]{1,4}[.][0-9]{1,4}[.][0-9]{1,4}$")
-	if not data.get("version") is String or syntax.search(data.version)==null:return {}
-	syntax.compile("^[0-9a-f]{64}$")
-	if not data.get("sha256") is String or syntax.search(data.sha256)==null:return {}
-	syntax.compile("^[0-9a-f]{40}$")
-	if not data.get("commit") is String or syntax.search(data.commit)==null:return {}
-	for key in ["code","size","min_sdk"]:
-		if not data.get(key) is float or data[key]!=floorf(data[key]) or data[key]<=0:return {}
-	if data.code<=installed_apk.get("code",0) or data.size>800000000 or data.min_sdk>installed_apk.get("sdk",0):return {}
-	if data.get("file")!="Roxhistory_%s.apk"%data.version or data.get("tag")!="v"+data.version:return {}
-	if not data.get("signer") is String or data.signer.is_empty() or data.signer!=installed_apk.get("signer"):return {}
-	if not data.get("abis") is Array or not data.abis.any(func(abi):return abi in installed_apk.get("abis",[])):return {}
-	if apk_bridge and not apk_bridge.acceptCode(android_activity,int(data.code)):return {}
-	return data
-
-func start_apk_download() -> void:
-	if downloading or apk_candidate.is_empty():return
-	if not apk_bridge.download(android_activity,apk_candidate.version,int(apk_candidate.code),int(apk_candidate.size),apk_candidate.sha256):
-		phase = Phase.DOWNLOAD_FAILED
-		failure_message = "설치 파일을 받을 수 없습니다. 저장공간을 확인해 주세요."
-	else:
-		downloading = true
-		phase = Phase.DOWNLOADING
-		update_download_progress(0,int(apk_candidate.size))
-	render_phase()
-
-func poll_apk() -> void:
-	var snapshot := str(apk_bridge.snapshot()).split(":")
-	if snapshot.size()!=2:return
-	if downloading:
-		update_download_progress(int(snapshot[1]),int(apk_candidate.size))
-		match snapshot[0]:
-			"verifying":
-				if phase!=Phase.VERIFYING:
-					phase = Phase.VERIFYING
-					render_phase()
-			"ready":
-				downloading = false
-				phase = Phase.APK_READY
-				render_phase()
-			"download_failed","cancelled":
-				show_failure("앱 파일을 내려받거나 검증하지 못했습니다.")
-	elif phase==Phase.APK_PERMISSION:
-		if apk_bridge.allowed(android_activity):
-			phase = Phase.APK_READY
-			render_phase()
-		elif snapshot[0]=="permission_failed":
-			phase = Phase.APK_INSTALL_FAILED
-			failure_message = "설치 허용 설정을 열지 못했습니다."
-			render_phase()
-	elif phase==Phase.APK_INSTALLING and snapshot[0] in ["install_failed","install_cancelled"]:
-		phase = Phase.APK_INSTALL_FAILED
-		failure_message = "설치를 취소했습니다." if snapshot[0]=="install_cancelled" else "Android가 앱을 설치하지 못했습니다."
-		render_phase()
-
 
 func verify_payload(bytes:PackedByteArray) -> Dictionary:
 	if bytes.is_empty():return {}

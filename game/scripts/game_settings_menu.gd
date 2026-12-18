@@ -53,28 +53,12 @@ static func open(app: Node) -> void:
 	version_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	version_label.offset_bottom = -1.0
 
-	var patch_dialog := preload("res://patch_test/patch_dialog.gd")
-	var apk_link: DemoButton = app.button(footer,"",func():
-		app.toast(patch_dialog.copy_full_apk_link(patch_dialog.full_apk_version())))
-	apk_link.name = "SettingsFullApkLink"
-	apk_link.custom_minimum_size = Vector2(220,48)
-	for state in ["normal","hover","pressed","focus"]:
-		apk_link.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	var apk_label: Label = app.label(apk_link,"APK v%s 링크 복사"%patch_dialog.full_apk_version(),15,ui.soft)
-	apk_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	apk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	apk_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	apk_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	apk_label.offset_bottom = -1.0
-
 	var home: DemoButton = app.button(footer, "시작 화면", app.return_to_start_settings, true)
 	home.name = "SettingsStartScreen"
 	home.accessibility_name = "시작 화면"
 	home.custom_minimum_size = Vector2(137, SharedPopupArt.WOOD_ACTION_HEIGHT)
 	Field.V.action(home)
-	# Center the copy link in the footer independently of the outer actions.
 	_anchor_footer_item(notes, 0.0, 0.0, 172.0, 48.0)
-	_anchor_footer_item(apk_link, .5, -110.0, 110.0, 48.0)
 	_anchor_footer_item(home, 1.0, -137.0, 0.0, SharedPopupArt.WOOD_ACTION_HEIGHT)
 
 static func _anchor_footer_item(item: Control, edge: float, from_x: float, to_x: float, height: float) -> void:

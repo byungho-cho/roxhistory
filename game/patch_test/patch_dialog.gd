@@ -26,7 +26,6 @@ var update_button: Button
 var primary_art: NinePatchRect
 var secondary_art: NinePatchRect
 var notes_button: Button
-var apk_link_button: Button
 var notes_panel: Control
 var notes_version := ""
 
@@ -105,38 +104,11 @@ func _ready() -> void:
 	notes_button.add_child(question)
 	question.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	notes_button.pressed.connect(show_notes)
-	apk_link_button = make_button()
-	apk_link_button.name = "FullApkLink"
-	apk_link_button.visible = not OS.has_feature("rox_windows_patch")
-	apk_link_button.position = Vector2(content.position.x,216)
-	apk_link_button.size = Vector2(content.size.x,44)
-	var apk_caption := make_label(14,700,Color("183d65"))
-	apk_link_button.add_child(apk_caption)
-	apk_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var version := full_apk_version()
-	var caption := "전체 APK v%s · 링크 복사" % version
-	apk_caption.text = caption
-	apk_link_button.pressed.connect(func(): apk_caption.text = copy_full_apk_link(version))
 	visibility_changed.connect(func():
 		if not is_visible_in_tree():
-			close_notes()
-			apk_caption.text = caption)
+			close_notes())
 	resized.connect(fit_paper)
 	fit_paper()
-
-static func full_apk_version() -> String:
-	# Older installations retain their embedded distribution setting after mounting a patch.
-	var latest_full_release := "0.452.452"
-	var embedded := str(ProjectSettings.get_setting("roxhistory/distribution/full_apk_version", latest_full_release))
-	return embedded if embedded.naturalnocasecmp_to(latest_full_release) > 0 else latest_full_release
-
-static func full_apk_url(version: String) -> String:
-	return "https://github.com/byungho-cho/roxhistory/releases/download/v%s/Roxhistory_%s.apk" % [version,version]
-
-static func copy_full_apk_link(version: String) -> String:
-	var url := full_apk_url(version)
-	DisplayServer.clipboard_set(url)
-	return "APK 링크 복사 완료" if DisplayServer.clipboard_get() == url else "APK 링크 복사 확인 불가"
 
 func fit_paper() -> void:
 	var available := get_viewport_rect().size
@@ -214,8 +186,7 @@ func render(title: String, description: String, note: String, current: String, n
 	notes_version = next if not primary.is_empty() else ""
 	if downloading:
 		var controller := get_parent().get_parent()
-		var apk := bool(controller.get("apk_selected"))
-		var info: Variant = controller.get("apk_candidate" if apk else "candidate")
+		var info: Variant = controller.get("candidate")
 		if info is Dictionary:
 			notes_version = str(info.get("version",""))
 	notes_button.visible = not PATCH_NOTES.rows(notes_version).is_empty()

@@ -18,7 +18,6 @@ class OldStub extends Node:
 	enum Phase { DOWNLOADING, DOWNLOAD_FAILED }
 	var phase := Phase.DOWNLOADING
 	var downloading := true
-	var apk_selected := false
 	var system_patch_job := 7
 	var system_patch := NativeStub.new()
 	var request := RequestStub.new()

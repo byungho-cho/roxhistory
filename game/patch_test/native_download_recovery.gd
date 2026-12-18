@@ -17,7 +17,7 @@ func _ready() -> void:
 		return
 	var fields := {}
 	for entry in controller.get_property_list(): fields[entry.name] = true
-	for required in ["system_patch_job","system_patch","request","candidate","delta","channel_root","cache","launch_app","patch_received","patch_last_progress_ms","downloading","apk_selected","phase"]:
+	for required in ["system_patch_job","system_patch","request","candidate","delta","channel_root","cache","launch_app","patch_received","patch_last_progress_ms","downloading","phase"]:
 		if not fields.has(required): set_process(false); return
 
 func _notification(what: int) -> void:
@@ -26,7 +26,7 @@ func _notification(what: int) -> void:
 func _process(_delta: float) -> void: sample(Time.get_ticks_msec())
 
 func sample(now: int) -> void:
-	if not is_instance_valid(controller) or not controller.downloading or controller.apk_selected or controller.phase != controller.Phase.DOWNLOADING:
+	if not is_instance_valid(controller) or not controller.downloading or controller.phase != controller.Phase.DOWNLOADING:
 		job=-1; direct=false; received=0; last_progress=now; return
 	var foreground: bool = not is_instance_valid(controller.launch_app) or bool(controller.launch_app.application_active)
 	if controller.system_patch_job < 0:
