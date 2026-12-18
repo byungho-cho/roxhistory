@@ -189,7 +189,7 @@ func enter_village(at:Vector2)->void:
 		elif i==3:app.toast("새로 발견한 강나루입니다.")
 		elif known():app.toast("이웃 마을입니다.")
 		else:
-			app.show_modal("이웃 마을","이웃과 합류해 강나루까지 길을 열까요?",[
+			app.story_prompt("neighbor","이웃 마을","이웃과 합류해 강나루까지 길을 열까요?",[
 				{"text":"취소","action":app.close_modal},
 				{"text":"합류","action":join_neighbor.bind(i),"primary":true}
 			],false,true,false,Vector2(510,270))

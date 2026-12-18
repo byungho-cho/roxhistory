@@ -1,5 +1,6 @@
 extends Node2D
 # Presentation only. The combat resolver owns contact, damage and guard input.
+var chief := false
 var charge := 0.0
 var center := Vector2.ZERO
 var strike := Vector2.ZERO
@@ -30,6 +31,19 @@ func _draw()->void:
 	if after<0. or after>=.62:return
 	var t:=after/.62
 	draw_set_transform(strike,0.,Vector2(1,.36))
+	if chief:
+		var radius:=15.+1160.*(1.-pow(1.-t,2.))
+		for w in [5.,20.,52.]:
+			draw_arc(Vector2.ZERO,radius,0.,TAU,112,Color(1.,.58,.12,4.*(1.-t)/w),w,true)
+		for j in 13:
+			var direction:=Vector2.from_angle(j*2.4)
+			var start:=Vector2.ZERO
+			for k in 6:
+				var end:=direction*minf(radius,(k+1)*(47.+14.*sin(j*37.)))+direction.orthogonal()*sin(k*28.+j)*13.
+				draw_line(start,end,Color(.24,.09,.02,.58*(1.-t)),6.-k,true)
+				draw_line(start,end,Color(1.,.69,.14,.87*pow(1.-t,3.)),(6.-k)*.55,true)
+				start=end
+				if end.length()>=radius:break
 	for w in [3.,9.,17.]:
 		draw_arc(Vector2.ZERO,15.+100.*(1.-pow(1.-t,3.)),0.,TAU,64,Color(1.,.78,.43,2.4*(1.-t)/w),w,true)
 	draw_set_transform(Vector2.ZERO)

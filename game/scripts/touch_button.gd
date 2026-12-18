@@ -1,6 +1,7 @@
 class_name DemoButton
 extends Button
 
+signal prompt_contact
 signal unavailable(reason: String)
 var hint_text := "지금은 사용할 수 없어요"
 var finger := -1
@@ -30,6 +31,7 @@ func set_working(value: bool) -> void:
 	elif has_meta("resting_disabled_style"): add_theme_stylebox_override("disabled",get_meta("resting_disabled_style"))
 
 func _process(delta: float) -> void:
+	if has_meta("prompt_still"):return
 	var down:=is_pressed() or (finger>=0 and not disabled)
 	if art_feedback:
 		pivot_offset=Vector2.ZERO;scale=Vector2.ONE
@@ -46,6 +48,7 @@ func _gui_input(event: InputEvent) -> void:
 		if event.pressed and finger == -1:
 			finger = event.index
 			set_pressed_no_signal(not disabled)
+			if not disabled and prompt_contact.has_connections():prompt_contact.emit()
 		elif not event.pressed and event.index == finger:
 			finger = -1
 			set_pressed_no_signal(false)

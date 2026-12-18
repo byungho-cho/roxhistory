@@ -76,7 +76,7 @@ const APPROVED := {
 const REGION_MUSIC_DB := -10.0
 const REGION_WATER_DB := -25.0
 const INTERFACE_GAP_MS := 75
-const ACTION_CUES := ["ui","debug_click","quest_click","action_click","popup_open","popup_close","map_open","map_close","bag_open","bag_close","construction_open","construction_close"]
+const ACTION_CUES := ["prompt_open","prompt_warn","prompt_page","prompt_close","prompt_yes","prompt_done","ui","debug_click","quest_click","action_click","popup_open","popup_close","map_open","map_close","bag_open","bag_close","construction_open","construction_close"]
 
 func _ready() -> void:
 	nature_random.randomize()
@@ -91,6 +91,13 @@ func _ready() -> void:
 	streams["quest_click"] = preload("res://assets/audio/d0001-approved/quest-click.wav")
 	streams["action_click"] = streams["quest_click"]
 	streams["ui"] = streams["quest_click"]
+	add_to_group(&"popup_mixer")
+	streams["prompt_open"] = preload("res://scripts/prompt_tones/open.res")
+	streams["prompt_warn"] = preload("res://scripts/prompt_tones/warn.res")
+	streams["prompt_page"] = preload("res://scripts/prompt_tones/page.res")
+	streams["prompt_close"] = preload("res://scripts/prompt_tones/close.res")
+	streams["prompt_yes"] = preload("res://scripts/prompt_tones/yes.res")
+	streams["prompt_done"] = preload("res://scripts/prompt_tones/done.res")
 	streams["popup_open"] = preload("res://assets/audio/d0001-approved/popup-open.mp3")
 	streams["guide_open"] = preload("res://assets/audio/d0045/guide-open-A.wav")
 	streams["guide_dismiss"] = preload("res://assets/audio/d0045/guide-dismiss-D.wav")

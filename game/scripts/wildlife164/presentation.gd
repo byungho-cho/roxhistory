@@ -16,7 +16,19 @@ var previous_move=""
 var blend_from=[]
 var blend_clock=0.
 var mountain_vfx
+# Blender reel ranges in 60 Hz frames. Simulation owns contact, duration and recoil.
+const RIVER = {
+	"Spearman":[[[265,303,335]],[360,451,514],[615,685]],
+	"Shield":[[[265,303,335]],[360,451,501],[615,685]],
+	"Captain":[[[265,309,359],[369,413,470]],[480,603,684],[840,923]],
+	"Chief":[[[265,309,359],[369,413,470],[480,526,572]],[600,723,804],[960,1043]]
+}
+var swing_index := -1
+var swing_age := INF
 const FOREST = {
+	"Shield":[.94,82.,.98,"ffca77"],
+	"Captain":[1.08,87.,1.11,"55daff"],
+	"Chief":[1.18,90.,1.24,"ff712f"],
 	"Spearman":[.89,82.,.92,"ffc48a"],
 	"Lynx":[1.04,80.,.89,"90f4cd"],
 	"Tiger":[1.53,86.,1.21,"90f4cd"],
@@ -71,7 +83,7 @@ func setup(v,rig,id,grade,solo=false):
 		holder=Node3D.new()
 		rig.pivot.get_parent().add_child(holder)
 		holder.add_child(scene)
-		if id=="Spearman":scene.position.y=.95
+		if RIVER.has(id):scene.position.y=.95
 		holder.scale=Vector3.ONE*spec[0]
 		player=scene.find_child("AnimationPlayer",true,false)
 		player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -83,6 +95,12 @@ func setup(v,rig,id,grade,solo=false):
 				mountain_vfx=preload("mountain.gd").new()
 				add_child(mountain_vfx)
 				mountain_vfx.z_index=582
+		if id in ["Chief","Captain"]:
+			mountain_vfx=preload("mountain.gd").new()
+			add_child(mountain_vfx)
+			mountain_vfx.z_index=582
+			mountain_vfx.chief=id=="Chief"
+			if id=="Captain":mountain_vfx.modulate=Color(.38,.86,1.)
 		var prefix={"RedFox":"redfox_","ForestFox":"forestfox_"}.get(id,"enemy_")
 		for suffix in ["idle","walk","bite","charge","gust","fall","recoil"]:clips.append(prefix+suffix)
 		if id=="Weasel":clips=["req046_idle","walk","req046_basic_attack","req046_skill_anticipation","req046_skill_execute","req046_common_death","parry_recoil"]
@@ -93,7 +111,7 @@ func setup(v,rig,id,grade,solo=false):
 		track_data=JSON.parse_string(FileAccess.get_file_as_string("res://data/wildlife164_"+id+".json"))
 		for bone in track_data.bones:indices.append(rig.skeleton.find_bone(bone))
 	var ring=quad("polish",-4 if solo else 4)
-	var arc=quad("polish",-1 if solo else (580 if id in TIMELINE else 30))
+	var arc=quad("polish",-1 if solo else (580 if id in TIMELINE or RIVER.has(id) else 30))
 	var light=quad("spark",17 if solo else 587)
 	ring.material.set_shader_parameter("ring",true)
 	ring.material.set_shader_parameter("underfoot",true)
@@ -101,6 +119,7 @@ func setup(v,rig,id,grade,solo=false):
 	light.material.set_shader_parameter("tone",tint)
 	arc.material.set_shader_parameter("tint",tint)
 	arc.material.set_shader_parameter("ice",id=="Wolf")
+	if id=="Spearman":arc.material.set_shader_parameter("thrust",true)
 	arc.material.set_shader_parameter("heavy",grade>0)
 	d={"id":id,"v":v,"rig":rig,"sk":null if FOREST.has(id) else rig.skeleton,"ring":ring,"light":light,"arc":arc,"last":v.position,"step":.06,"move":"","prev":[],"mix":1.,"grade":grade}
 	var shade=Node2D.new()
@@ -184,16 +203,21 @@ func forest_pose(method,age,clock,contact,dist,direction,b):
 		index=3 if age<contact-.14 else 4
 		phase=age/maxf(.01,contact-.14) if index==3 else (age-contact+.14)/.56
 	if direction.length_squared()>.01:holder.rotation.y=b._ground_heading(d.rig.camera,-direction)
-	if d.id=="Spearman":
+	if RIVER.has(d.id):
+		var ranges:Array=RIVER[d.id]
 		var frame:=180.+fposmod(clock,1.4)*60.
-		match index:
-			1:frame=60.+60.*phase
-			2:frame=265.+38.*minf(1.,age/maxf(contact,.01))+clampf((age-contact)/.45,0.,1.)*32.
-			3:frame=360.+77.*clampf(phase,0.,1.)
-			4:frame=437.+14.*clampf(phase*4.,0.,1.)+63.*clampf((age-contact)/.64,0.,1.)
-			6:frame=615.+70.*clampf(phase,0.,1.)
+		if index==1:frame=60.+60.*phase
+		if index==2 and age<swing_age:
+			swing_index=(swing_index+1)%ranges[0].size()
+		swing_age=age if index==2 else INF
+		if index in [2,3,4]:
+			var span:Array=ranges[0][maxi(swing_index,0)] if index==2 else ranges[1]
+			if age<=contact:frame=lerpf(span[0],span[1],clampf(age/maxf(contact,.001),0.,1.))
+			else:frame=lerpf(span[1],span[2],clampf((age-contact)/maxf(duration-contact,.01),0.,1.))
+		elif index==6:frame=lerpf(ranges[2][0],ranges[2][1],clampf(phase,0.,1.))
 		if not player.is_playing():player.play("Guard")
 		player.seek(frame/60.,true)
+		d.rig.pivot.hide()
 		return
 	if d.id=="ForestFox":
 		if index==0: phase=fposmod(clock,3.)/3.
@@ -248,7 +272,7 @@ func squad(b,u):
 	var off=Vector2.ZERO
 	var age=clock-recoil_at
 	var method=u.move
-	if MOUNTAIN.has(d.id):duration=u.actor.duration
+	if MOUNTAIN.has(d.id) or RIVER.has(d.id):duration=u.actor.duration
 	if age<2.8 and not b.ended and not (method in ["attack","skill"]):
 		off=skid*(1.-pow(1.-clampf(age/.667,0.,1.),3.))*(1.-smoothstep(1.83,2.8,age))
 		method="brace" if age<1.4 else ("idle" if age<1.83 else "walk")
@@ -332,7 +356,18 @@ func effects(clock,method,time,contact,dst,feet):
 			var gain=smoothstep(0.,.23,time)*(1.-smoothstep(-.29,-.04,delta))
 			disk(d,feet,gain,Vector2(122,55)*(1.+power*.21),time*.27)
 		if player!=null:
-			if d.id=="BrownBear" and not skill and time<contact*.81:
+			if d.id=="Spearman":
+				var t:=clampf(1.+delta/.14,0.,1.)
+				var fade:=smoothstep(-.14,-.025,delta)*(1.-smoothstep(.0,.15,delta))
+				if fade>.001:
+					var line:Vector2=dst-source
+					d.arc.rotation=line.angle()
+					d.arc.size=Vector2(maxf(24.,line.length())*t,32. if skill else 19.)
+					d.arc.position=source-Vector2(0,d.arc.size.y*.5).rotated(d.arc.rotation)
+					d.arc.material.set_shader_parameter("power",fade)
+					d.arc.material.set_shader_parameter("phase",t)
+					d.arc.show()
+			elif d.id=="BrownBear" and not skill and time<contact*.81:
 				forest_arc(source,dst,time-contact*53./85.,false)
 			else:forest_arc(source,dst,delta,skill)
 		elif not skill and delta>=-.235 and delta<.26:

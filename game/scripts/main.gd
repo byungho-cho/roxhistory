@@ -902,10 +902,11 @@ func show_version_notes(version: String, after_update := false) -> void:
 	if not after_update:
 		preload("res://scripts/village_details.gd").updates(self,version)
 		return
-	var placeholder := show_modal("","",[],false,true,false,Vector2.ZERO,false,true)
+	var placeholder := show_modal("","",[],false,true,false,Vector2.ZERO,false,true,"prompt_page")
 	var panel := placeholder.get_parent().get_parent()
 	overlay.remove_child(panel)
 	panel.queue_free()
+	overlay.set_meta("prompt_card",true)
 	overlay.set_meta("update_history_version",version)
 	overlay.set_meta("update_history_after_update",after_update)
 	overlay.add_child(preload("res://patch_test/patch_history.gd").new(version,close_modal))
@@ -1204,7 +1205,7 @@ func claim_chapter_record_hold_hint() -> bool:
 func request_hunt_intro_skip() -> void:
 	if screen != "intro" or not hunt_intro_pending or intro_leaving or modal or not application_active:
 		return
-	show_modal("이야기를 건너뛸까요?", "첫 완주 보상은 만능 광석 20개예요.\n지금 건너뛰면 이번에는 받지 못해요.", [
+	story_prompt("intro","이야기를 건너뛸까요?", "첫 완주 보상은 만능 광석 20개예요.\n지금 건너뛰면 이번에는 받지 못해요.", [
 		{"text":"건너뛰기", "action":confirm_hunt_intro_skip},
 		{"text":"계속 보기", "action":close_modal, "primary":true},
 	], false, true, false, Vector2(510,270))
@@ -1440,7 +1441,7 @@ func chapter_menu() -> void:
 	show_screen("chapter")
 
 func new_game_prompt() -> void:
-	show_modal("새 여정 시작","새 여정을 시작하면 기존 진행이 교체됩니다. 소리 설정은 유지합니다.",[
+	story_prompt("new","새 여정 시작","새 여정을 시작하면 기존 진행이 교체됩니다. 소리 설정은 유지합니다.",[
 		{"text":"돌아가기","action":close_modal},
 		{"text":"새로 시작","action":chapter_menu,"primary":true}],false,false,false,Vector2.ZERO,true)
 
@@ -1753,7 +1754,7 @@ func check_village_gate(delta:float)->void:
 			elif model.chief_level()<BuildingRules.REQUIRED_HQ.shrine:
 				toast("반구대 돌문 · 신당 건설에 촌장집 Lv.3 필요")
 			else:
-				show_modal("반구대의 숨은 길","신당을 완공하면 반구대 돌문이 열립니다.",[{"text":"나중에","action":close_modal},{"text":"건설 메뉴","action":gate_construction,"primary":true}])
+				story_prompt("gate","반구대의 숨은 길","신당을 완공하면 반구대 돌문이 열립니다.",[{"text":"나중에","action":close_modal},{"text":"건설 메뉴","action":gate_construction,"primary":true}])
 			return
 		if not model.commit(model.state.duplicate(true)):
 			stage.set_meta("gate_checked",true)
@@ -2734,7 +2735,10 @@ func set_audio_preference(key: String, value: Variant) -> bool:
 func show_about() -> void:
 	preload("res://scripts/village_details.gd").guide(self)
 
-func show_modal(title: String, body: String, actions: Array, compact: bool = false, preserve_work:bool=false, brief:bool=false, panel_size:Vector2=Vector2.ZERO,confirmation:bool=false,custom_panel:=false, opening_cue := "popup_open", stone_format := "") -> ScrollContainer:
+func story_prompt(kind:String,title:String,body:String,actions:Array,compact:=false,preserve_work:=false,brief:=false,panel_size:=Vector2.ZERO,confirmation:=false)->ScrollContainer:
+	return show_modal(title,body,actions,compact,preserve_work,brief,panel_size,confirmation,false,"popup_open","",kind)
+
+func show_modal(title: String, body: String, actions: Array, compact: bool = false, preserve_work:bool=false, brief:bool=false, panel_size:Vector2=Vector2.ZERO,confirmation:bool=false,custom_panel:=false, opening_cue := "popup_open", stone_format := "",story_kind: String="") -> ScrollContainer:
 	if is_instance_valid(region_selection):region_selection.cancel_input()
 	if gestures: gestures.clear()
 	if is_instance_valid(joystick): joystick.clear()
@@ -2749,7 +2753,10 @@ func show_modal(title: String, body: String, actions: Array, compact: bool = fal
 	modal = true
 	sync_audio()
 	popup_sound_revision += 1
-	audio.cue(opening_cue)
+	if story_kind.is_empty():
+		audio.cue(opening_cue)
+	else:
+		audio.cue("prompt_warn" if story_kind in ["intro","new","save"] else "prompt_page" if story_kind in ["museum","record"] else "prompt_open")
 	overlay = Control.new();overlay.z_index=50
 	overlay.set_meta("fade_modal",true)
 	overlay.modulate.a = 0.0
@@ -2766,6 +2773,8 @@ func show_modal(title: String, body: String, actions: Array, compact: bool = fal
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not story_kind.is_empty():
+		return preload("res://scripts/story_dialog.gd").new().open(self,story_kind,title,body,actions,dismiss)
 	var width := minf(300 if brief else 390 if compact else 680,w-safe.x*2)
 	var height := minf(h-safe.y*2,220 if brief else 290 if compact else 500)
 	if panel_size!=Vector2.ZERO:
@@ -2861,7 +2870,10 @@ func close_modal(play_guide_sound := true) -> void:
 		if overlay is CharacterGuide and play_guide_sound and not overlay.has_meta("story_reward"): audio.cue("guide_dismiss")
 		if overlay.has_meta("fade_modal"):
 			popup_sound_revision += 1
-			audio.cue("bag_close" if overlay.has_meta("full_screen_bag") else "popup_close")
+			if overlay.has_meta("prompt_card"):
+				if not overlay.has_meta("prompt_answered"):audio.cue("prompt_close")
+			else:
+				audio.cue("bag_close" if overlay.has_meta("full_screen_bag") else "popup_close")
 		if overlay.has_meta("restore_stage_visibility") and is_instance_valid(stage):stage.visible=overlay.get_meta("restore_stage_visibility")
 		retire_modal(overlay)
 	overlay = null
@@ -2892,7 +2904,17 @@ func retire_modal(closing: Control) -> void:
 		closing.process_mode = Node.PROCESS_MODE_DISABLED
 		closing.z_index = 49
 		var fade := closing.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		fade.tween_property(closing,"modulate:a",0.0,.12)
+		if closing.has_meta("prompt_card") and not reduced_ui_motion():
+			var target:=closing.get_node_or_null("StoryPanel")
+			if target==null:target=closing.get_node_or_null("UpdateNotesPanel")
+			if target is Control:
+				fade.set_parallel(true)
+				fade.tween_property(target,"position:y",target.position.y+8.,.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				fade.tween_property(target,"scale",target.scale*.974,.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			fade.tween_property(closing,"modulate:a",0.,.17).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			fade.chain()
+		else:
+			fade.tween_property(closing,"modulate:a",0.0,.12)
 		fade.tween_callback(closing.queue_free)
 	else:
 		ui.remove_child(closing)
@@ -2931,7 +2953,7 @@ func show_error(message: String) -> void:
 
 func display_error(message: String) -> void:
 	cancel_task()
-	show_modal("저장 확인",message+"\n저장 공간을 확인한 뒤 다시 시도해 주세요.",[{"text":"확인","action":close_modal}])
+	story_prompt("save","저장 확인",message+"\n저장 공간을 확인한 뒤 다시 시도해 주세요.",[{"text":"확인","action":close_modal}])
 
 func open_hunt() -> void:
 	if hunt_preparing or screen!="play" or modal or world_map_open or map_transition_active or village_entry_active() or tutorial.active():
@@ -3585,7 +3607,7 @@ func go_back() -> void:
 	elif screen == "play" and is_instance_valid(build_side) and build_side.visible:
 		build_side.hide()
 	elif screen == "play":
-		show_modal("게임을 종료할까요?","진행은 기기에 저장됩니다.",[
+		story_prompt("exit","게임을 종료할까요?","진행은 기기에 저장됩니다.",[
 			{"text":"시작 화면","action":_go_to_title_from_village},
 			{"text":"종료","action":save_and_quit_windows,"primary":true}],false,true,true,Vector2(424,230))
 	elif screen == "region": show_screen("chapter")

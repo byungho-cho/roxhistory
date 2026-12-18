@@ -54,7 +54,7 @@ func _process(delta: float) -> void:
 func request_skip() -> void:
 	if closing or app.modal: return
 	playback.set_suspended(true)
-	app.show_modal("%s 시청을 종료할까요?" % ["숲길", "반구대 물가", "바위산","강 건너 발자국"][chapter_number - 2], "%d-1에서 다시 시청할 수 있어요." % chapter_number, [
+	app.story_prompt("film","%s 시청을 종료할까요?" % ["숲길", "반구대 물가", "바위산","강 건너 발자국"][chapter_number - 2], "%d-1에서 다시 시청할 수 있어요." % chapter_number, [
 		{"text":"취소","action":app.close_modal},
 		{"text":"확인","action":finish.bind(false),"primary":true}
 	],false,true,false,Vector2(510,270))

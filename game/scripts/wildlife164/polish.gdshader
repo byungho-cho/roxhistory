@@ -3,6 +3,7 @@ render_mode unshaded;
 uniform float t;
 uniform vec4 tint:source_color;
 uniform bool ring;
+uniform bool thrust=false;
 uniform bool underfoot;
 uniform bool ice;
 uniform bool heavy;
@@ -12,7 +13,12 @@ uniform float phase;
 void fragment(){
  vec2 p=UV*2.-1.;
  float w=noise2(p*9.+vec2(t*2.,0.))*.62+noise2(p*23.-t)*.38;
- if(ring){
+ if(thrust){
+  float width=.02+.35*smoothstep(0.,.78,UV.x)*(1.-smoothstep(.78,1.,UV.x));
+  float k=abs(p.y)/width;
+  float a=exp(-k*k)*.82+exp(-k*k*.1)*.34;
+  COLOR=vec4(mix(tint.rgb,vec3(1.,.98,.84),exp(-k*k*4.)),min(1.,a*power*smoothstep(0.,.55,UV.x)));
+ }else if(ring){
   float d=length(p)-.69+(w-.5)*.052;
   float fall=.7+.3*sin(atan(p.y,p.x)*3.-t*6.);
   if(underfoot){fall*=.06+.94*smoothstep(-.53,.13,p.y);}

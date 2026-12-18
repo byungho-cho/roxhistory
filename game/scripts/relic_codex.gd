@@ -791,7 +791,7 @@ func _relic_pager(count: int) -> void:
 
 func _open_museum() -> void:
 	if animating or app.modal: return
-	app.show_modal("외부 사이트를 열까요?", "국립중앙박물관 소장품 페이지를 브라우저에서 엽니다.\nwww.museum.go.kr", [
+	app.story_prompt("museum","외부 사이트를 열까요?", "국립중앙박물관 소장품 페이지를 브라우저에서 엽니다.\nwww.museum.go.kr", [
 		{"text":"취소","action":app.close_modal},
 		{"text":"사이트 열기","action":_confirm_museum,"primary":true},
 	],false,true,false,Vector2(560,270))
@@ -1040,7 +1040,7 @@ func _toggle_playback() -> void:
 func _request_record_skip() -> void:
 	if animating or not is_instance_valid(player) or app.modal or not app.application_active:
 		return
-	app.show_modal("기록을 건너뛸까요?", "서재의 장 기록 화면으로 돌아갑니다.", [
+	app.story_prompt("record","기록을 건너뛸까요?", "서재의 장 기록 화면으로 돌아갑니다.", [
 		{"text": "취소", "action": app.close_modal},
 		{"text": "확인", "action": _confirm_record_skip, "primary": true},
 	], false, true, false, Vector2(510, 270))

@@ -2,14 +2,16 @@ extends Control
 
 const ViewportLayout = preload("res://scripts/runtime_viewport_layout.gd")
 
-const INK := Color("49321e")
-const MUTED := Color("917957")
+const INK := Color("fff3d1")
+const MUTED := Color("d0e2dd")
 const PAPER_SIZE := Vector2(500,356)
 const FONT := preload("res://assets/fonts/NotoSansKR.ttf")
 const GOLD := preload("res://assets/ui/d0049/button-wood-gold.png")
 const METAL := preload("res://assets/ui/d0049/button-wood-gray.png")
 const PATCH_NOTES := preload("res://patch_test/patch_notes.gd")
 
+var meter:Control
+var panel_height:=PAPER_SIZE.y
 var native_touch_buttons := false
 var center_actions := true
 var paper: Control
@@ -35,19 +37,17 @@ func _ready() -> void:
 	paper.size = PAPER_SIZE
 	paper.mouse_filter = Control.MOUSE_FILTER_STOP if native_touch_buttons else Control.MOUSE_FILTER_IGNORE
 	add_child(paper)
-	var background := TextureRect.new()
-	background.texture = SharedPopupArt.shell("wood","s")
-	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	background.size = PAPER_SIZE
-	paper.add_child(background)
+	var frame=preload("res://scripts/story_dialog.gd").new()
+	paper.add_child(frame)
+	frame.decorate("patch",PAPER_SIZE,"")
+	frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var content := SharedPopupArt.content_rect(PAPER_SIZE)
-	heading = label(Rect2(content.position,Vector2(content.size.x,42)),24,900)
-	body = label(Rect2(content.position.x,73,content.size.x,48),13,400)
-	hint = label(Rect2(content.position.x,188,content.size.x,28),11,500)
+	heading = label(Rect2(content.position,Vector2(content.size.x,42)),25,850)
+	body = label(Rect2(content.position.x,73,content.size.x,55),16,530)
+	hint = label(Rect2(content.position.x,184,content.size.x,45),14,500)
 	for y in [133,175]:
 		var line := ColorRect.new()
-		line.color = Color(.54,.39,.20,.20)
+		line.color = Color("a8815499")
 		line.position = Vector2(content.position.x,y)
 		line.size = Vector2(content.size.x,1)
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -70,13 +70,13 @@ func _ready() -> void:
 	progress_bar.show_percentage = false
 	progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color("68462d")
-	track.border_color = Color("9b6b34")
+	track.bg_color = Color("102120")
+	track.border_color = Color("987844")
 	track.set_border_width_all(2)
 	track.set_corner_radius_all(7)
 	progress_bar.add_theme_stylebox_override("background",track)
 	var ramp := Gradient.new()
-	ramp.colors = PackedColorArray([Color("ffde59"),Color("ffbd13"),Color("d99004")])
+	ramp.colors = PackedColorArray([Color("ffe395"),Color("e6ac4a"),Color("c87e32")])
 	ramp.offsets = PackedFloat32Array([0,.47,1])
 	var gradient := GradientTexture2D.new()
 	gradient.gradient = ramp
@@ -91,14 +91,20 @@ func _ready() -> void:
 	progress_text.add_theme_constant_override("outline_size",4)
 	progress_bar.add_child(progress_text)
 	progress_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	meter=preload("res://scripts/prompt_transfer.gd").new()
+	paper.add_child(meter)
+	meter.attach(progress_bar,preload("res://scripts/story_dialog.gd").reduced(self))
 	close_button = make_button()
 	update_button = make_button()
 	secondary_art = button_art(close_button,METAL)
 	primary_art = button_art(update_button,GOLD)
 	notes_button = make_button()
 	notes_button.name = "UpdateNotesButton"
-	notes_button.position = Vector2(content.end.x-40,content.position.y)
+	notes_button.position = Vector2(PAPER_SIZE.x-60,18)
 	notes_button.size = Vector2(40,42)
+	for state in ["normal","hover","pressed","focus"]:
+		notes_button.add_theme_stylebox_override(state,preload("res://scripts/village_ui.gd").plate(Color("2d4842"),Color("cbab71"),20))
+	notes_button.accessibility_name="업데이트 내역"
 	var question := make_label(22,700,INK)
 	question.text = "?"
 	notes_button.add_child(question)
@@ -114,10 +120,10 @@ func fit_paper() -> void:
 	var available := get_viewport_rect().size
 	var bounds := ViewportLayout.content_rect(available)
 	var inset := bounds.position.max(available - bounds.end)
-	var factor := clampf(minf((available.x-inset.x*2-16)/PAPER_SIZE.x,(available.y-inset.y*2-16)/PAPER_SIZE.y),.1,1.0)
-	custom_minimum_size = PAPER_SIZE*factor
+	var factor := clampf(minf((available.x-inset.x*2-16)/PAPER_SIZE.x,(available.y-inset.y*2-16)/panel_height),.1,1.0)
+	custom_minimum_size = Vector2(PAPER_SIZE.x,panel_height)*factor
 	paper.scale = Vector2.ONE*factor
-	paper.position.y = clampf((available.y-inset.y*2-PAPER_SIZE.y*factor)*.5-8,0,20)
+	paper.position.y = 0.0
 
 func make_label(font_size: int, weight: int, ink: Color) -> Label:
 	var text := Label.new()
@@ -149,14 +155,12 @@ func make_button() -> Button:
 
 func button_art(button: Button, texture: Texture2D) -> NinePatchRect:
 	var art := NinePatchRect.new()
-	art.texture = texture
-	art.region_rect = Rect2(texture.get_image().get_used_rect())
-	art.scale = Vector2.ONE*.5
-	art.patch_margin_left = 24
-	art.patch_margin_right = 24
+	var frame=paper.get_child(0)
+	frame.style_action(button,texture==METAL)
+	art.visible=false
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(art)
-	var text := make_label(18,700,INK)
+	var text := make_label(18,700,INK if texture==METAL else Color("38210c"))
 	text.name = "Caption"
 	button.add_child(text)
 	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -164,8 +168,8 @@ func button_art(button: Button, texture: Texture2D) -> NinePatchRect:
 
 func set_action(button: Button, art: NinePatchRect, value: String, x: float, width: float) -> void:
 	button.visible = not value.is_empty()
-	var height := SharedPopupArt.WOOD_ACTION_HEIGHT
-	button.position = Vector2(x,PAPER_SIZE.y-SharedPopupArt.INSET-height)
+	var height := 50.0
+	button.position = Vector2(x,panel_height-28-height)
 	button.size = Vector2(width,height)
 	button.accessibility_name = value
 	art.size = button.size*2.0
@@ -174,7 +178,9 @@ func set_action(button: Button, art: NinePatchRect, value: String, x: float, wid
 func render(title: String, description: String, note: String, current: String, next: String, downloading: bool,
 		secondary: String, primary: String, single_width: float = 195.0) -> void:
 	heading.text = title
-	heading.position = Vector2.ONE*SharedPopupArt.INSET+SharedPopupArt.title_ink_offset(heading)
+	body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	heading.position = Vector2.ONE*SharedPopupArt.INSET+Vector2(0,-9)
 	body.text = description
 	hint.text = note
 	version_row.visible = not next.is_empty()
@@ -183,6 +189,7 @@ func render(title: String, description: String, note: String, current: String, n
 	for child in paper.get_children():
 		if child.is_in_group("patch_version_rule"):child.visible = version_row.visible
 	progress_bar.visible = downloading
+	meter.phase(downloading,not next.is_empty() and secondary.is_empty() and not primary.is_empty())
 	notes_version = next if not primary.is_empty() else ""
 	if downloading:
 		var controller := get_parent().get_parent()
@@ -190,6 +197,16 @@ func render(title: String, description: String, note: String, current: String, n
 		if info is Dictionary:
 			notes_version = str(info.get("version",""))
 	notes_button.visible = not PATCH_NOTES.rows(notes_version).is_empty()
+	var status_only:=next.is_empty() and not downloading
+	var gap:=0.0 if status_only else 50.0
+	body.position.y=72.0
+	body.size.y=55.0
+	hint.position.y=130.0+gap
+	hint.size.y=44.0
+	panel_height=145.+gap+(40. if note!="" else 0.)+(83. if secondary!="" or primary!="" else 0.)
+	paper.size.y=panel_height
+	paper.get_child(0).size.y=panel_height
+	fit_paper()
 	var both := not secondary.is_empty() and not primary.is_empty()
 	var group_width := 372.0 if both else single_width
 	var x := (PAPER_SIZE.x-group_width)*.5 if center_actions else PAPER_SIZE.x-SharedPopupArt.INSET-group_width
