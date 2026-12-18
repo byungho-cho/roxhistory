@@ -2,8 +2,8 @@ extends RefCounted
 
 const TITLES = ["초원","숲길","반구대 물가","바위산","강 건너 발자국"]
 const PRIZES = {15:"scraper",20:"burin",25:"pottery",30:"mill",35:"spindle",40:"needle"}
-const NAMES = {"Spearman":"창병","Weasel":"족제비","RedFox":"붉은여우","juvenile":"어린 수퇘지","adult":"큰 멧돼지","Wolf":"회색 늑대","ForestFox":"숲여우","Lynx":"스라소니","Tiger":"백두산 호랑이","Marten":"담비","BlackBear":"반달가슴곰","BrownBear":"불곰"}
-const WINDOWS = {15:[20,26,35],20:[18,24,34],25:[20,26,36],30:[18,24,35],35:[20,26,36],40:[20,25,37]}
+const NAMES = {"Shield":"방패병","Captain":"도끼 대장","Chief":"부족장","Spearman":"창병","Weasel":"족제비","RedFox":"붉은여우","juvenile":"어린 수퇘지","adult":"큰 멧돼지","Wolf":"회색 늑대","ForestFox":"숲여우","Lynx":"스라소니","Tiger":"백두산 호랑이","Marten":"담비","BlackBear":"반달가슴곰","BrownBear":"불곰"}
+const WINDOWS = {45:[20,26,36],50:[20,25,37],15:[20,26,35],20:[18,24,34],25:[20,26,36],30:[18,24,35],35:[20,26,36],40:[20,25,37]}
 # Level, base meat, artwork, final HP, final basic, explicit special.
 const DATA = [
 	[5,75,["Weasel","Weasel"],[430,430],[5,5],0],
@@ -38,6 +38,16 @@ const DATA = [
 	[18,900,["BrownBear"],[30200],[62],460],
 	# Provisional QA row derived from 4-9. No relic grant.
 	[18,815,["Spearman"],[8400],[45],45],
+	# Temporary 5-2 to 5-10 tuning mirrors the corresponding chapter 4 rows.
+	[15,500,["Spearman","Shield"],[2750,5000],[24,30],0],
+	[15,535,["Spearman","Spearman","Shield"],[2900,2900,5400],[25,25,32],0],
+	[16,580,["Shield","Spearman","Spearman"],[6350,3150,3150],[36,27,27],0],
+	[16,640,["Captain"],[18500],[44],305],
+	[16,595,["Spearman","Spearman","Shield"],[3350,3350,6600],[28,28,37],0],
+	[17,690,["Shield","Shield"],[7850,7850],[40,40],0],
+	[17,735,["Shield","Shield","Spearman"],[7300,7300,3850],[41,41,31],0],
+	[18,815,["Shield","Shield","Spearman"],[8400,8400,4200],[45,45,34],0],
+	[18,900,["Chief"],[30200],[62],460],
 ]
 
 static func caption(n:int)->String:
@@ -54,7 +64,7 @@ static func encounter(n:int)->Dictionary:
 	var dangerous: Array=[]
 	for i in types.size():
 		var kind:String=types[i]
-		var special:=boss or kind=="Spearman" or kind=="juvenile" or (kind=="RedFox" and n in [12,13,14,19]) or kind=="Lynx" or (kind=="BlackBear" and n!=36)
+		var special:=boss or kind in ["Spearman","Shield"] or kind=="juvenile" or (kind=="RedFox" and n in [12,13,14,19]) or kind=="Lynx" or (kind=="BlackBear" and n!=36)
 		if special:dangerous.append(i)
 		roles.append("adult" if boss else ("juvenile" if special else "forest"))
 	var schedule:Array=WINDOWS.get(n,[20,20,30])

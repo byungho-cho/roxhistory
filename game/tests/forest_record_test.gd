@@ -92,13 +92,12 @@ func run() -> void:
 	await process_frame
 	p._process(5.)
 	await process_frame
-	var point:Vector2=p.size*.5+(p.entry_stone.get_center()-Vector2(0,360))*p._scale()
-	print("stone ",point)
+	var point:Vector2=p.replay.get_global_rect().get_center()
 	for full in [false,true,true]:
-		tap(point)
+		if full:tap(point)
 		await process_frame
 		var f=p.get_node_or_null("ForestFilm")
-		check(f!=null,"2-1 tap")
+		check(f!=null,"first automatic viewing or replay button")
 		if f==null: quit(1); return
 		for i in 6: await process_frame
 		var r=f.playback

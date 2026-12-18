@@ -341,7 +341,11 @@ func _process(delta: float) -> void:
 				var faces:Array=appearance.rock.get_meta("next_faces")
 				for i in faces.size():faces[i].modulate.a=next_face_alpha(next_shine_age,i)
 	wildlife.pause(not app.application_active)
-	if not app.application_active or static_motion:return
+	if not app.application_active:return
+	if static_motion:
+		idle_elapsed+=delta
+		wildlife.advance(ENTRY_END+idle_elapsed)
+		return
 	camp_age+=delta
 	camp_material.set_shader_parameter("age",camp_age)
 	sparks.queue_redraw()
@@ -457,6 +461,8 @@ func draw_sparks() -> void:
 
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not app.application_active:return
+	if not app.modal and not has_node("ChapterPreview") and (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed:
+		wildlife.activity()
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if event.pressed and not entry_finished and get_global_rect().has_point(event.position):
 			skip_mouse=true
@@ -738,7 +744,7 @@ func add_stage(slot: int) -> void:
 	if not unlocked:
 		for connection in tile.unavailable.get_connections():
 			tile.unavailable.disconnect(connection.callable)
-		tile.unavailable.connect(func(_reason): _locked_stage_feedback(tile))
+		tile.unavailable.connect(func(_reason): _locked_stage_feedback(tile,slot))
 	tile.accessibility_name="%d단계%s"%[slot+1," 잠김" if not unlocked else ""]
 	var appearance := StageAppearance.new()
 	appearance.tile = tile
@@ -842,10 +848,12 @@ func _place_sparrow(animate:bool)->void:
 	sparrow_flight.tween_property(sparrow,"position",(sparrow.position+goal)*.5-Vector2(0,24),.12)
 	sparrow_flight.tween_property(sparrow,"position",goal,.16)
 
-func _locked_stage_feedback(tile: Control) -> void:
+func _locked_stage_feedback(tile: Control, prior_slot:=0) -> void:
 	var now := Time.get_ticks_msec()
 	if now-int(tile.get_meta("warning_at",-1000)) < 200: return
 	tile.set_meta("warning_at",now)
+	if prior_slot>0:app.toast("1-%d 승리 후 열려요." % prior_slot, 1.8)
+	elif tile==auto_hunt_button:app.toast("첫 승리 후 자동 전투를 사용할 수 있어요.",1.8)
 	var origin: Vector2 = tile.get_meta("stone_origin",tile.position)
 	tile.set_meta("stone_origin",origin)
 	var previous: Tween = tile.get_meta("stone_shake") if tile.has_meta("stone_shake") else null
@@ -902,7 +910,7 @@ func open_rules() -> void:
 		"기본 공격은 자동이에요. 스킬 버튼이 빛나면 눌러 보세요.",
 		"초원 [b]1-5[/b]에는 강적이, [b]1-10[/b]에는 최종 보스가 나타나요.",
 		"승리하면 [b]다음 전장[/b]이 열려요. 이긴 전장에 다시 도전할 수도 있어요.",
-		"[b]1-1~1-4[/b] 첫 도전은 편성이 정해져요. 이후엔 1~3명을 고르세요.",
+		"[b]1-1~1-5[/b]는 첫 승리까지 고정 편성이에요. 이후엔 1~3명을 고르세요.",
 		"[b]패링 성공[/b] 후 시간이 끝나기 전에 빛나는 동료 버튼을 눌러요."
 	]
 	for i in statements.size():

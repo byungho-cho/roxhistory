@@ -16,6 +16,7 @@ var previous_move=""
 var blend_from=[]
 var blend_clock=0.
 var mountain_vfx
+var chief_wave
 # Blender reel ranges in 60 Hz frames. Simulation owns contact, duration and recoil.
 const RIVER = {
 	"Spearman":[[[265,303,335]],[360,451,514],[615,685]],
@@ -100,6 +101,10 @@ func setup(v,rig,id,grade,solo=false):
 			add_child(mountain_vfx)
 			mountain_vfx.z_index=582
 			mountain_vfx.chief=id=="Chief"
+			if id=="Chief":
+				chief_wave=preload("chief_wave.gd").new()
+				add_child(chief_wave)
+				chief_wave.attach(scene)
 			if id=="Captain":mountain_vfx.modulate=Color(.38,.86,1.)
 		var prefix={"RedFox":"redfox_","ForestFox":"forestfox_"}.get(id,"enemy_")
 		for suffix in ["idle","walk","bite","charge","gust","fall","recoil"]:clips.append(prefix+suffix)
@@ -343,6 +348,8 @@ func sample(clock,method,age,contact,dst,fx,b=null):
 	d.arc.hide()
 	if mountain_vfx!=null:
 		mountain_vfx.sample(method if fx else "",age,contact,feet,dst,clock-impact_at,impact_point)
+	if chief_wave!=null:
+		chief_wave.sync(b,d.v,clock,method,age,contact,fx and not gone,impact_at,impact_point,recoil_at)
 	if fx:effects(clock,method,age,contact,dst,feet)
 
 func effects(clock,method,time,contact,dst,feet):

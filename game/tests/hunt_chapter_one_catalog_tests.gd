@@ -42,12 +42,13 @@ func run() -> void:
 			var baseline: Array = {"forest":[278,3,25], "stag":[334,4,33], "juvenile":[1650,4,32] if i == 4 else [417,5,42], "adult":[3800,8,40]}[kind]
 			var growth := 1.0 if i in [4,9] else 1.0 + .10 * (level - 1)
 			var hp := roundi(baseline[0]*growth)
+			if kind == "stag" and i == 3: hp = 401
 			if kind == "juvenile" and i in [6,7,8]: hp = 434 if i == 8 else 400
 			var attack := 3 if kind == "stag" and i == 1 else 4 if kind == "stag" and i in [7,8] else roundi(baseline[1]*growth)
 			check(stats == {"level": level, "hp": hp, "attack": attack, "skill": roundi(baseline[2]*growth), "power": roundi(baseline[0]*baseline[1]*growth)}, "linear independent stats %s %s" % [row.key,kind])
 	check(CATALOG.prey_stats(5, CATALOG.JUVENILE).hp == 1650 and CATALOG.prey_stats(10, CATALOG.ADULT).hp == 3800, "boss HP matches the two stage targets")
 	check(CATALOG.prey_stats(10, "adult", 170, 11, 23, 1870) == {"level":4,"hp":221,"attack":14,"skill":30,"power":2431}, "final boss uses its custom baseline at Lv.4")
-	check(CATALOG.encounter(0).is_empty() and CATALOG.encounter(41).is_empty(), "invalid numbers aren't stages")
+	check(CATALOG.encounter(0).is_empty() and CATALOG.encounter(CATALOG.ALL_KEYS.size()+1).is_empty(), "invalid numbers aren't stages")
 	check(CATALOG.prey_stats_at_level(20)=={"level":20,"hp":290,"attack":9,"skill":67,"power":870} and CATALOG.prey_stats_at_level(0).level==1 and CATALOG.prey_stats_at_level(99).level==20,"linear range reaches Lv.20 and does not leak beyond it")
 	for id in ["uram","gahui","bau"]:
 		var base: Array = {"uram":[102,3], "gahui":[77,3], "bau":[77,5]}[id]
@@ -63,7 +64,7 @@ func run() -> void:
 	check(CATALOG.victory_stars(89.999,90.0)==1 and CATALOG.victory_stars(90.0,90.0)==0, "timeout has no victory stars")
 	check(CATALOG.encounter(1).lesson == "han_manual_2sp" and CATALOG.encounter(1).first_clear_stars == 3, "shipped 1-1 override")
 	var demo := CATALOG.encounter(6)
-	check(demo.lesson == "first_parry_demo_then_chain" and CATALOG.encounter(5).lesson == "uram_parry_only", "parry then chain")
+	check(demo.lesson.is_empty() and CATALOG.encounter(5).lesson == "uram_parry_only", "last lesson is 1-5")
 	demo.prey.clear()
 	check(CATALOG.encounter(6).prey.size() == 2, "caller cannot mutate catalog")
 	var fresh := CATALOG.completion_view(0)

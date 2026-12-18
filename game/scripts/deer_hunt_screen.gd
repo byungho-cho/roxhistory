@@ -1221,14 +1221,17 @@ func build_preparation() -> void:
 	power_header.z_as_relative = false
 	power_header.z_index = 1200
 	prep_image(roster_edge,preload(PREP_02E_DIR+"roster-stone.png"),Rect2(35,684,607,238))
-	prep_label(roster_edge,"출전 편성",Rect2(104,703,122,37),21,Color("f5e8ce"))
+	var fixed_story := chapter_story_number in range(1,6) and not _free_formation()
+	prep_label(roster_edge,"고정 편성" if fixed_story else "출전 편성",Rect2(104,703,122,37),21,Color("f5e8ce"))
 	prep_label(roster_edge,"%d / %d"%[prep_ally_count,FormationPolicy.LIMIT if _free_formation() else prep_ally_count],Rect2(124,734,89,40),25,Color("f5e8ce"),PREP_02E_BOLD)
-	prep_image(roster_edge,preload(PREP_02E_DIR+"previous.svg"),Rect2(49,821,36,58))
-	prep_image(roster_edge,preload(PREP_02E_DIR+"next.svg"),Rect2(566,821,36,58))
+	if not fixed_story:
+		prep_image(roster_edge,preload(PREP_02E_DIR+"previous.svg"),Rect2(49,821,36,58))
+		prep_image(roster_edge,preload(PREP_02E_DIR+"next.svg"),Rect2(566,821,36,58))
 	var slot_positions := [138.0,283.0,424.0]
 	for index in slot_positions.size():
 		var x: float = slot_positions[index]
 		if index>=prep_ally_count:
+			if fixed_story:continue
 			var add := make_button(roster_edge,"",prep_rect(Rect2(x,800,100,96)),_open_party_picker)
 			add.name = "HuntPartyAdd%d" % index
 			add.accessibility_name = "사냥단 편성"
@@ -1254,6 +1257,7 @@ func build_preparation() -> void:
 		card.add_child(frame)
 		style_portrait(frame,index==0)
 		portrait_frames.append(frame)
+		if fixed_story:continue
 		var swap := make_button(card,"",prep_rect(Rect2(75,56,44,44)),_open_party_picker)
 		swap.name = "HuntPartySwap%d" % hunter_index
 		swap.accessibility_name = "사냥단 편성"
@@ -4856,7 +4860,7 @@ func _start_camera_accent(source:String,point:Vector2) -> bool:
 
 
 func _meadow_art_rect(art_zoom: float) -> Rect2:
-	var extent := ground.texture.get_size() if chapter_story_number==41 else COMMON_MEADOW.get_size()
+	var extent := ground.texture.get_size() if chapter_story_number>=41 else COMMON_MEADOW.get_size()
 	var fit := maxf(size.y / extent.y, size.x / extent.x)
 	var painted_size := extent * fit * MEADOW_OVERSCAN * art_zoom
 	return Rect2((size - painted_size) * .5, painted_size)

@@ -61,11 +61,26 @@ func run() -> void:
 	await process_frame
 	var first=app.hunt
 	first.set_process(false)
-	check(first._free_formation() and first.chapter_story_encounter.first_visit,"first 1-5 permits production free formation")
+	check(not first._free_formation() and first.chapter_story_encounter.first_visit and first.prep_ally_indices==[0,1,2],"first 1-5 keeps all three story heroes")
+	first.advance_arrival(first.arrival_duration)
+	first.settle_age=.3
+	first._open_party_picker()
+	check(not is_instance_valid(first.party_picker),"story 1-5 blocks party picker")
 	check(3 not in first.prep_ally_indices and 4 not in first.prep_ally_indices,"unowned stale review selection is rejected")
 	check(not Policy.valid(["gahui"],first._eligible_hunt_party()),"unowned Gahui cannot be confirmed")
 	app.model.state[Catalog.RECRUITS_KEY]=["gahui","bau"]
 	check(HeroGrowth.owns(app.model.state,"gahui") and HeroGrowth.owns(app.model.state,"bau"),"real recruitment records remain supported")
+	app.model.state[Picker.SAVE_KEY]=["han","saebom"]
+	for n in [5,6,5]:
+		app.hunt_stage=Catalog.route_id(n)
+		app.show_screen("hunt")
+		await process_frame
+		var h=app.hunt
+		h.set_process(false)
+		var fixed:bool=not app.model.state[Catalog.CLEARS_KEY].has("ch1-05")
+		check(h._free_formation()!=fixed and h.prep_ally_indices==([0,1,2] if fixed else [0,2]),"retry, 1-6 first and 1-5 replay use correct party "+str(n))
+		check(app.model.state[Picker.SAVE_KEY]==["han","saebom"],"saved party kept")
+		app.model.state[Catalog.CLEARS_KEY]["ch1-05"]=true
 	print("RELEASE450 checks ",checks," failures ",failures)
 	app.queue_free()
 	await process_frame

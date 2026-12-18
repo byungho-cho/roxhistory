@@ -22,10 +22,10 @@ func capture(label: String) -> void:
 
 func run() -> void:
 	if "--test-ui" not in OS.get_cmdline_user_args(): quit(90); return
-	for n in range(1,5):
+	for n in range(1,6):
 		check(not Policy.free_selection(n,{}),"first 1-%d remains fixed" % n)
 		check(Policy.free_selection(n,{"ch1-%02d"%n:true}),"cleared 1-%d permits free party" % n)
-	for n in range(5,11): check(Policy.free_selection(n,{"ch1-04":true}),"first 1-%d opens after 1-4"%n)
+	for n in range(6,11): check(Policy.free_selection(n,{"ch1-05":true}),"first 1-%d opens after 1-5"%n)
 	check(not Policy.valid([],Policy.HEROES) and not Policy.valid(["han","han"],Policy.HEROES) and not Policy.valid(["han","uram","saebom","bau"],Policy.HEROES),"invalid counts and duplicates rejected")
 	check(Picker.active_party({Picker.SAVE_KEY:["gahui"]},Policy.HEROES)==["gahui"],"Han is never forced into valid solo")
 	check(Policy.roster(["han"],{"ch1-04":true},false)==["han"],"production cannot acquire review heroes")
@@ -89,48 +89,49 @@ func run() -> void:
 		print("FORMATION FINISH ",party," elapsed=",b.battle_elapsed()," ended=",b.ended," outcome=",b.story_outcome," running=",h.running," modal=",app.modal)
 		check(b.ended and b.story_outcome in ["win","loss"],"real combat resolves without roster lock "+str(party))
 		for frame in 2: await process_frame
-	# First 1-5 must open deployment before a clear, without a mandatory Uram guide.
+	# First 1-6 is a free hunt, including solo parties without Uram.
+	app.model.state[Catalog.CLEARS_KEY]["ch1-05"]=true
 	app.model.state[Picker.SAVE_KEY]=["gahui"]
-	app.hunt_stage=Catalog.route_id(5)
+	app.hunt_stage=Catalog.route_id(6)
 	app.show_screen("hunt")
 	await process_frame
-	var first_five=app.hunt
-	first_five.set_process(false)
-	first_five.advance_arrival(first_five.arrival_duration)
-	first_five.settle_age=.3
-	check(first_five._free_formation() and first_five.chapter_story_encounter.first_visit and first_five.prep_ally_indices==[3],"1-5 first entry opens chosen Gahui solo")
-	first_five._open_party_picker()
-	check(is_instance_valid(first_five.party_picker) and first_five.party_picker.owned==Policy.HEROES,"all five owned and selectable in review picker")
-	if is_instance_valid(first_five.party_picker):
-		first_five.party_picker.toggle("gahui")
-		check(first_five.party_picker.complete.disabled,"zero selected disables confirm")
-		first_five.party_picker.toggle("bau")
-		first_five.party_picker.toggle("gahui")
-		first_five.party_picker.toggle("uram")
-		first_five.party_picker.toggle("han")
-		check(first_five.party_picker.pending.size()==3 and "han" not in first_five.party_picker.pending,"picker blocks a fourth selected hero")
-		first_five.party_picker.toggle("gahui")
-		first_five.party_picker.toggle("uram")
-		var saved_bau_cell: int=first_five.assigned_cells[4]
-		first_five.party_picker.confirm()
+	var first_six=app.hunt
+	first_six.set_process(false)
+	first_six.advance_arrival(first_six.arrival_duration)
+	first_six.settle_age=.3
+	check(first_six._free_formation() and first_six.chapter_story_encounter.first_visit and first_six.prep_ally_indices==[3],"1-6 first entry opens chosen Gahui solo")
+	first_six._open_party_picker()
+	check(is_instance_valid(first_six.party_picker) and first_six.party_picker.owned==Policy.HEROES,"all five owned and selectable in review picker")
+	if is_instance_valid(first_six.party_picker):
+		first_six.party_picker.toggle("gahui")
+		check(first_six.party_picker.complete.disabled,"zero selected disables confirm")
+		first_six.party_picker.toggle("bau")
+		first_six.party_picker.toggle("gahui")
+		first_six.party_picker.toggle("uram")
+		first_six.party_picker.toggle("han")
+		check(first_six.party_picker.pending.size()==3 and "han" not in first_six.party_picker.pending,"picker blocks a fourth selected hero")
+		first_six.party_picker.toggle("gahui")
+		first_six.party_picker.toggle("uram")
+		var saved_bau_cell: int=first_six.assigned_cells[4]
+		first_six.party_picker.confirm()
 		await process_frame
 		var ready_until:=Time.get_ticks_msec()+12000
 		while app.hunt_preparing and Time.get_ticks_msec()<ready_until:await process_frame
-		first_five=app.hunt
-		first_five.set_process(false)
-		first_five.advance_arrival(first_five.arrival_duration)
-		first_five.settle_age=.3
-		check(first_five.prep_ally_indices==[4] and first_five.assigned_cells[4]==saved_bau_cell,"picker confirmation saves Bau solo and keeps deployment cell")
-	first_five.start_combat()
+		first_six=app.hunt
+		first_six.set_process(false)
+		first_six.advance_arrival(first_six.arrival_duration)
+		first_six.settle_age=.3
+		check(first_six.prep_ally_indices==[4] and first_six.assigned_cells[4]==saved_bau_cell,"picker confirmation saves Bau solo and keeps deployment cell")
+	first_six.start_combat()
 	for frame in 400:
-		first_five._process(1./60.)
-		if is_instance_valid(first_five.chapter_story_battle): break
-	var five=first_five.chapter_story_battle
-	check(is_instance_valid(five) and not five._story_teaching_first_charge() and five.units[0].hp==0,"1-5 has no missing-Uram tutorial lock or forced Han")
+		first_six._process(1./60.)
+		if is_instance_valid(first_six.chapter_story_battle): break
+	var six=first_six.chapter_story_battle
+	check(is_instance_valid(six) and not six._story_teaching_first_charge() and six.units[0].hp==0,"1-6 has no missing-Uram tutorial lock or forced Han")
 	await process_frame
 	await RenderingServer.frame_post_draw
 	# Previously selected review heroes never replace a first story party.
-	for number in range(1,5):
+	for number in range(1,6):
 		app.model.state[Catalog.CLEARS_KEY]={}
 		for earlier in range(1,number): app.model.state[Catalog.CLEARS_KEY]["ch1-%02d"%earlier]=true
 		app.model.state[Picker.SAVE_KEY]=["gahui","bau"]
@@ -158,8 +159,9 @@ func run() -> void:
 			check(joined.story_entry_active(),"first story arrival appears 1-%d"%number)
 			if joined.story_entry_active():
 				joined.dismiss_story_entry()
-				for frame in 1200:
+				for frame in 60 * 45: # Include the 1-4 slow charge, prompts and all three casts.
 					joined.tick(1./60.,false,1./60.)
+					if joined.story_demo_active() and joined.story_demo.waiting_for_uram(): joined.story_demo.confirm_uram()
 					if not joined.story_controls_locked(): break
 				check(not joined.story_controls_locked() and joined.units[number-2].hp>0,"first story join resumes user control 1-%d"%number)
 	check(not app.model.state.get(Catalog.RECRUITS_KEY,[]).has("gahui") and not app.model.state.get(Catalog.RECRUITS_KEY,[]).has("bau"),"review recruits never enter saved recruitment")

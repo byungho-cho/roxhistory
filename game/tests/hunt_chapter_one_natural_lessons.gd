@@ -27,16 +27,23 @@ func run() -> void:
 		fight.setup(Callable(), Callable(), Callable(), Callable(), Callable(), Callable(), Callable(),
 			Callable(), Callable(), 1.15, Callable(), Callable(), Callable(), Callable(), Callable(), true)
 		var manual_guard := 0
-		for frame in range(60 * 91):
+		for frame in range(60 * (row.seconds + 30)):
 			fight.tick(1.0 / 60.0, false)
 			if fight.ended:
 				break
+			if fight.story_entry_active() and fight.story_entry_fraction() >= 1.0:
+				fight.dismiss_story_entry()
+			if fight.story_demo_active() and fight.story_demo.waiting_for_uram():
+				fight.story_demo.confirm_uram()
+			if fight.story_controls_locked(): continue
 			for i in 3:
-				if fight.huds[i].visible and not fight.huds[i].portrait_button.disabled:
-					fight.huds[i].portrait_button.pressed.emit()
-			if number == 5 and not fight.huds[1].chain_button.disabled:
+				# Keep Uram's SP until the indicated guard window.
+				if number == 5 and i == 1: continue
+				if fight.huds[i].visible and not fight.huds[i].badge_button.disabled:
+					fight.huds[i].badge_button.pressed.emit()
+			if number == 5 and fight._squad_guard_candidate() >= 0 and not fight.huds[1].portrait_button.disabled:
 				var before: float = fight.units[1].sp
-				fight.huds[1].chain_button.pressed.emit()
+				fight.huds[1].portrait_button.pressed.emit()
 				if fight.units[1].sp < before:
 					manual_guard += 1
 		if first:
@@ -46,9 +53,9 @@ func run() -> void:
 				return hit.get("from", -1) == 0 and hit.get("type", "") == "skill" and hit.get("result", "") == "hit").size()
 			check(taps > 0, "actual Han manual 2SP contact")
 		if number == 5:
-			check(manual_guard > 0 and fight.story_taught_parry and not fight.story_auto_parry_used, "1-5 actual manual parry")
+			check(manual_guard > 0 and fight.story_taught_parry, "1-5 actual manual parry")
 		if number == 6:
-			check(fight.story_auto_parry_used == first and (not first or fight.story_taught_parry), "1-6 first real auto-parry; no replay automation")
+			check(not fight.story_taught_parry and not fight._story_teaching_first_charge(), "1-6 never enters story parry lesson")
 		print("natural 1-",number," first=",first," outcome=",fight.story_outcome," seconds=",fight.elapsed)
 		fight.queue_free()
 		await process_frame

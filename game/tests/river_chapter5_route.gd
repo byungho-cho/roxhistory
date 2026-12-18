@@ -113,6 +113,13 @@ func run() -> void:
  print("saved ",GameState.new(app.model.store,true).state.get(Catalog.CLEARS_KEY,{}).get("ch5-01"),app.model.state.get("river_neighbor"))
  ck(h.result_shown and h.rules.outcome=="win","5-1 victory")
  ck(GameState.new(app.model.store,true).state.get(Catalog.CLEARS_KEY,{}).get("ch5-01",false),"5-1 clear persisted")
+ ck(app.hunt_stage_is_unlocked(142) and not app.hunt_stage_is_unlocked(143),"5-1 unlocks only 5-2")
+ app.hunt_stage=142
+ app.show_screen("hunt_select")
+ for i in 15:await process_frame
+ preview=app.find_child("ChapterPreview",true,false)
+ ck(preview.chapter==4 and preview.selected==2 and not preview.has_node("ForestFilm"),"5-2 entry without replaying intro")
+ ck(Catalog.story_number(150)==50 and Catalog.story_number(151)==0 and Catalog.encounter(51).is_empty(),"5-10 last stage")
  app.show_screen("relic_codex")
  app.settings.set_value("app","reduce_motion",true)
  var c=app.relic_codex

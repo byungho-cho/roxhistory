@@ -149,7 +149,6 @@ var charge_count := 0
 var next_charge := 20.0
 var charge_interval := 20.0
 var charge_rng := RandomNumberGenerator.new()
-var story_auto_parry_used := false
 
 var stag_practice := false
 
@@ -164,7 +163,7 @@ func _scheduled_charge_stage() -> bool:
 	return stag_practice or story_encounter.has("schedule") or story_encounter.get("number", 0) in [5, 6, 7, 8, 9, 10]
 
 func _scheduled_boss() -> bool:
-	return story_encounter.get("number", 0) in [5, 10,15,20,25,30,35,40]
+	return story_encounter.get("number", 0) in [5, 10,15,20,25,30,35,40,45,50]
 
 func _finish_charge() -> void:
 	if charge_count < int(story_encounter.get("charges",3)) and not ended:
@@ -178,17 +177,13 @@ func _enemy_skill_turn(i:int, u:Dictionary) -> bool:
 	if i < ally_slots or not _story_enemy_can_use_skill(u):return false
 	if _scheduled_charge_stage():
 		if charge_count >= int(story_encounter.get("charges",3)) or battle_elapsed() + .000001 < next_charge:return false
-		if story_encounter.number == 6 and _story_teaching_first_charge():return units[1].sp + .000001 >= 3. and _free_to_cast(1)
 		return true
 	return int(elapsed*1.45+i)%4==0
 
 func _story_teaching_first_charge() -> bool:
 	if story_encounter.is_empty() or story_first_charge_resolved or units.size() < 4:
 		return false
-	return int(story_encounter.number) in [5, 6] and bool(story_encounter.get("first_visit", true)) and units[1].hp > 0 and units[ally_slots].hp > 0
-
-func _manual_parry_practice() -> bool:
-	return story_auto_parry_used and story_taught_parry and charge_count == 1 and story_encounter.get("number",0) == 6 and units[1].hp > 0 and units[ally_slots].hp > 0
+	return int(story_encounter.number) == 5 and bool(story_encounter.get("first_visit", true)) and units[1].hp > 0 and units[ally_slots].hp > 0
 
 func _story_opening_charge(i: int) -> float:
 	return 1.0
@@ -202,7 +197,7 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	var free_replay := bool(row.get("free_replay", false))
 	var free_formation := bool(row.get("free_formation", false))
 	var valid_party := (free_formation and FormationPolicy.valid(party,FormationPolicy.HEROES)) or party in [["han"], ["han","uram"], ["han","uram","saebom"]] or (free_replay and party in [["han","saebom"],["saebom"]])
-	if stage_number < 1 or (stage_number == 1 and not free_replay and not free_formation) or stage_number > 41 or not valid_party or prey.is_empty() or prey.size() > 3:
+	if stage_number < 1 or (stage_number == 1 and not free_replay and not free_formation) or stage_number > 50 or not valid_party or prey.is_empty() or prey.size() > 3:
 		return false
 	for species: String in prey:
 		if species not in ["forest", "stag", "juvenile", "adult"]:
@@ -893,7 +888,7 @@ func _play(u:Dictionary,key:String)->void:
 	# End of recovery or interruption, never the contact frame.
 	if u.slot == ally_slots and u.move == "skill" and key != "skill":
 		if _scheduled_boss() and u.hp > 0:_finish_charge()
-		if story_encounter.get("number",0) in [5,6]:story_first_charge_resolved = true
+		if story_encounter.get("number",0) == 5:story_first_charge_resolved = true
 	if chain_window.active() and not chain_window.guard_confirmed:
 		if int(u.slot)==guard_source_slot or StringName(u.id)==chain_window.order[0]:
 			chain_window.fail_guard(chain_window.generation)
@@ -1290,12 +1285,6 @@ func _target(i:int)->int:
 		if story_uram_opening_targets.has(i) and units[1].hp>0:return 1
 		if i == ally_slots and _story_teaching_first_charge():
 			return 1
-		# After the demonstration, distribute basic attacks until the manual charge.
-		# A real taunt still wins. Never lock HP, SP or the charge timer.
-		if _manual_parry_practice():
-			if i == ally_slots and battle_elapsed() >= next_charge:return 1
-			for peer in ([0,2,3,4] if i == ally_slots else [2,0,3,4]):
-				if peer < ally_slots and units[peer].hp > 0:return peer
 		return _local_enemy_target(i)
 	if i == 1 and _story_teaching_first_charge():
 		return ally_slots
@@ -1478,7 +1467,7 @@ func _begin(i:int,key:String,target:int)->void:
 			next_charge = battle_elapsed() + charge_interval
 	if wildlife_audio != null and i >= ally_slots:
 		var chapter := int(story_encounter.get("chapter",1))
-		var final_boss := int(story_encounter.get("number",0)) in [10,20,30,40] and i==ally_slots
+		var final_boss := int(story_encounter.get("number",0)) in [10,20,30,40,50] and i==ally_slots
 		wildlife_audio.begin(i, u.id, key, chapter if final_boss else 0)
 
 	if i < ally_slots and key in ["attack","skill","chain"]:
@@ -2413,13 +2402,9 @@ func _step(dt:float)->void:
 		if float(u.get("uram_splash_stun_until",0.))>elapsed:continue
 		if i < ally_slots and not demonstrating:
 			u.sp = SkillCharge.advance(u.sp, dt)
-			var lesson:bool = i == 1 and story_encounter.get("number",0) == 6 and _story_teaching_first_charge()
-			if lesson and not story_auto_parry_used and _squad_guard_candidate() == ally_slots and units[ally_slots].contact - units[ally_slots].age < .36:
-				_request("chain",1,false,true,true)
-				story_auto_parry_used = u.move == "chain"
-			if auto_skills and not lesson and _free_to_cast(i) and not (chain_window.active() and chain_window.order.has(StringName(u.id))):
+			if auto_skills and _free_to_cast(i) and not (chain_window.active() and chain_window.order.has(StringName(u.id))):
 				var chain_ready: bool = u.sp + .000001 >= 3.0 and story_allows(i, "chain")
-				if i == 1: chain_ready = chain_ready and story_encounter.get("number",0) != 6 and _squad_guard_candidate() >= 0
+				if i == 1: chain_ready = chain_ready and _squad_guard_candidate() >= 0
 				if chain_ready: _request("chain", i, false, true, true)
 				elif u.sp + .000001 >= 2.0: _request("skill", i, false, false, true)
 		if not demonstrating and _opening_step(i,dt):continue
@@ -3003,7 +2988,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 			units[i].animal_view.parried(_effect_clock(),units[i].feet,target.feet.direction_to(units[i].feet))
 		_guard_contact(target,i,true)
 		if followup != null: followup.parry_success(elapsed-float(target.age))
-		if not story_encounter.is_empty() and i == ally_slots and int(story_encounter.number) in [5, 6]:
+		if not story_encounter.is_empty() and i == ally_slots and int(story_encounter.number) == 5:
 			story_taught_parry = true
 		if uram_res072 != null and not uram_res072.parry.is_empty():
 			var cast := uram_res072.parry
@@ -3895,6 +3880,7 @@ func _paint_protection_status()->void:
 
 func _squad_hp_anchor(u: Dictionary) -> Vector2:
 	var height:=float({"adult":122.,"juvenile":97.,"forest":106.,"stag":122.,"uram":122.,"bau":122.}.get(u.id,111.))
+	if u.slot>=ally_slots and story_encounter.get("number",0) in [45,50]:height+=42.
 	return Vector2(u.feet.x,maxf(50.,u.feet.y-height-5.))+u.get("visual_offset",Vector2.ZERO)
 
 func status_pose(u:Dictionary,kind:String,age:float)->Vector3:
@@ -3936,7 +3922,8 @@ func _shows_charge_clock(i:int, u:Dictionary)->bool:
 func _paint_charge_clock(at:Vector2)->void:
 	var left := maxf(0., next_charge - battle_elapsed())
 	var seconds := ceili(left - .000001)
-	var text := "돌진 %d초" % seconds if seconds > 0 else "돌진 대기"
+	var action := "강타" if story_encounter.get("number",0) in [45,50] else "돌진"
+	var text := action+" %d초" % seconds if seconds > 0 else action+" 대기"
 	var tint := Color("ffcc60") if seconds > 3 else Color("fff195")
 	var size := 14 if seconds > 3 else 16
 	bars_paint.draw_rect(Rect2(at,Vector2(55.2,4)),Color("211f23"))

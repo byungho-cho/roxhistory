@@ -6,7 +6,10 @@ var wins:Dictionary={}
 func _choose(slot:int)->void:
 	var app=get_parent().app
 	var n:=chapter*10+slot
-	if n>Catalog.ALL_KEYS.size() or not app.hunt_stage_is_unlocked(Catalog.route_id(n)):return
+	if n>Catalog.ALL_KEYS.size() or not app.hunt_stage_is_unlocked(Catalog.route_id(n)):
+		_locked(slot)
+		return
+	notice_time=0.
 	selected=slot
 	app.hunt_stage=Catalog.route_id(n)
 	app.hunt_prey_id=app._hunt_lead_species(app.hunt_stage)
@@ -16,7 +19,61 @@ func _choose(slot:int)->void:
 
 func _refresh_info()->void:
 	panel.present(chapter*10+selected)
-var entry_stone := Rect2()
+var replay := DemoButton.new()
+var notice := ""
+const NOTICE_SECONDS := 1.95
+const Film := preload("res://scripts/forest_film.gd")
+
+func _setup_replay() -> void:
+	replay.name = "ChapterStoryReplay"
+	replay.text = "이야기 다시보기"
+	replay.accessibility_name = "이 장의 이야기 다시보기"
+	replay.set_meta("prompt_still",true)
+	replay.focus_mode=Control.FOCUS_NONE
+	replay.add_theme_font_override("font", FONT)
+	replay.add_theme_font_size_override("font_size", 20)
+	replay.add_theme_color_override("font_color", Color("fff2cb"))
+	replay.add_theme_color_override("font_hover_color", Color("fff5d5"))
+	replay.add_theme_color_override("font_pressed_color", Color("ffe196"))
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var box := StyleBoxFlat.new()
+		box.set_corner_radius_all(23)
+		box.set_border_width_all(2 if state=="focus" else 1)
+		box.border_color = Color("cfaf79") if state=="normal" else Color("ffe09b")
+		box.bg_color = Color("0b1d30f7") if state=="normal" else Color("183552fa") if state=="hover" else Color("08121dfc")
+		box.content_margin_left = 52
+		box.content_margin_right = 19
+		box.shadow_size = 5 if state!="pressed" else 1
+		box.shadow_offset = Vector2(0,2)
+		box.shadow_color = Color("040c1680")
+		replay.add_theme_stylebox_override(state,box)
+	replay.size = Vector2(222,46)
+	replay.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	replay.draw.connect(func():
+		var center := Vector2(28,23)
+		var gold := Color("ffda91")
+		replay.draw_circle(center,13.,Color("203a48"),true,-1,true)
+		replay.draw_arc(center,11.,0.,TAU,36,gold,1.4,true)
+		replay.draw_line(Vector2(47,13),Vector2(47,33),Color("c9a87994"),1.,true)
+		replay.draw_line(Vector2(25,3),Vector2(197,3),Color("fff5cf30"),1.,true)
+		replay.draw_colored_polygon(PackedVector2Array([center+Vector2(-3,-6),center+Vector2(6,0),center+Vector2(-3,6)]),gold)
+	)
+	replay.pressed.connect(_play_entry)
+	add_child(replay)
+
+func _offer_intro(index: int) -> void:
+	if not is_inside_tree() or chapter != index or not _can_view_intro():return
+	var app=get_parent().app
+	if not Film.offered(app.model.state, chapter+1) and not wins.get(Catalog.ALL_KEYS[chapter*10],false):
+		_play_entry()
+
+func _locked(slot:int) -> void:
+	var n:=chapter*10+slot
+	notice = "%d-%d 전장은 준비 중이에요." % [chapter+1,slot] if n>Catalog.ALL_KEYS.size() else "%d-%d 승리 후 열려요." % [chapter if slot==1 else chapter+1,10 if slot==1 else slot-1]
+	if notice_time<NOTICE_SECONDS-.22:get_parent().app.audio.cue("upgrade_insufficient")
+	notice_time=NOTICE_SECONDS
+	queue_redraw()
+
 signal dismissed
 signal rules_requested
 
@@ -565,6 +622,7 @@ func _ready() -> void:
 	shadow.fill_to = Vector2(1,.5)
 	add_child(panel)
 	panel.enable_reveal()
+	_setup_replay()
 	resized.connect(_layout_panel)
 	_show_chapter(maxi(1,floori((get_parent().app.chapter_one_story_number(get_parent().app.hunt_stage)-1)/10.)))
 
@@ -574,6 +632,8 @@ func _layout_panel() -> void:
 		if chapter==4:landscape.size=landscape.texture.get_size()*maxf(size.x/2400.,size.y/1350.)
 		landscape.position = (size-landscape.size)*.5
 	var unit := _scale()
+	replay.scale=Vector2.ONE*unit
+	replay.position=size*.5-Vector2(replay.size.x*.5,252.)*unit
 	var extent:=panel.size*.79
 	panel.scale=Vector2.ONE*unit*.79
 	var shift:=minf(88.,maxf(0.,size.x*.5/maxf(unit,.001)-extent.x*.5-24.))
@@ -626,13 +686,15 @@ func _show_chapter(index: int) -> void:
 	selected=1
 	if current>chapter*10 and current<=chapter*10+10:selected=current-chapter*10
 	else:
-		while chapter!=4 and selected<10 and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):selected+=1
+		while selected<10 and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):selected+=1
+	replay.visible=_can_view_intro()
 	if _can_view_intro():_choose(selected)
 	_refresh_info()
 	panel.set_reveal(opacity)
 	_layout_panel()
 	set_process(true)
 	queue_redraw()
+	_offer_intro.call_deferred(index)
 
 func _process(delta: float) -> void:
 	var active:bool=get_parent().app.application_active
@@ -672,6 +734,8 @@ func _gui_input(event: InputEvent) -> void:
 	if not mouse and not event is InputEventScreenTouch: return
 	accept_event()
 	if not event.pressed or event.device == InputEvent.DEVICE_ID_EMULATION: return
+	if has_node("ForestFilm") or get_parent().app.modal or get_parent().app.hunt_preparing:return
+	wildlife.activity()
 	if boss and elapsed < BOSS_LAND:
 		elapsed=BOSS_LAND
 		wildlife.skip(elapsed)
@@ -686,10 +750,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var point: Vector2 = (event.position-size*.5)/_scale()+Vector2(0,360)
 	var edge := minf(950,size.x*.5/_scale())
-	if has_node("ForestFilm") or get_parent().app.modal or get_parent().app.hunt_preparing:return
-	if _can_view_intro() and entry_stone.has_point(point):
-		_play_entry()
-	elif _eye(edge).has_point(point):
+	if _eye(edge).has_point(point):
 		info_hidden = not info_hidden
 		panel.visible=not info_hidden
 		queue_redraw()
@@ -701,34 +762,24 @@ func _gui_input(event: InputEvent) -> void:
 		elif point.x > edge-142:
 			rules_requested.emit()
 		elif absf(point.x-160)<36:
-			var previous:=chapter
 			_show_chapter(chapter+1)
-			if previous==3 and chapter==4 and not get_parent().app.model.state.get("river_intro_seen",false):
-				_play_entry(false)
 	elif _can_view_intro() and Rect2(-4,589,219,69).has_point(point):
-		if chapter==4 and not get_parent().app.model.state.get("river_intro_seen",false):
-			_play_entry()
-			return
 		get_parent().app.prepare_selected_hunt()
 	elif _can_view_intro() and Rect2(-214,589,189,69).has_point(point) and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):
 		get_parent().app.open_hunt_power_settings()
-	elif _can_view_intro() and point.y>400 and point.y<556:
+	elif point.y>400 and point.y<556:
 		for j in stones.size():
 			if stones[j].has_point(point):
 				_choose(j+1)
 				return
-	elif (point.y > 442 and point.y < 556) or (point.y > 580 and absf(point.x)<230):
-		notice_time = .65
-		set_process(true)
+	elif Rect2(-214,589,189,69).has_point(point):
+		notice="첫 승리 후 자동 전투를 사용할 수 있어요."
+		notice_time=NOTICE_SECONDS
 		queue_redraw()
 
 func _status() -> String:
-	if chapter==4 and not get_parent().app.model.state.get("river_intro_seen",false):return "1번 돌 · 이야기 보기"
-	if _can_view_intro():return "1번 돌 · 이야기 다시 보기" if selected==1 else ""
-	if chapter == 2 and lakeside_unlocked: return "1번 돌을 눌러 반구대 물가 시청"
-	if chapter == 1:
-		return "1번 돌을 눌러 숲길 시청" if forest_unlocked else "1-10 클리어 후 2-1 해금"
-	return "%d-10 클리어 후 해금"%chapter
+	if notice_time>0.:return notice
+	return "" if _can_view_intro() else "%d-10 승리 후 열려요."%chapter
 
 func _text(value: String, x: float, y: float, px: int, color: Color, border := 2) -> void:
 	var at := Vector2(x-FONT.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*.5,y+(FONT.get_ascent(px)-FONT.get_descent(px))*.5)
@@ -844,8 +895,8 @@ func _draw() -> void:
 		draw_texture_rect(Meadow.EYE_CLOSED if info_hidden else Meadow.EYE_OPEN,_eye(edge).grow_individual(-9,-12,-9,-12),false)
 	var unit := _stone_unit()
 	var x := -(.5*float(Meadow.STONE_WIDTHS.reduce(func(a,b):return a+b))+4.5*Meadow.STONE_GAP)*unit
-	var tint := cream.lerp(Color("ffc342"),sin(PI*notice_time/.65))
-	tint.a = maxf(opacity,clampf(notice_time*6.,0.,1.))
+	var tint := cream.lerp(Color("ffda88"),smoothstep(0.,.25,notice_time))
+	tint.a = smoothstep(0.,.22,notice_time) if notice_time>0. else opacity
 	var line := _panel_bottom()+21.
 	var message:=_status()
 	if not message.is_empty() and tint.a>0.:
@@ -860,7 +911,6 @@ func _draw() -> void:
 		var height := width*rocks[j].get_height()/rocks[j].get_width()
 		var rect := Rect2(x,534.-height,width,height)
 		stones.append(rect.grow(4.))
-		if j == 0: entry_stone = rect.grow(5.0)
 		var cx := rect.get_center().x
 		x += width+Meadow.STONE_GAP*unit
 		_shade(Vector2(cx,534),Vector2(width*1.32,width*.22))
@@ -880,14 +930,14 @@ func _draw() -> void:
 	draw_texture_rect(preload(UI+"figma-final/prepare-plate.png") if _can_view_intro() else preload(UI+"buttons/prep_disabled.png"),Rect2(-4,589,219,69),false)
 	if _can_view_intro():_text("전투 준비",125,622,23,Color("351c09"),0)
 
-func _play_entry(prepare:=true)->void:
-	_choose(1)
+func _play_entry()->void:
 	var app = get_parent().app
-	if app.modal or (chapter == 1 and not app.forest_entry_unlocked()) or has_node("ForestFilm"): return
-	var film = load("res://scripts/forest_film.gd").new()
+	if not _can_view_intro() or app.modal or app.hunt_preparing or has_node("ForestFilm"):return
+	replay.release_focus()
+	wildlife.activity()
+	var film = Film.new()
 	film.name = "ForestFilm"
 	film.app = app
 	film.chapter_number = chapter + 1
-	film.enter_after = chapter==4 and prepare
 	add_child(film)
 	film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

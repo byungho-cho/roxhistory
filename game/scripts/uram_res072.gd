@@ -149,10 +149,12 @@ func draw(canvas: CanvasItem, now: float, shield: Vector2, waist: Vector2, foot:
 	if phase>=.15:spirit_age=lerpf(1.94,2.10,smoothstep(.15,.30,phase))
 	if phase>=.30:spirit_age=2.10+.32*(phase-.30)
 	if phase>=1.0:spirit_age=lerpf(2.40,2.98,clampf((phase-1.0)/.60,0.,1.))
-	var gain:=lerpf(.38,1.,smoothstep(0.,.10,phase))
-	_draw_braced_jingak(canvas,spirit_age,foot,visual_scale,facing,gain)
-	flare.visible=phase<1.30
-	flare.modulate=Color(1.,1.,1.,.55)
+	# Keep the hit silhouette, then clear the allied bars as the follow-up opens.
+	var linger:=1.-smoothstep(.21,.84,phase)
+	var gain:=lerpf(.38,.95,smoothstep(0.,.10,phase))*linger
+	_draw_braced_jingak(canvas,spirit_age,foot,visual_scale*.91,facing,gain)
+	flare.visible=linger>0.
+	flare.modulate=Color(1.,1.,1.,.48*linger)
 	flare.position=foot-Vector2(220,270)*visual_scale*1.35
 	flare.scale=Vector2.ONE*visual_scale*1.35
 	(flare.material as ShaderMaterial).set_shader_parameter("age",1.82+.88*phase)
@@ -264,7 +266,7 @@ func _roar_grid(index:int, f:Array, texture:Texture2D, size:Vector2, offset:Vect
 func _draw_braced_jingak(canvas:CanvasItem,age:float,foot:Vector2,base_scale:float,facing:float,gain:float=1.)->void:
 	var growth:=smoothstep(.18,1.22,age)
 	var fade:=1.-smoothstep(2.40,2.97,age)
-	if growth<=0. or fade<=0.:return
+	if growth<=0. or fade<=0. or gain<=0.:return
 	var index:=mini(18,int(maxf(0.,age-.18)*18.))
 	if age>1.20:index=18+int(fposmod((age-1.20)*13.,20.))
 	var f:Array=Art.TAUNT_SPIRIT_FRAMES[index]
@@ -311,7 +313,7 @@ func _draw_braced_jingak(canvas:CanvasItem,age:float,foot:Vector2,base_scale:flo
 			canvas.draw_polyline_colors(points,shades,1.6,true)
 	for nose_uv in [Vector2(.682,.190),Vector2(.707,.195)]:
 		var nose:=_jingak_roar_point(offset+size*nose_uv,roar)
-		_draw_jingak_breath(canvas,nose,age,fade)
+		_draw_jingak_breath(canvas,nose,age,fade*gain)
 	canvas.draw_set_transform(Vector2.ZERO)
 
 func _jingak_roar_point(p:Vector2,power:float)->Vector2:

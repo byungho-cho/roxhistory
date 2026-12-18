@@ -92,15 +92,22 @@ func run():
 				b._step(1./120.)
 				check(enemy.move=="skill","charge inside actual reach")
 		else:
+			if mode=="first":
+				var scheduled=b.elapsed
+				b.elapsed=b.next_charge
+				b.units[1].sp=0.
+				check(b._enemy_skill_turn(i,enemy),"charge never waits for Uram SP")
+				b.units[1].sp=1.
+				b.elapsed=scheduled
 			if mode=="absent":check(b.units[1].hp == 0, "missing Uram")
 			for frame in 120*55:
 				if mode=="fallen" and frame==360:b.units[1].hp=0
 				if b.ended:break
 				b._step(1./120.)
 			check(b.charge_count <= 3 and b.hits.size()>0, "charge cap and continuing attacks "+mode)
-			check(b.story_auto_parry_used == (mode=="first"), "tutorial only "+mode)
-			if mode in ["first","retry"]:check(b.charge_count>=1 and b.story_taught_parry==(mode=="first"),"actual parry "+mode)
-		print("CHARGE ", mode, " count=", b.charge_count, " auto=", b.story_auto_parry_used, " hits=", b.hits.size())
+			check(not b._story_teaching_first_charge() and not b.hits.any(func(hit):return hit.get("result","")=="parried"),"no parry without input "+mode)
+			if mode in ["first","retry"]:check(b.charge_count>=1 and not b.story_taught_parry,"ordinary charge "+mode)
+		print("CHARGE ", mode, " count=", b.charge_count, " hits=", b.hits.size())
 		b.queue_free()
 		await process_frame
 	print("CHARGE failures ", failures)

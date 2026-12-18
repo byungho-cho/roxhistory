@@ -177,7 +177,7 @@ func present(number:int,animate:=false)->void:
 			_picture(card,ART.gold if entry.parry else ART.silver,Rect2(0,0,width,height),true).name="PortraitRim"
 			var name_label:=_label(next,who,Rect2(576,192,604,97),66,false,true)
 			name_label.add_theme_color_override("font_color",Color("fff1ca") if entry.parry else Field.WHITE)
-			var lv:=_label(next,"Lv. %d    ·    %d마리"%[entry.level,entry.count],Rect2(580,289,565,73),47,false,true)
+			var lv:=_label(next,"Lv. %d    ·    %d%s"%[entry.level,entry.count,"명" if number>40 else "마리"],Rect2(580,289,565,73),47,false,true)
 			lv.add_theme_color_override("font_color",Field.SILVER)
 			lv.name="EnemyLevel"
 			if entry.parry:

@@ -125,17 +125,17 @@ func fight(stage:int, replay:bool):
 			if stage!=6 or replay:
 				var slot:=b._role_index(b.chain_window.actionable())
 				if slot>=0:b._request("chain",slot)
-		elif b._squad_guard_candidate()==i and enemy.contact-enemy.age<.30 and not (stage==6 and row.first_visit and starts==1):
+		elif b._squad_guard_candidate()==i and enemy.contact-enemy.age<.30:
 			b._request("chain",1)
 		elif (stage!=6 or replay) and (now<9. or starts>0) and enemy.move!="skill":
 			for slot in [0,2]:
 				if b.units[slot].sp>=2.:b._request("skill",slot)
 	check(b.ended and starts>0,"natural end and charge "+str(stage))
-	check(b.story_auto_parry_used==(stage==6 and row.first_visit),"automation")
-	if stage==6 and row.first_visit:check(guided and starts>=2 and guards>=2,"first auto and second manual")
+	check(not b.story_taught_parry,"free hunt never runs the story lesson")
+	if stage==6 and row.first_visit:check(guided and guards>=1,"manual first parry opens chain")
 	if replay:check(guards>=1,"manual retry parry")
 	if stage==9:check(attacks.size()==2,"two stags")
-	print("END ",b.story_outcome," time=",b.battle_elapsed()," stars=",Catalog.victory_stars(b.battle_elapsed(),90.) if b.story_outcome=="win" else 0," auto=",b.story_auto_parry_used," guards=",guards," hp=",b.units.map(func(u):return u.hp))
+	print("END ",b.story_outcome," time=",b.battle_elapsed()," stars=",Catalog.victory_stars(b.battle_elapsed(),90.) if b.story_outcome=="win" else 0," guards=",guards," hp=",b.units.map(func(u):return u.hp))
 	app.queue_free()
 	await process_frame
 	await process_frame

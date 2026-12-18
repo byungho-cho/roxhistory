@@ -26,7 +26,7 @@ const STAGE_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-06",
 # Keep all existing runtime stage ids. New 1-6..1-9 occupy the unused ids
 # after both old chapters, not the old Chapter 2's ids 6..11.
 const ROUTE_IDS := [0, 1, 2, 3, 4, 12, 13, 14, 15, 5]
-const ALL_KEYS = ["ch1-01","ch1-02","ch1-03","ch1-04","ch1-05","ch1-06","ch1-07","ch1-08","ch1-09","ch1-10","ch2-01","ch2-02","ch2-03","ch2-04","ch2-05","ch2-06","ch2-07","ch2-08","ch2-09","ch2-10","ch3-01","ch3-02","ch3-03","ch3-04","ch3-05","ch3-06","ch3-07","ch3-08","ch3-09","ch3-10","ch4-01","ch4-02","ch4-03","ch4-04","ch4-05","ch4-06","ch4-07","ch4-08","ch4-09","ch4-10","ch5-01"]
+const ALL_KEYS = ["ch1-01","ch1-02","ch1-03","ch1-04","ch1-05","ch1-06","ch1-07","ch1-08","ch1-09","ch1-10","ch2-01","ch2-02","ch2-03","ch2-04","ch2-05","ch2-06","ch2-07","ch2-08","ch2-09","ch2-10","ch3-01","ch3-02","ch3-03","ch3-04","ch3-05","ch3-06","ch3-07","ch3-08","ch3-09","ch3-10","ch4-01","ch4-02","ch4-03","ch4-04","ch4-05","ch4-06","ch4-07","ch4-08","ch4-09","ch4-10","ch5-01","ch5-02","ch5-03","ch5-04","ch5-05","ch5-06","ch5-07","ch5-08","ch5-09","ch5-10"]
 const LEGACY_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-10"]
 # Chapter 1 prey progression in display order, independent of runtime route IDs.
 const PREY_LEVELS := [1, 1, 1, 1, 2, 2, 3, 3, 4, 4]
@@ -44,17 +44,17 @@ const ROWS := [
 	{"party": SOLO, "prey": [STAG], "enemy_skill": "none", "lesson": "han_ground_thrust", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 20},
 	{"party": [ALLY_HAN, ALLY_URAM], "opening_party": SOLO, "prey": [STAG, FLOWER], "enemy_skill": "none", "lesson": "uram_taunt", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 30, "story_join": [ALLY_URAM]},
 	{"party": TEAM, "opening_party": [ALLY_HAN, ALLY_URAM], "story_join": [ALLY_SAEBOM], "prey": [STAG, FLOWER, FLOWER], "enemy_skill": "none", "lesson": "saebom_dagger", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 40},
-	{"party": TEAM, "prey": [JUVENILE], "enemy_skill": "juvenile_charge", "lesson": "uram_parry_only", "rank": "midboss", "seconds": 120, "base_meat": 30},
-	{"party": TEAM, "prey": [JUVENILE, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "first_parry_demo_then_chain", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 40},
-	{"party": TEAM, "prey": [JUVENILE, FLOWER, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "parry_chain_practice", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 50},
-	{"party": TEAM, "prey": [JUVENILE, STAG, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "parry_chain_practice", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 60},
-	{"party": TEAM, "prey": [JUVENILE, STAG, STAG], "enemy_skill": "juvenile_charge", "lesson": "parry_chain_practice", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 70},
-	{"party": TEAM, "prey": [ADULT], "enemy_skill": "adult_successive_charge", "lesson": "boss_parry", "rank": "finalboss", "seconds": 150, "base_meat": 90},
+	{"party": TEAM, "opening_party": TEAM, "prey": [JUVENILE], "enemy_skill": "juvenile_charge", "lesson": "uram_parry_only", "rank": "midboss", "seconds": 120, "base_meat": 30},
+	{"party": TEAM, "prey": [JUVENILE, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 40},
+	{"party": TEAM, "prey": [JUVENILE, FLOWER, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 50},
+	{"party": TEAM, "prey": [JUVENILE, STAG, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 60},
+	{"party": TEAM, "prey": [JUVENILE, STAG, STAG], "enemy_skill": "juvenile_charge", "lesson": "", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 70},
+	{"party": TEAM, "prey": [ADULT], "enemy_skill": "adult_successive_charge", "lesson": "", "rank": "finalboss", "seconds": 150, "base_meat": 90},
 ]
 
 
 static func encounter(number: int) -> Dictionary:
-	if number in range(11,42):return Expansion.encounter(number)
+	if number in range(11,ALL_KEYS.size()+1):return Expansion.encounter(number)
 	if number < 1 or number > ROWS.size():
 		return {}
 	var row: Dictionary = ROWS[number - 1].duplicate(true)
@@ -65,7 +65,7 @@ static func encounter(number: int) -> Dictionary:
 
 
 static func prey_level(number: int) -> int:
-	if number in range(11,42):return Expansion.DATA[number-11][0]
+	if number in range(11,ALL_KEYS.size()+1):return Expansion.DATA[number-11][0]
 	if number < 1 or number > PREY_LEVELS.size(): return 1
 	return PREY_LEVELS[number - 1]
 
@@ -76,7 +76,7 @@ static func _prey_base_stats(number: int, species: String) -> Dictionary:
 
 
 static func prey_stats(number: int, species: String, base_hp: int = -1, base_attack: int = -1, base_skill: int = -1, base_power: int = -1) -> Dictionary:
-	if number in range(11,42):
+	if number in range(11,ALL_KEYS.size()+1):
 		var row:=encounter(number)
 		var idx:int=row.forest_species.find(species)
 		return Expansion.stats(number,idx if idx>=0 else maxi(0,row.prey.find(species)))
@@ -90,6 +90,9 @@ static func prey_stats(number: int, species: String, base_hp: int = -1, base_att
 		return {"level": prey_level(number), "hp": hp, "attack": attack, "skill": skill, "power": hp * attack if base_power < 0 else base_power}
 	# Power scales once, alongside the three combat stats.
 	var stats := prey_stats_at_level(prey_level(number), hp, attack, skill, hp * attack if base_power < 0 else base_power)
+	# Temporary HP cushion for the second charge in 1-4.
+	if base_hp < 0 and number == 4 and species == STAG:
+		stats.hp = roundi(stats.hp * 1.2)
 	if base_hp < 0 and species == JUVENILE and number in [7, 8, 9]:
 		stats.hp = roundi(stats.hp * 0.8)
 	if base_attack < 0 and species == STAG and number == 2:
@@ -163,8 +166,7 @@ static func replay_opening_party(completed: Dictionary, retained: Variant = []) 
 	return party
 
 
-## First attempts retain the authored encounter. Only a recorded clear
-## changes these tutorials into a normal hunt with the currently unlocked roster.
+## Only 1-1 through 1-5 use a fixed story party until the first victory.
 static func playable_encounter(number: int, completed: Dictionary, verified_clears: Dictionary) -> Dictionary:
 	var row:=encounter(number)
 	if row.is_empty():return row
@@ -186,12 +188,12 @@ static func next_number(completed: Dictionary) -> int:
 	return 0
 
 static func route_id(number: int) -> int:
-	if number in range(11,42):return 100+number
+	if number in range(11,ALL_KEYS.size()+1):return 100+number
 	return ROUTE_IDS[number - 1] if number >= 1 and number <= ROUTE_IDS.size() else -1
 
 
 static func story_number(route: int) -> int:
-	if route in range(111,142):return route-100
+	if route in range(111,101+ALL_KEYS.size()):return route-100
 	return ROUTE_IDS.find(route) + 1
 
 

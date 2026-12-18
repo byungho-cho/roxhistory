@@ -6,6 +6,9 @@ const GOLD := Color("efcb85")
 const IVORY := Color("fff4d9")
 const NAMES := {"forest":"꽃사슴","stag":"숫사슴","juvenile":"어린 수퇘지","adult":"큰 멧돼지"}
 const WILD := {
+	"Shield":preload("res://assets/ui/chapters541/Shield.png"),
+	"Captain":preload("res://assets/ui/chapters541/Captain.png"),
+	"Chief":preload("res://assets/ui/chapters541/Chief.png"),
 	"Spearman":preload("res://assets/ui/chapters541/Spearman.png"),
 	"Weasel":preload("res://assets/ui/wildlife198/Weasel.png"),
 	"RedFox":preload("res://assets/ui/wildlife198/RedFox.png"),
@@ -193,7 +196,7 @@ func _unit(parent:Control,entry:Dictionary,i:int,n:int,animate:bool,next_stage:i
 		portrait_transition.tween_property(card,"modulate:a",1.,PORTRAIT_TRANSITION_SECONDS)
 
 func present(number:int,animate:=false)->void:
-	if shown_number==number or number<1 or number>41:return
+	if shown_number==number or number<1 or number>Catalog.ALL_KEYS.size():return
 	var entries:=cards(number)
 	if entries.is_empty():return
 	if portrait_transition!=null:portrait_transition.kill()
@@ -207,7 +210,7 @@ func present(number:int,animate:=false)->void:
 	var rank:String=entries[0].rank
 	var badge:=_pill(next,Rect2(1044,33,177,61),Color("193e41") if rank=="normal" else Color("63271c"),Color("537d7d") if rank=="normal" else Color("c78a53"),30)
 	badge.name="Count_"+rank
-	var title:String={"normal":"적 %d마리"%total,"strong":"중간 보스","boss":"최종 보스"}[rank]
+	var title:String={"normal":"적 %d%s"%[total,"명" if number>40 else "마리"],"strong":"중간 보스","boss":"최종 보스"}[rank]
 	_text(badge,title,0,-2,177,61,33,Color("c5efe4") if rank=="normal" else Color("ffdc9e"),true,true)
 	_text(next,_hint(number,entries),221,427,995,85,36,Color("e6e6d8"),false,true)
 	for i in entries.size():_unit(next,entries[i],i,entries.size(),animate,number)
@@ -230,7 +233,8 @@ func _hint(number:int,entries:Array[Dictionary])->String:
 	if row.rank=="finalboss":return "특수 공격은 세 번입니다. 다음 패링도 준비하세요."
 	for entry in entries:
 		if entry.parry:
+			if number>40 and entry.count>1:return "%s 두 명 중 공격을 예고하는 쪽을 보세요."%Catalog.Expansion.NAMES[entry.species]
 			if entry.count>1:return "%s 두 마리 중 공격을 예고하는 쪽을 보세요."%Catalog.Expansion.NAMES[entry.species]
 			return "%s의 공격 예고에 맞춰 패링하세요."%Catalog.Expansion.NAMES[entry.species]
-	if entries.size()==1:return "한 마리씩 집중 공격해 적의 수를 줄이세요."
+	if entries.size()==1:return "한 대상에 집중해 적의 수를 줄이세요."
 	return "남은 체력이 가장 적은 적부터 쓰러뜨리세요."
