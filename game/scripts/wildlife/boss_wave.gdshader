@@ -1,6 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded,blend_premul_alpha;
 uniform float time_left;
+uniform bool failed = false;
 uniform vec2 origin;
 uniform vec2 extent;
 float hash(float x){return fract(sin(x*45.813)*7681.57);}
@@ -28,12 +29,19 @@ void fragment(){
    streak+=line*smoothstep(.0,.5,d)*(1.-smoothstep(.54,.6,d))*(.25+n);
   }
  }
- float wave=length(offset*vec2(1.,1.18))-(15.+max(0.,-t)*1680.);
+ vec2 aspect=failed?vec2(1.,1.65):vec2(1.,1.18);
+ float speed=failed?670.:1680.;
+ float wave=length(offset*aspect)-(15.+max(0.,-t)*speed);
  float ring=(exp(-abs(wave)*.14)+.42*exp(-abs(wave+24.)*.038))*smoothstep(-.59,-.11,t)*step(t,0.);
  float intensity=streak*(pre*.035+rush*.34)*smoothstep(66.,310.,r);
+ if(failed) {
+  ring*=.50*smoothstep(-.265,-.058,t);
+  intensity*=.70*smoothstep(-.155,0.,t);
+ }
  float shade=edge*pre*.26;
- vec3 c=vec3(.014,.052,.071)*shade+vec3(.47,.97,.81)*(intensity+ring*.75+edge*.04*pre);
- c+=vec3(.84,1.,.94)*pulse*.11;
+ vec3 tint=failed?vec3(1.,.47,.16):vec3(.47,.97,.81);
+ vec3 c=vec3(.014,.052,.071)*shade+tint*(intensity+ring*.75+edge*.04*pre);
+ c+=(failed?vec3(1.,.58,.27):vec3(.84,1.,.94))*pulse*.11;
  // Let the edge flare frame the timer and skill controls without washing them out.
  float safe=mix(.25,1.,smoothstep(.02,.19,min(UV.y,1.-UV.y)));
  COLOR=vec4(c,clamp(shade+intensity*.55+ring*.24,0.,.9))*safe;

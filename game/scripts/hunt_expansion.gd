@@ -3,8 +3,10 @@ extends RefCounted
 const TITLES = ["초원","숲길","반구대 물가","바위산","강 건너 발자국"]
 const PRIZES = {15:"scraper",20:"burin",25:"pottery",30:"mill",35:"spindle",40:"needle"}
 const NAMES = {"Shield":"방패병","Captain":"도끼 대장","Chief":"부족장","Spearman":"창병","Weasel":"족제비","RedFox":"붉은여우","juvenile":"어린 수퇘지","adult":"큰 멧돼지","Wolf":"회색 늑대","ForestFox":"숲여우","Lynx":"스라소니","Tiger":"백두산 호랑이","Marten":"담비","BlackBear":"반달가슴곰","BrownBear":"불곰"}
-const WINDOWS = {45:[20,26,36],50:[20,25,37],15:[20,26,35],20:[18,24,34],25:[20,26,36],30:[18,24,35],35:[20,26,36],40:[20,25,37]}
+const WINDOWS = {45:[14,15,19],50:[13,13,17],15:[20,26,35],20:[18,24,34],25:[20,26,36],30:[18,24,35],35:[20,26,36],40:[20,25,37]}
 # Level, base meat, artwork, final HP, final basic, explicit special.
+const CH5_FIRST := [12,13,13,14,14,13,14,14,15,13]
+const CH5_LIMIT := [1,1,2,2,2,2,2,2,2,3]
 const DATA = [
 	[5,75,["Weasel","Weasel"],[430,430],[5,5],0],
 	[5,80,["Weasel","RedFox"],[500,750],[6,8],0],
@@ -36,18 +38,17 @@ const DATA = [
 	[17,735,["BlackBear","BlackBear","Marten"],[7300,7300,3850],[41,41,31],0],
 	[18,815,["BlackBear","BlackBear","Marten"],[8400,8400,4200],[45,45,34],0],
 	[18,900,["BrownBear"],[30200],[62],460],
-	# Provisional QA row derived from 4-9. No relic grant.
-	[18,815,["Spearman"],[8400],[45],45],
-	# Temporary 5-2 to 5-10 tuning mirrors the corresponding chapter 4 rows.
-	[15,500,["Spearman","Shield"],[2750,5000],[24,30],0],
-	[15,535,["Spearman","Spearman","Shield"],[2900,2900,5400],[25,25,32],0],
-	[16,580,["Shield","Spearman","Spearman"],[6350,3150,3150],[36,27,27],0],
-	[16,640,["Captain"],[18500],[44],305],
-	[16,595,["Spearman","Spearman","Shield"],[3350,3350,6600],[28,28,37],0],
-	[17,690,["Shield","Shield"],[7850,7850],[40,40],0],
-	[17,735,["Shield","Shield","Spearman"],[7300,7300,3850],[41,41,31],0],
-	[18,815,["Shield","Shield","Spearman"],[8400,8400,4200],[45,45,34],0],
-	[18,900,["Chief"],[30200],[62],460],
+	# Chapter 5: explicit per-enemy special damage.
+	[18,815,["Spearman"],[21000],[50],[100]],
+	[18,850,["Spearman","Shield"],[12500,15000],[50,42],[106,90]],
+	[18,885,["Spearman","Spearman","Shield"],[9500,9500,13000],[54,54,44],[112,112,95]],
+	[18,925,["Shield","Spearman","Spearman"],[16000,9500,9500],[47,57,57],[105,120,120]],
+	[18,1010,["Captain"],[46000],[67],[205]],
+	[19,1040,["Spearman","Spearman","Shield"],[11500,11500,17500],[61,61,50],[128,128,111]],
+	[19,1080,["Shield","Shield"],[21100,21100],[53,53],[118,118]],
+	[19,1120,["Shield","Shield","Spearman"],[17500,17500,11000],[56,56,66],[123,123,140]],
+	[19,1160,["Shield","Shield","Spearman"],[17000,17000,10800],[60,60,71],[131,131,150]],
+	[20,1275,["Chief"],[66000],[85],[330]],
 ]
 
 static func caption(n:int)->String:
@@ -68,12 +69,16 @@ static func encounter(n:int)->Dictionary:
 		if special:dangerous.append(i)
 		roles.append("adult" if boss else ("juvenile" if special else "forest"))
 	var schedule:Array=WINDOWS.get(n,[20,20,30])
-	return {"number":n,"chapter":chapter,"key":"ch%d-%02d"%[chapter,slot],"party":["han","uram","saebom"],"prey":roles,"forest_species":types,"prey_level":data[0],"enemy_skill":"chapter_special","lesson":"","rank":"finalboss" if slot==10 else ("midboss" if boss else "normal"),"seconds":150 if slot==10 else (120 if boss else 90),"base_meat":data[1],"dangerous":dangerous,"schedule":schedule,"charges":(3 if slot==10 else 2) if boss else (1 if n==26 else dangerous.size())}
+	var limit := (3 if slot==10 else 2) if boss else (1 if n==26 else dangerous.size())
+	if chapter==5:
+		limit=CH5_LIMIT[slot-1]
+		if not boss:schedule=[CH5_FIRST[slot-1],20,30]
+	return {"number":n,"chapter":chapter,"key":"ch%d-%02d"%[chapter,slot],"party":["han","uram","saebom"],"prey":roles,"forest_species":types,"prey_level":data[0],"enemy_skill":"chapter_special","lesson":"","rank":"finalboss" if slot==10 else ("midboss" if boss else "normal"),"seconds":150 if slot==10 else (120 if boss else 90),"base_meat":data[1],"dangerous":dangerous,"schedule":schedule,"charges":limit}
 
 static func stats(n:int,i:int)->Dictionary:
 	var row:Array=DATA[n-11]
 	var hp:int=row[3][i]
 	var atk:int=row[4][i]
 	# No extra multiplier for telegraphs without a dedicated damage value.
-	var special:int=row[5] if row[5]>0 else (55 if row[2][i]=="juvenile" else atk)
+	var special:int=row[5][i] if row[5] is Array else row[5] if row[5]>0 else (55 if row[2][i]=="juvenile" else atk)
 	return {"level":row[0],"hp":hp,"attack":atk,"skill":special,"power":hp+atk*10}

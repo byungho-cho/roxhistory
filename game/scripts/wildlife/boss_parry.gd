@@ -87,6 +87,7 @@ func sync(cue,b,e):
  var bounds=inv*b.get_viewport_rect()
  wave.position=bounds.position
  wave.size=bounds.size
+ wave.material.set_shader_parameter("failed",b._free_hunt() and not cue.live and not cue.ok)
  wave.material.set_shader_parameter("time_left",cue.t)
  wave.material.set_shader_parameter("origin",(target-bounds.position)/bounds.size)
  wave.material.set_shader_parameter("extent",bounds.size)

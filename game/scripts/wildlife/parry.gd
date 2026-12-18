@@ -25,6 +25,7 @@ var white=Color("fffad6")
 var ground=Node2D.new()
 var halos=[]
 var last_lit=false
+var accepted=false
 func _ready():
  glow=GradientTexture2D.new()
  glow.fill=GradientTexture2D.FILL_RADIAL
@@ -98,7 +99,9 @@ func step(b):
   var he:Vector3=b.status_pose(e,"warning",b.elapsed-pop_start)
   mark=Vector2(he.x,he.y)
   lit=b._squad_guard_candidate()==source and u.sp>=3. and b._free_to_cast(1) and b.story_allows(1,"chain")
-  if u.move=="chain" and u.get("guard_source",-1)==source:lit=true
+  accepted=b._free_hunt() and u.get("parry_try",-1)==e.get("parry_id",-2)
+  if accepted:lit=false
+  elif u.move=="chain" and u.get("guard_source",-1)==source:lit=true
  elif live:
   live=false
   # Resolve only the tracked attack. An interruption is not a failed parry.
@@ -129,7 +132,7 @@ func step(b):
    e.actor.preview.position=pos-Vector2(0,14*sin(PI*minf(1.,dt/.32)))
    e.ring.position=pos
  boss.sync(self,b,e)
- if live and t>.07:last_lit=lit
+ if live and t>.07 and not accepted:last_lit=lit
  for i in 2:
   var halo=halos[i]
   halo.visible=live or (hit>=0. and t>-.34)
@@ -234,6 +237,7 @@ func _draw():
  draw_circle(Vector2(0,5),1.45,white)
  stroke([Vector2(-8,13),Vector2(0,19),Vector2(8,13)],white,2.)
  draw_set_transform(Vector2.ZERO)
+ if accepted:return
  var r=.54*pop_scale
  light(h,Vector2(37,37)*r,Color(c,.62))
  draw_set_transform(h,0.,Vector2.ONE*r)

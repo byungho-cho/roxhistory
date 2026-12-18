@@ -2,6 +2,238 @@ extends Node2D
 
 signal skill_started(hero: String, move: String, cost: int)
 var auto_skills := false
+# Free hunts only. One ordinary cast per team beat. Portrait inputs stay manual.
+const ASSIST_INTERVAL := 6.0
+const ASSIST_RECOVERY := 11.0
+var assist_due := ASSIST_INTERVAL
+var assist_slot := 0
+var assist_count := 0
+# Received damage under intact guard. One table per encounter, shared by all parties.
+const GUARD_TAKEN := {10:.53, 15:.30, 20:.34, 25:.24, 30:.24, 35:.21, 40:.23, 45:.28, 50:.31}
+var armor_broken := false
+var break_contact := false
+var break_until := -1.
+var brace_until := -1.
+var resolved_charge := -1
+var boss_guard := 1.0
+
+func _resolve_armor(blocked: bool) -> void:
+	if boss_guard >= 1. or charge_count == resolved_charge: return
+	resolved_charge = charge_count
+	if blocked:
+		armor_broken = true
+		break_contact = true
+		break_until = elapsed + (8.0 if int(story_encounter.number)%10 == 0 else 7.0)
+		brace_until = -1.
+	else:
+		break_contact = false
+		brace_until = elapsed + (5.0 if int(story_encounter.number)%10 == 0 else 3.0)
+
+func _armor_multiplier() -> float:
+	if elapsed < break_until: return 1.5
+	if _spent_guard(): return 1.0
+	var value := .80 if armor_broken else boss_guard
+	if _exhausted():
+		# Leave a narrow finish for a support party after the chief spends all three specials.
+		if story_encounter.number == 50: return .43
+		return maxf(.32, boss_guard + .08)
+	return value * .5 if elapsed < brace_until else value
+
+func _spent_guard() -> bool:
+	return boss_guard < 1. and resolved_charge >= int(story_encounter.get("charges",3)) and elapsed >= maxf(brace_until,break_until) and float(story_encounter.seconds) - battle_elapsed() <= 15.
+
+func _exhausted() -> bool:
+	return boss_guard < 1. and resolved_charge >= int(story_encounter.get("charges", 3)) and elapsed >= brace_until and not armor_broken
+
+# Free-hunt 15.6. A cast ticket is scoped to one attack, not a period of invulnerability.
+var guard_serial := 0
+var guard_stop := 0.0
+var guard_note := ""
+var guard_note_until := -1.
+var guard_fx: Node2D
+const Pulse156 = preload("res://scripts/parry_pulse_156.gd")
+
+func _guard_time(source: int) -> float:
+	return float(units[source].contact)-float(units[source].age)
+
+func _guard_result(i:int, ok:bool) -> void:
+	if not _free_hunt(): return
+	var source := units[i]
+	var u := units[1]
+	if ok:
+		guard_note = "패링 성공"
+		guard_stop = .09
+		pose_transition = true
+		if is_instance_valid(guard_fx):
+			var pos := Vector2(u.feet)+Vector2(0,-41)+Vector2(u.feet).direction_to(source.feet)*27.
+			guard_fx.strike(pos,input_seconds,hud_sound_enabled,effect_level)
+	elif u.get("parry_try",-1) == source.get("parry_id",-2):
+		guard_note = str(u.get("parry_error",""))
+	else:
+		guard_note = ""
+	guard_note_until = input_seconds + (1.0 if ok else 1.12)
+	if u.get("parry_try",-1) == source.get("parry_id",-2):
+		u.erase("parry_try")
+		u.erase("parry_error")
+
+func _valid_guard(i:int, key:String, u:Dictionary) -> bool:
+	if u.move!="chain" or bool(u.get("uram_ultimate_active",false)): return false
+	if key!="skill" and _scheduled_charge_stage():return false
+	if _free_hunt() and local_melee_polish and uram_res072 != null and key=="skill":
+		var source:=units[i]
+		return (source.hp>0 and source.move=="skill" and source.victim==1
+			and int(u.get("guard_source",-1))==i and not u.get("guarded",false)
+			and u.get("parry_try",-1)==source.get("parry_id",-2) and u.get("parry_error","")=="")
+	return u.age>URAM_GUARD_LATEST and u.age<minf(URAM_GUARD_EARLIEST,u.actor.duration) and (not local_melee_polish or (not bool(u.get("guarded",false)) and int(u.get("guard_source",-1))==i))
+
+var link_banner: Control
+var link_notice := ""
+var link_until := -1.0
+var assist_seen := false
+
+func _signal_link(message: String, seconds: float) -> void:
+	if not _free_hunt(): return
+	link_notice = message
+	link_until = input_seconds + seconds
+
+func _guide_link() -> void:
+	if not _free_hunt() or not is_instance_valid(hud_parent): return
+	if not is_instance_valid(link_banner):
+		link_banner = Control.new()
+		link_banner.name = "HuntManualLink"
+		link_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hud_parent.add_child(link_banner)
+		link_banner.draw.connect(_paint_link)
+	if auto_skills != assist_seen:
+		assist_seen = auto_skills
+		if not chain_window.active() and link_until < input_seconds:
+			_signal_link("AUTO   일반 스킬 보조   ·   패링은 직접" if auto_skills else "직접 조작", 2.6 if auto_skills else 1.0)
+	var message := link_notice if input_seconds < link_until else ""
+	var hot := false
+	var source := _pending_uram_skill()
+	var enabled := source>=ally_slots and story_allows(1,"chain")
+	var left := _guard_time(source) if enabled else -1.
+	var current := int(units[source].get("parry_id",-2)) if enabled else -2
+	var attempting: bool = enabled and units[1].get("parry_try",-1)==current
+	var can_press: bool = enabled and not attempting and not chain_window.active() and _role_ready(&"uram") and _free_to_cast(1)
+	var valid: bool = can_press and _squad_guard_candidate()==source
+	if not is_instance_valid(guard_fx) and huds.size()>1 and story_allows(1,"chain"):
+		guard_fx=Pulse156.new()
+		guard_fx.setup(self,huds[1])
+	if is_instance_valid(guard_fx):guard_fx.sync(self,left,current,can_press,valid)
+	if not chain_window.active():
+		if enabled:
+			message = ""
+			if not attempting and left>URAM_GUARD_LATEST:
+				if can_press:
+					hot = valid
+					message = "지금 패링!" if hot else "패링 준비"
+				elif units[1].sp+.000001<3.:
+					message = "패링   ·   3 SP 필요"
+		elif input_seconds<guard_note_until and not guard_note.is_empty():
+			message = guard_note
+	if boss_guard < 1. and units[ally_slots].hp > 0:
+		if message.is_empty() and not chain_window.active() and not enabled:
+			if elapsed < break_until:
+				message = "방어 붕괴    피해 ×1.5    %.1f초" % (break_until - elapsed)
+				hot = true
+			elif elapsed < brace_until:
+				message = "보스 방어 강화    %.1f초" % (brace_until - elapsed)
+			elif _spent_guard() and float(story_encounter.seconds) - battle_elapsed() > 12.:
+				message = "기력 소진    방어 해제"
+			elif _exhausted() and elapsed < brace_until + 1.6:
+				message = "지침    방어 약화"
+			elif battle_elapsed() > 3. and battle_elapsed() < 6. and units[1].hp > 0:
+				message = "패링으로 철벽을 깨세요"
+	if chain_window.active() and input_seconds<guard_note_until: message=guard_note
+	link_banner.visible = not message.is_empty() and not ended and not input_paused and not story_controls_locked()
+	if link_banner.visible:
+		# Party controls follow the bottom safe edge. Mirror that offset for the header.
+		var bottom := hud_parent.get_parent().get_parent() as Control
+		link_banner.position = Vector2(480., 94. - 2. * bottom.position.y if bottom else 94.)
+		link_banner.set_meta("copy",message)
+		link_banner.set_meta("hot",hot)
+		link_banner.queue_redraw()
+
+func _paint_link() -> void:
+	var c := link_banner
+	var copy := str(c.get_meta("copy",""))
+	var hot := bool(c.get_meta("hot",false))
+	var face := CHARGE_INK.typeface(800)
+	var success := copy.begins_with("패링 성공")
+	var mistake := copy.begins_with("조금 ")
+	var size_px := 17 if hot or success else 15
+	var text_width := ceilf(face.get_string_size(copy,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px).x)
+	var extra := 0.
+	var signal_copy := copy=="패링 준비" or copy=="지금 패링!" or success or mistake
+	var show_stamp := signal_copy
+	if show_stamp:extra += 21.
+	var w := (text_width + extra) * .5 + 21.
+	var tint := Color("ffda83") if hot else Color("94dbef")
+	var panel := Color("563019",.98) if hot else Color("0c1d2a",.94)
+	if copy=="지금 패링!":
+		panel=Color("074659")
+		tint=Color("87faff")
+	if success:
+		tint = Color("8dffe9")
+		panel = Color("093c41")
+	elif mistake:
+		tint = Color("ffb489")
+		panel = Color("482323")
+	elif copy=="패링 준비":
+		tint=Color("f2ca83")
+	var pts := PackedVector2Array([Vector2(-w,0),Vector2(12-w,-15),Vector2(w-12,-15),Vector2(w,0),Vector2(w-12,15),Vector2(12-w,15)])
+	if signal_copy:
+		for sign_x in [-1,1]:
+			var x := float(sign_x)*w
+			c.draw_line(Vector2(x,0),Vector2(x+sign_x*14,0),Color(tint,.74),1.,true)
+			c.draw_circle(Vector2(x+sign_x*15,0),1.8,tint,true,-1.,true)
+		c.draw_polyline(pts,Color("170f0b",.35),5.,true)
+	c.draw_colored_polygon(pts,panel)
+	if show_stamp:
+		var center := Vector2(28.-w,0.)
+		var outline := PackedVector2Array([Vector2(-7,-5),Vector2(0,-8),Vector2(7,-5),Vector2(6,3),Vector2(0,8),Vector2(-6,3),Vector2(-7,-5)])
+		for i in outline.size():outline[i]+=center
+		c.draw_colored_polygon(outline,Color(tint,.17))
+		c.draw_polyline(outline,tint,1.4,true)
+		if success:
+			c.draw_polyline(PackedVector2Array([center+Vector2(-4,-1),center+Vector2(-1,2),center+Vector2(4,-3)]),tint,1.9,true)
+		elif mistake:
+			c.draw_line(center+Vector2(0,-4),center,tint,1.8,true)
+			c.draw_circle(center+Vector2(0,3),1.1,tint)
+		else:
+			c.draw_colored_polygon(PackedVector2Array([center+Vector2(0,-6),center+Vector2(5,-4),center+Vector2(4,2),center+Vector2(0,5)]),tint)
+			if hot:
+				var u := _pending_uram_skill()
+				var ratio := clampf((_guard_time(u)-URAM_GUARD_LATEST)/(URAM_GUARD_EARLIEST-URAM_GUARD_LATEST),0.,1.) if u>=ally_slots else 0.
+				var span := (w-13.)*ratio
+				c.draw_line(Vector2(-span,14.),Vector2(span,14.),Color.WHITE,2.6,true)
+	pts.append(pts[0])
+	c.draw_polyline(pts,tint,1.4 if hot else 1.,true)
+	var y := (face.get_ascent(size_px)-face.get_descent(size_px))*.5
+	c.draw_string(face, Vector2(21.-w+extra,roundf(y)),copy,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px,Color("fff2d6"))
+
+
+func _free_hunt() -> bool:
+	return int(story_encounter.get("number", 0)) >= 6
+
+func _assist_step() -> void:
+	if not auto_skills or not _free_hunt() or battle_elapsed() < assist_due: return
+	if boss_guard < 1. and units[1].hp > 0 and charge_count < int(story_encounter.get("charges",3)) and battle_elapsed() + 6.0 >= next_charge: return
+	if chain_window.active() or _pending_uram_skill() >= ally_slots or input_paused or ended: return
+	for offset in ally_slots:
+		var i := (assist_slot + offset) % ally_slots
+		var u: Dictionary = units[i]
+		if u.sp + .000001 < 2.0 or not _free_to_cast(i) or not story_allows(i, "skill"): continue
+		if float(u.get("uram_splash_stun_until", 0.0)) > elapsed: continue
+		var charge := float(u.sp)
+		_request("skill", i, false, true, true)
+		if float(u.sp) < charge:
+			assist_count += 1
+			assist_due = battle_elapsed() + (ASSIST_RECOVERY if assist_count % 2 == 0 else ASSIST_INTERVAL)
+			assist_slot = (i + 1) % ally_slots
+			return
+
 
 const MotionTiming := preload("res://scripts/motion_timing.gd")
 const Tempo := preload("res://scripts/combat_action_tempo.gd")
@@ -209,6 +441,7 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	if not joins.is_empty(): story_join_slot = opening.size()
 	ally_slots = 5 if free_formation else 3
 	story_encounter = row.duplicate(true)
+	if prey.size() == 1: boss_guard = float(GUARD_TAKEN.get(stage_number, 1.0))
 	if row.has("schedule"):next_charge=float(row.schedule[0])
 	chain_window = ChainWindow.new(row.get("parry_roles",ChainWindow.DEFAULT_ROLES))
 	return true
@@ -883,7 +1116,13 @@ func grant_sp()->void:
 
 func _play(u:Dictionary,key:String)->void:
 	if u.slot == 0:u.erase("parry_finisher")
-	if u.slot == 1:_uram_ready_cached = false
+	if int(u.slot)>=ally_slots and _free_hunt():
+		guard_serial += 1
+		u.parry_id = guard_serial
+	if u.slot == 1:
+		_uram_ready_cached = false
+		u.erase("parry_try")
+		u.erase("parry_error")
 	pose_transition = true
 	# End of recovery or interruption, never the contact frame.
 	if u.slot == ally_slots and u.move == "skill" and key != "skill":
@@ -1001,6 +1240,7 @@ func _guard_contact(defender:Dictionary,attacker:int,blocked:bool)->void:
 
 func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=false)->void:
 	if committing_skill or i<0 or i>=ally_slots:return
+	if automatic and _free_hunt() and key != "skill": return
 	var u:=units[i]
 	var role:=StringName(u.id)
 	var participant:bool=not tutorial and not story_encounter.is_empty() and chain_window.order.has(role) and chain_window.skills.get(role)==key
@@ -1190,6 +1430,9 @@ func _begin_uram_spirit_parry(fallback: int) -> void:
 	_begin(1, "chain", target)
 	var uram := units[1]
 	uram.guard_source = committed
+	if _free_hunt() and units[incoming].move=="skill":
+		uram.parry_try = int(units[incoming].get("parry_id",-1))
+		uram.parry_error = "" if committed == incoming else ("조금 빨랐어요" if _guard_time(incoming)>=URAM_GUARD_EARLIEST else "조금 늦었어요")
 	uram.contact = -1.0
 	uram.actor.duration = maxf(1.57, expected - elapsed + .28) if is_finite(expected) else 1.57
 	uram_res072.parry = {"at": elapsed, "expected_contact": expected, "source": incoming, "sign_x": _uram_spirit_direction(target), "scale": _uram_spirit_scale()}
@@ -1304,6 +1547,8 @@ func _target(i:int)->int:
 	return best
 
 func _begin(i:int,key:String,target:int)->void:
+	if key == "skill" and i == ally_slots and boss_guard < 1.0 and units[1].hp > 0:
+		target = 1
 	if i == 2 and followup != null:
 		if key == "attack": followup.first_attack()
 	if i==1 and key=="counter" and uram_res072!=null:
@@ -1732,6 +1977,15 @@ func tick(delta:float,paused:bool,real_delta:float=-1.0,input_delta:float=-1.0,f
 	if not input_paused and not ended and not reading:
 		input_seconds += reading_delta
 		chain_window.advance(input_seconds)
+	# Stop only the battle simulation; input time, settings, and sound stay live.
+	if guard_stop>0. and not input_paused and not ended:
+		var taken := minf(guard_stop,reading_delta)
+		guard_stop -= taken
+		if guard_stop<.000001:guard_stop=0.
+		if reading_delta<=taken+.000001:
+			_sync_skill_huds(0.)
+			return
+		delta *= 1.-taken/reading_delta
 	if _tick_story_deer_shove(wall_delta) or _tick_story_han_stand_up(wall_delta) or _tick_story_entry(reading_delta if reading else wall_delta):return
 	if story_demo_active():
 		story_demo.tick(reading_delta if reading else wall_delta)
@@ -1758,6 +2012,9 @@ func tick(delta:float,paused:bool,real_delta:float=-1.0,input_delta:float=-1.0,f
 			spotlight_clock=-1.;spotlight_attacker=-1;spotlight_defender=-1;combo_opener=-1
 	while acc>=STEP:
 		acc-=STEP;_step(STEP)
+		if guard_stop>0.:
+			acc=0.
+			break
 	pending_pose_time += delta
 	if not final_step and not pose_transition and not in_cinema and not han_cinema_active() and not ended and story_outcome.is_empty() and story_encounter.get("number",0) >= 5 and not story_controls_locked():
 		_emit_pose_audio()
@@ -2382,6 +2639,7 @@ func _step(dt:float)->void:
 	if guest_support!=null:guest_support.advance(self)
 	if not carried_shots.is_empty():_advance_launched()
 	var demonstrating:=story_demo_active()
+	if not demonstrating: _assist_step()
 	if demonstrating:join_presentation_seconds+=dt
 	opening_age+=dt
 	if uram_res072 != null:
@@ -2402,7 +2660,7 @@ func _step(dt:float)->void:
 		if float(u.get("uram_splash_stun_until",0.))>elapsed:continue
 		if i < ally_slots and not demonstrating:
 			u.sp = SkillCharge.advance(u.sp, dt)
-			if auto_skills and _free_to_cast(i) and not (chain_window.active() and chain_window.order.has(StringName(u.id))):
+			if not _free_hunt() and auto_skills and _free_to_cast(i) and not (chain_window.active() and chain_window.order.has(StringName(u.id))):
 				var chain_ready: bool = u.sp + .000001 >= 3.0 and story_allows(i, "chain")
 				if i == 1: chain_ready = chain_ready and _squad_guard_candidate() >= 0
 				if chain_ready: _request("chain", i, false, true, true)
@@ -2941,11 +3199,18 @@ func _miss(i:int,j:int,key:String)->void:
 	if wildlife_audio != null and i >= ally_slots: wildlife_audio.cancel(i)
 	hits.append({"from":i,"target":j,"type":key,"result":"miss"})
 
-func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false) -> void:
+func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false, shatter := false) -> void:
 	var target:=units[j]
 	var hp_before := int(target.hp)
 	if j < ally_slots and elapsed < maxf(float(target.get("protected_until",0.)),float(target.get("guest_shield",0.))):
 		amount = preload("res://scripts/hunt_followup_00133.gd").protected_damage(amount)
+	if j == ally_slots and boss_guard < 1. and amount > 0:
+		amount = maxi(1, roundi(amount * _armor_multiplier()))
+		# One visible counter hit. The fracture itself never crits or chains.
+		if shatter and break_contact and elapsed < break_until:
+			break_contact = false
+			amount += roundi(float(target.max_hp) * .10)
+			large = true
 	target.hp=maxi(0,hp_before-amount)
 	if j >= ally_slots and hp_before > 0 and target.hp == 0 and not story_encounter.is_empty():
 		last_defeated_prey = j
@@ -2976,7 +3241,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if _story_uram_tank() and j==1 and amount<=0:return
 	if i == 1 and key == "attack" and approved_shield_mesh != null and uram_res072 == null:
 		approved_bash_event = {"point": _deer_tip(target), "forward": (units[i].feet as Vector2).direction_to(target.feet), "at": elapsed}
-	if j==1 and target.move=="chain" and (key=="skill" or not _scheduled_charge_stage()) and not bool(target.get("uram_ultimate_active",false)) and target.age>URAM_GUARD_LATEST and target.age<minf(URAM_GUARD_EARLIEST,target.actor.duration) and (not local_melee_polish or (not bool(target.get("guarded",false)) and int(target.get("guard_source",-1))==i)):
+	if j==1 and _valid_guard(i,key,target):
 		if wildlife_audio != null and i >= ally_slots: wildlife_audio.cancel(i)
 		if key == "skill" and units[i].has("charge_fx"):
 			units[i].charge_fx.clear()
@@ -2986,6 +3251,8 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		hits.append({"from":i,"target":j,"type":key,"result":"parried"})
 		if units[i].has("animal_view"):
 			units[i].animal_view.parried(_effect_clock(),units[i].feet,target.feet.direction_to(units[i].feet))
+		if i == ally_slots and key == "skill": _resolve_armor(true)
+		if key == "skill": _guard_result(i,true)
 		_guard_contact(target,i,true)
 		if followup != null: followup.parry_success(elapsed-float(target.age))
 		if not story_encounter.is_empty() and i == ally_slots and int(story_encounter.number) == 5:
@@ -3040,6 +3307,8 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 				squad_stuns[i]=elapsed
 		if local_melee_polish and new_guard and i >= ally_slots:_apply_uram_field_hit(i if counter_primary else -1)
 		return
+	if i == ally_slots and key == "skill" and j < ally_slots and amount > 0: _resolve_armor(false)
+	if j == 1 and i >= ally_slots and key=="skill" and amount>0: _guard_result(i,false)
 	_guard_contact(target,i,false)
 	var impact_point := stone_impact
 	if impact_point == Vector2.INF:
@@ -3054,7 +3323,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if amount>0 and units[i].has("animal_view"):units[i].animal_view.landed(_effect_clock(),target.feet)
 	var big_hit := i==2 and campaign_saebom!=null and key=="skill" and not bool(units[i].get("bom_near_skill",false))
 	if i==0 and key=="chain" and units[i].has("parry_finisher"):big_hit=true
-	_subtract_hp_and_show(j, amount, han_cut_index, big_hit)
+	_subtract_hp_and_show(j, amount, han_cut_index, big_hit, i == 1 and key == "counter")
 	if uram_res072 != null and i == 1 and key == "attack" and not uram_res072.basic.is_empty() and target.hp < hp_before:
 		uram_res072.basic.hit_at = elapsed
 		if not uram_res072.basic.has("origin"):
@@ -3844,6 +4113,7 @@ func _draw_pose(dt:float)->void:
 		if redraw & DirtyLayer.STARS:parry_front.queue_redraw()
 
 func _sync_skill_huds(dt:float)->void:
+	_guide_link()
 	var focus := -1
 	if not input_paused and not ended and not story_controls_locked() and not story_encounter.is_empty() and not chain_window.order.is_empty():
 		if chain_window.active():
@@ -3911,8 +4181,41 @@ func _paint_bars()->void:
 		var color := Color("68c8ff") if allied else Color("ff8176")
 		bars_paint.draw_rect(Rect2(at+Vector2.ONE,Vector2(53.2*float(u.hp)/float(u.get("max_hp", MAX_HP)),8)),color)
 
+		if i == ally_slots and boss_guard < 1. and not ended:
+			_paint_guard(at)
 		if _shows_charge_clock(i, u):
 			_paint_charge_clock(at + Vector2(0,12))
+
+func _paint_guard(at: Vector2) -> void:
+	if _spent_guard(): return
+	var open := elapsed < break_until
+	var tough := elapsed < brace_until
+	var fractured := armor_broken or _exhausted()
+	var tint := Color("ffcf62") if open else (Color("e6ceae") if fractured else Color("9ae1ff"))
+	if tough: tint = Color("ff9575")
+	var pos := at + Vector2(-12,4)
+	var pts := PackedVector2Array([Vector2(-8,-6),Vector2(0,-9),Vector2(8,-6),Vector2(7,3),Vector2(0,10),Vector2(-7,3)])
+	for k in pts.size(): pts[k] += pos
+	bars_paint.draw_colored_polygon(pts, Color("182435"))
+	pts.append(pts[0])
+	bars_paint.draw_polyline(pts, tint,1.5,true)
+	if open:
+		var u := float(1.-smoothstep(.0,.52,(8. if int(story_encounter.number)%10==0 else 7.)-(break_until-elapsed)))
+		if u>0.:
+			for side in [-1,1]:
+				var r := float(side)*(12.+(1.-u)*16.)
+				bars_paint.draw_line(pos+Vector2(r,-5),pos+Vector2(r*1.4,-8),Color(tint,u),2.,true)
+				bars_paint.draw_line(pos+Vector2(r,4),pos+Vector2(r*1.25,7),Color(tint,u),1.5,true)
+	if fractured and not tough:
+		bars_paint.draw_polyline(PackedVector2Array([pos+Vector2(2,-8),pos+Vector2(-3,0),pos+Vector2(3,-1),pos+Vector2(-2,8)]),tint,2.,true)
+	else:
+		bars_paint.draw_line(pos+Vector2(0,-4),pos+Vector2(0,5),tint,2.,true)
+		if tough: bars_paint.draw_line(pos+Vector2(-4,0),pos+Vector2(4,0),tint,2.,true)
+	if open or tough:
+		var span := (8. if int(story_encounter.number)%10 == 0 else 7.) if open else (5. if int(story_encounter.number)%10 == 0 else 3.)
+		var fill := clampf(((break_until if open else brace_until)-elapsed)/span,0.,1.)
+		bars_paint.draw_rect(Rect2(at+Vector2(0,-5),Vector2(55.2,4)),Color("211f23"))
+		bars_paint.draw_rect(Rect2(at+Vector2(1,-4),Vector2(53.2*fill,2)),tint)
 
 func _shows_charge_clock(i:int, u:Dictionary)->bool:
 	if i != ally_slots or ended or u.hp <= 0 or u.move == "skill":return false
