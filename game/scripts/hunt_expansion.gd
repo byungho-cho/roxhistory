@@ -1,8 +1,8 @@
 extends RefCounted
 
-const TITLES = ["초원","숲길","반구대 물가","바위산"]
+const TITLES = ["초원","숲길","반구대 물가","바위산","강 건너 발자국"]
 const PRIZES = {15:"scraper",20:"burin",25:"pottery",30:"mill",35:"spindle",40:"needle"}
-const NAMES = {"Weasel":"족제비","RedFox":"붉은여우","juvenile":"어린 수퇘지","adult":"큰 멧돼지","Wolf":"회색 늑대","ForestFox":"숲여우","Lynx":"스라소니","Tiger":"백두산 호랑이","Marten":"담비","BlackBear":"반달가슴곰","BrownBear":"불곰"}
+const NAMES = {"Spearman":"창병","Weasel":"족제비","RedFox":"붉은여우","juvenile":"어린 수퇘지","adult":"큰 멧돼지","Wolf":"회색 늑대","ForestFox":"숲여우","Lynx":"스라소니","Tiger":"백두산 호랑이","Marten":"담비","BlackBear":"반달가슴곰","BrownBear":"불곰"}
 const WINDOWS = {15:[20,26,35],20:[18,24,34],25:[20,26,36],30:[18,24,35],35:[20,26,36],40:[20,25,37]}
 # Level, base meat, artwork, final HP, final basic, explicit special.
 const DATA = [
@@ -36,6 +36,8 @@ const DATA = [
 	[17,735,["BlackBear","BlackBear","Marten"],[7300,7300,3850],[41,41,31],0],
 	[18,815,["BlackBear","BlackBear","Marten"],[8400,8400,4200],[45,45,34],0],
 	[18,900,["BrownBear"],[30200],[62],460],
+	# Provisional QA row derived from 4-9. No relic grant.
+	[18,815,["Spearman"],[8400],[45],45],
 ]
 
 static func caption(n:int)->String:
@@ -52,7 +54,7 @@ static func encounter(n:int)->Dictionary:
 	var dangerous: Array=[]
 	for i in types.size():
 		var kind:String=types[i]
-		var special:=boss or kind=="juvenile" or (kind=="RedFox" and n in [12,13,14,19]) or kind=="Lynx" or (kind=="BlackBear" and n!=36)
+		var special:=boss or kind=="Spearman" or kind=="juvenile" or (kind=="RedFox" and n in [12,13,14,19]) or kind=="Lynx" or (kind=="BlackBear" and n!=36)
 		if special:dangerous.append(i)
 		roles.append("adult" if boss else ("juvenile" if special else "forest"))
 	var schedule:Array=WINDOWS.get(n,[20,20,30])

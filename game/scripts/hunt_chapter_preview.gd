@@ -6,7 +6,7 @@ var wins:Dictionary={}
 func _choose(slot:int)->void:
 	var app=get_parent().app
 	var n:=chapter*10+slot
-	if not app.hunt_stage_is_unlocked(Catalog.route_id(n)):return
+	if n>Catalog.ALL_KEYS.size() or not app.hunt_stage_is_unlocked(Catalog.route_id(n)):return
 	selected=slot
 	app.hunt_stage=Catalog.route_id(n)
 	app.hunt_prey_id=app._hunt_lead_species(app.hunt_stage)
@@ -23,8 +23,8 @@ signal rules_requested
 const DIR := "res://assets/ui/forest-selection-preview/"
 const UI := "res://assets/ui/d0097/"
 # Index 0 belongs to the playable meadow. The act list bounds navigation.
-const CHAPTERS := ["초원", "숲길", "반구대 물가", "바위산"]
-const BACKGROUNDS := ["", "forest.webp", "Ch03-Bangudae.webp", "Ch04-RockyMountain.webp"]
+const CHAPTERS := ["초원", "숲길", "반구대 물가", "바위산","강 건너 발자국"]
+const BACKGROUNDS := ["", "forest.webp", "Ch03-Bangudae.webp", "Ch04-RockyMountain.webp","Ch05.png"]
 var chapter := 1
 var forest_unlocked := false
 # The selection screen supplies access. Previewing a chapter never unlocks it.
@@ -32,6 +32,7 @@ var lakeside_unlocked := false
 var mountain_unlocked := false
 
 func _can_view_intro() -> bool:
+	if chapter==4:return get_parent().app.hunt_stage_is_unlocked(141)
 	return (chapter == 1 and forest_unlocked) or (chapter == 2 and lakeside_unlocked) or (chapter == 3 and mountain_unlocked)
 
 var whale := TextureRect.new()
@@ -570,6 +571,7 @@ func _ready() -> void:
 func _layout_panel() -> void:
 	if landscape.texture:
 		landscape.size = landscape.texture.get_size()*_scale()
+		if chapter==4:landscape.size=landscape.texture.get_size()*maxf(size.x/2400.,size.y/1350.)
 		landscape.position = (size-landscape.size)*.5
 	var unit := _scale()
 	var extent:=panel.size*.79
@@ -591,10 +593,13 @@ func _show_chapter(index: int) -> void:
 		dismissed.emit()
 		return
 	if index < 0 or index >= CHAPTERS.size(): return
+	if index==4 and not get_parent().app.hunt_stage_is_unlocked(141):return
 	chapter = index
 	coat.hide()
 	wolf_cell.atlas=null
-	wildlife.configure(index+1)
+	if index==4:wildlife.stop()
+	else:wildlife.configure(index+1)
+	landscape.material=null if index==4 else wind
 	whale.visible = chapter == 3
 	notice_time = 0.0
 	landscape.texture = load(DIR+BACKGROUNDS[index])
@@ -606,7 +611,7 @@ func _show_chapter(index: int) -> void:
 		boss=null
 	if index == 1:
 		for n in 4: wolf.append(load(DIR+"wolf%d.webp"%n))
-	else:
+	elif index!=4:
 		boss=preload("res://scripts/chapter_boss_arrival.gd").new()
 		boss.configure(index==3)
 		add_child(boss)
@@ -621,7 +626,7 @@ func _show_chapter(index: int) -> void:
 	selected=1
 	if current>chapter*10 and current<=chapter*10+10:selected=current-chapter*10
 	else:
-		while selected<10 and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):selected+=1
+		while chapter!=4 and selected<10 and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):selected+=1
 	if _can_view_intro():_choose(selected)
 	_refresh_info()
 	panel.set_reveal(opacity)
@@ -637,7 +642,7 @@ func _process(delta: float) -> void:
 		notice_time = maxf(0.0,notice_time-delta)
 		queue_redraw()
 	elapsed += delta
-	wildlife.advance(elapsed)
+	if chapter!=4:wildlife.advance(elapsed)
 	panel.modulate.a=1.
 	if chapter != 1:
 		var tick := floori(elapsed*30.)
@@ -673,7 +678,7 @@ func _gui_input(event: InputEvent) -> void:
 		boss.clock=63
 		boss.queue_redraw()
 		return
-	if not boss and elapsed < LAND:
+	if chapter!=4 and not boss and elapsed < LAND:
 		elapsed = LAND
 		wildlife.skip(elapsed)
 		frame = 54
@@ -683,15 +688,7 @@ func _gui_input(event: InputEvent) -> void:
 	var edge := minf(950,size.x*.5/_scale())
 	if has_node("ForestFilm") or get_parent().app.modal or get_parent().app.hunt_preparing:return
 	if _can_view_intro() and entry_stone.has_point(point):
-		_choose(1)
-		var app = get_parent().app
-		if app.modal or (chapter == 1 and not app.forest_entry_unlocked()) or has_node("ForestFilm"): return
-		var film = load("res://scripts/forest_film.gd").new()
-		film.name = "ForestFilm"
-		film.app = app
-		film.chapter_number = chapter + 1
-		add_child(film)
-		film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_play_entry()
 	elif _eye(edge).has_point(point):
 		info_hidden = not info_hidden
 		panel.visible=not info_hidden
@@ -704,8 +701,14 @@ func _gui_input(event: InputEvent) -> void:
 		elif point.x > edge-142:
 			rules_requested.emit()
 		elif absf(point.x-160)<36:
+			var previous:=chapter
 			_show_chapter(chapter+1)
+			if previous==3 and chapter==4 and not get_parent().app.model.state.get("river_intro_seen",false):
+				_play_entry(false)
 	elif _can_view_intro() and Rect2(-4,589,219,69).has_point(point):
+		if chapter==4 and not get_parent().app.model.state.get("river_intro_seen",false):
+			_play_entry()
+			return
 		get_parent().app.prepare_selected_hunt()
 	elif _can_view_intro() and Rect2(-214,589,189,69).has_point(point) and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):
 		get_parent().app.open_hunt_power_settings()
@@ -720,6 +723,7 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 
 func _status() -> String:
+	if chapter==4 and not get_parent().app.model.state.get("river_intro_seen",false):return "1번 돌 · 이야기 보기"
 	if _can_view_intro():return "1번 돌 · 이야기 다시 보기" if selected==1 else ""
 	if chapter == 2 and lakeside_unlocked: return "1번 돌을 눌러 반구대 물가 시청"
 	if chapter == 1:
@@ -781,7 +785,13 @@ func _draw() -> void:
 	if factor <= 0 or landscape.texture == null: return
 	draw_set_transform(size*.5-Vector2(0,360)*factor,0,Vector2.ONE*factor)
 	var edge := minf(950,size.x*.5/factor)
-	if chapter == 1: _forest_air()
+	if chapter==4:
+		var x5:=minf(edge-100.,landscape.size.x*.273/factor)
+		draw_set_transform(size*.5+Vector2(x5,86)*factor,0,Vector2(factor,factor*.22))
+		draw_circle(Vector2.ZERO,74,Color(.15,.07,.03,.32))
+		draw_set_transform(size*.5-Vector2(0,360)*factor,0,Vector2.ONE*factor)
+		draw_texture_rect(preload("res://assets/ui/river5/Chief.png"),Rect2(x5-143,170,286,286),false)
+	elif chapter == 1: _forest_air()
 	else: _hillside()
 	if chapter == 1 and frame >= 0:
 		var impact := (elapsed-1.2)/.52
@@ -821,12 +831,12 @@ func _draw() -> void:
 	_text("규칙",edge-80,56,18,cream)
 	_shade(Vector2(0,56),Vector2(515,109))
 	for direction in [-1,1]:
-		if direction<0 or chapter+1<CHAPTERS.size():
+		if direction<0 or chapter<3 or (chapter==3 and get_parent().app.hunt_stage_is_unlocked(141)):
 			var pos:=Vector2(direction*160,53)
 			draw_circle(pos,17,Color("0c1a30cc"),true,-1,true)
 			draw_arc(pos,17,0.,TAU,48,Color("bcd5f0ca"),1.15,true)
 			draw_polyline(PackedVector2Array([pos+Vector2(-3*direction,-7),pos+Vector2(4*direction,0),pos+Vector2(-3*direction,7)]),Color("f1f6ff"),2.2,true)
-	_text("제%d장 %s"%[chapter+1,CHAPTERS[chapter]],0,53,32,cream)
+	_text("제%d장 %s"%[chapter+1,CHAPTERS[chapter]],0,53,24 if chapter==4 else 32,cream)
 
 	draw_line(Vector2(-206,87),Vector2(206,87),Color("dbc679"),1)
 	stones.clear()
@@ -869,3 +879,15 @@ func _draw() -> void:
 	if auto_ok:_text("자동 전투",-106,622,23,Color("141d22"),0)
 	draw_texture_rect(preload(UI+"figma-final/prepare-plate.png") if _can_view_intro() else preload(UI+"buttons/prep_disabled.png"),Rect2(-4,589,219,69),false)
 	if _can_view_intro():_text("전투 준비",125,622,23,Color("351c09"),0)
+
+func _play_entry(prepare:=true)->void:
+	_choose(1)
+	var app = get_parent().app
+	if app.modal or (chapter == 1 and not app.forest_entry_unlocked()) or has_node("ForestFilm"): return
+	var film = load("res://scripts/forest_film.gd").new()
+	film.name = "ForestFilm"
+	film.app = app
+	film.chapter_number = chapter + 1
+	film.enter_after = chapter==4 and prepare
+	add_child(film)
+	film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -7,6 +7,7 @@ var chapter_number := 2
 var video := VideoStreamPlayer.new()
 var playback: Playback
 var speaker: DemoButton
+var enter_after := false
 var closing := false
 
 func _ready() -> void:
@@ -53,7 +54,7 @@ func _process(delta: float) -> void:
 func request_skip() -> void:
 	if closing or app.modal: return
 	playback.set_suspended(true)
-	app.show_modal("%s 시청을 종료할까요?" % ["숲길", "반구대 물가", "바위산"][chapter_number - 2], "%d-1에서 다시 시청할 수 있어요." % chapter_number, [
+	app.show_modal("%s 시청을 종료할까요?" % ["숲길", "반구대 물가", "바위산","강 건너 발자국"][chapter_number - 2], "%d-1에서 다시 시청할 수 있어요." % chapter_number, [
 		{"text":"취소","action":app.close_modal},
 		{"text":"확인","action":finish.bind(false),"primary":true}
 	],false,true,false,Vector2(510,270))
@@ -62,6 +63,10 @@ func finish(completed: bool) -> void:
 	if closing: return
 	closing = true
 	var awarded: bool = completed and chapter_number == 2 and app.forest_entry_unlocked() and not Record.watched(app.model.state) and Record.complete(app.model)
+	if chapter_number==5 and not app.model.state.get("river_intro_seen",false):
+		var next:Dictionary=app.model.state.duplicate(true)
+		next.river_intro_seen=true
+		if not app.model.commit(next):app.toast("시청 기록을 저장하지 못했어요.")
 	var card = app.show_record_credits(chapter_number) if completed else null
 	if completed: await card.read_finished
 	if app.modal: app.close_modal()
@@ -79,3 +84,4 @@ func finish(completed: bool) -> void:
 		elif chapter_number == 2 and app.forest_entry_unlocked() and not Record.watched(app.model.state):
 			app.show_error("시청 기록과 보상을 저장하지 못했습니다.")
 	queue_free()
+	if enter_after:app.call_deferred("prepare_selected_hunt")

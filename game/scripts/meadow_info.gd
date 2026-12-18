@@ -6,6 +6,7 @@ const GOLD := Color("efcb85")
 const IVORY := Color("fff4d9")
 const NAMES := {"forest":"꽃사슴","stag":"숫사슴","juvenile":"어린 수퇘지","adult":"큰 멧돼지"}
 const WILD := {
+	"Spearman":preload("res://assets/ui/chapters541/Spearman.png"),
 	"Weasel":preload("res://assets/ui/wildlife198/Weasel.png"),
 	"RedFox":preload("res://assets/ui/wildlife198/RedFox.png"),
 	"Wolf":preload("res://assets/ui/wildlife198/Wolf.png"),
@@ -192,7 +193,7 @@ func _unit(parent:Control,entry:Dictionary,i:int,n:int,animate:bool,next_stage:i
 		portrait_transition.tween_property(card,"modulate:a",1.,PORTRAIT_TRANSITION_SECONDS)
 
 func present(number:int,animate:=false)->void:
-	if shown_number==number or number<1 or number>40:return
+	if shown_number==number or number<1 or number>41:return
 	var entries:=cards(number)
 	if entries.is_empty():return
 	if portrait_transition!=null:portrait_transition.kill()

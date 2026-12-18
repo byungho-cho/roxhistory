@@ -4856,7 +4856,7 @@ func _start_camera_accent(source:String,point:Vector2) -> bool:
 
 
 func _meadow_art_rect(art_zoom: float) -> Rect2:
-	var extent := COMMON_MEADOW.get_size()
+	var extent := ground.texture.get_size() if chapter_story_number==41 else COMMON_MEADOW.get_size()
 	var fit := maxf(size.y / extent.y, size.x / extent.x)
 	var painted_size := extent * fit * MEADOW_OVERSCAN * art_zoom
 	return Rect2((size - painted_size) * .5, painted_size)

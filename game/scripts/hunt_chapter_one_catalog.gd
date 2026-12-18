@@ -26,7 +26,7 @@ const STAGE_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-06",
 # Keep all existing runtime stage ids. New 1-6..1-9 occupy the unused ids
 # after both old chapters, not the old Chapter 2's ids 6..11.
 const ROUTE_IDS := [0, 1, 2, 3, 4, 12, 13, 14, 15, 5]
-const ALL_KEYS = ["ch1-01","ch1-02","ch1-03","ch1-04","ch1-05","ch1-06","ch1-07","ch1-08","ch1-09","ch1-10","ch2-01","ch2-02","ch2-03","ch2-04","ch2-05","ch2-06","ch2-07","ch2-08","ch2-09","ch2-10","ch3-01","ch3-02","ch3-03","ch3-04","ch3-05","ch3-06","ch3-07","ch3-08","ch3-09","ch3-10","ch4-01","ch4-02","ch4-03","ch4-04","ch4-05","ch4-06","ch4-07","ch4-08","ch4-09","ch4-10"]
+const ALL_KEYS = ["ch1-01","ch1-02","ch1-03","ch1-04","ch1-05","ch1-06","ch1-07","ch1-08","ch1-09","ch1-10","ch2-01","ch2-02","ch2-03","ch2-04","ch2-05","ch2-06","ch2-07","ch2-08","ch2-09","ch2-10","ch3-01","ch3-02","ch3-03","ch3-04","ch3-05","ch3-06","ch3-07","ch3-08","ch3-09","ch3-10","ch4-01","ch4-02","ch4-03","ch4-04","ch4-05","ch4-06","ch4-07","ch4-08","ch4-09","ch4-10","ch5-01"]
 const LEGACY_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-10"]
 # Chapter 1 prey progression in display order, independent of runtime route IDs.
 const PREY_LEVELS := [1, 1, 1, 1, 2, 2, 3, 3, 4, 4]
@@ -54,7 +54,7 @@ const ROWS := [
 
 
 static func encounter(number: int) -> Dictionary:
-	if number in range(11,41):return Expansion.encounter(number)
+	if number in range(11,42):return Expansion.encounter(number)
 	if number < 1 or number > ROWS.size():
 		return {}
 	var row: Dictionary = ROWS[number - 1].duplicate(true)
@@ -65,7 +65,7 @@ static func encounter(number: int) -> Dictionary:
 
 
 static func prey_level(number: int) -> int:
-	if number in range(11,41):return Expansion.DATA[number-11][0]
+	if number in range(11,42):return Expansion.DATA[number-11][0]
 	if number < 1 or number > PREY_LEVELS.size(): return 1
 	return PREY_LEVELS[number - 1]
 
@@ -76,7 +76,7 @@ static func _prey_base_stats(number: int, species: String) -> Dictionary:
 
 
 static func prey_stats(number: int, species: String, base_hp: int = -1, base_attack: int = -1, base_skill: int = -1, base_power: int = -1) -> Dictionary:
-	if number in range(11,41):
+	if number in range(11,42):
 		var row:=encounter(number)
 		var idx:int=row.forest_species.find(species)
 		return Expansion.stats(number,idx if idx>=0 else maxi(0,row.prey.find(species)))
@@ -186,12 +186,12 @@ static func next_number(completed: Dictionary) -> int:
 	return 0
 
 static func route_id(number: int) -> int:
-	if number in range(11,41):return 100+number
+	if number in range(11,42):return 100+number
 	return ROUTE_IDS[number - 1] if number >= 1 and number <= ROUTE_IDS.size() else -1
 
 
 static func story_number(route: int) -> int:
-	if route in range(111,141):return route-100
+	if route in range(111,142):return route-100
 	return ROUTE_IDS.find(route) + 1
 
 

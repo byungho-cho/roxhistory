@@ -17,6 +17,7 @@ var blend_from=[]
 var blend_clock=0.
 var mountain_vfx
 const FOREST = {
+	"Spearman":[.89,82.,.92,"ffc48a"],
 	"Lynx":[1.04,80.,.89,"90f4cd"],
 	"Tiger":[1.53,86.,1.21,"90f4cd"],
 	"BlackBear":[1.19,77.,1.02,"90f4cd"],
@@ -70,6 +71,7 @@ func setup(v,rig,id,grade,solo=false):
 		holder=Node3D.new()
 		rig.pivot.get_parent().add_child(holder)
 		holder.add_child(scene)
+		if id=="Spearman":scene.position.y=.95
 		holder.scale=Vector3.ONE*spec[0]
 		player=scene.find_child("AnimationPlayer",true,false)
 		player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
@@ -182,6 +184,17 @@ func forest_pose(method,age,clock,contact,dist,direction,b):
 		index=3 if age<contact-.14 else 4
 		phase=age/maxf(.01,contact-.14) if index==3 else (age-contact+.14)/.56
 	if direction.length_squared()>.01:holder.rotation.y=b._ground_heading(d.rig.camera,-direction)
+	if d.id=="Spearman":
+		var frame:=180.+fposmod(clock,1.4)*60.
+		match index:
+			1:frame=60.+60.*phase
+			2:frame=265.+38.*minf(1.,age/maxf(contact,.01))+clampf((age-contact)/.45,0.,1.)*32.
+			3:frame=360.+77.*clampf(phase,0.,1.)
+			4:frame=437.+14.*clampf(phase*4.,0.,1.)+63.*clampf((age-contact)/.64,0.,1.)
+			6:frame=615.+70.*clampf(phase,0.,1.)
+		if not player.is_playing():player.play("Guard")
+		player.seek(frame/60.,true)
+		return
 	if d.id=="ForestFox":
 		if index==0: phase=fposmod(clock,3.)/3.
 		elif index==2: phase=.366*age/maxf(.01,contact)

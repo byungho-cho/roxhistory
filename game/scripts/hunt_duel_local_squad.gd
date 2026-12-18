@@ -202,7 +202,7 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	var free_replay := bool(row.get("free_replay", false))
 	var free_formation := bool(row.get("free_formation", false))
 	var valid_party := (free_formation and FormationPolicy.valid(party,FormationPolicy.HEROES)) or party in [["han"], ["han","uram"], ["han","uram","saebom"]] or (free_replay and party in [["han","saebom"],["saebom"]])
-	if stage_number < 1 or (stage_number == 1 and not free_replay and not free_formation) or stage_number > 40 or not valid_party or prey.is_empty() or prey.size() > 3:
+	if stage_number < 1 or (stage_number == 1 and not free_replay and not free_formation) or stage_number > 41 or not valid_party or prey.is_empty() or prey.size() > 3:
 		return false
 	for species: String in prey:
 		if species not in ["forest", "stag", "juvenile", "adult"]:

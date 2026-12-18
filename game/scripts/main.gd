@@ -3552,6 +3552,9 @@ func close_hunt() -> void:
 	show_screen("hunt_select")
 
 func go_back() -> void:
+	if world_map_open and not modal:
+		toggle_world_map()
+		return
 	if is_instance_valid(gate) and not is_instance_valid(overlay):
 		gate.skip()
 		return

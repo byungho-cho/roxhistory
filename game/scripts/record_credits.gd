@@ -70,7 +70,8 @@ func _draw_margins() -> void:
 
 func reveal_destination() -> void:
 	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
 	waiting = false
 	fading = true
 	elapsed = 0.

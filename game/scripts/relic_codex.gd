@@ -16,6 +16,7 @@ const Forest := preload("res://scripts/forest_record.gd")
 const RECORD_PREVIEWS := {
 	1: ["숲길", ART + "chapter-02-intro-poster-crop.png"],
 	2: ["반구대 물가", "res://assets/ui/forest-selection-preview/Ch03-Bangudae.webp"],
+	4: ["강 건너 발자국","res://assets/ui/forest-selection-preview/Ch05.png"],
 	3: ["바위산", "res://assets/ui/forest-selection-preview/Ch04-RockyMountain.webp"],
 }
 const FOREST_ID := "record_ch2_forest"
@@ -30,7 +31,9 @@ var hold_start := 0
 
 func _unlocked(index: int) -> bool:
 	var overrides: Dictionary = app.get_meta(&"record_preview_locks", {})
+	if index==4 and not app.hunt_stage_is_unlocked(141):return false
 	if overrides.has(index): return overrides[index]
+	if index==4:return app.model.state.get("river_intro_seen",false)
 	return index == 1 and Forest.watched(app.model.state) and app.forest_entry_unlocked()
 
 func _hold_target(at: Vector2) -> int:
@@ -72,7 +75,7 @@ const CHAPTER_ONE_RELICS := [
 	["relic-chopper.png", "찍개", "날을 만들어 찍는 데 쓰던 도구", "찍는 데 쓰던 돌도구", "돌 가장자리를 떼어서 날을 만들었어요.\n단단한 재료를 찍거나 자르는 데 쓰였어요."],
 	["relic-scraper-locked.png", "긁개", "가죽 등을 긁는 데 쓰던 도구", "긁는 데 쓰던 돌도구", "돌조각의 가장자리에 날을 만들었어요.\n가죽 등을 긁고 손질하는 데 쓰였어요."],
 ]
-const CHAPTER_NAMES := ["첫 터전과 사냥", "돌도구와 이동 생활", "토기와 정착", "농경 마을과 청동기"]
+const CHAPTER_NAMES := ["첫 터전과 사냥", "돌도구와 이동 생활", "토기와 정착", "농경 마을과 청동기","강 건너 발자국"]
 const CHAPTER_RELICS := {0: CHAPTER_ONE_RELICS}
 const BOOK_BOUNDS := STUDY.BOOK
 const STUDY_CLOSE_RECT := Rect2(1495,879,152,47)
@@ -562,7 +565,7 @@ func _chapter_menu() -> void:
 		if active: _line(canvas,Rect2(257,y+15,3,44),Color("548074"))
 		_paper("%02d" % (i+1),Rect2(279,y,48,74),24,Color("386759" if active else "9a8972"))
 		_paper(_chapter_title(i),Rect2(334,y,345,74),28,PAPER if available else Color("8e7d69"))
-		if current_book == 0 and RECORD_PREVIEWS.has(i):
+		if available and current_book == 0 and RECORD_PREVIEWS.has(i):
 			if not _unlocked(i):
 				_glyph(canvas,"lock-silver.png",Rect2(688,y+20,36,33))
 		if available:
@@ -573,6 +576,7 @@ func _chapter_menu() -> void:
 
 func _chapter_available(index: int, book := -1) -> bool:
 	if (current_book if book < 0 else book) == 0:
+		if index==4:return app.hunt_stage_is_unlocked(141)
 		if RECORD_PREVIEWS.has(index): return true
 	return CHAPTER_RELICS.has(index)
 
@@ -804,7 +808,7 @@ func _preview_record() -> void:
 	var ready := _can_play()
 	var unlocked := _unlocked(chapter)
 	var title := _chapter_title(chapter)
-	var id: String = ["RelicReplayForest","RelicReplayLake","RelicReplayMountain"][chapter-1]
+	var id: String = ["RelicReplayForest","RelicReplayLake","RelicReplayMountain","RelicReplayRiver"][chapter-1]
 	var card: Control = _hit(canvas,id,title+" 다시보기",RECORD_CARD,_play_record) if ready else _line(canvas,RECORD_CARD,Color.TRANSPARENT)
 	if not ready: card.name = "ForestRegistered" if chapter == 1 else "RecordPreview%d" % (chapter+1)
 	_surface(card,Rect2(0,0,494,280),"fff2ba","bc7e27",Color.TRANSPARENT,3)
@@ -814,7 +818,7 @@ func _preview_record() -> void:
 	if ready or not unlocked:
 		_glyph(card,"icon-play.svg" if ready else "lock-silver.png",Rect2(220,113,54,54))
 	_paper(title,Rect2(25,217,295,38),29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,card)
-	_paper(["1분 1초","1분 27초","1분 17초"][chapter-1],Rect2(351,229,118,26),18,IVORY,RIGHT,card)
+	_paper(["1분 1초","1분 27초","1분 17초","1분 31초"][chapter-1],Rect2(351,229,118,26),18,IVORY,RIGHT,card)
 	if chapter == 1 and Forest.watched(app.model.state) and ready and _is_new(FOREST_ID):
 		_image(card,"badge-new.png",Rect2(18,18,46,20),TextureRect.STRETCH_SCALE)
 	var hint := "길게 눌러 잠금 해제" if not unlocked else "길게 눌러 잠금"
@@ -951,7 +955,7 @@ func _enter_player(stream: VideoStream) -> void:
 	replay_pause = _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(212,867,43,46),_toggle_playback)
 	playback_icon = _image(replay_pause,"player-play.svg",Rect2(5,11,29,29))
 	pause_mark = _text(replay_pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
-	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi([CHAPTER_RECORD_PLAYBACK.DURATION, Forest.LENGTH, 87., 77.][chapter])),Rect2(701,866,270,48),24,MUTED,false,CENTER)
+	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi([CHAPTER_RECORD_PLAYBACK.DURATION, Forest.LENGTH, 87., 77., 90.75][chapter])),Rect2(701,866,270,48),24,MUTED,false,CENTER)
 	skipped_ahead=false
 	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app, chapter+1)
 	chapter_record.add_fast_forward(canvas, app, Rect2(1308, 862, 152, 55), 25.0)

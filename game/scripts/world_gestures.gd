@@ -78,7 +78,7 @@ func _input(event: InputEvent) -> void:
 	if app.map_transition_active:return
 	if OS.has_feature("android") and app.test_mode and trace_events<30 and (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		trace_events+=1;print("PLAY_TOUCH ",event.as_text()," active=",app.application_active," screen=",app.screen)
-	if app.world_map_open or app.screen!="play" or not is_instance_valid(app.world) or not app.application_active: return
+	if app.map_transition_active or app.world_map_open or app.screen!="play" or not is_instance_valid(app.world) or not app.application_active: return
 	if not moving_key.is_empty() and handle_building_drag(event):return
 	if event is InputEventMouseButton and not OS.has_feature("android"):
 		if event.button_index==MOUSE_BUTTON_MIDDLE:
@@ -87,6 +87,10 @@ func _input(event: InputEvent) -> void:
 			mouse_last=event.position
 			get_viewport().set_input_as_handled();return
 		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and not ui_hit(event.position):
+			if event.button_index==MOUSE_BUTTON_WHEEL_DOWN and app.world.player.zoom_factor<=DemoPlayer.MIN_ZOOM+.001 and not app.tutorial.active() and not app.modal:
+				app.toggle_world_map()
+				get_viewport().set_input_as_handled()
+				return
 			app.world.player.zoom_at(event.position,app.world.player.zoom_factor*(1.12 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.0/1.12));get_viewport().set_input_as_handled()
 		elif event.button_index==MOUSE_BUTTON_LEFT:
 			if event.pressed:
@@ -176,6 +180,11 @@ func _input(event: InputEvent) -> void:
 			var pair:=touches.values()
 			var midpoint: Vector2=(pair[0].at+pair[1].at)*0.5
 			var ratio: float=pair[0].at.distance_to(pair[1].at)/start_distance
+			if start_zoom<=DemoPlayer.MIN_ZOOM+.001 and ratio<.85 and not app.tutorial.active() and not app.modal:
+				app.world.player.camera.position_smoothing_enabled=true
+				app.toggle_world_map()
+				get_viewport().set_input_as_handled()
+				return
 			app.world.player.zoom_at(midpoint,start_zoom*ratio,anchor_world)
 		if blocked: get_viewport().set_input_as_handled()
 

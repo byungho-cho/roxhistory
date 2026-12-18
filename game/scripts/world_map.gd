@@ -19,6 +19,13 @@ var outer_fog:TextureRect
 var natural_only:=false
 func _init(owner_app:Node)->void:app=owner_app
 func _ready()->void:
+	if not natural_only:
+		mouse_filter=Control.MOUSE_FILTER_IGNORE
+		size=Vector2(app.w,app.h)
+		clip_contents=true
+		set_process_input(false)
+		hide()
+		return
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	village=AssetCatalog.texture("WORLD-VILLAGE")
@@ -36,18 +43,36 @@ func _ready()->void:
 	size=Vector2(app.w,app.h)
 	clip_contents=true
 	set_process_input(false);hide()
-func activate(value:bool)->void:
-	visible=value;set_process_input(value);clear_input();clamp_camera();queue_redraw()
-func clear_input()->void:fingers.clear();mouse_down=false;middle_down=false;gesture_moved=false
 func factor()->float:return app.w/12.0/visible_fraction/village.get_width()*zoom
-func clamp_camera()->void:
-	# A finite 5-by-5 reference terrain field; mirrored borders avoid empty space.
-	var half:=Vector2(app.w,app.h)*.5/zoom
-	var limits:=Vector2(app.w,app.h)*2.5-half
-	center=center.clamp(-limits,limits)
+func _draw()->void:
+	if not natural_only:
+		draw_region()
+		return
+	if not terrain:return
+	ground_review.size=size
+	ground_review.material.set_shader_parameter("viewport_size",size)
+	ground_review.material.set_shader_parameter("camera_center",center)
+	ground_review.material.set_shader_parameter("map_zoom",zoom)
+	ground_review.material.set_shader_parameter("reference_scale",app.w/1672.0)
+	outer_fog.size=size
+	outer_fog.visible=not natural_only
+	outer_fog.material.set_shader_parameter("viewport_size",size)
+	outer_fog.material.set_shader_parameter("camera_center",center)
+	outer_fog.material.set_shader_parameter("map_zoom",zoom)
+	outer_fog.material.set_shader_parameter("reference_scale",app.w/1672.0)
+	var extent:=village.get_size()*factor()
+	var at:=size*.5-center*zoom
+	var base:float=app.w/1672.0
+	mountain.size=Vector2(220,170)*base*zoom
+	mountain.position=size*.5+(Vector2(-486,-230)*base-center)*zoom-mountain.size*.5
+	for object in [["WORLD-RIVER",Vector2(-703,-160),Vector2(525,175)],["WORLD-LAKE",Vector2(315,240),Vector2(122.5,59.76)]]:
+		var dimensions:Vector2=object[2]*base*zoom
+		var place:Vector2=size*.5+(object[1]*base-center)*zoom
+		draw_texture_rect(AssetCatalog.texture(object[0]),Rect2(place-dimensions*.5,dimensions),false)
+
 func zoom_at(at:Vector2,value:float)->void:
 	var anchor:=center+(at-size*.5)/zoom
-	zoom=clampf(value,1.0,2.4)
+	zoom=clampf(value,1.0,2.85)
 	center=anchor-(at-size*.5)/zoom;clamp_camera();queue_redraw()
 func pan(delta:Vector2)->void:center-=delta/zoom;clamp_camera();queue_redraw()
 func accepts(at:Vector2)->bool:
@@ -92,35 +117,103 @@ func _input(event:InputEvent)->void:
 			zoom_at(old_mid,zoom*after[0].distance_to(after[1])/maxf(1,before[0].distance_to(before[1])))
 			pan(mid-old_mid)
 		get_viewport().set_input_as_handled()
+
+const LAND = preload("res://assets/ui/river5/plains.png")
+const PINS = [Vector2(.31,.50),Vector2(.56,.36),Vector2(.48,.68),Vector2(.83,.51)]
+const HUTS = [preload("res://assets/chief-retouch/l4.png"),preload("res://assets/chief-retouch/l2.png"),preload("res://assets/chief-retouch/l1.png"),preload("res://assets/chief-retouch/l3.png")]
+const FONT = preload("res://assets/fonts/NotoSerifKR-Result-Bold.ttf")
+var mist:ColorRect
+var label_box:=StyleBoxFlat.new()
+func activate(value:bool)->void:
+	visible=value
+	set_process_input(value)
+	clear_input()
+	if value:
+		if not mist:
+			zoom=1.22
+			label_box.bg_color=Color("112427eb")
+			label_box.set_border_width_all(1)
+			label_box.set_corner_radius_all(9)
+		size=Vector2(app.w,app.h)
+		if not mist:
+			mist=ColorRect.new()
+			mist.show_behind_parent=true
+			mist.mouse_filter=MOUSE_FILTER_IGNORE
+			var mat:=ShaderMaterial.new()
+			mat.shader=preload("res://shaders/river_region.gdshader")
+			mat.set_shader_parameter("art",LAND)
+			mist.material=mat
+			add_child(mist)
+		clamp_camera()
+	queue_redraw()
+
+func clear_input()->void:
+	fingers.clear()
+	mouse_down=false
+	middle_down=false
+	gesture_moved=false
+
+func span()->Vector2:
+	var base:=LAND.get_size()
+	return base*maxf(size.x/base.x,size.y/base.y)
+
+func clamp_camera()->void:
+	var cap:Vector2=(span()-size/zoom).max(Vector2.ZERO)*.5
+	center=center.clamp(-cap,cap)
+
+func pin(i:int)->Vector2:
+	return size*.5+((PINS[i]-Vector2.ONE*.5)*span()-center)*zoom
+
+func known()->bool:
+	return app.model.state.get("river_neighbor",0) in [1,2]
+
 func enter_village(at:Vector2)->void:
-	var extent:=village.get_size()*factor()
-	var place:=size*.5-center*zoom
-	if Rect2(place-extent*.5,extent).has_point(at):app.toggle_world_map()
-func _notification(what:int)->void:
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:clear_input()
-func _draw()->void:
-	if not terrain:return
-	ground_review.size=size
-	ground_review.material.set_shader_parameter("viewport_size",size)
-	ground_review.material.set_shader_parameter("camera_center",center)
-	ground_review.material.set_shader_parameter("map_zoom",zoom)
-	ground_review.material.set_shader_parameter("reference_scale",app.w/1672.0)
-	outer_fog.size=size
-	outer_fog.visible=not natural_only
-	outer_fog.material.set_shader_parameter("viewport_size",size)
-	outer_fog.material.set_shader_parameter("camera_center",center)
-	outer_fog.material.set_shader_parameter("map_zoom",zoom)
-	outer_fog.material.set_shader_parameter("reference_scale",app.w/1672.0)
-	var extent:=village.get_size()*factor()
-	var at:=size*.5-center*zoom
-	var base:float=app.w/1672.0
-	mountain.size=Vector2(220,170)*base*zoom
-	mountain.position=size*.5+(Vector2(-486,-230)*base-center)*zoom-mountain.size*.5
-	for object in [["WORLD-RIVER",Vector2(-703,-160),Vector2(525,175)],["WORLD-LAKE",Vector2(315,240),Vector2(122.5,59.76)]]:
-		var dimensions:Vector2=object[2]*base*zoom
-		var place:Vector2=size*.5+(object[1]*base-center)*zoom
-		draw_texture_rect(AssetCatalog.texture(object[0]),Rect2(place-dimensions*.5,dimensions),false)
-	if natural_only:return
-	draw_texture_rect(village,Rect2(at-extent*.5,extent),false)
-	draw_texture_rect(preload("res://assets/ui/brush/resource-slot-brush@2x.png"),Rect2(at+Vector2(-40,extent.y*.38+2),Vector2(80,26)),false)
-	draw_string(DemoArt.theme().default_font,at+Vector2(-40,extent.y*.38+21),"내 마을",HORIZONTAL_ALIGNMENT_CENTER,80,14,Color("fff1d4"))
+	if not visible or app.modal or app.map_transition_active:return
+	if known():
+		var joined:=int(app.model.state.river_neighbor)
+		var pick:=Geometry2D.get_closest_point_to_segment(at,pin(joined),pin(3))
+		if at.distance_to(pick)<12. and at.distance_to(pin(joined))>42.:
+			app.toast("강나루로 이어지는 길입니다.")
+			return
+	for i in (4 if known() else 3):
+		if at.distance_to(pin(i))>clampf(zoom*33.,28.,84.):continue
+		if i==0:app.toggle_world_map()
+		elif i==3:app.toast("새로 발견한 강나루입니다.")
+		elif known():app.toast("이웃 마을입니다.")
+		else:
+			app.show_modal("이웃 마을","이웃과 합류해 강나루까지 길을 열까요?",[
+				{"text":"취소","action":app.close_modal},
+				{"text":"합류","action":join_neighbor.bind(i),"primary":true}
+			],false,true,false,Vector2(510,270))
+		return
+
+func join_neighbor(i:int)->void:
+	if not visible or known() or i not in [1,2]:return
+	app.close_modal()
+	var state:Dictionary=app.model.state.duplicate(true)
+	state.river_neighbor=i
+	if not app.model.commit(state):app.toast("합류를 저장하지 못했습니다.")
+	queue_redraw()
+
+func draw_region()->void:
+	if not visible or not mist:return
+	mist.size=span()*zoom
+	mist.position=size*.5-center*zoom-mist.size*.5
+	mist.material.set_shader_parameter("open",known())
+	var labels:Array=[RegionCatalog.REGIONS[app.model.state.region].name,"강 건너 마을","산들 마을","강나루"]
+	if known():
+		var start:=pin(app.model.state.river_neighbor)
+		draw_dashed_line(start,pin(3),Color("ffdf84"),3.,9.,true,true)
+	for i in (4 if known() else 3):
+		var at:=pin(i)
+		var tint:=Color("ffce65") if i==0 else Color("fff2ca")
+		if zoom<1.16:
+			draw_circle(at,12,Color("34261b"))
+			draw_circle(at,8,tint)
+			continue
+		var w:=clampf((zoom-1.)*95.,56.,177.)*(1.16 if i==0 else 1.)
+		var dim:Vector2=HUTS[i].get_size()*w/HUTS[i].get_width()
+		draw_texture_rect(HUTS[i],Rect2(at-Vector2(dim.x*.5,dim.y*.74),dim),false)
+		label_box.border_color=tint
+		draw_style_box(label_box,Rect2(at+Vector2(-64,dim.y*.2),Vector2(128,32)))
+		draw_string(FONT,at+Vector2(-64,dim.y*.2+22),labels[i],HORIZONTAL_ALIGNMENT_CENTER,128,17,tint)

@@ -2,7 +2,7 @@ extends RefCounted
 
 const Caption := preload("res://scripts/chapter_record_caption.gd")
 const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
-const FOLDERS := ["chapter-one", "chapter-two", "chapter-three", "chapter-four"]
+const FOLDERS := ["chapter-one", "chapter-two", "chapter-three", "chapter-four", "chapter-five"]
 static func video_path(chapter: int) -> String:
 	if chapter == 1: return HuntChapterOneCatalog.INTRO_VIDEO_PATH
 	return "res://assets/video/%s/chapter%d_visual.ogv" % [FOLDERS[chapter - 1], chapter]
@@ -130,18 +130,18 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1) -> void:
 	video = video_player
 	motion_enabled = not app.reduced_ui_motion()
 	hint_claim = app.claim_chapter_record_hold_hint
-	assert(chapter in [1,2,3,4])
-	var timeline: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/chapter%d_cues.json" % chapter))
+	assert(chapter in [1,2,3,4,5])
+	var timeline: Dictionary = {"cues":[],"picture_duration":90.75} if chapter==5 else JSON.parse_string(FileAccess.get_file_as_string("res://data/chapter%d_cues.json" % chapter))
 	cues = timeline.cues
 	picture_duration = float(timeline.picture_duration)
 	title_full_reveal = float(timeline.get("title_full_reveal", 4.166667))
 	title_ends = float(timeline.get("title_ends", 7.0))
 	caption = Caption.new()
 	video.add_child(caption)
-	for i in TRACKS.size():
+	for i in (1 if chapter==5 else TRACKS.size()):
 		var stem := AudioStreamPlayer.new()
 		stem.name = ["ChapterRecordVoice", "ChapterRecordSFX", "ChapterRecordBGM"][i]
-		stem.stream = load("res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, TRACKS[i]])
+		stem.stream = load("res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, "mix" if chapter==5 else TRACKS[i]])
 		stem.bus = &"BGM" if i == MUSIC else &"SFX"
 		if i == MUSIC:
 			stem.volume_db = linear_to_db(1.0 / (SoundSettings.BGM_REFERENCE_GAIN * SoundSettings.BGM_MIX))
