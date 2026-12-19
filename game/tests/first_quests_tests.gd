@@ -4,6 +4,23 @@ func tap(at:Vector2)->void:
 	touch(at,0,true)
 	touch(at,0,false)
 
+func wait_until(condition:Callable,seconds:float)->bool:
+	var deadline:=create_timer(seconds)
+	while deadline.time_left>0.0:
+		if condition.call():return true
+		await process_frame
+	return condition.call()
+
+# A tap can start travel first. Verify work on the indicated resource and
+# wait for the completion animation before touching the reward guide.
+func gather_hint(index:int)->bool:
+	if index==1:await create_timer(2.2).timeout
+	var hint:Dictionary=app.tutorial.next_hint(index)
+	if hint.is_empty() or not root.get_visible_rect().has_point(hint.p):return false
+	tap(hint.p)
+	if not await wait_until(func():return app.task=="gather" and app.task_target==hint.key,12.0):return false
+	return await wait_until(func():return app.overlay is CharacterGuide and app.overlay.heading==FirstQuests.INTRO_SUCCESSES[index],9.0)
+
 func run()->void:
 	var folder:="user://first_quests_%d"%Time.get_ticks_usec()
 	var model:=GameState.new(SaveStore.new(folder))
@@ -155,18 +172,9 @@ func run()->void:
 	if DisplayServer.get_name()!="headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://tutorial-wood-target.png")
-	var designated_at: Vector2=app.world.art_nodes[designated].position
-	app.world.player.position=app.world.gather_stand(designated_at,"wood")
-	app.world.player.camera.reset_smoothing()
-	await frames(2)
-	var target_sprite: Sprite2D=app.world.art_nodes[designated].get_child(0)
-	if app.overlay is CharacterGuide:app.overlay.finish_reveal()
 	tap(Vector2(30,30))
-	check(app.task.is_empty(),"Unrelated tutorial tap does not start a task")
-	tap(target_sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(target_sprite).get_center())
-	check(app.task=="gather" and app.task_target==designated,"Designated wood tap starts gathering during the tutorial")
-	app.finish_task()
-	await frames(4)
+	check(app.task.is_empty() and app.navigation.action.is_empty(),"Unrelated tutorial tap does not start a task")
+	check(await gather_hint(0),"Designated wood tap starts gathering during the tutorial")
 	check(app.overlay is CharacterGuide and app.overlay.heading==FirstQuests.INTRO_SUCCESSES[0] and model.state.wood==10,"Wood success waits for a tap")
 	if app.overlay is CharacterGuide:app.overlay.finish_reveal()
 	tap(Vector2(30,30))
@@ -175,7 +183,7 @@ func run()->void:
 	app.close_modal()
 	await frames(4)
 	check(app.world.player.manual_camera and not app.tutorial.target_id.is_empty(),"Stone tutorial frames its own target")
-	check(model.gather(stone),"Guide fixture gathers stone")
+	check(await gather_hint(1),"Designated stone tap starts gathering during the tutorial")
 	await frames(4)
 	check(app.overlay is CharacterGuide and app.overlay.heading==FirstQuests.INTRO_SUCCESSES[1] and app.build_lock_icon.visible,"Stone success keeps construction locked until claimed")
 	if app.overlay is CharacterGuide:app.overlay.finish_reveal()
@@ -183,13 +191,20 @@ func run()->void:
 	await frames(4)
 	check(not app.modal and app.quest_hud.instruction.text.contains("건설") and not app.build_lock_icon.visible,"Claiming stone unlocks construction and shows the chief guide")
 	app.close_modal()
+	check(await wait_until(func():return app.tutorial.build_only and not app.modal,3.0),"Build control available after reward or cancel")
+	await create_timer(.45).timeout
 	tap(app.build_button.get_global_rect().get_center())
+	await frames(4)
+	await create_timer(1.5).timeout
 	tap(app.world.get_global_transform_with_canvas()*app.tutorial.plot)
 	await frames(5)
 	tap(app.build_preview.cost_display.cancel_button.get_global_rect().get_center())
 	await frames(4)
 	check(not app.choosing_plot and app.tutorial.active() and model.pending_construction_count("chief")==0,"Cancel plot retains construction guidance")
+	check(await wait_until(func():return app.tutorial.build_only and not app.modal,3.0),"Build control available after reward or cancel")
+	await create_timer(.45).timeout
 	tap(app.build_button.get_global_rect().get_center())
+	await frames(4)
 	check(app.choosing_plot and app.build_kind=="chief" and not app.build_preview.active(),"Unlocked construction highlights a plot before placement")
 	var plot:Vector2=app.tutorial.plot
 	check(plot.is_finite() and app.world.placement_requirement("chief",plot).is_empty(),"The tutorial plot is clear of obstacles")
@@ -205,9 +220,14 @@ func run()->void:
 	check(scheduled.size()==1,"Construction completion has one scheduled notice")
 	check(VillageNotifications.set_enabled(model,"construction",false) and VillageNotifications.schedule(model).is_empty(),"Disabling notifications removes the planned notice")
 	check(VillageNotifications.set_enabled(model,"construction",true) and VillageNotifications.schedule(model).size()==1,"Re-enabling restores the same completion notice")
+	if model.construction_jobs().is_empty():
+		app.queue_free()
+		await frames()
+		quit(1)
+		return
 	var job:Dictionary=model.construction_jobs()[0]
 	check(model.finish_constructions(float(job.finishes_at)) and VillageNotifications.schedule(model).is_empty(),"Completing construction clears its schedule")
-	await frames(4)
+	await wait_until(func():return app.overlay is CharacterGuide,4.0)
 	check(app.overlay is CharacterGuide and app.overlay.heading==FirstQuests.INTRO_SUCCESSES[2] and model.state.grain==0,"Chief success waits for a tap")
 	check(app.world.player.manual_camera,"Chief stays framed while its reward guide is open")
 	if app.overlay is CharacterGuide:app.overlay.finish_reveal()
@@ -215,23 +235,32 @@ func run()->void:
 	await frames(4)
 	check(not app.modal and app.quest_hud.instruction.text.contains("움집") and model.state.grain==100,"Tapping claims grain and shows the first hut guide")
 	app.close_modal()
-	await create_timer(.7).timeout
-	check(not app.world.player.manual_camera,"Chief reward tap returns the camera to the hero")
+	await create_timer(2.5).timeout
+	var view:=root.get_visible_rect()
+	check(view.has_point(app.world.get_global_transform_with_canvas()*app.world.player.position) and view.has_point(app.world.get_global_transform_with_canvas()*model.building_position("chief")),"Settlement camera keeps the hero and chief in view")
 	check(not app.tutorial.active(),"Chief reward unlocks ordinary gathering")
 	check(model.begin_construction("hut",Vector2(900,900),now) and model.finish_constructions(now+61),"A hut provides room for the first visitor")
 	check(model.ensure_family_visit(),"The first visitor arrives")
-	var visited:=model.state.duplicate(true)
-	visited.resident_guide_seen=true
-	model.commit(visited)
-	await frames()
+	check(await wait_until(func():return app.overlay is CharacterGuide and app.overlay.heading=="첫 손님이 찾아왔어요!",5.0),"First visitor introduction is shown")
+	if app.overlay is CharacterGuide:
+		app.overlay.finish_reveal()
+		tap(Vector2(30,30))
+	await create_timer(1.3).timeout
 	var visitor:Node2D=app.world.visitors[0]
 	var visitor_tap:Vector2=app.world.get_global_transform_with_canvas()*app.world.visitor_bounds(visitor).get_center()
-	app.world_tap(visitor_tap)
-	check(model.resident_count()==1 and not model.family_available(),"Tapping the visitor body admits the party")
+	tap(visitor_tap)
+	await frames(5)
+	check(is_instance_valid(app.family) and app.family.phase=="ask" and model.resident_count()==0,"First visitor needs consent")
+	if is_instance_valid(app.family) and app.family.phase=="ask":
+		await create_timer(.6).timeout
+		tap(app.family.accept.get_global_rect().get_center())
+		await wait_until(func():return model.resident_count()==1,14.)
+	check(model.resident_count()==1 and not model.family_available(),"Accepting the visitor admits the party")
 	app.close_modal()
-	app.world_tap(visitor_tap)
+	tap(visitor_tap)
+	await frames(4)
 	check(model.resident_count()==1,"Tapping the old visitor position cannot admit twice")
 	print(JSON.stringify({"checks":checks,"failures":failures}))
 	app.queue_free()
-	await frames()
+	await frames(12)
 	quit(0 if failures.is_empty() else 1)
