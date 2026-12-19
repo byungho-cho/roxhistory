@@ -185,10 +185,6 @@ func _physics_process(delta:float)->void:
 	if resident_sprite and travelled > .01:
 		resident_sprite.advance_walk(travelled)
 	_update_gesture(delta, travelled)
-	var cargo: Dictionary=jobs.entry(resident_id).cargo
-	if visual:
-		visual.idle_elapsed=idle_time
-		visual.ambient_allowed=job_kind=="idle" and cargo.is_empty()
 	visual_elapsed+=delta
 	var screen_point:=get_global_transform_with_canvas().origin
 	if not Rect2(Vector2(-120,-120),get_viewport_rect().size+Vector2(240,240)).has_point(screen_point):
@@ -196,6 +192,10 @@ func _physics_process(delta:float)->void:
 		visual_elapsed=0
 		return
 	if visual_elapsed>=1.0/30.0:
+		var cargo:Dictionary=jobs.entry(resident_id).cargo
+		if visual:
+			visual.idle_elapsed=idle_time
+			visual.ambient_allowed=job_kind=="idle" and cargo.is_empty()
 		var action:=job_kind if job_phase=="harvest" else "farm_care" if job_kind=="farmer" and job_phase=="farm_wait" else "guard" if job_kind=="guard" else ""
 		var facing:Vector2=(farm_origin-position).normalized() if action=="farm_care" or (job_kind=="farmer" and job_phase=="harvest") else velocity.normalized()
 		var action_time:=duty_clock if action in ["farm_care","guard"] else maxf(0,(1.2 if job_kind=="farmer" else gather_seconds())-job_timer)

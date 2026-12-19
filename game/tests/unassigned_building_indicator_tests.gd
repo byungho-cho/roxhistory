@@ -45,6 +45,11 @@ func run()->void:
 	check(jobs.assign("resident-0","farmer","farm:f2") and farm.visible and not marker("farm:f2").visible,"Reassignment swaps the two farm markers")
 	check(jobs.assign("resident-0","idle") and marker("farm:f2").visible,"Unassigning immediately restores Zzz")
 	check(jobs.assign("resident-0","wood") and not marker("wood_store:ws").visible,"Implicit wood role counts as sawmill assignment")
+	check(not jobs.assign("resident-1","wood","wood_store:ws"),"A level-one sawmill only has one position")
+	s=app.model.state.duplicate(true)
+	for entry in s.facilities:
+		if entry.uid=="ws":entry.level=2
+	check(app.model.commit(s),"Second sawmill position unlocked")
 	check(jobs.assign("resident-1","wood","wood_store:ws"),"Second sawmill worker assigned")
 	jobs.assign("resident-0","idle")
 	check(not marker("wood_store:ws").visible,"One remaining sawmill worker keeps Zzz hidden")
@@ -74,7 +79,9 @@ func run()->void:
 	app.world.player.zoom_at(Vector2(app.w,app.h)*.5,1.1,Vector2(1200,1000));await frames()
 	# Keep the pre-existing assignment entry point clickable, even when Zzz is active.
 	var bubble:DemoButton=app.resident_panel.bubbles["farm:f1"]
-	check(bubble.visible and app.gestures.ui_hit(bubble.get_global_rect().get_center()),"Assignment bubble still owns its input")
+	check(bubble.visible and bubble.mouse_filter==Control.MOUSE_FILTER_IGNORE,"First bubble tap goes through to building selection")
+	touch(bubble.get_global_rect().get_center(),0,true);touch(bubble.get_global_rect().get_center(),0,false);await frames(20)
+	check(app.resident_panel.assignment_menu_open("farm:f1") and bubble.mouse_filter==Control.MOUSE_FILTER_STOP and app.gestures.ui_hit(bubble.get_global_rect().get_center()),"Selected building enables bubble input")
 	touch(bubble.get_global_rect().get_center(),0,true);touch(bubble.get_global_rect().get_center(),0,false);await frames()
 	check(app.modal and app.overlay.find_child("AssignmentContent",true,false)!=null,"Touch opens existing assignment panel")
 	app.close_modal();await frames()

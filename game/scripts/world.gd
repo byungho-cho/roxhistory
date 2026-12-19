@@ -166,7 +166,7 @@ func _ready() -> void:
 	model.changed.connect(reward_markers.queue_redraw)
 	add_child(WorldAmbient.new(self))
 	add_child(ResourceRegrowth.new(self))
-	model.changed.connect(refresh)
+	model.changed.connect(refresh.bind(false))
 	refresh()
 	if not spread_startup:
 		resume_staged_startup()
@@ -294,12 +294,36 @@ func polygon_body(points: PackedVector2Array) -> void:
 	body.add_child(collision)
 	add_child(body)
 
-func refresh() -> void:
+# State changes include deliveries and rewards. Keep explicit refreshes unconditional
+# for scene setup and restoration, but do not rebuild all props for an inventory tick.
+var _structures:Array=[]
+var _depletion:Dictionary={}
+var _assignments:Array=[]
+
+func refresh(force:=true) -> void:
 	refresh_boundary()
-	refresh_chief()
-	refresh_resources()
+	var state:=model.state
+	var layout:=[model.chief_level(),model.building_position("chief"),model.homes(),
+		state.get("facilities",[]),state.get("outposts",[]),state.get("construction_jobs",[]),
+		state.get("node_positions",{})]
+	var rebuild:=force or layout!=_structures
+	if rebuild:refresh_chief()
+	if rebuild or _depletion!=state.depleted:
+		refresh_resources()
+		_depletion=state.depleted.duplicate(true)
 	if not spread_startup or process_mode!=Node.PROCESS_MODE_DISABLED:refresh_residents()
-	var saved_homes:=model.homes()
+	var assignments:=[state.get("resident_jobs",{}),ResidentAdmission.ids(state)]
+	if rebuild:
+		_structures=layout.duplicate(true)
+		_refresh_structures(layout[2])
+	elif assignments!=_assignments:
+		for indicator in find_children("UnassignedBuildingIndicator","",true,false):
+			indicator.refresh()
+	if rebuild or assignments!=_assignments:_assignments=assignments.duplicate(true)
+	if not rebuild and not show_candidates and selected_site<0:return
+	_refresh_sites()
+
+func _refresh_structures(saved_homes:Array)->void:
 	while homes.size()<saved_homes.size():
 		var hut:=prop("hut",Vector2.ZERO,230,Vector2.ZERO,"QuestHome"+str(homes.size()))
 		homes.append(hut)
@@ -332,6 +356,8 @@ func refresh() -> void:
 			dawn=preload("res://scripts/dawn210/village.gd").new()
 			add_child(dawn)
 		dawn.refresh()
+
+func _refresh_sites()->void:
 	if selected_site>=0 and not model.site_free(selected_site):selected_site=-1
 	if selected_site>=0:site.position=DemoConfig.BUILD_SITES[selected_site]
 	elif model.built_count()<DemoConfig.MAX_RESIDENT_HOMES:
@@ -543,10 +569,15 @@ func refresh_facilities()->void:
 		var node_name:String="Facility_"+str(entry.uid)
 		wanted.append(node_name)
 		var kind:=str(entry.kind)
-		var asset:="BLD-%s-L%d"%[kind.to_upper(),int(entry.get("level",1))]
-		var texture:=BuildingVisuals.texture(kind,int(entry.get("level",1)))
-		if texture==null:continue
+		var level:=int(entry.get("level",1))
 		var body:=get_node_or_null(node_name) as StaticBody2D
+		# A settled Gojoseon farm already has its final sprite. On relocation or a
+		# neighbouring build, don't decode the legacy plot just to replace it again.
+		var keep_plot:bool=kind=="farm" and body!=null and model.chief_level()>=5 \
+			and is_instance_valid(dawn) and not dawn.waiting and not is_instance_valid(dawn.opening) \
+			and body.get_child(0).get_meta("building_visual_level",0)==level
+		var texture:Texture2D=body.get_child(0).texture if keep_plot else BuildingVisuals.texture(kind,level)
+		if texture==null:continue
 		if body==null:
 			body=StaticBody2D.new();body.name=node_name;body.visibility_layer=2
 			var image:=Sprite2D.new();image.visibility_layer=2
@@ -555,12 +586,12 @@ func refresh_facilities()->void:
 			add_child(body)
 		body.position=model.building_position(kind+":"+str(entry.uid))
 		var sprite:=body.get_child(0) as Sprite2D
-		BuildingVisuals.apply(sprite,kind,int(entry.get("level",1)),230)
+		if not keep_plot:BuildingVisuals.apply(sprite,kind,level,230)
 		if kind=="farm" and not body.has_node("TemporaryCropVisual"):body.add_child(FarmPlotVisual.new(model,kind+":"+str(entry.uid)))
 		var life:=body.get_node_or_null("BuildingLifeEffects")
 		if life==null:
-			life=BuildingLifeEffects.new(sprite,kind,int(entry.get("level",1)));body.add_child(life)
-		life.level=int(entry.get("level",1))
+			life=BuildingLifeEffects.new(sprite,kind,level);body.add_child(life)
+		life.level=level
 		life.visible=not entry.has("upgrade")
 		if kind=="hearth":sprite.material=null
 		refresh_unassigned_indicator(body,sprite,kind+":"+str(entry.uid))

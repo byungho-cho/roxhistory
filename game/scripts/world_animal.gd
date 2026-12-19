@@ -118,14 +118,20 @@ func _process(delta: float) -> void:
 	var bounds := Rect2(get_global_transform_with_canvas()*Vector2.ZERO,Vector2.ZERO).grow(world_height*3)
 	var on_screen := bounds.intersects(get_viewport_rect()) and is_visible_in_tree()
 	if not on_screen:
-		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		if viewport.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+			viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
 	update_render_resolution()
-	if effects_enabled and not presentation_paused:
+	var animate:=effects_enabled and not presentation_paused
+	var sample_pose:=get_parent() is DemoWorld
+	if animate:
 		clock += delta
-		animate_rig(delta)
+		if not sample_pose:animate_rig(delta)
 	frame_clock += delta
 	if frame_clock >= 1.0/20.0:
+		# Only the sampled pose is rendered. Physics, heading and the animation clock
+		# continue at their original cadence between viewport updates.
+		if animate and sample_pose:animate_rig(delta)
 		frame_clock = fmod(frame_clock,1.0/20.0)
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 

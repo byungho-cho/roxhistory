@@ -29,7 +29,13 @@ static func valid_saved_jobs(s:Dictionary)->bool:
 	return true
 
 func available(id:String)->bool:
-	return not model.state.is_empty() and id in ResidentAdmission.ids(model.state)
+	if model.state.is_empty():return false
+	# Physics checks membership for every resident. Avoid rebuilding the full
+	# roster per actor, including on older saves with only a resident count.
+	if model.state.has("resident_roster"):return id in model.state.resident_roster
+	if not id.begins_with("resident-"):return false
+	var index:=id.trim_prefix("resident-").to_int()
+	return index>=0 and index<ResidentAdmission.count(model.state) and id=="resident-%d"%index
 func entry(id:String)->Dictionary:
 	return model.state.get("resident_jobs",{}).get(id,{"job":"idle","cargo":{}}).duplicate(true)
 func assigned_count(job: String) -> int:
