@@ -613,6 +613,8 @@ func _prime_combat_materials() -> void:
 		preload("res://scripts/wildlife164/polish.gdshader"),
 		preload("res://scripts/wildlife164/spark.gdshader"),
 	]
+	if app.battle_effect_level()==0 and 0 in prep_ally_indices and 1 in prep_ally_indices and 2 in prep_ally_indices:
+		shaders.append(preload("res://scripts/yeol203/tri.gdshader"))
 	if 0 in prep_ally_indices:
 		shaders.append_array([
 			preload("res://scripts/han137/crescent.gdshader"),
@@ -4199,6 +4201,8 @@ func _setup_story_actors(battle) -> void:
 		prey_art.draw_impact, Callable(), Callable(), 1.15, _draw_story_saebom_hit,
 		_draw_story_saebom_trail, Callable(), Callable(), Callable(), true)
 	battle.setup_chapter_charge_fx(prey_art.ring_band)
+	if app.battle_effect_level()==0:
+		battle.prepare_special()
 
 func _start_chapter_story_preview() -> void:
 	if is_instance_valid(chapter_story_battle):return

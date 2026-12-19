@@ -3954,6 +3954,8 @@ func _resume_deferred_views()->void:
 	_deferred_views.clear()
 
 func _cull_actor_textures()->void:
+	if prepared_special != null and special_view == null and not ended:
+		prepared_special.prime_next()
 	if ended or units.is_empty() or story_encounter.is_empty():
 		if not _deferred_views.is_empty():_resume_deferred_views()
 		return
@@ -3981,18 +3983,38 @@ func _cull_actor_textures()->void:
 
 const LinkBook = preload("res://scripts/yeol203/link_book.gd")
 const SamhonView = preload("res://scripts/yeol203/union.gd")
+var prepared_special:SamhonView
 var special_view:SamhonView
 var special_choice:Dictionary = {}
 var defer_finisher_audio := false
 
-func _begin_special(han:Dictionary)->bool:
+func prepare_special() -> void:
+	if special_choice.is_empty() or prepared_special != null or DisplayServer.get_name()=="headless":
+		return
 	var view := SamhonView.new()
-	if not view.bind(self,special_choice,han.get("single_lock",-1)) or not view.active():
+	if not view.bind(self,special_choice,-1):
 		view.free()
-		return false
-	special_view = view
+		return
+	prepared_special = view
 	add_child(view)
-	view.attach()
+	view.prepare(true)
+
+func _begin_special(han:Dictionary)->bool:
+	var view := prepared_special
+	var locked:int = han.get("single_lock",-1)
+	if view == null:
+		view = SamhonView.new()
+		if not view.bind(self,special_choice,locked) or not view.active():
+			view.free()
+			return false
+		add_child(view)
+		view.prepare(effect_level==0 and DisplayServer.get_name()!="headless")
+		prepared_special = view
+	else:
+		view.target = locked
+		if not view.active():return false
+	special_view = view
+	view.launch()
 	return true
 
 func _draw_pose(dt:float)->void:

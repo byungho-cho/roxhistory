@@ -59,6 +59,8 @@ var recoil_at=-INF
 var impact_at=-INF
 var impact_point=Vector2.ZERO
 var skid=Vector2.ZERO
+var skid_entry := Vector2.ZERO
+var boss_skid := false
 var origin=Vector2.ZERO
 var dust_age=INF
 var gone=false
@@ -137,10 +139,78 @@ func _shade():
 	d.shade.draw_set_transform(Vector2.ZERO,-.10,Vector2(1,.32))
 	for k in range(1,10):d.shade.draw_circle(Vector2.ZERO,k*(3.6+1.15*d.grade),Color(.18,.065,.02,.028))
 
+func _slide_fraction(age:float) -> float:
+	return 1.-pow(1.-clampf(age/.667,0.,1.),3.)
+
+func _draw_boss_skid():
+	var t=_slide_fraction(dust_age)
+	if t<=0.:return
+	var fade=1.-smoothstep(1.12,2.48,dust_age)
+	if fade<=0.:return
+	var axis=skid.normalized()
+	var side=axis.orthogonal()
+	for foot in [-1,1]:
+		var base=origin+side*foot*(8. if d.grade==1 else 9.)
+		if not RIVER.has(d.id):base-=axis*14.
+		var trace=PackedVector2Array()
+		var edge=PackedVector2Array()
+		var smear=PackedColorArray()
+		var tint=PackedColorArray()
+		var rim=PackedColorArray()
+		for i in 33:
+			var u=minf(i/32.,t)
+			var p=base+skid*u+side*(.35*sin(i*1.7+foot))
+			var k=smoothstep(.01,.15,u)*(1.-smoothstep(.83,1.,u))*fade
+			var w=k*(.68+.24*sin(i*3.7+foot)+.08*cos(31.*u))
+			trace.append(p)
+			edge.append(p+side*foot*2.1)
+			tint.append(Color(.31,.135,.052,.53*w))
+			smear.append(Color(.50,.23,.073,.21*w))
+			rim.append(Color(1.,.81,.47,.23*w))
+			if u>=t:break
+		if trace.size()>1:
+			draw_polyline_colors(trace,smear,6.8,true)
+			draw_polyline_colors(trace,smear,4.2,true)
+			draw_polyline_colors(trace,tint,2.1,true)
+			draw_polyline_colors(edge,rim,1.15,true)
+		for j in 19:
+			var u=(j+.5)/20.
+			if u>t:break
+			var age=dust_age-.667*(1.-pow(1.-u,1./3.))
+			var p=base+skid*u
+			var seed_angle=j*15.17+foot*5.71
+			var s=sin(seed_angle)
+			var dir=side*foot
+			var power=sin(PI*u)
+			var fleck=p+dir*(3.+s*2.1)+axis*cos(seed_angle)*2.
+			draw_line(fleck,fleck+axis*(1.7+s),Color(.31,.15,.055,.52*fade*power),1.35,true)
+			if age>=.54:continue
+			var a=age/.54
+			var plume=p+dir*(3.+a*(10.+7.*s))+axis*(a*12.)-Vector2(0.,a*(10.+6.*s))
+			var opacity=power*(1.-a)*(1.-a)
+			for l in 3:
+				draw_circle(plume,(4.+8.*a+s)*(1.+l*.4),Color(.98,.74,.42,.17*opacity),true,-1.,true)
+			if age<.34:
+				var k=age/.34
+				var c=p+dir*(6.+s*11.)*k+axis*(8.+s*13.)*k-Vector2(0.,(10.+s*6.)*4.*k*(1.-k))
+				draw_line(c,c+axis*2.,Color(.4,.19,.08,.8*(1.-k)),1.65,true)
+
 func parried(clock,feet,away):
 	recoil_at=clock
+	boss_skid=false
+	skid_entry=Vector2.ZERO
+	var distance=82.+13.*d.grade
+	if d.grade>0 and away.length_squared()>.0001:
+		# The charge advances only the rendered feet. Recoil starts at the last
+		# rendered contact and ends at the usual offset from the simulation anchor.
+		var axis=away.normalized()
+		skid_entry=axis*minf((d.last-feet).dot(axis),0.)
+		origin=feet+skid_entry
+		skid=axis*distance-skid_entry
+		boss_skid=true
+		return
 	origin=feet+Vector2(-22,7)
-	skid=Vector2(signf(away.x) if absf(away.x)>.01 else 1.,clampf(away.y,-.22,.22)).normalized()*(82.+13.*d.grade)
+	skid=Vector2(signf(away.x) if absf(away.x)>.01 else 1.,clampf(away.y,-.22,.22)).normalized()*distance
 
 func landed(clock,point):
 	impact_at=clock
@@ -148,7 +218,10 @@ func landed(clock,point):
 
 func _draw():
 	if not enabled_fx or dust_age>=2.8:return
-	var t=1.-pow(1.-clampf(dust_age/.667,0.,1.),3.)
+	if boss_skid:
+		_draw_boss_skid()
+		return
+	var t=_slide_fraction(dust_age)
 	var fade=1.-smoothstep(2.,2.8,dust_age)
 	for side in [-1,1]:
 		var start=origin+Vector2(0,7)*side
@@ -279,7 +352,7 @@ func squad(b,u):
 	var method=u.move
 	if MOUNTAIN.has(d.id) or RIVER.has(d.id):duration=u.actor.duration
 	if age<2.8 and not b.ended and not (method in ["attack","skill"]):
-		off=skid*(1.-pow(1.-clampf(age/.667,0.,1.),3.))*(1.-smoothstep(1.83,2.8,age))
+		off=(skid_entry+skid*_slide_fraction(age))*(1.-smoothstep(1.83,2.8,age))
 		method="brace" if age<1.4 else ("idle" if age<1.83 else "walk")
 	u.visual_offset=off
 	d.v.position+=off

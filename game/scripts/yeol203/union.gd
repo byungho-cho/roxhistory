@@ -11,7 +11,8 @@ var rigs=[]
 var start=[]
 var front:Node2D
 var soft=GradientTexture2D.new()
-var title:String
+var title_word:String
+var title_at:Vector2
 var tracks:Array
 var slots:Array[int]=[]
 var target:int
@@ -19,10 +20,13 @@ var audio:AudioStreamPlayer
 var poses:Array=[]
 var shield_transform:Transform3D
 var split:=false
+var prime_index:=0
+var indices:=PackedInt32Array()
+var saved: Array[Array] = []
 
 func bind(game,choice,locked:int)->bool:
  b=game
- title=choice.name
+ title_word=" ".join(choice.name.split(""))
  tracks=choice.parts
  target=locked
  if not is_instance_valid(b.campaign_saebom) or not is_instance_valid(b.story_han_view):return false
@@ -47,21 +51,26 @@ func active()->bool:
  var han=b.units[slots[2]]
  if han.move!="chain" or not han.has("parry_finisher") or han.get("single_lock",-1)!=target:return false
  for i in 3:
-  if b.units[slots[i]].hp<=0 or not is_instance_valid(actors[i]) or not is_instance_valid(rigs[i]):return false
+  if not b.story_allows(slots[i],"chain") or not is_instance_valid(actors[i]) or not is_instance_valid(rigs[i]):return false
+  if not is_instance_valid(actors[i].camera) or b.units[slots[i]].actor.preview!=actors[i]:return false
  return true
 
-func attach():
+func prepare(full:bool):
+ for m in 42:
+  var n=2*m
+  indices.append_array(PackedInt32Array([n,n+1,n+2,n+2,n+1,n+3]))
+ for rig in rigs:
+  var bones=[]
+  bones.resize(rig.get_bone_count())
+  saved.append(bones)
  z_index=1550
  visible=false
  audio=AudioStreamPlayer.new()
  audio.stream=preload("res://assets/yeol203/Samhon_from_launch.wav")
  audio.bus=&"Combat"
  add_child(audio)
- if b.hud_sound_enabled:
-  audio.pitch_scale=clampf(b.hud_charge_rate*b._action_rate(b.units[slots[2]]),.1,4.)
-  audio.play()
- split=b.effect_level==0 and DisplayServer.get_name()!="headless"
- if split:make_panes()
+ if full:
+  make_panes()
  front=Node2D.new()
  add_child(front)
  front.draw.connect(trim)
@@ -73,10 +82,48 @@ func attach():
  soft.fill_from=Vector2(.5,.5)
  soft.fill_to=Vector2(1.,.5)
 
+func _prime_title(stamp:Node2D):
+ _draw_title(stamp,Vector2(12,54),1.)
+ stamp.draw_texture_rect(soft,Rect2(12,80,32,32),false)
+ stamp.queue_free()
+
+func _draw_title(canvas:Node2D,at:Vector2,fade:float):
+ canvas.draw_string_outline(Ink.SERIF,at,title_word,HORIZONTAL_ALIGNMENT_LEFT,-1,28,6,Color(.033,.036,.06,fade))
+ canvas.draw_string(Ink.SERIF,at,title_word,HORIZONTAL_ALIGNMENT_LEFT,-1,28,Color(1.,.869,.56,fade))
+
+# Warm one offscreen target per rendered frame without advancing any animation.
+func prime_next():
+ if prime_index>=panes.size():return
+ var j=prime_index
+ prime_index+=1
+ if not is_instance_valid(actors[j]) or not is_instance_valid(actors[j].camera):return
+ if j==0:
+  # Populate the glyph and outline atlases on the first isolated camera warm-up.
+  var stamp=Node2D.new()
+  panes[0][0].add_child(stamp)
+  stamp.draw.connect(_prime_title.bind(stamp),CONNECT_ONE_SHOT)
+ var cam:Camera3D=panes[j][1]
+ cam.global_transform=actors[j].camera.global_transform
+ cam.size=actors[j].camera.size
+ panes[j][0].render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func launch():
+ f=0.
+ split=b.effect_level==0 and DisplayServer.get_name()!="headless"
+ if split and panes.is_empty():make_panes()
+ prime_index=panes.size()
+ if b.hud_sound_enabled:
+  audio.stream_paused=false
+  audio.volume_db=0.
+  audio.pitch_scale=clampf(b.hud_charge_rate*b._action_rate(b.units[slots[2]]),.1,4.)
+  audio.play()
+
 func make_panes():
+ title_at=Vector2(502.-Ink.SERIF.get_string_size(title_word,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x/2.,385)
  for j in 3:
   var vp=SubViewport.new()
   vp.size=Vector2i(520,344)
+  vp.gui_disable_input=true
   vp.transparent_bg=true
   vp.render_target_update_mode=SubViewport.UPDATE_DISABLED
   vp.msaa_3d=Viewport.MSAA_DISABLED
@@ -87,6 +134,7 @@ func make_panes():
   cam.projection=Camera3D.PROJECTION_ORTHOGONAL
   cam.current=true
   var rect=ColorRect.new()
+  rect.hide()
   rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
   rect.material=ShaderMaterial.new()
   rect.material.shader=preload("res://scripts/yeol203/tri.gdshader")
@@ -102,6 +150,7 @@ func restore():
  if poses.is_empty():return
  for j in 3:
   if not is_instance_valid(rigs[j]):continue
+  if poses[j]==null:continue
   for i in poses[j].size():rigs[j].set_bone_pose(i,poses[j][i])
   rigs[j].force_update_all_bone_transforms()
  if is_instance_valid(actors[0]) and is_instance_valid(actors[0].combat_art.shield):
@@ -112,7 +161,10 @@ func stop():
  restore()
  hide()
  audio.stop()
- queue_free()
+ for pane in panes:
+  pane[0].render_target_update_mode=SubViewport.UPDATE_DISABLED
+  pane[2].hide()
+ target=-1
 
 func offset(j,row,k):
  var r=rigs[j]
@@ -140,10 +192,11 @@ func frame(time):
   var r=rigs[j]
   var row=Trio.data[tracks[j]][roundi(f)]
   var k=smoothstep(80.+j*6.,103.+j*6.,f)*(1.-smoothstep(222.,251.,f))
-  var orig=[]
-  for i in r.get_bone_count():orig.append(r.get_bone_pose(i))
-  poses.append(orig)
+  poses.append(null)
   if k>0.:
+   var orig=saved[j]
+   for i in orig.size():orig[i]=r.get_bone_pose(i)
+   poses[j]=orig
    var t=row[0]/60.
    if j==0:actors[0].combat_art.sample_review_slam(t)
    if j==1:b.campaign_saebom.v3_adapter.sample("chain",t)
@@ -154,11 +207,7 @@ func frame(time):
     r.force_update_all_bone_transforms()
    actors[j].viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
   if not split or f>=196.:
-   if split and panes[j]!=null:
-    panes[j][2].material.set_shader_parameter("figure",null)
-    panes[j][2].queue_free()
-    panes[j][0].queue_free()
-    panes[j]=null
+   if split:panes[j][2].hide()
    var pin=r.to_global(r.get_bone_global_pose(r.find_bone(("mixamorig_" if j==2 else "")+"RightHand")).origin)
    if j==0:pin=actors[j].combat_art.shield.global_position
    start.append(b._project_actor_point(actors[j],pin))
@@ -198,11 +247,7 @@ func trim():
   flare(Vector2(502,375),Vector2(235,48),Color("061122"),fade)
   front.draw_colored_polygon(PackedVector2Array([Vector2(393,375),Vector2(421,355),Vector2(583,355),Vector2(611,375),Vector2(583,395),Vector2(421,395)]),Color(.02,.055,.095,.96*fade))
   for signum in [-1,1]:front.draw_line(Vector2(422,375+signum*20),Vector2(582,375+signum*20),Color(1.,.78,.38,.74*fade),1.2,true)
-  var font=Ink.SERIF
-  var word=" ".join(title.split(""))
-  var x=502.-font.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x/2.
-  front.draw_string_outline(font,Vector2(x,385),word,HORIZONTAL_ALIGNMENT_LEFT,-1,28,6,Color(.033,.036,.06,fade))
-  front.draw_string(font,Vector2(x,385),word,HORIZONTAL_ALIGNMENT_LEFT,-1,28,Color(1.,.869,.56,fade))
+  _draw_title(front,title_at,fade)
   for dir in [-1,1]:
    var a=Vector2(502.+dir*85.,375.)
    var c=Color(1.,.79,.36,fade)
@@ -237,27 +282,30 @@ func trim():
   flare(a,Vector2(37,37),c,alpha)
   flare(u,Vector2(64,64),c,alpha*.85)
   flare(u,Vector2(12,12),Color.WHITE,alpha)
+  # All three bands use the same curve and normals. Keep the original draw order.
+  var bands=[PackedVector2Array(),PackedVector2Array(),PackedVector2Array()]
+  var colors=[PackedColorArray(),PackedColorArray(),PackedColorArray()]
+  var shades=[c,c.lerp(Color.WHITE,.16),c.lerp(Color.WHITE,.95)]
+  for m in 43:
+   var r=m/42.
+   var v=lerpf(maxf(0.,prog-.76),prog,r)
+   var pos=a.bezier_interpolate(h,q,hit,v)
+   var perp=(a.bezier_interpolate(h,q,hit,v+.002)-pos).normalized().orthogonal()
+   var center=pos+perp*(sin(PI*r)*sin(11.*v+idx*4.)*5.)
+   var width=perp*pow(r,.68)
+   var opacity=alpha*sqrt(r)
+   for z in 3:
+    var delta=width*[21.,8.,2.05][z]
+    var tint=Color(shades[z],opacity*[.33,.87,1.][z])
+    bands[z].append(center-delta)
+    bands[z].append(center+delta)
+    colors[z].append(tint)
+    colors[z].append(tint)
+   if m%4==0:
+    var s=pos+perp*17.*sin(m*43.+idx+f*.11)
+    jewel(s,2.2*r,Color(c,alpha))
   for z in 3:
-   var pts=PackedVector2Array()
-   var colors=PackedColorArray()
-   for m in 43:
-    var r=m/42.
-    var v=lerpf(maxf(0.,prog-.76),prog,r)
-    var pos=a.bezier_interpolate(h,q,hit,v)
-    var perp=(a.bezier_interpolate(h,q,hit,v+.002)-pos).normalized().orthogonal()
-    var bend=sin(PI*r)*sin(11.*v+idx*4.)*5.
-    var width=pow(r,.68)*[21.,8.,2.05][z]
-    for side in [-1.,1.]:
-     pts.append(pos+perp*(width*side+bend))
-     colors.append(Color(c.lerp(Color.WHITE,[0.,.16,.95][z]),alpha*sqrt(r)*[.33,.87,1.][z]))
-    if z==0 and m%4==0:
-     var s=pos+perp*17.*sin(m*43.+idx+f*.11)
-     jewel(s,2.2*r,Color(c,alpha))
-   var ix=PackedInt32Array()
-   for m in 42:
-    var n=2*m
-    ix.append_array(PackedInt32Array([n,n+1,n+2,n+2,n+1,n+3]))
-   RenderingServer.canvas_item_add_triangle_array(front.get_canvas_item(),ix,pts,colors)
+   RenderingServer.canvas_item_add_triangle_array(front.get_canvas_item(),indices,bands[z],colors[z])
  if f<209.:return
  var age=f-209.
  var fill=1.-smoothstep(0.,13.,age)
