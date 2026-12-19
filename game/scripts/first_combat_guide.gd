@@ -60,7 +60,7 @@ func _display(delta:float) -> bool:
 		if confirmed<=0:return false
 		confirmed-=delta
 		panel.fade=1. if panel.quiet else smoothstep(0.,.34,confirmed)
-		panel.present_step("cast","일섬 발동","다시 빛나면 또 눌러요","다시 빛나면",pos)
+		panel.present_step("cast","일섬 발동","일섬은 힘 두 칸을 써요","두 칸",pos)
 	elif hud.badge_button.disabled:
 		panel.present_step("auto","일섬 충전 중","기본 공격은 자동이에요","자동",pos,Rect2(),false,previous_sp)
 	else:

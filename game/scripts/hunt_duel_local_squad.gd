@@ -1,5 +1,6 @@
 extends Node2D
 
+signal lesson_cast(slot:int,key:String)
 signal skill_started(hero: String, move: String, cost: int)
 var auto_skills := false
 # Free hunts only. One ordinary cast per team beat. Portrait inputs stay manual.
@@ -1378,7 +1379,7 @@ func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=fal
 				# Snapshot only this accepted finisher. At 2X the rally can expire during the cut.
 				u.parry_finisher=_han_chain_power(u)
 				if defer_finisher_audio and not _begin_special(u):
-					story_contact_audio.emit(HanRes070.ULTIMATE_SOUND,3)
+					story_contact_audio.emit("han_finish196",3)
 			defer_finisher_audio = false
 			if step.get("await_guard",false):
 				u.guard_generation=step.generation
@@ -1388,6 +1389,7 @@ func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=fal
 		accepted=_cast(key,i,tutorial)
 	committing_skill=false
 	if not accepted:return
+	if not tutorial and not automatic and not within_step:lesson_cast.emit(i,key)
 	# Manual input precedes the battle tick. Update the buttons immediately,
 	# then present the squad once in that tick, like automatic requests.
 	if within_step:
@@ -2068,7 +2070,7 @@ func _start_story_han_res070(unit: Dictionary, target: int, ultimate: bool) -> v
 		han_finish = prepared_han_finish
 		var point: Vector2 = units[target].feet if target >= ally_slots and target < units.size() else unit.feet
 		han_finish.setup(unit.feet, point)
-		if not defer_finisher_audio:story_contact_audio.emit(HanRes070.ULTIMATE_SOUND,3)
+		if not defer_finisher_audio:story_contact_audio.emit("han_finish196",3)
 		return
 	story_han_res070 = HanRes070.new()
 	story_han_res070.approved_hunt_motion = true
@@ -2381,7 +2383,14 @@ func _start_story_deer_shove()->bool:
 	story_deer_shove_clock=0.0
 	story_deer_shove_wall_clock=0.0
 	story_deer_shove_han=han.feet
-	story_deer_shove_han_end=Vector2(maxf(165.,story_deer_shove_han.x-STORY_SHOVE_AIR_TRAVEL-STORY_SHOVE_GROUND_EXTRA),story_deer_shove_han.y+6.)
+	# Slide along the actual charge axis. Limit distance, not individual axes.
+	var recoil:Vector2=Vector2(deer.feet).direction_to(han.feet)
+	var travel:=STORY_SHOVE_AIR_TRAVEL+STORY_SHOVE_GROUND_EXTRA
+	if recoil.x<-.001:travel=minf(travel,(han.feet.x-165.)/-recoil.x)
+	if recoil.x>.001:travel=minf(travel,(785.-han.feet.x)/recoil.x)
+	if recoil.y>.001:travel=minf(travel,(370.-han.feet.y)/recoil.y)
+	if recoil.y<-.001:travel=minf(travel,(145.-han.feet.y)/recoil.y)
+	story_deer_shove_han_end=story_deer_shove_han+recoil*maxf(0.,travel)
 	story_deer_shove_deer=deer.feet
 	if story_han_view != null:
 		guard_dust = GuardDust.new()
@@ -4482,7 +4491,7 @@ func _paint_campaign_wing(layer: Node2D, near: bool) -> void:
 			var marker:=head if i==2 else aim.bone_point(ally.actor,"head")-Vector2(0,14)
 			if approved_saebom==null:gold_rally.draw_strength_mark(layer,story_ground_art.soft,marker,5.-remaining)
 		if effect_level == 0 and caster.hp > 0:
-			SaebomRes071.draw_rally(layer, age, feet, neutral_actor_frame, campaign_rally_facing)
+			SaebomRes071.draw_rally(layer, age, feet, neutral_actor_frame, campaign_rally_facing, story_join_slot==2 and story_encounter.get("number",0)==4 and feet.y<220.)
 
 func _paint()->void:
 	if effect_level == 2:

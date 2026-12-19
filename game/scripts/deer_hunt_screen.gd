@@ -1834,6 +1834,7 @@ func update_toggles() -> void:
 		if art:art.show_state(active,battle_speed)
 
 
+var field_lesson
 func build_combat() -> void:
 	combat = layer()
 	combat.hide()
@@ -1842,6 +1843,9 @@ func build_combat() -> void:
 	party_skill_controls.name = "HuntPartySkillControls"
 	if stage_one_one and rules.first_hunt and not app.model.state.get("first_combat_controls_learned",false) and not app.model.state.get("tutorial_skipped",false):
 		add_child(preload("res://scripts/first_combat_guide.gd").new(self))
+	elif preload("res://scripts/battle_lesson.gd").eligible(self):
+		field_lesson=preload("res://scripts/battle_lesson.gd").new(self)
+		add_child(field_lesson)
 	# Keep the interactive cards above depth-sorted actors and battlefield effects,
 	# with story cut-ins and pause chrome still in front.
 	party_skill_controls.z_index = 1000
@@ -4509,6 +4513,7 @@ func _process(delta: float) -> void:
 		exit_popup.visible = not app.modal
 	# Preserve deterministic contact steps on both 30 and 60 fps displays.
 	var combat_delta := delta * battle_speed if running and not result_shown else delta
+	if is_instance_valid(field_lesson):combat_delta *= field_lesson.rate()
 	if running and combat_delta>.018:
 		var steps:=ceili(combat_delta*60.)
 		for i in steps:

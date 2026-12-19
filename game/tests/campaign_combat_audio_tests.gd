@@ -35,7 +35,8 @@ func run()->void:
 		cues.clear()
 		h._begin(0,key,3)
 		h._damage(0,3,1,key)
-		check(cues.count("res070_han_"+key)==1 and not cues.has("campaign_han_"+key),"Han cast once "+key)
+		var expected="han_finish196" if key=="chain" else "res070_han_skill"
+		check(cues.count(expected)==1 and not cues.has("campaign_han_"+key) and not cues.has("res070_han_chain"),"Han cast once "+key)
 	cues.clear()
 	h.units[0].move="idle"
 	h._damage(3,0,1,"attack")

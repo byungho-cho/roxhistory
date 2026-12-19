@@ -44,10 +44,19 @@ func begin(stage:int,slot:int):
   var foe:int=battle._target(slot)
   arrival_to=arrival_from.move_toward(battle.units[foe].feet,maxf(0.,arrival_from.distance_to(battle.units[foe].feet)-battle._campaign_standoff())) if foe>=battle.ally_slots else arrival_from
  else:
-  var tank:Vector2=battle.units[1].feet
-  var foe:int=battle._target(1)
-  var forward:Vector2=tank.direction_to(battle.units[foe].feet) if foe>=battle.ally_slots else Vector2.RIGHT
-  arrival_to=battle._story_assigned_join_spot(tank+forward*48.+Vector2(0,27.))
+  var han:Vector2=battle.units[0].feet
+  # Meet the upper deer at normal attack range, behind Han. Avoid chasing
+  # across the party when control returns to the player.
+  var upper:Vector2=Vector2.INF
+  for i in range(battle.ally_slots,battle.units.size()):
+   var foe:Dictionary=battle.units[i]
+   if foe.hp>0 and foe.feet.y<upper.y:upper=foe.feet
+  var lane:Vector2=han+Vector2(-104.,-48.)
+  if upper.is_finite():
+   var gap:float=battle._campaign_standoff()+.75
+   var dy:float=clampf(han.y-102.-upper.y,8.,gap*.45)
+   lane=upper+Vector2(-sqrt(gap*gap-dy*dy),dy)
+  arrival_to=battle._story_assigned_join_spot(battle._campaign_entry_clear(lane,true))
  arrival_seconds=arrival_from.distance_to(arrival_to)/maxf(1.,battle.campaign_walk_speed)
  battle._play(unit,'walk' if arrival_seconds>.01 else 'idle')
  _event('arrival_start',slot)
@@ -80,9 +89,8 @@ func _ready_skill(slot:int):
  target=slot;phase='ready';age=0.;battle.units[slot].sp=3.
  if slot==2:battle.units[slot].erase('story_arrival_rally')
  battle._sync_skill_huds(0.)
- var demo_name:="연계 시범" if allow_next_chain else ("패링 시범" if number==4 and slot==1 else "궁극기 시범")
- caption.text=["한결","우람","새봄"][slot]+"  ·  "+demo_name
- if slot==0 and allow_next_chain:caption.text="한결  ·  연계 마무리 시범"
+ var demo_name:String=["한결의 일격","우람의 패링" if number==4 else "우람의 강타","새봄의 보호막"][slot]
+ caption.text="시범  ·  "+demo_name
  _event('ultimate_ready',slot)
 
 func _cursor():

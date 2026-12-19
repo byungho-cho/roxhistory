@@ -16,11 +16,14 @@ func _draw():
  var rng=RandomNumberGenerator.new()
  var f=mini(frame,103)
  for side in [-1,1]:
-  var origin=start+Vector2(-10,5)*side
+  var foot=Vector2(-10,5)
+  if absf(end.y-start.y)>10.:
+   foot=start.direction_to(end)*7.-start.direction_to(end).orthogonal()*6.
+  var origin=start+foot*side
   var prev=origin
   rng.seed=184+side
   for i in range(1,f+1):
-   var pt=origin.lerp(end+Vector2(-10,5)*side,progress[i])
+   var pt=origin.lerp(end+foot*side,progress[i])
    pt.y+=rng.randf_range(-.45,.45)
    var depth=smoothstep(0.,9.,i)*(1.+.26*smoothstep(30.,70.,i))
    var width=(3.2+rng.randf_range(-.6,.8))*depth

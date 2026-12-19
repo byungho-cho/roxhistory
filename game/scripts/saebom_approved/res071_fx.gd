@@ -44,7 +44,7 @@ static func draw_skill(layer: Node2D, age: float, head: Vector2, scale: float, f
 	_atlas(layer, SKILL_SPIRIT, frame, Vector2i(320, 224), Vector2i(6, 7),
 		head, Vector2(160, 139), scale, facing)
 
-static func draw_rally(layer: Node2D, age: float, feet: Vector2, scale: float, facing: float) -> void:
+static func draw_rally(layer: Node2D, age: float, feet: Vector2, scale: float, facing: float, upper_lane:=false) -> void:
 	var frame := frame_at(age)
 	if frame < 20 or frame >= 124:
 		return
@@ -59,6 +59,8 @@ static func draw_rally(layer: Node2D, age: float, feet: Vector2, scale: float, f
 			feet, Vector2(672, 336), scale)
 	var lift := smoothstep(20., 47., frame)
 	var anchor := feet + Vector2(-17. * facing, -28. - 108. * smoothstep(35., 60., pose_frame)) * lift * scale + Vector2(0,10)*scale
+	if upper_lane:
+		anchor += Vector2(-114.,64.) * smoothstep(21.,59.,pose_frame)
 	var cell := mini(frame - 20, 41)
 	if pose_frame >= 60. and pose_frame <= 66.:
 		cell = roundi(lerpf(41., 48., open))
