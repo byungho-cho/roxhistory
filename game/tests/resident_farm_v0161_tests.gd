@@ -15,8 +15,22 @@ func fixture()->GameState:
 	check(model.commit(s),"Fixture accepted")
 	return model
 func _initialize()->void:call_deferred("run")
+func check_zoom(model:GameState)->void:
+	var plot:=FarmPlotVisual.new(model,"farm:f1")
+	root.add_child(plot)
+	plot.hud_bounds=BuildingVisuals.display_rect("farm",1)
+	for first in [false,true]:
+		plot.first_sowing=first
+		for zoom in [.33,.43,.5,.62,.4]:
+			plot.scale=Vector2.ONE*zoom
+			plot._process(0.)
+			var drawn:=plot.timer_art.get_global_transform_with_canvas()*plot.clock_rect()
+			check(drawn.is_equal_approx(plot.screen_clock()),"Farm clock follows zoom %s, sowing %s"%[zoom,first])
+	plot.free()
+
 func run()->void:
 	var model:=fixture();var jobs:=ResidentJobs.new(model)
+	check_zoom(model)
 	check(model.resident_count()==5 and model.resident_capacity()==5,"Only resident homes supply capacity")
 	for level in range(1,5):
 		var s:=model.state.duplicate(true);s.chief_level=level;model.commit(s)

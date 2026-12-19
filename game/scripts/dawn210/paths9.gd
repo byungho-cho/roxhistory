@@ -164,6 +164,7 @@ func bake(s):
    for j in count+1:
     var sample=trace[i].cubic_interpolate(trace[i+1],trace[maxi(i-1,0)],trace[mini(i+2,trace.size()-1)],float(j)/count)
     if legal(cell(Vector2(sample.x,sample.y))):mark(Vector2(sample.x,sample.y),sample.z)
+ build_details()
  elapsed=(Time.get_ticks_usec()-time)/1000.
 func activate():
  if not cache:return
@@ -182,6 +183,17 @@ func activate():
  add_child(trail)
  z_index=2
  name="GojoseonTrails"
+ if not vertices.is_empty():
+  var arrays=[]
+  arrays.resize(Mesh.ARRAY_MAX)
+  arrays[Mesh.ARRAY_VERTEX]=vertices
+  arrays[Mesh.ARRAY_COLOR]=colors
+  arrays[Mesh.ARRAY_INDEX]=indices
+  details=ArrayMesh.new()
+  details.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+  vertices=PackedVector2Array()
+  colors=PackedColorArray()
+  indices=PackedInt32Array()
  queue_redraw()
 
 func mark(p,r):
@@ -194,7 +206,34 @@ func mark(p,r):
    var d=sqrt((x-c.x)*(x-c.x)+yy*yy)*STEP
    var t=clampf(.5+(r*.89-d)/36.,0.,1.)
    if t>cache.get_pixel(x,y).r:cache.set_pixel(x,y,Color(t,0,0,1))
+# Prepare geometry in the existing route worker. Submit one surface on the main
+# thread, before the soil sprite, retaining the original seed and paint order.
+var vertices:=PackedVector2Array()
+var colors:=PackedColorArray()
+var indices:=PackedInt32Array()
+var details:ArrayMesh
+
 func _draw():
+ if details:draw_mesh(details,null)
+
+func face(points:PackedVector2Array,color:Color):
+ var base=vertices.size()
+ vertices.append_array(points)
+ for i in points.size():
+  colors.append(color)
+  if i>=2:indices.append_array(PackedInt32Array([base,base+i-1,base+i]))
+
+func oval(at:Vector2,r:float,ratio:float,color:Color):
+ var pts:=PackedVector2Array()
+ for i in 12:
+  pts.append(at+Vector2.from_angle(TAU*i/12.)*Vector2(r,r*ratio))
+ face(pts,color)
+
+func blade_line(a:Vector2,b:Vector2,color:Color,width:float):
+ var offset=(b-a).orthogonal().normalized()*(width*.5)
+ face(PackedVector2Array([a-offset,a+offset,b+offset,b-offset]),color)
+
+func build_details():
  # Draw one stable set of details, with less wear in quiet side paths.
  var rng=RandomNumberGenerator.new()
  rng.seed=76119
@@ -217,22 +256,18 @@ func _draw():
     p+=rng.randf_range(17.,41.)
 
 func tuft(p,h,rng):
- draw_set_transform(p,0,Vector2(1,.35))
- draw_circle(Vector2.ZERO,h*.76,Color(.17,.18,.03,.28),true,-1,true)
- draw_set_transform(Vector2.ZERO)
+ oval(p,h*.76,.35,Color(.17,.18,.03,.28))
  for k in range(-2,3):
   var size=h*rng.randf_range(.5,1.)
   var dx=k*size*.37
   var tail=p+Vector2(dx*.34,0)
   var end=p+Vector2(dx,-size*.85+absf(dx)*.45)
   var mid=tail.lerp(end,.57)+Vector2(-dx*.24,-size*.12)
-  draw_colored_polygon(PackedVector2Array([tail-Vector2(1.3,0),mid-Vector2(1.2,0),end,mid+Vector2(1.1,0),tail+Vector2(1.,0)]),Color(.36,.45,.052,.96))
-  draw_line(end,mid+Vector2(.38,.54),Color(.84,.85,.18,.85),1.0,true)
-  draw_line(mid,tail,Color(.53,.62,.052,.87),1.15,true)
+  face(PackedVector2Array([tail-Vector2(1.3,0),mid-Vector2(1.2,0),end,mid+Vector2(1.1,0),tail+Vector2(1.,0)]),Color(.36,.45,.052,.96))
+  blade_line(end,mid+Vector2(.38,.54),Color(.84,.85,.18,.85),1.0)
+  blade_line(mid,tail,Color(.53,.62,.052,.87),1.15)
 
 func stone(at,r):
- draw_set_transform(at,0,Vector2(1,.54))
- draw_circle(Vector2(.3,1),r+1.,Color(.28,.18,.066,.47),true,-1,true)
- draw_circle(Vector2.ZERO,r,Color(.68,.506,.316),true,-1,true)
- draw_circle(Vector2(-.37,-1.2),r*.8,Color(.92,.759,.49),true,-1,true)
- draw_set_transform(Vector2.ZERO)
+ oval(at+Vector2(.3,.54),r+1.,.54,Color(.28,.18,.066,.47))
+ oval(at,r,.54,Color(.68,.506,.316))
+ oval(at+Vector2(-.37,-.648),r*.8,.54,Color(.92,.759,.49))

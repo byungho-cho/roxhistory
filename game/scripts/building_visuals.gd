@@ -37,6 +37,12 @@ static func texture(kind: String, level: int = 1) -> Texture2D:
 	return AssetCatalog.texture(id)
 
 static func display_size(kind: String, level: int = 1, ground_width: float = 230.0) -> Vector2:
+	# Farm bounds are authored dimensions. Later eras do not retain the old field texture.
+	if kind=="farm":
+		var aspect:float=[320.0/420,340.0/440,380.0/480,420.0/520][clampi(level,1,4)-1]
+		# The separate farm body is steeper than the common floor diamond.
+		# Crop overlays share this visual rect and retain their authored UVs.
+		return Vector2(FARM_WIDTH,FARM_WIDTH*aspect*FARM_DEPTH_SCALE)*ground_width/230.0
 	var source := texture(kind, level)
 	if source == null: return Vector2.ZERO
 	if kind=="chief":
@@ -44,11 +50,6 @@ static func display_size(kind: String, level: int = 1, ground_width: float = 230
 		var frame:=Vector2(783.36,587.52)*(ground_width/680.0)
 		var original:=source.get_size()
 		return original*minf(frame.x/original.x,frame.y/original.y)
-	if kind=="farm":
-		var aspect:float=[320.0/420,340.0/440,380.0/480,420.0/520][clampi(level,1,4)-1]
-		# The separate farm body is steeper than the common floor diamond.
-		# Crop overlays share this visual rect and retain their authored UVs.
-		return Vector2(FARM_WIDTH,FARM_WIDTH*aspect*FARM_DEPTH_SCALE)*ground_width/230.0
 	var stage := clampi(level, 1, 4) - 1
 	var scale_factor: float
 	match kind:

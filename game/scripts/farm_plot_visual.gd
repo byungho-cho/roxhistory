@@ -65,14 +65,14 @@ func _process(_delta:float)->void:
 		fade_elapsed=minf(1.,fade_elapsed+_delta)
 		queue_redraw()
 	if not hud_bounds.has_area():return
-	if not is_equal_approx(timer_scale(),last_scale):
-		last_scale=timer_scale()
-		queue_redraw()
+	var factor:=timer_scale()
+	if not is_equal_approx(factor,last_scale):
+		place_timer(factor)
 	var bounds:=get_global_transform_with_canvas()*hud_bounds
 	var onscreen:=bounds.intersects(get_viewport_rect().grow(4))
 	if onscreen!=hud_visible:
 		hud_visible=onscreen
-		queue_redraw()
+		timer_art.queue_redraw()
 var stored:=false
 var harvesting:=false
 func clock_rect()->Rect2:
@@ -82,6 +82,12 @@ func clock_rect()->Rect2:
 var last_scale:=0.
 func timer_scale()->float:
 	return clampf(.50/maxf(.01,get_global_transform_with_canvas().x.length()),1.,2.3)
+# Scale around the top of the bar without rebuilding the field on every pinch.
+func place_timer(factor:float)->void:
+	last_scale=factor
+	timer_art.scale=Vector2.ONE*factor
+	timer_art.position=Vector2(0,clock_rect().position.y*(1.-factor))
+
 func screen_clock()->Rect2:
 	if not hud_bounds.has_area() or not hud_visible or relocating or not is_visible_in_tree():return Rect2()
 	var box:=clock_rect()
@@ -139,8 +145,7 @@ func draw_timer()->void:
 	harvesting=cycle.phase=="harvest"
 	stored=int(cycle.stock)>0
 	var bar:=clock_rect()
-	var k:=timer_scale()
-	timer_art.draw_set_transform(Vector2(0,bar.position.y*(1.-k)),0.,Vector2(k,k))
+	place_timer(timer_scale())
 	var ratio:=progress
 	var status:="성장"
 	var duration:=FarmProduction.GROWTH
