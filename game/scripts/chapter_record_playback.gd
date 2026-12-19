@@ -126,12 +126,13 @@ class HoldArea extends Control:
 
 var picture_duration := DURATION
 
-func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1) -> void:
+func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := false) -> void:
 	video = video_player
 	motion_enabled = not app.reduced_ui_motion()
 	hint_claim = app.claim_chapter_record_hold_hint
 	assert(chapter in [1,2,3,4,5])
-	var timeline: Dictionary = {"cues":[],"picture_duration":90.75} if chapter==5 else JSON.parse_string(FileAccess.get_file_as_string("res://data/chapter%d_cues.json" % chapter))
+	var timeline: Dictionary = {"cues":[],"picture_duration":32.25 if finale else 90.75} if chapter==5 else JSON.parse_string(FileAccess.get_file_as_string("res://data/chapter%d_cues.json" % chapter))
+	if finale:timeline["title_ends"]=0.
 	cues = timeline.cues
 	picture_duration = float(timeline.picture_duration)
 	title_full_reveal = float(timeline.get("title_full_reveal", 4.166667))
@@ -141,7 +142,7 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1) -> void:
 	for i in (1 if chapter==5 else TRACKS.size()):
 		var stem := AudioStreamPlayer.new()
 		stem.name = ["ChapterRecordVoice", "ChapterRecordSFX", "ChapterRecordBGM"][i]
-		stem.stream = load("res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, "mix" if chapter==5 else TRACKS[i]])
+		stem.stream = load("res://assets/video/chapter-five/closing_mix.ogg") if finale else load("res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, "mix" if chapter==5 else TRACKS[i]])
 		stem.bus = &"BGM" if i == MUSIC else &"SFX"
 		if i == MUSIC:
 			stem.volume_db = linear_to_db(1.0 / (SoundSettings.BGM_REFERENCE_GAIN * SoundSettings.BGM_MIX))

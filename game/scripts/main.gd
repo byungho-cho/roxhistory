@@ -94,9 +94,9 @@ const RECORD_HUNT_WARM_AT := 132.0
 const RecordCredits := preload("res://scripts/record_credits.gd")
 var record_credits: RecordCredits
 
-func show_record_credits(chapter: int) -> RecordCredits:
+func show_record_credits(chapter: int, finale := false) -> RecordCredits:
 	record_credits = RecordCredits.new()
-	record_credits.open(self, chapter)
+	record_credits.open(self, chapter, finale)
 	record_credits.dismissed.connect(func():
 		record_credits = null
 		sync_audio()
@@ -2928,6 +2928,7 @@ func sync_audio() -> void:
 	SoundSettings.apply(settings,screen=="hunt")
 	sync_intro_music()
 	if not is_instance_valid(audio):return
+	var closing_film := screen=="hunt" and is_instance_valid(hunt) and is_instance_valid(hunt.chapter_closing)
 	var forest_film := screen=="hunt_select" and stage.has_node("HuntStageSelection/ChapterPreview/ForestFilm")
 	var hunt_music := "hunt_preparation" if screen=="hunt_select" and not forest_film else ""
 	var hunt_popup := false
@@ -2941,8 +2942,8 @@ func sync_audio() -> void:
 		hunt.sync_chapter_record_audio()
 		hunt_popup = is_instance_valid(hunt.exit_popup)
 	audio.configure(sound, application_active, screen == "play",
-		modal or hunt_popup, screen == "region", false, "" if is_instance_valid(record_credits) else hunt_music, world_map_open)
-	if is_instance_valid(record_credits) or forest_film or screen in ["intro","title"]:
+		modal or hunt_popup, screen == "region", false, "" if closing_film or is_instance_valid(record_credits) else hunt_music, world_map_open)
+	if closing_film or is_instance_valid(record_credits) or forest_film or screen in ["intro","title"]:
 		# Do not leave a title/region crossfade audible beneath the authored intro.
 		for player in audio.scene_music_players.values():player.stop()
 		audio.bgm.stop()
@@ -3522,6 +3523,7 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 		elif relic!="":toast("%s 획득"%CraftRules.LABEL[relic],3.)
 	var result:Dictionary={"meat":meat_awarded} if meat_awarded > 0 else {}
 	if joined!="" and battle!=null:result.joined=joined
+	if story==50 and progress and battle!=null:result.show_closing=true
 	if story==40 and progress and not model.state.get("bangudae_gate_seen",false):
 		result.discovery=true
 		gate_hint_pending=not model.state.get("bangudae_gate_open",false)
@@ -3552,6 +3554,9 @@ func go_back() -> void:
 		close_modal()
 		return
 	if is_instance_valid(record_credits): return
+	if screen=="hunt" and is_instance_valid(hunt) and is_instance_valid(hunt.chapter_closing):
+		hunt.chapter_closing.finish(false)
+		return
 	if screen=="play" and not modal and is_instance_valid(first_book) and first_book.visible:
 		first_book.hide()
 		return

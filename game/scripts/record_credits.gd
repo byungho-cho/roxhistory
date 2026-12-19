@@ -16,13 +16,18 @@ var paused := false
 var waiting := false
 var fading := false
 
-func open(owner_app: Node, chapter: int) -> void:
+var closing_art: Texture2D
+
+func open(owner_app: Node, chapter: int, finale := false) -> void:
 	app = owner_app
 	layer = 120
 	name = "RecordCredits"
 	var prefix := "res://assets/video/credits/ch%02d_credits_" % chapter
 	back = load(prefix + "background.png")
-	front.texture = load(prefix + "foreground.png")
+	if finale:
+		closing_art = load(prefix + "foreground.png")
+	else:
+		front.texture = load(prefix + "foreground.png")
 	app.add_child(self)
 	matte.draw.connect(_draw_margins)
 	add_child(matte)
@@ -49,6 +54,8 @@ func _draw_notice() -> void:
 	# Keep the notice in the foreground artwork's lower margin and fade with it.
 	var scale_factor := front.size / Vector2(1280, 720)
 	if scale_factor.x <= 0 or scale_factor.y <= 0: return
+	if closing_art:
+		_draw_closing_sources(scale_factor)
 	var font_px := 26
 	var width := notice_font.get_string_size(AI_NOTICE, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px).x
 	var k := minf(1., 1110. / width)
@@ -98,3 +105,17 @@ func _process(delta: float) -> void:
 		hide()
 		dismissed.emit()
 		queue_free()
+
+func _draw_closing_sources(factor: Vector2) -> void:
+	# Keep the original frame and brush title, without the opening's artifact captions.
+	front.draw_set_transform(Vector2.ZERO, 0., factor)
+	for region in [Rect2(0,0,1280,255),Rect2(0,255,75,410),Rect2(1205,255,75,410),Rect2(0,665,1280,55)]:
+		front.draw_texture_rect_region(closing_art,region,region)
+	var title_font := preload("res://assets/fonts/NotoSerifKR-Result-Bold.ttf")
+	for row in [[325,"단군왕검과 고조선의 건국 설화"],[465,"단군 설화 해설"]]:
+		front.draw_string(title_font,Vector2(80,row[0]),row[1],HORIZONTAL_ALIGNMENT_CENTER,1120,42,Color("fff1d2"))
+	for row in [[377,"일연, 『삼국유사』 권1 기이 제1 「고조선」"],[518,"한국학중앙연구원, 『한국민족문화대백과사전』 「단군」"]]:
+		front.draw_string(notice_font,Vector2(80,row[0]),row[1],HORIZONTAL_ALIGNMENT_CENTER,1120,31,Color("decdb1"))
+	front.draw_line(Vector2(415,553),Vector2(865,553),Color("977f4a"),1.5)
+	front.draw_string(notice_font,Vector2(60,610),"곰 부족과 사슴 부족의 전투와 통합은 게임을 위해 창작한 이야기입니다.",HORIZONTAL_ALIGNMENT_CENTER,1160,31,Color("8ce4d7"))
+	front.draw_set_transform(Vector2.ZERO)

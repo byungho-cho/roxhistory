@@ -2023,6 +2023,7 @@ func _refresh_battle_countdown() -> void:
 
 
 func request_exit() -> void:
+	if is_instance_valid(chapter_closing):return
 	if chapter_record_entry:return
 	if _close_party_picker():
 		return
@@ -2278,6 +2279,7 @@ func handle_vs_skip(event: InputEvent) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(chapter_closing):return
 	if event is InputEventScreenTouch and event.pressed or event is InputEventMouseButton and event.pressed:
 		if not _waiting_for_uram() and _integrated_hud_contains(event.position):return
 	if chapter_record_entry or app.hunt_power_input_covered():return
@@ -4506,6 +4508,7 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	return true
 
 func _process(delta: float) -> void:
+	if is_instance_valid(chapter_closing):return
 	_stage_combat_frame()
 	if is_instance_valid(chapter_story_battle):chapter_story_battle.hud_charge_rate=battle_speed*Engine.time_scale
 	if not running and transition_elapsed < 0.0: _refresh_quick_deploy()
@@ -5864,6 +5867,8 @@ func _finish_visual_ready() -> bool:
 	return not impact_pending
 
 
+var chapter_closing: Control
+
 func show_result() -> void:
 	if result_shown: return
 	result_shown = true
@@ -5906,6 +5911,17 @@ func show_result() -> void:
 	for hunter in hunters: hunter.set_enabled(false)
 	deer.hide()
 	deer.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# Only a successful, durable first clear can request the film. Never re-enter the payout path.
+	if reward.get("show_closing",false):
+		hunt_audio.update(false,true)
+		chapter_closing=preload("res://scripts/river_closing.gd").new()
+		chapter_closing.app=app
+		add_child(chapter_closing)
+		chapter_closing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		await chapter_closing.return_to_result
+		chapter_closing=null
+		if not is_inside_tree() or app.hunt!=self:return
+		app.sync_audio()
 	var result := preload("res://scripts/hunt_result.gd").new()
 	result.app = app
 	result.first_story_attempt=chapter_story_number>=1 and chapter_story_number<=4 and not bool(previous_story.get(ChapterOneCatalog.STAGE_KEYS[chapter_story_number-1],false))

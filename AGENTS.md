@@ -92,3 +92,8 @@
 - 공유문·지시문·빌드·검수 자료는 지정된 로컬 공유 작업 폴더에 정리한다. 전달은 대표님이 직접 하므로 다른 담당자에게 도구로 메시지를 보내지 않는다. 완료 채팅에는 복사할 짧은 전달문(작업 폴더 전체 경로와 적용 버전)만 작성한다. 이전의 담당자 직접 전달 허용 지시보다 이 최신 지시가 우선한다.
 
 - Every tenth published version (final version component divisible by 10), after required releases and update verification, clean obsolete Gradle intermediates, temporary exports and hash-verified disposable duplicates once; record D: free space before/after. Preserve source work, originals, saves, backups, signing, published installers, release records, patch chains and rollback.
+
+## 해동실록 영상 공통 기준 (2026-12-20)
+
+- 장 오프닝·클로징 및 주요 사건 인트로를 끝까지 재생하면 공통 고증 자료 카드로 마친다. 출처와 재현·설화·창작 구분을 해당 영상에 맞게 확인하고 AI 음성 안내와 기존 판독 시간·페이드를 유지한다.
+- 영상과 자료 카드는 보상 지급이나 해금의 추가 조건으로 사용하지 않는다. 건너뛰기와 재생 실패 때도 같은 목적지로 복귀한다.
