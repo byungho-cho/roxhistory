@@ -17,7 +17,8 @@ func _ready()->void:
 			planned_building = Sprite2D.new()
 			planned_building.visibility_layer = 2
 			planned_building.z_index = -1
-			BuildingVisuals.apply(planned_building,kind,1,340 if kind=="chief" else 230)
+			if is_instance_valid(app.world.dawn):app.world.dawn.preview(planned_building,kind,1,"")
+			else:BuildingVisuals.apply(planned_building,kind,1,340 if kind=="chief" else 230)
 			planned_building.position += job_position()
 			add_child(planned_building)
 	if not construction_uid.is_empty() or building_key!="chief":

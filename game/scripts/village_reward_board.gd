@@ -38,7 +38,7 @@ func _ready()->void:
 	refresh_reward()
 
 func open_rewards()->void:
-	if not FirstQuests.pending(app.model.state).is_empty() and not app.choosing_plot and not app.modal and not app.world_map_open and not app.map_transition_active:
+	if (app.model.chief_level()>=5 or not FirstQuests.pending(app.model.state).is_empty()) and not app.choosing_plot and not app.modal and not app.world_map_open and not app.map_transition_active:
 		QuestRewards.open(app)
 
 func refresh_reward()->void:
@@ -50,7 +50,7 @@ func refresh_reward()->void:
 		tween.kill()
 		marker.rotation=0
 	marker.visible=pending
-	if not pending: hide()
+	if not pending and app.model.chief_level()<5: hide()
 
 func wiggle()->void:
 	if tween:tween.kill()
@@ -60,7 +60,7 @@ func wiggle()->void:
 		tween.tween_property(marker,"rotation",angle,.075)
 
 func _process(delta:float)->void:
-	if not marker.visible or app.model.chief_level()<=0 or app.world_map_open or app.map_transition_active or app.choosing_plot or app.tutorial.active():
+	if (not marker.visible and app.model.chief_level()<5) or app.model.chief_level()<=0 or app.world_map_open or app.map_transition_active or app.choosing_plot or app.tutorial.active():
 		hide()
 		return
 	var input_filter := Control.MOUSE_FILTER_IGNORE if app.choosing_plot or app.modal else Control.MOUSE_FILTER_STOP
@@ -73,6 +73,13 @@ func _process(delta:float)->void:
 	var at:Vector2=transform_to_screen*(app.model.building_position("chief")+EAST_CORNER)
 	scale=Vector2.ONE*app.world.player.zoom_factor
 	position=at-size*scale*Vector2(.18,1)
+	var dawn=world.get("dawn")
+	if is_instance_valid(dawn):
+		if dawn.waiting or (is_instance_valid(dawn.opening) and dawn.opening.time<1.89):
+			hide()
+			return
+		scale*=.51
+		position=transform_to_screen*dawn.board_at-size*scale*Vector2(.5,1)
 	visible=Rect2(Vector2.ZERO,Vector2(app.w,app.h)).intersects(get_global_rect())
 	if not visible:return
 	art.place(world,position,scale)

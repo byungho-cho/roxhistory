@@ -15,7 +15,7 @@ const COSTS := {
 	"stone_store":[[20,20],[30,30],[50,50],[100,100]],
 	"wood_store":[[20,20],[30,30],[50,50],[100,100]],
 	"farm":[[10,5],[20,10],[30,20],[50,30]],
-	"chief":[[20,20],[50,50],[100,100],[300,300]],
+	"chief":[[20,20],[50,50],[100,100],[300,300],[750,650]],
 	"hut":[[20,10],[30,20],[50,30],[100,50]],
 	"shrine":[[10,20],[20,30],[30,50],[50,100]],
 	"hearth":[[10,10],[30,30],[50,50],[100,100]],
@@ -31,7 +31,7 @@ static func canonical(kind:String)->String:
 
 static func cost(kind:String,target:int)->Dictionary:
 	kind=canonical(kind)
-	if not COSTS.has(kind) or target<1 or target>4:return {}
+	if not COSTS.has(kind) or target<1 or target>COSTS[kind].size():return {}
 	var amounts:Array=COSTS[kind][target-1]
 	return {"wood":int(amounts[0]),"stone":int(amounts[1])}
 
@@ -39,6 +39,7 @@ static func cancellation_refund(paid: Dictionary) -> Dictionary:
 	return {"wood":floori(float(paid.wood)*9.0/10.0),"stone":floori(float(paid.stone)*9.0/10.0)}
 
 static func duration(target:int,kind := "")->float:
+	if kind=="chief" and target==5:return 10800.0
 	if target<1 or target>4:return 0.0
 	return SHRINE_DURATIONS[target-1] if kind=="shrine" else DURATIONS[target-1]
 

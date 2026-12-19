@@ -63,12 +63,13 @@ func chief_upgrade_cost() -> Dictionary:
 	return building_cost("chief",chief_level()+1)
 
 func can_upgrade_chief() -> bool:
-	if state.is_empty() or chief_level()<1 or chief_level()>=4 or state.has("chief_upgrade") or not builder_available():return false
+	if state.is_empty() or chief_level()<1 or chief_level()>=5 or state.has("chief_upgrade") or not builder_available():return false
 	var cost:=chief_upgrade_cost()
+	if cost.is_empty() or (chief_level()==4 and not dawn_capacity(cost)):return false
 	return state.wood>=cost.wood and state.stone>=cost.stone
 
 func chief_upgrade_duration(target_level:int) -> float:
-	return BuildingRules.duration(target_level)
+	return BuildingRules.duration(target_level,"chief")
 
 func upgrade_chief(now:float=-1.0) -> bool:
 	if busy or not can_upgrade_chief():return false
@@ -122,6 +123,7 @@ func finish_chief_upgrade(now:float=-1.0) -> bool:
 	if not is_finite(now) or now<float(state.chief_upgrade.finishes_at):return false
 	busy=true
 	var next:=state.duplicate(true)
+	if chief_level()==4 and next.chief_upgrade.to==5:next.dawn210_pending=true
 	next.chief_level=int(next.chief_upgrade.to)
 	next.erase("chief_upgrade")
 	prepare_resource_positions(next)
@@ -624,13 +626,19 @@ func upgrade_requirement(key:String="chief",check_resources:bool=true)->String:
 	if found.kind in ["stone_store","wood_store"] and not BuildingRules.STORAGE_TIMING_CONFIRMED:return "저장 건물 공사 시간 확인 대기 중"
 	var level:=int(found.data.get("level",1))
 	if found.data.has("upgrade"):return "이미 업그레이드 중이에요"
-	if level>=4:return "최고 레벨이에요"
+	if level>=(5 if key=="chief" else 4):return "최고 레벨이에요"
 	if key!="chief" and level>=chief_level():return "촌장집 Lv.%d 필요" % (level+1)
 	if not builder_available():return "건설자 1명이 작업 중이에요"
-	if not check_resources:return ""
 	var cost:=building_cost(found.kind,level+1)
+	if cost.is_empty():return "승급 준비 중이에요"
+	if not check_resources:return ""
+	if key=="chief" and level==4 and not dawn_capacity(cost):
+		return "제재소 확장 필요" if ResourceStorage.capacity(self,"wood")<cost.wood else "채석장 확장 필요"
 	if state.wood<cost.wood or state.stone<cost.stone:return "나무 %d개와 돌 %d개가 필요해요" % [cost.wood,cost.stone]
 	return ""
+
+func dawn_capacity(cost:Dictionary)->bool:
+	return ResourceStorage.capacity(self,"wood")>=cost.wood and ResourceStorage.capacity(self,"stone")>=cost.stone
 
 func building_cost(kind:String,target:int=1)->Dictionary:
 	return BuildingRules.cost(kind,target)
@@ -678,6 +686,23 @@ func placement_requirement(kind:String,position:Vector2,ignore_key:String="")->S
 		var moving:=lookup_building(ignore_key)
 		if not moving.is_empty() and moving.data.has("upgrade"):return "공사를 완료하거나 취소한 후 이동할 수 있어요"
 	if not position.is_finite() or not VillageBounds.rect_for_level(chief_level()).grow(-100).has_point(position):return "마을 경계 안에 배치해 주세요"
+	if chief_level()>=5:
+		var target:=position+Vector2(0,24) if kind=="chief" else position
+		var span:=8 if kind=="chief" else 4
+		for axis in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP*.5,Vector2.DOWN*.5]:
+			var corner:Vector2=target+axis*span*32.
+			if not VillageLayout.ground_ok(corner) or not VillageBounds.rect_for_level(5).has_point(corner):return "마을 경계 안에 배치해 주세요"
+		var lots:=OwnedBuildingUpgrades.keys(self)
+		lots.append("chief")
+		for key in lots:
+			if key==ignore_key:continue
+			var at:=building_position(key)
+			if key=="chief":at.y+=24
+			var diff:Vector2=(target-at).abs()
+			if diff.x+2*diff.y<32*(span+(8 if key=="chief" else 4)):return "다른 건물과 겹쳐요"
+		for pending in construction_jobs():
+			var diff:Vector2=(target-DemoConfig.point(pending.position)).abs()
+			if diff.x+2*diff.y<32*(span+4):return "공사 중인 부지와 겹쳐요"
 	var candidate:=EnvironmentProp.hut_footprint(230)
 	for k in candidate.size():candidate[k]+=position
 	var occupied_positions:Array[Vector2]=[]

@@ -39,6 +39,7 @@ func _draw()->void:
 			if ground_ok(a) and ground_ok(c):draw_line(a,c,Color(.94,.87,.55,.10),1,true)
 
 func rebuild_art()->void:
+	if model.chief_level()>=5 and not model.state.get("dawn210_pending",false):return
 	var chief:=model.building_position("chief")
 	var signature:=str([model.chief_level(),chief,model.homes(),model.outposts(),model.facilities(),BrushRoadNetwork.enabled()])
 	if signature==layout_signature:return
@@ -121,6 +122,10 @@ static func draw_move_foundation(canvas: CanvasItem, at: Vector2, kind: String, 
 	canvas.draw_texture_rect_region(AssetCatalog.texture(id),bounds,source,Color(1,1,1,opacity))
 
 func foundation_at(at: Vector2) -> Sprite2D:
+	var era=get_parent().get("dawn")
+	if is_instance_valid(era) and not era.waiting:
+		for p in era.seats:
+			if p.at.is_equal_approx(at) or (p.id=="chief" and model.building_position("chief").is_equal_approx(at)):return era.pads[p.id]
 	var cell := unproject(at - Vector2(0,24))
 	for child in get_children():
 		if child.has_meta("foundation_cell") and cell.is_equal_approx(child.get_meta("foundation_cell")):

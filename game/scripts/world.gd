@@ -6,6 +6,7 @@ signal startup_progress(progress: float)
 
 var spread_startup := false
 var model: GameState
+var dawn
 var simulation_paused:=false
 var player: DemoPlayer
 var selected:String:
@@ -326,6 +327,11 @@ func refresh() -> void:
 		get_node("HomeCollision"+str(i)).position=homes[i].position
 	refresh_outposts()
 	refresh_facilities()
+	if model.chief_level()>=5:
+		if not is_instance_valid(dawn):
+			dawn=preload("res://scripts/dawn210/village.gd").new()
+			add_child(dawn)
+		dawn.refresh()
 	if selected_site>=0 and not model.site_free(selected_site):selected_site=-1
 	if selected_site>=0:site.position=DemoConfig.BUILD_SITES[selected_site]
 	elif model.built_count()<DemoConfig.MAX_RESIDENT_HOMES:
@@ -601,6 +607,10 @@ func placement_requirement(kind:String,at:Vector2,ignore_key:String="")->String:
 	if not at.is_finite():return "마을 안의 위치를 선택해 주세요"
 	var width:=340.0 if kind=="chief" else 230.0
 	var points:=EnvironmentProp.hut_footprint(width)
+	if is_instance_valid(dawn):
+		var rect:=VillageLayout.foundation_rect(8 if kind=="chief" else 4)
+		var center:=rect.get_center()
+		points=PackedVector2Array([Vector2(0,rect.position.y),Vector2(rect.end.x,center.y),Vector2(0,rect.end.y),Vector2(rect.position.x,center.y)])
 	for point in points:
 		if not playable_rect().grow(-24).has_point(at+point):return "마을 경계 안에 지어 주세요"
 	var query:=PhysicsShapeQueryParameters2D.new();var shape:=ConvexPolygonShape2D.new()

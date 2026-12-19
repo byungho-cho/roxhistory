@@ -1,0 +1,238 @@
+extends Node2D
+var traces=[]
+var cache
+var origin:Vector2
+var dim:Vector2
+const STEP=4.0
+const FORESHORTENING=1.82
+func link(points):
+ var a=PackedVector3Array()
+ for k in points:a.append(Vector3(k[0],k[1],k[2]))
+ traces.append(a)
+
+const UNIT=Vector2(16,8)
+var missed=[]
+var routes_by_id={}
+var elapsed=0
+var distance_grid={}
+var blocked={}
+var region:Rect2i
+var seats=[]
+var portals={}
+var chief_cell
+func cell(p):return Vector2i((p/UNIT).round())
+func pos(c):return Vector2(c)*UNIT
+func legal(c):
+ return region.has_point(c) and not blocked.has(c) and bounds.has_point(pos(c)) and VillageLayout.ground_ok(pos(c)) and not Geometry2D.is_point_in_polygon(pos(c),water)
+func open_segment(a,b):
+ var ct=ceili(Vector2(a).distance_to(Vector2(b))*2.)
+ for i in range(1,ct):
+  if not legal(Vector2i(Vector2(a).lerp(Vector2(b),float(i)/ct).round())):return false
+ return true
+func clearance(pt):
+ var value=999999.
+ for obj in seats:
+  var diff=(pt-obj.at).abs()
+  value=minf(value,diff.x+diff.y*2.-obj.span*32.)
+ return value
+var obstacles=[]
+var water=PackedVector2Array()
+var bounds:Rect2
+func routes(s):
+ for obstacle in obstacles:
+  var mid=cell(obstacle[0])
+  var r=ceili(obstacle[1]/16.)+2
+  for x in range(-r,r+1):
+   for y in range(-r,r+1):
+    var c=mid+Vector2i(x,y)
+    var delta=(pos(c)-obstacle[0])*Vector2(1,2)
+    if delta.length()<obstacle[1]+15.:blocked[c]=true
+ seats=s
+ var box=Rect2i(cell(s[0].at),Vector2i.ONE)
+ for b in s:
+  var v=cell(b.at)
+  box=box.expand(v)
+  var r=2*b.span+3
+  for x in range(-r,r+1):
+   for y in range(-r,r+1):
+    var c=v+Vector2i(x,y)
+    var d=(pos(c)-b.at).abs()
+    if d.x+2*d.y<b.span*32+24:blocked[c]=true
+ region=box.grow(18)
+ var network={}
+ var plan=s.slice(1)
+ plan.sort_custom(func(a,b):return ((a.at-s[0].at)/UNIT).length_squared()<((b.at-s[0].at)/UNIT).length_squared())
+ plan.push_front(s[0])
+ for b in plan:
+  var at=b.at
+  var side=1. if b.get("east",false) else -1.
+  var toward=-1. if b.get("kind","") in ["farm","hearth","shrine","stone_store"] else 1.
+  var door=at+Vector2(side*.53,toward*.235)*(32.*b.span+34.)
+  if b.id=="chief":door=at+Vector2(.25,.375)*(32.*b.span+34.)
+  var best=INF
+  var start=null
+  var c0=cell(at)
+  var r=b.span*2+4
+  for x in range(-r,r+1):
+   for y in range(-r,r+1):
+    var c=c0+Vector2i(x,y)
+    if not legal(c):continue
+    var d=(pos(c)-at).abs()
+    if d.x+d.y*2>b.span*32+62:continue
+    var cost=((pos(c)-door)/UNIT).length_squared()
+    if b.id!="chief":cost+=.32*((pos(c)-s[0].at)/UNIT).length_squared()
+    if cost<best:start=c;best=cost
+  if start==null:
+   missed.append(b.id)
+   continue
+  portals[b.id]=pos(start)
+  if network.is_empty():
+   chief_cell=start
+   network[start]=start
+   continue
+  var q=[start]
+  var parent={start:start}
+  var it=0
+  var end=null
+  while it<q.size():
+   var h=q[it];it+=1
+   if network.has(h):end=h;break
+   for k in [Vector2i(1,1),Vector2i(-1,1),Vector2i(1,-1),Vector2i(-1,-1),Vector2i.RIGHT,Vector2i.LEFT,Vector2i.UP,Vector2i.DOWN]:
+    var u=h+k
+    if parent.has(u) or not legal(u):continue
+    if k.x*k.y!=0 and (blocked.has(h+Vector2i(k.x,0)) or blocked.has(h+Vector2i(0,k.y))):continue
+    parent[u]=h;q.append(u)
+  if end==null:
+   missed.append(b.id)
+   continue
+  var branch=[end]
+  var tip=end
+  while tip!=start:
+   var next=parent[tip];network[next]=tip
+   tip=next;branch.append(tip)
+  var walk=PackedVector2Array()
+  while tip!=chief_cell:
+   walk.append(pos(tip))
+   tip=network[tip]
+  walk.append(pos(chief_cell))
+  routes_by_id[b.id]=walk
+  branch.reverse()
+  var knots=[]
+  var a=0
+  while a<branch.size()-1:
+   var stop=mini(a+12,branch.size()-1)
+   while stop>a+1 and not open_segment(branch[a],branch[stop]):stop-=1
+   knots.append(pos(branch[a]));a=stop
+  knots.append(pos(end))
+  var points=[]
+  var width=24. if b.get("kind","") in ["farm","training","hut","hearth"] else 19.
+  var v=(pos(start)-at).normalized()
+  var edge=pos(start)-v*((pos(start)-at).length()*.26)
+  points.append([edge.x,edge.y,width+2.])
+  for j in knots.size():
+   var p=knots[j]
+   if j>0 and p.distance_to(knots[j-1])>73:
+    var mid=p.lerp(knots[j-1],.51)
+    var shift=Vector2(7.*sin(p.x*.1),6.*cos(p.y*.082))
+    if clearance(mid+shift)>22. and legal(cell(mid+shift)) and open_segment(cell(mid+shift),cell(p)) and open_segment(cell(mid+shift),cell(knots[j-1])):mid+=shift
+    points.append([mid.x,mid.y,width-1.])
+   points.append([p.x,p.y,width+2.*sin(j*1.82)+(4. if j==knots.size()-1 else 0.)])
+  link(points)
+ if chief_cell!=null:
+  var top=pos(chief_cell)
+  var foot=s[0].at
+  var step=foot.lerp(top,.62)
+  link([[step.x,step.y,28.],[top.x,top.y,31.]])
+func build(s):
+ bake(s)
+ activate()
+func bake(s):
+ var time=Time.get_ticks_usec()
+ routes(s)
+ if traces.is_empty():return
+ var area=Rect2(Vector2(traces[0][0].x,traces[0][0].y),Vector2.ZERO)
+ for trace in traces:
+  for k in trace:area=area.expand(Vector2(k.x,k.y))
+ origin=area.position.floor()-Vector2(96,64)
+ dim=(area.end-origin+Vector2(96,64)).ceil()
+ cache=Image.create(ceili(dim.x/STEP),ceili(dim.y/STEP),false,Image.FORMAT_R8)
+ dim=Vector2(cache.get_size())*STEP
+ for trace in traces:
+  for i in range(trace.size()-1):
+   var count=ceili(trace[i].distance_to(trace[i+1])/4.0)
+   if count<1:continue
+   for j in count+1:
+    var sample=trace[i].cubic_interpolate(trace[i+1],trace[maxi(i-1,0)],trace[mini(i+2,trace.size()-1)],float(j)/count)
+    if legal(cell(Vector2(sample.x,sample.y))):mark(Vector2(sample.x,sample.y),sample.z)
+ elapsed=(Time.get_ticks_usec()-time)/1000.
+func activate():
+ if not cache:return
+ var trail=Sprite2D.new()
+ trail.centered=false
+ trail.texture=ImageTexture.create_from_image(cache)
+ trail.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+ trail.position=origin
+ trail.scale=Vector2.ONE*STEP
+ var soil=ShaderMaterial.new()
+ soil.shader=load("res://scripts/dawn210/court_soil.gdshader")
+ soil.set_shader_parameter("field_origin",origin)
+ soil.set_shader_parameter("field_size",dim)
+ soil.set_shader_parameter("earth",AssetCatalog.texture("GROUND-PAD-L1"))
+ trail.material=soil
+ add_child(trail)
+ z_index=2
+ name="GojoseonTrails"
+ queue_redraw()
+
+func mark(p,r):
+ var c=(p-origin)/STEP-Vector2(.5,.5)
+ var w=(r+18.)/STEP
+ var h=w/FORESHORTENING
+ for y in range(maxi(0,floori(c.y-h)),mini(cache.get_height(),ceili(c.y+h)+1)):
+  var yy=(y-c.y)*FORESHORTENING
+  for x in range(maxi(0,floori(c.x-w)),mini(cache.get_width(),ceili(c.x+w)+1)):
+   var d=sqrt((x-c.x)*(x-c.x)+yy*yy)*STEP
+   var t=clampf(.5+(r*.89-d)/36.,0.,1.)
+   if t>cache.get_pixel(x,y).r:cache.set_pixel(x,y,Color(t,0,0,1))
+func _draw():
+ # Draw one stable set of details, with less wear in quiet side paths.
+ var rng=RandomNumberGenerator.new()
+ rng.seed=76119
+ for trace in traces:
+  for i in range(trace.size()-1):
+   var a=trace[i]
+   var b=trace[i+1]
+   var vec=Vector2(b.x-a.x,(b.y-a.y)*FORESHORTENING)
+   var normal=Vector2(-vec.y,vec.x).normalized()/Vector2(1.,FORESHORTENING)
+   var p=rng.randf_range(8.,28.)
+   while p<vec.length()-3.:
+    var q=a.cubic_interpolate(b,trace[maxi(0,i-1)],trace[mini(i+2,trace.size()-1)],p/vec.length())
+    var pos=Vector2(q.x,q.y)+normal*(1 if rng.randf()<.5 else -1)*(q.z*.92+rng.randf_range(-.5,6.))
+    var xy=Vector2i((pos-origin)/STEP)
+    if cache.get_pixelv(xy).r<.67:
+     for j in rng.randi_range(1,3):
+      var at=pos+Vector2(rng.randf_range(-6,6),rng.randf_range(-3,3))
+      if rng.randf()<.31:stone(at,rng.randf_range(1.7,4.3))
+      else:tuft(at,rng.randf_range(3.5,9.),rng)
+    p+=rng.randf_range(17.,41.)
+
+func tuft(p,h,rng):
+ draw_set_transform(p,0,Vector2(1,.35))
+ draw_circle(Vector2.ZERO,h*.76,Color(.17,.18,.03,.28),true,-1,true)
+ draw_set_transform(Vector2.ZERO)
+ for k in range(-2,3):
+  var size=h*rng.randf_range(.5,1.)
+  var dx=k*size*.37
+  var tail=p+Vector2(dx*.34,0)
+  var end=p+Vector2(dx,-size*.85+absf(dx)*.45)
+  var mid=tail.lerp(end,.57)+Vector2(-dx*.24,-size*.12)
+  draw_colored_polygon(PackedVector2Array([tail-Vector2(1.3,0),mid-Vector2(1.2,0),end,mid+Vector2(1.1,0),tail+Vector2(1.,0)]),Color(.36,.45,.052,.96))
+  draw_line(end,mid+Vector2(.38,.54),Color(.84,.85,.18,.85),1.0,true)
+  draw_line(mid,tail,Color(.53,.62,.052,.87),1.15,true)
+
+func stone(at,r):
+ draw_set_transform(at,0,Vector2(1,.54))
+ draw_circle(Vector2(.3,1),r+1.,Color(.28,.18,.066,.47),true,-1,true)
+ draw_circle(Vector2.ZERO,r,Color(.68,.506,.316),true,-1,true)
+ draw_circle(Vector2(-.37,-1.2),r*.8,Color(.92,.759,.49),true,-1,true)
+ draw_set_transform(Vector2.ZERO)

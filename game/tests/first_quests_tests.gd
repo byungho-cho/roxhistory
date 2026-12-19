@@ -98,7 +98,7 @@ func run()->void:
 	await frames()
 	check(app.modal and model.state.grain==200 and FirstQuests.pending(model.state).is_empty(),"Reward button pays individual card and refreshes popup")
 	check(not board.marker.visible,"Claiming the final reward immediately clears the board exclamation")
-	var close:Button=panel.get_node("QuestRewardClose")
+	var close:Button=panel.get_node("CornerControls/QuestRewardClose")
 	check(close.get_global_rect().size.x>=47.9 and close.get_global_rect().size.y>=47.9,"Close touch area is at least 48 logical pixels")
 	tap(close.get_global_rect().get_center())
 	await frames()

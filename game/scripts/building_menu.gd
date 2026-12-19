@@ -289,7 +289,7 @@ func position_info()->void:
 	for button in [upgrade_button,demolish_button]:
 		if button.visible:fixed.append(button.get_global_rect().grow(8.))
 	fixed.append_array(clocks)
-	var pad:=VillageLayout.foundation_rect(6 if selected_key=="chief" else 4)
+	var pad:=VillageLayout.foundation_rect((app.world.dawn.span if is_instance_valid(app.world.dawn) else 6) if selected_key=="chief" else 4)
 	pad.position+=app.model.building_position(selected_key)
 	var silhouette:=layout_bounds.merge(app.world.get_global_transform_with_canvas()*pad)
 	var best:=INF
@@ -461,7 +461,7 @@ func refresh_position()->void:
 	if sprite==null:close();return
 	var bounds:Rect2=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
 	if not bounds.intersects(Rect2(0,0,app.w,app.h).grow(4)):close();return
-	var plot := VillageLayout.foundation_rect(6 if selected_key=="chief" else 4)
+	var plot := VillageLayout.foundation_rect((app.world.dawn.span if is_instance_valid(app.world.dawn) else 6) if selected_key=="chief" else 4)
 	var ground_point: Vector2 = app.model.building_position(selected_key) + plot.get_center()
 	var anchor: Vector2 = app.world.get_global_transform_with_canvas() * ground_point
 	var bottom:float=app.h-app.safe.y

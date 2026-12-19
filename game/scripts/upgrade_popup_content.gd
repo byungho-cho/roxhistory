@@ -94,7 +94,8 @@ func _ready() -> void:
 	var detail := ""
 	match kind:
 		"chief":
-			if current < DemoConfig.MAX_RESIDENT_HOMES:
+			if current==4:detail="고조선 시대 개막"
+			elif current < DemoConfig.MAX_RESIDENT_HOMES:
 				detail = "건설 가능 움집"
 		"hut":
 			var limits := [1,2,3,5]
@@ -142,7 +143,7 @@ func _ready() -> void:
 			Skin201.label_on(group,"%d명"%places[current],Rect2(232,48,98,46),29,Skin201.GOLD,true)
 		elif not detail.is_empty():
 			FigmaArt.text(group,detail,Rect2(14,0,320,58),17,FigmaArt.BODY,Color("f4e7cc"),false)
-		if kind=="chief" and not detail.is_empty():
+		if kind=="chief" and current<4 and not detail.is_empty():
 			capacity_label = FigmaArt.text(group,"%d채 → %d채"%[current,current+1],Rect2(230,0,104,58),17,FigmaArt.BODY,Color("f4e7cc"),false)
 			capacity_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		if not unlocks.is_empty():
@@ -173,6 +174,7 @@ func _ready() -> void:
 		add_shortage_art(item,amount,resource)
 	var seconds := int(app.model.building_duration(current+1,kind))
 	var time := "%d초" % seconds if seconds<60 else "%d분" % (seconds/60)
+	if seconds>=3600 and seconds%3600==0:time="%d시간" % (seconds/3600)
 	action(Rect2(282,300,176,44),"즉시 업그레이드",str(BuildingRules.INSTANT_DIAMOND_COST),preload(UPDATE_ART+"diamond-premium-illustrated.png"),true)
 	action(Rect2(476,300,176,44),"업그레이드",time,preload(UPDATE_ART+"hourglass-teal-amber-illustrated.png"),false)
 	unsupported_notice=FigmaArt.text(art,"",Rect2(0,300,272,44),14,FigmaArt.BODY,Color("f4e7cc"))

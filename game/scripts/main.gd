@@ -2068,6 +2068,9 @@ func first_construction_locked()->bool:
 	return not model.state.get("tutorial_skipped",false) and model.chief_level()==0 and model.pending_construction_count("chief")==0 and FirstQuests.current(model.state) in [0,1]
 
 func _process(delta: float) -> void:
+	if screen=="play" and is_instance_valid(world) and is_instance_valid(world.dawn):
+		if world.dawn.waiting:world.dawn.try_open(self,delta)
+		if is_instance_valid(world.dawn.opening):return
 	if screen=="play" and is_instance_valid(stage) and stage.has_node("FolioEntry"):
 		stage.get_node("FolioEntry").visible=stage.get_node("JournalButton").visible and not world_map_open and not map_transition_active
 	if windows_unfocused_since >= 0:
@@ -3777,6 +3780,7 @@ func _notification(what: int) -> void:
 		windows_focus_changed(what == NOTIFICATION_APPLICATION_FOCUS_IN,Time.get_ticks_msec())
 		return
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if is_instance_valid(world) and is_instance_valid(world.dawn) and is_instance_valid(world.dawn.opening):return
 		go_back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if screen in ["hunt","hunt_select"]: remember_hunt_setup()

@@ -1,0 +1,36 @@
+extends SceneTree
+var bad=0
+func check(ok,what):
+ print("DAWN ", "PASS " if ok else "FAIL ",what)
+ if not ok:bad+=1
+func _initialize():
+ var m=GameState.new(SaveStore.new("user://dawn_test_%d"%Time.get_ticks_usec()))
+ m.start_new()
+ var s=m.state.duplicate(true)
+ s.built=true;s.reward_claimed=true;s.chief_level=4;s.tutorial_skipped=true
+ s.wood=900;s.stone=850;s.diamonds=40;s.debug_fast_build=false
+ var now=Time.get_unix_time_from_system()
+ check(m.commit(s),"legacy 4")
+ check(not m.dawn_capacity({"wood":900,"stone":850}),"overfilled stock cannot bypass capacity")
+ var job={"kind":"chief","from":4,"to":5,"cost":{"wood":30,"stone":20},"started_at":now,"finishes_at":now+260.,"clock_duration":260.}
+ s=m.state.duplicate(true)
+ s.chief_upgrade=job
+ check(m.commit(s) and not m.finish_chief_upgrade(now+259.),"running")
+ check(m.cancel_upgrade("chief") and m.state.wood==927 and m.state.stone==868 and not m.state.has("dawn210_pending"),"refund")
+ check(m.commit(s) and m.finish_chief_upgrade(now+261.),"online completion")
+ check(m.store.load_game().get("dawn210_pending",false) and not m.finish_chief_upgrade(now+262.),"exactly once")
+ var done=m.state.duplicate(true)
+ done.erase("dawn210_pending")
+ check(m.commit(done) and m.store.load_game().chief_level==5 and not m.store.load_game().has("dawn210_pending"),"legacy 5")
+ check(not m.can_upgrade_chief() and not m.instant_upgrade("chief",6),"cap")
+ done.chief_level=4;done.dawn210_pending=true
+ check(not m.store.valid(done),"bad event")
+ done.erase("dawn210_pending");job.to=6;done.chief_upgrade=job
+ check(not m.store.valid(done),"bad timer")
+ for kind in BuildingRules.KINDS:
+  if kind=="chief":continue
+  for level in range(1,5):
+   var era=load("res://scripts/dawn210/era_artwork.gd")
+   var tag=era.skin(5,kind,level)
+   check(era.skin(4,kind,level)=="legacy" and tag.begins_with("simple_")==(level<4) and era.get_tex(tag)!=null,kind+str(level))
+ quit(bad)

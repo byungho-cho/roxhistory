@@ -35,7 +35,11 @@ func select_position(at:Vector2,building_kind:String="",key:String="")->void:
 	confirm_button=cost_display.confirm_button
 	ghost.show()
 	var level:=1 if key.is_empty() else moving_level
-	if ghost.sprite.get_meta("building_visual_kind","") != kind or ghost.sprite.get_meta("building_visual_level",0) != level:
+	if is_instance_valid(app.world.dawn):
+		ghost.sprite.material=null
+		app.world.dawn.preview(ghost.sprite,kind,level,key)
+		ghost.sprite.position.y-=ghost.depth_visual.position.y
+	elif ghost.sprite.get_meta("building_visual_kind","") != kind or ghost.sprite.get_meta("building_visual_level",0) != level:
 		if BuildingVisuals.texture(kind,level)==null:return
 		ghost.sprite.material=null
 		BuildingVisuals.apply(ghost.sprite,kind,level,340 if kind=="chief" else 230)
@@ -60,7 +64,7 @@ func move_marker_hit(at: Vector2) -> bool:
 	return not moving_key.is_empty() and not move_dragging and Geometry2D.is_point_in_polygon(at-position,move_outline())
 
 func move_outline() -> PackedVector2Array:
-	var bounds:=VillageLayout.foundation_rect(6 if kind=="chief" else 4)
+	var bounds:=VillageLayout.foundation_rect((8 if is_instance_valid(app.world.dawn) else 6) if kind=="chief" else 4)
 	var center:=bounds.get_center()
 	return PackedVector2Array([Vector2(center.x,bounds.position.y),Vector2(bounds.end.x,center.y),Vector2(center.x,bounds.end.y),Vector2(bounds.position.x,center.y)])
 
