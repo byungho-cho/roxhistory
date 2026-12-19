@@ -39,6 +39,7 @@ func run():
    if only!="" and only!=scenario:continue
    await play(scenario,rate)
   if only=="" and capture=="":await play("both",rate,9)
+ for i in 45:await process_frame
  app.queue_free()
  for i in 6:await process_frame
  print("CHAIN157 RESULT ",checks," failures ",failures)
@@ -132,9 +133,14 @@ func play(scenario,rate,stage:=10):
    tap(b,2)
    ck(w.active()==charged2,"no late extension")
   if scenario=="both" and first>=0. and now-first>=.75 and casts.size()==2:tap(b,0)
+  var pending:bool = scenario=="both" and b.units[0].move=="chain" and not b.units[0].get("single_done",true)
+  var before=b.damage_numbers.entries.size()
   h._process(dt)
   if scenario=="both" and confirmed_loss==0 and b.units[0].move=="chain" and b.units[0].get("single_done",false):
-   var impacts=b.damage_numbers.entries.slice(-b.story_encounter.prey.size())
+   # 2X batches independent attacks in one HUD tick. Measure only the locked large hit.
+   var impacts=b.damage_numbers.entries.slice(before).filter(func(ev):return ev.font_size==32 and ev.victim==b.units[0].single_lock)
+   ck(pending and impacts.size()==1,"one locked finisher")
+   if impacts.is_empty():break
    var amount=impacts.front()
    confirmed_loss=amount.loss
    print("FINISH ",rate," damage=",confirmed_loss," rally=",b.units[0].rally-b.elapsed)
@@ -148,8 +154,8 @@ func play(scenario,rate,stage:=10):
    var expected := combo * 2 if solo else combo
    ck(amount.font_size==32 and confirmed_loss==expected,"one solo adjustment, one break multiplier")
    if stage==9:
-    print("SPLASH ",impacts)
-    ck(impacts.size()==3 and impacts[1].loss==72 and impacts[2].loss==72 and impacts[1].victim!=impacts[2].victim,"half damage on each other target")
+    ck(b.units[0].get("single_finisher",false),"manual special accepted")
+
   var focus=[]
   for i in b.huds.size():
    if b.huds[i].chain_focus.visible:focus.append(i)

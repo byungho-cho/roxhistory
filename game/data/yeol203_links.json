@@ -17,7 +17,55 @@
       "presentation": "res://scripts/yeol203/union.gd",
       "contact": 210,
       "rate": 60,
-      "bond": "수호삼결"
+      "bond": "수호삼결",
+      "script": [
+        "내가 이 방패로 모두를 지킬게!",
+        "우람이가 있으니 정말 든든한걸!",
+        "그래! 우리 셋이 힘을 합치면…",
+        "세상에 못 해낼 일은 없어!"
+      ],
+      "hanja": [
+        "守護三結",
+        "三魂一擊"
+      ],
+      "result": "existing_single_finisher",
+      "id": "suhosamgyeol",
+      "end_frame": 268
+    },
+    {
+      "members": [
+        "uram",
+        "saebom",
+        "dangun"
+      ],
+      "name": "천손가호",
+      "trigger": "parry",
+      "parts": [
+        "shield",
+        "wing",
+        "sun"
+      ],
+      "presentation": "res://scripts/yeol203/union.gd",
+      "contact": 210,
+      "rate": 60,
+      "bond": "개국서약",
+      "script": [
+        "하나 된 이 나라를 위해",
+        "온 힘을 다해 앞장서겠습니다.",
+        "저도 백성들과 함께하며",
+        "나라에 보탬이 되는 일꾼이 되겠습니다.",
+        "여러 마을이 하나가 되었듯,",
+        "이제 우리의 마음도 하나가 되어야 한다.",
+        "널리 사람을 이롭게 하는 그 뜻을",
+        "고조선의 근본으로 삼으리라."
+      ],
+      "hanja": [
+        "開國誓約",
+        "天孫加護"
+      ],
+      "result": "protect_living_allies",
+      "id": "gaegukseoyak",
+      "end_frame": 353
     }
   ],
   "general": [],

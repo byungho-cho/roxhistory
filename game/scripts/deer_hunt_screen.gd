@@ -614,7 +614,7 @@ func _prime_combat_materials() -> void:
 		preload("res://scripts/wildlife164/spark.gdshader"),
 	]
 	if app.battle_effect_level()==0 and 0 in prep_ally_indices and 1 in prep_ally_indices and 2 in prep_ally_indices:
-		shaders.append(preload("res://scripts/yeol203/tri.gdshader"))
+		shaders.append(preload("res://scripts/yeol203/Trinity/tri.gdshader"))
 	if 0 in prep_ally_indices:
 		shaders.append_array([
 			preload("res://scripts/han137/crescent.gdshader"),

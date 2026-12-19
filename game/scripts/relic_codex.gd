@@ -990,6 +990,9 @@ func _process(delta: float) -> void:
 		if current_book == 3 and volume == 2 and oath_available() and not app.model.state.get("suhosamgyeol_seen",false):
 			play_yeol(false)
 			return
+		elif current_book == 3 and volume == 2 and founding_available() and not app.model.state.get("gaegukseoyak_seen",false):
+			play_yeol(false,true)
+			return
 	_update_record_hold()
 	if not is_instance_valid(player): return
 	sync_record_playback()
@@ -1249,6 +1252,12 @@ func browse(next:int,who:int=-1):
 	animating = false
 
 var pending_oath := false
+var current_bond := "suhosamgyeol"
+
+# Recruitment and the first-clear reward must both be authoritative.
+# Chapter 6 has no production reward provider in the current campaign.
+func founding_available() -> bool:
+	return app.model.has_method("has_dangun_first_clear_reward") and app.model.call("has_dangun_first_clear_reward") == true
 var yeol_screen: ColorRect
 var yeol_film: Node2D
 var yeol_audio: AudioStreamPlayer
@@ -1260,13 +1269,14 @@ func oath_available() -> bool:
 	var group := preload("res://scripts/hunt_chapter_one_catalog.gd").replay_opening_party(app.hunt_recruitment_clears())
 	return group.has("han") and group.has("uram") and group.has("saebom")
 
-func play_yeol(sejong: bool) -> void:
+func play_yeol(sejong: bool, founding := false) -> void:
 	if animating or app.modal or current_book != 3 or volume != (4 if sejong else 2): return
 	if not sejong:
-		if not oath_available(): return
-		if not app.model.state.get("suhosamgyeol_open",false):
+		if not (founding_available() if founding else oath_available()): return
+		current_bond = "gaegukseoyak" if founding else "suhosamgyeol"
+		if not app.model.state.get(current_bond+"_open",false):
 			var next: Dictionary = app.model.state.duplicate(true)
-			next.suhosamgyeol_open = true
+			next[current_bond+"_open"] = true
 			if not app.model.commit(next): return
 	_cancel_book_pointer()
 	is_sejong = sejong
@@ -1278,7 +1288,7 @@ func play_yeol(sejong: bool) -> void:
 	yeol_screen.z_index = 100
 	add_child(yeol_screen)
 	yeol_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	yeol_film = preload("res://scripts/yeol203/sequence.gd").new() if sejong else preload("res://scripts/yeol203/oathfilm.gd").new()
+	yeol_film = preload("res://scripts/yeol203/sequence.gd").new() if sejong else load("res://scripts/yeol203/%s/opening.gd" % ("Oath" if founding else "Trinity")).new()
 	yeol_screen.add_child(yeol_film)
 	var skip: DemoButton = app.button(yeol_screen,"건너뛰기",_finish_yeol.bind(true))
 	skip.name = "YeolSkip"
@@ -1287,7 +1297,7 @@ func play_yeol(sejong: bool) -> void:
 	skip.position = size - skip.size - Vector2(36,24)
 	yeol_audio = AudioStreamPlayer.new()
 	yeol_audio.bus = &"SFX"
-	yeol_audio.stream = preload("res://assets/yeol203/Sejong-02.wav") if sejong else preload("res://assets/yeol203/oath.wav")
+	yeol_audio.stream = preload("res://assets/yeol203/Sejong-02.wav") if sejong else load("res://assets/links211/{0}/{0}_intro.wav".format(["Oath" if founding else "Trinity"]))
 	yeol_screen.add_child(yeol_audio)
 	var bus := AudioServer.get_bus_index(&"BGM")
 	if bus >= 0:
@@ -1309,8 +1319,8 @@ func _tick_yeol(delta: float) -> void:
 	else:
 		yeol_film.t = yeol_age
 		yeol_film.queue_redraw()
-		yeol_audio.volume_db = linear_to_db(maxf(.0001,1.-smoothstep(6.78,7.25,yeol_age)))
-	if yeol_age >= (8.0 if is_sejong else 7.26): _finish_yeol(true)
+		yeol_audio.volume_db = linear_to_db(maxf(.0001,1.-smoothstep(yeol_film.END-.22,yeol_film.END,yeol_age)))
+	if yeol_age >= (8.0 if is_sejong else yeol_film.END): _finish_yeol(true)
 
 func _finish_yeol(completed: bool) -> void:
 	if not is_instance_valid(yeol_screen): return
@@ -1321,9 +1331,10 @@ func _finish_yeol(completed: bool) -> void:
 	yeol_screen.queue_free()
 	yeol_screen = null
 	animating = false
-	if completed and not is_sejong and not app.model.state.get("suhosamgyeol_seen",false):
+	if completed and not is_sejong and not app.model.state.get(current_bond+"_seen",false):
 		var next: Dictionary = app.model.state.duplicate(true)
-		next.suhosamgyeol_seen = true
+		next[current_bond+"_seen"] = true
+		pending_oath = current_bond == "suhosamgyeol" and founding_available()
 		if app.model.commit(next): _render()
 
 func _exit_tree() -> void:

@@ -556,6 +556,12 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	if prey.size() == 1: boss_guard = float(GUARD_TAKEN.get(stage_number, 1.0))
 	if row.has("schedule"):next_charge=float(row.schedule[0])
 	chain_window = ChainWindow.new(row.get("parry_roles",ChainWindow.DEFAULT_ROLES))
+	manual_generation = -1
+	if special_choice.get("id") == "gaegukseoyak":
+		if not row.get("dangun_recruited",false) or row.get("dangun_protection",{}).is_empty():
+			special_choice = {}
+		else:
+			chain_window = ChainWindow.new(special_choice.members)
 	return true
 
 func story_allows(i: int, move: String) -> bool:
@@ -1231,7 +1237,10 @@ func grant_sp()->void:
 	_draw_pose(0.0)
 
 func _play(u:Dictionary,key:String)->void:
-	if u.slot == 0:u.erase("parry_finisher")
+	if u.slot == 0:
+		u.erase("parry_finisher")
+		u.erase("single_finisher")
+	if u.id=="dangun":u.erase("oath_cast")
 	if int(u.slot)>=ally_slots and _parry_feedback_enabled():
 		guard_serial += 1
 		u.parry_id = guard_serial
@@ -1372,16 +1381,25 @@ func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=fal
 	committing_skill=true
 	if participant and (chain_window.active() or attempt):
 		if not automatic or not chain_window.active():
-			defer_finisher_audio = not automatic and role == &"hangyeol" and not special_choice.is_empty()
+			var manual_special := not automatic and manual_generation == chain_window.generation and not special_choice.is_empty()
+			defer_finisher_audio = manual_special and role == &"hangyeol"
 			var step:=chain_window.accept(role,input_seconds,func(id):return _role_ready(id) and _cast(key,i,false))
 			accepted=not step.is_empty()
 			if i==0 and key=="chain" and step.get("full",false) and step.get("finished",false):
 				# Snapshot only this accepted finisher. At 2X the rally can expire during the cut.
 				u.parry_finisher=_han_chain_power(u)
-				if defer_finisher_audio and not _begin_special(u):
-					story_contact_audio.emit("han_finish196",3)
+				if defer_finisher_audio:
+					u.single_finisher = true
+					u.contact = float(special_choice.contact)/special_choice.rate
+					if not _begin_special(u):story_contact_audio.emit("han_finish196",3)
+			elif manual_special and role == &"dangun" and step.get("full",false) and step.get("finished",false):
+				u.oath_cast = true
+				u.grace_done = false
+				u.contact = float(special_choice.contact)/special_choice.rate
+				_begin_special(u)
 			defer_finisher_audio = false
 			if step.get("await_guard",false):
+				manual_generation = -1 if automatic else int(step.generation)
 				u.guard_generation=step.generation
 				guard_source_slot=source
 				if source<ally_slots:chain_window.fail_guard(step.generation)
@@ -2233,7 +2251,7 @@ func _sync_rally_veil() -> void:
 		var foot: Vector2 = ally.feet
 		if approved_saebom!=null and i==2 and approved_saebom.was_skill:foot=approved_saebom.general.current_ground
 		var active := int(ally.hp) > 0 and not bool(ally.get("story_dormant", false))
-		var time_left := maxf(0.0, maxf(float(ally.rally),float(ally.get("protected_until",0.))) - elapsed) if active else 0.0
+		var time_left := maxf(0.0, maxf(float(ally.get("grace_until",0.)),maxf(float(ally.rally),float(ally.get("protected_until",0.)))) - elapsed) if active else 0.0
 		feet.append(foot)
 		var head: Vector2 = aim.bone_point(ally.actor, "head") if active else foot - Vector2(0, 88)
 		heads.append(head)
@@ -2981,7 +2999,13 @@ func _resolve(i:int)->void:
 	strike_cues=outer
 
 func _resolve_strike(i:int)->void:
-	var u:=units[i];var j:int=u.victim
+	var u:=units[i]
+	if i < ally_slots and u.id=="dangun" and u.get("oath_cast",false):
+		if not ended and not u.get("grace_done",false):
+			u.grace_done = true
+			Blessing.grant(units,ally_slots,elapsed,story_encounter.dangun_protection)
+		return
+	var j:int=u.victim
 	if i < ally_slots and u.id in ["gahui","bau"]:
 		_resolve_guest(i)
 		return
@@ -3175,6 +3199,7 @@ func _resolve_parry_finisher(primary:int, power:float)->void:
 	var solo_boss := _scheduled_boss() and units.size()==ally_slots+1
 	for enemy in _story_skill_targets(primary):
 		var direct := enemy==primary
+		if not direct and units[0].get("single_finisher",false):continue
 		var factor := 1.5 if solo_boss else (1.0 if direct else .5)
 		_damage(0,enemy,roundi(power*factor),"chain" if direct else "han_chain_splash")
 
@@ -3346,6 +3371,7 @@ func _miss(i:int,j:int,key:String)->void:
 func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false, shatter := false) -> void:
 	var target:=units[j]
 	var hp_before := int(target.hp)
+	var raw_damage := amount
 	if j < ally_slots and elapsed < maxf(float(target.get("protected_until",0.)),float(target.get("guest_shield",0.))):
 		amount = preload("res://scripts/hunt_followup_00133.gd").protected_damage(amount)
 	if j == ally_slots and boss_guard < 1. and amount > 0:
@@ -3355,6 +3381,8 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := fa
 			break_contact = false
 			amount += roundi(float(target.max_hp) * FRACTURE_BONUS)
 			large = true
+	if j < ally_slots and target.has("grace_until"):
+		amount = Blessing.damage(target,elapsed,raw_damage,amount)
 	target.hp=maxi(0,hp_before-amount)
 	if j >= ally_slots and hp_before > 0 and target.hp == 0 and not story_encounter.is_empty():
 		last_defeated_prey = j
@@ -3995,6 +4023,8 @@ const SamhonView = preload("res://scripts/yeol203/union.gd")
 var prepared_special:SamhonView
 var special_view:SamhonView
 var special_choice:Dictionary = {}
+const Blessing = preload("res://scripts/yeol203/blessing.gd")
+var manual_generation := -1
 var defer_finisher_audio := false
 
 func prepare_special() -> void:
@@ -4008,9 +4038,9 @@ func prepare_special() -> void:
 	add_child(view)
 	view.prepare(true)
 
-func _begin_special(han:Dictionary)->bool:
+func _begin_special(caster:Dictionary)->bool:
 	var view := prepared_special
-	var locked:int = han.get("single_lock",-1)
+	var locked:int = caster.get("single_lock",-1)
 	if view == null:
 		view = SamhonView.new()
 		if not view.bind(self,special_choice,locked) or not view.active():
@@ -4259,7 +4289,7 @@ func _draw_pose(dt:float)->void:
 		units[4].actor.preview.dust.tick()
 	if special_view != null:
 		var frame_time:float = units[special_view.slots[2]].age * special_choice.rate
-		if frame_time >= 268. or not special_view.active():
+		if frame_time >= special_view.end_frame or not special_view.active():
 			special_view.stop()
 			special_view = null
 		else:

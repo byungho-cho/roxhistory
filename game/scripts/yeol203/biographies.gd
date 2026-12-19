@@ -47,6 +47,8 @@ func build():
   else:
    if section==2 and host.oath_available():
     host._hit(host.canvas,"YeolReplay",oath_caption(),Rect2(324,693,375,82),host.play_yeol.bind(false))
+   if section==2 and host.founding_available():
+    host._hit(host.canvas,"FoundingReplay","개국서약 맹세 다시 보기",Rect2(883,580,527,91),host.play_yeol.bind(false,true))
    if section==4:
     host._hit(host.canvas,"SejongPreview","세종대왕 미리보기",Rect2(320,722,378,77),host.play_yeol.bind(true))
    var dest=[0,0,3,4,5,6,1][section]
@@ -181,13 +183,17 @@ func upper():
   stamp(1149,696,"해동의 서  ·  영웅 소환",WINE)
  elif section==2:
   knot()
-  page_title("인연 이야기","복사꽃 아래의 맹세")
-  for j in 3:
-   var x=915
-   var y=443+j*67
-   txt(["우람","새봄","한결"][j],x,y,24,RED,strong,0)
-   txt("“"+UTTER[[1,2,0][j]]+"”",x+99,y,28,INK,TYPE,0)
-  txt("세 사람은 함께 마을을 지키기로 했다.",1149,647,24,OCH,font)
+  page_title("인연 이야기","수호삼결")
+  var words=preload("res://data/yeol203_links.json").data.special[0].script
+  for j in 4:
+   var y=415+j*43
+   if j<3:txt(["우람","새봄","한결"][j],902,y,22,RED,strong,0)
+   txt(words[j],992,y,23,INK,TYPE,0)
+  if host.founding_available():
+   stamp(1149,585,"개국서약 · 맹세 다시 보기",WINE)
+  else:
+   txt("개국서약  ·  천손가호",1149,615,26,INK,strong)
+   txt("6-10에서 단군왕검 합류 후 개방",1149,656,22,OCH,font)
  else:
   knot()
   page_title("특수 합동기","삼혼일격")
