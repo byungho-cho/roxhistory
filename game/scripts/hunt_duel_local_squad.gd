@@ -549,6 +549,9 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	if not joins.is_empty(): story_join_slot = opening.size()
 	ally_slots = 5 if free_formation else 3
 	story_encounter = row.duplicate(true)
+	var members := party.duplicate()
+	if "han" in members: members[members.find("han")] = "hangyeol"
+	special_choice = LinkBook.new().choose(members)
 	if prey.size() == 1: boss_guard = float(GUARD_TAKEN.get(stage_number, 1.0))
 	if row.has("schedule"):next_charge=float(row.schedule[0])
 	chain_window = ChainWindow.new(row.get("parry_roles",ChainWindow.DEFAULT_ROLES))
@@ -1368,11 +1371,15 @@ func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=fal
 	committing_skill=true
 	if participant and (chain_window.active() or attempt):
 		if not automatic or not chain_window.active():
+			defer_finisher_audio = not automatic and role == &"hangyeol" and not special_choice.is_empty()
 			var step:=chain_window.accept(role,input_seconds,func(id):return _role_ready(id) and _cast(key,i,false))
 			accepted=not step.is_empty()
 			if i==0 and key=="chain" and step.get("full",false) and step.get("finished",false):
 				# Snapshot only this accepted finisher. At 2X the rally can expire during the cut.
 				u.parry_finisher=_han_chain_power(u)
+				if defer_finisher_audio and not _begin_special(u):
+					story_contact_audio.emit(HanRes070.ULTIMATE_SOUND,3)
+			defer_finisher_audio = false
 			if step.get("await_guard",false):
 				u.guard_generation=step.generation
 				guard_source_slot=source
@@ -2061,7 +2068,7 @@ func _start_story_han_res070(unit: Dictionary, target: int, ultimate: bool) -> v
 		han_finish = prepared_han_finish
 		var point: Vector2 = units[target].feet if target >= ally_slots and target < units.size() else unit.feet
 		han_finish.setup(unit.feet, point)
-		story_contact_audio.emit(HanRes070.ULTIMATE_SOUND,3)
+		if not defer_finisher_audio:story_contact_audio.emit(HanRes070.ULTIMATE_SOUND,3)
 		return
 	story_han_res070 = HanRes070.new()
 	story_han_res070.approved_hunt_motion = true
@@ -3972,7 +3979,24 @@ func _cull_actor_textures()->void:
 			target.render_target_update_mode=SubViewport.UPDATE_DISABLED
 			_deferred_views[target]=true
 
+const LinkBook = preload("res://scripts/yeol203/link_book.gd")
+const SamhonView = preload("res://scripts/yeol203/union.gd")
+var special_view:SamhonView
+var special_choice:Dictionary = {}
+var defer_finisher_audio := false
+
+func _begin_special(han:Dictionary)->bool:
+	var view := SamhonView.new()
+	if not view.bind(self,special_choice,han.get("single_lock",-1)) or not view.active():
+		view.free()
+		return false
+	special_view = view
+	add_child(view)
+	view.attach()
+	return true
+
 func _draw_pose(dt:float)->void:
+	if special_view != null: special_view.restore()
 	if ally_slots>4 and units.size()>4 and units[4].get("actor")!=null and is_instance_valid(units[4].actor.preview) and units[4].actor.preview.dust!=null:
 		units[4].actor.preview.dust.reset()
 	if approved_saebom!=null:approved_saebom.restore()
@@ -4202,6 +4226,13 @@ func _draw_pose(dt:float)->void:
 	if approved_saebom!=null:approved_saebom.sync()
 	if ally_slots>4 and units.size()>4 and units[4].get("actor")!=null and is_instance_valid(units[4].actor.preview) and units[4].actor.preview.dust!=null and not ended:
 		units[4].actor.preview.dust.tick()
+	if special_view != null:
+		var frame_time:float = units[special_view.slots[2]].age * special_choice.rate
+		if frame_time >= 268. or not special_view.active():
+			special_view.stop()
+			special_view = null
+		else:
+			special_view.frame(frame_time)
 	_sync_skill_huds(dt)
 	_sync_rally_veil()
 	var active:=0

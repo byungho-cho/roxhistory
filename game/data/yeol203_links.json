@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "special": [
+    {
+      "members": [
+        "uram",
+        "saebom",
+        "hangyeol"
+      ],
+      "name": "삼혼일격",
+      "trigger": "parry",
+      "parts": [
+        "shield",
+        "wing",
+        "edge"
+      ],
+      "presentation": "res://scripts/yeol203/union.gd",
+      "contact": 210,
+      "rate": 60,
+      "bond": "수호삼결"
+    }
+  ],
+  "general": [],
+  "role_groups": {}
+}

@@ -46,6 +46,8 @@ func build(codex: Control, open_book: Callable) -> void:
 
 
 func set_book_open(index: int) -> void:
+	for node in get_children():
+		if node is Label and node.position.y<160:node.visible=index!=3
 	for book in books: book.visible = index < 0
 	for button in book_buttons:
 		button.clear()
@@ -61,7 +63,7 @@ func cover_texture(index: int) -> AtlasTexture:
 
 
 static func book_bounds(index: int) -> Rect2:
-	return EMPTY_BOOK if index >= 2 else BOOK
+	return EMPTY_BOOK if index in [2,4] else BOOK
 
 
 func art(parent: Control, texture: Texture2D, rect: Rect2) -> TextureRect:

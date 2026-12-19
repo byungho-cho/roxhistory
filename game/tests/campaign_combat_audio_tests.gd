@@ -97,6 +97,11 @@ func run()->void:
 	u.units[1].actor.duration=.8
 	u.units[1].guard_source=3
 	u.units[1].guarded=false
+	u.units[3].move="skill"
+	u.units[3].victim=1
+	u.units[3].parry_id=1
+	u.units[1].parry_try=1
+	u.units[1].parry_error=""
 	u._damage(3,1,1,"skill")
 	check(cues.count("campaign_uram_parry")==1 and not cues.has("campaign_uram_counter"),"Successful parry excludes ordinary counter cue")
 	u.free()

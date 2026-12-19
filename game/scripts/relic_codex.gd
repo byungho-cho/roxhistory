@@ -249,6 +249,7 @@ func _open_study_book(index: int, direction := 0) -> void:
 	if previous >= 0 and not app.reduced_ui_motion():
 		outgoing = canvas
 		remove_child(outgoing)
+	volume = 0
 	current_book = index
 	study.set_book_open(index)
 	chapter = book_chapters[index] if index < book_chapters.size() else 0
@@ -445,14 +446,18 @@ func _render() -> void:
 	var bounds := STUDY.book_bounds(current_book)
 	study.art(canvas,STUDY.PAPER,bounds)
 	_neighbor_books()
-	if current_book >= 2:
+	if current_book == 3:
+		var leaf=preload("res://scripts/yeol203/biographies.gd").new()
+		leaf.host=self
+		leaf.section=volume
+		leaf.hero=hero_id
+		canvas.add_child(leaf)
+		leaf.build()
+		_book_close(Rect2(1371,105,66,66))
+	elif current_book >= 2:
 		_book_close(Rect2(bounds.end.x-112,bounds.position.y+26,60,60))
 		_paper(STUDY.NAMES[current_book],Rect2(bounds.position+Vector2(92,27),Vector2(480,58)),42)
-		if current_book==3:
-			var link:=QuestRewards.gold_button(app,canvas,"OpenFolio",Rect2(bounds.get_center()-Vector2(166,42),Vector2(332,84)),app.open_folio)
-			QuestRewards.caption(app,link,"해동의 서  ·  영웅 소환",Rect2(Vector2.ZERO,link.size),30,Color("42240e"))
-		else:
-			_paper("준비 중",Rect2(bounds.position,bounds.size),63,Color("713b14"),CENTER)
+		_paper("준비 중",Rect2(bounds.position,bounds.size),63,Color("713b14"),CENTER)
 	elif selected >= 0:
 		_header(CHAPTER_RELICS[chapter][selected][1],"")
 		_detail()
@@ -644,6 +649,9 @@ func _book_pointer(id: int, screen_at: Vector2, pressed: bool) -> void:
 		if absf(offset.x) >= 66.0 and absf(offset.x) > absf(offset.y) * 1.35:
 			_swipe_book(1 if offset.x < 0 else -1)
 func _swipe_book(direction: int) -> void:
+	if current_book==3:
+		browse(clampi(volume+direction,0,6))
+		return
 	if selected >= 0:
 		_select_relic(selected + direction, direction < 0)
 	elif current_book < 2:
@@ -974,6 +982,14 @@ func sync_record_playback() -> void:
 	pause_mark.visible = not chapter_record.user_paused
 
 func _process(delta: float) -> void:
+	if is_instance_valid(yeol_screen):
+		_tick_yeol(delta)
+		return
+	if pending_oath and not animating and not app.modal and app.application_active:
+		pending_oath = false
+		if current_book == 3 and volume == 2 and oath_available() and not app.model.state.get("suhosamgyeol_seen",false):
+			play_yeol(false)
+			return
 	_update_record_hold()
 	if not is_instance_valid(player): return
 	sync_record_playback()
@@ -1081,12 +1097,17 @@ func _close_record(under_card := false) -> void:
 	animating = false
 
 func back_from_page() -> void:
+	if is_instance_valid(yeol_screen):
+		_finish_yeol(false)
+		return
 	if has_meta("popup_detail"):
 		queue_free()
 		return
 	if animating: return
 	if current_book < 0:
 		_leave_study()
+	elif current_book==3 and volume>0:
+		browse(0)
 	elif is_instance_valid(player):
 		_request_record_skip()
 	elif selected >= 0:
@@ -1172,3 +1193,138 @@ func _image(parent: Control, file: String, rect: Rect2, stretch := TextureRect.S
 	item.stretch_mode = stretch
 	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return item
+
+var volume:=0
+var hero_id:=0
+func browse(next:int,who:int=-1):
+	if animating or current_book!=3 or app.modal:return
+	if next==volume and (who<0 or hero_id==who):return
+	if who>=0:hero_id=who
+	var backwards:=next<volume
+	var page_style:=PageStyle.TURN if next==0 or volume==0 or ((next>3)!=(volume>3)) else PageStyle.FADE
+	volume=next
+	pending_oath = volume == 2
+	app.audio.cue("leaf_back" if backwards else "leaf_next")
+	if app.reduced_ui_motion():
+		_render()
+		return
+	animating = true
+	var old_page := canvas
+	remove_child(old_page)
+	_render()
+	var next_page := Control.new()
+	next_page.size = DESIGN
+	for item in canvas.get_children():
+		item.reparent(next_page,false)
+	var stage := Control.new()
+	stage.size = DESIGN
+	stage.mouse_filter = Control.MOUSE_FILTER_STOP
+	canvas.add_child(stage)
+	var old_view := _page_buffer(old_page,stage)
+	var new_view := _page_buffer(next_page,stage)
+	_cropped(stage,new_view.get_texture(),Rect2(Vector2.ZERO,DESIGN),Rect2(Vector2.ZERO,DESIGN))
+	var motion := create_tween()
+	if page_style == PageStyle.TURN:
+		var leaf := TurningLeaf.new()
+		leaf.backwards = backwards
+		leaf.before = old_view.get_texture()
+		leaf.after = new_view.get_texture()
+		stage.add_child(leaf)
+		motion.tween_method(func(t: float):
+			leaf.progress = t
+			leaf.queue_redraw()
+		,0.,1.,PAGE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	else:
+		# Dissolve through the same bare paper so the two texts never stack.
+		var region := Rect2(205,98,1247,754)
+		var paper := _cropped(stage,STUDY.PAPER,Rect2(region.position-BOOK_BOUNDS.position,region.size),region)
+		var outgoing := _cropped(stage,old_view.get_texture(),region,region)
+		motion.tween_property(outgoing,"modulate:a",0.,.142).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		motion.tween_property(paper,"modulate:a",0.,.142).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await motion.finished
+	for item in next_page.get_children():
+		item.reparent(canvas,false)
+	stage.hide()
+	stage.queue_free()
+	animating = false
+
+var pending_oath := false
+var yeol_screen: ColorRect
+var yeol_film: Node2D
+var yeol_audio: AudioStreamPlayer
+var yeol_age := 0.0
+var is_sejong := false
+var old_music_db := 0.0
+
+func oath_available() -> bool:
+	var group := preload("res://scripts/hunt_chapter_one_catalog.gd").replay_opening_party(app.hunt_recruitment_clears())
+	return group.has("han") and group.has("uram") and group.has("saebom")
+
+func play_yeol(sejong: bool) -> void:
+	if animating or app.modal or current_book != 3 or volume != (4 if sejong else 2): return
+	if not sejong:
+		if not oath_available(): return
+		if not app.model.state.get("suhosamgyeol_open",false):
+			var next: Dictionary = app.model.state.duplicate(true)
+			next.suhosamgyeol_open = true
+			if not app.model.commit(next): return
+	_cancel_book_pointer()
+	is_sejong = sejong
+	yeol_age = 0.0
+	animating = true
+	yeol_screen = ColorRect.new()
+	yeol_screen.name = "YeolCinema"
+	yeol_screen.color = Color("090f17")
+	yeol_screen.z_index = 100
+	add_child(yeol_screen)
+	yeol_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	yeol_film = preload("res://scripts/yeol203/sequence.gd").new() if sejong else preload("res://scripts/yeol203/oathfilm.gd").new()
+	yeol_screen.add_child(yeol_film)
+	var skip: DemoButton = app.button(yeol_screen,"건너뛰기",_finish_yeol.bind(true))
+	skip.name = "YeolSkip"
+	skip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	skip.size = Vector2(136,48)
+	skip.position = size - skip.size - Vector2(36,24)
+	yeol_audio = AudioStreamPlayer.new()
+	yeol_audio.bus = &"SFX"
+	yeol_audio.stream = preload("res://assets/yeol203/Sejong-02.wav") if sejong else preload("res://assets/yeol203/oath.wav")
+	yeol_screen.add_child(yeol_audio)
+	var bus := AudioServer.get_bus_index(&"BGM")
+	if bus >= 0:
+		old_music_db = AudioServer.get_bus_volume_db(bus)
+		AudioServer.set_bus_volume_db(bus,old_music_db-10.)
+	_tick_yeol(0.)
+	yeol_audio.play()
+
+func _tick_yeol(delta: float) -> void:
+	var dims := Vector2(1920,1080) if is_sejong else Vector2(1280,720)
+	var fit := minf(size.x/dims.x,size.y/dims.y)
+	yeol_film.scale = Vector2.ONE*fit
+	yeol_film.position = (size - dims*fit)*.5
+	yeol_audio.stream_paused = not app.application_active or app.modal
+	if yeol_audio.stream_paused: return
+	yeol_age += delta
+	if is_sejong:
+		yeol_film.frame(yeol_age)
+	else:
+		yeol_film.t = yeol_age
+		yeol_film.queue_redraw()
+		yeol_audio.volume_db = linear_to_db(maxf(.0001,1.-smoothstep(6.78,7.25,yeol_age)))
+	if yeol_age >= (8.0 if is_sejong else 7.26): _finish_yeol(true)
+
+func _finish_yeol(completed: bool) -> void:
+	if not is_instance_valid(yeol_screen): return
+	yeol_audio.stop()
+	var bus := AudioServer.get_bus_index(&"BGM")
+	if bus >= 0: AudioServer.set_bus_volume_db(bus,old_music_db)
+	yeol_screen.hide()
+	yeol_screen.queue_free()
+	yeol_screen = null
+	animating = false
+	if completed and not is_sejong and not app.model.state.get("suhosamgyeol_seen",false):
+		var next: Dictionary = app.model.state.duplicate(true)
+		next.suhosamgyeol_seen = true
+		if app.model.commit(next): _render()
+
+func _exit_tree() -> void:
+	_finish_yeol(false)
