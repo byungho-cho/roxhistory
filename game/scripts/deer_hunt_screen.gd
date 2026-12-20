@@ -2023,7 +2023,10 @@ func _refresh_battle_countdown() -> void:
 
 
 func request_exit() -> void:
-	if is_instance_valid(chapter_closing):return
+	if is_instance_valid(chapter_closing) or direct_replay:return
+	if result_shown and is_instance_valid(power_result) and not app.modal and not app.hunt_auto.locked:
+		if not power_result.dismiss_level_up():power_result.return_village()
+		return
 	if chapter_record_entry:return
 	if _close_party_picker():
 		return
@@ -2734,6 +2737,48 @@ static func projected_body_height(view: Node2D, rig_override: Skeleton3D = null)
 	var cam: Camera3D = view.camera
 	var stride := absf(cam.unproject_position(Vector3.UP).y-cam.unproject_position(Vector3.ZERO).y)
 	return (high-low)*stride*view.display.scale.y*view.scale.y
+
+var direct_replay := false
+
+func replay_ready(party: Array, cells: Array) -> bool:
+	if chapter_record_entry or app.hunt_auto.locked or not app.hunt_stage_is_unlocked(app.hunt_stage):return false
+	if prep_ally_indices!=party or party.is_empty():return false
+	for idx in party:
+		if assigned_cells[idx]<0 or assigned_cells[idx]!=cells[idx]:return false
+	return true
+
+func request_direct_replay(party: Array,cells: Array) -> void:
+	if not replay_ready(party,cells):return
+	direct_replay=true
+	advance_arrival(arrival_duration)
+	settle_age=.19
+	update_actors(0.)
+	# The ordinary start path still validates the selection and persists its formation.
+	var shield:=ColorRect.new()
+	shield.name="ReplayTransition"
+	shield.color=Color("0b1521")
+	shield.z_index=4003
+	shield.mouse_filter=Control.MOUSE_FILTER_STOP
+	add_child(shield)
+	shield.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var started:=false
+	for frame in 300:
+		await get_tree().process_frame
+		if not is_inside_tree() or app.hunt!=self:return
+		if app.modal or not app.application_active or app.hunt_auto.locked:break
+		if arrival_finished and settle_age>=.18 and not start_pending:
+			if replay_ready(party,cells):
+				start_combat()
+				started=transition_elapsed>=0 or running
+			break
+	direct_replay=false
+	if not started:
+		shield.queue_free()
+		return
+	preparation.hide()
+	var t:=shield.create_tween()
+	t.tween_property(shield,"modulate:a",0.,.18 if not app.reduced_ui_motion() else .01)
+	t.tween_callback(shield.queue_free)
 
 func start_combat(automatic := false) -> void:
 	if start_pending or (not automatic and app.hunt_auto.locked): return
@@ -5889,6 +5934,10 @@ func show_result() -> void:
 	var previous_story: Dictionary = app.chapter_one_story_completions() if chapter_story_preview else {}
 	if rules.outcome == "win" and rules.hunter_hp<=0:
 		rules.outcome="loss"
+	var key18:String=ChapterOneCatalog.ALL_KEYS[chapter_story_number-1] if chapter_story_number>0 else ""
+	var old18:=int(app.model.state.get(ChapterOneCatalog.BEST_STARS_KEY,{}).get(key18,0))
+	var mastery18=preload("res://scripts/auto_mastery158.gd")
+	var rank18:int=mastery18.level(mastery18.read(app.model.state,chapter_story_number))
 	var earned_stars:=3
 	var reward:Dictionary={}
 	if rules.outcome == "win":
@@ -5939,6 +5988,20 @@ func show_result() -> void:
 		result.stars=earned_stars
 		result.reward=reward
 	result.progression_advanced=app.chapter_one_story_completions()!=previous_story if chapter_story_preview else int(app.model.state.get("hunt_cleared",0))>previous_progress
+	result.previous_stars=old18
+	result.rank_before=rank18
+	result.rank_after=mastery18.level(mastery18.read(app.model.state,chapter_story_number))
+	result.saved_stars=int(app.model.state.get(ChapterOneCatalog.BEST_STARS_KEY,{}).get(key18,0))
+	result.story_number=chapter_story_number
+	if is_instance_valid(chapter_story_battle):
+		var combat=chapter_story_battle
+		result.clock=combat.battle_elapsed()
+		result.limit_sec=float(combat.story_encounter.seconds)
+		result.fallen=_has_fallen_ally()
+		if combat.assist_count==0:result.guard_log.assign(combat.result_guard_log)
+		if combat.units.size()==combat.ally_slots+1 and chapter_story_number%5==0:
+			var foe:Dictionary=combat.units[combat.ally_slots]
+			result.hp_left=clampi(roundi(100.*foe.hp/maxf(1.,foe.max_hp)),1,100) if foe.hp>0 else 0
 	power_result = result
 	add_child(result)
 	result.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

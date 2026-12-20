@@ -53,6 +53,93 @@ var coin_count: Label
 var progress_note: Label
 var result_audio: AudioStreamPlayer
 var sound_started := false
+var previous_stars:=0
+var saved_stars:=0
+var rank_before:=0
+var rank_after:=0
+var story_number:=0
+var clock:=-1.
+var limit_sec:=0.
+var hp_left:=-1
+var fallen:=false
+var guard_log:Array[String]=[]
+var detail:Label
+var map_link:DemoButton
+var record_broken:=false
+var accent:AudioStreamPlayer
+var chimed:=false
+var route_fade:ColorRect
+
+func return_village():
+	if not is_instance_valid(level_panel) and not has_node("StoryArrival"):_leave(app.leave_hunt_result_to_village)
+
+func retry_now():
+	var old=app.hunt
+	var team:Array=old.prep_ally_indices.duplicate()
+	var spots:Array=old.assigned_cells.duplicate()
+	if not old.replay_ready(team,spots):
+		app.retry_hunt()
+		return
+	app.retry_hunt()
+	if is_instance_valid(app.hunt) and app.hunt!=old:app.hunt.request_direct_replay(team,spots)
+
+func update_summary():
+	var text:=""
+	var hint:=""
+	var time_text:="%.2f초"%clock
+	if won:
+		record_broken=previous_stars>0 and stars>previous_stars and saved_stars==stars
+		var goal:=""
+		if not first_story_attempt and limit_sec>0 and story_number>1 and stars<3:
+			var target:=3 if stars==2 else 2
+			var cut:=clock-limit_sec/float(target)
+			if target==3 and fallen:
+				goal="별 3개 목표  ·  전원 생존%s"%("  /  %.2f초 이내"%[snappedf(limit_sec/3.,.01)] if cut>0 else "")
+			elif cut>0:
+				goal="별 %d개까지  %.2f초 단축"%[target,maxf(.01,snappedf(cut,.01))]
+		text=("전투 시간  "+time_text) if clock>=0 else "전투 완료"
+		if record_broken:text="최고 기록 경신   ·   별 %d개 → %d개"%[previous_stars,stars]
+		if reward.get("discovery",false):
+			hint="숨은 길을 발견했습니다"
+		elif reward.has("joined"):hint=("가희" if reward.joined=="gahui" else "바우")+" 합류"
+		elif reward.get("show_closing",false):hint="제5장 완료"
+		elif rank_after>rank_before:hint="자동 전투 숙련도 상승   ·   Lv.%d"%rank_after
+		elif not goal.is_empty():hint=goal
+		elif progression_advanced:hint="다음 전장 해금" if app.next_hunt_stage_id()>=0 else "전장 첫 승리"
+		elif record_broken:hint="전투 시간  "+time_text
+		elif saved_stars>0:hint="이 전장 최고 기록   ·   별 %d개"%saved_stars
+		else:hint="전장 선택에서 기록을 확인하세요"
+		progress_note.text=text
+	else:
+		var wiped:=not participants.is_empty() and participants.all(func(p):return p.dead)
+		if wiped and clock>=0:text="전원 쓰러짐   ·   %.2f초 생존"%clock
+		elif limit_sec>0 and clock>=limit_sec-.001:text="시간 초과"
+		else:text="전투 종료"
+		if hp_left>0 and not wiped:text+="   ·   보스 체력 %d%% 남음"%hp_left
+		hint="영웅을 눌러 전력을 높여 보세요" if not first_story_attempt else "다시 준비해 도전해 보세요"
+		if wiped and guard_log.size()<2 and not first_story_attempt:
+			hint="영웅의 레벨과 배치를 확인해 보세요"
+		elif not guard_log.is_empty() and guard_log.all(func(n):return n=="조금 빨랐어요"):
+			hint="패링이 빨랐어요. ‘지금 패링!’에 맞춰 보세요"
+		elif not guard_log.is_empty() and guard_log.all(func(n):return n=="조금 늦었어요"):
+			hint="패링이 늦었어요. 신호가 뜨면 눌러 보세요"
+		elif hp_left in range(1,11):hint="거의 다 왔어요. 한 번 더 도전해 보세요"
+		title_group.get_node("DefeatMessage").text=text
+	write(title_group,hint,Rect2(0,379 if won else 207,432,28),17 if won else 15,Color("673812" if won else "b9d3e7"))
+	detail=title_group.get_child(-1)
+	detail.name="ResultHint"
+	detail.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	if won:
+		detail.add_theme_color_override("font_shadow_color",Color("fff9da",.92))
+		detail.add_theme_constant_override("shadow_offset_x",0)
+		detail.add_theme_constant_override("shadow_offset_y",1)
+		detail.add_theme_color_override("font_outline_color",Color("fff9dc",.65))
+		detail.add_theme_constant_override("outline_size",2)
+	accent=AudioStreamPlayer.new()
+	accent.bus=&"SFX"
+	accent.stream=preload("res://scripts/result191/record18.res") if record_broken else (preload("res://scripts/result191/award18.res") if won else preload("res://scripts/result191/resolve18.res"))
+	add_child(accent)
+
 
 func section(parent: Node, named: String) -> Control:
 	var layer := Control.new()
@@ -90,6 +177,7 @@ func _ready() -> void:
 		write(title_group,"전력을 정비하고 다시 도전하세요.",Rect2(0,160,432,32),20,Color("f4e7cc"))
 		title_group.get_child(title_group.get_child_count()-1).name="DefeatMessage"
 		if not first_story_attempt:build_participants()
+	update_summary()
 	result_audio = AudioStreamPlayer.new()
 	result_audio.bus=&"SFX"
 	result_audio.name="Res065OneShot"
@@ -138,21 +226,43 @@ func stage_caption()->String:
 
 func build_header() -> void:
 	header = section(plate,"Res065StageHeader")
-	village_back=app.button(header,"",func(): _leave(app.leave_hunt_result_to_village))
+	village_back=app.button(header,"",return_village)
 	village_back.name="ResultBackToVillage"
 	village_back.position=Vector2(-5,-5)
-	village_back.size=Vector2(51,52)
+	village_back.size=Vector2(100,52)
 	for state in ["normal","hover","pressed","focus"]:
 		village_back.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	app.picture(village_back,preload("res://assets/ui/combat-stone-00119/back.png"),Rect2(5,5,41,41))
+	write(village_back,"마을",Rect2(43,6,51,40),17,Color("fff2d2"))
+	var home=village_back.get_child(-1)
+	home.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	home.add_theme_color_override("font_outline_color",Color("172333",.85))
+	home.add_theme_constant_override("outline_size",4)
+	village_back.accessibility_name="마을로"
 
 func build_actions() -> void:
 	result_actions = section(plate,"ResultActions")
 	result_actions.position = Vector2(575,449)
-	var a := result_button(result_actions,"전장 선택" if won else "마을로",0,false,app.close_hunt if won else app.leave_hunt_result_to_village)
-	var b := result_button(result_actions,"이어서 하기" if won else "다시 준비",CTA_WIDTH+16.,true,app.prepare_next_hunt if won else app.retry_hunt)
-	a.name = "ResultStageSelect" if won else "ResultLeave"
+	var quick:bool=not first_story_attempt and not app.hunt.chapter_record_entry and story_number>=5 and not app.hunt_auto.locked
+	var next:bool=won and app.next_hunt_stage_id()>=0
+	var repeat:bool=won and quick and next
+	var edit:bool=not won and quick
+	var a := result_button(result_actions,("한 번 더" if repeat else "전장 선택") if won else ("편성 변경" if edit and app.hunt._free_formation() else ("다시 준비" if edit else "마을로")),0,false,(retry_now if repeat else app.close_hunt) if won else (app.retry_hunt if edit else app.leave_hunt_result_to_village))
+	var b := result_button(result_actions,"다음 전장" if won else ("재도전" if edit else "다시 준비"),CTA_WIDTH+16.,true,app.prepare_next_hunt if won else (retry_now if edit else app.retry_hunt))
+	a.name = ("ResultRepeat" if repeat else "ResultStageSelect") if won else ("ResultChange" if edit else "ResultLeave")
 	b.name = "ResultNextStage" if won else "ResultRetry"
+	if repeat:
+		map_link=app.button(title_group,"전장 선택",func():_leave(app.close_hunt))
+		map_link.name="ResultStageSelect"
+		map_link.position=Vector2(144,475)
+		map_link.custom_minimum_size=Vector2.ZERO
+		map_link.size=Vector2(144,45)
+		map_link.add_theme_font_size_override("font_size",16)
+		map_link.add_theme_font_override("font",RESULT_SERIF)
+		for state in ["normal","hover","pressed","focus","disabled"]:map_link.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		for state in ["font_color","font_hover_color","font_pressed_color"]:map_link.add_theme_color_override(state,Color("fff0cd"))
+		map_link.add_theme_constant_override("outline_size",3)
+		map_link.add_theme_color_override("font_outline_color",Color("233334",.84))
 	for item in [a,b]:
 		item.position.y = 0.0
 		item.size = Vector2(CTA_WIDTH,40)
@@ -232,6 +342,7 @@ func open_level_up(hero:String)->void:
 	add_child(level_panel);level_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	level_panel.z_index=3000
 	plate.hide();set_process(false)
+	accent.stream_paused=true
 	if is_instance_valid(result_video):result_video.paused=true
 	if is_instance_valid(result_audio):result_audio.stream_paused=true
 
@@ -318,15 +429,24 @@ func update_reveal() -> void:
 	village_back.disabled=false
 	title_group.modulate.a=1.0
 	var message=title_group.get_node_or_null("DefeatMessage")
-	if message:message.modulate.a=smoothstep(2.27,2.66,elapsed)
+	if message:message.modulate.a=smoothstep(.68,1.08,elapsed)
+	detail.modulate.a=smoothstep(2.90,3.23,elapsed) if won else smoothstep(1.22,1.59,elapsed)
+	if is_instance_valid(map_link):
+		map_link.modulate.a=smoothstep(3.2,3.49,elapsed)
+		map_link.visible=map_link.modulate.a>0.
+	if elapsed>=(2.67 if record_broken else (2.32 if won else 2.44)) and not chimed:
+		chimed=true
+		if app.audio.enabled and app.audio.active and not presentation_skipped and not reduced_motion:accent.play()
 
 	if not won and not is_instance_valid(ceremony) and result_title_art.material:result_title_art.material.set_shader_parameter("age",2. if reduced_motion or presentation_skipped else elapsed)
 	if is_instance_valid(title_ash):title_ash.sample(elapsed,reduced_motion or presentation_skipped)
 	var rows=title_group.get_node_or_null("ResultParticipants")
-	if rows:rows.modulate.a=smoothstep(2.3,2.7,elapsed)
+	if rows:
+		rows.modulate.a=smoothstep(2.3,2.7,elapsed)
+		for portrait in rows.get_children():portrait.visible=rows.modulate.a>0 and portrait.modulate.a>0
 	result_actions.visible=elapsed >= (3.2 if won else 2.74)
 	if is_instance_valid(progress_note):
-		progress_note.modulate.a=smoothstep(3.20,3.80,elapsed)
+		progress_note.modulate.a=smoothstep(2.55,2.85,elapsed)
 	for i in star_labels.size():
 		var beat: float = STAR_TIMES[i]
 		var reveal := smoothstep(beat,beat+.14,elapsed)
@@ -339,7 +459,7 @@ func update_reveal() -> void:
 			coin_count.modulate.a=smoothstep(2.30,2.52,elapsed)
 
 func _input(event: InputEvent) -> void:
-	if is_instance_valid(level_panel) or not is_visible_in_tree() or not app.application_active:
+	if leaving or is_instance_valid(level_panel) or not is_visible_in_tree() or not app.application_active:
 		return
 	var pointer: int
 	if event is InputEventScreenTouch:
@@ -349,6 +469,10 @@ func _input(event: InputEvent) -> void:
 	else:
 		return
 	if event.is_pressed() and not event.is_canceled():
+		if leaving or app.modal or app.hunt_auto.locked:return
+		for btn in [village_back,map_link]+result_actions.get_children()+([] if not title_group.has_node("ResultParticipants") else title_group.get_node("ResultParticipants").get_children()):
+			if is_instance_valid(btn) and btn.is_visible_in_tree() and not btn.disabled and Rect2(Vector2.ZERO,btn.size).has_point(btn.get_global_transform_with_canvas().affine_inverse()*event.position):
+				return
 		var initial_seconds := VICTORY_INITIAL_SECONDS if won else DEFEAT_INITIAL_SECONDS
 		if presentation_skipped or elapsed >= initial_seconds:
 			return
@@ -364,6 +488,7 @@ func _input(event: InputEvent) -> void:
 
 func skip_presentation() -> void:
 	presentation_skipped = true
+	accent.stop()
 	app.audio.stop_hunt_result_bgm()
 	elapsed = VICTORY_INITIAL_SECONDS if won else DEFEAT_INITIAL_SECONDS
 	if is_instance_valid(result_video):
@@ -385,6 +510,7 @@ func _process(delta: float) -> void:
 		result_video.paused=not app.application_active
 	if is_instance_valid(result_audio):
 		result_audio.stream_paused=not app.application_active
+	accent.stream_paused=not app.application_active or is_instance_valid(level_panel)
 	if not app.application_active: return
 	var animating:=elapsed<5.5 or (is_instance_valid(result_video) and result_video.is_playing())
 	elapsed+=delta
@@ -409,11 +535,22 @@ func apply_text_shadow(label: Label) -> void:
 	label.add_theme_constant_override("shadow_offset_y",2)
 
 func _leave(callback: Callable) -> void:
-	if leaving or app.hunt_preparing:
+	if leaving or app.hunt_preparing or app.modal or app.hunt_auto.locked or is_instance_valid(level_panel):
 		return
 	leaving = true
 	result_audio.stop()
-	callback.call()
+	accent.stop()
+	if callback==retry_now and not reduced_motion:
+		route_fade=ColorRect.new()
+		route_fade.color=Color("0b1521")
+		route_fade.modulate.a=0.
+		add_child(route_fade)
+		route_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		await route_fade.create_tween().tween_property(route_fade,"modulate:a",1.,.15).finished
+	if app.application_active and not app.modal and not app.hunt_auto.locked and app.hunt==get_parent():callback.call()
+	if not is_inside_tree():return
+	if is_instance_valid(route_fade):route_fade.queue_free()
+	if not app.hunt_preparing and app.hunt==get_parent():leaving=false
 	# A canceled async warm-up leaves this result visible and usable.
 	if app.hunt_preparing:
 		while is_inside_tree() and app.hunt_preparing:

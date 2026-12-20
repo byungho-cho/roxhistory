@@ -108,8 +108,8 @@ func setup(owner_ui):
         for star_label in ui.star_labels:star_label.hide()
         ui.reward_group.get_node("RewardChip").hide()
         ui.reward_group.position=Vector2(cx-104.,cy+293.)
-        ui.progress_note.position=Vector2(0.,355.)
-        ui.progress_note.add_theme_font_size_override("font_size",17)
+        ui.progress_note.position=Vector2(0.,348.)
+        ui.progress_note.add_theme_font_size_override("font_size",20)
         ui.progress_note.add_theme_color_override("font_color",Color("462914"))
         for node in [ui.progress_note,ui.stage_label]:
             node.add_theme_color_override("font_color",Color("492710"))
@@ -133,12 +133,12 @@ func setup(owner_ui):
             ui.plate.add_child(mist)
             ui.plate.move_child(mist,ui.smoke.get_index()+1)
         var message=ui.title_group.get_node("DefeatMessage")
-        message.position=Vector2(0.,192.)
-        message.add_theme_font_size_override("font_size",18)
+        message.position=Vector2(0.,174.)
+        message.add_theme_font_size_override("font_size",21)
         message.add_theme_color_override("font_color",Color("e1e9ef"))
         if is_instance_valid(ui.participants_heading):
             ui.participants_heading.text="영웅 레벨업"
-            ui.participants_heading.position=Vector2(0.,237.)
+            ui.participants_heading.position=Vector2(0.,242.)
             ui.participants_heading.add_theme_font_size_override("font_size",16)
             ui.participants_heading.add_theme_color_override("font_color",Color("ffe3a3"))
             atlas=ui.title_group.get_node("ResultParticipants")
@@ -340,13 +340,21 @@ func _draw():
     rule(55.,maxf(67.,ui.stage_label.get_theme_font("font").get_string_size(ui.stage_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x*.5+16.),108.,c,gate)
     if won:
         var count=ui.star_labels.size()
+        for k in range(count,3):
+            var at=Vector2((k-1)*58.,235. if k==1 else 241.)
+            var path=PackedVector2Array()
+            for i in 10:path.append(at+Vector2.from_angle(-PI*.5+i*PI/5.)*(1. if k!=1 else 1.18)*(21. if i%2==0 else 10.8))
+            var a=smoothstep(.55,.87,tm)
+            draw_colored_polygon(path,Color("854722",.24*a))
+            path.append(path[0])
+            draw_polyline(path,Color("6f421c",.56*a),1.4,true)
         for j in count:
             var age=tm-ui.STAR_TIMES[j]
             if age<0.:continue
             var a=smoothstep(0.,.13,age)
             var k=1.+.38*(1.-a)-.078*exp(-pow((age-.14)/.046,2.))+.032*exp(-pow((age-.232)/.06,2.))
-            var middle=j*2==count-1
-            var at=Vector2((j-(count-1)*.5)*58.,(235. if middle else 241.)-12.*(1.-a))
+            var middle=j==1
+            var at=Vector2((j-1)*58.,(235. if middle else 241.)-12.*(1.-a))
             var flash=exp(-pow((age-.14)/.12,2.))
             glow(at,39.,Color("ffa12c"),a*(.26+flash*.71))
             medal(at,(26. if middle else 21.)*k,a)
@@ -372,7 +380,7 @@ func _draw():
                 glint(Vector2(d*84.,plate_y()),15.,cream,.75*exp(-pow((tm-2.42)/.14,2.)))
     elif is_instance_valid(atlas):
         var a=smoothstep(2.27,2.62,tm)
-        rule(249.,59.,96.,gold,a)
+        rule(254.,59.,96.,gold,a)
         for j in atlas.get_child_count():
             var at=atlas.position+atlas.get_child(j).position+Vector2(-168.,44.)
             draw_circle(at,42.,Color("0d1520",a),true,-1.,true)
@@ -398,10 +406,26 @@ func details():
             for dy in [-2.,2.]:
                 var p=at+Vector2(0,dy)
                 deco.draw_polyline(PackedVector2Array([p+Vector2(-4.,1.4),p-Vector2(0.,1.8),p+Vector2(4.,1.4)]),Color("ffdc88",alpha),1.9,true)
+    if is_instance_valid(ui.map_link) and ui.map_link.visible:
+        for d in [-1.,1.]:
+            var at=Vector2(d*49.,498.)
+            var c=Color("fff4d4",.87*ui.map_link.modulate.a)
+            deco.draw_line(at,at+Vector2(23.*d,0),c,1.,true)
+            diamond(at,2.8,2.8,c,deco)
+    if won and ui.record_broken:
+        for d in [-1.,1.]:
+            var p=Vector2(d*160.,364.)
+            var a=smoothstep(2.55,2.85,tm)
+            diamond(p,3.5,5.,Color("9c5f20",a),deco)
+            accent_flash(p,17.,cream,.92*exp(-pow((tm-2.91)/.19,2.)))
     if not ui.result_actions.visible:return
     for pair in controls:
         var btn=pair[0]
         if not btn.visible:continue
+        if pair[1] and motion and tm<4.4:
+            var u=clampf((tm-(3.49 if won else 3.03))/.54,0.,1.)
+            var p=ui.result_actions.position-position+btn.position+Vector2(12.+u*148.,5.)
+            accent_flash(p,10.,cream,.84*sin(u*PI))
         var alpha=ui.result_actions.modulate.a
         var at=ui.result_actions.position-position+btn.position+Vector2(86.,24.6)
         for d in [-1.,1.]:
@@ -643,3 +667,9 @@ const TRACKS=[
         [Vector2(367,175),OFF],
     ],
 ]
+
+func accent_flash(p:Vector2,r:float,c:Color,a:float):
+    if a<.01:return
+    for i in range(4,0,-1):deco.draw_circle(p,i*2.,Color(c,a*.1))
+    diamond(p,r,1.,Color(c,a),deco)
+    diamond(p,1.,r*.8,Color(c,a),deco)

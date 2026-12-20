@@ -87,6 +87,8 @@ const Pulse156 = preload("res://scripts/parry_pulse_156.gd")
 func _guard_time(source: int) -> float:
 	return float(units[source].contact)-float(units[source].age)
 
+var result_guard_log: Array[String] = []
+
 func _guard_result(i:int, ok:bool) -> void:
 	if not _parry_feedback_enabled(): return
 	var source := units[i]
@@ -104,6 +106,7 @@ func _guard_result(i:int, ok:bool) -> void:
 		guard_note = str(u.get("parry_error",""))
 	else:
 		guard_note = ""
+	if not guard_note.is_empty() and not auto_skills: result_guard_log.append(guard_note)
 	guard_note_until = input_seconds + (1.0 if ok else 1.12)
 	if u.get("parry_try",-1) == source.get("parry_id",-2):
 		u.erase("parry_try")

@@ -9,7 +9,7 @@ const INK := Color("20170e")
 const CREAM := Color("fffaf3")
 const GOLD := Color("ffd475")
 const SPEAKERS := {
-	"ch4-05": ["어른", Color("f4e1b4")], "ch4-10": ["새봄", Color("d3ebc3")],
+	"ch4-08": ["어른", Color("f4e1b4")], "ch4-22": ["새봄", Color("d3ebc3")],
 	"ch2-08": ["한결", Color("f4e1b4")], "ch3-16": ["우람", Color("c9e7eb")],
 	"ch1-21": ["한결", Color("f4e1b4")], "ch1-22": ["한결", Color("f4e1b4")],
 	"ch1-23": ["새봄", Color("d3ebc3")], "ch1-24": ["우람", Color("c9e7eb")],

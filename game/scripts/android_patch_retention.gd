@@ -91,7 +91,7 @@ const RETIRED_554 := {
 }
 
 static func retire_554(app:Node,updates:Control)->void:
-	if not OS.has_feature("android") or updates.windows_channel or updates.channel_base!="0.568.568":return
+	if not OS.has_feature("android") or updates.windows_channel or updates.channel_base!="0.569.569":return
 	var root:=DirAccess.open("user://")
 	if not root or root.is_link("rox-patches-0.554.554"):return
 	var dir:=DirAccess.open("user://rox-patches-0.554.554")
