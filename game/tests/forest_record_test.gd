@@ -119,6 +119,8 @@ func run() -> void:
 					seen[r.caption_index]=true
 					await process_frame
 				check(seen.size()==r.cues.size()+1,"full playback")
+				check(is_instance_valid(app.record_credits),"historical credits before reward")
+				await create_timer(6.8).timeout
 				check(app.modal,"first reward popup")
 				if app.modal: app.close_modal()
 				await process_frame
