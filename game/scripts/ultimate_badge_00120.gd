@@ -3,8 +3,8 @@ extends Control
 const Art=preload("res://scripts/hunt_match_art.gd")
 const DIR="res://assets/ui/hud-00120/"
 const BURSTS={
-	"hangyeol":[preload(DIR+"han-cast-ring.svg"),preload(DIR+"han-cast-flash.svg"),preload(DIR+"han-spark-small.svg")],
-	"saebom":[preload(DIR+"saebom-cast-ring.svg"),preload(DIR+"saebom-cast-flash.svg"),preload(DIR+"saebom-spark-small.svg")],
+	"hangyeol":[preload(DIR+"han-cast-ring.svg"),preload(DIR+"cast-flash.svg"),preload(DIR+"han-spark-small.svg")],
+	"saebom":[preload(DIR+"saebom-cast-ring.svg"),preload(DIR+"cast-flash.svg"),preload(DIR+"saebom-spark-small.svg")],
 	"warm":[preload(DIR+"cast-ring.svg"),preload(DIR+"cast-flash.svg"),preload(DIR+"spark-small.svg")]
 }
 var ready_age:=INF

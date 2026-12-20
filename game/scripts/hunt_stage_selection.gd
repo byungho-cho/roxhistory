@@ -637,7 +637,7 @@ func draw_page() -> void:
 	reset.name="HuntSelectionReset"
 	reset.visible = not app.chapter_one_story_completions().is_empty()
 	reset.accessibility_name="사냥 초기화"
-	app.picture(reset,preload(D0097+"figma-final/reset-silver.png"),Rect2(Vector2.ZERO,reset.size)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	app.picture(reset,preload("res://assets/ui/d0049/button-stone-silver@2x.png"),Rect2(Vector2.ZERO,reset.size)).stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	engraved_title(reset,"사냥 초기화",Rect2(Vector2.ZERO,reset.size),20,Color("171411"),Color("bcaA90"))
 	var rules := action(top_group,Rect2(1479+margin.x,61,147,55),open_rules)
 	info_button=action(top_group,Rect2(rules.position.x-108,46,92,85),_toggle_information)

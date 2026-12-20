@@ -44,7 +44,7 @@ func box(parent:Control,r:Rect2,fill:Color,radius:=10,edge:=Color("ffffff33"))->
 
 func art(parent:Control,key:String,r:Rect2)->TextureRect:
 	var obj:=TextureRect.new()
-	obj.texture=load(ART+key)
+	obj.texture=load(("res://assets/ui/craft173/" if key.begins_with("gem-") else ART)+key)
 	obj.mouse_filter=MOUSE_FILTER_IGNORE
 	obj.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	obj.expand_mode=TextureRect.EXPAND_IGNORE_SIZE

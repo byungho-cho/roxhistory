@@ -46,7 +46,7 @@ func icon(job:String)->Texture2D:
 		"farmer":return preload("res://assets/ui/resources-approved-v001/seeds.png")
 		"guard":return preload("res://assets/ui/construction-side-v006/outpost.png")
 		"wood","stone":return DemoArt.icon(job)
-	return preload("res://assets/ui/resident-work-v001/resident.png")
+	return preload("res://assets/ui/resources-approved-v001/resident.png")
 func art(parent:Control,texture:Texture2D,dimensions:Vector2)->TextureRect:
 	var image:=TextureRect.new();image.texture=texture;image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;image.custom_minimum_size=dimensions;image.mouse_filter=Control.MOUSE_FILTER_IGNORE;parent.add_child(image);return image
 func style_scroll(bar: ScrollBar, vertical: bool) -> void:

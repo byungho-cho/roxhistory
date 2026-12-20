@@ -11,8 +11,8 @@ func asset(path):
 func _init():
  for j in 8:glyph.append(asset("type"+str(j)))
  for j in 2:readings.append(asset("line"+str(j)))
- chop=asset("seal")
- wash=asset("sumi")
+ chop=preload("res://assets/links211/Trinity/seal.png")
+ wash=preload("res://assets/links211/Trinity/sumi.png")
  var g=Gradient.new()
  g.offsets=PackedFloat32Array([0.,.14,.48,1.])
  g.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.71),Color(1,1,1,.22),Color.TRANSPARENT])

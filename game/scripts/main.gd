@@ -916,6 +916,7 @@ func show_mounted_patch_notes() -> void:
 		return
 	mounted_notes_checked = true
 	var updates := get_node("/root/PatchBootstrap/Overlay")
+	preload("res://scripts/android_patch_retention.gd").retire_554(self,updates)
 	var installed: Dictionary = updates.cached
 	var version := str(ProjectSettings.get_setting("application/config/version"))
 	var commit := str(ProjectSettings.get_setting("roxhistory/update/source_commit",""))
