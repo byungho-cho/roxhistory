@@ -35,7 +35,7 @@ static func entries(app:Node)->Array[Dictionary]:
 		{"id":"ShowBoundary","title":"빨간 마을 경계선","kind":"toggle",
 			"value":app.model.debug_show_boundary,"read":func():return app.model.debug_show_boundary,
 			"changed":func(enabled:bool):app.model.set_debug_show_boundary(enabled)},
-		{"id":"FillResources","title":"자원 채우기 · 자원바를 눌러 100개 추가","kind":"toggle",
+		{"id":"FillResources","title":"자원 채우기 · 길게 누르면 100개씩 추가","kind":"toggle",
 			"value":app.model.debug_resource_refill,"read":func():return app.model.debug_resource_refill,
 			"changed":func(enabled:bool):app.model.set_debug_resource_refill(enabled)},
 		{ "id":"ResetHeroGrowth", "title":"캐릭터 레벨 초기화", "kind":"action",

@@ -57,6 +57,13 @@ var utility:=Glass.new(true)
 var profile:=Glass.new()
 var resource_capacities:Dictionary={}
 var refill_targets:Dictionary={}
+const REFILL_DELAY:=0.75
+const REFILL_INTERVAL:=0.5
+var refill_key:=""
+var refill_pointer:=-1
+var refill_origin:=Vector2.ZERO
+var refill_wait:=0.
+var refill_started:=false
 # Original portrait pixels, clipped to the hair/shoulders instead of its baked gold ring.
 const COUNT_DURATION:=0.35
 var resource_counts:Dictionary={}
@@ -72,7 +79,7 @@ var minimap:LiveMinimap
 var location_marker_texture:Texture2D=VillageHudArt.POINTER
 
 func fixed_resources()->bool:
-	return guide_only or hud_reveal<1. or app.model.debug_resource_refill
+	return guide_only or hud_reveal<1.
 
 func detail_amount()->float:
 	return 1. if fixed_resources() else smoothstep(0.,1.,progress)
@@ -162,13 +169,10 @@ func _ready() -> void:
 	resource_toggle.pressed.connect(toggle_resources)
 	add_child(resource_toggle)
 	for key in ["wood","stone","tokens","diamonds"]:
-		var target:=DemoButton.new()
+		var target:=Control.new()
 		target.name=key.capitalize()+"RefillTarget"
-		target.flat=true
-		target.focus_mode=Control.FOCUS_NONE
-		for style in ["normal","hover","pressed","focus","disabled","hover_pressed"]:
-			target.add_theme_stylebox_override(style,StyleBoxEmpty.new())
-		target.pressed.connect(refill_resource.bind(key))
+		target.mouse_filter=Control.MOUSE_FILTER_STOP
+		target.gui_input.connect(refill_input.bind(key))
 		add_child(target)
 		refill_targets[key]=target
 	sync_resource_counts(true)
@@ -358,11 +362,56 @@ func layout_refill_targets()->void:
 		app.resident_panel.counter_button.size=resident.size
 	resource_toggle.set_meta("semantic_text","자원 접기" if pinned or peek>0. else "자원 자세히 보기")
 	for key in refill_targets:
-		var target:DemoButton=refill_targets[key]
+		var target:Control=refill_targets[key]
 		var bounds:=slot(key)
 		target.position=bounds.position
 		target.size=bounds.size
-		target.visible=not guide_only and app.model.debug_resource_refill
+		target.visible=not fixed_resources() and app.model.debug_resource_refill
+
+func can_refill()->bool:
+	return app.model.debug_resource_refill and not fixed_resources() and is_visible_in_tree() and app.application_active and app.screen=="play" and not (app.modal or app.world_map_open or app.map_transition_active)
+
+func cancel_refill()->void:
+	refill_key=""
+
+func refill_input(event:InputEvent,key:String)->void:
+	var touch:=event is InputEventScreenTouch or event is InputEventScreenDrag
+	if not touch and not (event is InputEventMouseButton or event is InputEventMouseMotion):return
+	if event is InputEventMouseButton and event.button_index!=MOUSE_BUTTON_LEFT:return
+	var pointer:int=event.index if touch else -1
+	var target:Control=refill_targets[key]
+	# The rail slides when stock changes. Track the finger in viewport coordinates.
+	var point:Vector2=target.get_global_transform_with_canvas()*event.position
+	var contact:=event is InputEventScreenTouch or event is InputEventMouseButton
+	if contact and event.pressed:
+		if refill_key!="" or not can_refill():return
+		refill_key=key
+		refill_pointer=pointer
+		refill_origin=point
+		refill_wait=REFILL_DELAY
+		refill_started=false
+		return
+	if refill_key!=key or pointer!=refill_pointer:return
+	if point.distance_to(refill_origin)>12. or not can_refill() or (contact and event.canceled):
+		cancel_refill()
+	elif contact:
+		cancel_refill()
+		if not refill_started:toggle_resources()
+
+func advance_refill(delta:float)->void:
+	if refill_key=="":return
+	if not can_refill() or not refill_targets[refill_key].visible:
+		cancel_refill()
+		return
+	refill_wait-=delta
+	if refill_wait>0.00001:return
+	refill_started=true
+	refill_wait=REFILL_INTERVAL
+	refill_resource(refill_key)
+
+func _notification(what:int)->void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_EXIT_TREE]:
+		cancel_refill()
 
 func refill_resource(key:String)->void:
 	if app.modal or app.world_map_open or app.map_transition_active or not app.application_active:return
@@ -376,6 +425,7 @@ func refill_resource(key:String)->void:
 		queue_redraw()
 
 func clear_effects() -> void:
+	cancel_refill()
 	peek=0.
 	quiet=0.
 	pinned=false
@@ -431,6 +481,7 @@ func advance_resource_counts(delta:float)->bool:
 	return changed
 func _process(delta: float) -> void:
 	if not is_instance_valid(app.model):return
+	advance_refill(delta)
 	update_resources(delta)
 	var quest_active := advance_quest_flights(delta)
 	if not story_receipts.is_empty():
