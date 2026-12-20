@@ -1,98 +1,331 @@
 {
   "chapter": 2,
-  "picture_duration": 61,
+  "picture_duration": 109,
   "playback_rate": 1,
   "cues": [
     {
-      "id": "ch2-01",
-      "text": "석기 시대 사람들에겐 어둠이 무서웠을지도 모른다.",
-      "voice_start": 7.72,
-      "voice_end": 10.691,
-      "reveal_start": 7.48,
-      "full_reveal": 10.691,
-      "hold_until": 12.65,
-      "highlights": []
+      "text": "인류는 불을 다루기 시작했다.",
+      "reveal_start": 7.42,
+      "hold_until": 9.97,
+      "highlights": [
+        "불"
+      ],
+      "brush_audio_already_baked_at": 8.09,
+      "id": "ch2-567-01",
+      "voice_start": 7.42,
+      "voice_end": 9.87,
+      "full_reveal": 7.54,
+      "opacity_exit_start": 9.82
     },
     {
-      "id": "ch2-02",
-      "text": "어쩌면 훗날 금굴이라 불린 곳에서 날이 밝기를 기다렸을지도 모른다.",
-      "voice_start": 13.46,
-      "voice_end": 18.351,
-      "reveal_start": 12.95,
-      "full_reveal": 18.351,
-      "hold_until": 21.32,
+      "text": "이제 어둠도, 추위도, 사나운 짐승도…",
+      "reveal_start": 10.23,
+      "hold_until": 13.86,
+      "highlights": [],
+      "id": "ch2-567-02",
+      "voice_start": 10.23,
+      "voice_end": 13.76,
+      "full_reveal": 10.35,
+      "opacity_exit_start": 13.71
+    },
+    {
+      "text": "더는 두려울 게 없었다.",
+      "reveal_start": 14.04,
+      "hold_until": 16.27,
+      "highlights": [],
+      "id": "ch2-567-03",
+      "voice_start": 14.04,
+      "voice_end": 16.17,
+      "full_reveal": 14.16,
+      "opacity_exit_start": 16.12
+    },
+    {
+      "text": "…라고 생각했을지도 모른다.",
+      "reveal_start": 16.99,
+      "hold_until": 19.23,
+      "highlights": [],
+      "id": "ch2-567-04",
+      "voice_start": 16.99,
+      "voice_end": 19.13,
+      "full_reveal": 17.11,
+      "opacity_exit_start": 19.08
+    },
+    {
+      "text": "적어도, 불이 꺼지기 전까지는.",
+      "reveal_start": 19.48,
+      "hold_until": 22.23,
+      "highlights": [],
+      "id": "ch2-567-05",
+      "voice_start": 19.48,
+      "voice_end": 22.13,
+      "full_reveal": 19.6,
+      "opacity_exit_start": 22.08
+    },
+    {
+      "text": "해가 저물면, 드넓은 세상은\n작은 불빛 하나만큼 좁아졌다.",
+      "reveal_start": 24.42,
+      "hold_until": 29.53,
+      "highlights": [
+        "작은 불빛"
+      ],
+      "brush_audio_already_baked_at": 26.72,
+      "id": "ch2-567-06",
+      "voice_start": 24.42,
+      "voice_end": 29.43,
+      "full_reveal": 24.54,
+      "opacity_exit_start": 29.38
+    },
+    {
+      "text": "충북 단양, 금굴",
+      "reveal_start": 29.92,
+      "hold_until": 33.04,
       "highlights": [
         "금굴"
       ],
-      "brush_audio_already_baked_at": 15.605
+      "brush_audio_already_baked_at": 30.59,
+      "id": "ch2-567-07",
+      "voice_start": 29.92,
+      "voice_end": 32.94,
+      "full_reveal": 30.04,
+      "opacity_exit_start": 32.89
     },
     {
-      "id": "ch2-03",
-      "text": "그 길고 어두운 밤, 무얼 하며 지냈을까?",
-      "voice_start": 22.02,
-      "voice_end": 24.991,
-      "reveal_start": 21.78,
-      "full_reveal": 24.991,
-      "hold_until": 25.9,
-      "highlights": []
+      "text": "오늘날 충청북도 단양.",
+      "reveal_start": 34.5,
+      "hold_until": 36.55,
+      "highlights": [],
+      "id": "ch2-567-08",
+      "voice_start": 34.5,
+      "voice_end": 36.45,
+      "full_reveal": 34.62,
+      "opacity_exit_start": 36.4
     },
     {
-      "id": "ch2-04",
-      "text": "불가에서 긁개로 가죽을 손질하고,",
-      "voice_start": 26.71,
-      "voice_end": 28.911,
-      "reveal_start": 26.18,
-      "full_reveal": 28.911,
-      "hold_until": 29.4,
+      "text": "남한강이 내려다보이는 절벽에는",
+      "reveal_start": 36.78,
+      "hold_until": 38.85,
+      "highlights": [
+        "남한강"
+      ],
+      "brush_audio_already_baked_at": 36.94,
+      "id": "ch2-567-09",
+      "voice_start": 36.78,
+      "voice_end": 38.75,
+      "full_reveal": 36.9,
+      "opacity_exit_start": 38.7
+    },
+    {
+      "text": "금굴이라 불리는 동굴이 있다.",
+      "reveal_start": 38.86,
+      "hold_until": 41.03,
+      "highlights": [
+        "금굴"
+      ],
+      "brush_audio_already_baked_at": 39.05,
+      "id": "ch2-567-10",
+      "voice_start": 38.86,
+      "voice_end": 40.93,
+      "full_reveal": 38.98,
+      "opacity_exit_start": 40.88
+    },
+    {
+      "text": "비바람을 피할 수 있고,",
+      "reveal_start": 41.22,
+      "hold_until": 43.21,
+      "highlights": [],
+      "id": "ch2-567-11",
+      "voice_start": 41.22,
+      "voice_end": 43.11,
+      "full_reveal": 41.34,
+      "opacity_exit_start": 43.06
+    },
+    {
+      "text": "가까이에는 물이 흐르고,",
+      "reveal_start": 43.27,
+      "hold_until": 45.29,
+      "highlights": [],
+      "id": "ch2-567-12",
+      "voice_start": 43.27,
+      "voice_end": 45.19,
+      "full_reveal": 43.39,
+      "opacity_exit_start": 45.14
+    },
+    {
+      "text": "숲에는 사냥감이 있었다.",
+      "reveal_start": 45.38,
+      "hold_until": 48.07,
+      "highlights": [],
+      "id": "ch2-567-13",
+      "voice_start": 45.38,
+      "voice_end": 47.97,
+      "full_reveal": 45.5,
+      "opacity_exit_start": 47.92
+    },
+    {
+      "text": "오늘날의 기준으로 보아도…",
+      "reveal_start": 48.48,
+      "hold_until": 50.84,
+      "highlights": [],
+      "id": "ch2-567-14",
+      "voice_start": 48.48,
+      "voice_end": 50.74,
+      "full_reveal": 48.6,
+      "opacity_exit_start": 50.69
+    },
+    {
+      "text": "제법 입지가 좋은 곳이었다.",
+      "reveal_start": 51.22,
+      "hold_until": 53.89,
+      "highlights": [
+        "입지"
+      ],
+      "brush_audio_already_baked_at": 51.71,
+      "id": "ch2-567-15",
+      "voice_start": 51.22,
+      "voice_end": 53.79,
+      "full_reveal": 51.34,
+      "opacity_exit_start": 53.74
+    },
+    {
+      "text": "그렇다면 그 길고 어두운 밤,",
+      "reveal_start": 54.58,
+      "hold_until": 56.95,
+      "highlights": [
+        "길고 어두운 밤"
+      ],
+      "brush_audio_already_baked_at": 55.42,
+      "id": "ch2-567-16",
+      "voice_start": 54.58,
+      "voice_end": 56.85,
+      "full_reveal": 54.7,
+      "opacity_exit_start": 56.8
+    },
+    {
+      "text": "사람들은 무엇을 하며 지냈을까?",
+      "reveal_start": 56.97,
+      "hold_until": 59.71,
+      "highlights": [],
+      "id": "ch2-567-17",
+      "voice_start": 56.97,
+      "voice_end": 59.61,
+      "full_reveal": 57.09,
+      "opacity_exit_start": 59.56
+    },
+    {
+      "text": "모닥불 곁에 둘러앉아",
+      "reveal_start": 61.34,
+      "hold_until": 63.28,
+      "highlights": [],
+      "id": "ch2-567-18",
+      "voice_start": 61.34,
+      "voice_end": 63.18,
+      "full_reveal": 61.46,
+      "opacity_exit_start": 63.13
+    },
+    {
+      "text": "긁개로 짐승의 가죽을 다듬고,",
+      "reveal_start": 63.4,
+      "hold_until": 66.02,
       "highlights": [
         "긁개"
       ],
-      "brush_audio_already_baked_at": 27.645
+      "brush_audio_already_baked_at": 63.53,
+      "id": "ch2-567-19",
+      "voice_start": 63.4,
+      "voice_end": 65.92,
+      "full_reveal": 63.52,
+      "opacity_exit_start": 65.87
     },
     {
-      "id": "ch2-05",
-      "text": "새기개로 뼈에 홈을 냈을지도 모른다.",
-      "voice_start": 29.76,
-      "voice_end": 32.091,
-      "reveal_start": 29.62,
-      "full_reveal": 32.091,
-      "hold_until": 33.2,
+      "text": "새기개로 뼈에 홈을 내기도 했을 것이다.",
+      "reveal_start": 66.13,
+      "hold_until": 69.89,
       "highlights": [
         "새기개"
       ],
-      "brush_audio_already_baked_at": 31.17
+      "brush_audio_already_baked_at": 66.45,
+      "id": "ch2-567-20",
+      "voice_start": 66.13,
+      "voice_end": 69.79,
+      "full_reveal": 66.25,
+      "opacity_exit_start": 69.74
+    },
+    {
+      "text": "어둠을 밝힌 불은",
+      "reveal_start": 70.12,
+      "hold_until": 71.45,
+      "highlights": [],
+      "id": "ch2-567-21",
+      "voice_start": 70.12,
+      "voice_end": 71.35,
+      "full_reveal": 70.24,
+      "opacity_exit_start": 71.3
+    },
+    {
+      "text": "인류에게 더 많은 시간을 선물했다.",
+      "reveal_start": 71.46,
+      "hold_until": 74.25,
+      "highlights": [],
+      "id": "ch2-567-22",
+      "voice_start": 71.46,
+      "voice_end": 74.15,
+      "full_reveal": 71.58,
+      "opacity_exit_start": 74.1
+    },
+    {
+      "text": "물론…",
+      "reveal_start": 74.88,
+      "hold_until": 76.23,
+      "highlights": [],
+      "id": "ch2-567-23",
+      "voice_start": 74.88,
+      "voice_end": 76.13,
+      "full_reveal": 75.0,
+      "opacity_exit_start": 76.08
+    },
+    {
+      "text": "일할 시간도 그만큼 늘어났다.",
+      "reveal_start": 76.43,
+      "hold_until": 80.26,
+      "highlights": [],
+      "id": "ch2-567-24",
+      "voice_start": 76.43,
+      "voice_end": 80.16,
+      "full_reveal": 76.55,
+      "opacity_exit_start": 80.11
     },
     {
       "id": "ch2-06",
       "text": "긴 밤이 걷히자, 숲이 먼저 깨어났다.",
-      "voice_start": 43.57,
-      "voice_end": 46.381,
-      "reveal_start": 43.33,
-      "full_reveal": 46.381,
-      "hold_until": 47.45,
+      "voice_start": 91.57,
+      "voice_end": 94.381,
+      "reveal_start": 91.33,
+      "full_reveal": 94.381,
+      "hold_until": 95.45,
       "highlights": []
     },
     {
       "id": "ch2-07",
       "text": "아마도 날이 밝으면 먹을 것을 찾아 나섰을 것이다.",
-      "voice_start": 48.1,
-      "voice_end": 51.571,
-      "reveal_start": 47.86,
-      "full_reveal": 51.571,
-      "hold_until": 52.45,
+      "voice_start": 96.1,
+      "voice_end": 99.571,
+      "reveal_start": 95.86,
+      "full_reveal": 99.571,
+      "hold_until": 100.45,
       "highlights": []
     },
     {
       "id": "ch2-08",
       "text": "오늘 하루도 굶지 않으려면 또 사냥을 나가야겠지?",
-      "voice_start": 53.1,
-      "voice_end": 56.31,
-      "reveal_start": 52.86,
-      "full_reveal": 56.31,
-      "hold_until": 58.0,
+      "voice_start": 101.1,
+      "voice_end": 104.31,
+      "reveal_start": 100.86,
+      "full_reveal": 104.31,
+      "hold_until": 106.0,
       "highlights": [],
       "speaker": "한결"
     }
   ],
-  "notes": "Production authoring cue conversion; confirm voice/caption alignment on device. Audio track already includes underline brush sounds; do not duplicate. Separate artifact labels are baked intentionally."
+  "picture_frame_count": 2616,
+  "version": "intro-567"
 }

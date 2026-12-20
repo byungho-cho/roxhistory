@@ -17,6 +17,8 @@ var blend_from=[]
 var blend_clock=0.
 var mountain_vfx
 var chief_wave
+var wind_light
+var marked_cast:=false
 # Blender reel ranges in 60 Hz frames. Simulation owns contact, duration and recoil.
 const RIVER = {
 	"Spearman":[[[265,303,335]],[360,451,514],[615,685]],
@@ -108,6 +110,10 @@ func setup(v,rig,id,grade,solo=false):
 				add_child(chief_wave)
 				chief_wave.attach(scene)
 			if id=="Captain":mountain_vfx.modulate=Color(.38,.86,1.)
+		if id in ["BrownBear","Captain"]:
+			wind_light=preload("wind_light.gd").new()
+			add_child(wind_light)
+			wind_light.setup(scene,id=="BrownBear")
 		var prefix={"RedFox":"redfox_","ForestFox":"forestfox_"}.get(id,"enemy_")
 		for suffix in ["idle","walk","bite","charge","gust","fall","recoil"]:clips.append(prefix+suffix)
 		if id=="Weasel":clips=["req046_idle","walk","req046_basic_attack","req046_skill_anticipation","req046_skill_execute","req046_common_death","parry_recoil"]
@@ -368,6 +374,7 @@ func squad(b,u):
 	if u.has("charge_fx"):
 		u.charge_fx._ground.z_index=4
 		u.charge_fx.fx.shell.modulate.a=0. if player!=null else (.84 if d.grade==2 else .69)
+	marked_cast=method=="skill" and u.get("delayed_blow",false)
 	sample(clock,method,u.age,u.get("visual_contact",.3),dst,b.effect_level<2 and not b.ended,b)
 
 func sample(clock,method,age,contact,dst,fx,b=null):
@@ -421,8 +428,10 @@ func sample(clock,method,age,contact,dst,fx,b=null):
 	d.arc.hide()
 	if mountain_vfx!=null:
 		mountain_vfx.sample(method if fx else "",age,contact,feet,dst,clock-impact_at,impact_point)
+	if wind_light!=null:
+		wind_light.sync(b,d.v,fx and not gone and method=="skill" and marked_cast,age,contact)
 	if chief_wave!=null:
-		chief_wave.sync(b,d.v,clock,method,age,contact,fx and not gone,impact_at,impact_point,recoil_at)
+		chief_wave.sync(b,d.v,clock,method,age,contact,fx and not gone,impact_at,impact_point,recoil_at,method=="skill" and marked_cast)
 	if fx:effects(clock,method,age,contact,dst,feet)
 
 func effects(clock,method,time,contact,dst,feet):
@@ -490,6 +499,8 @@ func forest_arc(origin_point,target,delta,big):
 	arc.show()
 
 func death(age,drop,b=null):
+	if wind_light!=null:wind_light.hide()
+	if chief_wave!=null:chief_wave.hide()
 	if not gone:
 		gone=true
 		d.dead_clock=last_clock

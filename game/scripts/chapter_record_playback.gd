@@ -9,7 +9,7 @@ static func video_path(chapter: int) -> String:
 
 const TRACKS := ["voice", "sfx", "bgm"]
 const MUSIC := 2
-const DURATION := 151.125
+const DURATION := 155.125
 const HOLD_SECONDS := .35
 const AUDIO_CHECK_INTERVAL := .70
 const AUDIO_DRIFT_LIMIT := .13

@@ -101,7 +101,7 @@ func run() -> void:
 		if f==null: quit(1); return
 		for i in 6: await process_frame
 		var r=f.playback
-		check(r.stems.size()==3 and r.cues.size()==8,"audio & subtitles")
+		check(r.stems.size()==3 and r.cues.size()==27,"audio & subtitles")
 		r.toggle_user_pause()
 		check(f.video.paused,"pause")
 		r.toggle_user_pause()
@@ -118,17 +118,17 @@ func run() -> void:
 				while is_instance_valid(f) and not f.closing:
 					seen[r.caption_index]=true
 					await process_frame
-				check(seen.size()==9,"full playback")
+				check(seen.size()==r.cues.size()+1,"full playback")
 				check(app.modal,"first reward popup")
 				if app.modal: app.close_modal()
 				await process_frame
 				continue
 			r.seek_replay(11.)
 			await snap("view")
-			r.seek_replay(54.)
+			r.seek_replay(r.cues[-1].voice_start + .5)
 			await process_frame
-			check(r.caption_index==7,"Han")
-			r.seek_replay(60.65)
+			check(r.caption_index==r.cues.size()-1 and r.cues[-1].id=="ch2-08","Han")
+			r.seek_replay(r.duration() - .35)
 			await create_timer(6.8).timeout
 			if "--full-film" in OS.get_cmdline_user_args(): check(not app.modal,"no duplicate popup")
 			check(app.model.state.get("forest_record_completed",false),"end")

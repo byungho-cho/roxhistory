@@ -13,6 +13,28 @@ var target:=Vector2.ZERO
 var casting:=false
 var path:=PackedVector2Array()
 var fade:=0.
+var aura:ColorRect
+var veil:ShaderMaterial
+func charge_halo(actor,amount:float,age:float)->void:
+	if amount<=.001:
+		if is_instance_valid(aura):aura.hide()
+		return
+	if not is_instance_valid(aura):
+		aura=ColorRect.new()
+		aura.name="ChargedStrike"
+		aura.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		veil=ShaderMaterial.new()
+		veil.shader=preload("charged_halo.gdshader")
+		aura.material=veil
+		aura.size=Vector2(133,136)
+		add_child(aura)
+		aura.z_as_relative=false
+	aura.z_index=actor.z_index-1
+	aura.position=actor.position-Vector2(66.5,118.)
+	veil.set_shader_parameter("gain",amount)
+	veil.set_shader_parameter("phase",age)
+	aura.show()
+
 
 func attach(scene:Node)->void:
 	skeleton=scene.find_children("*","Skeleton3D",true,false)[0]
@@ -26,7 +48,9 @@ func attach(scene:Node)->void:
 	add_child(layer)
 	hide()
 
-func sync(b,actor,clock:float,move:String,age:float,contact:float,fx:bool,hit:float,point:Vector2,recoil:float)->void:
+func sync(b,actor,clock:float,move:String,age:float,contact:float,fx:bool,hit:float,point:Vector2,recoil:float,delayed:bool=false)->void:
+	if is_instance_valid(aura):aura.hide()
+	glow.set_shader_parameter("gather",0.)
 	if not fx or b==null or bone<0:
 		casting=false
 		burst=-INF
@@ -58,6 +82,13 @@ func sync(b,actor,clock:float,move:String,age:float,contact:float,fx:bool,hit:fl
 		hide()
 		return
 	show()
+	if delayed and wind and b!=null:
+		var remain:=contact-age
+		var gate:float=b.URAM_GUARD_EARLIEST
+		var gain:=smoothstep(.015,.24,age)*smoothstep(gate,gate+.16,remain)
+		charge_halo(actor,gain*(.8+.2*smoothstep(.15,1.3,age)),age)
+		glow.set_shader_parameter("gather",gain)
+		glow.set_shader_parameter("span_seed",age)
 	var trans:=get_global_transform_with_canvas()
 	var dims:=get_viewport_rect().size
 	layer.position=trans.affine_inverse()*Vector2.ZERO

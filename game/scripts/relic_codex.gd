@@ -963,7 +963,7 @@ func _enter_player(stream: VideoStream) -> void:
 	replay_pause = _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(212,867,43,46),_toggle_playback)
 	playback_icon = _image(replay_pause,"player-play.svg",Rect2(5,11,29,29))
 	pause_mark = _text(replay_pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
-	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi([CHAPTER_RECORD_PLAYBACK.DURATION, Forest.LENGTH, 87., 77., 90.75][chapter])),Rect2(701,866,270,48),24,MUTED,false,CENTER)
+	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi([CHAPTER_RECORD_PLAYBACK.DURATION, Forest.LENGTH, 125.041667, 77., 90.75][chapter])),Rect2(701,866,270,48),24,MUTED,false,CENTER)
 	skipped_ahead=false
 	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app, chapter+1)
 	chapter_record.add_fast_forward(canvas, app, Rect2(1308, 862, 152, 55), 25.0)

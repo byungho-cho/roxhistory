@@ -209,6 +209,9 @@ func _guide_link() -> void:
 		var row_y := 91.0 if armor_notice != 0 else 94.0
 		link_banner.position = Vector2(480., row_y - 2. * bottom.position.y if bottom else row_y)
 		link_banner.set_meta("armor_notice", armor_notice)
+		var wait_mark: bool = message=="패링 준비" and enabled and not attempting and not chain_window.active() and left>=URAM_GUARD_EARLIEST and units[source].get("delayed_blow",false)
+		if wait_mark and message=="패링 준비":message="모아치기  ·  대기"
+		link_banner.set_meta("wait_mark",wait_mark)
 		link_banner.set_meta("copy",message)
 		link_banner.set_meta("hot",hot)
 		link_banner.queue_redraw()
@@ -224,10 +227,11 @@ func _paint_link() -> void:
 		return
 	var success := copy.begins_with("패링 성공")
 	var mistake := copy.begins_with("조금 ")
-	var size_px := 17 if hot or success else 15
+	var size_px := 17 if hot or success else (16 if c.get_meta("wait_mark",false) else 15)
 	var text_width := ceilf(face.get_string_size(copy,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px).x)
 	var extra := 0.
-	var signal_copy := copy=="패링 준비" or copy=="지금 패링!" or success or mistake
+	var marked := bool(c.get_meta("wait_mark",false))
+	var signal_copy := marked or copy=="패링 준비" or copy=="지금 패링!" or success or mistake
 	var show_stamp := signal_copy
 	if show_stamp:extra += 21.
 	var w := (text_width + extra) * .5 + 21.
@@ -242,6 +246,9 @@ func _paint_link() -> void:
 	elif mistake:
 		tint = Color("ffb489")
 		panel = Color("482323")
+	elif marked:
+		panel=Color("302015",.97)
+		tint=Color("ffc96c")
 	elif copy=="패링 준비":
 		tint=Color("f2ca83")
 	var pts := PackedVector2Array([Vector2(-w,0),Vector2(12-w,-15),Vector2(w-12,-15),Vector2(w,0),Vector2(w-12,15),Vector2(12-w,15)])
@@ -252,7 +259,16 @@ func _paint_link() -> void:
 			c.draw_circle(Vector2(x+sign_x*15,0),1.8,tint,true,-1.,true)
 		c.draw_polyline(pts,Color("170f0b",.35),5.,true)
 	c.draw_colored_polygon(pts,panel)
-	if show_stamp:
+	if marked:
+		var o := Vector2(28.-w,0.)
+		var gold := Color("ffdf98")
+		for side in [-1.,1.]:
+			c.draw_line(o+Vector2(-6.5,side*8.),o+Vector2(6.5,side*8.),gold,2.1,true)
+			c.draw_polyline(PackedVector2Array([o+Vector2(side*5.,-7.),o+Vector2(side*4.8,-4.4),o+Vector2(side*.85,0),o+Vector2(side*4.8,4.4),o+Vector2(side*5.,7.)]),gold,1.5,true)
+		c.draw_colored_polygon(PackedVector2Array([o+Vector2(-3.6,-5),o+Vector2(3.6,-5),o+Vector2(0,-.4)]),tint)
+		c.draw_colored_polygon(PackedVector2Array([o+Vector2(-4,6.5),o+Vector2(4,6.5),o+Vector2(0,3.5)]),tint)
+		c.draw_line(o,o+Vector2(0.,4.),tint,1.,true)
+	elif show_stamp:
 		var center := Vector2(28.-w,0.)
 		var outline := PackedVector2Array([Vector2(-7,-5),Vector2(0,-8),Vector2(7,-5),Vector2(6,3),Vector2(0,8),Vector2(-6,3),Vector2(-7,-5)])
 		for i in outline.size():outline[i]+=center
@@ -486,6 +502,7 @@ var story_first_charge_resolved := false
 var story_taught_parry := false
 
 const CHARGE_INK := preload("res://scripts/hunt_guide_ink.gd")
+const CHARGE_VARIATION := {40: 0.12, 45: 0.20, 50: 0.20}
 var charge_count := 0
 var next_charge := 20.0
 var charge_interval := 20.0
@@ -1799,6 +1816,12 @@ func _begin(i:int,key:String,target:int)->void:
 		u["floor_cast_at"]=-1.0;u["floor_impact_age"]=-1.0
 	if i >= ally_slots and key=="skill":
 		u.contact=float(u.actor.preview.length("req046_skill_anticipation"))+.14
+		# charge_count counts previous starts. Only the second cast changes.
+		var extra:float = CHARGE_VARIATION.get(int(story_encounter.get("number",0)), 0.) if i==ally_slots and charge_count==1 else 0.
+		u.delayed_blow = extra > 0.
+		u.contact += extra
+		u.actor.duration += extra
+		dur += extra
 	if i >= ally_slots and key in ["attack","skill"]:u.visual_contact=maxf(.05,u.contact)
 	if u.has("jade") and key in ["attack", "skill"]:
 		u.deer_contact = u.contact
@@ -3677,7 +3700,7 @@ func _pose_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
 	if u.move != "skill" or int(u.victim) < 0: return
 	var target: Vector2 = units[int(u.victim)].feet
 	var toward := target - (u.feet as Vector2)
-	var windup: float = view.length("req046_skill_anticipation")
+	var windup: float = float(u.contact) - .14
 	var hold := .60 if u.id == "adult" else .30
 	var age: float = u.age
 	var steps := 4.0 * clampf(age / maxf(.01, windup - hold), 0.0, 1.0)
@@ -4370,8 +4393,18 @@ func _paint_protection_status()->void:
 
 func _squad_hp_anchor(u: Dictionary) -> Vector2:
 	var height:=float({"adult":122.,"juvenile":97.,"forest":106.,"stag":122.,"uram":122.,"bau":122.}.get(u.id,111.))
-	if u.slot>=ally_slots and story_encounter.get("number",0) in [45,50]:height+=35.
 	var x := 20.
+	# Keep each solo boss plate and its status icons clear of the raised weapon.
+	if u.slot==ally_slots and units.size()==ally_slots+1:
+		match int(story_encounter.get("number",0)):
+			40:
+				height+=26.
+				x-=54.
+			45,50:
+				height+=35.
+				x-=38.
+	elif u.slot>=ally_slots and story_encounter.get("number",0) in [45,50]:
+		height+=35.
 	var top := 50.
 	var chapter_five := int(story_encounter.get("number",0)) >= 41
 	if u.slot >= ally_slots and chapter_five and units.size() > ally_slots+1:

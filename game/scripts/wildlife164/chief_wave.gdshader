@@ -3,6 +3,8 @@ uniform sampler2D scene:hint_screen_texture,repeat_disable,filter_linear;
 uniform vec2 field;
 uniform float age;
 uniform float charge;
+uniform float gather = 0.;
+uniform float span_seed = 0.;
 uniform vec2 origin;
 uniform vec2 head;
 uniform float block;
@@ -37,6 +39,19 @@ void fragment(){
  col*=1.-vec3(.77,.95,.98)*focus;
  float halo=length(p-head);
  col+=charge*charge*vec3(1.,.35,.035)*(.86*bell(halo/36.)+.28*bell(halo/81.)+.57*bell(halo/66.)*bell((p.y-head.y)/3.));
+ if(gather>.001 && halo<75.){
+  vec2 v=p-head;
+  float r=halo;
+  float spin=atan(v.y,v.x+.0001);
+  float k=.78+.22*smoothstep(.09,1.28,span_seed);
+  float edge=bell((r-20.)/11.);
+  vec3 tint=mix(vec3(.34,.12,.77),vec3(.83,.58,1.),edge);
+  float a=bell((r-23.)/17.)*smoothstep(13.,22.,r);
+  col=mix(col,tint,.64*gather*a*k);
+  float flare=bell(r/27.)*(.33*bell(v.y/1.5)+.2*bell(v.x/2.));
+  float sparkle=bell((r-(21.+sin(4.*spin-5.*span_seed)*1.55))/1.1)*smoothstep(-.15,.8,sin(2.*spin-4.*span_seed));
+  col+=gather*k*(vec3(.55,.27,.9)*(.26*bell(r/34.)*smoothstep(12.,23.,r)+.38*sparkle)+vec3(.97,.87,.67)*(.12*bell(r/15.)+.46*flare));
+ }
  float ray=pow(noise(vec2(angle*41.,1.)),6.)*smoothstep(115.,530.,length(d));
  col+=vec3(1.,.64,.22)*ray*shock*.76*(1.-block)*(.34+.66*n);
  col+=shock*mix(vec3(1.,.42,.06),vec3(.41,.79,1.),block)*(1.18*bell(length(d)/110.)+.64*bell(d.y/8.)+.08)*(1.-block*.57);
