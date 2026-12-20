@@ -14,6 +14,10 @@ var assist_slot := 0
 var assist_count := 0
 # Received damage under intact guard. One table per encounter, shared by all parties.
 const GUARD_TAKEN := {5:.72, 10:.59, 15:.30, 20:.34, 25:.24, 30:.24, 35:.21, 40:.23, 45:.28, 50:.31}
+const EarlyCurve = preload("res://scripts/hunt_early_curve.gd")
+var easy_boss := false
+var retry_charge := false
+var partial_until := -1.
 var armor_broken := false
 var break_contact := false
 var break_until := -1.
@@ -34,19 +38,25 @@ func _break_power() -> float:
 func _resolve_armor(blocked: bool) -> void:
 	if boss_guard >= 1. or charge_count == resolved_charge: return
 	resolved_charge = charge_count
+	retry_charge = easy_boss and not blocked
 	if blocked:
+		partial_until = -1.
 		armor_broken = true
 		break_contact = true
 		break_until = elapsed + (8.0 if int(story_encounter.number)%10 == 0 else 7.0)
 		brace_until = -1.
 	else:
 		break_contact = false
-		brace_until = elapsed + (5.0 if int(story_encounter.number)%10 == 0 else 3.0)
+		brace_until = elapsed + (EarlyCurve.BRACE if easy_boss else (5.0 if int(story_encounter.number)%10 == 0 else 3.0))
 
 func _armor_multiplier() -> float:
 	if elapsed < break_until: return _break_power()
 	if _spent_guard(): return 1.0
 	var value := .80 if armor_broken else boss_guard
+	if easy_boss:
+		if _exhausted(): value=maxf(value,boss_guard+.08)
+		if elapsed < partial_until: return value + (1.0-value)*EarlyCurve.WEAKEN
+		return value*.8 if elapsed < brace_until else value
 	if _exhausted():
 		# Leave a narrow finish for a support party after the chief spends all three specials.
 		if story_encounter.number == 45: return .40
@@ -196,6 +206,8 @@ func _guide_link() -> void:
 			elif elapsed < brace_until:
 				armor_notice = -1
 				message = "보스 방어 강화    %.1f초" % (brace_until - elapsed)
+			elif elapsed < partial_until and not _spent_guard():
+				message = "철벽 약화    %.1f초" % (partial_until - elapsed)
 			elif _spent_guard() and float(story_encounter.seconds) - battle_elapsed() > 12.:
 				message = "기력 소진    방어 해제"
 			elif _exhausted() and elapsed < brace_until + 1.6:
@@ -349,7 +361,7 @@ func _assist_step() -> void:
 	if chain_window.active() or _pending_uram_skill() >= ally_slots or input_paused or ended: return
 	for offset in ally_slots:
 		var i := (assist_slot + offset) % ally_slots
-		if mastery>0 and i==1 and charge_count<int(story_encounter.get("charges",3)):continue
+		if mastery>0 and _scheduled_boss() and i==1 and charge_count<int(story_encounter.get("charges",3)):continue
 		var u: Dictionary = units[i]
 		if u.sp + .000001 < 2.0 or not _free_to_cast(i) or not story_allows(i, "skill"): continue
 		if float(u.get("uram_splash_stun_until", 0.0)) > elapsed: continue
@@ -546,7 +558,10 @@ func _scheduled_boss() -> bool:
 
 func _finish_charge() -> void:
 	if charge_count < int(story_encounter.get("charges",3)) and not ended:
-		if story_encounter.has("schedule"):
+		if retry_charge:
+			charge_interval = EarlyCurve.RETRY[floori((int(story_encounter.number)-1)/10.)]
+			retry_charge = false
+		elif story_encounter.has("schedule"):
 			charge_interval=charge_rng.randf_range(story_encounter.schedule[1],story_encounter.schedule[2])
 		else:
 			charge_interval = charge_rng.randf_range(20., 50. if story_encounter.number == 10 else 40.)
@@ -593,6 +608,13 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	special_choice = LinkBook.new().choose(members)
 	if prey.size() == 1: boss_guard = float(GUARD_TAKEN.get(stage_number, 1.0))
 	if row.has("schedule"):next_charge=float(row.schedule[0])
+	easy_boss = prey.size()==1 and stage_number in EarlyCurve.BOSSES
+	if easy_boss:
+		boss_guard = EarlyCurve.GUARD[stage_number]
+		# Wait for the first natural fill, even if the player spends SP early.
+		# The actual guard window starts ~1.1-1.3s after the telegraph.
+		charge_interval = SkillCharge.remaining_seconds(_story_opening_charge(1),3.)+3.3
+		next_charge = charge_interval
 	chain_window = ChainWindow.new(row.get("parry_roles",ChainWindow.DEFAULT_ROLES))
 	manual_generation = -1
 	if special_choice.get("id") == "gaegukseoyak":
@@ -981,7 +1003,7 @@ func _add_skill_hud(i:int)->void:
 	var hud:=HUD.new()
 	hud.hunt_han_portraits = not story_encounter.is_empty()
 	hud.position=Vector2(359+88*i,437);hud_parent.add_child(hud)
-	hud.enable_duel_ready_feedback();hud.reset(HEROES[i])
+	hud.enable_duel_ready_feedback();hud.reset(HEROES[i],not story_encounter.is_empty())
 	if i == 1 and _story_uram_tank():
 		hud.badge_art.texture = HUD.ORDINARY.uram
 		hud.badge_button.accessibility_name = "2SP 도발 · 20초"
@@ -1284,6 +1306,8 @@ func _play(u:Dictionary,key:String)->void:
 	if u.slot == 0:
 		u.erase("parry_finisher")
 		u.erase("single_finisher")
+		u.erase("refund_due")
+		u.erase("break_locked")
 	if u.id=="dangun":u.erase("oath_cast")
 	if int(u.slot)>=ally_slots and _parry_feedback_enabled():
 		guard_serial += 1
@@ -1370,7 +1394,7 @@ func _play(u:Dictionary,key:String)->void:
 	if key in ["skill","chain"] and u.id in ["bau","gahui"] and u.move=="attack" and (u.contact>=0. or u.id=="gahui"):
 		_carry_launched(u)
 	u.actor.play(key);u.move=key;u.age=0.0;u.contact=-1.0
-	if int(u.slot)<huds.size() and key in ["chain","counter"]:
+	if int(u.slot)<huds.size() and (key=="skill" if huds[int(u.slot)].protection_first else key in ["chain","counter"]):
 		huds[int(u.slot)].notify_skill_started("chain")
 	if u.id=="saebom" and campaign_saebom!=null and key=="death":u.actor.duration=campaign_saebom.span("death")
 	if local_melee_polish and u.id=="saebom" and key=="chain":
@@ -1381,6 +1405,7 @@ func _play(u:Dictionary,key:String)->void:
 		u.bom_shove=false;u.bom_near_skill=false
 
 func _action_rate(unit:Dictionary)->float:
+	if unit.id=="hangyeol" and unit.move=="chain" and not defer_finisher_audio and not unit.has("parry_finisher") and not story_controls_locked(): return 1.0
 	if unit.id=="bau" and unit.move=="attack":return 1.0
 	# v22 already authors its compressed2.6s clock; battle2X still owns dt once.
 	if approved_saebom!=null and unit.id=="saebom" and unit.move in ["skill","attack"]:return 1.0
@@ -1431,7 +1456,7 @@ func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=fal
 			accepted=not step.is_empty()
 			if i==0 and key=="chain" and step.get("full",false) and step.get("finished",false):
 				# Snapshot only this accepted finisher. At 2X the rally can expire during the cut.
-				u.parry_finisher=_han_chain_power(u)
+				_lock_parry_finisher(u,manual_special)
 				if defer_finisher_audio:
 					u.single_finisher = true
 					u.contact = float(special_choice.contact)/special_choice.rate
@@ -1472,6 +1497,8 @@ func _cast(key:String,i:int,tutorial:bool)->bool:
 	if not tutorial and not chain_window.active() and team_focus.accepts(self,i,units[i].focus_role,key):target=team_focus.slot
 	if target<0:return false
 	units[i].sp-=float(cost)
+	if not tutorial and units[i].id=="saebom":
+		key="skill" if key=="chain" else "chain"
 	skill_started.emit(str(units[i].id), key, cost)
 	if uram_res072 != null and i == 1 and key == "chain":
 		if demonstrated and int(story_encounter.number)==3:_begin_uram_slam(target)
@@ -1693,7 +1720,7 @@ func _advance_uram_slam() -> void:
 	unit.actor.preview.combat_art.sample_review_slam(1.62)
 	var plate: Node3D=unit.actor.preview.combat_art.shield
 	if plate.has_meta("review_ground_point"): cast.wave_origin=_project_actor_point(unit.actor.preview,plate.get_meta("review_ground_point"))
-	_apply_uram_story_counter(int(cast.target))
+	_apply_uram_story_counter(int(cast.target),true)
 	uram_ordinary_impact.emit()
 	story_contact_audio.emit("campaign_uram_counter",3)
 
@@ -1811,9 +1838,10 @@ func _begin(i:int,key:String,target:int)->void:
 			story_han_cut_origin = Vector2.INF
 		elif key in ["skill", "chain"]:
 			var ultimate := key == "chain"
-			dur = HAN_FINISH_END if ultimate else HanRes070.SKILL_END
+			u.short_solo = ultimate and not defer_finisher_audio and not chain_window.active() and not story_controls_locked()
+			dur = (2.85 if u.short_solo else HAN_FINISH_END) if ultimate else HanRes070.SKILL_END
 			u.actor.duration = dur
-			u.contact = HAN_FINISH_HIT if ultimate else HanCastMotion.hit_time(false, 0)
+			u.contact = (1.8 if u.short_solo else HAN_FINISH_HIT) if ultimate else HanCastMotion.hit_time(false, 0)
 			if ultimate:
 				u.single_lock = target
 				u.single_done = false
@@ -1912,9 +1940,11 @@ func _begin(i:int,key:String,target:int)->void:
 				story_contact_audio.emit("campaign_bom_skill",2)
 			elif key=="chain" and not bool(u.get("story_arrival_rally",false)):
 				story_contact_audio.emit("campaign_bom_chain",3)
-	u.next = elapsed + (dur if i == 0 and key == "attack" and story_han_view != null else FrontlineActions.recurring_attack_period(dur))
+	u.next = elapsed + (dur+0.40 if i == 0 and key == "attack" and story_han_view != null else FrontlineActions.recurring_attack_period(dur))
 	if key=="attack" and (i==2 or (i==ally_slots and story_encounter.get("party",[])==["saebom"] and units.size()==4)):u.next=elapsed+float(u.actor.duration)+(.40 if i==2 else .44)
 	if i==1 and key=="attack" and uram_res072!=null: u.next=elapsed+float(u.actor.duration)+.40
+	if easy_boss and i==ally_slots and key=="attack" and charge_count==0:
+		u.next = minf(u.next,elapsed+maxf(0.,next_charge-battle_elapsed()))
 	if i >= ally_slots and key == "skill" and _scheduled_charge_stage():
 		u.special_used=true
 		charge_count += 1
@@ -2156,7 +2186,7 @@ func _start_story_han_res070(unit: Dictionary, target: int, ultimate: bool) -> v
 		han_finish = prepared_han_finish
 		var point: Vector2 = units[target].feet if target >= ally_slots and target < units.size() else unit.feet
 		han_finish.setup(unit.feet, point)
-		if not defer_finisher_audio:story_contact_audio.emit("han_finish196",3)
+		if not defer_finisher_audio:story_contact_audio.emit("han_solo285" if unit.get("short_solo",false) else "han_finish196",3)
 		return
 	story_han_res070 = HanRes070.new()
 	story_han_res070.approved_hunt_motion = true
@@ -2862,7 +2892,18 @@ func prepare_support(id:String)->void:
 	guest_support.hero=id
 	add_child(guest_support)
 
+var retry_meter
 func _step(dt:float)->void:
+	if easy_boss and units.size()>ally_slots and units[1].id=="uram" and not ended:
+		if retry_meter==null:
+			retry_meter=preload("res://scripts/retry_meter.gd").new()
+			retry_meter.install(self)
+		retry_meter.before()
+		_step_inner(dt)
+		retry_meter.after()
+	else:
+		_step_inner(dt)
+func _step_inner(dt:float)->void:
 	if not story_outcome.is_empty():return
 	elapsed+=dt
 	line21.step(self,dt)
@@ -2956,6 +2997,9 @@ func _step(dt:float)->void:
 		var first_boar_charge := i == ally_slots and int(story_encounter.get("number", 0)) == 5 and _story_teaching_first_charge()
 		# A charge can launch from regular reach without first filling a melee formation slot.
 		var formation_aggro:=ordinary_enemy and not first_boar_charge and not taunt_walk and target==1 and _within_uram_aggro(i)
+		if easy_boss and i==ally_slots and charge_count==0 and next_charge-battle_elapsed()>0. and next_charge-battle_elapsed()<1.55 and elapsed>=u.next:
+			if u.move!="idle":_play(u,"idle")
+			continue
 		var arrival_pending:bool=not _enemy_slot_ready(i,target) if formation_aggro else ours.distance_to(theirs)>_gap(i)+2.0
 		if ordinary_enemy and story_encounter.has("schedule"):arrival_pending=ours.distance_to(theirs)>_gap(i)+8.
 		if arrival_pending and i == ally_slots and u.id == "juvenile" and story_encounter.get("number",0) == 6:
@@ -3093,31 +3137,9 @@ func _resolve_strike(i:int)->void:
 		story_first_charge_resolved = true
 	if i==2 and u.move=="chain":
 		if int(u.hp)<=0 or _target(i)<0:return
-		# The ultimate has one contact. Parry-only rally remains independent.
+		# The protection animation also serves the scripted arrival.
 		if followup != null: followup.grant_protection()
-		var arrival_support:=bool(u.get("story_arrival_rally",false))
-		# Enhancement is granted only by a genuine successful parry (00133).
-		if arrival_support:
-			u.erase("story_arrival_rally")
-			return # Arrival keeps its authored pose without a separate attack cloud.
-		bom_cloud_origin=u.feet;bom_cloud_at=elapsed
-		for target_index in range(ally_slots,units.size()):
-			var target:=units[target_index]
-			if int(target.hp)<=0:continue
-			var wind_damage: int
-			if story_allied_growth[2] > 1.0:
-				var grown := RallyCloud.accrue_grown(float(target.get("bom_cloud_growth_remainder", 0.0)), RallyCloud.SQUAD_BASE, story_allied_growth[2])
-				target.bom_cloud_growth_remainder = grown.y
-				wind_damage = int(grown.x)
-			else:
-				var wind := RallyCloud.accrue(int(target.get("bom_cloud_fifths", 0)), RallyCloud.SQUAD_BASE)
-				target.bom_cloud_fifths = wind.y
-				wind_damage = wind.x
-			# Only the damaging contact receives the rank. Keep the fractional carry and protection intact.
-			wind_damage+=int(_campaign_ally_stats(2).get("wind_bonus",0))
-			_subtract_hp_and_show(target_index, line21.resolve(self,i,target_index,wind_damage,"rally_cloud") if line21.active else wind_damage)
-			hits.append({"from":i,"target":target_index,"type":"rally_cloud","result":"hit","hp":target.hp})
-			if int(target.hp)==0:_play(target,"death")
+		u.erase("story_arrival_rally")
 		return
 	# The ground strike reaches all living enemies on the existing contact beat.
 	if i == 0 and u.move == "chain":
@@ -3263,6 +3285,36 @@ func _resolve_strike(i:int)->void:
 		target["close_basic_head_pose"]=receiver.get_bone_pose_rotation(receiver.find_bone("head"))
 	_damage(i,j,damage,u.move)
 
+# The trio pays 3 SP each. Combine their attacks on the original single
+# contact, before rally, solo-target and armor scaling. No extra hit or timer.
+const SOLO_CLOCK := [0.0, 2.5, 5.0, 7.5, 10.0, 12.5, 15.0, 17.5, 20.0, 22.5, 25.0, 27.5, 30.0, 31.545454545454547, 33.09090909090909, 34.63636363636364, 36.18181818181818, 37.72727272727273, 39.27272727272727, 40.81818181818182, 42.36363636363636, 43.90909090909091, 45.45454545454545, 47.0, 48.111111111111114, 49.22222222222222, 50.333333333333336, 51.44444444444444, 52.55555555555556, 53.666666666666664, 54.77777777777778, 55.888888888888886, 57.0, 58.54545454545455, 60.09090909090909, 61.63636363636364, 63.18181818181818, 64.72727272727272, 66.27272727272728, 67.81818181818181, 69.36363636363636, 70.9090909090909, 72.45454545454545, 74.0, 75.18181818181819, 76.36363636363636, 77.54545454545455, 78.72727272727273, 79.9090909090909, 81.0909090909091, 82.27272727272728, 83.45454545454545, 84.63636363636364, 85.81818181818181, 87.0, 88.45454545454545, 89.9090909090909, 91.36363636363636, 92.81818181818181, 94.27272727272728, 95.72727272727272, 97.18181818181819, 98.63636363636364, 100.0909090909091, 101.54545454545455, 103.0, 104.36363636363636, 105.72727272727273, 107.0909090909091, 108.45454545454545, 109.81818181818181, 111.18181818181819, 112.54545454545455, 113.9090909090909, 115.27272727272727, 116.63636363636364, 118.0, 119.22222222222223, 120.44444444444444, 121.66666666666667, 122.88888888888889, 124.11111111111111, 125.33333333333333, 126.55555555555556, 127.77777777777777, 129.0, 130.5, 132.0, 133.5, 135.0, 143.71428571428572, 152.42857142857142, 161.14285714285714, 169.85714285714286, 178.57142857142856, 187.28571428571428, 196.0, 197.5, 199.0, 200.5, 202.0, 203.125, 204.25, 205.375, 206.5, 207.625, 208.75, 209.875, 211.0, 213.57142857142858, 216.14285714285714, 218.71428571428572, 221.28571428571428, 223.85714285714286, 226.42857142857144, 229.0, 231.875, 234.75, 237.625, 240.5, 243.375, 246.25, 249.125, 252.0, 253.2, 254.4, 255.6, 256.8, 258.0, 259.2, 260.4, 261.6, 262.8, 264.0, 265.2, 266.4, 267.6, 268.8, 270.0, 271.2, 272.4, 273.6, 274.8, 276.0, 277.2307692307692, 278.46153846153845, 279.6923076923077, 280.9230769230769, 282.15384615384613, 283.38461538461536, 284.61538461538464, 285.84615384615387, 287.0769230769231, 288.3076923076923, 289.53846153846155, 290.7692307692308, 292.0, 293.73333333333335, 295.46666666666664, 297.2, 298.93333333333334, 300.6666666666667, 302.4, 304.1333333333333, 305.8666666666667, 307.6, 309.3333333333333, 311.06666666666666, 312.8, 314.53333333333336, 316.26666666666665, 318.0]
+func _solo_source_frame(at:float)->float:
+	var t:=clampf(at*60.,0.,171.)
+	var a:=floori(t)
+	return lerpf(SOLO_CLOCK[a],SOLO_CLOCK[mini(171,a+1)],t-a)
+
+
+
+func _pay_suho()->void:
+	if not units[0].get("refund_due",false):return
+	units[0].erase("refund_due")
+	for id in [&"uram",&"saebom",&"hangyeol"]:
+		var slot:=_role_index(id)
+		if slot<0 or units[slot].hp<=0 or units[slot].get("story_dormant",false):continue
+		var member:=units[slot]
+		var prior:=float(member.sp)
+		member.sp=minf(SkillCharge.MAX_SP,prior+1.)
+
+
+func _lock_parry_finisher(han:Dictionary, manual_special:bool)->void:
+	if manual_special and special_choice.get("id") == "suhosamgyeol" and _scheduled_boss() and units.size() == ally_slots + 1:
+		var partner := _role_index(&"saebom")
+		if partner >= 0:
+			han.refund_due = true
+			# The 3.5s cut-in may outlast the break, especially at 2X.
+			han.break_locked = elapsed < break_until
+	han.parry_finisher = _han_chain_power(han)
+
 func _han_chain_power(han:Dictionary)->float:
 	var power := float(_campaign_ally_stats(0).chain)
 	if han.rally > elapsed:power *= 1.20 if local_melee_polish else 1.25
@@ -3270,12 +3322,13 @@ func _han_chain_power(han:Dictionary)->float:
 
 func _resolve_parry_finisher(primary:int, power:float)->void:
 	# A defeated lock never transfers its full strike. Survivors still receive the wave.
-	var solo_boss := _scheduled_boss() and units.size()==ally_slots+1
 	for enemy in _story_skill_targets(primary):
 		var direct := enemy==primary
 		if not direct and units[0].get("single_finisher",false):continue
-		var factor := 1.5 if solo_boss else (1.0 if direct else .5)
+		var factor := 1.0 if direct else .5
+		var prior:=int(units[enemy].hp)
 		_damage(0,enemy,roundi(power*factor),"chain" if direct else "han_chain_splash")
+		if direct and int(units[enemy].hp)<prior:_pay_suho()
 
 func _resolve_story_han_cast(han: Dictionary) -> void:
 	if han.move == "chain":
@@ -3330,7 +3383,7 @@ func _story_skill_targets(primary: int) -> Array[int]:
 	return targets
 
 
-func _apply_uram_story_counter(primary: int) -> void:
+func _apply_uram_story_counter(primary: int, ordinary_slam:=false) -> void:
 	var targets := _story_skill_targets(primary)
 	var total := int(_campaign_ally_stats(1).skill)
 	for i in targets.size():
@@ -3341,6 +3394,9 @@ func _apply_uram_story_counter(primary: int) -> void:
 			_play(units[j],"hit")
 			units[j].next = maxf(float(units[j].next), elapsed + CAMPAIGN_URAM_STUN_SECONDS)
 			units[j].uram_splash_stun_until = elapsed + CAMPAIGN_URAM_STUN_SECONDS
+			if ordinary_slam and easy_boss and j==ally_slots and elapsed>=break_until and not _spent_guard():
+				partial_until = elapsed + EarlyCurve.PARTIAL
+				brace_until = -1.
 			squad_stuns[j]=elapsed
 
 
@@ -3442,14 +3498,14 @@ func _miss(i:int,j:int,key:String)->void:
 	if wildlife_audio != null and i >= ally_slots: wildlife_audio.cancel(i)
 	hits.append({"from":i,"target":j,"type":key,"result":"miss"})
 
-func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false, shatter := false) -> void:
+func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false, shatter := false, break_locked := false) -> void:
 	var target:=units[j]
 	var hp_before := int(target.hp)
 	var raw_damage := amount
 	if j < ally_slots and elapsed < maxf(float(target.get("protected_until",0.)),float(target.get("guest_shield",0.))):
 		amount = preload("res://scripts/hunt_followup_00133.gd").protected_damage(amount)
 	if j == ally_slots and boss_guard < 1. and amount > 0:
-		amount = maxi(1, roundi(amount * _armor_multiplier()))
+		amount = maxi(1, roundi(amount * (_break_power() if break_locked else _armor_multiplier())))
 		# One visible counter hit. The fracture itself never crits or chains.
 		if shatter and break_contact and elapsed < break_until:
 			break_contact = false
@@ -3503,7 +3559,6 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		if i == ally_slots and key == "skill": _resolve_armor(true)
 		if key == "skill": _guard_result(i,true)
 		_guard_contact(target,i,true)
-		if followup != null: followup.parry_success(elapsed-float(target.age))
 		if not story_encounter.is_empty() and i == ally_slots and int(story_encounter.number) == 5:
 			story_taught_parry = true
 		if uram_res072 != null and not uram_res072.parry.is_empty():
@@ -3571,8 +3626,12 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	var han_cut_index := int(units[i].get("han_cast_hit", -1)) if i == 0 and key == "skill" else -1
 	if amount>0 and units[i].has("animal_view"):units[i].animal_view.landed(_effect_clock(),target.feet)
 	var big_hit := i==2 and campaign_saebom!=null and key=="skill" and not bool(units[i].get("bom_near_skill",false))
-	if i==0 and key=="chain" and units[i].has("parry_finisher"):big_hit=true
-	_subtract_hp_and_show(j, amount, han_cut_index, big_hit, i == 1 and key == "counter")
+	var locked := false
+	if i==0 and key=="chain" and units[i].has("parry_finisher"):
+		big_hit=true
+		locked = units[i].get("break_locked",false) and j==units[i].get("single_lock",-1)
+		units[i].erase("break_locked")
+	_subtract_hp_and_show(j, amount, han_cut_index, big_hit, i == 1 and key == "counter", locked)
 	if uram_res072 != null and i == 1 and key == "attack" and not uram_res072.basic.is_empty() and target.hp < hp_before:
 		uram_res072.basic.hit_at = elapsed
 		if not uram_res072.basic.has("origin"):
@@ -4518,13 +4577,15 @@ func _paint_bars()->void:
 		if i == ally_slots and boss_guard < 1. and not ended:
 			_paint_guard(at)
 		if _shows_charge_clock(i, u):
-			_paint_charge_clock(at + Vector2(0,12))
+			if retry_meter!=null:retry_meter.clock_face(bars_paint,at+Vector2(27.6,14))
+			else:_paint_charge_clock(at + Vector2(0,12))
+	if retry_meter!=null:retry_meter.paint()
 
 func _paint_guard(at: Vector2) -> void:
 	if _spent_guard(): return
 	var open := elapsed < break_until
 	var tough := elapsed < brace_until
-	var fractured := armor_broken or _exhausted()
+	var fractured := armor_broken or _exhausted() or elapsed < partial_until
 	var tint := Color("40ff8a") if open else (Color("e6ceae") if fractured else Color("9ae1ff"))
 	if tough: tint = Color("ff9575")
 	var pos := at + Vector2(67,4)
@@ -4546,7 +4607,7 @@ func _paint_guard(at: Vector2) -> void:
 		bars_paint.draw_line(pos+Vector2(0,-4),pos+Vector2(0,5),tint,2.,true)
 		if tough: bars_paint.draw_line(pos+Vector2(-4,0),pos+Vector2(4,0),tint,2.,true)
 	if open or tough:
-		var span := (8. if int(story_encounter.number)%10 == 0 else 7.) if open else (5. if int(story_encounter.number)%10 == 0 else 3.)
+		var span := (8. if int(story_encounter.number)%10 == 0 else 7.) if open else (EarlyCurve.BRACE if easy_boss else (5. if int(story_encounter.number)%10 == 0 else 3.))
 		var fill := clampf(((break_until if open else brace_until)-elapsed)/span,0.,1.)
 		bars_paint.draw_rect(Rect2(at+Vector2(0,-6),Vector2(55.2,5)),Color("0b211b") if open else Color("211f23"))
 		bars_paint.draw_rect(Rect2(at+Vector2(1,-5),Vector2(53.2*fill,3)),tint)
@@ -5065,21 +5126,22 @@ func _sample_approved_han(u:Dictionary,dt:float):
 		view.position=u.feet
 	elif u.has("han_boss_knockdown") or elapsed-float(u.get(HanStrongHitVisual.START,-INF))<StoryHan.APPROVED_HEAVY_RECOIL.length:
 		action="reaction"
-	adapter.pose(action,dt,han_approach.phase if action in ["walk","run"] else age,u.get("pattern",0))
+	var compact:bool = action=="chain" and u.get("short_solo",false)
+	adapter.pose("solo285" if compact else action,dt,han_approach.phase if action in ["walk","run"] else age,u.get("pattern",0))
 	if ended or u.hp<=0:return
 	var project:Callable=story_han_blade.projection
 	var blade:Transform3D=adapter.blade_transform()
 	if action=="chain" and is_instance_valid(han_finish):
-		var frame:=age*60.
-		var air:=maxf(0.,1.-pow((frame-164.5)/22.5,2.))
+		var frame:=_solo_source_frame(age) if compact else age*60.
+		var air:=0. if compact else maxf(0.,1.-pow((frame-164.5)/22.5,2.))
 		var drive:=smoothstep(202.,213.,frame)*(1.-smoothstep(259.,289.,frame))
-		var slide:=.16*smoothstep(134.,153.,frame)*(1.-smoothstep(183.,195.,frame))+.18*drive
+		var slide:=.18*drive if compact else .16*smoothstep(134.,153.,frame)*(1.-smoothstep(183.,195.,frame))+.18*drive
 		view.position=han_finish.home.lerp(han_finish.goal,slide)-Vector2(0,air*37.)
 		var idx:=0 if frame<72 else 1 if frame<104 else 2 if frame<135 else 3
 		var offset:float=frame-[57,87,118,162][idx]
 		var tip:=(blade*StoryHan.APPROVED_BLADE_TIP)
 		var ends:=PackedVector3Array([(blade*StoryHan.APPROVED_BLADE_EDGE),tip])
-		var stroke:=.157+(offset+6.)*.223/13. if idx<3 else .25 if frame>=142 and frame<187 else .01
+		var stroke:=.157+(offset+6.)*.223/13. if idx<3 else .25 if not compact and frame>=142 and frame<187 else .01
 		story_han_blade.sample(age,idx,0.,ends,false,0.,maxf(.001,stroke))
 		han_finish.visible=effect_level<2
 		han_finish.animate(frame,view.position,project.call(tip))

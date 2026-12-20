@@ -4,10 +4,11 @@ const art={
  "farm":[220,191,422,234],"training":[217,199,418,230],"hearth":[202,178,370,193],"shrine":[191,219,350,188],
  "wood_store":[360,515,661,230],"stone_store":[370,503,688,228],"outpost":[363,530,563,207],
  "simple_hut":[224,295,371,191],"simple_farm":[225,290,380,217],"simple_training":[221,291,383,210],"simple_hearth":[217,296,373,179],
- "simple_shrine":[223,295,375,173],"simple_wood_store":[224,295,376,208],"simple_stone_store":[222,295,378,206],"simple_outpost":[220,295,375,198]}
+ "simple_wood_store":[224,295,376,208],"simple_stone_store":[222,295,378,206],"simple_outpost":[220,295,375,198]}
 static func skin(hq,kind,level,variant=0):
  if hq<5 or level<1:return "legacy"
  if kind=="chief":return "hall"
+ if kind=="shrine":return "shrine"
  if level<4:return "simple_"+kind
  if kind=="hut":return "hut_a" if variant%2==0 else "hut_b"
  return kind

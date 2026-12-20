@@ -626,6 +626,7 @@ func upgrade_requirement(key:String="chief",check_resources:bool=true)->String:
 	if found.kind in ["stone_store","wood_store"] and not BuildingRules.STORAGE_TIMING_CONFIRMED:return "저장 건물 공사 시간 확인 대기 중"
 	var level:=int(found.data.get("level",1))
 	if found.data.has("upgrade"):return "이미 업그레이드 중이에요"
+	if found.kind=="shrine" and chief_level()<5:return "고조선 시대에 승급할 수 있어요"
 	if level>=(5 if key=="chief" else 4):return "최고 레벨이에요"
 	if key!="chief" and level>=chief_level():return "촌장집 Lv.%d 필요" % (level+1)
 	if not builder_available():return "건설자 1명이 작업 중이에요"

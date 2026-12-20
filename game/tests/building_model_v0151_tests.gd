@@ -91,6 +91,10 @@ func run()->void:
 		check(found.has("kind") and found.has("position") and found.has("data"),"Generic lookup %s"%key)
 		check(model.building_position(key).is_finite(),"Owned position %s"%key)
 	var shrine_key:="shrine:"+str(model.facilities()[2].uid)
+	check(not OwnedBuildingUpgrades.start(model,shrine_key,now),"Stone Age shrine stays at level one")
+	var dawn_save:=model.state.duplicate(true)
+	dawn_save.chief_level=5
+	check(model.commit(dawn_save),"Dawn fixture")
 	check(OwnedBuildingUpgrades.start(model,shrine_key,now),"Facility upgrade starts")
 	check(model.lookup_building(shrine_key).data.upgrade.cost=={"wood":20,"stone":30},"Shrine-specific upgrade")
 	check(model.set_debug_fast_build(true,now+10),"Enable five-second speed while upgrading")

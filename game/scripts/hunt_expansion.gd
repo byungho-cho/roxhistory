@@ -81,4 +81,4 @@ static func stats(n:int,i:int)->Dictionary:
 	var atk:int=row[4][i]
 	# No extra multiplier for telegraphs without a dedicated damage value.
 	var special:int=row[5][i] if row[5] is Array else row[5] if row[5]>0 else (55 if row[2][i]=="juvenile" else atk)
-	return {"level":row[0],"hp":hp,"attack":atk,"skill":special,"power":hp+atk*10}
+	return preload("res://scripts/hunt_early_curve.gd").tune(n,{"level":row[0],"hp":hp,"attack":atk,"skill":special,"power":hp+atk*10})

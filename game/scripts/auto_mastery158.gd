@@ -10,6 +10,7 @@ var hold := 0.
 var opened := false
 var active := false
 var stage := 0
+var inherited_from := 0
 var btn: Button
 var hint_time := 0.
 
@@ -21,6 +22,21 @@ static func level(wins:Array) -> int:
 static func read(data:Dictionary, n:int) -> Array:
 	return data.get(KEY,{}).get(str(n),[0,0,0]).duplicate()
 
+static func source(data:Dictionary,n:int)->int:
+	if n<=0:return 0
+	var base=floori((n-1)/10.)*10
+	var best=0
+	var rank=0
+	for boss in [base+5,base+10]:
+		if n>boss or boss not in BOSSES:continue
+		var candidate=level(read(data,boss))
+		if candidate>rank:
+			rank=candidate
+			best=boss
+	return best
+static func effective(data:Dictionary,n:int)->int:
+	var boss=source(data,n)
+	return level(read(data,boss)) if boss>0 else 0
 static func earn(data:Dictionary, n:int, stars:int, assisted:bool) -> bool:
 	if n not in BOSSES or assisted or stars<1 or stars>3:return false
 	var wins:=read(data,n)
@@ -41,7 +57,9 @@ func bind(button:Button, n:int, data:Dictionary) -> void:
 	z_index=30
 	stage=n
 	counts=read(data,n)
-	rank=level(counts)
+	rank=effective(data,n)
+	var origin:=source(data,n)
+	inherited_from=origin if origin>n else 0
 	btn.get_parent().add_child(self)
 	position=btn.position+Vector2(btn.size.x*.5,btn.size.y+1)
 	queue_redraw()
@@ -109,10 +127,13 @@ func _draw() -> void:
 	txt("Lv.%d"%rank if rank<3 else "Lv.3  최고",200,24,14,accent,850,true)
 	draw_line(Vector2(15,35),Vector2(229,35),Color("425063"),1.)
 	var line:="직접 %d성 이상 승리"%(rank+1) if rank<2 else "직접 3성 승리"
-	var done:int=counts[mini(rank,2)]
-	txt("다음 단계  ·  "+line if rank<3 else "최고 단계 달성",15,56,12,pale)
-	txt("%d / 3회"%done,202,56,13,accent,800,true)
+	var done:int=counts[rank] if rank<3 else 3
+	txt("이 전장  ·  "+line if rank<3 else "최고 단계 달성",15,56,12,pale)
+	txt("%d / 3회"%done if rank<3 else "",202,56,13,accent,800,true)
 	for i in 3:
 		draw_rect(Rect2(15+73*i,64,68,4),accent if i<done else Color("394856"))
-	txt("보스별 누적  ·  자동 스킬 사용 시 제외",15,90,12,Color("b4cde0"),600)
-	txt("패링과 궁극기는 직접 사용하세요",15,112,13,Color("86e0e2"))
+	var label:="같은 장의 앞 전장에도 적용"
+	if inherited_from>0:
+		label="%d-10 최종 보스의 Lv.%d 적용 중"%[ceili(inherited_from/10.),rank]
+	txt(label,15,90,12,Color("b4cde0"),600)
+	txt("직접 승리만 누적 · 패링은 수동",15,112,13,Color("86e0e2"))

@@ -352,7 +352,11 @@ func _load_portrait_hurt_art(id:String)->void:
 	portrait_feedback_material.set_shader_parameter("has_defeated_art",true)
 	portrait_feedback_material.set_shader_parameter("defeated_art",DEFEATED[id])
 
-func reset(id:String)->void:
+var protection_first:=false
+func reset(id:String,swap_bom:=false)->void:
+	protection_first=swap_bom and id=="saebom"
+	var basic:Texture2D=LINKED[id] if protection_first else ORDINARY[id]
+	var ultimate:Texture2D=ORDINARY[id] if protection_first else LINKED[id]
 	chain_focus.clear(ultimate_badge)
 	normal_border_arc.tint=VFX_COLORS[id][1];badge_border_arc.tint=VFX_COLORS[id][0]
 	linked_outer_glow.tint=VFX_COLORS[id][1]
@@ -364,7 +368,7 @@ func reset(id:String)->void:
 	linked_outer_glow.peak_tint={"hangyeol":Color("d7faff"),"uram":Color("fff4d2"),"saebom":Color("effcff"),"gahui":Color("ebfffc"),"bau":Color("fff5d2")}[id]
 	normal_border_arc.head_tint=linked_outer_glow.head_tint
 	normal_border_arc.peak_tint=linked_outer_glow.peak_tint
-	ultimate_badge.reset(LINKED[id],GRADIENTS[id],id)
+	ultimate_badge.reset(ultimate,GRADIENTS[id],id)
 	character=id;normal_ready=false;chain_ready=false;normal_age=0;chain_age=0;phase=0;normal_entries=0;chain_entries=0
 	near_mode=false
 	state_primed=false;normal_announced=false;ultimate_announced=false
@@ -372,13 +376,17 @@ func reset(id:String)->void:
 	orb_light_progress.assign([1.0,0.0,0.0])
 	_load_portrait_hurt_art(id)
 	portrait.texture = HUNT_HAN_IDLE if hunt_han_portraits and id == "hangyeol" else PORTRAITS[id]
-	badge_art.texture=ORDINARY[id];chain_art.texture=LINKED[id];names.text={"hangyeol":"한결","uram":"우람","saebom":"새봄","gahui":"가희","bau":"바우"}[id]
-	normal_off.texture=ORDINARY[id];ultimate_off.texture=LINKED[id]
+	badge_art.texture=basic;chain_art.texture=ultimate;names.text={"hangyeol":"한결","uram":"우람","saebom":"새봄","gahui":"가희","bau":"바우"}[id]
+	normal_off.texture=basic;ultimate_off.texture=ultimate
 	_sync_icon_mask_size(normal_off);_sync_icon_mask_size(ultimate_off)
 	portrait_button.accessibility_name=names.text+" 궁극기 3SP"
 	chain_button.accessibility_name=names.text+" 궁극기 3SP"
 	badge_button.accessibility_name=names.text+" 일반스킬 2SP"
 	portrait.size=Vector2.ONE*136.;portrait.position=Vector2.ZERO
+	if protection_first:
+		badge_button.accessibility_name="새봄 2SP 보호막 · 20초간 받는 피해 30% 감소"
+		chain_button.accessibility_name="새봄 3SP 단검 공격"
+		portrait_button.accessibility_name=chain_button.accessibility_name
 	chain_glow.texture=GRADIENTS[id]
 	badge_glow.texture=GRADIENTS[id]
 
@@ -499,7 +507,7 @@ func _pulse(parent:Control,center:Vector2,radius:float,blue:bool)->Control:
 	pulse.position=center;pulse.radius=radius;pulse.blue=blue;parent.add_child(pulse);return pulse
 
 func set_saebom_distance_icon(close_mode:bool,skill:Texture2D)->void:
-	if character!="saebom":return
+	if character!="saebom" or protection_first:return
 	if near_mode!=close_mode:
 		near_mode=close_mode
 		badge_art.texture=skill if close_mode else ORDINARY.saebom

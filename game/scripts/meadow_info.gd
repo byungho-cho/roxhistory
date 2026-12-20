@@ -231,6 +231,7 @@ func _hint(number:int,entries:Array[Dictionary])->String:
 	for unit in entries:
 		if unit.species=="Archer":return "원거리 영웅은 방패병 너머의 궁병을 노릴 수 있습니다."
 	if number<=10:return HINTS[number-1]
+	if number in [15,25]:return "패링 타이밍을 놓치면 다음 기회가 빨리 옵니다."
 	var row:=Catalog.encounter(number)
 	if row.rank=="midboss":return "두 차례의 특수 공격에 맞춰 패링을 준비하세요."
 	if row.rank=="finalboss":return "특수 공격은 세 번입니다. 다음 패링도 준비하세요."

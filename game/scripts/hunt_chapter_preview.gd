@@ -1,6 +1,8 @@
 extends Control
+const Luxe=preload("res://scripts/hunt_jewels.gd")
 const Catalog=preload("res://scripts/hunt_chapter_one_catalog.gd")
 var selected:=1
+var progress_slot:=0
 var stones: Array[Rect2]=[]
 var wins:Dictionary={}
 func _choose(slot:int)->void:
@@ -576,6 +578,7 @@ func _ink(texture: Texture2D) -> AtlasTexture:
 	return atlas
 
 func _ready() -> void:
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	for stone in STONES:
 		rocks.append(_ink(load(UI+"stages/"+stone+".png")))
@@ -628,8 +631,10 @@ func _ready() -> void:
 
 func _layout_panel() -> void:
 	if landscape.texture:
-		landscape.size = landscape.texture.get_size()*_scale()
-		if chapter==4:landscape.size=landscape.texture.get_size()*maxf(size.x/2400.,size.y/1350.)
+		# Keep the artwork covering the full viewport when HUD scaling is width-limited.
+		var original:=landscape.texture.get_size()
+		var cover:=maxf(size.x/original.x,size.y/original.y)
+		landscape.size=original*(cover if chapter==4 else maxf(cover,_scale()))
 		landscape.position = (size-landscape.size)*.5
 	var unit := _scale()
 	replay.scale=Vector2.ONE*unit
@@ -682,6 +687,12 @@ func _show_chapter(index: int) -> void:
 	opacity = 1.
 	panel.visible = true
 	wins=get_parent().app.chapter_one_story_completions()
+	progress_slot=0
+	for j in 10:
+		var n:=chapter*10+j+1
+		if n<=Catalog.ALL_KEYS.size() and Catalog.is_unlocked(n,wins) and not wins.get(Catalog.ALL_KEYS[n-1],false):
+			progress_slot=j+1
+			break
 	var current:int=get_parent().app.chapter_one_story_number(get_parent().app.hunt_stage)
 	selected=1
 	if current>chapter*10 and current<=chapter*10+10:selected=current-chapter*10
@@ -908,27 +919,31 @@ func _draw() -> void:
 	for j in 10:
 		var boss := j==4 or j==9
 		var width:float = Meadow.STONE_WIDTHS[j]*unit
-		var height := width*rocks[j].get_height()/rocks[j].get_width()
+		var height := (112. if j==9 else 79. if j==4 else 75.)*unit
 		var rect := Rect2(x,534.-height,width,height)
 		stones.append(rect.grow(4.))
 		var cx := rect.get_center().x
 		x += width+Meadow.STONE_GAP*unit
 		_shade(Vector2(cx,534),Vector2(width*1.32,width*.22))
-		var art:=j if boss else (0 if j+1==selected and _can_view_intro() else maxi(1,j))
-		draw_texture_rect(rocks[art],rect,false,Color.WHITE)
-		if j+1==selected and _can_view_intro():
-			draw_texture_rect(sparrow,Rect2(cx-20,rect.position.y-24,35,25),false)
-		elif not Catalog.is_unlocked(chapter*10+j+1,wins):
-			draw_texture_rect(padlock,Rect2(cx-7,rect.position.y-11,14,19),false)
-		_text(str(j+1),cx,rect.get_center().y-2,roundi((29 if boss else 37)*unit),Color("dfc8a9") if boss else Color("241e19"),3 if boss else 0)
-		if boss: _text("중간 보스" if j==4 else "최종 보스",cx,525,12,cream)
+		var available:bool=Catalog.is_unlocked(chapter*10+j+1,wins)
+		var chosen:bool=j+1==selected and _can_view_intro() and available
+		draw_texture_rect(Luxe.rock(j+1,chosen,available),rect,false)
+		if j+1==progress_slot and not chosen and available and _can_view_intro():
+			draw_texture_rect(Luxe.rock(j+1,false,true,true),rect,false,Color(1,1,1,Luxe.pulse(elapsed,get_parent().static_motion)))
+		Luxe.legend(self,rect,j+1,available)
+		if chosen:
+			draw_texture_rect(sparrow,Rect2(cx-20,rect.position.y-18,35,25),false)
+		elif not available:
+			draw_texture_rect(Luxe.lock_icon(),Rect2(cx-8,rect.position.y-10,16,18),false)
+		preload("res://scripts/stage_marks.gd").paint(self,Vector2(cx,534),get_parent().app.model.state,chapter*10+j+1)
+	var centers=[]
+	for tile in stones:centers.append(Vector2(tile.get_center().x,534))
+	preload("res://scripts/stage_marks.gd").scope(self,centers,get_parent().app.model.state,chapter+1)
 	_shade(Vector2(-120,655),Vector2(213,26))
 	_shade(Vector2(104,655),Vector2(245,26))
 	var auto_ok:bool=_can_view_intro() and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false)
-	draw_texture_rect(preload(UI+"figma-final/auto-plate.png") if auto_ok else preload(UI+"buttons/auto_disabled.png"),Rect2(-214,589,189,69),false)
-	if auto_ok:_text("자동 전투",-106,622,23,Color("141d22"),0)
-	draw_texture_rect(preload(UI+"figma-final/prepare-plate.png") if _can_view_intro() else preload(UI+"buttons/prep_disabled.png"),Rect2(-4,589,219,69),false)
-	if _can_view_intro():_text("전투 준비",125,622,23,Color("351c09"),0)
+	Luxe.button(self,Rect2(-214,589,189,69),false,auto_ok)
+	Luxe.button(self,Rect2(-4,589,219,69),true,_can_view_intro(),get_parent().app.hunt_retry_visible(Catalog.route_id(chapter*10+selected)))
 
 func _play_entry()->void:
 	var app = get_parent().app

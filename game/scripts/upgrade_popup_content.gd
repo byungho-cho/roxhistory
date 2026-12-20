@@ -76,7 +76,7 @@ func _ready() -> void:
 	var fade := create_tween()
 	fade.tween_property(glow_art,"modulate:a",1.0,.24)
 	fade.tween_property(glow_art,"modulate:a",.56,.66)
-	var image := BuildingWorkflow.approved_texture(BuildingWorkflow.building_asset_id(kind,current+1))
+	var image := BuildingVisuals.shrine_texture(app.model.chief_level()) if kind=="shrine" else BuildingWorkflow.approved_texture(BuildingWorkflow.building_asset_id(kind,current+1))
 	if image:
 		var atlas := AtlasTexture.new()
 		atlas.atlas=image

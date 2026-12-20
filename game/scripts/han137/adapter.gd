@@ -23,6 +23,7 @@ func install(view):
  model.scale=Vector3(.74/1.232,.74,.74/1.232)
  rig=model.find_children("*","Skeleton3D",true,false)[0]
  player=model.find_children("*","AnimationPlayer",true,false)[0]
+ player.get_animation_library("").add_animation("HanSolo285",preload("res://scripts/han137/HanSolo285.res"))
  blade=model.find_child("Base_StoneBlade",true,false)
  hidden=donor.duel_model.find_children("*","MeshInstance3D",true,false)
  for i in rig.get_bone_count():
@@ -63,6 +64,7 @@ func pose(move,dt,age,pattern=0):
    clip="HanBasicB" if pattern==1 else "HanBasicA"
    t=Tempo.sample(age)
   "skill":clip="HanSkill";t=age
+  "solo285":clip="HanSolo285";t=minf(2.85,age)
   "chain":clip="HanUltimate";t=minf(5.3,age)
   "guard":clip="HanGuard";t=clampf(age,0.,3.4)
  if player.assigned_animation!=clip:
@@ -71,7 +73,7 @@ func pose(move,dt,age,pattern=0):
  player.seek(t,true)
  rig.force_update_all_bone_transforms()
  elapsed+=dt
- if move in ["solo_cut","attack","skill","chain","guard"]:
+ if move in ["solo285","solo_cut","attack","skill","chain","guard"]:
   stride=0.;ready_weight=1.
   return
  var gait=move in ["walk","run"]

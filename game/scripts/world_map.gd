@@ -10,6 +10,7 @@ var middle_down:=false
 var last:=Vector2.ZERO
 var press_origin:=Vector2.ZERO
 var gesture_moved:=false
+var home_pinch:=false
 var village:Texture2D
 var visible_fraction:=0.69
 var terrain:Texture2D
@@ -71,14 +72,20 @@ func _draw()->void:
 		draw_texture_rect(AssetCatalog.texture(object[0]),Rect2(place-dimensions*.5,dimensions),false)
 
 func zoom_at(at:Vector2,value:float)->void:
+	if not natural_only and value>zoom and value>=1.74 and (home_pinch or (fingers.is_empty() and near_home(at))) and app.can_switch_map():
+		app.toggle_world_map()
+		return
 	var anchor:=center+(at-size*.5)/zoom
 	zoom=clampf(value,1.0,2.85)
 	center=anchor-(at-size*.5)/zoom;clamp_camera();queue_redraw()
-func pan(delta:Vector2)->void:center-=delta/zoom;clamp_camera();queue_redraw()
+func pan(delta:Vector2)->void:
+	center-=delta/zoom
+	clamp_camera()
+	queue_redraw()
 func accepts(at:Vector2)->bool:
 	return at.y>app.safe.y+110 and not Rect2(Vector2(app.w-app.safe.x-64,app.safe.y+90),Vector2(64,64)).has_point(at)
 func _input(event:InputEvent)->void:
-	if not app.application_active or app.modal or app.map_transition_active:return
+	if not app.application_active or app.modal or app.map_transition_active or (not natural_only and app.atlas.blocking() and not app.atlas.selecting()):return
 	if event is InputEventMouseButton and not OS.has_feature("android"):
 		if event.button_index==MOUSE_BUTTON_MIDDLE:
 			middle_down=event.pressed and accepts(event.position);last=event.position;get_viewport().set_input_as_handled();return
@@ -97,10 +104,13 @@ func _input(event:InputEvent)->void:
 		if gesture_moved:pan(event.position-last)
 		last=event.position
 	elif event is InputEventScreenTouch:
+		if event.pressed and not fingers.is_empty():gesture_moved=true
 		if event.pressed and accepts(event.position):
 			if fingers.is_empty():press_origin=event.position;gesture_moved=false
 			fingers[event.index]=event.position
-			if fingers.size()>1:gesture_moved=true
+			if fingers.size()>1:
+				gesture_moved=true
+				home_pinch=fingers.size()==2 and near_home((fingers.values()[0]+fingers.values()[1])*.5)
 		elif not event.pressed:
 			if fingers.has(event.index) and fingers.size()==1 and not gesture_moved:enter_village(event.position)
 			fingers.erase(event.index)
@@ -115,10 +125,10 @@ func _input(event:InputEvent)->void:
 			var old_mid:Vector2=(before[0]+before[1])*.5
 			var mid:Vector2=(after[0]+after[1])*.5
 			zoom_at(old_mid,zoom*after[0].distance_to(after[1])/maxf(1,before[0].distance_to(before[1])))
-			pan(mid-old_mid)
+			if not app.map_transition_active:pan(mid-old_mid)
 		get_viewport().set_input_as_handled()
 
-const LAND = preload("res://assets/ui/river5/plains.png")
+const LAND = preload("res://scripts/atlas212/land.png")
 const PINS = [Vector2(.31,.50),Vector2(.56,.36),Vector2(.48,.68),Vector2(.83,.51)]
 const HUTS = [preload("res://assets/chief-retouch/l4.png"),preload("res://assets/chief-retouch/l2.png"),preload("res://assets/chief-retouch/l1.png"),preload("res://assets/chief-retouch/l3.png")]
 const FONT = preload("res://assets/fonts/NotoSerifKR-Result-Bold.ttf")
@@ -130,7 +140,7 @@ func activate(value:bool)->void:
 	clear_input()
 	if value:
 		if not mist:
-			zoom=1.22
+			zoom=1.0
 			label_box.bg_color=Color("112427eb")
 			label_box.set_border_width_all(1)
 			label_box.set_corner_radius_all(9)
@@ -138,6 +148,7 @@ func activate(value:bool)->void:
 		if not mist:
 			mist=ColorRect.new()
 			mist.show_behind_parent=true
+			texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			mist.mouse_filter=MOUSE_FILTER_IGNORE
 			var mat:=ShaderMaterial.new()
 			mat.shader=preload("res://shaders/river_region.gdshader")
@@ -149,6 +160,7 @@ func activate(value:bool)->void:
 
 func clear_input()->void:
 	fingers.clear()
+	home_pinch=false
 	mouse_down=false
 	middle_down=false
 	gesture_moved=false
@@ -161,20 +173,32 @@ func clamp_camera()->void:
 	var cap:Vector2=(span()-size/zoom).max(Vector2.ZERO)*.5
 	center=center.clamp(-cap,cap)
 
+func location(i:int)->Vector2:
+	if i==0:
+		var saved=app.model.state.get("atlas_home",[])
+		if saved is Array and saved.size()==2 and str(saved[0]).is_valid_float() and str(saved[1]).is_valid_float():
+			return Vector2(float(saved[0]),float(saved[1])).clamp(Vector2(.07,.10),Vector2(.93,.90))
+	if app.model.state.region=="amsa" and i in [0,1]:return PINS[1-i]
+	return PINS[i]
+
 func pin(i:int)->Vector2:
-	return size*.5+((PINS[i]-Vector2.ONE*.5)*span()-center)*zoom
+	return size*.5+((location(i)-Vector2.ONE*.5)*span()-center)*zoom
 
 func known()->bool:
-	return app.model.state.get("river_neighbor",0) in [1,2]
+	return int(app.model.state.get("river_neighbor",0)) in [1,2]
+
+func near_home(at:Vector2)->bool:
+	return at.distance_to(pin(0))<minf(105.*zoom,size.y*.17) and at.distance_to(pin(0))<minf(at.distance_to(pin(1)),at.distance_to(pin(2)))
 
 func home_tag()->Rect2:
-	var width:=clampf((zoom-1.)*95.,56.,177.)*1.16
-	var height:float=HUTS[0].get_height()*width/HUTS[0].get_width()
-	return Rect2(pin(0)+Vector2(-70,height*.2),Vector2(140,36))
+	return Rect2(pin(0)+Vector2(-76,28*zoom),Vector2(152,40))
 
 func enter_village(at:Vector2)->void:
 	if not visible or app.modal or app.map_transition_active:return
-	if zoom>=1.16 and home_tag().has_point(at):
+	if app.atlas.selecting():
+		app.atlas.pick(at)
+		return
+	if home_tag().has_point(at):
 		app.toggle_world_map()
 		return
 	if known():
@@ -184,9 +208,10 @@ func enter_village(at:Vector2)->void:
 			app.toast("강나루로 이어지는 길입니다.")
 			return
 	for i in (4 if known() else 3):
-		if at.distance_to(pin(i))>clampf(zoom*33.,28.,84.):continue
+		if at.distance_to(pin(i))>clampf(zoom*68.,45.,126.) and not Rect2(pin(i)+Vector2(-76,28*zoom),Vector2(152,40)).has_point(at):continue
 		if i==0:app.toggle_world_map()
 		elif i==3:app.toast("새로 발견한 강나루입니다.")
+		elif app.atlas.enabled() and not known():app.atlas.inspect(i)
 		elif known():app.toast("이웃 마을입니다.")
 		else:
 			app.story_prompt("neighbor","이웃 마을","이웃과 합류해 강나루까지 길을 열까요?",[
@@ -205,6 +230,7 @@ func join_neighbor(i:int)->void:
 
 func draw_region()->void:
 	if not visible or not mist:return
+	if is_instance_valid(app.atlas):app.atlas.queue_redraw()
 	mist.size=span()*zoom
 	mist.position=size*.5-center*zoom-mist.size*.5
 	mist.material.set_shader_parameter("open",known())
@@ -215,20 +241,12 @@ func draw_region()->void:
 	for i in (4 if known() else 3):
 		var at:=pin(i)
 		var tint:=Color("ffce65") if i==0 else Color("fff2ca")
-		if zoom<1.16:
-			draw_circle(at,12,Color("34261b"))
-			draw_circle(at,8,tint)
-			continue
-		var w:=clampf((zoom-1.)*95.,56.,177.)*(1.16 if i==0 else 1.)
-		var dim:Vector2=HUTS[i].get_size()*w/HUTS[i].get_width()
-		draw_texture_rect(HUTS[i],Rect2(at-Vector2(dim.x*.5,dim.y*.74),dim),false)
-		if i==0:
-			var badge:=home_tag()
-			draw_style_box(preload("res://scripts/village_ui.gd").plate(Color("112a29f2"),tint,14,3),badge)
-			draw_string(FONT,badge.position+Vector2(3,25),labels[0],HORIZONTAL_ALIGNMENT_CENTER,114,18,Color("fff1d4"))
-			var arrow:=badge.position+Vector2(122,18)
-			draw_polyline(PackedVector2Array([arrow-Vector2(3,5),arrow+Vector2(2,0),arrow+Vector2(-3,5)]),tint,2.,true)
-			continue
+		if i==3:
+			var dim:=Vector2(86,76)*zoom
+			draw_texture_rect(HUTS[i],Rect2(at-dim*.5,dim),false)
+		else:
+			app.atlas.town(self,at,zoom,i==0)
+		var badge:=Rect2(at+Vector2(-76,28*zoom),Vector2(152,40))
 		label_box.border_color=tint
-		draw_style_box(label_box,Rect2(at+Vector2(-64,dim.y*.2),Vector2(128,32)))
-		draw_string(FONT,at+Vector2(-64,dim.y*.2+22),labels[i],HORIZONTAL_ALIGNMENT_CENTER,128,17,tint)
+		draw_style_box(label_box,badge)
+		draw_string(FONT,badge.position+Vector2(0,27),labels[i],HORIZONTAL_ALIGNMENT_CENTER,152,18,Color("fff1d4"))

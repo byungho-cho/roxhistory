@@ -7,7 +7,7 @@ const FARM_WIDTH := 256.0 * 0.8
 const FARM_DEPTH_SCALE := 0.82
 const WORKSHOP_OFFSET := 17.0
 const TRAINING_HEIGHTS := [180.0, 202.5, 211.5, 229.5]
-const SHRINE_HEIGHTS := [166.0, 184.0, 202.0, 222.0]
+const SHRINE_HEIGHT := 222.0
 const HEARTH_HEIGHTS := [114.57, 139.37, 182.4, 184.3]
 const OUTPOST_GROUND_SPANS := [800.0, 780.0, 790.0, 830.0]
 # Ground footprint centers in the original textures, excluding flags and transparent margins.
@@ -15,8 +15,12 @@ const CHIEF_GROUND_ANCHORS := [Vector2(0.50, 0.73), Vector2(0.49, 0.73), Vector2
 static var workshop_textures: Dictionary = {}
 
 static func asset_id(kind: String, level: int = 1) -> String:
+	if kind=="shrine":return "BLD-SHRINE-L4"
 	var category := "HUT" if kind in ["chief", "hut", "home"] else kind.to_upper()
 	return "BLD-%s-L%d" % [category, clampi(level, 1, 4)]
+
+static func shrine_texture(hq:int)->Texture2D:
+	return preload("res://scripts/dawn210/art/shrine.png") if hq>=5 else texture("shrine",1)
 
 static func texture(kind: String, level: int = 1) -> Texture2D:
 	if kind=="chief":return load("res://assets/chief-retouch/l%d.png"%clampi(level,1,4))
@@ -57,7 +61,7 @@ static func display_size(kind: String, level: int = 1, ground_width: float = 230
 			# Approved broad silhouette, progressive stages, and requested 10% display reduction.
 			scale_factor = float(TRAINING_HEIGHTS[stage]) * ground_width / REFERENCE_WIDTH / source.get_height()
 		"shrine":
-			scale_factor = float(SHRINE_HEIGHTS[stage]) * ground_width / REFERENCE_WIDTH / source.get_height()
+			scale_factor = SHRINE_HEIGHT * ground_width / REFERENCE_WIDTH / source.get_height()
 		"hearth":
 			scale_factor = float(HEARTH_HEIGHTS[stage]) * ground_width / REFERENCE_WIDTH / source.get_height()
 		"outpost":

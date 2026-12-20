@@ -19,7 +19,7 @@ const ICONS:={
 	"hearth":preload("res://assets/ui/construction-side-v006/menu-hearth.png"),
 	"wood_store":preload("res://assets/ui/construction-side-v006/menu-sawmill.png"),
 	"stone_store":preload("res://assets/ui/construction-side-v006/menu-stoneworks.png"),
-	"shrine":preload("res://assets/ui/construction-side-v006/menu-shrine.png")
+	"shrine":preload("res://assets/buildings/approved-v001/shrine/shrine-l4.png")
 }
 const ART_SCALE:=.9
 const MENU_ICONS:=ICONS
@@ -117,6 +117,7 @@ func _ready()->void:
 	app.model.changed.connect(func(): needs_refresh=true)
 
 func art(k:String)->Texture2D:
+	if k=="shrine":return BuildingVisuals.shrine_texture(app.model.chief_level())
 	if icons.has(k):return icons[k]
 	var img:Texture2D=ICONS[k]
 	if k=="hut" or k=="training":
@@ -454,7 +455,7 @@ static func install_side_art(button:DemoButton,kind:String)->void:
 				"wood_store": Rect2(0,15,1284,1210), "shrine": Rect2(0,17,1300,1182),
 				"stone_store": Rect2(0,20,1294,1179)
 			}
-			icon.texture=IntegratedMenuArt.trimmed(MENU_ICONS[kind],ICON_BOUNDS[kind])
+			icon.texture=MENU_ICONS[kind] if kind=="shrine" else IntegratedMenuArt.trimmed(MENU_ICONS[kind],ICON_BOUNDS[kind])
 			icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 			var native:=icon.texture.get_size()
 			var slot_scale:=composition.scale*art.scale

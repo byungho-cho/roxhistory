@@ -1,0 +1,29 @@
+{
+  "approved": true,
+  "cost": {
+    "grain": 10,
+    "wood": 3,
+    "stone": 2
+  },
+  "seconds_per_map": 180,
+  "grain_per_unit": 3,
+  "train_seconds": [
+    15,
+    12,
+    10,
+    8
+  ],
+  "batch": [
+    10,
+    10,
+    10,
+    10
+  ],
+  "defenders": [
+    7,
+    9
+  ],
+  "rank_size": 60,
+  "squad_divisor": 3,
+  "tick": 1.0
+}

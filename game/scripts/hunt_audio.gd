@@ -4,6 +4,8 @@ const SoundTimeline := preload("res://scripts/action_sound_timeline.gd")
 var han_skill_sound:=SoundTimeline.new()
 var blade_finish:=SoundTimeline.new()
 var finish_playing:=false
+var solo_sound:=SoundTimeline.new()
+var solo_active:=false
 var bom_skill_sound:=SoundTimeline.new()
 
 const ROOT := "res://assets/audio/hunt-d0003/"
@@ -53,6 +55,8 @@ var paused := false
 func _ready() -> void:
 	add_child(wildlife)
 	add_child(blade_finish)
+	add_child(solo_sound)
+	solo_sound.configure(preload("res://scripts/han137/HanSolo285.wav"),[0.],-7.)
 	add_child(han_attack)
 	blade_finish.configure(preload("res://scripts/han196/finish.wav"),[0.,.80,1.30,1.80,2.49,3.05,4.04],-7.)
 	han_attack.bus = &"Combat"
@@ -116,7 +120,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	han_skill_sound.cancel();bom_skill_sound.cancel();blade_finish.cancel()
+	han_skill_sound.cancel();bom_skill_sound.cancel();blade_finish.cancel();solo_sound.cancel();solo_active=false
 	han_attack.stop()
 	for player in pool:
 		player.stop()
@@ -133,7 +137,7 @@ func update(audible: bool, held: bool) -> void:
 		for player in pool:
 			if not enabled or player.stream != streams["S07"]:player.stop()
 	paused = held
-	for track in [han_skill_sound,bom_skill_sound,blade_finish]:
+	for track in [han_skill_sound,bom_skill_sound,blade_finish,solo_sound]:
 		track.pause(held)
 		if not audible:
 			for voice in track.players:voice.stop()
@@ -145,7 +149,18 @@ func cue(id: String, priority := 1) -> void:
 		stop_cue("campaign_bom_skill")
 		bom_skill_sound.cancel()
 		return
+	if id=="han_solo285":
+		han_attack.stop()
+		han_skill_sound.cancel()
+		blade_finish.cancel()
+		finish_playing=false
+		solo_active=true
+		solo_sound.begin()
+		solo_sound.sample(0.,enabled and not paused)
+		return
 	if id=="han_finish196":
+		solo_sound.cancel()
+		solo_active=false
 		han_attack.stop()
 		han_skill_sound.cancel()
 		finish_playing=true
@@ -153,7 +168,7 @@ func cue(id: String, priority := 1) -> void:
 		blade_finish.sample(0.,enabled and not paused)
 		return
 	if id == "res070_han_cancel":
-		blade_finish.cancel()
+		blade_finish.cancel();solo_sound.cancel();solo_active=false
 		finish_playing=false
 		han_skill_sound.cancel()
 		han_attack.stop()
@@ -204,10 +219,11 @@ func cue(id: String, priority := 1) -> void:
 	player.play()
 
 func sample_action(hero:String,move:String,age:float)->void:
+	if solo_active and hero in ["han","hangyeol"] and move!="chain":solo_sound.cancel();solo_active=false
 	if finish_playing and hero in ["hangyeol","han"]:
 		if move=="chain":blade_finish.sample(age,enabled and not paused)
 		else:
-			blade_finish.cancel()
+			blade_finish.cancel();solo_sound.cancel();solo_active=false
 			finish_playing=false
 	if move!="skill":return
 	if hero in ["han","hangyeol"]:han_skill_sound.sample(age,enabled and not paused)

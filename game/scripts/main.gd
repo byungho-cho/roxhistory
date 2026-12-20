@@ -27,6 +27,19 @@ var debug_shortcut_icon:TextureRect
 const HUNT_SELECTION_PATH := "res://scripts/hunt_stage_selection.gd"
 const HERO_LEVEL_UP_PATH := "res://scripts/hero_level_up_screen.gd"
 var hunt_stage := 0
+# One transient UI hint. Never write a battle result to the save for this.
+var hunt_retry_route := -1
+
+func note_hunt_result(route:int,outcome:String,automatic:bool,story_replay:bool)->void:
+	if story_replay or chapter_one_story_number(route)<1:return
+	if outcome=="win" and hunt_retry_route==route:
+		hunt_retry_route=-1
+	elif outcome=="loss" and not automatic:
+		hunt_retry_route=route
+
+func hunt_retry_visible(route:int)->bool:
+	return route==hunt_retry_route and hunt_stage_is_unlocked(route)
+
 const HUNT_CHAPTER_ONE := preload("res://scripts/hunt_chapter_one_catalog.gd")
 # Candidate-only route: disable to restore original deer for every saved stage.
 const HUNT_PREY_PROFILE := preload("res://scripts/hunt_production_prey_profile.gd")
@@ -189,6 +202,7 @@ var menu_toggle:DemoButton
 var menu_backdrop:Panel
 var menu_tween:Tween
 var menu_animating:=false
+var atlas:Node2D
 var map_transition:ColorRect
 var map_tween:Tween
 var map_transition_active:=false
@@ -711,7 +725,7 @@ func title_screen() -> void:
 	opening.name = "HaedongrokOpening"
 	opening.expand = true
 	opening.bus = &"SFX"
-	opening.volume_db = 0.0
+	opening.volume_db = -2.0
 	opening.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not adopting:stage.add_child(opening)
 	else:opening_poster.hide()
@@ -865,6 +879,7 @@ func advance_opening(delta: float) -> void:
 	if launch_settings_open and not modal: restore_launch_settings()
 	if application_active: check_title_update()
 	if is_instance_valid(opening) and opening.stream_position >= OPENING_UPDATE_GATE:
+		if opening.volume_db != 0.0:opening.volume_db = 0.0
 		opening_brush_seen = true
 	var pending := not title_initial_update_done or title_update_in_flight
 	if opening_brush_seen and not pending and not title_update_released and application_active:
@@ -1452,6 +1467,7 @@ func discard_prepared_intro_world() -> void:
 	prepared_intro_world = null
 
 func full_reset() -> void:
+	hunt_retry_route=-1
 	tutorial_choice_made=false
 	skip_tutorial=false
 	if preparing_intro_world:await intro_world_prepared
@@ -1488,6 +1504,7 @@ func start_region() -> void:
 	if is_instance_valid(region_selection) and region_selection.selected!="amsa":
 		toast("현재 데모는 암사동에서 시작할 수 있습니다.");return
 	if model.start_new(settings.get_value("development","reset_debug_settings",{}),skip_tutorial):
+		hunt_retry_route=-1
 		if is_instance_valid(world):
 			remove_child(world)
 			world.queue_free()
@@ -1725,6 +1742,9 @@ void fragment() {
 	stage.add_child(building_menu)
 	stage.move_child(quest_hud,-1)
 	world_map_open=false
+	atlas=preload("res://scripts/atlas212/panel.gd").new()
+	atlas.app=self
+	stage.add_child(atlas)
 	update_hud()
 	intro_probe_step("hud_total",hud_started)
 
@@ -1870,24 +1890,27 @@ func open_hero_level_up() -> void:
 	world.player.direction = Vector2.ZERO
 	show_screen("hero_level_up")
 
+func can_switch_map()->bool:
+	if screen!="play" or not application_active or modal or map_transition_active or not is_instance_valid(world):return false
+	if village_entry_active() or tutorial.active() or choosing_plot or not relocating_key.is_empty() or task!="" or not gestures.moving_key.is_empty():return false
+	if is_instance_valid(build_side) and build_side.visible or is_instance_valid(craft_menu):return false
+	return is_instance_valid(atlas) and not atlas.blocking()
+
 func toggle_world_map()->void:
-	if modal or map_transition_active:return
+	if not can_switch_map():return
 	world.player.settle_pan(false)
-	map_transition_active=true;gestures.clear()
-	if is_instance_valid(world_map):world_map.clear_input()
-	world.player.direction=Vector2.ZERO;world.player.presentation_paused=true
-	map_transition=ColorRect.new();map_transition.name="MapCloudTransition"
-	map_transition.mouse_filter=Control.MOUSE_FILTER_STOP;map_transition.z_index=20
-	var clouds:=ShaderMaterial.new();clouds.shader=preload("res://shaders/cloud_transition.gdshader")
-	clouds.set_shader_parameter("aspect",w/h);map_transition.material=clouds
-	stage.add_child(map_transition);map_transition.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	map_tween=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	map_tween.tween_method(func(value:float):clouds.set_shader_parameter("coverage",value),0.0,1.0,.36)
-	map_tween.tween_callback(switch_map_scene)
-	map_tween.tween_method(func(value:float):clouds.set_shader_parameter("coverage",value),1.0,0.0,.44)
-	map_tween.tween_callback(func():
-		map_transition.queue_free();map_transition_active=false
-		world.player.presentation_paused=modal or not application_active)
+	gestures.clear()
+	world.player.camera.position_smoothing_enabled=true
+	world.player.direction=Vector2.ZERO
+	world.player.presentation_paused=true
+	if is_instance_valid(building_menu):building_menu.close()
+	if not is_instance_valid(world_map):
+		world_map=VillageWorldMap.new(self)
+		stage.add_child(world_map)
+		stage.move_child(world_map,0)
+	world_map.clear_input()
+	map_transition_active=true
+	atlas.travel(not world_map_open)
 
 func switch_map_scene()->void:
 	if not is_instance_valid(world_map):
@@ -2707,6 +2730,7 @@ func confirm_progress_reset()->void:
 	preload("res://scripts/village_details.gd").confirm(self,"진행 초기화","진행 기록과 자원이 모두 지워져요.\n삭제한 기록은 복구할 수 없어요.","소리 설정과 디버그 설정은 유지돼요.","진행 초기화",show_development_settings,reset_progress)
 
 func reset_progress()->void:
+	hunt_retry_route=-1
 	tutorial_choice_made=false
 	skip_tutorial=false
 	if not model.state.is_empty(): settings.set_value("development","reset_debug_settings",model.reset_debug_settings())
@@ -3159,6 +3183,7 @@ func _reset_hunt_progress(on_reset: Callable) -> void:
 	if not model.commit(next):
 		show_error("사냥 진행을 초기화하지 못했습니다.")
 		return
+	hunt_retry_route=-1
 	hunt_stage = HUNT_CHAPTER_ONE.route_id(1)
 	hunt_prey_id = "forest"
 	close_modal()
@@ -3545,6 +3570,7 @@ func close_hunt() -> void:
 	show_screen("hunt_select")
 
 func go_back() -> void:
+	if screen=="play" and is_instance_valid(atlas) and not modal and atlas.back():return
 	if world_map_open and not modal:
 		toggle_world_map()
 		return

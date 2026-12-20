@@ -32,5 +32,7 @@ func _initialize():
   for level in range(1,5):
    var era=load("res://scripts/dawn210/era_artwork.gd")
    var tag=era.skin(5,kind,level)
-   check(era.skin(4,kind,level)=="legacy" and tag.begins_with("simple_")==(level<4) and era.get_tex(tag)!=null,kind+str(level))
+   check(era.skin(4,kind,level)=="legacy" and tag.begins_with("simple_")==(level<4 and kind!="shrine") and era.get_tex(tag)!=null,kind+str(level))
+ check(BuildingVisuals.shrine_texture(4)==BuildingVisuals.texture("shrine",4),"stone shrine icon")
+ check(BuildingVisuals.shrine_texture(5)==load("res://scripts/dawn210/art/shrine.png"),"dawn shrine icon")
  quit(bad)

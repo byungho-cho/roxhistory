@@ -409,7 +409,7 @@ func _draw()->void:
 		var direction:=Vector2.from_angle(mark*TAU/32.)
 		var major:=mark%4==0
 		draw_line(center+direction*62.*k,center+direction*(66.7 if major else 64.5)*k,Color("ffdf98") if major else Color("eeb76b88"),(2. if major else 1.)*k,true)
-	if not app.world_map_open:
+	if not app.world_map_open and (not is_instance_valid(app.atlas) or not app.atlas.enabled()):
 		var anchor:=gps_rect().get_center()+Vector2(155.*k*(1.-hud_reveal),0)
 		for i in 5:draw_circle(anchor+Vector2(0,2.*k),(26+i)*k,Color("21141b23"),true,-1,true)
 		draw_circle(anchor,28.5*k,Color("35221c"),true,-1,true)

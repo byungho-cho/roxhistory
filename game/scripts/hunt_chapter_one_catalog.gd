@@ -75,7 +75,13 @@ static func _prey_base_stats(number: int, species: String) -> Dictionary:
 	return PREY_BASE_STATS.get(key, {})
 
 
+const Early = preload("res://scripts/hunt_early_curve.gd")
 static func prey_stats(number: int, species: String, base_hp: int = -1, base_attack: int = -1, base_skill: int = -1, base_power: int = -1) -> Dictionary:
+	var stats:=_base_prey_stats(number,species,base_hp,base_attack,base_skill,base_power)
+	if number>10 or base_hp>=0 or base_attack>=0 or base_skill>=0 or base_power>=0:return stats
+	return Early.tune(number,stats)
+
+static func _base_prey_stats(number:int,species:String,base_hp:int,base_attack:int,base_skill:int,base_power:int)->Dictionary:
 	if number in range(11,ALL_KEYS.size()+1):
 		var row:=encounter(number)
 		var idx:int=row.forest_species.find(species)

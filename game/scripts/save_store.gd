@@ -12,9 +12,10 @@ func _init(folder: String = "user://") -> void:
 
 func valid(s: Variant) -> bool:
 	if not s is Dictionary:return false
+	if s.has("first_march") and not preload("res://scripts/atlas212/expedition.gd").valid(s.first_march):return false
 	for k in ["schema","region","position","wood","stone","depleted","built","reward_claimed","tokens","intro_seen"]:
 		if not s.has(k):return false
-	if s.schema!=1 or s.region!="amsa" or not BuildingRules.valid_position(s.position):return false
+	if s.schema!=1 or s.region not in ["amsa","jeongok"] or not BuildingRules.valid_position(s.position):return false
 	for k in ["wood","stone","tokens"]:
 		if not BuildingRules.valid_number(s[k],0,BuildingRules.MAX_RESOURCE,true):return false
 	if s.has("meat") and not BuildingRules.valid_number(s.meat,0,BuildingRules.MAX_RESOURCE,true):return false

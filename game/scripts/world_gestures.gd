@@ -180,7 +180,7 @@ func _input(event: InputEvent) -> void:
 			var pair:=touches.values()
 			var midpoint: Vector2=(pair[0].at+pair[1].at)*0.5
 			var ratio: float=pair[0].at.distance_to(pair[1].at)/start_distance
-			if start_zoom<=DemoPlayer.MIN_ZOOM+.001 and ratio<.85 and not app.tutorial.active() and not app.modal:
+			if ratio<.98 and start_zoom*ratio<=maxf(DemoPlayer.MIN_ZOOM,2.18/3.64) and app.can_switch_map():
 				app.world.player.camera.position_smoothing_enabled=true
 				app.toggle_world_map()
 				get_viewport().set_input_as_handled()

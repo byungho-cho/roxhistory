@@ -1,4 +1,5 @@
 extends Control
+const Luxe=preload("res://scripts/hunt_jewels.gd")
 const Field=preload("res://scripts/field_skin.gd")
 
 const HUNT_CHAPTER_ONE := preload("res://scripts/hunt_chapter_one_catalog.gd")
@@ -83,55 +84,20 @@ void fragment() {
 class StageAppearance:
 	var tile: DemoButton
 	var rock: TextureRect
-	var number: Label
-	var orbit: TextureRect
 	var contact: TextureRect
-	var halo: TextureRect
-	var marker: TextureRect
-	var dim := Color.WHITE
-	var number_color: Color
-	var shadow_color: Color
-	var selection := 0.0
-	var pulse := 0.0
+	var index: int
+	var vein:TextureRect
 	var transition: Tween
-
-	func paint(weight: float) -> void:
-		selection = weight
-		contact.modulate.a=.84+.16*weight
-		if halo != null: halo.modulate.a = weight
-		rock.modulate = dim
-		if rock.material != null and not rock.has_meta("next_sheen"):
-			rock.material.set_shader_parameter("selection", weight)
-		number.scale = Vector2.ONE
-		number.add_theme_color_override("font_color", number_color)
-		number.add_theme_color_override("font_shadow_color", shadow_color)
-
-	func paint_pulse(value: float) -> void:
-		pulse = value
-		orbit.material.set_shader_parameter("pulse", value)
-
-	func show_selection(selected: bool, animate: bool) -> void:
-		var target := 1.0 if selected else 0.0
-		if transition != null: transition.kill()
-		if not animate:
-			paint(target)
-			if orbit != null: orbit.modulate.a = target
-			if marker != null: marker.modulate.a = 1.0 - target
-			return
-		# The chosen stone changes immediately; only its light pulses.
-		if selected: paint(target)
-		transition = tile.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		transition.tween_method(paint, selection, target, SELECTION_SECONDS)
-		if marker != null:
-			transition.tween_property(marker, "modulate:a", 1.0 - target, .18)
-		if orbit == null: return
-		if selected:
-			transition.tween_property(orbit, "modulate:a", 1.0, .11).set_delay(ORBIT_DELAY)
-			transition.tween_method(paint_pulse, pulse, 1.0, .11).set_delay(ORBIT_DELAY)
-			transition.chain().tween_method(paint_pulse, 1.0, 0.0, .21)
-		else:
-			transition.tween_property(orbit, "modulate:a", 0.0, .15)
-			transition.tween_method(paint_pulse, pulse, 0.0, .15)
+	func show_selection(selected:bool,animate:bool)->void:
+		rock.texture=Luxe.rock(index,selected,not tile.disabled)
+		if vein!=null:vein.visible=not selected
+		contact.modulate.a=1. if selected else .84
+		if transition!=null:transition.kill()
+		rock.scale=Vector2.ONE
+		if selected and animate:
+			transition=rock.create_tween()
+			transition.tween_property(rock,"scale",Vector2.ONE*1.055,.085).set_trans(Tween.TRANS_SINE)
+			transition.tween_property(rock,"scale",Vector2.ONE,.135).set_trans(Tween.TRANS_SINE)
 
 var app: Node
 var page: Control
@@ -187,6 +153,7 @@ const INFORMATION_STONE_GAP:=80.0
 var sparrow:TextureRect
 var sparrow_flight:Tween
 var next_shine_age:=0.0
+var progress_vein:TextureRect
 
 func _ready() -> void:
 	orbit_shader.code = ORBIT_GLOW
@@ -320,13 +287,15 @@ func _process(delta: float) -> void:
 			var info: Rect2 = get_global_transform().affine_inverse()*enemy_info.get_global_rect()
 			var button_rect:Rect2=get_global_transform().affine_inverse()*prepare_button.get_global_rect()
 			var at:=Vector2((size.x-354.)*.5,maxf(67.,info.end.y-170.))
-			hint.present_step("route","첫 사냥   ·   1-1 초원","꽃사슴 발견! 전투 준비를 눌러 주세요","전투 준비",at,button_rect,prepare_button.is_pressed())
+			hint.present_step("route","첫 사냥   ·   1-1 초원","꽃사슴 발견! "+prepare_button.accessibility_name+"를 눌러 주세요" if not app.hunt_retry_visible(app.hunt_stage) else "‘다시 도전’을 눌러 준비해 주세요",prepare_button.accessibility_name,at,button_rect,prepare_button.is_pressed())
 		else:hint.hide()
 		if is_instance_valid(enemy_info):enemy_info.modulate.a=0. if hint.visible else 1.
 		boss_tag.visible = hint.visible
 		boss_tag.position = Vector2(shadow.position.x+shadow.size.x*.5-58,boar.position.y-21)
 	if app.application_active:
 		next_shine_age+=delta
+		if is_instance_valid(progress_vein) and progress_vein.visible:
+			progress_vein.modulate.a=Luxe.pulse(next_shine_age,static_motion)
 		var target:=0.0 if info_hidden else 1.0
 		if info_opacity!=target:
 			info_opacity=move_toward(info_opacity,target,delta/INFO_FADE_SECONDS)
@@ -336,10 +305,6 @@ func _process(delta: float) -> void:
 			var shade:=button.get_node("ContactShadow") as TextureRect
 			var pressed:bool=not button.disabled and (button.is_pressed() or button.finger>=0)
 			shade.scale=shade.scale.lerp(Vector2(.90,.54) if pressed else Vector2.ONE,1.-exp(-delta*35.))
-		for appearance in stage_appearances.values():
-			if appearance.rock.has_meta("next_sheen"):
-				var faces:Array=appearance.rock.get_meta("next_faces")
-				for i in faces.size():faces[i].modulate.a=next_face_alpha(next_shine_age,i)
 	wildlife.pause(not app.application_active)
 	if not app.application_active:return
 	if static_motion:
@@ -582,6 +547,7 @@ func draw_page() -> void:
 		remove_child(page)
 		page.queue_free()
 	stage_appearances.clear()
+	progress_vein=null
 	information_stone=null
 	page=layer(self)
 	var unit := minf(size.x/DESIGN.x,size.y/DESIGN.y)
@@ -654,16 +620,12 @@ func draw_page() -> void:
 	prepare_button.name="PrepareHunt"
 	prepare_button.accessibility_name="전투 준비"
 	ground_shadow(prepare_button,Vector2(143,88),Vector2(320,35))
-	app.picture(prepare_button,preload(D0097+"figma-final/prepare-plate.png"),Rect2(0,0,286,90)).name = "FooterPlate"
-	engraved_title(prepare_button,"전투 준비",Rect2(91,19,164,50),32,Color("2a1408"),Color("ffd183"))
+	_mount_plate(prepare_button,true)
 	auto_hunt_button = action(footer, Rect2(555.5, PREPARE_ORIGINAL_Y, 247, 94), app.open_hunt_power_settings)
 	auto_hunt_button.name = "ConfigureAutoHunt"
 	auto_hunt_button.accessibility_name = "자동 전투"
 	ground_shadow(auto_hunt_button,Vector2(124,88),Vector2(283,35))
-	var auto_plate: TextureRect = app.picture(auto_hunt_button, preload(D0097+"figma-final/auto-plate.png"), Rect2(0, 0, 247, 90))
-	auto_plate.name = "FooterPlate"
-	auto_plate.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	engraved_title(auto_hunt_button,"자동 전투",Rect2(60,0,163,90),32,Color("0c1319"),Color("97afbe"))
+	_mount_plate(auto_hunt_button,false)
 	for disabled_button in [prepare_button,auto_hunt_button]:
 		for connection in disabled_button.unavailable.get_connections():disabled_button.unavailable.disconnect(connection.callable)
 		disabled_button.unavailable.connect(func(_reason):_locked_stage_feedback(disabled_button))
@@ -680,11 +642,21 @@ func update_prepare_button() -> void:
 	var stage: int = app.hunt_stage
 	chapter_title.text = "초원"
 	prepare_button.disabled = not app.hunt_stage_is_unlocked(stage)
+	prepare_button.accessibility_name="다시 도전" if app.hunt_retry_visible(stage) else "전투 준비"
 	auto_hunt_button.disabled = prepare_button.disabled or not bool(app.chapter_one_story_completions().get(app._hunt_auto_stage_key(stage), false))
 	for button in [prepare_button, auto_hunt_button]:
-		button.get_node("FooterPlate").texture = load(D0097+"buttons/"+("auto_" if button==auto_hunt_button else "prep_")+"disabled.png") if button.disabled else load(D0097+"figma-final/"+("auto-plate.png" if button==auto_hunt_button else "prepare-plate.png"))
-		button.get_node("FooterPlate").self_modulate = Color.WHITE
-		for label in ["FooterText","EngravedDepth","EngravedLight"]:button.get_node(label).visible=not button.disabled
+		button.get_node("FooterPlate").queue_redraw()
+
+func _mount_plate(btn:DemoButton,prep:bool)->void:
+	var layer:=Control.new()
+	layer.name="FooterPlate"
+	layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	layer.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	layer.size=Vector2(btn.size.x,90)
+	btn.add_child(layer)
+	layer.draw.connect(func():Luxe.button(layer,Rect2(Vector2.ZERO,layer.size),prep,not btn.disabled,prep and app.hunt_retry_visible(app.hunt_stage)))
+	btn.button_down.connect(func():layer.position.y=2.)
+	btn.button_up.connect(func():layer.position.y=0.)
 
 func chapter_arrow(direction: int, rect: Rect2, asset: String) -> void:
 	if direction < 0: return
@@ -750,70 +722,54 @@ func add_stage(slot: int) -> void:
 	appearance.tile = tile
 	var foot:=Vector2(stone.get_center().x,stone.end.y)-tile.position
 	appearance.contact=ground_shadow(tile,foot,Vector2(stone.size.x*1.32,stone.size.x*.22))
-	if unlocked:
-		var spread := Vector2(22, 13) * (stone.size.x / 110.0)
-		var halo_rect := Rect2(stone.position - tile.position - spread, stone.size + 2.0 * spread)
-		appearance.halo = app.picture(tile, selection_halo, halo_rect)
-		appearance.halo.name = "StageSelectedHalo"
-	if boss or midboss:
-		if appearance.halo!=null:appearance.halo.modulate=Color(1,.12,.08,1)
-	var state:="cleared" if done else "next" if current else "locked"
-	var skin:="boss_final_10.png" if boss else "boss_mid_05.png" if midboss else "%s_%02d.png"%[state,slot+1]
-	var texture:Texture2D=load(D0097+"stages/"+skin)
-	var ink:=Rect2(texture.get_image().get_used_rect())
-	var extent:=texture.get_size()*(stone.size.x/ink.size.x)
-	var factor:=extent/texture.get_size()
-	var at:=Vector2(stone.get_center().x-ink.get_center().x*factor.x,stone.end.y-ink.end.y*factor.y)
-	appearance.rock=app.picture(tile,load(D0097+"stages/"+skin),Rect2(at-tile.position,extent))
+	appearance.index=slot+1
+	appearance.rock=app.picture(tile,Luxe.rock(slot+1,selected,unlocked),Rect2(stone.position-tile.position,stone.size))
 	appearance.rock.name="StageStone"
-	if slot==4:
-		information_stone=appearance.rock
-		information_stone.set_meta("ink_top",ink.position.y*factor.y)
-	appearance.rock.set_meta("state",state)
-	if current and not boss and not midboss:
-		var faces:Array=[]
-		for i in 3:
-			var face:TextureRect=app.picture(tile,load(D0097+"figma-final/next-face-%d.svg"%(i+1)),Rect2(stone.position-tile.position+Vector2(-.3,2),Vector2(110,76)))
-			face.name="NextFace%d"%i;face.scale=Vector2.ONE*stone.size.x/110.;face.modulate.a=.08;faces.append(face)
-		appearance.rock.set_meta("next_sheen",true);appearance.rock.set_meta("next_faces",faces)
-	if unlocked and not boss and not midboss:
-		var orbit_size := Vector2(146,122)*stone.size.x/110.0
-		var orbit_position := Vector2(stone.get_center().x-orbit_size.x*.5,stone.end.y-orbit_size.y*.90)
-		appearance.orbit = art(tile,"selected-orbit.png" if static_motion else "selected-orbit.svg",Rect2(orbit_position-tile.position,orbit_size))
-		appearance.orbit.name = "StageSelectedOrbit"
-		if not static_motion:
-			var material := ShaderMaterial.new()
-			material.shader = orbit_shader
-			material.set_shader_parameter("pulse", 0.0)
-			appearance.orbit.material = material
-	# Scale around the center of the digits' ink. The full line box includes
-	# extra space below the baseline and must not move when the font grows.
-	var ink_offset := (bold_font.get_ascent(NUMBER_SIZE) - bold_font.get_descent(NUMBER_SIZE) - NUMBER_SIZE * DIGIT_CAP_HEIGHT) * .5
-	var number_pivot := NUMBER_BOX * .5 + Vector2(0, ink_offset)
-	var number_at := stone.get_center() - tile.position
-	appearance.number_color = Color("a19f9a") if done else Color("131211")
-	appearance.shadow_color = Color(.16,.10,.06,.72) if done else Color(.58,.53,.47,.55)
-	appearance.number = title(tile, "", Rect2(number_at - number_pivot, NUMBER_BOX), NUMBER_SIZE)
-	appearance.number.name = "StageNumber"
-	if midboss or boss:
-		# Match the engraved digit centers on the shared 328 x 268 plates.
-		var glyph:=Vector2(156,134) if boss else Vector2(155,169)
-		appearance.number.position=appearance.rock.position+glyph*factor-number_pivot
-		appearance.number.text=str(slot+1)
-		appearance.number.add_theme_font_size_override("font_size",34 if boss else 30)
-		appearance.number_color=Color("ffe8bd") if unlocked else Color("bfae98")
-		appearance.shadow_color=Color("231719")
-		appearance.number.add_theme_color_override("font_outline_color",Color("28191a"))
-		appearance.number.add_theme_constant_override("outline_size",3)
-	appearance.number.pivot_offset = number_pivot
-	appearance.number.add_theme_constant_override("shadow_offset_y",1)
-	appearance.show_selection(selected, false)
+	appearance.rock.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	appearance.rock.stretch_mode=TextureRect.STRETCH_SCALE
+	appearance.rock.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	appearance.rock.pivot_offset=Vector2(stone.size.x*.5,stone.size.y)
+	if midboss:information_stone=appearance.rock
+	if current and not done:
+		progress_vein=app.picture(appearance.rock,Luxe.rock(slot+1,false,true,true),Rect2(Vector2.ZERO,stone.size))
+		progress_vein.name="NextChallenge"
+		progress_vein.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		progress_vein.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		progress_vein.stretch_mode=TextureRect.STRETCH_SCALE
+		progress_vein.modulate.a=Luxe.pulse(next_shine_age,static_motion)
+		appearance.vein=progress_vein
+		tile.accessibility_name+=" 다음 도전"
+	var captions:=Control.new()
+	captions.name="StageNumber"
+	captions.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	appearance.rock.add_child(captions)
+	captions.draw.connect(Luxe.legend.bind(captions,Rect2(Vector2.ZERO,stone.size),slot+1,unlocked))
+	appearance.show_selection(selected,false)
+	if slot==0:
+		var track:=Control.new()
+		track.name="ChapterMastery"
+		track.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		footer.add_child(track)
+		track.scale=Vector2.ONE*1.25
+		var points=[]
+		for j in 10:
+			var r=stone_rect(j)
+			points.append(Vector2(r.get_center().x,r.end.y)/1.25)
+		track.draw.connect(preload("res://scripts/stage_marks.gd").scope.bind(track,points,app.model.state,1))
+	if done:
+		var mark:=Control.new()
+		mark.name="StageAchievement"
+		mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		footer.add_child(mark)
+		mark.position=Vector2(stone.get_center().x,stone.end.y)
+		mark.scale=Vector2.ONE*1.25
+		mark.draw.connect(preload("res://scripts/stage_marks.gd").paint.bind(mark,Vector2.ZERO,app.model.state,slot+1))
 	if unlocked: stage_appearances[stage_id] = appearance
 	if not unlocked:
-		var lock_size := 40.3 if boss else 39.0 if midboss else 35.1
+		var lock_size := 23. if boss else 22. if midboss else 21.
 		var lock_art := ""
-		var lock_origin := Vector2(stone.get_center().x-lock_size*.5,stone.position.y-17.5)-tile.position
-		app.picture(tile,preload(D0097+"selector/lock_silver.png"),Rect2(lock_origin,Vector2.ONE*lock_size)).name="StageLockedIcon"
+		var lock_origin := Vector2(stone.get_center().x-lock_size*.5,stone.position.y-13.)-tile.position
+		app.picture(tile,Luxe.lock_icon(),Rect2(lock_origin,Vector2.ONE*lock_size)).name="StageLockedIcon"
 
 
 func choose(stage_id: int) -> void:
@@ -838,7 +794,7 @@ func _place_sparrow(animate:bool)->void:
 	var bird:Texture2D=preload(D0097+"selector/sparrow_source_rgba.png")
 	var bird_ink:=Rect2(bird.get_image().get_used_rect())
 	var bird_factor:=Vector2(60,44)/bird.get_size()
-	var goal:=selected.tile.position+selected.rock.position+Vector2(rock_ink.get_center().x*rock_factor.x,rock_ink.position.y*rock_factor.y)-Vector2(bird_ink.get_center().x*bird_factor.x,bird_ink.end.y*bird_factor.y)+Vector2(0,6)
+	var goal:=selected.tile.position+selected.rock.position+Vector2(rock_ink.get_center().x*rock_factor.x,rock_ink.position.y*rock_factor.y)-Vector2(bird_ink.get_center().x*bird_factor.x,bird_ink.end.y*bird_factor.y)+Vector2(0,9)
 	if not is_instance_valid(sparrow) or sparrow.get_parent()!=footer:
 		sparrow=app.picture(footer,preload(D0097+"selector/sparrow_source_rgba.png"),Rect2(goal,Vector2(60,44)))
 		sparrow.name="SelectedStageSparrow"

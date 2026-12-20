@@ -1865,7 +1865,7 @@ func build_combat() -> void:
 		hud.chain_allowed=not (stage_one_one and (rules.first_hunt or chapter_story_number == 0))
 		hud.hunt_han_portraits = true
 		party_skill_controls.add_child(hud)
-		hud.reset(["hangyeol","uram","saebom","gahui","bau"][index])
+		hud.reset(["hangyeol","uram","saebom","gahui","bau"][index],true)
 		hud.enable_duel_ready_feedback()
 		hud.enable_portrait_damage_feedback()
 		hud.requested.connect(_on_party_skill_requested.bind(index))
@@ -2355,7 +2355,7 @@ func _input(event: InputEvent) -> void:
 		var span := previous.distance_to(other)
 		if span>1.0:
 			zoom = clampf(zoom*event.position.distance_to(other)/span,1.0,1.30)
-			for card in party_cards:card.hud.reset(card.hud.character)
+			for card in party_cards:card.hud.reset(card.hud.character,true)
 			get_viewport().set_input_as_handled()
 
 func _integrated_hud_contains(at:Vector2)->bool:
@@ -4307,11 +4307,12 @@ func _start_chapter_story_preview() -> void:
 	if is_instance_valid(auto_info):
 		auto_info.hide()
 		auto_info.queue_free()
+		auto_info=null
+	battle.mastery=AutoMastery.effective(app.model.state,chapter_story_number)
+	battle.assist_due=[6.,5.,4.5,4.05][battle.mastery]
 	if chapter_story_number in AutoMastery.BOSSES:
 		auto_info=AutoMastery.new()
 		auto_info.bind(auto_button,chapter_story_number,app.model.state)
-		battle.mastery=auto_info.rank
-		battle.assist_due=[6.,5.,4.5,4.05][battle.mastery]
 	var guest:String={20:"gahui",30:"bau"}.get(chapter_story_number,"")
 	if guest!="" and guest not in ChapterOneCatalog.replay_opening_party(app.chapter_one_story_completions(),app.model.state.get(ChapterOneCatalog.RECRUITS_KEY,[])):
 		battle.prepare_support(guest)
@@ -5960,6 +5961,7 @@ func show_result() -> void:
 	var old18:=int(app.model.state.get(ChapterOneCatalog.BEST_STARS_KEY,{}).get(key18,0))
 	var mastery18=preload("res://scripts/auto_mastery158.gd")
 	var rank18:int=mastery18.level(mastery18.read(app.model.state,chapter_story_number))
+	app.note_hunt_result(app.hunt_stage,rules.outcome,app.hunt_auto.locked,chapter_record_entry)
 	var earned_stars:=3
 	var reward:Dictionary={}
 	if rules.outcome == "win":

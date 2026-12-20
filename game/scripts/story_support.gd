@@ -36,7 +36,8 @@ func advance(b):
 				var ally=b.units[i]
 				if ally.hp>0:ally.guest_shield=b.elapsed+WARD_SECONDS
 		else:
-			var amount=int(HeroGrowth.stats_at("bau",13).skill)
+			# Story guest only. Same guard and x2 break rules as the party.
+			var amount=mini(int(HeroGrowth.stats_at("bau",13).skill),maxi(1,floori(boss.max_hp*.05)))
 			for j in range(b.ally_slots,b.units.size()):
 				if b.units[j].hp>0:b._subtract_hp_and_show(j,amount,-1,true)
 	if age>CAST+(WARD_SECONDS if hero=="gahui" else 1.1):hide()

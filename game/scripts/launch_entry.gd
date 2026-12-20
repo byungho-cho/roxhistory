@@ -35,7 +35,7 @@ func _ready() -> void:
 	# Honor the saved sound choice before the backend owns the audio buses.
 	var prefs:=ConfigFile.new()
 	prefs.load("user://tests/preferences.cfg" if "--test-ui" in OS.get_cmdline_user_args() else "user://preferences.cfg")
-	movie.volume_db=0.0 if prefs.get_value("app","sound",true) else -80.0
+	movie.volume_db=-2.0 if prefs.get_value("app","sound",true) else -80.0
 	movie.play()
 	_start_loading.call_deferred()
 

@@ -1,6 +1,7 @@
 extends Node
 const EraSkin=preload("res://scripts/dawn210/era_artwork.gd")
 const Paths=preload("res://scripts/dawn210/paths9.gd")
+var shrine_light:ShaderMaterial
 var world
 var m
 var hall
@@ -224,6 +225,11 @@ func show_plot(i):
   return hall
  var a=[barn,plot.at,"granary"] if plot.id=="granary" else actors[plot.id]
  EraSkin.apply(a[0],a[1],a[2],textures)
+ if a[2]=="shrine":
+  if shrine_light==null:
+   shrine_light=ShaderMaterial.new()
+   shrine_light.shader=preload("res://scripts/dawn210/shrine_glow.gdshader")
+  a[0].material=shrine_light
  a[0].show()
  return a[0]
 

@@ -13,14 +13,14 @@ const CARD_ART := {
 	"stone_store":[preload("res://assets/ui/d0025/quarry-normal-body.png"),Rect2(56.26,61.70,103.49,69.22)],
 	"training":[preload("res://assets/ui/d0025/training-normal-body.png"),Rect2(77.76,45.30,60.48,69.22)],
 	"hearth":[preload("res://assets/ui/d0025/hearth-normal-body.png"),Rect2(70,77,75,50)],
-	"shrine":[preload("res://assets/ui/d0025/shrine-normal-body.png"),Rect2(77.09,51.03,61.82,69.40)],
+	"shrine":[preload("res://assets/buildings/approved-v001/shrine/shrine-l4.png"),Rect2(77.09,51.03,61.82,69.40)],
 	"outpost":[preload("res://assets/ui/d0025/outpost-normal-body.png"),Rect2(58.61,53,98.78,73.92)],
 }
 const MENU_ICONS:={
 	"farm":preload("res://assets/ui/construction-side-v006/menu-farm.png"),
 	"hearth":preload("res://assets/ui/construction-side-v006/menu-hearth.png"),
 	"wood_store":preload("res://assets/ui/construction-side-v006/menu-sawmill.png"),
-	"shrine":preload("res://assets/ui/construction-side-v006/menu-shrine.png"),
+	"shrine":preload("res://assets/buildings/approved-v001/shrine/shrine-l4.png"),
 	"stone_store":preload("res://assets/ui/construction-side-v006/menu-stoneworks.png"),
 }
 const TILE_SIZE := Vector2(162,188)
@@ -152,12 +152,16 @@ func add_card(kind: String) -> void:
 	art.name = "Artwork"
 	var cut: Array = AssetCatalog.entry("GROUND-PAD-L1").alpha_bounds
 	var pad := IntegratedMenuArt.trimmed(AssetCatalog.texture("GROUND-PAD-L1"),Rect2(cut[0],cut[1],cut[2],cut[3]))
-	app.picture(art,pad,Rect2(14,50,134,66))
+	app.picture(art,pad,Rect2(14,50,134,66)).name="GroundPad"
 	var source: Array = CARD_ART[kind]
 	var authored: Rect2 = source[1]
 	# The exported body is already resized in the 216×160 design composition.
 	var body_rect := Rect2(authored.position*.75+Vector2(0,3.95),authored.size*.75)
-	app.picture(art,source[0],body_rect).stretch_mode = TextureRect.STRETCH_SCALE
+	if kind=="shrine":
+		var icon:TextureRect=app.picture(art,source[0],Rect2(38,11,86,91))
+		icon.name="ShrineArt"
+		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	else:app.picture(art,source[0],body_rect).stretch_mode = TextureRect.STRETCH_SCALE
 	var name_label := FigmaArt.text(composition,"움집" if kind=="hut" else BuildingWorkflow.building_name(kind),Rect2(0,115,162,34),23,FigmaArt.BODY,INK)
 	name_label.name = "MenuLabel"
 	var cost := layer(composition)
@@ -229,6 +233,9 @@ func refresh() -> void:
 		if not card.visible: continue
 		card.position = Vector2(end_padding+visible_kinds.find(kind)*TILE_SIZE.x,0)
 		var art: Control = card.art_feedback.get_node("Composition/Artwork")
+		if kind=="shrine":
+			art.get_node("ShrineArt").texture=BuildingVisuals.shrine_texture(app.model.chief_level())
+			art.get_node("GroundPad").visible=app.model.chief_level()<5
 		var locked: bool = locked_by_kind[kind]
 		var reason: String = app.building_workflow.build_block_reason(kind,false)
 		# Display the campaign level even when another prerequisite is also unmet.
@@ -465,7 +472,7 @@ static func install_side_art(button:DemoButton,kind:String)->void:
 				"wood_store": Rect2(0,15,1284,1210), "shrine": Rect2(0,17,1300,1182),
 				"stone_store": Rect2(0,20,1294,1179)
 			}
-			icon.texture=IntegratedMenuArt.trimmed(MENU_ICONS[kind],ICON_BOUNDS[kind])
+			icon.texture=MENU_ICONS[kind] if kind=="shrine" else IntegratedMenuArt.trimmed(MENU_ICONS[kind],ICON_BOUNDS[kind])
 			icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 			var native:=icon.texture.get_size()
 			var slot_scale:=composition.scale*art.scale
