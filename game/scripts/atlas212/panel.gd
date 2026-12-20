@@ -44,6 +44,7 @@ func blocking():
 
 func back():
  if app.map_transition_active:
+  return_extra=1.;coast_zoom=1.
   settle(not outward)
   return true
  if app.world_map_open and app.world_map.visiting!="":
@@ -78,10 +79,55 @@ var fades:Dictionary={}
 var motion:=false
 var wheel_pause:=0.
 var roads:Array=[]
+var return_scale:=1.
+var return_extra:=1.
+var coast_zoom:=1.
+var held_center:=Vector2.ZERO
+var village_pivot:=Vector2.ZERO
+var last_wheel_time:=-2000
+var last_wheel_direction:=false
+var breathed:=false
+var hidden_local:Array=[]
+var farm_clock_tints:={}
+var enter_fx:Tween
+var wheel_armed:=false
+var chief_rect:=Rect2()
+var chief_tex:Texture2D
+const CROWN=preload("res://assets/environment/tree-v018.png")
+const CEDAR=preload("res://assets/village-outer-d0035/tree-02-wind-pine.png")
+const GARDEN=preload("res://assets/environment/rock-v018.png")
+
+func reveal_chrome(value):
+ modulate.a=value
+ for node in fades:
+  if is_instance_valid(node):node.modulate=fades[node]*Color(1,1,1,value)
+ if value>=1.:fades.clear()
+
+func local_visibility(to_map):
+ if to_map:
+  hidden_local.clear()
+  for key in ["QuestRewardEntry","JournalButton"]:
+   var button=app.stage.get_node_or_null(key)
+   if button and button.visible:
+    hidden_local.append(button)
+    button.hide()
+ else:
+  for node in hidden_local:
+   if is_instance_valid(node):node.show()
+  hidden_local.clear()
+
 
 func travel(direction,pair:Dictionary={},threshold:=1.,wheel:=false):
+ if enter_fx and enter_fx.is_running():enter_fx.kill()
+ reveal_chrome(1.)
  layout()
  outward=direction
+ return_scale=app.world.player.zoom_factor
+ return_extra=1.
+ coast_zoom=1.
+ breathed=false
+ wheel_armed=wheel
+ if outward:village_pivot=Vector2(app.w,app.h)*.5
  var map=app.world_map
  if outward:
   map.zoom=1.
@@ -94,6 +140,8 @@ func travel(direction,pair:Dictionary={},threshold:=1.,wheel:=false):
  anchor=app.world.get_global_transform_with_canvas()*app.model.building_position("chief")
  if app.model.chief_level()==0:anchor=map.size*.5
  collect_village()
+ for timer in app.world.find_children("FarmTimer","Node2D",true,false):
+  farm_clock_tints[timer]=timer.modulate
  camera.enabled=false
  app.world.visible=true
  app.world.process_mode=Node.PROCESS_MODE_DISABLED
@@ -108,8 +156,12 @@ func travel(direction,pair:Dictionary={},threshold:=1.,wheel:=false):
  motion=true
  blend(0. if outward else 1.)
  if wheel:
-  wheel_pause=.36
-  goal=.18 if outward else .82
+  var now=Time.get_ticks_msec()
+  var tick=.58 if now-last_wheel_time<980 and last_wheel_direction==outward else .29
+  last_wheel_time=now
+  last_wheel_direction=outward
+  wheel_pause=.34
+  goal=tick if outward else 1.-tick
  elif held.size()==2:
   sample_pinch()
  else:
@@ -121,18 +173,29 @@ func sample_pinch():
  var travel_ratio=boundary/dist if outward else dist/boundary
  var amount=clampf(log(travel_ratio)/log(2.12),0.,1.)
  goal=amount if outward else 1.-amount
+ # Preserve residual finger travel on both sides of the crossing.
+ held_center=(points[0]+points[1])*.5
+ var extra=dist/boundary if outward else dist/(boundary*2.12)
+ return_extra=clampf(extra,1.,DemoPlayer.MAX_ZOOM/return_scale)
+ if not outward:
+  coast_zoom=clampf(dist/boundary,app.world_map.FAR/map_zoom,1.)
+ if progress==goal and (goal==1. or goal==0.):blend(goal)
 
 func bridge_input(event):
  if not motion:return
  if wheel_pause>0. and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-  goal=clampf(goal+(.18 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -.18),0.,1.)
-  wheel_pause=.36
+  var down=event.button_index==MOUSE_BUTTON_WHEEL_DOWN
+  last_wheel_time=Time.get_ticks_msec()
+  last_wheel_direction=down
+  goal=clampf(goal+(.29 if down else -.29),0.,1.)
+  wheel_pause=.34
  elif event is InputEventScreenDrag and held.has(event.index):
   held[event.index]=event.position
   sample_pinch()
  elif event is InputEventScreenTouch and held.has(event.index) and not event.pressed:
   settle(goal>=.5)
  elif event.is_action_pressed("ui_cancel"):
+  return_extra=1.;coast_zoom=1.
   settle(not outward)
  if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse or event.is_action_pressed("ui_cancel"):
   get_viewport().set_input_as_handled()
@@ -154,16 +217,29 @@ func blend(v):
  var map=app.world_map
  var home=(map.location(0)-Vector2.ONE*.5)*map.span()
  var end=map.size*.5+(home-map_center)*map_zoom
+ if coast_zoom<1.:end=held_center+(end-held_center)*coast_zoom
+ if not breathed and (v if outward else 1.-v)>.16:
+  breathed=true
+  app.audio.cue("atlas_drift")
  var focus=anchor.lerp(end,smoothstep(0.,1.,v))
  var ratio=pow(minf(.85,.085*map_zoom/village_view.get_scale().x),v)
  var transform=Transform2D(0.,focus-anchor*ratio).scaled_local(Vector2.ONE*ratio)
+ if return_extra>1.:
+  var k=lerpf(return_extra,1.,smoothstep(0.,.15,v))
+  transform=Transform2D(0.,village_pivot*(1.-k)).scaled_local(Vector2.ONE*k)*transform
  get_viewport().canvas_transform=transform*village_view
  map.zoom=map_zoom*pow(maxf(1.15,village_view.get_scale().x/(.085*map_zoom)),1.-v)
+ map.zoom*=lerpf(1.,coast_zoom,smoothstep(.85,1.,v))
  map.center=home-(focus-map.size*.5)/map.zoom
- app.world.visible=v<.66
+ if coast_zoom<1. and v>.999:
+  map.center=map.pinch_origin-(held_center-map.size*.5)/map.zoom
+  map.clamp_camera()
+ app.world.visible=v<.65
+ for timer in farm_clock_tints:
+  if is_instance_valid(timer):timer.modulate=farm_clock_tints[timer]*Color(1,1,1,1.-smoothstep(.01,.14,v))
  map.bridge=v
  map.queue_redraw()
- var alpha=1.-smoothstep(0.,.23,v) if outward else smoothstep(.77,1.,v)
+ var alpha=1.-smoothstep(0.,.19,v) if outward else smoothstep(.81,1.,v)
  for node in fades:
   if is_instance_valid(node):node.modulate=fades[node]*Color(1,1,1,alpha)
  queue_redraw()
@@ -171,6 +247,9 @@ func blend(v):
 func finish(to_map):
  if not motion:return
  motion=false
+ for timer in farm_clock_tints:
+  if is_instance_valid(timer):timer.modulate=farm_clock_tints[timer]
+ farm_clock_tints.clear()
  wheel_pause=0.
  held.clear()
  var map=app.world_map
@@ -183,12 +262,28 @@ func finish(to_map):
  var camera=app.world.player.camera
  camera.enabled=true
  camera.force_update_scroll()
- if app.world_map_open!=to_map:app.switch_map_scene()
+ if to_map and coast_zoom<1.:
+  map.zoom=map_zoom*coast_zoom
+  map.center=map.pinch_origin-(held_center-map.size*.5)/map.zoom
+  map.clamp_camera()
+ if not to_map and return_extra>1.:
+  app.world.player.zoom_at(village_pivot,return_scale*return_extra,village_view.affine_inverse()*village_pivot)
+ if app.world_map_open!=to_map:
+  if wheel_armed:last_wheel_time=-2000
+  app.switch_map_scene()
+  local_visibility(to_map)
  else:
   map.activate(to_map)
   app.world.visible=not to_map
   app.world.process_mode=Node.PROCESS_MODE_DISABLED if to_map else Node.PROCESS_MODE_INHERIT
  app.map_transition_active=false
+ if to_map==outward and not app.reduced_ui_motion():
+  for child in app.stage.get_children():
+   if child is CanvasItem and child!=map and child!=self and child.visible:
+    fades[child]=child.modulate
+  reveal_chrome(0.)
+  enter_fx=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+  enter_fx.tween_method(reveal_chrome,0.,1.,.14)
  pointers.clear()
  captured=false
  pressed=""
@@ -201,6 +296,7 @@ var plots:Array=[]
 func collect_village():
  plots.clear()
  roads.clear()
+ chief_tex=null
  var keys=["chief"]
  keys.append_array(OwnedBuildingUpgrades.keys(app.model))
  var origin=app.model.building_position("chief")
@@ -211,6 +307,10 @@ func collect_village():
   var pos=app.model.building_position(key)
   var kind=key.get_slice(":",0)
   var rect=sprite.global_transform*sprite.get_rect()
+  if key=="chief":
+   chief_tex=sprite.texture
+   chief_rect=Rect2(rect.position-pos,rect.size)
+   continue
   plots.append([sprite.texture,pos-origin,Rect2(rect.position-pos,rect.size),kind])
  # Keep the resource tree line and road network in registration with the village.
  for root_node in app.world.art_nodes.values():
@@ -227,40 +327,81 @@ func collect_village():
    break
  plots.sort_custom(func(a,b):return a[1].y<b[1].y)
 
-func village(n,center,z,amount):
- if plots.is_empty():
-  town(n,center,z,true)
+# Reuse existing vegetation. The settlement silhouette only forms at regional scale.
+const BORDER=[
+ [-43,0,40,0],[-31,-14,47,1],[30,-12,41,0],[44,1,32,1],
+ [-53,6,27,0],[52,7,24,0],[-48,12,22,2],[39,12,23,2],
+ [-33,15,24,0],[53,16,17,0],[28,16,14,2],[-18,18,16,2]]
+func tree(n,idx,alpha):
+ var b=BORDER[idx]
+ var tex=[CROWN,CEDAR,GARDEN][b[3]]
+ var w=float(b[2])
+ var h=w*tex.get_height()/tex.get_width()
+ var c=Vector2(b[0],b[1])
+ var tint=Color("d0ddb7") if idx<4 else Color("f5efd1")
+ tint.a=alpha
+ n.draw_texture_rect(tex,Rect2(c-Vector2(w*.5,h*.96),Vector2(w,h)),false,tint)
+
+func village(n,center,z,detail):
+ var amount=n.bridge
+ if detail<=.001:return
+ if not chief_tex:
+  if amount>.2:town(n,center,z*detail*smoothstep(.20,.64,amount),true)
   return
- var fade=smoothstep(.31,.69,amount)
- if fade<=0.:return
  var unit=.085*z
- var project=Transform2D(0.,center-app.model.building_position("chief")*unit).scaled_local(Vector2.ONE*unit)
- for road in roads:
-  n.draw_set_transform_matrix(project*road[1])
-  n.draw_texture_rect(road[0],road[2],false,Color(1,1,1,fade))
- n.draw_set_transform(Vector2.ZERO)
- for data in plots:
-  var p=center+data[1]*unit
-  var rect:Rect2=data[2]
-  var min_size=71. if data[3]=="chief" else (39. if data[3]=="shrine" else 0.)
-  var scale_at=maxf(unit,min_size*sqrt(z)/maxf(1.,rect.size.x))
-  var size=rect.size*scale_at
-  if data[3]=="prop" and (size.x<8. or data[1].length()*unit<41.*sqrt(z)):continue
-  n.draw_set_transform(p,0.,Vector2(1.,.4))
-  n.draw_circle(Vector2.ZERO,size.x*.39,Color(.12,.085,.025,.26*fade))
+ var local=smoothstep(.145,.44,amount)*(1.-smoothstep(.50,.81,amount))*detail
+ var garden=smoothstep(.53,.93,amount)
+ var fade=smoothstep(.08,.32,amount)*detail
+ if fade<=.001:return
+ var k=sqrt(z)*detail
+ if local>.001:
+  var project=Transform2D(0.,center-app.model.building_position("chief")*unit).scaled_local(Vector2.ONE*unit)
+  for road in roads:
+   n.draw_set_transform_matrix(project*road[1])
+   n.draw_texture_rect(road[0],road[2],false,Color(1,1,1,local))
   n.draw_set_transform(Vector2.ZERO)
-  n.draw_texture_rect(data[0],Rect2(p+rect.position*scale_at,size),false,Color(1,1,1,fade))
- if amount>.78:
-  n.draw_set_transform(center,0.,Vector2.ONE*.58*sqrt(z)*smoothstep(.78,.98,amount))
-  banner_glyph(n,Vector2(-21,-127),true)
+  for data in plots:
+   var p=center+data[1]*unit
+   var rect:Rect2=data[2]
+   var size=rect.size*unit
+   var a=local*smoothstep(3.,11.,size.x)
+   a*=lerpf(1.,smoothstep(23.,59.,data[1].length()*unit),smoothstep(.24,.52,amount))
+   if a<.005:continue
+   n.draw_texture_rect(data[0],Rect2(p+rect.position*unit,size),false,Color(1,1,1,a))
+ if garden>.001:
+  n.draw_set_transform(center,0.,Vector2(k,k*.34))
+  for j in 6:n.draw_circle(Vector2(0,4),69-j*6,Color(.18,.115,.04,.072*garden),true,-1,true)
+  n.draw_set_transform(center,0.,Vector2.ONE*k)
+  for idx in 8:tree(n,idx,garden)
+  n.draw_set_transform(center+Vector2(0,4)*k,0.,Vector2(k,k*.32))
+  for j in 4:n.draw_circle(Vector2.ZERO,40.-4*j,Color(.13,.085,.025,.13*garden),true,-1,true)
+  if garden>.1:
+   n.draw_set_transform(center,0.,Vector2.ONE*k*.54*smoothstep(.54,.88,amount))
+   banner_glyph(n,Vector2(-56,-137),true)
+  n.draw_set_transform(Vector2.ZERO)
+ var regional_size=lerpf(sqrt(map_zoom),k,smoothstep(.76,1.,amount)) if motion else k
+ var goal_size=84.*regional_size/maxf(chief_rect.size.x,1.)
+ var sc=lerpf(unit,maxf(unit,goal_size),smoothstep(.12,.43,amount))
+ var offset=chief_rect.position*unit
+ var dim=chief_rect.size*sc
+ offset+=Vector2((unit-sc)*chief_rect.size.x*.5,(unit-sc)*chief_rect.size.y*.84)
+ offset=offset.lerp(Vector2(-dim.x*.5,12.*k-dim.y),garden)
+ if garden<.999 and amount>.20:
+  n.draw_set_transform(center+offset+dim*Vector2(.50,.88),0.,Vector2(dim.x*.005,dim.y*.0015))
+  for j in 4:n.draw_circle(Vector2.ZERO,93-j*11,Color(.14,.08,.01,.1*fade*(1.-garden)),true,-1,true)
+  n.draw_set_transform(Vector2.ZERO)
+ n.draw_texture_rect(chief_tex,Rect2(center+offset,dim),false,Color(1,1,1,fade))
+ if garden>.001:
+  n.draw_set_transform(center,0.,Vector2.ONE*k)
+  for idx in range(8,12):tree(n,idx,garden)
   n.draw_set_transform(Vector2.ZERO)
 
 func town(n,p,z,home):
- var factor=z*.43
+ var factor=z*(.45 if home else .375)
  n.draw_set_transform(p,0,Vector2.ONE*factor)
  var size=TOWN.get_size()*310./TOWN.get_width()
  n.draw_texture_rect(TOWN,Rect2(-size*Vector2(.5,.62),Vector2(size.x if home else -size.x,size.y)),false)
- banner_glyph(n,Vector2(-10,-115),home)
+ banner_glyph(n,Vector2(-85,-159),home)
  n.draw_set_transform(Vector2.ZERO)
 
 func inspect(i):
@@ -271,7 +412,7 @@ func inspect(i):
 func pick(at):
  for i in [1,2]:
   var p=app.world_map.pin(i)
-  if p.distance_to(at)<=85*app.world_map.zoom or Rect2(p+Vector2(-76,28*app.world_map.zoom),Vector2(152,40)).has_point(at):
+  if p.distance_to(at)<=85*app.world_map.zoom or app.world_map.tag_rect(i).has_point(at):
    inspect(i)
    return
 
@@ -279,13 +420,14 @@ func _process(dt):
  if motion:
   if not app.application_active or app.modal:
    if app.map_tween:app.map_tween.kill()
+   return_extra=1.;coast_zoom=1.
    finish(not outward)
   elif wheel_pause>0. or not held.is_empty():
    if wheel_pause>0.:
     wheel_pause=maxf(0.,wheel_pause-dt)
     if wheel_pause<=0.:settle(goal>=.5)
    if progress==goal:return
-   var value=lerpf(progress,goal,1.-exp(-dt*36.))
+   var value=lerpf(progress,goal,1.-exp(-dt*41.))
    blend(goal if absf(value-goal)<.0004 else value)
   return
  if app.screen!="play" or not app.application_active:return

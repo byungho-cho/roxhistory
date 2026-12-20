@@ -1921,7 +1921,7 @@ func switch_map_scene()->void:
 	chrome.clear_effects()
 	world_map_open=not world_map_open
 	sync_audio()
-	audio.cue("map_open" if world_map_open else "map_close")
+	audio.cue("atlas_ridge" if world_map_open else "atlas_hearth")
 	gestures.clear()
 	world_map.activate(world_map_open)
 	world.visible=not world_map_open

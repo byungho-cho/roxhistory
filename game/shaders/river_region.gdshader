@@ -37,8 +37,19 @@ void fragment(){
  outer=mix(outer,outer*vec3(1.07,1.17,.86),green);
  field=mix(field,field*vec3(.89,.91,1.04),smoothstep(.35,1.,bridge));
  float edge=length((UV-home)*vec2(1.,.85));
- float blend=smoothstep(.04,.65,bridge+min(.34,edge*.48))*smoothstep(0.,.16,bridge);
- vec3 scene=mix(outer,field,patch*.90);
+ float blend=smoothstep(.14,.55,bridge+min(.22,edge*.31));
+ // Let the real terrain show through the first part of the lift.
+ float distance_weight=smoothstep(.52,.98,bridge)*smoothstep(.24,.85,regional);
+ vec2 ground=(UV-home)*view/max(sqrt(unit/.085),.1);
+ float yard=length(ground*vec2(.88,1.5));
+ float lawn=1.-smoothstep(60.,158.,yard+n*340.);
+ field=mix(field,field*vec3(.84,.93,.78),distance_weight*(1.-lawn));
+ float earth=1.-smoothstep(32.,70.,yard+n*310.);
+ field=mix(field,vec3(.78,.58,.28)*(.90+field.r*.24),earth*.87*distance_weight);
+ vec3 scene=mix(outer,field,patch*mix(.96,.59,distance_weight*(1.-lawn)));
+ // Low haze at the edge of the glade; the village footprint stays clear.
+ float bank=smoothstep(.16,.44,bridge)*(1.-smoothstep(.55,.92,bridge));
+ scene=mix(scene,vec3(.96,.94,.75),bank*smoothstep(.19,.65,edge+n)*.23);
  if(regional<1.){
   vec2 point=locality+(UV-home)*view/ratio;
   point=mix(point,destination+(UV-.5)*view*.36,focus);

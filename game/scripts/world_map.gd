@@ -138,6 +138,7 @@ func _input(event:InputEvent)->void:
 					gap=maxf(1.,pair[0].distance_to(pair[1]))
 					initial_depth=visit_depth
 					initial_zoom=zoom
+					pinch_origin=center+((pair[0]+pair[1])*.5-size*.5)/zoom
 					pinch_site=visiting if visiting!="" else site_at((pair[0]+pair[1])*.5)
 				home_pinch=fingers.size()==2 and near_home((fingers.values()[0]+fingers.values()[1])*.5)
 		elif not event.pressed:
@@ -183,6 +184,7 @@ var pinch_site:=""
 var gap:=0.
 var initial_depth:=0.
 var initial_zoom:=1.
+var pinch_origin:=Vector2.ZERO
 
 func regional_flight()->void:
 	fly_to("")
@@ -198,7 +200,7 @@ func update_overview()->void:
 		app.stage.add_child(overview)
 		overview.mouse_filter=MOUSE_FILTER_STOP
 	if not is_instance_valid(overview):return
-	var opacity:float=(1.-smoothstep(FAR,.13,zoom))*(1.-smoothstep(0.,.14,visit_depth))
+	var opacity:float=(1.-smoothstep(FAR,.137,zoom))*(1.-smoothstep(0.,.14,visit_depth))
 	overview.visible=visible and opacity>0. and not app.map_transition_active
 	overview.modulate.a=opacity
 	overview.process_mode=Node.PROCESS_MODE_INHERIT if overview.visible else Node.PROCESS_MODE_DISABLED
@@ -387,8 +389,45 @@ func known()->bool:
 func near_home(at:Vector2)->bool:
 	return at.distance_to(pin(0))<minf(105.*zoom,size.y*.17) and at.distance_to(pin(0))<minf(at.distance_to(pin(1)),at.distance_to(pin(2)))
 
+func tag_rect(i:int)->Rect2:
+	var w:=118. if i==0 else (142. if i==1 else 118.)
+	return Rect2(pin(i)+Vector2(-w*.5,24.*zoom),Vector2(w,33))
+
 func home_tag()->Rect2:
-	return Rect2(pin(0)+Vector2(-76,28*zoom),Vector2(152,40))
+	return tag_rect(0)
+
+var tags:Array[StyleBoxFlat]=[]
+func draw_tag(i:int,title:String,rise:float)->void:
+	if tags.is_empty():
+		for is_home in [true,false]:
+			var border:=StyleBoxFlat.new()
+			border.bg_color=Color("102b38f5" if is_home else "292219e8")
+			border.border_color=Color("ffdb83" if is_home else "d2b380")
+			border.set_border_width_all(1)
+			border.set_corner_radius_all(6)
+			border.corner_detail=6
+			border.shadow_size=3
+			border.shadow_offset=Vector2(0,2)
+			border.shadow_color=Color("110e0a6b")
+			tags.append(border)
+	var main:=i==0
+	var box:=tag_rect(i)
+	box.position.y+=6.*(1.-rise)
+	var a:=Color(1,1,1,rise)
+	var skin:=tags[0 if main else 1]
+	skin.bg_color=Color("102b38f5" if main else "292219e8")*a
+	skin.border_color=Color("ffdb83" if main else "d2b380")*a
+	skin.shadow_color=Color("110e0a6b")*a
+	draw_style_box(skin,box)
+	draw_line(box.position+Vector2(6,2),box.position+Vector2(box.size.x-6,2),Color("ffe7a033")*a,1.,true)
+	var color:=Color("ffe8aa" if main else "fff1d9")*a
+	for side in [-1,1]:
+		var q:=box.get_center()+Vector2(side*(box.size.x*.5-10.),0.)
+		draw_colored_polygon(PackedVector2Array([q+Vector2(-2.6,0),q+Vector2(0,-3.4),q+Vector2(2.6,0),q+Vector2(0,3.4)]),skin.border_color)
+	var font:Font=app.atlas.bold
+	var font_size:=17 if main else 16
+	draw_string(font,box.position+Vector2(0,22.5),title,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,font_size,color)
+
 
 func enter_village(at:Vector2)->void:
 	if not visible or app.modal or app.map_transition_active:return
@@ -398,7 +437,7 @@ func enter_village(at:Vector2)->void:
 		if key!="":
 			if overview.selected==key and overview.panel_visible:fly_to(key)
 			else:overview.select_region(key)
-		elif zoom>.145 and at.distance_to(pin(0))<80.:fly_to("")
+		elif zoom>.113 and at.distance_to(pin(0))<80.:fly_to("")
 		return
 	if app.atlas.selecting():
 		app.atlas.pick(at)
@@ -413,7 +452,7 @@ func enter_village(at:Vector2)->void:
 			app.toast("강나루로 이어지는 길입니다.")
 			return
 	for i in (4 if known() else 3):
-		if at.distance_to(pin(i))>clampf(zoom*68.,45.,126.) and not Rect2(pin(i)+Vector2(-76,28*zoom),Vector2(152,40)).has_point(at):continue
+		if at.distance_to(pin(i))>clampf(zoom*68.,45.,126.) and not tag_rect(i).has_point(at):continue
 		if i==0:app.toggle_world_map()
 		elif i==3:app.toast("새로 발견한 강나루입니다.")
 		elif app.atlas.enabled() and not known():app.atlas.inspect(i)
@@ -435,7 +474,7 @@ func join_neighbor(i:int)->void:
 
 func draw_region()->void:
 	if not visible or not mist:return
-	if is_instance_valid(app.atlas):app.atlas.queue_redraw()
+	if is_instance_valid(app.atlas) and not app.map_transition_active:app.atlas.queue_redraw()
 	mist.size=size
 	mist.position=Vector2.ZERO
 	mist.material.set_shader_parameter("land_scale",size/(span()*zoom))
@@ -456,10 +495,10 @@ func draw_region()->void:
 		draw_visit()
 		return
 
-	if zoom<=.145:return
+	if zoom<=.113:return
 	var labels:Array=[RegionCatalog.REGIONS[app.model.state.region].name,"강 건너 마을","산들 마을","강나루"]
 	if zoom<.76:
-		var far:=(1.-smoothstep(.35,.76,zoom))*smoothstep(.145,.20,zoom)
+		var far:=(1.-smoothstep(.35,.76,zoom))*smoothstep(.113,.151,zoom)
 		var pos:=pin(0)
 		draw_circle(pos,10.*far,Color("402f21"))
 		draw_circle(pos,7.*far,Color("ffd470"))
@@ -476,9 +515,8 @@ func draw_region()->void:
 	var detail:=smoothstep(.34,.79,zoom)
 	for i in (4 if known() else 3):
 		var at:=pin(i)
-		var tint:=Color("ffce65") if i==0 else Color("fff2ca")
 		if i==0:
-			app.atlas.village(self,at,zoom,bridge*detail)
+			app.atlas.village(self,at,zoom,detail)
 		elif bridge<.48:continue
 		elif i==3:
 			var dim:=Vector2(86,76)*zoom*detail
@@ -487,8 +525,4 @@ func draw_region()->void:
 			app.atlas.town(self,at,zoom*detail*smoothstep(.48,.84,bridge),false)
 		if bridge<.84 or zoom<.76:continue
 		var rise:=smoothstep(.84,1.,bridge)*smoothstep(.76,.98,zoom)
-		var badge:=Rect2(at+Vector2(-76,28*zoom+10.*(1.-rise)),Vector2(152,40))
-		label_box.bg_color=Color("112427eb")*Color(1.,1.,1.,rise)
-		label_box.border_color=tint*Color(1.,1.,1.,rise)
-		draw_style_box(label_box,badge)
-		draw_string(FONT,badge.position+Vector2(0,27),labels[i],HORIZONTAL_ALIGNMENT_CENTER,152,18,Color("fff1d4")*Color(1.,1.,1.,rise))
+		draw_tag(i,labels[i],rise)

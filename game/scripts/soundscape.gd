@@ -48,7 +48,7 @@ const TOWN_UI := ["action_click","bag_close","bag_open","building_select","const
 const TOWN_VARIANTS := ["ui","quest_click","action_click","wood","stone","break","build"]
 const PAGE_AUDIO := ["folio_open","leaf_next","leaf_back","folio_close","folio_shift","hero_shift","study_in"]
 const PARTY_AUDIO := ["pick_on","pick_off","deploy"]
-const TOWN_GAIN := {"quest_arrive":-11.0,"hero_rise":-10.0,"upgrade_fanfare":-12.5,"unlock_once":-12.0}
+const TOWN_GAIN := {"atlas_drift":-14.5,"atlas_ridge":-13.5,"atlas_hearth":-14.0,"quest_arrive":-11.0,"hero_rise":-10.0,"upgrade_fanfare":-12.5,"unlock_once":-12.0}
 const SPATIAL_DB := {"home":-25.0,"fire":-25.0,"leaves":-27.0}
 var town_sources := {}
 var town_players: Dictionary[String,AudioStreamPlayer] = {}
@@ -110,6 +110,9 @@ func _ready() -> void:
 	streams["construction_open"] = preload("res://assets/audio/d0004-approved/popup-open.wav")
 	streams["construction_close"] = preload("res://assets/ui/d0020/building-placement-impact-v2.wav")
 	streams["popup_close"] = preload("res://assets/audio/d0001-approved/popup-close.mp3")
+	streams["atlas_drift"] = preload("res://scripts/atlas212/drift.res")
+	streams["atlas_ridge"] = preload("res://scripts/atlas212/ridge.res")
+	streams["atlas_hearth"] = preload("res://scripts/atlas212/hearth.res")
 	streams["map_open"] = preload("res://assets/audio/d0001-approved/map-open.mp3")
 	streams["map_close"] = preload("res://assets/audio/d0001-approved/map-close.mp3")
 	streams["wind"] = preload("res://assets/audio/village-sfx-v02/village-wind-b02.wav")
@@ -347,7 +350,7 @@ func cue(key: String) -> void:
 			if previous.has_meta("action_cue") and previous.get_meta("action_cue"):
 				previous.stop()
 	if not local_ui and not streams.has(key):return
-	var group := "page" if key in PAGE_AUDIO else ("party" if key in PARTY_AUDIO else "")
+	var group := key if key=="atlas_drift" else "page" if key in PAGE_AUDIO else ("party" if key in PARTY_AUDIO else "")
 	if not group.is_empty():
 		for old in voices:
 			if old.get_meta("group","")==group: old.stop()
