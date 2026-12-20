@@ -964,11 +964,12 @@ func _build_chapter_preparation_foes(parent: Node2D) -> void:
 				layer_view.hide()
 				actor.set_meta("expansion_view",layer_view)
 		actor.name = "ChapterPrepFoe%d" % i
-		actor.set_meta("chapter_prep_slot", int(ENEMY_FRONT_FILL[i]))
+		var bow=chapter_story_encounter.get("forest_species",[]).find("Archer")==i
+		actor.set_meta("chapter_prep_slot", 1 if bow else int(ENEMY_FRONT_FILL[i]))
 		chapter_prep_foes.append(actor)
 		var tag := layer(battlefield)
 		tag.name = "ChapterPrepEnemyMelee%d" % i
-		build_level(tag, false, "enemy-melee")
+		build_level(tag, false, "enemy-ranged" if bow else "enemy-melee")
 		chapter_prep_foe_tags.append(tag)
 	chapter_prep_setup_ok = true
 
@@ -1215,8 +1216,14 @@ func crop(texture: Texture2D, rect: Rect2) -> AtlasTexture:
 func hunter_portrait(index: int) -> Texture2D:
 	return HeroPortraits.normal_for(index)
 
+const Strategy25=preload("res://scripts/hunt_strategy25.gd")
+var guide25
 func build_preparation() -> void:
 	preparation = layer()
+	if _free_formation() and Strategy25.available(chapter_story_encounter):
+		guide25=Strategy25.new()
+		preparation.add_child(guide25)
+		guide25.build(self)
 	roster_edge = layer(preparation)
 	footer_left = layer(preparation)
 	footer_right = layer(preparation)
@@ -1407,6 +1414,7 @@ func _open_party_picker() -> void:
 	pan_pointer = -2
 	var picker := HuntParty.new()
 	picker.app = app
+	picker.tactics_enabled=is_instance_valid(guide25)
 	for id: String in HeroGrowth.HEROES:
 		if HeroGrowth.owns(app.model.state, id):
 			picker.owned.append(id)
@@ -2023,6 +2031,7 @@ func _refresh_battle_countdown() -> void:
 
 
 func request_exit() -> void:
+	if is_instance_valid(guide25) and guide25.close():return
 	if is_instance_valid(chapter_closing) or direct_replay:return
 	if result_shown and is_instance_valid(power_result) and not app.modal and not app.hunt_auto.locked:
 		if not power_result.dismiss_level_up():power_result.return_village()
@@ -2410,6 +2419,8 @@ func handle_pan(event: InputEvent, at: Vector2) -> bool:
 	if release:
 		if pan_pointer!=pointer:return false
 		pan_pointer = -2
+		if running and not pan_moved and at.distance_to(pan_start)<7. and not event.canceled and is_instance_valid(chapter_story_battle) and not _integrated_hud_contains(at):
+			chapter_story_battle.team_focus.select_at(chapter_story_battle,chapter_story_battle.to_local(at))
 		return pan_moved or running
 	if press:
 		if pan_pointer!=-2:return false
@@ -2589,6 +2600,7 @@ func handle_formation_pointer(event: InputEvent, global_coordinates: bool) -> bo
 
 
 func pointer_over_preparation_ui(at: Vector2) -> bool:
+	if is_instance_valid(guide25) and guide25.visible and guide25.get_child(0).get_global_rect().has_point(at):return true
 	if is_instance_valid(prep_camera_guide) and prep_camera_guide.pointer_over(at):return true
 	if roster_edge.get_child(0).get_global_rect().has_point(at):return true
 	for group in [header_left,header_right,footer_left,footer_right]:
@@ -4553,6 +4565,7 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	return true
 
 func _process(delta: float) -> void:
+	if is_instance_valid(guide25):guide25.update_state()
 	if is_instance_valid(chapter_closing):return
 	_stage_combat_frame()
 	if is_instance_valid(chapter_story_battle):chapter_story_battle.hud_charge_rate=battle_speed*Engine.time_scale

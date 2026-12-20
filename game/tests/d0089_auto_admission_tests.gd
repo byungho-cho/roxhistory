@@ -38,7 +38,10 @@ func run():
  check(not is_instance_valid(app.hunt_power_ui) or not app.hunt_power_ui.configuring,"direct first challenge cannot open settings")
  check(is_equal_approx(select.prepare_button.position.x,830.5) and is_equal_approx(select.auto_hunt_button.position.x,555.5),"footer order and coordinates")
  check(is_equal_approx(select.prepare_button.position.x-select.auto_hunt_button.position.x-select.auto_hunt_button.size.x,28.0),"footer gap 28px")
- check(select.auto_hunt_button.get_node("FooterPlate").texture.resource_path.ends_with("auto-plate.png"),"blue-gray approved quick sortie art")
+ check(select.auto_hunt_button.get_node("FooterPlate").texture.resource_path.ends_with("auto_disabled.png"),"disabled artwork before first victory")
+ seed_state(8)
+ select.update_prepare_button()
+ check(not select.auto_hunt_button.disabled and select.auto_hunt_button.get_node("FooterPlate").texture.resource_path.ends_with("auto-plate.png"),"enabled artwork on replay")
  seed_state(7)
  app.hunt_auto.begin(Auto.Mode.ADVANCE,3)
  print("ISSUE8 ",app._hunt_auto_entry_issue(Catalog.route_id(8))," COMPLETED ",app.chapter_one_story_completions())
@@ -73,7 +76,8 @@ func run():
  check(app._hunt_auto_entry_issue(Catalog.route_id(1)).is_empty(),"repeat cleared stage unchanged")
  app.hunt = null
  battle.free()
+ app.hunt_preloader.finish_pending()
+ app.queue_free()
+ for i in 20:await process_frame
  print("D0089_AUTO CHECKS ",checks," FAILURES ",failures)
  quit(1 if failures else 0)
-
-

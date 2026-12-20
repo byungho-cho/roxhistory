@@ -21,6 +21,7 @@ var wind_light
 var marked_cast:=false
 # Blender reel ranges in 60 Hz frames. Simulation owns contact, duration and recoil.
 const RIVER = {
+	"Archer":[[[265,303,335]],[360,451,514],[615,685]],
 	"Spearman":[[[265,303,335]],[360,451,514],[615,685]],
 	"Shield":[[[265,303,335]],[360,451,501],[615,685]],
 	"Captain":[[[265,309,359],[369,413,470]],[480,603,684],[840,923]],
@@ -29,6 +30,7 @@ const RIVER = {
 var swing_index := -1
 var swing_age := INF
 const FOREST = {
+	"Archer":[.89,82.,.92,"ffc48a"],
 	"Shield":[.94,82.,.98,"ffca77"],
 	"Captain":[1.08,87.,1.11,"55daff"],
 	"Chief":[1.18,90.,1.24,"ff712f"],
@@ -84,7 +86,7 @@ func setup(v,rig,id,grade,solo=false):
 	if FOREST.has(id):
 		var spec=FOREST[id]
 		tint=Color(spec[3])
-		var scene=load("res://assets/animals/forest164/"+id+".glb").instantiate()
+		var scene=load("res://roles25/Archer.scn" if id=="Archer" else "res://assets/animals/forest164/"+id+".glb").instantiate()
 		holder=Node3D.new()
 		rig.pivot.get_parent().add_child(holder)
 		holder.add_child(scene)
@@ -300,6 +302,7 @@ func forest_pose(method,age,clock,contact,dist,direction,b):
 			else:frame=lerpf(span[1],span[2],clampf((age-contact)/maxf(duration-contact,.01),0.,1.))
 		elif index==6:frame=lerpf(ranges[2][0],ranges[2][1],clampf(phase,0.,1.))
 		if not player.is_playing():player.play("Guard")
+		if throw_frame>=0.:frame=throw_frame
 		player.seek(frame/60.,true)
 		d.rig.pivot.hide()
 		return
@@ -349,10 +352,16 @@ func forest_pose(method,age,clock,contact,dist,direction,b):
 	player.seek(clampf(phase,0.,.999)*player.current_animation_length,true)
 	d.rig.pivot.hide()
 
+var throw_frame=-1.
+var stand_in=false
 func squad(b,u):
 	var clock=b._effect_clock()
 	var victim=int(u.victim)
 	var dst=b.units[victim].feet if victim>=0 else u.feet-Vector2(100,0)
+	if d.id=="Archer" and b.line21.active:
+		stand_in=true
+		throw_frame=b.line21.draw_throw(u.feet,dst,u.age,u.get("visual_contact",.3),u.actor.duration,u.move)
+
 	var off=Vector2.ZERO
 	var age=clock-recoil_at
 	var method=u.move
@@ -447,7 +456,7 @@ func effects(clock,method,time,contact,dst,feet):
 		if player!=null:
 			if d.id=="Spearman":
 				var t:=clampf(1.+delta/.14,0.,1.)
-				var fade:=smoothstep(-.14,-.025,delta)*(1.-smoothstep(.0,.15,delta))
+				var fade:=0. if stand_in else smoothstep(-.14,-.025,delta)*(1.-smoothstep(.0,.15,delta))
 				if fade>.001:
 					var line:Vector2=dst-source
 					d.arc.rotation=line.angle()

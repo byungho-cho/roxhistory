@@ -9,6 +9,7 @@ const WILD := {
 	"Shield":preload("res://assets/ui/chapters541/Shield.png"),
 	"Captain":preload("res://assets/ui/chapters541/Captain.png"),
 	"Chief":preload("res://assets/ui/chapters541/Chief.png"),
+	"Archer":preload("res://assets/ui/chapters541/Spearman.png"),
 	"Spearman":preload("res://assets/ui/chapters541/Spearman.png"),
 	"Weasel":preload("res://assets/ui/wildlife198/Weasel.png"),
 	"RedFox":preload("res://assets/ui/wildlife198/RedFox.png"),
@@ -227,6 +228,8 @@ func present(number:int,animate:=false)->void:
 		else:_cache_final_pose()
 
 func _hint(number:int,entries:Array[Dictionary])->String:
+	for unit in entries:
+		if unit.species=="Archer":return "원거리 영웅은 방패병 너머의 궁병을 노릴 수 있습니다."
 	if number<=10:return HINTS[number-1]
 	var row:=Catalog.encounter(number)
 	if row.rank=="midboss":return "두 차례의 특수 공격에 맞춰 패링을 준비하세요."

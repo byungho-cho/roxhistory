@@ -52,6 +52,8 @@ var footer_slots: Array[Dictionary] = []
 var faces: Array[Texture2D] = []
 var preview_layer: Control
 var preview_index := -1
+var tactics_enabled=false
+var strategy_panel
 var preview_name: TextureRect
 var roster_layer: Control
 const QA_RECRUIT_HOLD_MS := 750 # Same duration as the chapter record preview.
@@ -175,6 +177,11 @@ func show_preview(index: int, animate := true) -> void:
 		poster = null
 		packed_action_playing = false
 		preview_index = index
+		if tactics_enabled:
+			if not is_instance_valid(strategy_panel):
+				strategy_panel=preload("res://scripts/hunt_strategy25.gd").new()
+				content.add_child(strategy_panel)
+			strategy_panel.preview(strategy_panel,index)
 		var hero: Array = LABELS[index]
 		preview_name.texture = load(ART + "retouch_name_" + str(hero[1]) + ".png")
 		build_valley_actor(index, hero[1])

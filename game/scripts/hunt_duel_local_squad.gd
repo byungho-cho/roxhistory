@@ -339,6 +339,7 @@ func _free_hunt() -> bool:
 func _uses_skill_assist() -> bool:
 	return _free_hunt() or _scheduled_boss()
 
+var ordinary_gap:=6.
 var mastery := 0
 func _assist_step() -> void:
 	if not auto_skills or not _uses_skill_assist() or battle_elapsed() < assist_due: return
@@ -358,6 +359,7 @@ func _assist_step() -> void:
 			if mastery>0:
 				var gap := float([0.,3.65,2.8,.48][mastery])
 				assist_due=battle_elapsed()+gap
+			if ordinary_gap>0 and line21.active and line21.assist(self) and not _scheduled_boss():assist_due=minf(assist_due,battle_elapsed()+ordinary_gap)
 			assist_slot = (i + 1) % ally_slots
 			return
 
@@ -414,6 +416,15 @@ const FrontlineActions = preload("res://scripts/hunt_production_frontline_action
 const Presenter = preload("res://scripts/duel_motion_presenter.gd")
 const HUD = preload("res://scripts/duel_skill_hud.gd")
 const UramCounterWave=preload("res://scripts/duel_uram_counter_wave.gd")
+var line21=preload("res://scripts/formation_line.gd").new()
+
+var team_focus=preload("res://scripts/team_focus.gd").new()
+
+func _init() -> void:
+	# A preview squad can be discarded when the party changes before setup.
+	add_child(line21)
+	add_child(team_focus)
+
 const RolePlate = preload("res://scripts/battle_role_plate.gd")
 const Head = preload("res://scripts/battle_head_hud.gd")
 const CastHud=preload("res://scripts/hunt_production_hunt_presentation.gd")
@@ -1108,10 +1119,14 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			u.tusk_fx = sweep
 		var role := RolePlate.Roles.hero_role(id) if ally else "enemy-melee"
 		var displayed_level := int(_campaign_ally_stats(i).get("level",1)) if ally else int(u.get("level",1))
+		if not ally and story_encounter.get("forest_species",[]).find("Archer")==i-ally_slots:role="enemy-ranged"
+		u.focus_role=role
 		u.role_plate = RolePlate.make(role,displayed_level)
 		units.append(u)
 		_play(u,"idle")
 	staged_actors.clear()
+	team_focus.reset()
+	team_focus.z_index=150
 	if not story_encounter.is_empty():
 		for i in range(ally_slots + story_enemy_placement.size(), units.size()):
 			var unit := units[i]
@@ -1120,6 +1135,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 	rear_support=preload("res://scripts/hunt_rear_support.gd").new(self)
 	followup=preload("res://scripts/hunt_followup_00133.gd").new(self)
 	_setup_opening_lanes()
+	line21.setup(self)
 	for i in ally_slots:
 		if i>=huds.size():_add_skill_hud(i)
 		var hud:HUD=huds[i]
@@ -1217,6 +1233,7 @@ func place_bottom_hud(shift:float)->void:
 	for hud in huds:hud.position.y=406.+shift
 
 func _update_saebom_range()->void:
+	if line21.active:return
 	if not local_melee_polish or units[2].hp<=0:return
 	var target:=_target(2)
 	if target<0:return
@@ -1444,7 +1461,8 @@ func _cast(key:String,i:int,tutorial:bool)->bool:
 		return false
 	var demonstrated:bool=tutorial and story_demo_active() and story_demo.accepts_request(i)
 	if (not demonstrated and (not story_allows(i,key) or not _free_to_cast(i))) or units[i].sp+0.000001<float(cost):return false
-	var target:=_target(i)
+	var target:=_default_target(i)
+	if not tutorial and not chain_window.active() and team_focus.accepts(self,i,units[i].focus_role,key):target=team_focus.slot
 	if target<0:return false
 	units[i].sp-=float(cost)
 	skill_started.emit(str(units[i].id), key, cost)
@@ -1542,7 +1560,8 @@ func _resolve_uram_taunt()->void:
 	_play(enemy, "walk" if (enemy.feet as Vector2).distance_to(ground) > _gap(target) + 2.0 else "idle")
 	enemy.victim=1
 	enemy.next=maxf(float(enemy.next),elapsed+.18)
-	_subtract_hp_and_show(target, int(_campaign_ally_stats(1).attack))
+	var hit_power=int(_campaign_ally_stats(1).attack)
+	_subtract_hp_and_show(target,line21.resolve(self,1,target,hit_power,"taunt") if line21.active else hit_power)
 	if enemy.hp <= 0: _play(enemy, "death")
 	hits.append({"from":1,"target":target,"type":"taunt","result":"redirected","hp":enemy.hp})
 
@@ -1559,7 +1578,7 @@ func _resolve_uram_spirit_taunt() -> void:
 	cast.hit_at = elapsed
 	var stats:=_campaign_ally_stats(1)
 	var taunt_power:=int(stats.get("taunt",roundi(float(stats.skill)*.5)))
-	_subtract_hp_and_show(index, taunt_power)
+	_subtract_hp_and_show(index, line21.resolve(self,1,index,taunt_power,"taunt") if line21.active else taunt_power)
 	story_contact_audio.emit("campaign_uram_skill", 2)
 	if enemy.hp <= 0:
 		_play(enemy, "death")
@@ -1690,6 +1709,14 @@ func _advance_uram_spirit_parry() -> void:
 	_apply_uram_story_counter(int(cast.source))
 
 func _target(i:int)->int:
+	if team_focus.slot>=0 and i>=0 and i<ally_slots and units[i].hp>0 and team_focus.accepts(self,i,units[i].focus_role):
+		return team_focus.slot
+	return _default_target(i)
+
+func _default_target(i:int)->int:
+	if line21.active and i<ally_slots:
+		var front:int=line21.front(self,i)
+		if front>=0:return front
 	if i >= ally_slots:
 		if _story_uram_tank() and units[1].hp>0 and float(units[i].get("uram_spirit_taunt_start",0.))<=elapsed and float(units[i].get('uram_taunted_until',0.))>elapsed:return 1
 		if stag_practice and charge_count == 0 and i == ally_slots and battle_elapsed() >= next_charge and units[1].hp>0:return 1
@@ -1754,7 +1781,10 @@ func _begin(i:int,key:String,target:int)->void:
 			u.actor.play("chain")
 			u.actor.duration = committed_duration
 	u.victim=target
-	if i>=ally_slots and rear_support!=null:rear_support.remember(i,target)
+	if i>=ally_slots and rear_support!=null:
+		if line21.active and units[i].get("rear_protected",false):
+			if key=="attack":units[i].shot_count=int(units[i].get("shot_count",0))+1
+		else:rear_support.remember(i,target)
 	if i >= ally_slots and key=="skill":u.uram_threat_at=elapsed
 	if key=="attack" and target==1:story_uram_opening_targets.erase(i)
 	var dur:float=u.actor.duration
@@ -1900,10 +1930,12 @@ func _enemy_reach(previous_range: float) -> float:
 	return previous_range if story_encounter.is_empty() else _campaign_standoff() + previous_range - 49.0
 
 func _saebom_ranged_gap() -> float:
+	if line21.active:return 480.
 	if rear_support!=null and rear_support.enabled():return rear_support.attack_range()
 	return 124.0 if story_encounter.is_empty() else _campaign_standoff() + (124.0 - 59.0)
 
 func _gap(i: int) -> float:
+	if line21.active and line21.long_range(self,i):return 480.
 	if i==2 and rear_support!=null and rear_support.enabled():return rear_support.attack_range()
 	if i == 2 and not bool(units[2].get("bom_close", false)):
 		return _campaign_standoff() if campaign_saebom != null else _saebom_ranged_gap()
@@ -1920,6 +1952,9 @@ func _within_uram_aggro(i:int)->bool:
 func _local_enemy_target(i:int)->int:
 	if rear_support!=null:
 		var guard:int=rear_support.guard(i)
+		if line21.active and units[i].get("rear_protected",false) and guard>=0 and int(units[i].get("shot_count",0))%2==1:
+			for k in ally_slots:
+				if units[k].hp>0 and units[k].focus_role=="ally-tank" and units[i].feet.distance_to(units[k].feet)<=units[i].feet.distance_to(units[guard].feet)*1.2:return k
 		if guard>=0:return guard
 	var feet:Vector2=units[i].feet
 	var best:=-1
@@ -2823,6 +2858,7 @@ func prepare_support(id:String)->void:
 func _step(dt:float)->void:
 	if not story_outcome.is_empty():return
 	elapsed+=dt
+	line21.step(self,dt)
 	strike_cues.clear()
 	if guest_support!=null:guest_support.advance(self)
 	if not carried_shots.is_empty():_advance_launched()
@@ -2838,6 +2874,7 @@ func _step(dt:float)->void:
 	for i in units.size():
 		if demonstrating and not story_demo.advances(i):continue
 		var u:=units[i];u.age+=dt*_action_rate(u)
+		if i==line21.rear and line21.phase==1:continue
 		# Snap accumulated step error at authored Gahui events (21 frames for the single).
 		if u.id == "gahui" and u.move in ["attack","skill","chain"]:
 			if absf(u.age-u.actor.duration) < .000001: u.age=u.actor.duration
@@ -2902,7 +2939,8 @@ func _step(dt:float)->void:
 		if han_cinema_active() and (i == 0 or i >= ally_slots):
 			if u.move != "idle": _play(u, "idle")
 			continue
-		if i==2 and rear_support!=null and rear_support.enabled() and rear_support.position_step(target,dt):continue
+		if line21.active and i<ally_slots and not line21.long_range(self,i) and line21.front(self,i)<0 and line21.phase!=2:continue
+		if not line21.active and i==2 and rear_support!=null and rear_support.enabled() and rear_support.position_step(target,dt):continue
 		var ordinary_enemy:=i >= ally_slots
 		var taunt_walk:=i >= ally_slots and target==1 and _story_uram_tank() and float(u.get("uram_taunted_until",0.))>elapsed
 		var first_boar_charge := i == ally_slots and int(story_encounter.get("number", 0)) == 5 and _story_teaching_first_charge()
@@ -3067,7 +3105,7 @@ func _resolve_strike(i:int)->void:
 				wind_damage = wind.x
 			# Only the damaging contact receives the rank. Keep the fractional carry and protection intact.
 			wind_damage+=int(_campaign_ally_stats(2).get("wind_bonus",0))
-			_subtract_hp_and_show(target_index, wind_damage)
+			_subtract_hp_and_show(target_index, line21.resolve(self,i,target_index,wind_damage,"rally_cloud") if line21.active else wind_damage)
 			hits.append({"from":i,"target":target_index,"type":"rally_cloud","result":"hit","hp":target.hp})
 			if int(target.hp)==0:_play(target,"death")
 		return
@@ -3385,7 +3423,7 @@ func _resolve_saebom_near(i:int,j:int,amount:int,beat:int)->void:
 		_damage(i,j,amount,"saebom_melee_2sp_4",edge)
 		return
 	# Preserve the early arc-only motion response, while committing actual HP.
-	_subtract_hp_and_show(j,amount)
+	_subtract_hp_and_show(j,line21.resolve(self,i,j,amount,"blade") if line21.active else amount)
 	hits.append({"from":i,"target":j,"type":"saebom_melee_2sp_%d"%(beat+1),"result":"hit","hp":v.hp})
 	if v.hp<=0:_play(v,"death")
 
@@ -3434,6 +3472,9 @@ const OrdinaryHitAccent = preload("res://scripts/hunt_ordinary_hit_accent.gd")
 const HanStrongHitVisual = preload("res://scripts/hunt_han_strong_hit_visual.gd")
 
 func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
+	if line21.active:
+		amount=line21.resolve(self,i,j,amount,key)
+		if amount==0:return
 	var target:=units[j]
 	if target.hp<=0:return
 	if _story_uram_tank() and j==1 and amount<=0:return
@@ -4083,6 +4124,7 @@ func _begin_special(caster:Dictionary)->bool:
 	return true
 
 func _draw_pose(dt:float)->void:
+	team_focus.refresh(self)
 	if special_view != null: special_view.restore()
 	if ally_slots>4 and units.size()>4 and units[4].get("actor")!=null and is_instance_valid(units[4].actor.preview) and units[4].actor.preview.dust!=null:
 		units[4].actor.preview.dust.reset()

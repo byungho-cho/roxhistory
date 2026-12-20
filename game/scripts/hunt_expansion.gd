@@ -2,7 +2,7 @@ extends RefCounted
 
 const TITLES = ["초원","숲길","반구대 물가","바위산","강 건너 발자국"]
 const PRIZES = {15:"scraper",20:"burin",25:"pottery",30:"mill",35:"spindle",40:"needle"}
-const NAMES = {"Shield":"방패병","Captain":"도끼 대장","Chief":"부족장","Spearman":"창병","Weasel":"족제비","RedFox":"붉은여우","juvenile":"어린 수퇘지","adult":"큰 멧돼지","Wolf":"회색 늑대","ForestFox":"숲여우","Lynx":"스라소니","Tiger":"백두산 호랑이","Marten":"담비","BlackBear":"반달가슴곰","BrownBear":"불곰"}
+const NAMES = {"Shield":"방패병","Captain":"도끼 대장","Chief":"부족장","Archer":"궁병","Spearman":"창병","Weasel":"족제비","RedFox":"붉은여우","juvenile":"어린 수퇘지","adult":"큰 멧돼지","Wolf":"회색 늑대","ForestFox":"숲여우","Lynx":"스라소니","Tiger":"백두산 호랑이","Marten":"담비","BlackBear":"반달가슴곰","BrownBear":"불곰"}
 const WINDOWS = {45:[14,15,19],50:[13,13,17],15:[20,26,35],20:[18,24,34],25:[20,26,36],30:[18,24,35],35:[20,26,36],40:[20,25,37]}
 # Level, base meat, artwork, final HP, final basic, explicit special.
 const CH5_FIRST := [12,13,13,14,14,13,14,14,15,13]
@@ -46,8 +46,8 @@ const DATA = [
 	[18,1010,["Captain"],[46000],[67],[205]],
 	[19,1040,["Spearman","Spearman","Shield"],[11500,11500,17500],[61,61,50],[128,128,111]],
 	[19,1080,["Shield","Shield"],[21100,21100],[53,53],[118,118]],
-	[19,1120,["Shield","Shield","Spearman"],[17500,17500,11000],[56,56,66],[123,123,140]],
-	[19,1160,["Shield","Shield","Spearman"],[17000,17000,10800],[60,60,71],[131,131,150]],
+	[19,1120,["Shield","Shield","Archer"],[17500,17500,11000],[56,56,66],[123,123,140]],
+	[19,1160,["Shield","Shield","Archer"],[17000,17000,10800],[60,60,71],[131,131,150]],
 	[20,1275,["Chief"],[66000],[85],[330]],
 ]
 
