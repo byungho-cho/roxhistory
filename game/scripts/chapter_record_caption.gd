@@ -59,8 +59,9 @@ func show_cue(cue: Dictionary) -> void:
 	var prefix: String = "" if speaker.is_empty() else str(speaker[0]) + "  "
 	speaker_length = prefix.length()
 	speaker_color = CREAM if speaker.is_empty() else speaker[1]
-	body_color = GOLD if id == "ch1-11" else CREAM
-	font_size = 120 if id == "ch1-11" else 92 if id == "ch1-12" else 55
+	var centered := bool(cue.get("centered", false))
+	body_color = GOLD if id == "ch1-11" or centered else CREAM
+	font_size = 120 if id == "ch1-11" else 92 if id == "ch1-12" else int(cue.get("font_size", 55))
 	text_length = cue.text.length()
 	accessibility_name = prefix + cue.text
 	visible_characters = 0
@@ -75,8 +76,8 @@ func show_cue(cue: Dictionary) -> void:
 
 	widest_line = 0.0
 	var text_lines := (prefix + str(cue.text)).split("\n")
-	lower_caption = id not in ["ch1-11", "ch1-12"]
-	var baseline := 390.0 if id == "ch1-11" else 401.0 if id == "ch1-12" else LOWER_BASELINE
+	lower_caption = not centered and id not in ["ch1-11", "ch1-12"]
+	var baseline := 390.0 if id == "ch1-11" or centered else 401.0 if id == "ch1-12" else LOWER_BASELINE
 	for i in text_lines.size():
 		var line := CaptionLine.new()
 		line.text = text_lines[i]

@@ -9,7 +9,7 @@ static func video_path(chapter: int) -> String:
 
 const TRACKS := ["voice", "sfx", "bgm"]
 const MUSIC := 2
-const DURATION := 155.125
+const DURATION := 134.0
 const HOLD_SECONDS := .35
 const AUDIO_CHECK_INTERVAL := .70
 const AUDIO_DRIFT_LIMIT := .13
@@ -333,7 +333,7 @@ func toggle_user_pause() -> void:
 
 static func chapter_timeline(number: int, closing: bool = false) -> Dictionary:
 	if number == 5:
-		return {"cues": [], "picture_duration": 32.25 if closing else 90.75}
+		return {"cues": [], "picture_duration": 32.25 if closing else 97.375, "title_ends": 8.42, "title_full_reveal": 4.55}
 	return JSON.parse_string(FileAccess.get_file_as_string("res://data/chapter%d_cues.json" % number))
 
 func duration() -> float:
