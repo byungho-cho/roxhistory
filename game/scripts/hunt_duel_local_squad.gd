@@ -561,6 +561,8 @@ func _finish_charge() -> void:
 		if retry_charge:
 			charge_interval = EarlyCurve.RETRY[floori((int(story_encounter.number)-1)/10.)]
 			retry_charge = false
+		elif _scheduled_boss():
+			charge_interval=charge_rng.randf_range(12.,15. if int(story_encounter.number)>=41 else 16.)
 		elif story_encounter.has("schedule"):
 			charge_interval=charge_rng.randf_range(story_encounter.schedule[1],story_encounter.schedule[2])
 		else:
@@ -611,9 +613,10 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	easy_boss = prey.size()==1 and stage_number in EarlyCurve.BOSSES
 	if easy_boss:
 		boss_guard = EarlyCurve.GUARD[stage_number]
-		# Wait for the first natural fill, even if the player spends SP early.
-		# The actual guard window starts ~1.1-1.3s after the telegraph.
-		charge_interval = SkillCharge.remaining_seconds(_story_opening_charge(1),3.)+3.3
+	# Count opportunities per encounter, never per enemy. Keep authored lessons untouched.
+	if stage_number>=5 and _scheduled_charge_stage():
+
+		charge_interval = minf(next_charge,SkillCharge.remaining_seconds(_story_opening_charge(1),3.)+2.)
 		next_charge = charge_interval
 	chain_window = ChainWindow.new(row.get("parry_roles",ChainWindow.DEFAULT_ROLES))
 	manual_generation = -1
@@ -627,10 +630,25 @@ func configure_story_encounter(row: Dictionary) -> bool:
 func story_allows(i: int, move: String) -> bool:
 	return move in ["skill", "chain"] and i in range(ally_slots) and i < units.size() and units[i].hp > 0 and not bool(units[i].get("story_dormant",false))
 
+func _field_charge_source()->int:
+	var best:=-1
+	var score:=-1
+	for j in range(ally_slots,units.size()):
+		var foe:=units[j]
+		if foe.hp<=0 or foe.get("rear_protected",false):continue
+		var rank:=2 if j-ally_slots in story_encounter.get("dangerous",[0]) else 0
+		if not foe.get("special_used",false):rank+=1
+		if rank>score:
+			best=j
+			score=rank
+	return best
+
 func _story_enemy_can_use_skill(unit: Dictionary) -> bool:
 	if story_encounter.is_empty():
 		return true
 	if stag_practice:return unit.slot == ally_slots
+	if _scheduled_charge_stage() and not _scheduled_boss():
+		return unit.slot==_field_charge_source()
 	if story_encounter.has("dangerous"):
 		if unit.slot-ally_slots not in story_encounter.dangerous:return false
 		if not _scheduled_boss() and unit.get("special_used",false):return false
@@ -1399,7 +1417,7 @@ func _play(u:Dictionary,key:String)->void:
 	if u.id=="saebom" and campaign_saebom!=null and key=="death":u.actor.duration=campaign_saebom.span("death")
 	if local_melee_polish and u.id=="saebom" and key=="chain":
 		rally_silver_cast_at=elapsed
-		if approved_saebom!=null and rally_veil.approved_mode and (followup==null or not followup.has_protection()):
+		if u.get("story_arrival_rally",false) and approved_saebom!=null and rally_veil.approved_mode and (followup==null or not followup.has_protection()):
 			rally_veil.land(elapsed+2.60/Tempo.rate("saebom","chain"))
 	if u.id=="saebom" and key not in ["attack","skill"]:
 		u.bom_shove=false;u.bom_near_skill=false
@@ -1497,9 +1515,10 @@ func _cast(key:String,i:int,tutorial:bool)->bool:
 	if not tutorial and not chain_window.active() and team_focus.accepts(self,i,units[i].focus_role,key):target=team_focus.slot
 	if target<0:return false
 	units[i].sp-=float(cost)
-	if not tutorial and units[i].id=="saebom":
-		key="skill" if key=="chain" else "chain"
 	skill_started.emit(str(units[i].id), key, cost)
+	if units[i].id=="saebom" and not story_encounter.is_empty():
+		# Use the existing animation keys for both manual practice and regular combat.
+		key="skill" if key=="chain" else "chain"
 	if uram_res072 != null and i == 1 and key == "chain":
 		if demonstrated and int(story_encounter.number)==3:_begin_uram_slam(target)
 		else:_begin_uram_spirit_parry(target)
@@ -1776,7 +1795,7 @@ func _default_target(i:int)->int:
 	return best
 
 func _begin(i:int,key:String,target:int)->void:
-	if key == "skill" and i == ally_slots and boss_guard < 1.0 and units[1].hp > 0:
+	if key=="skill" and i>=ally_slots and _scheduled_charge_stage() and units[1].id=="uram" and units[1].hp>0:
 		target = 1
 	if i == 2 and followup != null:
 		if key == "attack": followup.first_attack()
@@ -1943,14 +1962,14 @@ func _begin(i:int,key:String,target:int)->void:
 	u.next = elapsed + (dur+0.40 if i == 0 and key == "attack" and story_han_view != null else FrontlineActions.recurring_attack_period(dur))
 	if key=="attack" and (i==2 or (i==ally_slots and story_encounter.get("party",[])==["saebom"] and units.size()==4)):u.next=elapsed+float(u.actor.duration)+(.40 if i==2 else .44)
 	if i==1 and key=="attack" and uram_res072!=null: u.next=elapsed+float(u.actor.duration)+.40
-	if easy_boss and i==ally_slots and key=="attack" and charge_count==0:
+	if i>=ally_slots and key=="attack" and charge_count==0 and not stag_practice and _scheduled_charge_stage() and _story_enemy_can_use_skill(u):
 		u.next = minf(u.next,elapsed+maxf(0.,next_charge-battle_elapsed()))
 	if i >= ally_slots and key == "skill" and _scheduled_charge_stage():
 		u.special_used=true
 		charge_count += 1
 		# Normal fights measure between starts. Boss cooldown begins in _play.
 		if not _scheduled_boss() and charge_count < int(story_encounter.get("charges",3)):
-			charge_interval = charge_rng.randf_range(20., 30.)
+			charge_interval = charge_rng.randf_range(14., 18.)
 			next_charge = battle_elapsed() + charge_interval
 	if wildlife_audio != null and i >= ally_slots:
 		var chapter := int(story_encounter.get("chapter",1))
@@ -2893,7 +2912,13 @@ func prepare_support(id:String)->void:
 	add_child(guest_support)
 
 var retry_meter
+var field_quota_started:=false
 func _step(dt:float)->void:
+	if not field_quota_started:
+		field_quota_started=true
+		if int(story_encounter.get("number",0))>=5 and _scheduled_charge_stage():
+			# Preloaded encounter must still equal the catalogue until combat starts.
+			story_encounter.charges=int(story_encounter.get("charges",3))+1
 	if easy_boss and units.size()>ally_slots and units[1].id=="uram" and not ended:
 		if retry_meter==null:
 			retry_meter=preload("res://scripts/retry_meter.gd").new()
@@ -2997,7 +3022,7 @@ func _step_inner(dt:float)->void:
 		var first_boar_charge := i == ally_slots and int(story_encounter.get("number", 0)) == 5 and _story_teaching_first_charge()
 		# A charge can launch from regular reach without first filling a melee formation slot.
 		var formation_aggro:=ordinary_enemy and not first_boar_charge and not taunt_walk and target==1 and _within_uram_aggro(i)
-		if easy_boss and i==ally_slots and charge_count==0 and next_charge-battle_elapsed()>0. and next_charge-battle_elapsed()<1.55 and elapsed>=u.next:
+		if i>=ally_slots and charge_count==0 and 0.<next_charge-battle_elapsed() and next_charge-battle_elapsed()<1.55 and elapsed>=u.next and not stag_practice and _scheduled_charge_stage() and _story_enemy_can_use_skill(u):
 			if u.move!="idle":_play(u,"idle")
 			continue
 		var arrival_pending:bool=not _enemy_slot_ready(i,target) if formation_aggro else ours.distance_to(theirs)>_gap(i)+2.0
@@ -3138,8 +3163,11 @@ func _resolve_strike(i:int)->void:
 	if i==2 and u.move=="chain":
 		if int(u.hp)<=0 or _target(i)<0:return
 		# The protection animation also serves the scripted arrival.
-		if followup != null: followup.grant_protection()
-		u.erase("story_arrival_rally")
+		if u.get("story_arrival_rally",false):
+			if followup != null: followup.grant_protection()
+			u.erase("story_arrival_rally")
+		else:
+			_grant_basic_boost(i)
 		return
 	# The ground strike reaches all living enemies on the existing contact beat.
 	if i == 0 and u.move == "chain":
@@ -3537,10 +3565,23 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := fa
 const OrdinaryHitAccent = preload("res://scripts/hunt_ordinary_hit_accent.gd")
 const HanStrongHitVisual = preload("res://scripts/hunt_han_strong_hit_visual.gd")
 
+static func saebom_per_mille(level:int)->int:
+	return 200+clampi(level-1,0,9)*10+clampi(level-10,0,20)*5+clampi(level-30,0,5)*2
+
+func _grant_basic_boost(slot:int)->void:
+	var boost:=saebom_per_mille(int(_campaign_ally_stats(slot).get("level",1)))
+	for k in ally_slots:
+		var ally:=units[k]
+		if ally.hp>0 and not ally.get("story_dormant",false):
+			ally.basic_bonus=boost
+			ally.basic_until=elapsed+10.
+
 func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if line21.active:
 		amount=line21.resolve(self,i,j,amount,key)
 		if amount==0:return
+	if i>=0 and i<ally_slots and j>=ally_slots and key=="attack" and amount>0 and elapsed<float(units[i].get("basic_until",0.)):
+		amount+=roundi(amount*int(units[i].basic_bonus)/1000.)
 	var target:=units[j]
 	if target.hp<=0:return
 	if _story_uram_tank() and j==1 and amount<=0:return
@@ -3557,7 +3598,9 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		if units[i].has("animal_view"):
 			units[i].animal_view.parried(_effect_clock(),units[i].feet,target.feet.direction_to(units[i].feet))
 		if i == ally_slots and key == "skill": _resolve_armor(true)
-		if key == "skill": _guard_result(i,true)
+		if key == "skill":
+			if followup!=null:followup.last_parry=elapsed
+			_guard_result(i,true)
 		_guard_contact(target,i,true)
 		if not story_encounter.is_empty() and i == ally_slots and int(story_encounter.number) == 5:
 			story_taught_parry = true
@@ -4482,9 +4525,6 @@ func _sync_skill_huds(dt:float)->void:
 		var u:=units[i]
 		huds[i].chain_border_speed=URAM_BORDER_RATE if i==1 and local_melee_polish and not input_paused and not ended and _squad_guard_candidate(URAM_BORDER_LEAD)>=0 else 1.0
 		var skill_allowed:=story_encounter.is_empty() or story_allows(i,"skill")
-		# Keep the authored 3SP arrival shield only during the scripted demonstration.
-		if i==2 and u.id=="saebom" and not story_encounter.is_empty() and huds[i].protection_first==story_demo_active():
-			huds[i].reset("saebom",not story_demo_active())
 		var demonstrated:bool=story_demo_active() and story_demo.is_ready_slot(i)
 		var chain_allowed:=demonstrated if story_demo_active() else story_encounter.is_empty() or story_allows(i,"chain")
 		huds[i].chain_allowed=chain_allowed
@@ -4577,6 +4617,14 @@ func _paint_bars()->void:
 		var color := Color("68c8ff") if allied else Color("ff8176")
 		bars_paint.draw_rect(Rect2(at+Vector2.ONE,Vector2(53.2*float(u.hp)/float(u.get("max_hp", MAX_HP)),8)),color)
 
+		if allied and float(u.get("basic_until",0.))>elapsed and effect_level!=2:
+			var center:=at+Vector2(48,-12)
+			var fraction:=clampf((float(u.basic_until)-elapsed)/10.,0.,1.)
+			var col:=Color("ffdb78")
+			bars_paint.draw_circle(center,9.,Color("472911"))
+			bars_paint.draw_arc(center,8.6,-PI/2,TAU*fraction-PI/2,36,col,1.5,true)
+			for y in [-3.,1.]:
+				bars_paint.draw_polyline(PackedVector2Array([center+Vector2(-4,y+2),center+Vector2(0,y-1),center+Vector2(4,y+2)]),col,1.9,true)
 		if i == ally_slots and boss_guard < 1. and not ended:
 			_paint_guard(at)
 		if _shows_charge_clock(i, u):
@@ -4616,9 +4664,9 @@ func _paint_guard(at: Vector2) -> void:
 		bars_paint.draw_rect(Rect2(at+Vector2(1,-5),Vector2(53.2*fill,3)),tint)
 
 func _shows_charge_clock(i:int, u:Dictionary)->bool:
-	if i != ally_slots or ended or u.hp <= 0 or u.move == "skill":return false
+	if i < ally_slots or ended or u.hp <= 0 or u.move == "skill":return false
 	if charge_count >= int(story_encounter.get("charges",3)):return false
-	return stag_practice or _scheduled_boss() or (story_encounter.get("number",0) in [6,7,8,9] and _story_enemy_can_use_skill(u))
+	return _scheduled_charge_stage() and _story_enemy_can_use_skill(u)
 
 func _paint_charge_clock(at:Vector2)->void:
 	var left := maxf(0., next_charge - battle_elapsed())

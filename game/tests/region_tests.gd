@@ -15,7 +15,12 @@ func run() -> void:
 		var icon:=map.markers.artifact_rect(key).get_center()
 		map.begin_pointer(0,icon);map.end_pointer(0,icon);await create_timer(.65).timeout
 		check(map.selected==key and map.title_label.text==RegionSelection.REGIONS[key].name,"Icon selects and updates "+key)
-		check(is_equal_approx(map.zoom,1),"Selection preserves manual overview zoom")
+		check(map.zoom>=1. and map.zoom<=1.09,"Automatic overview focus stays within its limit "+key)
+		map.manual_camera=true
+		var manual_zoom=map.zoom
+		map.inspect_site(key)
+		await create_timer(.42).timeout
+		check(is_equal_approx(map.zoom,manual_zoom),"Selection preserves manual zoom "+key)
 		check(not map.details.get_global_rect().has_point(map.map_point(key)),"Selected region is not hidden by panel")
 		check(map.start_button.disabled==(key!="amsa"),"Start reflects real playable support")
 		check(map.food.texture==FigmaArt.texture("meat.png" if key=="jeongok" else RegionSelection.REGIONS[key].food),"Fourth food matches selected region")
@@ -66,20 +71,30 @@ func run() -> void:
 		var back:Rect2=layout.ui_root.get_node("RegionBack").get_global_rect()
 		var heading:Rect2=layout.ui_root.get_node("RegionHeading").get_global_rect()
 		var reset_button:Rect2=layout.ui_root.get_node("MapReset").get_global_rect()
-		var bag:Rect2=layout.ui_root.get_node("RegionBag").get_global_rect()
+		var guide:Rect2=layout.ui_root.get_node("RegionHelp").get_global_rect()
+		var nav:Rect2=layout.ui_root.get_node("RegionCompass").get_global_rect()
+		check(not guide.intersects(nav) and absf(guide.get_center().y-nav.get_center().y)<10*layout.ui_factor,"Help and compass share row "+str(dimensions))
 		var panel:Rect2=layout.details.get_global_rect()
 		var safe_rect:=Rect2(app.safe,dimensions-app.safe*2).grow(.01)
 		check(not back.intersects(heading),"Safe-inset back button never overlaps heading "+str(dimensions))
 		check(not layout.ui_root.has_node("GestureHint"),"PC instruction overlay removed without removing reset "+str(dimensions))
-		check(not panel.intersects(bag),"Short viewport keeps panel below bag "+str(dimensions))
-		check(safe_rect.encloses(back) and safe_rect.encloses(bag) and safe_rect.encloses(reset_button),"Fixed controls respect cutout margins "+str(dimensions))
+		check(not panel.intersects(guide),"Short viewport keeps panel below help "+str(dimensions))
+		check(safe_rect.encloses(back) and safe_rect.encloses(guide) and safe_rect.encloses(nav) and safe_rect.encloses(reset_button),"Fixed controls respect cutout margins "+str(dimensions))
 		check(safe_rect.encloses(panel),"Panel remains inside safe viewport "+str(dimensions))
 		check(not layout.ui_hit(Vector2(app.safe.x+150,app.safe.y+132*layout.factor+4)),"Header hit area follows fixed header rather than centered map "+str(dimensions))
 		layout.queue_free();await process_frame
 	app.w=original_size.x;app.h=original_size.y;app.safe=original_safe
-	map.select_region("amsa");app.start_region();app.close_modal()
+	map.select_region("amsa")
+	map.ui_root.get_node("RegionHelp").pressed.emit()
+	await process_frame
+	check(app.modal and app.overlay.has_node("VillageSettings"),"Region help opens")
+	app.close_modal()
+	check(not app.modal and map.selected=="amsa","Help dismissal preserves selection")
+	await app.start_region()
+	app.close_modal()
 	check(app.screen=="play" and app.world.player.use_3d,"Amsa enters existing 3D gameplay")
 	await process_frame;await RenderingServer.frame_post_draw
-	app.queue_free();await process_frame;await process_frame
+	app.queue_free()
+	for tick in 90:await process_frame
 	var report={"checks":checks,"failed":failed,"utc":Time.get_datetime_string_from_system(true)}
 	FileAccess.open("res://reports/region-tests.json",FileAccess.WRITE).store_string(JSON.stringify(report,"  "));print(JSON.stringify(report));quit(0 if failed.is_empty() else 1)

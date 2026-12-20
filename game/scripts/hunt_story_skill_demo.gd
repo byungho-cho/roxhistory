@@ -20,17 +20,24 @@ var caption:Label
 var allow_next_chain:=false
 
 class TapMark extends Control:
- var press:=false
  var pulse:=0.
  var ring:=false
  var radius:=30.
+ var box:Panel
  func _draw():
   if not ring:return
-  var col:=Color("ffdf95")
-  draw_arc(Vector2.ZERO,radius+2,0.,TAU,72,Color("0e1e39bd"),7.,true)
-  draw_arc(Vector2.ZERO,radius+2,0.,TAU,72,col,3.5,true)
-  draw_set_transform(Vector2(0,-radius-6))
-  draw_colored_polygon(PackedVector2Array([Vector2(-5,-23),Vector2(5,-23),Vector2(5,-13),Vector2(13,-13),Vector2(0,0),Vector2(-13,-13),Vector2(-5,-13)]),col)
+  var glow:=.5+.5*sin(pulse*TAU)
+  var r:=radius+2.
+  for band in [[8.,Color(1.,.67,.14,.10+.10*glow)],[4.8,Color("4d2d1d")],[2.7,Color("ffcf67")],[1.,Color("fff4bf")]]:
+   draw_arc(Vector2.ZERO,r,deg_to_rad(121.),deg_to_rad(419.),100,band[1],band[0],true)
+  for a in [121.,419.]:
+   draw_circle(Vector2.RIGHT.rotated(deg_to_rad(a))*r,1.6,Color("fff4bf"))
+  var arrow:=Vector2(0,-r-10.+2.*glow)
+  for offset in [-6.,0.]:
+   var path:=PackedVector2Array([arrow+Vector2(-8.,-5.+offset),arrow+Vector2(0,offset),arrow+Vector2(8.,-5.+offset)])
+   draw_polyline(path,Color("663211b0"),5.0,true)
+   draw_polyline(path,Color("ffe099") if offset<0 else Color("fff5c4"),2.9,true)
+
 
 func _init(owner:Node2D):battle=owner
 func _event(kind:String,slot:int=-1):events.append({'kind':kind,'slot':slot,'at':battle.elapsed})
@@ -64,20 +71,30 @@ func begin(stage:int,slot:int):
  _event('arrival_start',slot)
  cursor=TapMark.new();cursor.name='StoryUltimateTap';cursor.mouse_filter=Control.MOUSE_FILTER_IGNORE;cursor.z_index=20
  battle.hud_parent.add_child(cursor);cursor.hide()
- var ink:=preload("res://scripts/hunt_guide_ink.gd").new()
+ var ink:=Panel.new()
+ cursor.box=ink
  ink.name="DemonstrationCaption"
- ink.size=Vector2(258,58)
  ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
- ink.unit=.76
+ ink.size=Vector2(106,33)
+ var style:=StyleBoxFlat.new()
+ style.bg_color=Color("102039fa")
+ style.border_color=Color("f8c76e")
+ style.set_border_width_all(1)
+ style.set_corner_radius_all(16)
+ style.shadow_size=3
+ style.shadow_color=Color("08122365")
+ style.shadow_offset=Vector2(0,2)
+ style.anti_aliasing=true
+ ink.add_theme_stylebox_override("panel",style)
  cursor.add_child(ink)
  caption=Label.new()
  caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
  caption.size=ink.size
  caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
- caption.add_theme_font_override('font',ink.typeface(700))
+ caption.add_theme_font_override('font',preload("res://scripts/hunt_guide_ink.gd").typeface(750))
  caption.add_theme_font_size_override('font_size',16)
- caption.add_theme_color_override('font_color',ink.GOLD)
+ caption.add_theme_color_override('font_color',Color("fff2d8"))
  ink.add_child(caption)
 
 func is_ready_slot(slot:int)->bool:return active and slot==target and waiting_for_input()
@@ -92,25 +109,21 @@ func _ready_skill(slot:int):
  target=slot;phase='ready';age=0.;battle.units[slot].sp=3.
  if slot==2:battle.units[slot].erase('story_arrival_rally')
  battle._sync_skill_huds(0.)
- var demo_name:String=["한결의 일격","우람의 패링" if number==4 else "우람의 강타","새봄의 보호막"][slot]
- caption.text=demo_name+"\n아직 누르지 마세요"
  _event('ultimate_ready',slot)
 
 func _cursor():
  if not is_instance_valid(cursor):return
- # The prompt leads the demonstration, while the real press still has its original timing.
- cursor.visible=phase in ['ready','windup','await_input','press'] or (phase=='cast' and age<.25)
+ cursor.ring=waiting_for_input()
+ cursor.visible=cursor.ring
+ if not cursor.ring:return
  var hud:Control=battle.hud_parent
- var button:Button=battle.huds[maxi(0,target)].portrait_button
+ var button:Button=battle.huds[target].portrait_button
  var rect:Rect2=hud.get_global_transform().affine_inverse()*button.get_global_rect()
  cursor.position=rect.get_center()
- cursor.ring=waiting_for_input()
- if phase=="windup":caption.text="적의 공격을 기다리세요\n아직 누르지 마세요"
  cursor.radius=rect.size.x*.5
- cursor.press=phase=='press'
- var ink:=caption.get_parent() as Control
- ink.position=Vector2(-ink.size.x*.5,-rect.size.y*.5-ink.size.y-35.).round()
- cursor.modulate.a=1.-smoothstep(.04,.25,age) if phase=='cast' else (smoothstep(0.,.12,age) if phase=='ready' else 1.)
+ var ink:=cursor.box
+ ink.position=Vector2(-ink.size.x*.5,-rect.size.y*.5-ink.size.y-29.).round()
+ battle.huds[target].ultimate_badge.hide()
  cursor.queue_redraw()
 
 func waiting_for_input()->bool:
@@ -126,8 +139,8 @@ func confirm_target(slot:int):
  if waiting_for_input() and target==slot:_press()
 
 func _await_target():
- phase='await_input';age=0.
- caption.text="지금 누르세요!"
+ phase='await_input';age=0.;cursor.pulse=0.
+ caption.text="지금 터치!"
  battle._sync_skill_huds(0.)
  _cursor()
  _event('await_input',target)
@@ -160,7 +173,7 @@ func _advance_han_or_settle():
 
 func _press():
  phase='press';age=0.
- caption.text="입력 완료"
+ caption.text=""
  battle._sync_skill_huds(0.)
  _cursor()
  battle.huds[target].portrait_button.toggle_mode=true
@@ -176,15 +189,16 @@ func _finish():
  if number==4:battle.schedule_stag_practice()
  _event('finished')
 
-const SETTLE_SECONDS := 2.5
-const EXPLANATION_SECONDS := 1.5
+const SETTLE_SECONDS := .65
+const READY_SECONDS := .45
 
 func reading()->bool:
- return waiting_for_input() or phase in ['settle','han_advance'] or (phase=='ready' and age<EXPLANATION_SECONDS)
+ return waiting_for_input() or phase in ['settle','han_advance']
 
 func tick(delta:float):
  if not active:return
  if waiting_for_input():
+  cursor.pulse=fmod(cursor.pulse+maxf(0.,delta)*1.32,1.)
   _cursor()
   return
  if phase=='windup':
@@ -222,7 +236,7 @@ func tick(delta:float):
  while battle.acc>=battle.STEP:
   battle.acc-=battle.STEP;battle._step(battle.STEP)
  battle._draw_pose(dt);battle._present_han_cinema()
- if phase=='ready' and age>=EXPLANATION_SECONDS+.92:
+ if phase=='ready' and age>=READY_SECONDS:
   if number==4 and target==1:
    attacker=battle.ally_slots
    if battle.units[attacker].hp<=0:attacker=battle._target(1)

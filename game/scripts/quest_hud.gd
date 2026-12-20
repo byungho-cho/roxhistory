@@ -3,13 +3,14 @@ extends Control
 const Skin201=preload("res://scripts/village_ui.gd")
 
 const ROW_HEIGHT := 40.0
-const INK := Color("f5fae8f0")
+const INK := Color("e3ebe7")
 const PAPER := Color("284039a3")
 const CREAM := Color("fff5dc")
 const HEADER := 46.0
 const CHEVRON_UP := preload("res://assets/ui/d0039/chevron-expanded.svg")
 const CHEVRON_DOWN := preload("res://assets/ui/d0039/chevron-collapsed.svg")
 
+var glass:=preload("res://scripts/village_hud_glass.gd").new()
 var app: Node
 var title: Label
 var emblem: TextureRect
@@ -62,15 +63,15 @@ func _ready() -> void:
 	add_child(body)
 	var backdrop:=paint(self,Rect2(0,0,width,HEADER),Color("263937ba"),Color.TRANSPARENT,16)
 	backdrop.name="QuestGlass"
-	backdrop.add_theme_stylebox_override("panel",Skin201.plate(Skin201.TOP,Skin201.BRASS,13,4))
-	var divider:=paint(backdrop,Rect2(14,HEADER-1,width-28,1),Color("c9a46476"),Color.TRANSPARENT,0)
+	backdrop.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	backdrop.add_child(glass)
+	glass.place(Vector2.ZERO,backdrop.size)
+	var divider:=paint(backdrop,Rect2(14,HEADER-1,width-28,1),Color("c9b79035"),Color.TRANSPARENT,0)
 	divider.name="Rule"
 	backdrop.z_index=2
-	var line:=VillageHudArt.sheen(backdrop,Rect2(13,.7,width-26,1.35))
-	line.name="TopSilverSheen"
-	emblem = app.picture(self,null,Rect2(11,7,32,32))
+	emblem = app.picture(self,null,Rect2(14,10,26,26))
 	emblem.z_index=3
-	title = caption(self,"",Rect2(50,0,width-100,HEADER),20,Color("ffe5a3"))
+	title = caption(self,"",Rect2(47,0,width-97,HEADER),18,Color("f4ce88"))
 	title.z_index=3
 	title.clip_text=true
 	toggle = QuestRewards.art_button(app,self,"QuestToggle",Rect2(width-50,0,50,HEADER),app.toggle_quest,"")
@@ -121,7 +122,7 @@ func update_badge() -> void:
 	badge.visible = count > 0
 	badge.get_node("Count").text = "모두 받기 %d"%count
 	title.size.x=width-(190 if count>0 else 100)
-	title.add_theme_font_size_override("font_size",15 if count>0 and title.text.length()>8 else 17 if count>0 else 20)
+	title.add_theme_font_size_override("font_size",15 if count>0 and title.text.length()>8 else 17 if count>0 else 18)
 	badge.set_meta("semantic_text","미수령 보상 %d건 모두 받기"%count)
 
 func refresh(immediate := false) -> void:
@@ -205,6 +206,7 @@ func set_body_height(value: float) -> void:
 	body.size = Vector2(width,body_height)
 	size.y = HEADER+body_height
 	get_node("QuestGlass").size.y=size.y
+	glass.place(Vector2.ZERO,size)
 	get_node("QuestGlass/Rule").visible=size.y>HEADER+4
 	body.visible = body_height > .1
 

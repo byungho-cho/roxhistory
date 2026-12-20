@@ -3,6 +3,7 @@ extends Control
 ## Finite map camera. Zoom is defined by visible village width, not PNG padding.
 var app:Node
 var zoom:=1.0
+var bridge:=1.0
 var center:=Vector2.ZERO
 var fingers:Dictionary={}
 var mouse_down:=false
@@ -72,24 +73,46 @@ func _draw()->void:
 		draw_texture_rect(AssetCatalog.texture(object[0]),Rect2(place-dimensions*.5,dimensions),false)
 
 func zoom_at(at:Vector2,value:float)->void:
-	if not natural_only and value>zoom and value>=1.74 and (home_pinch or (fingers.is_empty() and near_home(at))) and app.can_switch_map():
-		app.toggle_world_map()
-		return
+	var enter:=false
+	var distance:=1.0
+	if not natural_only and pinch_site=="" and value>zoom and value>=1.74 and (home_pinch or (fingers.is_empty() and near_home(at))) and app.can_switch_map():
+		enter=true
+		if fingers.size()==2:
+			distance=fingers.values()[0].distance_to(fingers.values()[1])*maxf(1.74,zoom)/value
+			value=maxf(1.74,zoom)
+	if pinch_site==app.model.state.region:value=minf(value,1.)
+	var from_far:=zoom<1.
 	var anchor:=center+(at-size*.5)/zoom
-	zoom=clampf(value,1.0,2.85)
-	center=anchor-(at-size*.5)/zoom;clamp_camera();queue_redraw()
+	zoom=clampf(value,1.0 if natural_only or app.atlas.selecting() else FAR,2.85)
+	center=Vector2.ZERO if from_far and zoom>=1. else anchor-(at-size*.5)/zoom
+	clamp_camera()
+	queue_redraw()
+	if enter:app.toggle_world_map(fingers.duplicate(),distance,fingers.is_empty())
 func pan(delta:Vector2)->void:
 	center-=delta/zoom
 	clamp_camera()
 	queue_redraw()
 func accepts(at:Vector2)->bool:
+	if is_instance_valid(overview) and overview.visible:return not overview.ui_hit(at)
 	return at.y>app.safe.y+110 and not Rect2(Vector2(app.w-app.safe.x-64,app.safe.y+90),Vector2(64,64)).has_point(at)
 func _input(event:InputEvent)->void:
+	if app.map_transition_active and not natural_only:
+		app.atlas.bridge_input(event)
+		return
 	if not app.application_active or app.modal or app.map_transition_active or (not natural_only and app.atlas.blocking() and not app.atlas.selecting()):return
+	if route_active():return
+	if visiting!="" and event is InputEventMouseButton:
+		if event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_DOWN:settle_visit(false)
+		return
 	if event is InputEventMouseButton and not OS.has_feature("android"):
 		if event.button_index==MOUSE_BUTTON_MIDDLE:
 			middle_down=event.pressed and accepts(event.position);last=event.position;get_viewport().set_input_as_handled();return
 		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and accepts(event.position):
+			var site:=site_at(event.position)
+			if site!="" and event.button_index==MOUSE_BUTTON_WHEEL_UP:
+				fly_to(site)
+				get_viewport().set_input_as_handled()
+				return
 			zoom_at(event.position,zoom*(1.12 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.0/1.12));get_viewport().set_input_as_handled()
 		elif event.button_index==MOUSE_BUTTON_LEFT:
 			if event.pressed:
@@ -110,8 +133,19 @@ func _input(event:InputEvent)->void:
 			fingers[event.index]=event.position
 			if fingers.size()>1:
 				gesture_moved=true
+				if fingers.size()==2:
+					var pair:=fingers.values()
+					gap=maxf(1.,pair[0].distance_to(pair[1]))
+					initial_depth=visit_depth
+					initial_zoom=zoom
+					pinch_site=visiting if visiting!="" else site_at((pair[0]+pair[1])*.5)
 				home_pinch=fingers.size()==2 and near_home((fingers.values()[0]+fingers.values()[1])*.5)
 		elif not event.pressed:
+			if fingers.has(event.index) and fingers.size()==2 and pinch_site!="":
+				if visiting!="":settle_visit(visit_depth>=.45)
+				elif zoom>initial_zoom*1.08:fly_to(pinch_site)
+				pinch_site=""
+				gesture_moved=true
 			if fingers.has(event.index) and fingers.size()==1 and not gesture_moved:enter_village(event.position)
 			fingers.erase(event.index)
 	elif event is InputEventScreenDrag and fingers.has(event.index):
@@ -120,13 +154,156 @@ func _input(event:InputEvent)->void:
 		var after:Array=fingers.values()
 		if after.size()==1:
 			gesture_moved=gesture_moved or event.position.distance_to(press_origin)>10
-			if gesture_moved:pan(after[0]-before[0])
+			if gesture_moved and visiting=="":pan(after[0]-before[0])
 		elif after.size()==2:
+			if pinch_site!="" and pinch_site!=app.model.state.region:
+				var change:=log(maxf(1.,after[0].distance_to(after[1]))/gap)/log(2.5)
+				if change>0. or visiting!="":
+					visiting=pinch_site
+					if change>0.:change*=VISIT_OUT_TIME/VISIT_IN_TIME
+					set_depth(clampf(initial_depth+change,0.,1.))
+					get_viewport().set_input_as_handled()
+					return
 			var old_mid:Vector2=(before[0]+before[1])*.5
 			var mid:Vector2=(after[0]+after[1])*.5
 			zoom_at(old_mid,zoom*after[0].distance_to(after[1])/maxf(1,before[0].distance_to(before[1])))
 			if not app.map_transition_active:pan(mid-old_mid)
 		get_viewport().set_input_as_handled()
+
+const FAR:=.09
+const RELIEF=preload("res://assets/figma-latest/94b86.png")
+var overview:RegionSelection
+var framing:=RegionCamera.new()
+var visiting:=""
+var visit_depth:=0.
+const VISIT_IN_TIME:=.70
+const VISIT_OUT_TIME:=.82
+var route:Tween
+var pinch_site:=""
+var gap:=0.
+var initial_depth:=0.
+var initial_zoom:=1.
+
+func regional_flight()->void:
+	fly_to("")
+
+func locality()->Vector2:
+	return RegionCatalog.REGIONS[app.model.state.region].point
+
+func update_overview()->void:
+	if visible and zoom<.6 and not is_instance_valid(overview):
+		overview=RegionSelection.new(app,{"selected":app.model.state.region,"overview":true})
+		overview.atlas_map=self
+		overview.z_index=46
+		app.stage.add_child(overview)
+		overview.mouse_filter=MOUSE_FILTER_STOP
+	if not is_instance_valid(overview):return
+	var opacity:float=(1.-smoothstep(FAR,.13,zoom))*(1.-smoothstep(0.,.14,visit_depth))
+	overview.visible=visible and opacity>0. and not app.map_transition_active
+	overview.modulate.a=opacity
+	overview.process_mode=Node.PROCESS_MODE_INHERIT if overview.visible else Node.PROCESS_MODE_DISABLED
+
+func site_point(key:String)->Vector2:
+	return pin(0)+(Vector2(RegionCatalog.REGIONS[key].point)-locality())*framing.factor*zoom/FAR
+
+func site_box(key:String)->Rect2:
+	return overview.markers.frame_rect(key)
+
+func site_at(at:Vector2)->String:
+	if not is_instance_valid(overview) or not overview.visible:return ""
+	for key in RegionCatalog.REGIONS:
+		if overview.markers.contains(key,at):return key
+	return ""
+
+func route_active()->bool:
+	return route!=null and route.is_running()
+
+func set_depth(v:float)->void:
+	visit_depth=v
+	update_overview()
+	queue_redraw()
+
+func settle_visit(enter:bool)->void:
+	if route_active():route.kill()
+	clear_input()
+	route=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var target:=1. if enter else 0.
+	var duration:=lerpf(.18,VISIT_IN_TIME if enter else VISIT_OUT_TIME,absf(visit_depth-target))
+	route.tween_method(set_depth,visit_depth,target,duration)
+	if not enter:route.tween_callback(func():visiting="";update_overview();queue_redraw())
+
+func set_atlas_log_zoom(v:float)->void:
+	zoom=exp(v)
+	if zoom>=1.:center=Vector2.ZERO
+	clamp_camera()
+	queue_redraw()
+
+func fly_to(key:String)->void:
+	if route_active() or app.atlas.blocking():return
+	if key!="" and key!=app.model.state.region:
+		visiting=key
+		settle_visit(true)
+		return
+	clear_input()
+	route=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	route.tween_method(set_atlas_log_zoom,log(zoom),0.,.28+.32*absf(log(zoom)))
+	if key!="":route.tween_callback(func():
+		if visible and app.world_map_open and app.can_switch_map():app.toggle_world_map())
+
+func regional_view()->void:
+	set_atlas_log_zoom(0.)
+
+const PINE=preload("res://assets/village-outer-d0035/tree-02-wind-pine.png")
+const LOGS=preload("res://assets/environment/fallen-logs.png")
+const GROVE=preload("res://assets/environment/tree-v018.png")
+const STONES=preload("res://assets/environment/rock-v018.png")
+const LODGE=preload("res://assets/environment/hut-covered.png")
+const ROUND=preload("res://assets/environment/hut-round.png")
+const OVAL=preload("res://assets/environment/hut-oval.png")
+
+func visit_prop(tex:Texture2D,pos:Vector2,width:float,alpha:float)->void:
+	var dim:=tex.get_size()*width/tex.get_width()
+	draw_set_transform(pos-Vector2(0,dim.y*.12),0.,Vector2(1.,.32))
+	for j in 5:
+		draw_circle(Vector2.ZERO,width*(.52-.055*j),Color(.14,.09,.018,.10*alpha),true,-1,true)
+	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect(tex,Rect2(pos-Vector2(dim.x*.5,dim.y*.97),dim),false,Color(1.,1.,1.,alpha))
+
+# The map camera settles before the illustration fades in. Reverse the same
+# phases when pinching back out, including when held at an intermediate scale.
+func visit_opacity()->float:
+	return smoothstep(.58,1.,visit_depth)
+
+func draw_visit()->void:
+	var alpha:=visit_opacity()
+	if alpha<=0.:return
+	var tex:=RegionMarkers.miniature(visiting)
+	var pos:=size*.5
+	var k:=minf(size.x/960.,size.y/540.)
+	var coastal:=visiting=="dongsam"
+	if coastal:
+		visit_prop(GROVE,pos+Vector2(-292,-65)*k,92*k,alpha)
+		visit_prop(OVAL,pos+Vector2(-214,-32)*k,105*k,alpha)
+		visit_prop(GROVE,pos+Vector2(180,-104)*k,54*k,alpha)
+		visit_prop(ROUND,pos+Vector2(213,-47)*k,94*k,alpha)
+		visit_prop(STONES,pos+Vector2(227,4)*k,76*k,alpha)
+	else:
+		visit_prop(GROVE,pos+Vector2(223,-69)*k,83*k,alpha)
+		visit_prop(STONES,pos+Vector2(166,-63)*k,95*k,alpha)
+		visit_prop(STONES,pos+Vector2(225,-51)*k,60*k,alpha)
+		visit_prop(PINE,pos+Vector2(-266,-18)*k,121*k,alpha)
+		visit_prop(LODGE,pos+Vector2(-203,2)*k,102*k,alpha)
+		visit_prop(OVAL,pos+Vector2(197,69)*k,114*k,alpha)
+	var dim:=tex.get_size()*(44.+k*(333. if coastal else 246.))/tex.get_width()
+	draw_texture_rect(tex,Rect2(pos-dim*.5,dim),false,Color(1,1,1,alpha))
+	visit_prop(STONES,pos+Vector2(-184,77)*k,54*k,alpha)
+	visit_prop(ROUND if coastal else LODGE,pos+Vector2(-257,90 if coastal else 117)*k,126*k,alpha)
+	visit_prop(GROVE,pos+Vector2(-358,103 if coastal else 154)*k,128*k,alpha)
+	if not coastal:
+		visit_prop(PINE,pos+Vector2(258,122)*k,107*k,alpha)
+		visit_prop(STONES,pos+Vector2(250,134)*k,66*k,alpha)
+		visit_prop(LOGS,pos+Vector2(-149,119)*k,54*k,alpha)
+
 
 const LAND = preload("res://scripts/atlas212/land.png")
 const PINS = [Vector2(.31,.50),Vector2(.56,.36),Vector2(.48,.68),Vector2(.83,.51)]
@@ -135,7 +312,16 @@ const FONT = preload("res://assets/fonts/NotoSerifKR-Result-Bold.ttf")
 var mist:ColorRect
 var label_box:=StyleBoxFlat.new()
 func activate(value:bool)->void:
+	if route_active():route.kill()
+	visiting=""
+	visit_depth=0.
 	visible=value
+	if is_instance_valid(overview):
+		overview.hide()
+		overview.process_mode=Node.PROCESS_MODE_DISABLED
+		if not value:
+			overview.queue_free()
+			overview=null
 	set_process_input(value)
 	clear_input()
 	if value:
@@ -145,6 +331,7 @@ func activate(value:bool)->void:
 			label_box.set_border_width_all(1)
 			label_box.set_corner_radius_all(9)
 		size=Vector2(app.w,app.h)
+		framing.configure(size)
 		if not mist:
 			mist=ColorRect.new()
 			mist.show_behind_parent=true
@@ -153,6 +340,8 @@ func activate(value:bool)->void:
 			var mat:=ShaderMaterial.new()
 			mat.shader=preload("res://shaders/river_region.gdshader")
 			mat.set_shader_parameter("art",LAND)
+			mat.set_shader_parameter("relief",RELIEF)
+			mat.set_shader_parameter("grass",app.world.terrain_art.GROUND)
 			mist.material=mat
 			add_child(mist)
 		clamp_camera()
@@ -160,6 +349,7 @@ func activate(value:bool)->void:
 
 func clear_input()->void:
 	fingers.clear()
+	pinch_site=""
 	home_pinch=false
 	mouse_down=false
 	middle_down=false
@@ -170,6 +360,13 @@ func span()->Vector2:
 	return base*maxf(size.x/base.x,size.y/base.y)
 
 func clamp_camera()->void:
+	update_overview()
+	if zoom<1.:
+		# Pull the home marker to its geographic location as the local map recedes.
+		var home:=(location(0)-Vector2.ONE*.5)*span()
+		var focus:=framing.project(locality())-size*.5
+		center=(home-focus/zoom)*smoothstep(0.,1.,log(zoom)/log(FAR))
+		return
 	var cap:Vector2=(span()-size/zoom).max(Vector2.ZERO)*.5
 	center=center.clamp(-cap,cap)
 
@@ -195,6 +392,14 @@ func home_tag()->Rect2:
 
 func enter_village(at:Vector2)->void:
 	if not visible or app.modal or app.map_transition_active:return
+	if visiting!="":return
+	if zoom<.76:
+		var key:=site_at(at)
+		if key!="":
+			if overview.selected==key and overview.panel_visible:fly_to(key)
+			else:overview.select_region(key)
+		elif zoom>.145 and at.distance_to(pin(0))<80.:fly_to("")
+		return
 	if app.atlas.selecting():
 		app.atlas.pick(at)
 		return
@@ -231,22 +436,59 @@ func join_neighbor(i:int)->void:
 func draw_region()->void:
 	if not visible or not mist:return
 	if is_instance_valid(app.atlas):app.atlas.queue_redraw()
-	mist.size=span()*zoom
-	mist.position=size*.5-center*zoom-mist.size*.5
+	mist.size=size
+	mist.position=Vector2.ZERO
+	mist.material.set_shader_parameter("land_scale",size/(span()*zoom))
+	mist.material.set_shader_parameter("land_center",Vector2.ONE*.5+center/span())
+	mist.material.set_shader_parameter("bridge",bridge)
+	mist.material.set_shader_parameter("home",pin(0)/size)
+	mist.material.set_shader_parameter("view",size)
+	mist.material.set_shader_parameter("origin",app.model.building_position("chief"))
+	mist.material.set_shader_parameter("unit",.085*zoom)
 	mist.material.set_shader_parameter("open",known())
+	mist.material.set_shader_parameter("locality",locality())
+	mist.material.set_shader_parameter("ratio",zoom/FAR*framing.factor)
+	mist.material.set_shader_parameter("regional",smoothstep(.19,.95,zoom))
+	mist.material.set_shader_parameter("focus",smoothstep(.04,.58,visit_depth))
+	mist.material.set_shader_parameter("coastal",visiting=="dongsam")
+	mist.material.set_shader_parameter("destination",RegionCatalog.REGIONS[visiting].point if visiting!="" else locality())
+	if visiting!="":
+		draw_visit()
+		return
+
+	if zoom<=.145:return
 	var labels:Array=[RegionCatalog.REGIONS[app.model.state.region].name,"강 건너 마을","산들 마을","강나루"]
-	if known():
+	if zoom<.76:
+		var far:=(1.-smoothstep(.35,.76,zoom))*smoothstep(.145,.20,zoom)
+		var pos:=pin(0)
+		draw_circle(pos,10.*far,Color("402f21"))
+		draw_circle(pos,7.*far,Color("ffd470"))
+		draw_circle(pos,15.*far,Color("ffeab7"),false,2.,true)
+		var label:=Rect2(pos+Vector2(-175.,-20.),Vector2(146,40))
+		label_box.bg_color=Color("112427eb")*Color(1.,1.,1.,far)
+		label_box.border_color=Color("ffce65")*Color(1.,1.,1.,far)
+		draw_style_box(label_box,label)
+		draw_string(FONT,label.position+Vector2(0,27),labels[0],HORIZONTAL_ALIGNMENT_CENTER,146,18,Color("fff1d4")*Color(1.,1.,1.,far))
+		if zoom<=.34:return
+	if known() and bridge>.86 and zoom>=.76:
 		var start:=pin(app.model.state.river_neighbor)
 		draw_dashed_line(start,pin(3),Color("ffdf84"),3.,9.,true,true)
+	var detail:=smoothstep(.34,.79,zoom)
 	for i in (4 if known() else 3):
 		var at:=pin(i)
 		var tint:=Color("ffce65") if i==0 else Color("fff2ca")
-		if i==3:
-			var dim:=Vector2(86,76)*zoom
+		if i==0:
+			app.atlas.village(self,at,zoom,bridge*detail)
+		elif bridge<.48:continue
+		elif i==3:
+			var dim:=Vector2(86,76)*zoom*detail
 			draw_texture_rect(HUTS[i],Rect2(at-dim*.5,dim),false)
 		else:
-			app.atlas.town(self,at,zoom,i==0)
-		var badge:=Rect2(at+Vector2(-76,28*zoom),Vector2(152,40))
-		label_box.border_color=tint
+			app.atlas.town(self,at,zoom*detail*smoothstep(.48,.84,bridge),false)
+		if bridge<.84 or zoom<.76:continue
+		var rise:=smoothstep(.84,1.,bridge)*smoothstep(.76,.98,zoom)
+		var badge:=Rect2(at+Vector2(-76,28*zoom+10.*(1.-rise)),Vector2(152,40))
+		label_box.bg_color=Color("112427eb")*Color(1.,1.,1.,rise)
+		label_box.border_color=tint*Color(1.,1.,1.,rise)
 		draw_style_box(label_box,badge)
-		draw_string(FONT,badge.position+Vector2(0,27),labels[i],HORIZONTAL_ALIGNMENT_CENTER,152,18,Color("fff1d4"))
+		draw_string(FONT,badge.position+Vector2(0,27),labels[i],HORIZONTAL_ALIGNMENT_CENTER,152,18,Color("fff1d4")*Color(1.,1.,1.,rise))

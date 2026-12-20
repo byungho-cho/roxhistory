@@ -2,7 +2,7 @@ extends "res://scripts/hunt_guide_ink.gd"
 # Read the active HUD. Never drive a cast or change the simulation's guard bounds.
 const BOOK:="hunt_field_lessons_v1"
 const FACES=preload("res://scripts/hero_portrait_art.gd").NORMAL
-const TITLES=["","","한결   ·   궁극기","우람   ·   도발","새봄   ·   보호막","우람   ·   패링"]
+const TITLES=["","","한결   ·   궁극기","우람   ·   도발","새봄   ·   금학의 축복","우람   ·   패링"]
 const WHO=["","","hangyeol","uram","saebom","uram"]
 var field
 var battle
@@ -77,7 +77,7 @@ func accepted(i:int,key:String):
  attempt=true
  hit_at=battle.elapsed
  if number==3:previous_stamp=float(u.get("uram_taunt_guard_until",0.))
- if number==4:previous_stamp=float(u.get("protected_until",0.))
+ if number==4:previous_stamp=float(u.get("basic_until",0.))
  if number==5:
   previous_stamp=battle.followup.last_parry if battle.followup!=null else -INF
   watch=true
@@ -110,7 +110,7 @@ func _process(dt:float):
  if not is_instance_valid(target) or not target.is_visible_in_tree():return
  if attempt:
   if number==3 and float(u.get("uram_taunt_guard_until",0.))>previous_stamp:complete()
-  elif number==4 and float(u.get("protected_until",0.))>previous_stamp:complete()
+  elif number==4 and float(u.get("basic_until",0.))>previous_stamp:complete()
   elif number==5 and battle.followup!=null and battle.followup.last_parry>previous_stamp:complete()
   elif battle.elapsed-hit_at>5.:attempt=false
  clock+=dt
@@ -118,7 +118,7 @@ func _process(dt:float):
  if learned:
   if waiting<=0.:return
   waiting-=dt
-  var tips=[[],[],["궁극기 발동","한결의 일격이 시작돼요","일격"],["도발 성공","한 마리가 우람을 노려요","우람"],["보호막 발동","20초간 아군을 보호해요","20초간"],["패링 성공","돌진을 막아냈어요","막아냈어요"]]
+  var tips=[[],[],["궁극기 발동","한결의 일격이 시작돼요","일격"],["도발 성공","한 마리가 우람을 노려요","우람"],["금학의 축복","10초간 아군 평타가 강해져요","10초간"],["패링 성공","돌진을 막아냈어요","막아냈어요"]]
   show_card("done",tips[number],false)
   return
  if number==5:
@@ -129,11 +129,11 @@ func _process(dt:float):
  if target.disabled or u.sp+.000001<cost:
   if clock>4.4 and number!=2:return
   if u.sp+.000001>=cost:return
-  var tips=[[],[],["일섬을 아끼고 세 칸 모아요","세 칸"],["두 칸으로 적을 유인해요","두 칸"],["두 칸을 모아 모두를 지켜요","두 칸"]]
+  var tips=[[],[],["일섬을 아끼고 세 칸 모아요","세 칸"],["두 칸으로 적을 유인해요","두 칸"],["두 칸으로 평타를 강화해요","두 칸"]]
   show_card("charge",[TITLES[number],tips[number][0],tips[number][1]],false,float(u.sp))
  else:
   if cost==3 and hud.ultimate_badge.ready_age<.475:return
-  var tips=[[],[],["빛나는 궁극기를 눌러요","궁극기"],["이제 도발을 눌러요","도발"],["이제 보호막을 눌러요","보호막"]]
+  var tips=[[],[],["빛나는 궁극기를 눌러요","궁극기"],["이제 도발을 눌러요","도발"],["이제 축복을 눌러요","축복"]]
   show_card("ready",[TITLES[number],tips[number][0],tips[number][1]],true)
 
 func guard(dt:float,u:Dictionary):

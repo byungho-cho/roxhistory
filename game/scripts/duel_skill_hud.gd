@@ -384,7 +384,7 @@ func reset(id:String,swap_bom:=false)->void:
 	badge_button.accessibility_name=names.text+" 일반스킬 2SP"
 	portrait.size=Vector2.ONE*136.;portrait.position=Vector2.ZERO
 	if protection_first:
-		badge_button.accessibility_name="새봄 2SP 보호막 · 20초간 받는 피해 30% 감소"
+		badge_button.accessibility_name="새봄 2SP 금학의 축복 · 10초간 아군 평타 강화"
 		chain_button.accessibility_name="새봄 3SP 단검 공격"
 		portrait_button.accessibility_name=chain_button.accessibility_name
 	chain_glow.texture=GRADIENTS[id]

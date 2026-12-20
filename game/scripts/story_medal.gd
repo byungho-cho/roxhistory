@@ -1,14 +1,16 @@
 extends Control
 var overview:=false
-static func attach(button:Control,map:bool)->void:
+var help:=false
+static func attach(button:Control,map:bool,guide:=false)->void:
 	var disc:=preload("res://scripts/story_medal.gd").new()
 	disc.overview=map
+	disc.help=guide
 	disc.mouse_filter=MOUSE_FILTER_IGNORE
 	disc.size=button.size
 	button.add_child(disc)
 func _draw()->void:
-	paint(self,size*.5,33. if overview else 29.,overview)
-static func paint(c:Control,p:Vector2,r:float,map:=false)->void:
+	paint(self,size*.5,33. if overview or help else 29.,overview,help)
+static func paint(c:Control,p:Vector2,r:float,map:=false,guide:=false)->void:
 	var scale_factor:=r/32.
 	c.draw_set_transform(p,0.,Vector2.ONE*scale_factor)
 	for i in 5:c.draw_circle(Vector2(0,3),36.-i,Color(.07,.033,.015,.12),true,-1,true)
@@ -22,7 +24,17 @@ static func paint(c:Control,p:Vector2,r:float,map:=false)->void:
 	for layer in 2:
 		var off:=Vector2(0,2 if layer==0 else 0)
 		var col:=Color("23130c") if layer==0 else Color("ffebae")
-		if map:
+		if guide:
+			var arc:=PackedVector2Array()
+			for i in 25:
+				var a:=lerpf(-PI,.98,float(i)/24.)
+				arc.append(off+Vector2(9.*cos(a),8.*sin(a)-7.))
+			arc.append(off+Vector2(0,2.5))
+			arc.append(off+Vector2(0,6.))
+			c.draw_polyline(arc,col,5.,true)
+			for end in [arc[0],arc[-1]]:c.draw_circle(end,2.5,col,true,-1,true)
+			c.draw_circle(off+Vector2(0,14),3.2,col,true,-1,true)
+		elif map:
 			for a in [-1.,1.]:
 				for b in [-1.,1.]:
 					var v:=Vector2(a,b)

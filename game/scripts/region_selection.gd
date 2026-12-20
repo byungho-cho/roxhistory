@@ -4,6 +4,7 @@ extends Control
 const BASE:=RegionCatalog.BASE
 const REGIONS:=RegionCatalog.REGIONS
 var app:Node
+var atlas_map:Control
 var selected:="amsa"
 var camera:=RegionCamera.new()
 var zoom:float:
@@ -110,7 +111,7 @@ func _ready() -> void:
 	markers=RegionMarkers.new(self);add_child(markers)
 	ui_root=Control.new();ui_root.name="FixedMapUI";ui_root.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	ui_root.position=origin;ui_root.scale=Vector2.ONE*ui_factor;add_child(ui_root)
-	var back:=FigmaArt.button(ui_root,"back",Rect2(35,29,73,73),"",app.go_back,app);back.name="RegionBack";back.set_meta("semantic_text","뒤로가기")
+	var back:=FigmaArt.button(ui_root,"back",Rect2(35,29,73,73),"",atlas_map.regional_flight if atlas_map else app.go_back,app);back.name="RegionBack";back.set_meta("semantic_text","뒤로가기")
 	var heading:=FigmaArt.text(ui_root,"첫 터전을 찾아서",Rect2(126,31,293,55),37,FigmaArt.TITLE,Color("ffe5ab"),false)
 	heading.name="RegionHeading"
 	heading.add_theme_color_override("font_outline_color",Color("352114"))
@@ -118,10 +119,20 @@ func _ready() -> void:
 	var subtitle:=FigmaArt.text(ui_root,"터전을 눌러 둘러보세요",Rect2(126,84,300,35),23,FigmaArt.BODY,Color("fff7dc"),false)
 	subtitle.add_theme_color_override("font_outline_color",Color("172b39"))
 	subtitle.add_theme_constant_override("outline_size",5)
-	var bag:=FigmaArt.button(ui_root,"bag",Rect2(1495.5,32.764,72,65.471),"",app.show_about,app);bag.name="RegionBag";bag.set_meta("semantic_text","가방과 설정")
-	var compass:=FigmaArt.picture(ui_root,"compass",Rect2(1502.5,135.983,50,61.034))
-	var north:=FigmaArt.text(ui_root,"N",Rect2(1515,113,24,20),17,FigmaArt.NOTO,Color("fcf4d8"))
-	details=RegionPanel.new(app);ui_root.add_child(details);details.position=Vector2(1145,311)
+	var guide:=DemoButton.new()
+	guide.name="RegionHelp"
+	guide.position=Vector2(1411,29)
+	guide.size=Vector2(73,73)
+	guide.accessibility_name="게임 안내"
+	guide.set_meta("semantic_text","게임 안내")
+	for mode in ["normal","hover","pressed","disabled","focus"]:guide.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
+	ui_root.add_child(guide)
+	preload("res://scripts/story_medal.gd").attach(guide,false,true)
+	guide.pressed.connect(app.show_about)
+	var compass:=FigmaArt.picture(ui_root,"compass",Rect2(1501,43,55,60))
+	compass.name="RegionCompass"
+	var north:=FigmaArt.text(ui_root,"N",Rect2(1516.5,28,24,20),17,FigmaArt.NOTO,Color("fcf4d8"))
+	details=RegionPanel.new(app);details.selector=self;ui_root.add_child(details);details.position=Vector2(1145,311)
 	title_label=details.title_label;era_label=details.era_label;intro_label=details.intro_label;symbol=details.symbol;start_button=details.start_button
 	var reset:=FigmaArt.button(ui_root,"reset",Rect2(35,792,73,73),"",restore,app);reset.name="MapReset";reset.set_meta("semantic_text","선택을 유지하고 전체 지도로 복원")
 	for old in reset.get_children():old.hide()
@@ -140,12 +151,16 @@ func _ready() -> void:
 		heading.add_theme_font_size_override("font_size",34)
 		heading.position.y-=5*ui_factor
 	var right_shift:float=(size.x-maxf(inset.x,25*ui_factor)-origin.x)/ui_factor-1575
-	for item in [bag,compass,north,details]:item.position.x+=right_shift
-	for item in [bag,compass,north]:item.position.y+=top_shift
+	for item in [guide,compass,north,details]:item.position.x+=right_shift
+	for item in [guide,compass,north]:item.position.y+=top_shift
 	var bottom_shift:float=(size.y-maxf(inset.y,35*ui_factor)-origin.y)/ui_factor-865
 	reset.position+=Vector2(left_shift,bottom_shift)
 	details.position.y=(size.y-maxf(inset.y,45*ui_factor)-origin.y)/ui_factor-details.size.y
-	reopen=FigmaArt.button(ui_root,"gold",Rect2(details.position+Vector2(102,469),Vector2(328,75)),"암사동 보기",focus_home,app)
+	if atlas_map:
+		heading.text="마을 둘러보기"
+		subtitle.text="한 번 더 누르면 마을로 이동합니다"
+		subtitle.size.x=430
+	reopen=FigmaArt.button(ui_root,"gold",Rect2(details.position+Vector2(102,469),Vector2(328,75)),REGIONS[home_key()].name+" 보기",focus_home,app)
 	reopen.name="ReopenAmsa";reopen.enable_art_feedback()
 	details.visibility_changed.connect(func():reopen.visible=not panel_visible and not details.visible)
 	if not saved.is_empty():
@@ -157,8 +172,8 @@ func _ready() -> void:
 	refresh();details.set_shown(panel_visible,false);reopen.visible=not panel_visible
 	manual_camera=saved.get("manual_camera",false)
 	if saved.get("arming",false):_guard_start()
-	app.audio.region_site=selected
-	for button in [back,bag,reset]:button.enable_art_feedback()
+	if not atlas_map:app.audio.region_site=selected
+	for button in [back,guide,reset]:button.enable_art_feedback()
 	trace_state("ready")
 
 func update_markers() -> void:
@@ -241,9 +256,12 @@ func inspect_site(key:String) -> void:
 	dest.y=clampf(dest.y,low,high)
 	animate_to(target,bounded(dest,target),.38)
 
+func home_key()->String:
+	return app.model.state.region if atlas_map else "amsa"
+
 func focus_home() -> void:
 	manual_camera=false
-	select_region("amsa")
+	select_region(home_key())
 	_guard_start()
 	if not pan.is_equal_approx(camera.overview_pan()) or zoom!=1:
 		animate_to(1.0,camera.overview_pan(),.38)
@@ -320,7 +338,7 @@ func end_pointer(index:int,at:Vector2) -> void:
 	if fingers.is_empty():trace_state("gesture_end")
 
 func _input(event:InputEvent) -> void:
-	if app.screen!="region" or is_instance_valid(app.intro_cloud):return
+	if atlas_map or app.screen!="region" or is_instance_valid(app.intro_cloud):return
 	if is_instance_valid(opening) and ((event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed):
 		var hidden_card:=details.modulate.a<.65 and details.get_global_rect().grow(30*ui_factor).has_point(event.position)
 		_finish_opening()

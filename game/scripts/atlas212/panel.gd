@@ -43,7 +43,15 @@ func blocking():
  return page!="" or orders.phase()=="fight" and app.world_map_open
 
 func back():
- if app.map_transition_active:return true
+ if app.map_transition_active:
+  settle(not outward)
+  return true
+ if app.world_map_open and app.world_map.visiting!="":
+  app.world_map.settle_visit(false)
+  return true
+ if app.world_map_open and app.world_map.zoom<.76 and not blocking():
+  app.world_map.regional_flight()
+  return true
  if page!="":
   open_page("")
   return true
@@ -59,60 +67,201 @@ func open_page(next):
  app.gestures.clear()
  queue_redraw()
 
-func travel(direction):
+# Progress is always in village -> region coordinates, including the return trip.
+var held:Dictionary={}
+var boundary:=1.
+var goal:=0.
+var map_zoom:=1.
+var map_center:=Vector2.ZERO
+var village_view:=Transform2D.IDENTITY
+var fades:Dictionary={}
+var motion:=false
+var wheel_pause:=0.
+var roads:Array=[]
+
+func travel(direction,pair:Dictionary={},threshold:=1.,wheel:=false):
  layout()
  outward=direction
  var map=app.world_map
  if outward:
   map.zoom=1.
   map.center=Vector2.ZERO
-  map.size=Vector2(app.w,app.h)
+ map.size=Vector2(app.w,app.h)
+ map_zoom=map.zoom
+ map_center=map.center
+ var camera=app.world.player.camera
+ village_view=get_viewport().canvas_transform
  anchor=app.world.get_global_transform_with_canvas()*app.model.building_position("chief")
- progress=0.
+ if app.model.chief_level()==0:anchor=map.size*.5
+ collect_village()
+ camera.enabled=false
+ app.world.visible=true
+ app.world.process_mode=Node.PROCESS_MODE_DISABLED
+ map.activate(true)
+ fades.clear()
+ for node in app.stage.get_children():
+  if node is CanvasItem and node!=map and node!=self and node.visible:
+   fades[node]=node.modulate
  buttons.clear()
+ held=pair.duplicate()
+ boundary=maxf(threshold,1.)
+ motion=true
+ blend(0. if outward else 1.)
+ if wheel:
+  wheel_pause=.36
+  goal=.18 if outward else .82
+ elif held.size()==2:
+  sample_pinch()
+ else:
+  settle(outward,.72)
+
+func sample_pinch():
+ var points=held.values()
+ var dist=maxf(1.,points[0].distance_to(points[1]))
+ var travel_ratio=boundary/dist if outward else dist/boundary
+ var amount=clampf(log(travel_ratio)/log(2.12),0.,1.)
+ goal=amount if outward else 1.-amount
+
+func bridge_input(event):
+ if not motion:return
+ if wheel_pause>0. and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+  goal=clampf(goal+(.18 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -.18),0.,1.)
+  wheel_pause=.36
+ elif event is InputEventScreenDrag and held.has(event.index):
+  held[event.index]=event.position
+  sample_pinch()
+ elif event is InputEventScreenTouch and held.has(event.index) and not event.pressed:
+  settle(goal>=.5)
+ elif event.is_action_pressed("ui_cancel"):
+  settle(not outward)
+ if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse or event.is_action_pressed("ui_cancel"):
+  get_viewport().set_input_as_handled()
+
+func settle(to_map:bool,duration:=0.):
+ held.clear()
+ wheel_pause=0.
+ goal=1. if to_map else 0.
+ if app.map_tween:app.map_tween.kill()
  app.map_tween=create_tween()
- app.map_tween.tween_method(blend,0.,1.,.78)
- app.map_tween.tween_callback(finish)
+ var time=duration if duration>0. else .12+.32*absf(goal-progress)
+ app.map_tween.set_trans(Tween.TRANS_SINE if duration>0. else Tween.TRANS_QUAD)
+ app.map_tween.set_ease(Tween.EASE_IN_OUT if duration>0. else Tween.EASE_OUT)
+ app.map_tween.tween_method(blend,progress,goal,time)
+ app.map_tween.tween_callback(finish.bind(to_map))
 
 func blend(v):
  progress=v
- if v>=.5 and app.world_map_open!=outward:app.switch_map_scene()
+ var map=app.world_map
+ var home=(map.location(0)-Vector2.ONE*.5)*map.span()
+ var end=map.size*.5+(home-map_center)*map_zoom
+ var focus=anchor.lerp(end,smoothstep(0.,1.,v))
+ var ratio=pow(minf(.85,.085*map_zoom/village_view.get_scale().x),v)
+ var transform=Transform2D(0.,focus-anchor*ratio).scaled_local(Vector2.ONE*ratio)
+ get_viewport().canvas_transform=transform*village_view
+ map.zoom=map_zoom*pow(maxf(1.15,village_view.get_scale().x/(.085*map_zoom)),1.-v)
+ map.center=home-(focus-map.size*.5)/map.zoom
+ app.world.visible=v<.66
+ map.bridge=v
+ map.queue_redraw()
+ var alpha=1.-smoothstep(0.,.23,v) if outward else smoothstep(.77,1.,v)
+ for node in fades:
+  if is_instance_valid(node):node.modulate=fades[node]*Color(1,1,1,alpha)
  queue_redraw()
 
-func finish():
+func finish(to_map):
+ if not motion:return
+ motion=false
+ wheel_pause=0.
+ held.clear()
+ var map=app.world_map
+ map.zoom=map_zoom
+ map.center=map_center
+ map.bridge=1.
+ for node in fades:
+  if is_instance_valid(node):node.modulate=fades[node]
+ fades.clear()
+ var camera=app.world.player.camera
+ camera.enabled=true
+ camera.force_update_scroll()
+ if app.world_map_open!=to_map:app.switch_map_scene()
+ else:
+  map.activate(to_map)
+  app.world.visible=not to_map
+  app.world.process_mode=Node.PROCESS_MODE_DISABLED if to_map else Node.PROCESS_MODE_INHERIT
  app.map_transition_active=false
  pointers.clear()
  captured=false
  pressed=""
  app.world.player.presentation_paused=app.modal or not app.application_active
- app.world_map.clear_input()
+ map.clear_input()
  app.gestures.clear()
  queue_redraw()
 
+var plots:Array=[]
+func collect_village():
+ plots.clear()
+ roads.clear()
+ var keys=["chief"]
+ keys.append_array(OwnedBuildingUpgrades.keys(app.model))
+ var origin=app.model.building_position("chief")
+ for key in keys:
+  if key=="chief" and not plots.is_empty():continue
+  var sprite=app.world.building_sprite(key)
+  if not is_instance_valid(sprite) or not sprite.texture:continue
+  var pos=app.model.building_position(key)
+  var kind=key.get_slice(":",0)
+  var rect=sprite.global_transform*sprite.get_rect()
+  plots.append([sprite.texture,pos-origin,Rect2(rect.position-pos,rect.size),kind])
+ # Keep the resource tree line and road network in registration with the village.
+ for root_node in app.world.art_nodes.values():
+  if not root_node.visible or root_node.position.distance_to(origin)>1600.:continue
+  var tree=root_node.get_child(0)
+  if not tree is Sprite2D or not tree.visible:continue
+  var r=tree.global_transform*tree.get_rect()
+  plots.append([tree.texture,root_node.position-origin,Rect2(r.position-root_node.position,r.size),"prop"])
+ for node in app.world.get_children():
+  if node is VillageLayout:
+   for segment in node.road_segments(node.road_layer).values():
+    if segment is Sprite2D and segment.visible:
+     roads.append([segment.texture,segment.global_transform,segment.get_rect()])
+   break
+ plots.sort_custom(func(a,b):return a[1].y<b[1].y)
+
+func village(n,center,z,amount):
+ if plots.is_empty():
+  town(n,center,z,true)
+  return
+ var fade=smoothstep(.31,.69,amount)
+ if fade<=0.:return
+ var unit=.085*z
+ var project=Transform2D(0.,center-app.model.building_position("chief")*unit).scaled_local(Vector2.ONE*unit)
+ for road in roads:
+  n.draw_set_transform_matrix(project*road[1])
+  n.draw_texture_rect(road[0],road[2],false,Color(1,1,1,fade))
+ n.draw_set_transform(Vector2.ZERO)
+ for data in plots:
+  var p=center+data[1]*unit
+  var rect:Rect2=data[2]
+  var min_size=71. if data[3]=="chief" else (39. if data[3]=="shrine" else 0.)
+  var scale_at=maxf(unit,min_size*sqrt(z)/maxf(1.,rect.size.x))
+  var size=rect.size*scale_at
+  if data[3]=="prop" and (size.x<8. or data[1].length()*unit<41.*sqrt(z)):continue
+  n.draw_set_transform(p,0.,Vector2(1.,.4))
+  n.draw_circle(Vector2.ZERO,size.x*.39,Color(.12,.085,.025,.26*fade))
+  n.draw_set_transform(Vector2.ZERO)
+  n.draw_texture_rect(data[0],Rect2(p+rect.position*scale_at,size),false,Color(1,1,1,fade))
+ if amount>.78:
+  n.draw_set_transform(center,0.,Vector2.ONE*.58*sqrt(z)*smoothstep(.78,.98,amount))
+  banner_glyph(n,Vector2(-21,-127),true)
+  n.draw_set_transform(Vector2.ZERO)
+
 func town(n,p,z,home):
- var factor=z*.66
+ var factor=z*.43
  n.draw_set_transform(p,0,Vector2.ONE*factor)
  var size=TOWN.get_size()*310./TOWN.get_width()
  n.draw_texture_rect(TOWN,Rect2(-size*Vector2(.5,.62),Vector2(size.x if home else -size.x,size.y)),false)
  banner_glyph(n,Vector2(-10,-115),home)
  n.draw_set_transform(Vector2.ZERO)
-
-func transition():
- var map=app.world_map
- var t=progress if outward else 1.-progress
- var s=smoothstep(.05,.78,t)
- var z=lerpf(3.64,map.zoom,s)
- var dest=anchor.lerp(map.pin(0),s)
- var opacity=smoothstep(.0,.49,t)*(1.-smoothstep(.68,1.,t))
- var full=Rect2(to_local(Vector2.ZERO),Vector2(app.w,app.h)/scale)
- var extent=map.span()*z
- var corner=dest-map.location(0)*extent
- draw_rect(full,Color(.32,.47,.34,opacity))
- draw_texture_rect(map.LAND,Rect2(to_local(corner),extent/scale),false,Color(1,1,1,opacity))
- for i in 3:
-  var point=to_local(corner+map.location(i)*extent)
-  var size=TOWN.get_size()*310./TOWN.get_width()*.66*z/scale
-  draw_texture_rect(TOWN,Rect2(point-size*Vector2(.5,.62),Vector2(size.x if i==0 else -size.x,size.y)),false,Color(1,1,1,opacity))
 
 func inspect(i):
  target=i
@@ -127,6 +276,18 @@ func pick(at):
    return
 
 func _process(dt):
+ if motion:
+  if not app.application_active or app.modal:
+   if app.map_tween:app.map_tween.kill()
+   finish(not outward)
+  elif wheel_pause>0. or not held.is_empty():
+   if wheel_pause>0.:
+    wheel_pause=maxf(0.,wheel_pause-dt)
+    if wheel_pause<=0.:settle(goal>=.5)
+   if progress==goal:return
+   var value=lerpf(progress,goal,1.-exp(-dt*36.))
+   blend(goal if absf(value-goal)<.0004 else value)
+  return
  if app.screen!="play" or not app.application_active:return
  throttle-=dt
  if throttle>0:return
@@ -147,6 +308,9 @@ func _process(dt):
  if (active and map) or (page=="train" and orders.record().has("training")):queue_redraw()
 
 func _input(e):
+ if motion:
+  bridge_input(e)
+  return
  if app.screen!="play" or app.modal or not app.application_active:
   pointers.clear()
   pressed=""
@@ -158,6 +322,7 @@ func _input(e):
  if app.map_transition_active:
   get_viewport().set_input_as_handled()
   return
+ if app.world_map_open and app.world_map.overview and app.world_map.overview.visible:return
  if not shown or app.build_side.visible or is_instance_valid(app.craft_menu) or (app.building_menu.visible and not training_selected()):
   pointers.clear()
   pressed=""
@@ -203,6 +368,8 @@ func act(k):
  var map=app.world_map
  var now=Time.get_unix_time_from_system()
  match k:
+  "region":map.fly_to("")
+  "leave_visit":map.settle_visit(false)
   "fold","fold_cancel":open_page("")
   "zoom_out","zoom_home_button":app.toggle_world_map()
   "train_button":
@@ -238,7 +405,6 @@ func act(k):
 func _draw():
  buttons.clear()
  if app.map_transition_active:
-  transition()
   return
  if not shown or app.modal or app.screen!="play":return
  var foot=to_local(Vector2(app.w,app.h)-app.safe).y-92
@@ -252,6 +418,18 @@ func _draw():
   dim*=maxf(rect.size.x/dim.x,rect.size.y/dim.y)*(1.+.04*smoothstep(0,1.7,d.start-now))
   draw_texture_rect(ART,Rect2(rect.get_center()-dim*.5,dim),false)
   button("skip","건너뛰기",1060,630,181,54,false)
+  return
+ if map and app.world_map.overview and app.world_map.overview.visible:return
+ if map and app.world_map.zoom<.76 and state!="fight":
+  var visit=app.world_map.visiting
+  if visit!="":
+   if app.world_map.visit_depth>.87:
+    var data=RegionCatalog.REGIONS[visit]
+    chrome_strip(378,foot,524)
+    tx(data.name+"  ·  "+data.era+"   |   "+data.intro,640,foot+37,22,GOLD,1,1)
+    button("leave_visit","전도로",1060,foot,190,59,false)
+   return
+  button("region","지역 지도",1060,foot,190,59,false)
   return
  if map and state in ["out","back","ready","won","fight"]:party(d,now)
  if page in ["train","confirm","form"]:

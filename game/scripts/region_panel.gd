@@ -2,6 +2,7 @@ class_name RegionPanel
 extends Control
 
 var app:Node
+var selector:Control
 var title_label:Label
 var era_label:Label
 var intro_label:Label
@@ -27,7 +28,7 @@ func set_shown(value:bool,animate:bool=true) -> void:
 	if reveal and reveal.is_valid():reveal.kill()
 	mouse_filter=Control.MOUSE_FILTER_STOP if value else Control.MOUSE_FILTER_IGNORE
 	start_button.clear();start_button.mouse_filter=mouse_filter
-	start_button.disabled=not value or not RegionCatalog.REGIONS[current_key].playable
+	start_button.disabled=not value or not is_home(current_key)
 	return_button.disabled=not value
 	if not value:
 		start_button.release_focus()
@@ -61,7 +62,16 @@ func frame(parent:Control,area:Rect2,fill:Color,trim:Color,radius:int,border:int
 	plate_node.add_theme_stylebox_override("panel",box);parent.add_child(plate_node)
 	return plate_node
 
+func is_home(key:String)->bool:
+	return key==selector.home_key() if selector else RegionCatalog.REGIONS[key].playable
+
+func _enter_home()->void:
+	if selector and selector.atlas_map:selector.atlas_map.fly_to(selector.home_key())
+	else:app.request_first_village()
+
 func _ready() -> void:
+	var home_name:String=RegionCatalog.REGIONS[selector.home_key()].name if selector else "암사동"
+	var enter_text:=home_name+" 입장" if selector and selector.atlas_map else "암사동에서 시작"
 	size=Vector2(430,544);mouse_filter=Control.MOUSE_FILTER_STOP
 	surface=Control.new();surface.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(surface)
 	content=Control.new();content.mouse_filter=Control.MOUSE_FILTER_IGNORE;surface.add_child(content)
@@ -91,16 +101,16 @@ func _ready() -> void:
 	FigmaArt.text(surface,"지역 자원",Rect2(33,363,110,69),25,FigmaArt.BODY,Color("6c4526"))
 	resources=Control.new();resources.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	resources.position=Vector2(148,365);resources.size=Vector2(256,70);content.add_child(resources)
-	start_button=FigmaArt.button(surface,"gold",Rect2(5,454,420,84),"암사동에서 시작",app.request_first_village,app)
+	start_button=FigmaArt.button(surface,"gold",Rect2(5,454,420,84),enter_text,_enter_home,app)
 	start_button.name="RegionStart";start_button.enable_art_feedback()
 	return_button=DemoButton.new();surface.add_child(return_button)
-	return_button.name="ReturnToAmsa";return_button.accessibility_name="암사동으로 돌아가기"
+	return_button.name="ReturnToAmsa";return_button.accessibility_name=home_name+("로 돌아가기" if home_name=="전곡리" else "으로 돌아가기")
 	return_button.position=Vector2(10,455);return_button.size=Vector2(410,77)
 	for mode in ["normal","hover","pressed","disabled","focus"]:
 		return_button.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
 	frame(return_button,Rect2(0,0,410,77),Color("153337"),Color("d4a15f"),14,2)
 	frame(return_button,Rect2(5,5,400,64),Color("255055"),Color("58817b"),11,2)
-	FigmaArt.text(return_button,"암사동으로 돌아가기",Rect2(0,0,410,74),33,FigmaArt.BODY,Color("fff0c9"))
+	FigmaArt.text(return_button,home_name+("로 돌아가기" if home_name=="전곡리" else "으로 돌아가기"),Rect2(0,0,410,74),33,FigmaArt.BODY,Color("fff0c9"))
 	return_button.pressed.connect(_return_home)
 	return_button.enable_art_feedback()
 	var close:=DemoButton.new();close.name="CloseRegionDetails";close.text="×";close.position=Vector2(354,-19);close.size=Vector2(80,80);close.set_meta("semantic_text","지역 상세 접기")
@@ -109,10 +119,10 @@ func _ready() -> void:
 	close.text="";close.accessibility_name="지역 상세 접기"
 	preload("res://scripts/story_medal.gd").attach(close,false)
 	close.enable_art_feedback()
-	close.pressed.connect(func():app.region_selection.collapse_card())
+	close.pressed.connect(func():selector.collapse_card())
 
 func _return_home() -> void:
-	app.region_selection.focus_home()
+	selector.focus_home()
 
 func show_region(key:String) -> void:
 	if key==current_key:return
@@ -132,9 +142,9 @@ func show_region(key:String) -> void:
 	var data:Dictionary=RegionCatalog.REGIONS[key]
 	title_label.text=data.name;era_label.text=data.era
 	intro_label.text={"amsa":"한강 기슭에 나무를 모아\n우리 마을의 첫 움집을 지어 보세요.","jeongok":"강가에서 주운 돌을 다듬어\n사냥에 쓸 도구를 만들던 곳이에요.","dongsam":"바다에서 조개를 캐던 사람들의\n흔적이 조개더미로 남아 있어요."}[key]
-	state.text="시작 마을" if data.playable else "둘러보기"
+	state.text=("내 마을" if selector and selector.atlas_map else "시작 마을") if is_home(key) else "둘러보기"
 	var style:=StyleBoxFlat.new()
-	style.bg_color=Color("6a370e") if data.playable else Color("254455")
+	style.bg_color=Color("6a370e") if is_home(key) else Color("254455")
 	style.border_color=Color("d9ab64");style.set_border_width_all(2);style.set_corner_radius_all(16)
 	plate.add_theme_stylebox_override("panel",style)
 	symbol.set_meta("settlement",key)
@@ -142,8 +152,8 @@ func show_region(key:String) -> void:
 	var original:=symbol.texture.get_size()
 	symbol.size=original*minf(330/original.x,241/original.y)
 	symbol.position=Vector2((215 if key=="dongsam" else 196)-symbol.size.x*.5,171-symbol.size.y)
-	start_button.visible=data.playable;start_button.disabled=not data.playable
-	return_button.visible=not data.playable
+	start_button.visible=is_home(key);start_button.disabled=not is_home(key)
+	return_button.visible=not is_home(key)
 	for child in resources.get_children():resources.remove_child(child);child.queue_free()
 	for i in 4:
 		var item_key:String=["wood","stone","berries"][i] if i<3 else ("meat.png" if key=="jeongok" else data.food)

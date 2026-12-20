@@ -429,6 +429,7 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 	if menu_tween:menu_tween.kill()
 	menu_animating=false
 	if map_tween:map_tween.kill()
+	if map_transition_active and is_instance_valid(atlas):atlas.finish(world_map_open)
 	map_transition_active=false
 	world_map_open=false
 	cancel_build_preview()
@@ -1896,7 +1897,7 @@ func can_switch_map()->bool:
 	if is_instance_valid(build_side) and build_side.visible or is_instance_valid(craft_menu):return false
 	return is_instance_valid(atlas) and not atlas.blocking()
 
-func toggle_world_map()->void:
+func toggle_world_map(pair:Dictionary={},threshold:=1.,wheel:=false)->void:
 	if not can_switch_map():return
 	world.player.settle_pan(false)
 	gestures.clear()
@@ -1910,7 +1911,7 @@ func toggle_world_map()->void:
 		stage.move_child(world_map,0)
 	world_map.clear_input()
 	map_transition_active=true
-	atlas.travel(not world_map_open)
+	atlas.travel(not world_map_open,pair,threshold,wheel)
 
 func switch_map_scene()->void:
 	if not is_instance_valid(world_map):

@@ -97,8 +97,11 @@ func pinch(node,center,initial,final):
  drag.index=1
  drag.position=center+Vector2(final,0)
  node._input(drag)
- touch(node,0,center-Vector2(initial,0),false)
- touch(node,1,drag.position,false)
+ drag.index=0
+ drag.position=center-Vector2(final,0)
+ node._input(drag)
+ touch(node,0,center-Vector2(final,0),false)
+ touch(node,1,center+Vector2(final,0),false)
 func run():
  if OS.get_environment("ATLAS_QA_ROOT")=="" or not OS.get_user_data_dir().replace("\\","/").begins_with(OS.get_environment("ATLAS_QA_ROOT")+"/"):quit(91);return
  for region in ["amsa","jeongok"]:scenario(region)
@@ -141,17 +144,68 @@ func run():
  app.world.player.zoom_at(middle,DemoPlayer.MIN_ZOOM)
  for i in 6:await process_frame
  var before=app.world.player.camera.global_position
+ touch(app.gestures,0,middle-Vector2(100,0),true)
+ touch(app.gestures,1,middle+Vector2(100,0),true)
+ var drift=InputEventScreenDrag.new()
+ drift.index=1
+ drift.position=middle+Vector2(38,0)
+ app.gestures._input(drift)
+ for tick in 22:await process_frame
+ var still=hud.progress
+ for tick in 15:await process_frame
+ ck(app.map_transition_active and still>.25 and still<.75 and is_equal_approx(still,hud.progress),"held pinch stays between scales")
+ drift.position=middle+Vector2(100,0)
+ app.gestures._input(drift)
+ for tick in 16:await process_frame
+ ck(hud.progress<.01,"reverse before releasing")
+ touch(app.gestures,0,middle-Vector2(100,0),false)
+ touch(app.gestures,1,drift.position,false)
+ for tick in 26:await process_frame
+ ck(not app.world_map_open and not app.map_transition_active and app.world.player.camera.enabled,"reverse remains in village")
  for i in 10:
   if i%2==0:pinch(app.gestures,middle,100,55)
   else:hud.act("zoom_out")
   for frame in 54:await process_frame
   ck(app.world_map_open and not app.map_transition_active,"open "+str(i))
   if i==0:
+   pinch(map,middle,220,15)
+   ck(is_equal_approx(map.zoom,map.FAR) and Rect2(Vector2.ZERO,map.size).has_point(map.pin(0)),"peninsula")
+   await snap("peninsula")
+   map.overview.ui_root.get_node("RegionHelp").pressed.emit()
+   await process_frame
+   ck(app.modal and app.overlay.has_node("VillageSettings"),"guide over map")
+   app.close_modal()
+   ck(map.overview.visible and not app.modal,"return from guide")
+   var original=app.model.state.region
+   for site in ["jeongok","dongsam"]:
+    var pt=map.site_box(site).get_center()
+    ck(map.site_at(pt)==site and map.site_at(map.site_point(site))==site,"site "+site)
+    touch(map,0,pt,true)
+    touch(map,0,pt,false)
+    ck(map.overview.selected==site and map.overview.details.title_label.text==RegionCatalog.REGIONS[site].name and map.visiting=="","select "+site)
+    if site=="jeongok":
+     touch(map,0,pt,true)
+     touch(map,0,pt,false)
+    else:pinch(map,pt,45,125)
+    for tick in 56:await process_frame
+    ck(map.visiting==site and map.visit_depth==1. and app.model.state.region==original,"read only "+site)
+    if site=="jeongok":pinch(map,middle,144,34)
+    else:hud.back()
+    for tick in 56:await process_frame
+    ck(map.visiting=="" and app.world_map_open and is_equal_approx(map.zoom,map.FAR),"return "+site)
+   map.regional_view()
+   ck(is_equal_approx(map.zoom,1.) and map.center.is_zero_approx(),"region restored")
    pinch(map,map.pin(1),42,120)
    ck(not app.map_transition_active,"neighbor")
    map.zoom_at(map.pin(1),1.)
-  if i%2==0:hud.act("zoom_home_button")
-  else:pinch(map,map.pin(0),42,120)
+  if i==2 or i==4:
+   map.zoom_at(middle,map.FAR)
+   var dest=map.site_box(app.model.state.region).get_center()
+   if i==2:pinch(map,dest,40,97)
+   else:map.enter_village(dest)
+   for tick in 76:await process_frame
+  elif i%2==0:hud.act("zoom_home_button")
+  else:pinch(map,map.pin(0),42,145)
   for frame in 54:await process_frame
   ck(not app.world_map_open and not app.map_transition_active,"home "+str(i))
   ck(app.world.player.camera.global_position.distance_to(before)<.1,"camera")

@@ -53,6 +53,9 @@ func ui_hit(at: Vector2) -> bool:
 	# Collapsed action slots are empty world space, not invisible input blockers.
 	return false
 func _input(event: InputEvent) -> void:
+	if app.map_transition_active:
+		app.atlas.bridge_input(event)
+		return
 	if app.screen=="play" and is_instance_valid(app.craft_menu) and (event is InputEventScreenTouch or event is InputEventMouseButton):
 		if event.pressed and (event is InputEventScreenTouch or event.button_index==MOUSE_BUTTON_LEFT) and not app.craft_menu.get_global_rect().has_point(event.position) and not app.craft_button.get_global_rect().has_point(event.position):
 			app.close_craft_menu()
@@ -88,7 +91,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled();return
 		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and not ui_hit(event.position):
 			if event.button_index==MOUSE_BUTTON_WHEEL_DOWN and app.world.player.zoom_factor<=DemoPlayer.MIN_ZOOM+.001 and not app.tutorial.active() and not app.modal:
-				app.toggle_world_map()
+				app.toggle_world_map({},1.,true)
 				get_viewport().set_input_as_handled()
 				return
 			app.world.player.zoom_at(event.position,app.world.player.zoom_factor*(1.12 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.0/1.12));get_viewport().set_input_as_handled()
@@ -180,9 +183,14 @@ func _input(event: InputEvent) -> void:
 			var pair:=touches.values()
 			var midpoint: Vector2=(pair[0].at+pair[1].at)*0.5
 			var ratio: float=pair[0].at.distance_to(pair[1].at)/start_distance
-			if ratio<.98 and start_zoom*ratio<=maxf(DemoPlayer.MIN_ZOOM,2.18/3.64) and app.can_switch_map():
+			var edge:=maxf(DemoPlayer.MIN_ZOOM,2.18/3.64)
+			if ratio<.98 and start_zoom*ratio<=edge and app.can_switch_map():
+				var points:={}
+				for id in touches:points[id]=touches[id].at
+				var bound:=start_distance*minf(1.,edge/start_zoom)
+				if start_zoom>edge:app.world.player.zoom_at(midpoint,edge,anchor_world)
 				app.world.player.camera.position_smoothing_enabled=true
-				app.toggle_world_map()
+				app.toggle_world_map(points,bound)
 				get_viewport().set_input_as_handled()
 				return
 			app.world.player.zoom_at(midpoint,start_zoom*ratio,anchor_world)
