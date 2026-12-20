@@ -20,7 +20,11 @@ const REWARD_DEPARTURE := .48
 const PIECE_FLIGHT := .49
 const RESOURCE_RAIL_SIZE := Vector2(627,45)
 const RESOURCE_KEYS := ["tokens","wood","stone","residents","diamonds"]
-const CELL_EDGES := [0,129,258,387,521,627]
+# Resource IDs stay stable for pickups. Visual order is gems, people, grain, wood, stone.
+const UTILITY_WIDTH:=235.
+const GEM_WIDTH:=106.
+const GROUP_GAP:=10.
+const RAIL_RIGHT:=627.
 const ICON_SIZES := [Vector2(30,28),Vector2(25,28),Vector2(25,28),Vector2(25,28),Vector2(30,29)]
 const SURPLUS := Color("ffdc78")
 const OVER_ONE := Color("ffda68")
@@ -28,20 +32,28 @@ const OVER_TWO := Color("e74246")
 const STOCK := Color("fff2d8")
 const LIMIT := Color("b4c8c6")
 const BASE_BAR := Color("73d4a0")
-const ICON_INSETS := [24,21,21,33,23]
+const ICON_INSETS := [24,21,21,22,23]
 var gauge_skins:Dictionary={}
 const Glass=preload("res://scripts/village_hud_glass.gd")
-var supplies:=Glass.new()
+var rail_group:=CanvasGroup.new()
+var rail_content:=Node2D.new()
+var supplies:=Glass.new(true)
+var supply_blur:=Glass.new(false,true)
+var utility_blur:=Glass.new(false,true)
 const PEEK_SECONDS:=3.
 const MAX_PEEK_SECONDS:=6.
 var resource_toggle:=DemoButton.new()
-var pinned:=false
+const MANUAL_SECONDS:=10.
+var manual_left:=0.
+var pinned:bool:
+	get:return manual_left>0.
+	set(value):manual_left=MANUAL_SECONDS if value else 0.
 var peek:=0.
 var burst_age:=0.
 var quiet:=0.
 var progress:=0.
 
-var utility:=Glass.new()
+var utility:=Glass.new(true)
 var profile:=Glass.new()
 var resource_capacities:Dictionary={}
 var refill_targets:Dictionary={}
@@ -87,6 +99,11 @@ func update_resources(delta:float)->void:
 		progress=1.
 		return
 	if not app.modal and app.application_active:
+		if pinned:
+			manual_left=maxf(0.,manual_left-delta)
+			if not pinned:
+				burst_age=MAX_PEEK_SECONDS
+				quiet=PEEK_SECONDS
 		quiet=maxf(0.,quiet-delta)
 		if peek>0.:
 			burst_age+=delta
@@ -97,17 +114,37 @@ func update_resources(delta:float)->void:
 	layout_refill_targets()
 	queue_redraw()
 
+func supply_start()->float:
+	return RAIL_RIGHT-lerpf(270.,382.,detail_amount())
+
+func utility_start()->float:
+	return supply_start()-GROUP_GAP-UTILITY_WIDTH
+
+func utility_drop()->float:
+	var k:=VillageHudArt.factor(app)
+	var t:=0. if guide_only else smoothstep(.68,1.,hud_reveal)
+	return -(resource_rail_rect().position.y/k+46.)*(1.-t)
+
 func cell_edge(i:int)->float:
-	if i>2 or fixed_resources():return CELL_EDGES[i]
-	return lerpf(112.+82.*i,120.*i,detail_amount())
+	if i>=3:return utility_start()+(GEM_WIDTH if i==3 else 0.)
+	var span:=382./3. if fixed_resources() else lerpf(82.,120.,detail_amount())
+	return supply_start()+i*span
 
 func cell_end(i:int)->float:
-	if i==2 and not fixed_resources():return lerpf(358.,360.,detail_amount())
+	if i==4:return cell_edge(3)
+	if i==3:return utility_start()+UTILITY_WIDTH
+	if i==2:return RAIL_RIGHT if fixed_resources() else RAIL_RIGHT-lerpf(24.,22.,detail_amount())
 	return cell_edge(i+1)
 
 func _init(owner_app: Node) -> void: app=owner_app
 func _ready() -> void:
-	for layer in [supplies,utility,profile]:add_child(layer)
+	for layer in [supply_blur,utility_blur,profile]:add_child(layer)
+	add_child(rail_group)
+	rail_group.add_child(rail_content)
+	rail_content.add_child(supplies)
+	rail_content.add_child(utility)
+	rail_content.draw.connect(draw_resource_rail)
+	rail_content.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	quest_fx = Control.new()
 	quest_fx.name = "QuestRewardFlights"
 	quest_fx.z_as_relative = false
@@ -160,14 +197,14 @@ func resource_rail_rect() -> Rect2:
 	var edge:=VillageHudArt.inset(app)
 	# Clear the settings button before the utility counters appear.
 	var slide:=0. if guide_only else minf(1.,hud_reveal/.68)
-	return Rect2(Vector2(app.w-edge.x-lerpf(387.,720.,slide)*k,edge.y+4.77*k),RESOURCE_RAIL_SIZE*k)
+	return Rect2(Vector2(app.w-edge.x-lerpf(632.,720.,slide)*k,edge.y+4.77*k),RESOURCE_RAIL_SIZE*k)
 
 func slot(kind: String) -> Rect2:
 	var index := RESOURCE_KEYS.find(kind)
 	if index<0: return Rect2()
 	var rect := resource_rail_rect()
 	var scale_factor := rect.size.x/RESOURCE_RAIL_SIZE.x
-	return Rect2(rect.position+Vector2(cell_edge(index)*scale_factor,0),Vector2((cell_end(index)-cell_edge(index))*scale_factor,rect.size.y))
+	return Rect2(rect.position+Vector2(cell_edge(index),utility_drop() if index>=3 else 0.)*scale_factor,Vector2((cell_end(index)-cell_edge(index))*scale_factor,rect.size.y))
 
 func rail_anchor(index:int)->Vector2:
 	var inset:float=ICON_INSETS[index]
@@ -178,7 +215,7 @@ func resource_icon_center(kind: String) -> Vector2:
 	var index := RESOURCE_KEYS.find("tokens" if kind=="grain" else kind)
 	var rail := resource_rail_rect()
 	if index<0:return rail.get_center()
-	return rail.position+rail_anchor(index)*rail.size.x/RESOURCE_RAIL_SIZE.x
+	return rail.position+(rail_anchor(index)+Vector2(0.,utility_drop() if index>=3 else 0.))*rail.size.x/RESOURCE_RAIL_SIZE.x
 
 static func compact_amount(value: int) -> String:
 	if value<1000: return str(value)
@@ -191,7 +228,7 @@ static func compact_amount(value: int) -> String:
 func draw_amount(font:Font,i:int,amount:int,limit:int)->void:
 	var t:=detail_amount() if i<3 else 1.
 	var left:=rail_anchor(i).x+(lerpf(14.,17.,t) if i<3 else 18.)
-	var room:=cell_end(i)-left-(8. if i<3 else 13.)
+	var room:=cell_end(i)-left-10.
 	var over:=i<3 and amount>limit
 	var stock:=compact_amount(amount)
 	var cap:=compact_amount(limit)
@@ -209,54 +246,68 @@ func draw_amount(font:Font,i:int,amount:int,limit:int)->void:
 	var gap:=2. if i<4 else 0.
 	var stock_width:=0.
 	var width:=0.
+	# Reserve the entire suffix before fading it in. Both states share the same right edge.
+	var suffix_space:=smoothstep(.04,.64,t)
 	while true:
 		stock_width=font.get_string_size(stock,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
-		width=stock_width+(gap+font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,maxi(pt-3,10)).x)*t
+		width=stock_width+(gap+font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,maxi(pt-3,10)).x)*suffix_space
 		if width<=room or pt<=10:break
 		pt-=1
-	var pos:=Vector2(roundf(left+(room-width)*.5),29. if i==4 else lerpf(29.,24.,t))
+	var pos:=Vector2(roundf(left+room-width),lerpf(29.,24.,t))
 	var colour:=STOCK
 	if over:colour=Color("ff8576") if amount>2*limit else SURPLUS
-	draw_string(font,pos,stock,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,colour)
-	if i==4 or t<=.06:return
+	if detail_amount()<1.:
+		rail_content.draw_string_outline(font,pos,stock,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,3,Color(.025,.045,.065,.82*(1.-detail_amount())))
+	rail_content.draw_string(font,pos,stock,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,colour)
+	if i==4:
+		# Decorative only. The gem inventory has no capacity or charge level.
+		rail_content.draw_texture_rect(VillageHudArt.silver(),Rect2(left,30.,room,4.),false,Color("65beea62"))
+		rail_content.draw_texture_rect(VillageHudArt.silver(),Rect2(left,31.,room,2.),false,Color("ade8ffed"))
+		return
+	if t<=.06:return
 	pos.x+=stock_width+gap
 	var reveal:=smoothstep(.64,1.,t)
 	if reveal>0.:
-		draw_string(font,pos,hint,HORIZONTAL_ALIGNMENT_LEFT,-1,maxi(pt-3,10),Color(LIMIT,reveal))
+		rail_content.draw_string(font,pos,hint,HORIZONTAL_ALIGNMENT_LEFT,-1,maxi(pt-3,10),Color(LIMIT,reveal))
 	var track:=Rect2(left,34.-4.*t,room,4.*t)
 	var capacity:=maxi(1,limit)
 	if not over:
-		display_gauge(track,float(amount)/capacity,BASE_BAR)
+		display_gauge(rail_content,track,float(amount)/capacity,BASE_BAR)
 		return
 	# Paint another colour into the same track, starting at the left.
 	var upper:=amount>2*capacity
 	var extra:=amount-(2 if upper else 1)*capacity
-	display_gauge(track,float(extra)/capacity,OVER_TWO if upper else OVER_ONE,OVER_ONE if upper else BASE_BAR)
+	display_gauge(rail_content,track,float(extra)/capacity,OVER_TWO if upper else OVER_ONE,OVER_ONE if upper else BASE_BAR)
 
 func draw_dividers(dividers:Array)->void:
 	for dx in dividers:
-		draw_rect(Rect2(dx,12,1,21),Color("d3c19c4d"))
+		rail_content.draw_rect(Rect2(dx,12,1,21),Color("d3c19c4d"))
 
-func draw_resource_rail(font:Font)->void:
+func draw_resource_rail()->void:
+	if not is_instance_valid(app.world) or app.model.state.is_empty():return
+	var font:=VillageHudArt.font()
 	var rect:=resource_rail_rect()
 	var k:=VillageHudArt.factor(app)
-	draw_set_transform(rect.position,0.,Vector2.ONE*k)
+	rail_content.draw_set_transform(rect.position,0.,Vector2.ONE*k)
 	var reveal:=0. if guide_only else hud_reveal
 	var start:=cell_edge(0)
-	supplies.place(rect.position+Vector2(start,1)*k,Vector2(382.-start,43),k)
+	var opacity:=lerpf(.50,.90,detail_amount())
+	rail_group.self_modulate.a=opacity
+	for layer in [supplies,supply_blur]:layer.place(rect.position+Vector2(start,1)*k,Vector2(RAIL_RIGHT-start,43),k)
 	if not fixed_resources():
 		var v:=3.*(1.-2.*detail_amount())
-		draw_polyline(PackedVector2Array([Vector2(361,22.-v*.5),Vector2(366,22.+v*.5),Vector2(371,22.-v*.5)]),Color("f3cf90"),1.6,true)
-	if reveal<=.68:utility.hide()
+		rail_content.draw_polyline(PackedVector2Array([Vector2(606,22.-v*.5),Vector2(611,22.+v*.5),Vector2(616,22.-v*.5)]),Color("f3cf90"),1.6,true)
+	if reveal<=.68:
+		utility.hide()
+		utility_blur.hide()
 	draw_dividers([cell_edge(1),cell_edge(2)])
 	for i in RESOURCE_KEYS.size():
 		if i==3:
 			if reveal<=.68:break
-			# Residents and gems share a fixed right edge during the reveal.
-			var pos:=rect.position+Vector2(0.,-(rect.position.y+46.*k)*(1.-reveal)/.32)
-			draw_set_transform(pos,0.,Vector2.ONE*k)
-			utility.place(pos+Vector2(392,1)*k,Vector2(235,43),k)
-			draw_dividers([521])
+			var pos:=rect.position+Vector2(0.,utility_drop()*k)
+			rail_content.draw_set_transform(pos,0.,Vector2.ONE*k)
+			for layer in [utility,utility_blur]:layer.place(pos+Vector2(utility_start(),1)*k,Vector2(UTILITY_WIDTH,43),k)
+			draw_dividers([cell_edge(3)])
 		var key:String=RESOURCE_KEYS[i]
 		var amount:int=app.model.diamonds() if key=="diamonds" else app.model.resident_count() if key=="residents" else displayed_amount(key)
 		var limit:=0
@@ -270,11 +321,13 @@ func draw_resource_rail(font:Font)->void:
 		if flash>0. and not app.reduced_ui_motion():
 			var bloom:=sin(flash*PI)
 			art_rect=art_rect.grow(2.*bloom)
-			draw_circle(art_rect.get_center(),17.+5.*bloom,Color(1.,.8,.3,.27*flash),true,-1,true)
-			Skin201.gleam(self,art_rect.position+Vector2(4,9),6.*bloom,Color("fff3ae"))
-		draw_texture_rect(icon,art_rect,false)
+			rail_content.draw_circle(art_rect.get_center(),17.+5.*bloom,Color(1.,.8,.3,.27*flash),true,-1,true)
+			Skin201.gleam(rail_content,art_rect.position+Vector2(4,9),6.*bloom,Color("fff3ae"))
+		if detail_amount()<1.:
+			rail_content.draw_texture_rect(icon,Rect2(art_rect.position+Vector2(0.,1.5),art_rect.size),false,Color(0.,0.,0.,.6*(1.-detail_amount())))
+		rail_content.draw_texture_rect(icon,art_rect,false)
 		draw_amount(font,i,amount,limit)
-	draw_set_transform(Vector2.ZERO)
+	rail_content.draw_set_transform(Vector2.ZERO)
 
 func minimap_center()->Vector2:
 	var k:=VillageHudArt.factor(app)
@@ -297,7 +350,12 @@ func layout_refill_targets()->void:
 	var k:=VillageHudArt.factor(app)
 	resource_toggle.visible=not fixed_resources()
 	resource_toggle.position=rail.position+Vector2(start*k,0)
-	resource_toggle.size=Vector2(382.-start,45)*k
+	resource_toggle.size=Vector2(RAIL_RIGHT-start,45)*k
+	# Keep the resident shortcut attached during folding and the tutorial reveal.
+	if is_instance_valid(app.resident_panel) and is_instance_valid(app.resident_panel.counter_button):
+		var resident:=slot("residents")
+		app.resident_panel.counter_button.position=resident.position
+		app.resident_panel.counter_button.size=resident.size
 	resource_toggle.set_meta("semantic_text","자원 접기" if pinned or peek>0. else "자원 자세히 보기")
 	for key in refill_targets:
 		var target:DemoButton=refill_targets[key]
@@ -320,6 +378,7 @@ func refill_resource(key:String)->void:
 func clear_effects() -> void:
 	peek=0.
 	quiet=0.
+	pinned=false
 	quest_flights.clear()
 	story_receipts.clear()
 	receipt_source=Vector2.INF
@@ -343,18 +402,18 @@ func sync_resource_counts(immediate:bool=false)->void:
 			var count:Dictionary=resource_counts[key]
 			count.from=count.shown;count.target=target;count.elapsed=0.0
 	queue_redraw()
-func strip(rect:Rect2,ink:Color)->void:
+func strip(canvas:CanvasItem,rect:Rect2,ink:Color)->void:
 	if not gauge_skins.has(ink):
 		gauge_skins[ink]=VillageHudArt.panel(ink,2)
-	draw_style_box(gauge_skins[ink],rect)
+	canvas.draw_style_box(gauge_skins[ink],rect)
 
-func display_gauge(rect:Rect2,amount:float,ink:Color,base:=Color("40515a"))->void:
-	strip(rect,base)
+func display_gauge(canvas:CanvasItem,rect:Rect2,amount:float,ink:Color,base:=Color("40515a"))->void:
+	strip(canvas,rect,base)
 	if amount<=0.:return
 	rect.size.x=clampf(rect.size.x*amount,2.,rect.size.x)
-	strip(rect,ink)
+	strip(canvas,rect,ink)
 	if rect.size.x>=5. and rect.size.y>=2.:
-		draw_texture_rect(VillageHudArt.silver(),Rect2(rect.position,Vector2(rect.size.x,1.)),false,Color("fff6dd62"))
+		canvas.draw_texture_rect(VillageHudArt.silver(),Rect2(rect.position,Vector2(rect.size.x,1.)),false,Color("fff6dd62"))
 func advance_resource_counts(delta:float)->bool:
 	var changed:=false
 	for k in resource_counts:
@@ -520,14 +579,15 @@ func profile_values()->Dictionary:
 
 func _draw()->void:
 	if not is_instance_valid(app.world) or app.model.state.is_empty():
-		for layer in [supplies,utility,profile]:layer.hide()
+		for layer in [supply_blur,utility_blur,profile,rail_group]:layer.hide()
 		return
 	var font:=VillageHudArt.font()
 	var k:=VillageHudArt.factor(app)
 	var origin:=VillageHudArt.inset(app)
+	rail_group.show()
 	if guide_only:
 		profile.hide()
-		draw_resource_rail(font)
+		rail_content.queue_redraw()
 		return
 	var values:=profile_values()
 	growth_goal=Vector2(values.xp,values.settlement)
@@ -544,9 +604,9 @@ func _draw()->void:
 	draw_string(font,Vector2(235,28),"Lv. %d"%values.level,HORIZONTAL_ALIGNMENT_RIGHT,59,14,Color("f4ce88"))
 	for i in 2:
 		draw_string(font,Vector2(83,49+i*17),"경험치" if i==0 else "정착",HORIZONTAL_ALIGNMENT_LEFT,54,13,Color("d5dfdb"))
-		display_gauge(Rect2(137,43+i*17,157,4),shown_growth[i],Color("87c9eb") if i==0 else BASE_BAR)
+		display_gauge(self,Rect2(137,43+i*17,157,4),shown_growth[i],Color("87c9eb") if i==0 else BASE_BAR)
 	draw_set_transform(Vector2.ZERO)
-	draw_resource_rail(font)
+	rail_content.queue_redraw()
 	var center:=minimap_center()+Vector2(155.*k*(1.-hud_reveal),0)
 	var points:=PackedVector2Array();var uv:=PackedVector2Array()
 	for i in 64:
