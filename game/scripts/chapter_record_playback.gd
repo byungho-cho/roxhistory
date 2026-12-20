@@ -131,7 +131,7 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := f
 	motion_enabled = not app.reduced_ui_motion()
 	hint_claim = app.claim_chapter_record_hold_hint
 	assert(chapter in [1,2,3,4,5])
-	var timeline: Dictionary = {"cues":[],"picture_duration":32.25 if finale else 90.75} if chapter==5 else JSON.parse_string(FileAccess.get_file_as_string("res://data/chapter%d_cues.json" % chapter))
+	var timeline := chapter_timeline(chapter, finale)
 	if finale:timeline["title_ends"]=0.
 	cues = timeline.cues
 	picture_duration = float(timeline.picture_duration)
@@ -330,6 +330,11 @@ func toggle_user_pause() -> void:
 		fast.clear_hold()
 	_sync_player()
 
+
+static func chapter_timeline(number: int, closing: bool = false) -> Dictionary:
+	if number == 5:
+		return {"cues": [], "picture_duration": 32.25 if closing else 90.75}
+	return JSON.parse_string(FileAccess.get_file_as_string("res://data/chapter%d_cues.json" % number))
 
 func duration() -> float:
 	var stream_duration := video.get_stream_length()

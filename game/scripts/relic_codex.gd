@@ -826,7 +826,8 @@ func _preview_record() -> void:
 	if ready or not unlocked:
 		_glyph(card,"icon-play.svg" if ready else "lock-silver.png",Rect2(220,113,54,54))
 	_paper(title,Rect2(25,217,295,38),29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,card)
-	_paper(["1분 1초","1분 27초","1분 17초","1분 31초"][chapter-1],Rect2(351,229,118,26),18,IVORY,RIGHT,card)
+	var seconds := _record_seconds()
+	_paper("%d분 %d초" % [seconds / 60, seconds % 60],Rect2(351,229,118,26),18,IVORY,RIGHT,card)
 	if chapter == 1 and Forest.watched(app.model.state) and ready and _is_new(FOREST_ID):
 		_image(card,"badge-new.png",Rect2(18,18,46,20),TextureRect.STRETCH_SCALE)
 	var hint := "길게 눌러 잠금 해제" if not unlocked else "길게 눌러 잠금"
@@ -848,7 +849,7 @@ func _records() -> void:
 	elif not found:
 		_stamp(play,"미발견",Rect2(111,93,273,94),77,-17.0)
 	_paper(RECORD_TITLE,Rect2(25,217,295,38),29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,play)
-	var seconds := roundi(CHAPTER_RECORD_PLAYBACK.DURATION)
+	var seconds := _record_seconds()
 	_paper("%d분 %d초" % [seconds / 60, seconds % 60], Rect2(351,229,118,26), 18, IVORY, RIGHT, play)
 	if found and _is_new(CHAPTER_ONE_RECORD_ID):
 		_image(play,"badge-new.png",Rect2(18,18,46,20),TextureRect.STRETCH_SCALE)
@@ -963,7 +964,7 @@ func _enter_player(stream: VideoStream) -> void:
 	replay_pause = _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(212,867,43,46),_toggle_playback)
 	playback_icon = _image(replay_pause,"player-play.svg",Rect2(5,11,29,29))
 	pause_mark = _text(replay_pause,"Ⅱ",Rect2(0,2,43,44),25,GOLD,true,HORIZONTAL_ALIGNMENT_CENTER)
-	playback_time = _text(canvas,"0:00 / " + _timestamp(roundi([CHAPTER_RECORD_PLAYBACK.DURATION, Forest.LENGTH, 125.041667, 77., 90.75][chapter])),Rect2(701,866,270,48),24,MUTED,false,CENTER)
+	playback_time = _text(canvas,"0:00 / " + _timestamp(_record_seconds()),Rect2(701,866,270,48),24,MUTED,false,CENTER)
 	skipped_ahead=false
 	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app, chapter+1)
 	chapter_record.add_fast_forward(canvas, app, Rect2(1308, 862, 152, 55), 25.0)
@@ -1047,6 +1048,9 @@ func _finish_replay_seek(commit: bool) -> void:
 		chapter_record.seek_replay(target)
 	chapter_record.set_scrubbing(false)
 
+
+func _record_seconds() -> int:
+	return roundi(float(CHAPTER_RECORD_PLAYBACK.chapter_timeline(chapter + 1).picture_duration))
 
 func _timestamp(seconds: int) -> String:
 	return "%d:%02d" % [seconds / 60, seconds % 60]
