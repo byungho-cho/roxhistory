@@ -68,4 +68,3 @@ static func scope(c,centers:Array,data:Dictionary,chapter:int):
   var p0=r-Vector2(9,0)
   c.draw_polyline(PackedVector2Array([p0+Vector2(4,-3),p0,p0+Vector2(4,3)]),Color("1c222b9c"),2.8,true)
   c.draw_polyline(PackedVector2Array([p0+Vector2(4,-3),p0,p0+Vector2(4,3)]),Color(shade,.82),1.25,true)
-

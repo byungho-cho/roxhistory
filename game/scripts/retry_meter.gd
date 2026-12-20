@@ -143,4 +143,3 @@ func clock_face(s,at):
   s.draw_line(a,point,gold,2.6,true)
   s.draw_line(a-Vector2(0,.65),point-Vector2(0,.65),ink,1.,true)
   s.draw_circle(point,1.85,Color("ffefb7"),true,-1.,true)
-

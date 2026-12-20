@@ -42,7 +42,7 @@ func _init(h):
  name="BattleLesson"
  field=h
  number=h.chapter_story_number
- cost=2 if number==3 else 3
+ cost=2 if number in [3,4] else 3
  slot=[0,0,0,1,2,1][number]
  face=FACES[WHO[number]]
  quiet=field.app.settings.get_value("app","reduce_motion",false) or OS.get_cmdline_user_args().has("--reduce-motion")
@@ -71,7 +71,7 @@ func rate()->float:
  return 1.
 
 func accepted(i:int,key:String):
- if learned or i!=slot or key!=("skill" if number==3 else "chain") or not is_instance_valid(battle) or battle.story_controls_locked():return
+ if learned or i!=slot or key!=("skill" if cost==2 else "chain") or not is_instance_valid(battle) or battle.story_controls_locked():return
  var u:Dictionary=battle.units[slot]
  if u.id!=WHO[number]:return
  attempt=true
@@ -106,7 +106,7 @@ func _process(dt:float):
  var u:Dictionary=battle.units[slot]
  if u.id!=WHO[number] or u.hp<=0 or u.get("story_dormant",false):return
  var hud=battle.huds[slot]
- target=hud.badge_button if number==3 else hud.portrait_button
+ target=hud.badge_button if cost==2 else hud.portrait_button
  if not is_instance_valid(target) or not target.is_visible_in_tree():return
  if attempt:
   if number==3 and float(u.get("uram_taunt_guard_until",0.))>previous_stamp:complete()
@@ -129,11 +129,11 @@ func _process(dt:float):
  if target.disabled or u.sp+.000001<cost:
   if clock>4.4 and number!=2:return
   if u.sp+.000001>=cost:return
-  var tips=[[],[],["일섬을 아끼고 세 칸 모아요","세 칸"],["두 칸으로 적을 유인해요","두 칸"],["세 칸을 모아 모두를 지켜요","세 칸"]]
+  var tips=[[],[],["일섬을 아끼고 세 칸 모아요","세 칸"],["두 칸으로 적을 유인해요","두 칸"],["두 칸을 모아 모두를 지켜요","두 칸"]]
   show_card("charge",[TITLES[number],tips[number][0],tips[number][1]],false,float(u.sp))
  else:
-  if number!=3 and hud.ultimate_badge.ready_age<.475:return
-  var tips=[[],[],["빛나는 궁극기를 눌러요","궁극기"],["이제 도발을 눌러요","도발"],["이제 궁극기를 눌러요","궁극기"]]
+  if cost==3 and hud.ultimate_badge.ready_age<.475:return
+  var tips=[[],[],["빛나는 궁극기를 눌러요","궁극기"],["이제 도발을 눌러요","도발"],["이제 보호막을 눌러요","보호막"]]
   show_card("ready",[TITLES[number],tips[number][0],tips[number][1]],true)
 
 func guard(dt:float,u:Dictionary):

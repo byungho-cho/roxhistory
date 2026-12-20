@@ -4482,6 +4482,9 @@ func _sync_skill_huds(dt:float)->void:
 		var u:=units[i]
 		huds[i].chain_border_speed=URAM_BORDER_RATE if i==1 and local_melee_polish and not input_paused and not ended and _squad_guard_candidate(URAM_BORDER_LEAD)>=0 else 1.0
 		var skill_allowed:=story_encounter.is_empty() or story_allows(i,"skill")
+		# Keep the authored 3SP arrival shield only during the scripted demonstration.
+		if i==2 and u.id=="saebom" and not story_encounter.is_empty() and huds[i].protection_first==story_demo_active():
+			huds[i].reset("saebom",not story_demo_active())
 		var demonstrated:bool=story_demo_active() and story_demo.is_ready_slot(i)
 		var chain_allowed:=demonstrated if story_demo_active() else story_encounter.is_empty() or story_allows(i,"chain")
 		huds[i].chain_allowed=chain_allowed
