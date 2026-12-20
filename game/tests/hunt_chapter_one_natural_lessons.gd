@@ -33,8 +33,8 @@ func run() -> void:
 				break
 			if fight.story_entry_active() and fight.story_entry_fraction() >= 1.0:
 				fight.dismiss_story_entry()
-			if fight.story_demo_active() and fight.story_demo.waiting_for_uram():
-				fight.story_demo.confirm_uram()
+			if fight.story_demo_active() and fight.story_demo.waiting_for_input():
+				fight.story_demo.confirm_target(fight.story_demo.target)
 			if fight.story_controls_locked(): continue
 			for i in 3:
 				# Keep Uram's SP until the indicated guard window.

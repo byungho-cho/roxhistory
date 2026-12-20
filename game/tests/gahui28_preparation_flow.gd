@@ -51,7 +51,7 @@ func run():
    group.append(id)
    previous=id
  check(valid,"shuffle bags, boundary repeats and initial clip lengths")
- check(b._guest_contacts("gahui","attack")==[.60] and b._guest_contacts("gahui","skill")==[.80,1.20,77./30.] and b._guest_contacts("gahui","chain")==[1.72],"authored combat contacts")
+ check(b._guest_contacts("gahui","attack")==[.60] and b._guest_contacts("gahui","skill")==[18.*1.3/30.,27.*1.3/30.,59.*1.3/30.] and b._guest_contacts("gahui","chain")==[1.72],"authored combat contacts")
  app.queue_free()
  for f in 4:await process_frame
  print('FLOW461 RESULT ',checks,' checks ',failures,' failures')

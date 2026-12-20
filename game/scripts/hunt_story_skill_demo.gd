@@ -11,6 +11,9 @@ var arrival_slot:=-1
 var arrival_from:=Vector2.ZERO
 var arrival_to:=Vector2.ZERO
 var arrival_seconds:=0.
+var han_from:=Vector2.ZERO
+var han_to:=Vector2.ZERO
+var han_seconds:=0.
 var events:Array[Dictionary]=[]
 var cursor:TapMark
 var caption:Label
@@ -24,11 +27,10 @@ class TapMark extends Control:
  func _draw():
   if not ring:return
   var col:=Color("ffdf95")
-  draw_arc(Vector2.ZERO,radius+2,2.26,7.165,72,Color("0e1e39bd"),4.,true)
-  draw_arc(Vector2.ZERO,radius+2,2.26,7.165,72,col,1.8,true)
-  if press:
-   draw_circle(Vector2.ZERO,radius*.76,Color("ffe5a651"),true,-1,true)
-   draw_arc(Vector2.ZERO,radius-4,2.26,7.165,56,Color("fffbeb"),2.,true)
+  draw_arc(Vector2.ZERO,radius+2,0.,TAU,72,Color("0e1e39bd"),7.,true)
+  draw_arc(Vector2.ZERO,radius+2,0.,TAU,72,col,3.5,true)
+  draw_set_transform(Vector2(0,-radius-6))
+  draw_colored_polygon(PackedVector2Array([Vector2(-5,-23),Vector2(5,-23),Vector2(5,-13),Vector2(13,-13),Vector2(0,0),Vector2(-13,-13),Vector2(-5,-13)]),col)
 
 func _init(owner:Node2D):battle=owner
 func _event(kind:String,slot:int=-1):events.append({'kind':kind,'slot':slot,'at':battle.elapsed})
@@ -64,7 +66,8 @@ func begin(stage:int,slot:int):
  battle.hud_parent.add_child(cursor);cursor.hide()
  var ink:=preload("res://scripts/hunt_guide_ink.gd").new()
  ink.name="DemonstrationCaption"
- ink.size=Vector2(230,36)
+ ink.size=Vector2(258,58)
+ ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
  ink.unit=.76
  cursor.add_child(ink)
  caption=Label.new()
@@ -77,7 +80,7 @@ func begin(stage:int,slot:int):
  caption.add_theme_color_override('font_color',ink.GOLD)
  ink.add_child(caption)
 
-func is_ready_slot(slot:int)->bool:return active and slot==target and phase in ['ready','windup','await_input','press']
+func is_ready_slot(slot:int)->bool:return active and slot==target and waiting_for_input()
 func accepts_request(slot:int)->bool:return active and phase=='press' and target==slot
 func advances(slot:int)->bool:
  if phase in ['windup','press'] and number==4 and target==1:return slot==attacker
@@ -90,7 +93,7 @@ func _ready_skill(slot:int):
  if slot==2:battle.units[slot].erase('story_arrival_rally')
  battle._sync_skill_huds(0.)
  var demo_name:String=["한결의 일격","우람의 패링" if number==4 else "우람의 강타","새봄의 보호막"][slot]
- caption.text="시범  ·  "+demo_name
+ caption.text=demo_name+"\n아직 누르지 마세요"
  _event('ultimate_ready',slot)
 
 func _cursor():
@@ -101,27 +104,65 @@ func _cursor():
  var button:Button=battle.huds[maxi(0,target)].portrait_button
  var rect:Rect2=hud.get_global_transform().affine_inverse()*button.get_global_rect()
  cursor.position=rect.get_center()
- cursor.ring=phase!='cast'
+ cursor.ring=waiting_for_input()
+ if phase=="windup":caption.text="적의 공격을 기다리세요\n아직 누르지 마세요"
  cursor.radius=rect.size.x*.5
  cursor.press=phase=='press'
  var ink:=caption.get_parent() as Control
- ink.position=Vector2(-ink.size.x*.5,-rect.size.y*.5-ink.size.y-14.).round()
+ ink.position=Vector2(-ink.size.x*.5,-rect.size.y*.5-ink.size.y-35.).round()
  cursor.modulate.a=1.-smoothstep(.04,.25,age) if phase=='cast' else (smoothstep(0.,.12,age) if phase=='ready' else 1.)
  cursor.queue_redraw()
 
+func waiting_for_input()->bool:
+ return active and phase=='await_input'
+
 func waiting_for_uram()->bool:
- return active and phase=='await_input' and target==1
+ return waiting_for_input() and target==1
 
 func confirm_uram():
- if waiting_for_uram():_press()
+ confirm_target(1)
 
-func _await_uram():
+func confirm_target(slot:int):
+ if waiting_for_input() and target==slot:_press()
+
+func _await_target():
  phase='await_input';age=0.
- caption.text="우람의 궁극기를 눌러 보세요" if number==3 else "우람을 눌러 패링하세요"
- _event('await_input',1)
+ caption.text="지금 누르세요!"
+ battle._sync_skill_huds(0.)
+ _cursor()
+ _event('await_input',target)
+
+func _advance_han_or_settle():
+ var han:Dictionary=battle.units[0]
+ var foe:int=battle._target(0)
+ phase='settle';age=0.
+ if han.hp<=0 or foe<battle.ally_slots:return
+ han_from=han.feet
+ var enemy:Vector2=battle.units[foe].feet
+ var stand:float=battle._campaign_standoff()
+ var gap:=han_from.distance_to(enemy)
+ if number==4 and gap<=stand+10.:return
+ var before:Vector2=battle.story_deer_shove_han if number==3 and battle.story_deer_shove_done else han_from
+ var desired:=before.move_toward(enemy,maxf(0.,before.distance_to(enemy)-stand))
+ desired=battle._campaign_entry_clear(desired,true)
+ var uram:Vector2=battle.units[1].feet
+ if desired.distance_to(uram)<42.:
+  var axis:=han_from.direction_to(enemy)
+  var wing:=Vector2(-axis.y,axis.x)
+  if (han_from-uram).dot(wing)<0.:wing=-wing
+  desired=battle._campaign_entry_clear(desired+wing*44.,true)
+ if desired.distance_to(enemy)>=gap-5.:return
+ han_to=desired
+ han_seconds=clampf(han_from.distance_to(han_to)/maxf(1.,battle.campaign_walk_speed*1.32),.24,.85)
+ phase='han_advance'
+ battle._play(han,'walk')
+ _event('han_advance_start',0)
 
 func _press():
  phase='press';age=0.
+ caption.text="입력 완료"
+ battle._sync_skill_huds(0.)
+ _cursor()
  battle.huds[target].portrait_button.toggle_mode=true
  battle.huds[target].portrait_button.set_pressed_no_signal(true)
  battle.huds[target].ultimate_badge.modulate=Color(.78,.78,.78,1.)
@@ -139,11 +180,11 @@ const SETTLE_SECONDS := 2.5
 const EXPLANATION_SECONDS := 1.5
 
 func reading()->bool:
- return waiting_for_uram() or phase=='settle' or (phase=='ready' and age<EXPLANATION_SECONDS)
+ return waiting_for_input() or phase in ['settle','han_advance'] or (phase=='ready' and age<EXPLANATION_SECONDS)
 
 func tick(delta:float):
  if not active:return
- if waiting_for_uram():
+ if waiting_for_input():
   _cursor()
   return
  if phase=='windup':
@@ -152,7 +193,15 @@ func tick(delta:float):
  var holding:=reading()
  var dt:=maxf(0.,delta);age+=dt
  if holding:
-  if phase=='settle':
+  if phase=='han_advance':
+   battle._advance_join_pose(dt)
+   var han:Dictionary=battle.units[0]
+   han.age+=dt
+   han.feet=han_from.lerp(han_to,smoothstep(0.,han_seconds,age))
+   battle._draw_pose(dt)
+   if age>=han_seconds:
+    han.feet=han_to;battle._play(han,'idle');_event('han_advance_done',0);phase='settle';age=0.
+  elif phase=='settle':
    battle._advance_join_pose(dt)
    battle._draw_pose(dt)
    if age>=SETTLE_SECONDS:_ready_skill(1)
@@ -166,7 +215,7 @@ func tick(delta:float):
   unit.age+=dt;unit.feet=arrival_from.lerp(arrival_to,clampf(age/maxf(.001,arrival_seconds),0.,1.))
   battle._draw_pose(dt)
   if age>=arrival_seconds:
-   unit.feet=arrival_to;battle._play(unit,'idle');_event('arrived',arrival_slot);phase='settle';age=0.
+   unit.feet=arrival_to;battle._play(unit,'idle');_event('arrived',arrival_slot);_advance_han_or_settle()
   return
  # Reuse the fixed combat steps, restricting only which actors can progress during the demonstration.
  battle.acc+=minf(dt,.10)
@@ -179,11 +228,10 @@ func tick(delta:float):
    if battle.units[attacker].hp<=0:attacker=battle._target(1)
    if attacker<battle.ally_slots:_finish();return
    battle._begin(attacker,'skill',1);phase='windup';age=0.;_event('parry_windup',attacker)
-  elif target==1:_await_uram()
-  else:_press()
+  else:_await_target()
  elif phase=='windup':
   var enemy:Dictionary=battle.units[attacker]
-  if enemy.contact>=0. and enemy.contact-enemy.age<=.45:_await_uram()
+  if enemy.contact>=0. and enemy.contact-enemy.age<=.45:_await_target()
  elif phase=='press' and age>=.10:
   # The same request consumes3SP, emits skill_started, and starts the approved effects.
   battle._request('chain',target,true)

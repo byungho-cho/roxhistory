@@ -1,5 +1,7 @@
 extends Node2D
 
+const HanBasicClock := preload("res://scripts/han137/tempo.gd")
+
 signal lesson_cast(slot:int,key:String)
 signal skill_started(hero: String, move: String, cost: int)
 var auto_skills := false
@@ -141,7 +143,7 @@ func _signal_link(message: String, seconds: float) -> void:
 	link_until = input_seconds + seconds
 
 func _guide_link() -> void:
-	if not _parry_feedback_enabled() or not is_instance_valid(hud_parent): return
+	if not (stag_practice or _parry_feedback_enabled()) or not is_instance_valid(hud_parent): return
 	if not is_instance_valid(link_banner):
 		link_banner = Control.new()
 		link_banner.name = "HuntManualLink"
@@ -175,7 +177,7 @@ func _guide_link() -> void:
 			if not attempting and left>URAM_GUARD_LATEST:
 				if can_press:
 					hot = valid
-					message = "지금 패링!" if hot else "패링 준비"
+					message = ("실전 연습  ·  지금 패링!" if stag_practice else "지금 패링!") if hot else "패링 준비"
 				elif units[1].sp+.000001<3.:
 					# Avoid a split-second SP warning when the gauge will fill before the window.
 					var recharge := SkillCharge.remaining_seconds(units[1].sp, 3.)
@@ -528,7 +530,12 @@ func schedule_stag_practice() -> void:
 	if ended or story_join_slot != 2 or story_encounter.get("number",0) != 4 or units[ally_slots].hp <= 0 or stag_practice:return
 	stag_practice = true
 	story_encounter.charges = 1
-	charge_interval = 15.
+	for slot in ally_slots:
+		if units[slot].hp > 0: units[slot].sp = maxf(units[slot].sp, 2.17)
+	var stag:Dictionary = units[ally_slots]
+	var windup := float(stag.actor.preview.length("req046_skill_anticipation")) + .14
+	charge_interval = maxf(0., 4.45 - maxf(0., windup - URAM_GUARD_EARLIEST))
+	stag.next = elapsed + charge_interval
 	next_charge = battle_elapsed() + charge_interval
 
 func _scheduled_charge_stage() -> bool:
@@ -1379,7 +1386,7 @@ func _action_rate(unit:Dictionary)->float:
 	if approved_saebom!=null and unit.id=="saebom" and unit.move in ["skill","attack"]:return 1.0
 	var parry:bool=unit.id=="uram" and unit.move in ["chain","counter"] and not unit.get("uram_ultimate_active",false)
 	var rate := Tempo.rate(str(unit.id),str(unit.move),parry)
-	return rate * 1.2 if unit.slot == 0 and story_han_view != null and unit.move == "attack" else rate
+	return HanBasicClock.attack_rate() if unit.slot == 0 and story_han_view != null and unit.move == "attack" else rate
 
 func _free_to_cast(i:int)->bool:
 	return not input_paused and not story_controls_locked() and not ended and units[i].hp>0 and units[i].move in ["idle","run","walk","attack","hit"]
@@ -1719,7 +1726,7 @@ func _default_target(i:int)->int:
 		if front>=0:return front
 	if i >= ally_slots:
 		if _story_uram_tank() and units[1].hp>0 and float(units[i].get("uram_spirit_taunt_start",0.))<=elapsed and float(units[i].get('uram_taunted_until',0.))>elapsed:return 1
-		if stag_practice and charge_count == 0 and i == ally_slots and battle_elapsed() >= next_charge and units[1].hp>0:return 1
+		if stag_practice and charge_count == 0 and i == ally_slots and units[1].hp>0:return 1
 		if story_uram_opening_targets.has(i) and units[1].hp>0:return 1
 		if i == ally_slots and _story_teaching_first_charge():
 			return 1
@@ -1797,9 +1804,9 @@ func _begin(i:int,key:String,target:int)->void:
 				han_patterns.assign([1-pick,pick])
 			u.pattern = han_patterns.pop_back()
 			u.last_blade_age = 0.
-			dur = 1.63
+			dur = HanBasicClock.ATTACK_LENGTH
 			u.actor.duration = dur
-			u.contact = .333
+			u.contact = HanBasicClock.FIRST_CONTACT
 			story_han_swish_played = false
 			story_han_cut_origin = Vector2.INF
 		elif key in ["skill", "chain"]:
@@ -2863,7 +2870,10 @@ func _step(dt:float)->void:
 	if guest_support!=null:guest_support.advance(self)
 	if not carried_shots.is_empty():_advance_launched()
 	var demonstrating:=story_demo_active()
-	if not demonstrating: _assist_step()
+	var practicing:bool = stag_practice and (charge_count == 0 or units[ally_slots].move == "skill" or chain_window.active())
+	if not demonstrating and not practicing: _assist_step()
+	if stag_practice and charge_count == 0 and battle_elapsed() >= next_charge and units[1].hp > 0 and units[ally_slots].hp > 0 and not ended:
+		_begin(ally_slots,"skill",1)
 	if demonstrating:join_presentation_seconds+=dt
 	opening_age+=dt
 	if uram_res072 != null:
@@ -2885,7 +2895,7 @@ func _step(dt:float)->void:
 		if float(u.get("uram_splash_stun_until",0.))>elapsed:continue
 		if i < ally_slots and not demonstrating:
 			u.sp = SkillCharge.advance(u.sp, dt)
-			if not _uses_skill_assist() and auto_skills and _free_to_cast(i) and not (chain_window.active() and chain_window.order.has(StringName(u.id))):
+			if not practicing and not _uses_skill_assist() and auto_skills and _free_to_cast(i) and not (chain_window.active() and chain_window.order.has(StringName(u.id))):
 				var chain_ready: bool = u.sp + .000001 >= 3.0 and story_allows(i, "chain")
 				if i == 1: chain_ready = chain_ready and _squad_guard_candidate() >= 0
 				if chain_ready: _request("chain", i, false, true, true)
@@ -4414,7 +4424,7 @@ func _sync_skill_huds(dt:float)->void:
 		huds[i].chain_border_speed=URAM_BORDER_RATE if i==1 and local_melee_polish and not input_paused and not ended and _squad_guard_candidate(URAM_BORDER_LEAD)>=0 else 1.0
 		var skill_allowed:=story_encounter.is_empty() or story_allows(i,"skill")
 		var demonstrated:bool=story_demo_active() and story_demo.is_ready_slot(i)
-		var chain_allowed:=demonstrated or story_encounter.is_empty() or story_allows(i,"chain")
+		var chain_allowed:=demonstrated if story_demo_active() else story_encounter.is_empty() or story_allows(i,"chain")
 		huds[i].chain_allowed=chain_allowed
 		# A temporarily locked button retains its charge and completed absorption animation.
 		var can_input:=chain_allowed and (_free_to_cast(i) or demonstrated)
@@ -5016,7 +5026,7 @@ func _resolve_guest(i: int) -> void:
 	u.guest_hit = beat+1
 	u.contact = float(contacts[beat+1]) if beat+1 < contacts.size() else -1.0
 	if u.id == "gahui" and u.move == "chain":
-		var amount := roundi(38.0*story_allied_growth[i])
+		var amount := HeroGrowth.gahui_heal(int(u.max_hp), int(_campaign_ally_stats(i).get("level", 1)))
 		for peer in ally_slots:
 			if units[peer].hp > 0: units[peer].hp = mini(int(units[peer].max_hp),int(units[peer].hp)+amount)
 		hits.append({"from":i,"target":i,"type":"heal","result":"support"})

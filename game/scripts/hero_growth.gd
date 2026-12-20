@@ -107,3 +107,7 @@ static func after_feed(state: Dictionary, id: String, requested: int = 1) -> Dic
 		progress.level += 1
 	if progress.level == cap(state): progress.xp = 0
 	return progress
+
+static func gahui_heal(max_hp:int, level:int) -> int:
+	# Half percentage points preserve exact rounding at the boundary.
+	return roundi(float(max_hp * (40 + clampi(level - 1, 0, 20))) / 200.0)

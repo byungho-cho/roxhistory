@@ -22,6 +22,7 @@ var party_picker_header_visibility: Array[bool] = []
 const CHROME_Z := 1300
 const StoneControlArt := preload("res://scripts/combat_stone_art.gd")
 const StoneOpening := preload("res://scripts/combat_opening_00119/controller.gd")
+const HanBasicClock := preload("res://scripts/han137/tempo.gd")
 var stone_opening: Control
 var stone_vs_fade_age := -1.0
 const HuntParty := preload("res://scripts/hunt_party_picker.gd")
@@ -834,6 +835,7 @@ func _fit_hunt_chrome(safe_area:Rect2)->void:
 	_fit_pause_chrome(safe_area, chrome, fit)
 	_fit_stone_controls(fit)
 	_fit_integrated_header()
+	_fit_countdown_to_vs()
 
 
 func _place_stone_control(button: DemoButton, role: String, at: Vector2, fit: float) -> void:
@@ -1972,11 +1974,7 @@ func _fit_pause_chrome(safe_area: Rect2, chrome: Rect2, fit: float) -> void:
 		var art := _combat_art_bounds(battle_settings_button.get_child(0))
 		battle_settings_button.position = top_right - Vector2(art.end.x,art.position.y) * fit
 		battle_settings_button.scale = Vector2.ONE * fit
-		battle_countdown.size = COMBAT_TIMER_SIZE.max(battle_countdown.get_combined_minimum_size())
-		var center_chrome := _combat_center_header_rect()
-		battle_countdown.position = Vector2(center_chrome.get_center().x + .25*fit - battle_countdown.size.x*.5*fit, (47.9867-battle_countdown.size.y*.5)*fit)
-		battle_countdown.scale = Vector2.ONE * fit
-		battle_countdown.z_index = 2100
+
 	if is_instance_valid(pause_actions):
 		pause_actions.scale = Vector2.ONE * fit
 		pause_actions.position = safe_area.get_center()
@@ -2017,6 +2015,15 @@ func _fit_integrated_header()->void:
 	_layout_match_header(power_header,true)
 
 
+func _fit_countdown_to_vs() -> void:
+	if not is_instance_valid(battle_countdown) or not is_instance_valid(battle_vs_art): return
+	var local := get_global_transform_with_canvas().affine_inverse() * battle_vs_art.get_global_transform_with_canvas()
+	# The stone and timer share one center after the header has been laid out,
+	# regardless of the safe-area source used by the side buttons.
+	battle_countdown.size = COMBAT_TIMER_SIZE.max(battle_countdown.get_combined_minimum_size())
+	battle_countdown.scale = local.get_scale().abs()
+	battle_countdown.position = local * (battle_vs_art.size * .5) - battle_countdown.size * battle_countdown.scale * .5
+
 func _refresh_battle_countdown() -> void:
 	if not running or not is_instance_valid(battle_countdown):return
 	var seconds := -1
@@ -2028,6 +2035,7 @@ func _refresh_battle_countdown() -> void:
 	if battle_countdown.text!=value:
 		battle_countdown.text=value
 		battle_countdown.add_theme_font_size_override("font_size",18 if seconds>=0 else 19)
+		_fit_countdown_to_vs()
 
 
 func request_exit() -> void:
@@ -2293,7 +2301,7 @@ func handle_vs_skip(event: InputEvent) -> bool:
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(chapter_closing):return
 	if event is InputEventScreenTouch and event.pressed or event is InputEventMouseButton and event.pressed:
-		if not _waiting_for_uram() and _integrated_hud_contains(event.position):return
+		if not _waiting_for_story_skill() and _integrated_hud_contains(event.position):return
 	if chapter_record_entry or app.hunt_power_input_covered():return
 	if not result_shown and rules.outcome == "win":
 		get_viewport().set_input_as_handled()
@@ -3137,7 +3145,7 @@ class SoloBladeStage extends Node2D:
 			var pick := rng.randi_range(0,1)
 			patterns.assign([pick,1-pick])
 		units[0].pattern = patterns.pop_back()
-		rate = Tempo.rate("hangyeol","attack") * 1.2
+		rate = HanBasicClock.attack_rate()
 		previous_age = 0.0
 		edge.begin()
 
@@ -4513,12 +4521,12 @@ func _update_story_cutin() -> void:
 		story_cutin.present_timed(chapter_story_battle.story_entry_fraction(), chapter_story_battle.STORY_CUTIN_SECONDS)
 	else: story_cutin.stop_timed_motion()
 
-func _waiting_for_uram()->bool:
-	return is_instance_valid(chapter_story_battle) and chapter_story_battle.story_demo_active() and chapter_story_battle.story_demo.waiting_for_uram()
+func _waiting_for_story_skill()->bool:
+	return is_instance_valid(chapter_story_battle) and chapter_story_battle.story_demo_active() and chapter_story_battle.story_demo.waiting_for_input()
 
 func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	if not is_instance_valid(story_cutin) or not is_instance_valid(chapter_story_battle):return false
-	var waiting:=_waiting_for_uram()
+	var waiting:=_waiting_for_story_skill()
 	if not story_cutin.visible and not waiting:return false
 	if not app.application_active or exit_popup or app.modal:
 		story_cutin_pointer=-2
@@ -4542,7 +4550,7 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 		if button.visible and ((down and button.get_global_rect().has_point(event.position)) or (pointer>=0 and button.finger==pointer) or (pointer==-1 and button.is_pressed())):
 			return false
 	if waiting:
-		var button=chapter_story_battle.huds[1].portrait_button
+		var button=chapter_story_battle.huds[chapter_story_battle.story_demo.target].portrait_button
 		if not button.is_visible_in_tree() or not button._has_point(button.get_global_transform().affine_inverse()*event.position):
 			if pointer==story_cutin_pointer:story_cutin_pointer=-2
 			return true
@@ -4558,7 +4566,7 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	elif story_cutin_pointer==pointer:
 		story_cutin_pointer=-2
 		if not event.is_canceled() and story_cutin_touch.distance_to(event.position)<=14.:
-			if waiting:chapter_story_battle.story_demo.confirm_uram()
+			if waiting:chapter_story_battle.story_demo.confirm_target(chapter_story_battle.story_demo.target)
 			else:chapter_story_battle.dismiss_story_entry()
 			_update_story_cutin()
 		story_cutin_touch=Vector2.INF
@@ -5093,6 +5101,7 @@ func _first_hunt_entry_duration() -> float:
 
 
 func _approved_han_basic_span() -> float:
+	if _solo_r7(): return HanBasicClock.ATTACK_LENGTH / HanBasicClock.attack_rate()
 	return HanHuntBasicTrail.span(ManualHunt.recurring_attack_period(hunters[0].clip_duration("basic")))/Tempo.rate("hangyeol","attack")
 
 
@@ -5107,7 +5116,7 @@ func _han_hunt_contact_effect() -> HanHuntCutContact:
 func _resolve_han_hunt_basic() -> void:
 	if _solo_r7():
 		# One combat hit at the first cut. The return cut is visual only.
-		if (manual_combat_clock - han_hunt_basic_at) * solo_blade.rate < .333: return
+		if (manual_combat_clock - han_hunt_basic_at) * solo_blade.rate < HanBasicClock.FIRST_CONTACT: return
 		var point := _first_hunt_crescent_target()
 		if point.is_finite():
 			_finish_forest_duel_hit(point,0.,true,false)
@@ -5203,7 +5212,7 @@ func _pose_solo_han(delta:float,walking:bool)->void:
 	elif is_instance_valid(first_hunt_res070) and first_hunt_res070.active and not first_hunt_res070.ultimate:
 		adapter.pose("skill",delta,first_hunt_res070.action_age(manual_combat_clock))
 	elif pose=="auto_thrust":
-		var age := clampf((manual_combat_clock-han_hunt_basic_at)*solo_blade.rate,0.,1.63)
+		var age := clampf((manual_combat_clock-han_hunt_basic_at)*solo_blade.rate,0.,HanBasicClock.ATTACK_LENGTH)
 		adapter.pose("attack",delta,age,solo_blade.units[0].pattern)
 	else:
 		adapter.pose("idle",delta,0.)
@@ -5217,7 +5226,7 @@ func _sample_solo_blade(adapter) -> void:
 	u.hp = rules.party_hp[0]
 	u.move = "attack" if pose=="auto_thrust" and is_finite(han_hunt_basic_at) else "idle"
 	if u.move=="attack" and not stage.ended:
-		u.age = clampf((manual_combat_clock-han_hunt_basic_at)*stage.rate,0.,1.63)
+		u.age = clampf((manual_combat_clock-han_hunt_basic_at)*stage.rate,0.,HanBasicClock.ATTACK_LENGTH)
 		u.feet = first_hunt_han_ground
 		u.shoulder = _project_first_hunt_han(adapter.rig.to_global(adapter.rig.get_bone_global_pose(adapter.ids.Spine).origin))
 		stage.units[1].feet = deer.position

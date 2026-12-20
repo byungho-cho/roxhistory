@@ -161,7 +161,7 @@ func run() -> void:
 				joined.dismiss_story_entry()
 				for frame in 60 * 45: # Include the 1-4 slow charge, prompts and all three casts.
 					joined.tick(1./60.,false,1./60.)
-					if joined.story_demo_active() and joined.story_demo.waiting_for_uram(): joined.story_demo.confirm_uram()
+					if joined.story_demo_active() and joined.story_demo.waiting_for_input(): joined.story_demo.confirm_target(joined.story_demo.target)
 					if not joined.story_controls_locked(): break
 				check(not joined.story_controls_locked() and joined.units[number-2].hp>0,"first story join resumes user control 1-%d"%number)
 	check(not app.model.state.get(Catalog.RECRUITS_KEY,[]).has("gahui") and not app.model.state.get(Catalog.RECRUITS_KEY,[]).has("bau"),"review recruits never enter saved recruitment")
