@@ -1,6 +1,6 @@
 extends RefCounted
 
-const TITLES = ["초원","숲길","반구대 물가","바위산","강 건너 발자국"]
+const TITLES = ["초원","숲길","반구대 물가","바위산","강 건너 발자국","단군왕검"]
 const PRIZES = {15:"scraper",20:"burin",25:"pottery",30:"mill",35:"spindle",40:"needle"}
 const NAMES = {"Shield":"방패병","Captain":"도끼 대장","Chief":"부족장","Archer":"궁병","Spearman":"창병","Weasel":"족제비","RedFox":"붉은여우","juvenile":"어린 수퇘지","adult":"큰 멧돼지","Wolf":"회색 늑대","ForestFox":"숲여우","Lynx":"스라소니","Tiger":"백두산 호랑이","Marten":"담비","BlackBear":"반달가슴곰","BrownBear":"불곰"}
 const WINDOWS = {45:[14,15,19],50:[13,13,17],15:[20,26,35],20:[18,24,34],25:[20,26,36],30:[18,24,35],35:[20,26,36],40:[20,25,37]}
@@ -49,6 +49,8 @@ const DATA = [
 	[19,1120,["Shield","Shield","Archer"],[17500,17500,11000],[56,56,66],[123,123,140]],
 	[19,1160,["Shield","Shield","Archer"],[17000,17000,10800],[60,60,71],[131,131,150]],
 	[20,1275,["Chief"],[66000],[85],[330]],
+	# CH6-1 review balance from 6848:28.
+	[20,1020,["Spearman"],[30000],[68],[142]],
 ]
 
 static func caption(n:int)->String:
@@ -70,6 +72,7 @@ static func encounter(n:int)->Dictionary:
 		roles.append("adult" if boss else ("juvenile" if special else "forest"))
 	var schedule:Array=WINDOWS.get(n,[20,20,30])
 	var limit := (3 if slot==10 else 2) if boss else (1 if n==26 else dangerous.size())
+	if n==51:schedule=[12,18,24]
 	if chapter==5:
 		limit=CH5_LIMIT[slot-1]
 		if not boss:schedule=[CH5_FIRST[slot-1],20,30]

@@ -17,7 +17,7 @@ static func valid(d:Variant)->bool:
 	var mode=d.get("phase","idle")
 	if mode=="idle":return true
 	if mode not in ["out","ready","fight","won","back","failed","complete"]:return false
-	if not BuildingRules.valid_number(d.get("target"),1,2,true) or d.get("size")!=SIZE or d.get("origin") not in ["jeongok","amsa"]:return false
+	if not BuildingRules.valid_number(d.get("target"),1,3,true) or d.get("size")!=SIZE or d.get("origin") not in ["jeongok","amsa"]:return false
 	for key in ["home","goal"]:
 		if not d.get(key) is Array or d[key].size()!=2:return false
 		for v in d[key]:
@@ -53,8 +53,27 @@ func level()->int:
 func record()->Dictionary:
 	return model.state.get(KEY,{})
 
+func base_index()->int:
+	var i:=int(model.state.get("river_neighbor",0))
+	return i if i in [1,2] else 0
+
+func integrated()->bool:
+	return base_index()!=0 and model.state.get("river_integrated",false)==true
+
 func phase()->String:
-	return record().get("phase","idle")
+	var d:=record()
+	# Older saves retain the completed expedition after accepting the neighbor.
+	if d.get("phase")=="complete" and base_index()!=0 and d.get("target")==base_index():
+		return "idle"
+	return d.get("phase","idle")
+
+func integrate_river(serial:int)->bool:
+	var d:=record()
+	if base_index()==0 or integrated() or phase()!="complete" or d.get("target")!=3:return false
+	if not d.get("victory",false) or d.get("serial")!=serial:return false
+	var next:Dictionary=model.state.duplicate(true)
+	next.river_integrated=true
+	return model.commit(next)
 
 func standby()->int:
 	return int(record().get("reserve",0))
@@ -86,8 +105,9 @@ func quote(home:Vector2,goal:Vector2)->Dictionary:
 	return {"cost":rules.cost,"out":seconds,"back":ceili(seconds*1.5)}
 
 func send(now:float,target:int,home:Vector2,goal:Vector2,serial:int)->bool:
-	if not unlocked() or phase()!="idle" or standby()<SIZE or target not in [1,2]:return false
-	if int(model.state.get("river_neighbor",0)) in [1,2] or serial!=int(record().get("serial",0)):return false
+	if not unlocked() or phase()!="idle" or standby()<SIZE:return false
+	if integrated() or (target!=3 if base_index()!=0 else target not in [1,2]):return false
+	if serial!=int(record().get("serial",0)):return false
 	if not rules.approved or not HeroGrowth.owns(model.state,"han"):return false
 	var q:=quote(home,goal)
 	var next:Dictionary=model.state.duplicate(true)
@@ -98,6 +118,7 @@ func send(now:float,target:int,home:Vector2,goal:Vector2,serial:int)->bool:
 	d.reserve=standby()-SIZE
 	d.serial=serial+1
 	d.phase="out"
+	d.erase("victory")
 	d.origin=next.region
 	d.target=target
 	d.depart=now
@@ -112,12 +133,8 @@ func send(now:float,target:int,home:Vector2,goal:Vector2,serial:int)->bool:
 	d.goal=[goal.x,goal.y]
 	return write(d,next)
 
-func begin(now:float)->bool:
-	if phase()!="ready":return false
-	var d:=record().duplicate(true)
-	d.phase="fight"
-	d.start=now+(0. if d.get("cut_seen",false) else CUT_SECONDS)
-	d.cut_seen=true
+# Shared between scouting and the real combat snapshot. No RNG or save writes.
+func set_combat_stats(d:Dictionary)->void:
 	var han:=HeroGrowth.equipped(model.state,"han",HeroGrowth.read(model.state,"han").level)
 	var foe:=Catalog.Expansion.stats(41,0)
 	d.command=han
@@ -125,6 +142,22 @@ func begin(now:float)->bool:
 	d.tick=rules.tick
 	d.unit_hp=maxi(1,roundi(foe.hp/rules.rank_size))
 	d.unit_atk=maxi(1,roundi(foe.attack/rules.squad_divisor))
+
+func forecast(target:int)->Dictionary:
+	if target<1 or target>rules.defenders.size() or not rules.approved:return {}
+	var d:={"start":0.0,"size":SIZE,"enemy":int(rules.defenders[target-1])}
+	set_combat_stats(d)
+	var outcome:=fight(d,INF)
+	return {"victory":outcome.left>0,"lost":SIZE-outcome.left,"left":outcome.left,
+		"right":outcome.right,"turns":outcome.turn}
+
+func begin(now:float)->bool:
+	if phase()!="ready":return false
+	var d:=record().duplicate(true)
+	d.phase="fight"
+	d.start=now+(0. if d.get("cut_seen",false) else CUT_SECONDS)
+	d.cut_seen=true
+	set_combat_stats(d)
 	return write(d,model.state.duplicate(true))
 
 func skip(now:float)->bool:

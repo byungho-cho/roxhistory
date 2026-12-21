@@ -12,7 +12,13 @@ func _init(folder: String = "user://") -> void:
 
 func valid(s: Variant) -> bool:
 	if not s is Dictionary:return false
+	if s.has("ch6_preview_accepted") and not s.ch6_preview_accepted is bool:return false
+	if s.has("river_integrated") and not s.river_integrated is bool:return false
 	if s.has("first_march") and not preload("res://scripts/atlas212/expedition.gd").valid(s.first_march):return false
+	if s.get("first_march",{}).get("target")==3 and not BuildingRules.valid_number(s.get("river_neighbor",0),1,2,true):return false
+	if s.get("river_integrated",false):
+		var trip:Dictionary=s.get("first_march",{})
+		if trip.get("target")!=3 or trip.get("phase")!="complete" or trip.get("victory")!=true:return false
 	for k in ["schema","region","position","wood","stone","depleted","built","reward_claimed","tokens","intro_seen"]:
 		if not s.has(k):return false
 	if s.schema!=1 or s.region not in ["amsa","jeongok"] or not BuildingRules.valid_position(s.position):return false
@@ -21,7 +27,7 @@ func valid(s: Variant) -> bool:
 	if s.has("meat") and not BuildingRules.valid_number(s.meat,0,BuildingRules.MAX_RESOURCE,true):return false
 	if not preload("res://scripts/craft_rules.gd").valid(s):return false
 	if not preload("res://scripts/forge_rules.gd").valid(s):return false
-	if s.has("hunt_entered_chapter") and not BuildingRules.valid_number(s.hunt_entered_chapter,1,5,true):return false
+	if s.has("hunt_entered_chapter") and not BuildingRules.valid_number(s.hunt_entered_chapter,1,6,true):return false
 	if s.has(HeroGrowth.SAVE_KEY) and not HeroGrowth.valid_save(s[HeroGrowth.SAVE_KEY]):return false
 	for k in ["built","reward_claimed","intro_seen",HuntChapterOneCatalog.INTRO_SEEN_KEY,HuntChapterOneCatalog.INTRO_HAND_AXE_KEY,HuntChapterOneCatalog.FIRST_BATTLE_STARTED_KEY,"family_joined","family_unlocked","tutorial_skipped","hq_can_be_absent","debug_fast_build","debug_show_boundary","debug_resource_refill","debug_unlimited_builders","debug_unlimited_buildings"]:
 		if s.has(k) and not s[k] is bool:return false

@@ -12,6 +12,8 @@ const CONTEXT = {
  "exit":["마을  ·  여정 마치기",VILLAGE,HOME],
  "new":["마을  ·  새 여정",VILLAGE,HOME],
  "save":["마을  ·  진행 상황","res://assets/ui/forest-selection-preview/forest.webp",HOME],
+ "six_unlock":["지역 지도  ·  제6장","res://assets/ui/forest-selection-preview/Ch06.png",HOME],
+ "river_union":["지역 지도  ·  강나루",RIVER,HOME],
  "neighbor":["지역 지도  ·  강나루","res://assets/ui/forest-selection-preview/Ch05.png",HOME],
  "gate":["마을  ·  신당 건설",RIVER,HOME],
  "intro":["첫 사냥  ·  이야기","res://assets/ui/forest-selection-preview/forest.webp",WILD],
@@ -214,7 +216,7 @@ func open(app,id:String,heading:String,message:String,actions:Array,dismiss:Call
    detail="기존 진행 상황을 덮어씁니다."
   "neighbor":heading="이웃 마을과 합류할까요?";message="합류하면 강나루까지 길이 열립니다."
   "gate":message="신당을 완공하면 반구대 돌문이 열립니다."
- var extended:=not detail.is_empty() or id=="save"
+ var extended:=not detail.is_empty() or id in ["save","six_unlock"]
  var width:=560.
  var height:=294. if extended else 250.
  app.overlay.set_meta("prompt_card",true)

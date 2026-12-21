@@ -64,7 +64,7 @@ func _setup_replay() -> void:
 	add_child(replay)
 
 func _offer_intro(index: int) -> void:
-	if not is_inside_tree() or chapter != index or not _can_view_intro():return
+	if index>=5 or not is_inside_tree() or chapter != index or not _can_view_intro():return
 	var app=get_parent().app
 	if not Film.offered(app.model.state, chapter+1) and not wins.get(Catalog.ALL_KEYS[chapter*10],false):
 		_play_entry()
@@ -82,8 +82,8 @@ signal rules_requested
 const DIR := "res://assets/ui/forest-selection-preview/"
 const UI := "res://assets/ui/d0097/"
 # Index 0 belongs to the playable meadow. The act list bounds navigation.
-const CHAPTERS := ["초원", "숲길", "반구대 물가", "바위산","강 건너 발자국"]
-const BACKGROUNDS := ["", "forest.webp", "Ch03-Bangudae.webp", "Ch04-RockyMountain.webp","Ch05.png"]
+const CHAPTERS := ["초원", "숲길", "반구대 물가", "바위산","강 건너 발자국","단군왕검"]
+const BACKGROUNDS := ["", "forest.webp", "Ch03-Bangudae.webp", "Ch04-RockyMountain.webp","Ch05.png","Ch06.png"]
 var chapter := 1
 var forest_unlocked := false
 # The selection screen supplies access. Previewing a chapter never unlocks it.
@@ -91,6 +91,7 @@ var lakeside_unlocked := false
 var mountain_unlocked := false
 
 func _can_view_intro() -> bool:
+	if chapter==5:return get_parent().app.hunt_stage_is_unlocked(151)
 	if chapter==4:return get_parent().app.hunt_stage_is_unlocked(141)
 	return (chapter == 1 and forest_unlocked) or (chapter == 2 and lakeside_unlocked) or (chapter == 3 and mountain_unlocked)
 
@@ -634,7 +635,7 @@ func _layout_panel() -> void:
 		# Keep the artwork covering the full viewport when HUD scaling is width-limited.
 		var original:=landscape.texture.get_size()
 		var cover:=maxf(size.x/original.x,size.y/original.y)
-		landscape.size=original*(cover if chapter==4 else maxf(cover,_scale()))
+		landscape.size=original*(cover if chapter>=4 else maxf(cover,_scale()))
 		landscape.position = (size-landscape.size)*.5
 	var unit := _scale()
 	replay.scale=Vector2.ONE*unit
@@ -658,13 +659,13 @@ func _show_chapter(index: int) -> void:
 		dismissed.emit()
 		return
 	if index < 0 or index >= CHAPTERS.size(): return
-	if index==4 and not get_parent().app.hunt_stage_is_unlocked(141):return
+	if index>=4 and not get_parent().app.hunt_stage_is_unlocked(141):return
 	chapter = index
 	coat.hide()
 	wolf_cell.atlas=null
-	if index==4:wildlife.stop()
+	if index>=4:wildlife.stop()
 	else:wildlife.configure(index+1)
-	landscape.material=null if index==4 else wind
+	landscape.material=null if index>=4 else wind
 	whale.visible = chapter == 3
 	notice_time = 0.0
 	landscape.texture = load(DIR+BACKGROUNDS[index])
@@ -676,7 +677,7 @@ func _show_chapter(index: int) -> void:
 		boss=null
 	if index == 1:
 		for n in 4: wolf.append(load(DIR+"wolf%d.webp"%n))
-	elif index!=4:
+	elif index<4:
 		boss=preload("res://scripts/chapter_boss_arrival.gd").new()
 		boss.configure(index==3)
 		add_child(boss)
@@ -697,8 +698,8 @@ func _show_chapter(index: int) -> void:
 	selected=1
 	if current>chapter*10 and current<=chapter*10+10:selected=current-chapter*10
 	else:
-		while selected<10 and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):selected+=1
-	replay.visible=_can_view_intro()
+		while selected<mini(10,Catalog.ALL_KEYS.size()-chapter*10) and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):selected+=1
+	replay.visible=chapter<5 and _can_view_intro()
 	if _can_view_intro():_choose(selected)
 	_refresh_info()
 	panel.set_reveal(opacity)
@@ -715,7 +716,7 @@ func _process(delta: float) -> void:
 		notice_time = maxf(0.0,notice_time-delta)
 		queue_redraw()
 	elapsed += delta
-	if chapter!=4:wildlife.advance(elapsed)
+	if chapter<4:wildlife.advance(elapsed)
 	panel.modulate.a=1.
 	if chapter != 1:
 		var tick := floori(elapsed*30.)
@@ -753,7 +754,7 @@ func _gui_input(event: InputEvent) -> void:
 		boss.clock=63
 		boss.queue_redraw()
 		return
-	if chapter!=4 and not boss and elapsed < LAND:
+	if chapter<4 and not boss and elapsed < LAND:
 		elapsed = LAND
 		wildlife.skip(elapsed)
 		frame = 54
@@ -789,6 +790,7 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 
 func _status() -> String:
+	if chapter==5:return get_parent().app.chapter_six_lock()
 	if notice_time>0.:return notice
 	return "" if _can_view_intro() else "%d-10 승리 후 열려요."%chapter
 
@@ -854,7 +856,7 @@ func _draw() -> void:
 		draw_set_transform(size*.5-Vector2(0,360)*factor,0,Vector2.ONE*factor)
 		draw_texture_rect(preload("res://assets/ui/river5/Chief.png"),Rect2(x5-143,170,286,286),false)
 	elif chapter == 1: _forest_air()
-	else: _hillside()
+	elif chapter<4: _hillside()
 	if chapter == 1 and frame >= 0:
 		var impact := (elapsed-1.2)/.52
 		if impact>0. and impact<1.:
@@ -893,7 +895,7 @@ func _draw() -> void:
 	_text("규칙",edge-80,56,18,cream)
 	_shade(Vector2(0,56),Vector2(515,109))
 	for direction in [-1,1]:
-		if direction<0 or chapter<3 or (chapter==3 and get_parent().app.hunt_stage_is_unlocked(141)):
+		if direction<0 or chapter<3 or chapter==4 or (chapter==3 and get_parent().app.hunt_stage_is_unlocked(141)):
 			var pos:=Vector2(direction*160,53)
 			draw_circle(pos,17,Color("0c1a30cc"),true,-1,true)
 			draw_arc(pos,17,0.,TAU,48,Color("bcd5f0ca"),1.15,true)
@@ -916,7 +918,8 @@ func _draw() -> void:
 		ink.a=.91*tint.a
 		draw_colored_polygon(PackedVector2Array([Vector2(-half-8,line),Vector2(-half,line-16),Vector2(half,line-16),Vector2(half+8,line),Vector2(half,line+16),Vector2(-half,line+16)]),ink)
 		_text(message,0,line,19,tint,0)
-	for j in 10:
+	if chapter==5:x=-.5*Meadow.STONE_WIDTHS[0]*unit
+	for j in mini(10,Catalog.ALL_KEYS.size()-chapter*10):
 		var boss := j==4 or j==9
 		var width:float = Meadow.STONE_WIDTHS[j]*unit
 		var height := (112. if j==9 else 79. if j==4 else 75.)*unit
@@ -925,7 +928,7 @@ func _draw() -> void:
 		var cx := rect.get_center().x
 		x += width+Meadow.STONE_GAP*unit
 		_shade(Vector2(cx,534),Vector2(width*1.32,width*.22))
-		var available:bool=Catalog.is_unlocked(chapter*10+j+1,wins)
+		var available:bool=get_parent().app.hunt_stage_is_unlocked(Catalog.route_id(chapter*10+j+1))
 		var chosen:bool=j+1==selected and _can_view_intro() and available
 		draw_texture_rect(Luxe.rock(j+1,chosen,available),rect,false)
 		if j+1==progress_slot and not chosen and available and _can_view_intro():
@@ -938,7 +941,7 @@ func _draw() -> void:
 		preload("res://scripts/stage_marks.gd").paint(self,Vector2(cx,534),get_parent().app.model.state,chapter*10+j+1)
 	var centers=[]
 	for tile in stones:centers.append(Vector2(tile.get_center().x,534))
-	preload("res://scripts/stage_marks.gd").scope(self,centers,get_parent().app.model.state,chapter+1)
+	if centers.size()==10:preload("res://scripts/stage_marks.gd").scope(self,centers,get_parent().app.model.state,chapter+1)
 	_shade(Vector2(-120,655),Vector2(213,26))
 	_shade(Vector2(104,655),Vector2(245,26))
 	var auto_ok:bool=_can_view_intro() and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false)
@@ -947,7 +950,7 @@ func _draw() -> void:
 
 func _play_entry()->void:
 	var app = get_parent().app
-	if not _can_view_intro() or app.modal or app.hunt_preparing or has_node("ForestFilm"):return
+	if chapter>=5 or not _can_view_intro() or app.modal or app.hunt_preparing or has_node("ForestFilm"):return
 	replay.release_focus()
 	wildlife.activity()
 	var film = Film.new()

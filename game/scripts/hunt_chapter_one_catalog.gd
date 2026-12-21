@@ -26,7 +26,7 @@ const STAGE_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-06",
 # Keep all existing runtime stage ids. New 1-6..1-9 occupy the unused ids
 # after both old chapters, not the old Chapter 2's ids 6..11.
 const ROUTE_IDS := [0, 1, 2, 3, 4, 12, 13, 14, 15, 5]
-const ALL_KEYS = ["ch1-01","ch1-02","ch1-03","ch1-04","ch1-05","ch1-06","ch1-07","ch1-08","ch1-09","ch1-10","ch2-01","ch2-02","ch2-03","ch2-04","ch2-05","ch2-06","ch2-07","ch2-08","ch2-09","ch2-10","ch3-01","ch3-02","ch3-03","ch3-04","ch3-05","ch3-06","ch3-07","ch3-08","ch3-09","ch3-10","ch4-01","ch4-02","ch4-03","ch4-04","ch4-05","ch4-06","ch4-07","ch4-08","ch4-09","ch4-10","ch5-01","ch5-02","ch5-03","ch5-04","ch5-05","ch5-06","ch5-07","ch5-08","ch5-09","ch5-10"]
+const ALL_KEYS = ["ch1-01","ch1-02","ch1-03","ch1-04","ch1-05","ch1-06","ch1-07","ch1-08","ch1-09","ch1-10","ch2-01","ch2-02","ch2-03","ch2-04","ch2-05","ch2-06","ch2-07","ch2-08","ch2-09","ch2-10","ch3-01","ch3-02","ch3-03","ch3-04","ch3-05","ch3-06","ch3-07","ch3-08","ch3-09","ch3-10","ch4-01","ch4-02","ch4-03","ch4-04","ch4-05","ch4-06","ch4-07","ch4-08","ch4-09","ch4-10","ch5-01","ch5-02","ch5-03","ch5-04","ch5-05","ch5-06","ch5-07","ch5-08","ch5-09","ch5-10","ch6-01"]
 const LEGACY_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-10"]
 # Chapter 1 prey progression in display order, independent of runtime route IDs.
 const PREY_LEVELS := [1, 1, 1, 1, 2, 2, 3, 3, 4, 4]

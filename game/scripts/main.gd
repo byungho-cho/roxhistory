@@ -3218,7 +3218,17 @@ func chapter_one_story_completions() -> Dictionary:
 	return HUNT_CHAPTER_ONE.completion_view(int(model.state.get("hunt_cleared", 0)), raw if raw is Dictionary else {})
 
 
+func chapter_six_lock(assuming_acceptance:=false)->String:
+	var missing:=PackedStringArray()
+	if not chapter_one_story_completions().get("ch5-10",false):missing.append("5-10 승리")
+	if model.chief_level()<5:missing.append("촌장집 Lv.5 완공")
+	if int(model.state.get("river_neighbor",0)) not in [1,2]:missing.append("이웃 마을 합류")
+	elif not assuming_acceptance and not model.state.get("river_integrated",false) and not model.state.get("ch6_preview_accepted",false):
+		missing.append("합류 마을 길게 눌러 확인")
+	return "" if missing.is_empty() else "필요 조건  ·  "+" / ".join(missing)
+
 func hunt_stage_is_unlocked(stage_id: int) -> bool:
+	if stage_id==151 and not chapter_six_lock().is_empty():return false
 	return HUNT_CHAPTER_ONE.is_unlocked(HUNT_CHAPTER_ONE.story_number(stage_id), chapter_one_story_completions())
 
 func next_hunt_stage_id() -> int:

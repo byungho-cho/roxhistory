@@ -120,7 +120,7 @@ func _input(event:InputEvent)->void:
 			zoom_at(event.position,zoom*(1.12 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.0/1.12));get_viewport().set_input_as_handled()
 		elif event.button_index==MOUSE_BUTTON_LEFT:
 			if event.pressed:
-				mouse_down=accepts(event.position);last=event.position;press_origin=event.position;gesture_moved=false
+				neighbor_hold=0.;mouse_down=accepts(event.position);last=event.position;press_origin=event.position;gesture_moved=false
 			else:
 				if mouse_down and not gesture_moved:enter_village(event.position)
 				mouse_down=false
@@ -133,7 +133,7 @@ func _input(event:InputEvent)->void:
 	elif event is InputEventScreenTouch:
 		if event.pressed and not fingers.is_empty():gesture_moved=true
 		if event.pressed and accepts(event.position):
-			if fingers.is_empty():press_origin=event.position;gesture_moved=false
+			if fingers.is_empty():neighbor_hold=0.;press_origin=event.position;gesture_moved=false
 			fingers[event.index]=event.position
 			if fingers.size()>1:
 				gesture_moved=true
@@ -188,8 +188,19 @@ var snap_duration:=0.
 
 # Only the pinch hand-off between the two maps snaps. Regional pan/zoom,
 # site visits and scripted flights retain their own cameras.
+var neighbor_hold:=0.0
 func _process(delta:float)->void:
 	if natural_only or not visible:return
+	if neighbor_hold>0. and (not app.application_active or app.modal):clear_input()
+	if known() and (mouse_down or fingers.size()==1) and not gesture_moved and not middle_down and zoom>=.76 and not route_active() and not app.modal and app.application_active and not app.map_transition_active and not app.atlas.blocking():
+		var joined:=int(app.model.state.river_neighbor)
+		if tag_rect(joined).has_point(press_origin) or press_origin.distance_to(pin(joined))<=clampf(zoom*68.,45.,126.):
+			neighbor_hold+=delta
+			if neighbor_hold>=.75:
+				clear_input()
+				offer_chapter_six()
+				return
+	else:neighbor_hold=0.
 	if not between_maps() or app.map_transition_active or route_active():
 		snap_elapsed=-1.
 		wheel_wait=0.
@@ -409,6 +420,7 @@ func activate(value:bool)->void:
 	queue_redraw()
 
 func clear_input()->void:
+	neighbor_hold=0.
 	snap_elapsed=-1.
 	wheel_wait=0.
 	fingers.clear()
@@ -488,7 +500,7 @@ func draw_tag(i:int,title:String,rise:float)->void:
 			border.shadow_offset=Vector2(0,2)
 			border.shadow_color=Color("110e0a6b")
 			tags.append(border)
-	var main:=i==0 or (known() and i==int(app.model.state.river_neighbor))
+	var main:bool=i==0 or (known() and i==int(app.model.state.river_neighbor)) or (i==3 and app.atlas.orders.integrated())
 	var box:=tag_rect(i)
 	box.position.y+=6.*(1.-rise)
 	var a:=Color(1,1,1,rise)
@@ -554,6 +566,17 @@ func enter_village(at:Vector2)->void:
 			],false,true,false,Vector2(510,270))
 		return
 
+func integrate_river(serial:int)->void:
+	if not visible:return
+	app.close_modal()
+	if not app.atlas.orders.integrate_river(serial):
+		if not app.atlas.orders.integrated():app.toast("강나루 통합을 저장하지 못했습니다.")
+		return
+	app.audio.cue("field_oath")
+	app.atlas.joining=2.6
+	regional_flight()
+	queue_redraw()
+
 func join_neighbor(i:int)->void:
 	if not visible or known() or i not in [1,2]:return
 	app.close_modal()
@@ -564,8 +587,30 @@ func join_neighbor(i:int)->void:
 		return
 	app.atlas.joining=2.6
 	app.audio.cue("field_oath")
-	regional_flight()
+	offer_chapter_six.call_deferred()
 	queue_redraw()
+
+func offer_chapter_six()->void:
+	if not visible or not known() or app.modal or not app.world_map_open:return
+	if app.atlas.orders.integrated() or app.model.state.get("ch6_preview_accepted",false):
+		app.toast(app.chapter_six_lock() if not app.chapter_six_lock().is_empty() else "6장이 열렸습니다.")
+		return
+	var text:="강나루 통합 전에도 제6장에 도전할 수 있습니다.\n닫은 뒤에는 합류한 마을을 길게 눌러 다시 열 수 있어요."
+	var required:String=app.chapter_six_lock(true)
+	if required!="":text+="\n"+required
+	app.story_prompt("six_unlock","6장을 해금할까요?",text,[
+		{"text":"닫기","action":app.close_modal},{"text":"확인","action":accept_chapter_six,"primary":true}],false,true,false,Vector2(560,330))
+
+func accept_chapter_six()->void:
+	if not known() or not visible or not app.modal:return
+	app.close_modal()
+	if app.model.state.get("ch6_preview_accepted",false) or app.atlas.orders.integrated():return
+	var next:Dictionary=app.model.state.duplicate(true)
+	next.ch6_preview_accepted=true
+	if not app.model.commit(next):
+		app.toast("저장하지 못했습니다. 합류 마을을 길게 눌러 다시 시도하세요.")
+		return
+	app.toast(app.chapter_six_lock() if not app.chapter_six_lock().is_empty() else "6장이 열렸습니다.")
 
 func draw_region()->void:
 	if not visible or not mist:return
@@ -630,6 +675,10 @@ func draw_region()->void:
 		elif i==3:
 			var dim:=Vector2(86,76)*zoom*detail
 			draw_texture_rect(HUTS[i],Rect2(at-dim*.5,dim),false)
+			if app.atlas.orders.integrated():
+				draw_set_transform(at,0.,Vector2.ONE*zoom*detail*.34)
+				app.atlas.banner_glyph(self,Vector2(-85,-159),true)
+				draw_set_transform(Vector2.ZERO)
 		else:
 			var ally:=known() and i==int(app.model.state.river_neighbor)
 			var occupied:bool=app.atlas.orders.phase() in ["won","back","complete"] and app.atlas.orders.record().get("victory",false) and app.atlas.orders.record().get("target")==i
