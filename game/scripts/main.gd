@@ -294,7 +294,7 @@ func update_quest()->void:
 		var pending:=FirstQuests.pending(model.state).size()
 		quest_reward_count.text=str(pending)
 		quest_reward_count.get_parent().visible=pending>0
-		quest_reward_count.get_parent().get_parent().visible=not (is_instance_valid(tutorial) and tutorial.focused) and not model.state.get("quests_done",[]).is_empty()
+		quest_reward_count.get_parent().get_parent().visible=not world_map_open and not (is_instance_valid(tutorial) and tutorial.focused) and not model.state.get("quests_done",[]).is_empty()
 
 
 func has_pending_rewards()->bool:

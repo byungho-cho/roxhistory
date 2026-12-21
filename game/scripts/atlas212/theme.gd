@@ -117,13 +117,17 @@ func button(k,s,x,y,w,h=56,primary=true,sz=21):
  tx(s,px,y+h*.5+sz*.36,sz,Color("39210e") if primary else Color("fff1ce"),1,1)
 
 func row(y,label,val,col=PAPER):
- tx(label,932,y,19,DIM,0)
+ tx(label,932,y,19,DIM,1)
  tx(val,1219,y,20,col,1,2)
 func sheet(title,cat,y,end=588):
- box(900,y,352,end-y,Color("0f2030f9"),Color("bb9c69"),16,true)
+ box(900,y,352,end-y,Color("0d1925fc"),Color("c9a26a"),16,true)
+ bevel(905,y+5,342,99,11,Color("223b4c"),Color("101d29"),Color.TRANSPARENT)
+ line(922,y+5,1230,y+5,Color("ffe8b154"))
+ jewel(919,y+36,3.4,GOLD)
  tx(cat,932,y+42,17,GOLD)
  tx(title,932,y+87,29)
- line(931,y+111,1220,y+111,Color("455463"))
+ line(931,y+111,1220,y+111,Color("866c46"))
+ jewel(1076,y+111,3.1,GOLD)
  if true:
   var a=1243
   var cy=y+12

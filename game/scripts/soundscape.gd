@@ -48,7 +48,7 @@ const TOWN_UI := ["action_click","bag_close","bag_open","building_select","const
 const TOWN_VARIANTS := ["ui","quest_click","action_click","wood","stone","break","build"]
 const PAGE_AUDIO := ["folio_open","leaf_next","leaf_back","folio_close","folio_shift","hero_shift","study_in"]
 const PARTY_AUDIO := ["pick_on","pick_off","deploy"]
-const TOWN_GAIN := {"atlas_drift":-14.5,"atlas_ridge":-13.5,"atlas_hearth":-14.0,"quest_arrive":-11.0,"hero_rise":-10.0,"upgrade_fanfare":-12.5,"unlock_once":-12.0}
+const TOWN_GAIN := {"field_oath":-13.0,"field_draft":-13.0,"field_break":-9.0,"field_clash":-10.0,"field_call":-13.0,"field_boots":-15.0,"atlas_drift":-14.5,"atlas_ridge":-13.5,"atlas_hearth":-14.0,"quest_arrive":-11.0,"hero_rise":-10.0,"upgrade_fanfare":-12.5,"unlock_once":-12.0}
 const SPATIAL_DB := {"home":-25.0,"fire":-25.0,"leaves":-27.0}
 var town_sources := {}
 var town_players: Dictionary[String,AudioStreamPlayer] = {}
@@ -110,6 +110,12 @@ func _ready() -> void:
 	streams["construction_open"] = preload("res://assets/audio/d0004-approved/popup-open.wav")
 	streams["construction_close"] = preload("res://assets/ui/d0020/building-placement-impact-v2.wav")
 	streams["popup_close"] = preload("res://assets/audio/d0001-approved/popup-close.mp3")
+	streams["field_boots"] = preload("res://scripts/atlas212/boots.res")
+	streams["field_call"] = preload("res://scripts/atlas212/call.res")
+	streams["field_clash"] = preload("res://scripts/atlas212/clash.res")
+	streams["field_break"] = preload("res://scripts/atlas212/break.res")
+	streams["field_draft"] = preload("res://scripts/atlas212/draft.res")
+	streams["field_oath"] = preload("res://scripts/atlas212/oath.res")
 	streams["atlas_drift"] = preload("res://scripts/atlas212/drift.res")
 	streams["atlas_ridge"] = preload("res://scripts/atlas212/ridge.res")
 	streams["atlas_hearth"] = preload("res://scripts/atlas212/hearth.res")
@@ -371,6 +377,7 @@ func cue(key: String) -> void:
 		var site:Vector4=SITE_MIX.get(region_site,SITE_MIX.amsa)
 		voice.pitch_scale=site.w
 		voice.volume_db-=1.5
+	if key in ["field_clash","field_boots"]:voice.pitch_scale=[1.,.94,1.05,.98][rotate_index(key,4)]
 	if key in ["leaf_next","leaf_back","hero_shift"]:
 		voice.pitch_scale=[1.0,1.065,.967,1.024][rotate_index(key,4)]
 	voice.play()

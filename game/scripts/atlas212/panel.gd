@@ -64,7 +64,9 @@ func back():
 func open_page(next):
  page=next
  buttons.clear()
- if is_instance_valid(app.world_map):app.world_map.clear_input()
+ if is_instance_valid(app.world_map):
+  app.world_map.clear_input()
+  app.world_map.queue_redraw()
  app.gestures.clear()
  queue_redraw()
 
@@ -272,6 +274,9 @@ func finish(to_map):
   if wheel_armed:last_wheel_time=-2000
   app.switch_map_scene()
   local_visibility(to_map)
+  if not to_map:
+   joining=0.
+   app.update_quest()
  else:
   map.activate(to_map)
   app.world.visible=not to_map
@@ -396,12 +401,12 @@ func village(n,center,z,detail):
   for idx in range(8,12):tree(n,idx,garden)
   n.draw_set_transform(Vector2.ZERO)
 
-func town(n,p,z,home):
+func town(n,p,z,home,friendly=false):
  var factor=z*(.45 if home else .375)
  n.draw_set_transform(p,0,Vector2.ONE*factor)
  var size=TOWN.get_size()*310./TOWN.get_width()
  n.draw_texture_rect(TOWN,Rect2(-size*Vector2(.5,.62),Vector2(size.x if home else -size.x,size.y)),false)
- banner_glyph(n,Vector2(-85,-159),home)
+ banner_glyph(n,Vector2(-85,-159),home or friendly)
  n.draw_set_transform(Vector2.ZERO)
 
 func inspect(i):
@@ -431,13 +436,19 @@ func _process(dt):
    blend(goal if absf(value-goal)<.0004 else value)
   return
  if app.screen!="play" or not app.application_active:return
+ if joining>0.:
+  joining=maxf(0.,joining-dt)
+  if app.world_map_open:app.world_map.queue_redraw()
+  queue_redraw()
+ step_gap=maxf(0.,step_gap-dt)
  throttle-=dt
  if throttle>0:return
  var now=Time.get_unix_time_from_system()
  var map=app.world_map_open
  var active=orders.phase() in ["out","back","fight"]
- throttle=.033 if active and map else .25
+ throttle=.033 if map and (active or joining>0. or now-result_at<.68) else .25
  if active or orders.record().has("training"):orders.advance(now)
+ field_events(now)
  var ok=(not app.building_menu.visible or training_selected()) and not is_instance_valid(app.craft_menu) and not app.modal and not app.village_entry_active() and not app.tutorial.active() and not app.choosing_plot and app.relocating_key=="" and app.task=="" and not app.build_side.visible
  if not ok and page!="":open_page("")
  var key=[ok,map,app.building_menu.visible,app.w,app.h,app.safe,orders.phase(),orders.standby(),app.model.state.get("river_neighbor",0),app.model.state.get("grain",0),app.model.state.get("wood",0),app.model.state.get("stone",0),enabled()]
@@ -510,10 +521,17 @@ func act(k):
  var map=app.world_map
  var now=Time.get_unix_time_from_system()
  match k:
+  "atlas_far":
+   open_page("")
+   map.show_country()
+  "fill":training_count=clampi(March.SIZE-orders.standby(),1,int(orders.rules.batch[mini(4,orders.level())-1]))
   "region":map.fly_to("")
   "leave_visit":map.settle_visit(false)
   "fold","fold_cancel":open_page("")
   "zoom_out","zoom_home_button":app.toggle_world_map()
+  "home_build":
+   open_page("")
+   app.toggle_world_map()
   "train_button":
    if app.building_menu.visible:app.building_menu.close()
    training_count=1
@@ -522,7 +540,9 @@ func act(k):
   "less":training_count=maxi(1,training_count-1)
   "free","paid":
    if not orders.recruit(now,10 if k=="free" else training_count,k=="paid"):app.toast("양성 조건과 곡식을 확인해 주세요.")
-   else:open_page("form" if app.world_map_open and k=="free" else "")
+   else:
+    app.audio.cue("field_draft")
+    open_page("form" if app.world_map_open and k=="free" else ("train" if k=="paid" else ""))
   "form":open_page("form")
   "pick":open_page("pick")
   "send":
@@ -530,15 +550,18 @@ func act(k):
    else:app.toast("출정에 필요한 병력과 보유 자원을 확인해 주세요.")
   "begin":
    if orders.begin(now):
-    map.zoom=1.
-    map.center=(map.location(int(orders.record().target))-Vector2.ONE*.5)*map.span()
+    map.zoom=1.39
+    map.center=(map.location(int(orders.record().target))-Vector2.ONE*.5)*map.span()+Vector2(0,48.*scale.x/map.zoom)
     map.clamp_camera()
     map.queue_redraw()
     open_page("")
   "skip":orders.skip(now)
-  "return":orders.recall(now)
-  "retry":orders.acknowledge()
+  "return":
+   if orders.recall(now):map.regional_flight()
+  "retry":
+   if orders.acknowledge():app.world_map.queue_redraw()
   "join":
+   if orders.phase()!="complete" or app.world_map.known():return
    open_page("")
    app.story_prompt("neighbor","이웃 마을","이웃과 합류해 강나루까지 길을 열까요?",[
     {"text":"취소","action":app.close_modal},{"text":"합류","action":map.join_neighbor.bind(int(orders.record().target)),"primary":true}],false,true,false,Vector2(510,270))
@@ -562,91 +585,294 @@ func _draw():
   button("skip","건너뛰기",1060,630,181,54,false)
   return
  if map and app.world_map.overview and app.world_map.overview.visible:return
+ if map and app.world_map.route_active() and state not in ["back","out"]:return
  if map and app.world_map.zoom<.76 and state!="fight":
   var visit=app.world_map.visiting
   if visit!="":
    if app.world_map.visit_depth>.87:
-    var data=RegionCatalog.REGIONS[visit]
-    chrome_strip(378,foot,524)
-    tx(data.name+"  ·  "+data.era+"   |   "+data.intro,640,foot+37,22,GOLD,1,1)
-    button("leave_visit","전도로",1060,foot,190,59,false)
+    explore_region(app.world_map)
    return
   button("region","지역 지도",1060,foot,190,59,false)
   return
  if map and state in ["out","back","ready","won","fight"]:party(d,now)
- if page in ["train","confirm","form"]:
+ if page in ["train","confirm","form","landmark"]:
   draw_rect(rect,Color(0,.04,.08,.34))
-  if page=="train":drill(d,now)
+  if page=="landmark":landmark_sheet()
+  elif page=="train":drill(d,now)
   elif page=="confirm":confirmation()
   else:
-   sheet("한결 부대","첫 출정",150)
-   img(HAN,985,336,104)
-   img(SPEAR,1140,336,104)
-   row(429,"대장  한결","보병 %d / 10"%mini(10,orders.standby()))
-   if state!="idle":row(507,"출정 현황","부대 활동 중",GOLD)
-   elif orders.standby()>=10:button("pick","목적지 선택",929,496,295)
-   else:button("train_button","훈련소",929,496,295)
+   sheet("한결 부대","첫 출정   /   부대 편성",150)
+   var ready=mini(March.SIZE,orders.standby())
+   medallion(996,324,HAN,57,false)
+   medallion(1156,324,SPEAR,57,false)
+   tx("대장  한결",996,388,19,PAPER,1,1)
+   tx("보병  %d / %d"%[ready,March.SIZE],1156,388,19,PAPER,1,1)
+   for i in March.SIZE:
+    box(932+i*29,410,25,7,JADE if i<ready else Color("35495a"),Color.TRANSPARENT,2)
+   if state!="idle":row(493,"출정 현황","부대 활동 중",GOLD)
+   elif ready>=March.SIZE:
+    tx("출정 준비 완료" if orders.standby()==March.SIZE else "출정 후 대기 병력 %d명"%(orders.standby()-March.SIZE),1076,460,19,JADE,1,1)
+    button("pick","목적지 선택",929,496,295)
+   else:
+    tx("보병 %d명이 더 필요합니다"%(March.SIZE-ready),1076,460,18,GOLD,1,1)
+    button("train_button","훈련소",929,496,295)
   return
  if selecting():
-  info("출정할 붉은 깃발 마을을 선택하세요")
+  info("수비 병력을 보고 붉은 깃발을 고르세요")
   button("fold","취소",1080,foot,159,56,false)
   return
  if map:
   if state=="fight":return
   button("zoom_home_button","본마을",1060,foot,190,59,false)
-  if not enabled() or app.world_map.known():return
+  if app.world_map.known():
+   button("atlas_far","한반도 전도",90,foot,208,59,false)
+   if joining>0.:info("이웃 합류   ·   강나루 길 개방")
+   return
+  if not enabled():return
   match state:
    "idle":
-    button("train_button","훈련소",127,foot,186,59)
-    button("form","부대 편성",516,foot,248,59)
+    var free=not d.get("free_used",false)
+    var enough=orders.standby()>=March.SIZE
+    if free and app.world_map.zoom<=1.05:
+     info("훈련소에서 첫 보병 10명을 받으세요" if orders.level()>0 else "본마을에 훈련소를 먼저 지으세요")
+    button("train_button","훈련소",127,foot,186,59,not enough and orders.level()>0)
+    button("form","부대 편성",516,foot,248,59,enough)
    "ready":button("begin","교전 시작",510,foot,260,59)
    "won":button("return","귀환  ·  %d명 생존"%d.left,490,foot,300,59)
-   "failed":button("retry","패배  ·  귀환 확인",490,foot,300,59)
-   "complete":button("join","이웃 합류 논의",490,foot,300,59)
+   "failed":
+    info("패배   ·   보병을 다시 양성하세요" if orders.standby()<March.SIZE else "패배   ·   대기 병력으로 다시 도전할 수 있습니다")
+    button("retry","귀환 확인",490,foot,300,59)
+   "complete":
+    info("귀환 완료  ·  %d명 생존  ·  %d명 전사"%[d.left,d.size-d.left])
+    button("join","이웃 합류 논의",490,foot,300,59)
  elif enabled():
   button("train_button","훈련소",156,480,182,54)
   if not app.building_menu.visible:button("zoom_out","월드맵",946,480,181,54,false)
 
 func info(s):
- box(432,108,416,49,INK,LINE)
- tx(s,640,140,19,PAPER,1,1)
+ var y=to_local(app.safe).y+89
+ var wide=maxf(350.,bold.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+62.)
+ var x=(1280.-wide)*.5
+ bevel(x,y,wide,46,10,Color("203646fa"),Color("0a1928fb"),Color("c2a06c"),1.2)
+ for edge in [x+15,x+wide-15]:jewel(edge,y+23,3.,GOLD)
+ tx(s,640,y+30,19,PAPER,1,1)
 
 func drill(d,now):
- sheet("보병 양성","훈련소",133)
- img(HALL,1070,311,118)
- row(399,"대기 병력","%d명"%orders.standby(),JADE)
- if orders.level()<1:tx("마을에 훈련소를 먼저 건설하세요.",930,485,18,GOLD)
- elif d.has("training"):row(475,"%d명 양성 중"%d.training.n,"%d초"%ceili(d.training.end-now))
- elif not d.get("free_used",false):button("free","첫 보병 10명 무료 양성",927,480,298)
- elif orders.rules.approved:
-  var stock=int(app.model.state.get("grain",0))-training_count*orders.rules.grain_per_unit
-  tx("양성 후 곡식 %d   ·   출정 필요 %d"%[stock,orders.rules.cost.grain],1076,487,16,RED if stock<orders.rules.cost.grain else JADE,1,1)
-  button("less","−",930,420,57,48,false)
-  button("more","+",1165,420,57,48,false)
-  tx("%d명  ·  %d초"%[training_count,training_count*orders.rules.train_seconds[mini(4,orders.level())-1]],1076,452,19,PAPER,1,1)
-  button("paid","곡식 %d  ·  양성"%[training_count*orders.rules.grain_per_unit],930,500,292)
- else:row(480,"첫 양성","완료",GOLD)
+ var level=orders.level()
+ var need=maxi(0,March.SIZE-orders.standby())
+ sheet("보병 양성","훈련소   Lv.%d"%level if level>0 else "훈련소",105,606)
+ img(HALL,1076,279,120)
+ row(363,"대기 병력","%d명"%orders.standby(),JADE)
+ if level<1:
+  tx("훈련소를 먼저 지으세요",1076,451,18,GOLD,1,1)
+  if app.world_map_open:button("home_build","본마을로 돌아가기",929,505,295)
+  return
+ var seconds=int(orders.rules.train_seconds[mini(4,level)-1])
+ if d.has("training"):
+  var rest=maxf(0.,d.training.end-now)
+  var ratio=clampf(1.-rest/(seconds*d.training.n),0.,1.)
+  row(419,"보병 %d명 양성 중"%d.training.n,"%d초 남음"%ceili(rest),GOLD)
+  box(932,447,288,10,Color("334b5a"))
+  if ratio>.01:box(932,447,288*ratio,10,JADE,Color.TRANSPARENT,3)
+  if app.world_map_open and orders.phase()=="idle":button("form","부대 편성 보기",929,505,295,56,need==0)
+ elif not d.get("free_used",false):
+  tx("첫 보병 10명은 바로 합류합니다",1076,432,18,PAPER,1,1)
+  button("free","보병 10명 무료 양성",927,505,298)
+ else:
+  var cap=int(orders.rules.batch[mini(4,level)-1])
+  var cost=training_count*orders.rules.grain_per_unit
+  var stock=int(app.model.state.get("grain",0))-cost
+  var shortfall=need>0 and orders.phase()=="idle"
+  button("less","−",930,396,57,49,false)
+  button("more","+",1165,396,57,49,false)
+  tx("%d명  ·  %d초"%[training_count,training_count*seconds],1076,428,19,PAPER,1,1)
+  tx("양성 후 곡식 %d   ·   출정 필요 %d"%[stock,orders.rules.cost.grain] if stock>=0 else "곡식 %d 부족"%(-stock),1076,485,17,RED if stock<orders.rules.cost.grain else JADE,1,1)
+  if shortfall and need<=cap and training_count!=need:
+   button("fill","부족분 %d명"%need,929,515,125,56,false,16)
+  if stock>=0:
+   var short_button=buttons.has("fill")
+   button("paid","곡식 %d  ·  양성"%cost,1070 if short_button else 929,515,155 if short_button else 295,56,true,17 if short_button else 21)
+  elif not buttons.has("fill"):tx("양성 인원을 줄이거나 곡식을 모으세요",1076,546,16,DIM,1,1)
+
+func landmark_sheet():
+ var ferry=landmark==3
+ var allied=landmark==int(app.model.state.get("river_neighbor",0))
+ sheet("강나루" if ferry else NAMES[landmark],"지역 기록",134,596)
+ img(ATLAS if ferry else TOWN,1076,317,118)
+ row(414,"상태","길 개방" if ferry else ("합류 완료" if allied else "이웃 마을"),JADE if allied or ferry else GOLD)
+ tx(NAMES[int(app.model.state.river_neighbor)]+"에서 이어진 길" if ferry else ("강나루까지 길이 열렸습니다" if allied else "합류하지 않은 마을입니다"),1076,461,17,PAPER,1,1)
+ button("atlas_far","한반도 전도",929,502,295,56,false)
+
+func explore_region(map):
+ var data=RegionCatalog.REGIONS[map.visiting]
+ var coast=map.visiting=="dongsam"
+ var food="조개" if coast else ("도토리" if map.visiting=="amsa" else "고기")
+ var foot=to_local(Vector2(app.w,app.h)-app.safe).y-92
+ var x=345.
+ bevel(x,foot-39,590,101,14,Color("21394afc"),Color("091a28fa"),GOLD,1.4)
+ jewel(x+27,foot+11,4.,GOLD)
+ tx(data.name,x+52,foot+5,27,PAPER)
+ tx(data.era+"   ·   둘러보기",x+52,foot+37,17,GOLD)
+ line(x+258,foot-20,x+258,foot+43,LINE)
+ tx(data.intro,x+286,foot+4,21,PAPER)
+ tx("대표 먹거리   "+food,x+286,foot+36,18,JADE)
+ button("leave_visit","전도로",1060,foot,190,59,false)
+
 
 func confirmation():
  var map=app.world_map
  var q=orders.quote(map.location(0),map.location(target))
  sheet(NAMES[target],"출정 확인",98,650)
  row(246,"대장  한결","보병 10명")
- row(284,"행군 · 귀환","%d초 · %d초"%[q.out,q.back],BLUE)
- line(930,309,1220,309)
- row(345,"출정 비용","출발 후 잔량",GOLD)
+ row(281,"상대 수비병","%d명"%int(orders.rules.defenders[target-1]),RED)
+ row(316,"행군 · 귀환","%d초 · %d초"%[q.out,q.back],BLUE)
+ line(930,338,1220,338)
+ row(372,"출정 비용","출발 후 잔량",GOLD)
  var enough=true
  for i in 3:
   var k=March.RESOURCES[i]
   var after=int(app.model.state[k])-q.cost[k]
-  var y=389+i*48
+  var y=410+i*46
   img(ICON[i],947,y-8,35)
   tx(["곡식","목재","석재"][i]+"   −%d"%q.cost[k],976,y,20)
-  tx(str(int(after)),1218,y,20,JADE if after>=0 else RED,1,2)
+  tx(str(int(after)) if after>=0 else "%d 부족"%(-after),1218,y,20,JADE if after>=0 else RED,1,2)
   if after<0:enough=false
  if enough and orders.rules.approved:button("send","출정",1060,554,164)
- else:tx("자원 부족" if not enough else "출정 준비 중",1076,591,19,RED)
+ else:tx("자원 부족" if not enough else "출정 준비 중",1142,591,19,RED,1,1)
  button("fold_cancel","취소",929,554,115,56,false)
+
+const ARMY=preload("res://scripts/atlas212/formation.res")
+const AZURE=Color("77dffd")
+const SCARLET=Color("ff9374")
+var last_beat:=""
+var step_gap:=0.
+var last_phase:=""
+var result_at:=-20.
+var joining:=0.
+var last_region:=""
+var landmark:=0
+
+func field_events(now):
+ var state=orders.phase()
+ var d=orders.record()
+ var visible_map=app.world_map_open and not app.modal and not app.map_transition_active and app.world_map.zoom>=.76
+ var beat=""
+ var sound=""
+ if state=="fight" and now>=d.start:
+  var turn=floori((now-d.start)/d.tick)
+  beat=str("strike",d.serial,"/",turn)
+  if turn==0:sound="call"
+  elif fposmod(now-d.start,d.tick)<.25:sound="break" if turn%4==0 else "clash"
+ elif state in ["out","back"]:
+  var step=floori((now-d.depart)/1.1)
+  beat=str(state,d.serial,"/",step)
+  if (step<2 or step%6==0) and d.left>0:sound="boots"
+ if state!=last_phase:
+  if last_phase=="fight" and state in ["back","won"]:
+   if visible_map:
+    app.world_map.queue_redraw()
+    if state=="back":app.world_map.regional_flight()
+   result_at=now
+   if visible_map:app.audio.cue("field_break")
+   sound=""
+  if state=="complete" and last_phase=="back":sound="draft"
+  if state=="ready" and last_phase=="out":sound="draft"
+  if visible_map:app.world_map.queue_redraw()
+  last_phase=state
+ if beat!=last_beat or state in ["complete","ready"]:
+  if visible_map and sound!="" and (sound!="boots" or step_gap<=0.):
+   if sound=="boots":step_gap=.94
+   app.audio.cue("field_"+sound)
+  last_beat=beat
+ if app.world_map_open and app.world_map.visiting!=last_region:
+  last_region=app.world_map.visiting
+  if last_region!="" and not app.modal:app.audio.cue("field_draft")
+
+ if visible_map and now-result_at<.68:queue_redraw()
+
+func foot(pos,w,color):
+ draw_set_transform(pos,0.,Vector2(1.,.39))
+ draw_circle(Vector2.ZERO,w,Color("24180780"))
+ draw_arc(Vector2.ZERO,w,-.45,PI+.45,14,color,2.5,true)
+ draw_set_transform(Vector2.ZERO)
+
+func guard(pos,frame,dir,k,own):
+ foot(pos,19*k,AZURE if own else SCARLET)
+ draw_set_transform(pos,0.,Vector2(-dir*k,k))
+ var src=Rect2(frame%8*144,floori(frame/8.)*120,144,120)
+ draw_texture_rect_region(ARMY,Rect2(-108,-105,144,120),src,Color("d3f5ff") if own else Color("ffccaa"))
+ draw_set_transform(Vector2.ZERO)
+
+func parade(p,count,dir,now):
+ if count<1:
+  medallion(p.x,p.y-26,HAN,48,false)
+  return
+ var walking=not app.reduced_ui_motion()
+ var tempo=fposmod(now,1.)
+ var units=mini(5,count)
+ var tail=p-Vector2(dir*39,1)
+ for j in 8:
+  var u=fposmod(tempo+j*.127,1.)
+  if walking:draw_circle(tail+Vector2(-dir*u*34,j%3*5-u*9),3.+u*6.,Color(.98,.85,.56,.43*(1.-u)))
+ for j in units:
+  var pos=p+Vector2((j%3-1)*24-10*(j/3),14*(j/3)-7)
+  guard(pos,int(fposmod(tempo*12+j*5,12)) if walking else 38,dir,.45,true)
+ var crest=p+Vector2(-dir*8,-80)
+ line(crest.x,crest.y+20,crest.x,crest.y+35,GOLD,2.)
+ draw_set_transform(crest,0.,Vector2(.73,.73))
+ medallion(0,0,HAN,53,false)
+ draw_set_transform(Vector2.ZERO)
+
+func impact(pos,u,big):
+ if u>=1. or u<0. or app.reduced_ui_motion():return
+ var a=1.-u
+ var radius=(58. if big else 38.)*sqrt(u)
+ draw_circle(pos,15.*a,Color(1.,.91,.56,.72*a))
+ draw_circle(pos,26.*a,Color(1.,.71,.21,.23*a))
+ for j in 12:
+  var dir=Vector2.from_angle(j*2.4)
+  var to=pos+dir*radius*(1.+.27*sin(j*32.))+Vector2(0,25*u*u)
+  draw_line(to-dir*13*a,to,Color(1.,.84,.44,a),2.3*a+.15,true)
+ for side in [-1,1]:
+  draw_circle(pos+Vector2(side*(19+u*46),36-u*14),6.+12*u,Color(.98,.77,.48,.42*a))
+
+func rank(at,n,total,sign_dir,phase,heavy,combat):
+ var amount=mini(5,roundi(float(n)*5./total)) if n>0 else 0
+ if n>0:amount=maxi(1,amount)
+ if amount<1:return
+ var team=sign_dir==1
+ var k=.96
+ var rest=app.reduced_ui_motion()
+ for slot in 5:
+  var j=[3,1,0,2,4][slot]
+  if j>=amount:continue
+  var pos=at+Vector2(-sign_dir*[148,101,65,111,165][slot],[-30,-14,7,30,44][slot])
+  var frame=38
+  if combat and not rest:
+   var t=fposmod(phase+.032*(j%3),1.)
+   var thrust=smoothstep(.59,.99,t)-smoothstep(.0,.24,t)+1.
+   var recoil=sin(PI*clampf(t/.27,0.,1.))
+   pos.x+=sign_dir*((38. if heavy else 31.)*thrust-11*recoil)
+   if t<.34:
+    frame=(33+roundi(t/.34*4.)) if heavy else (21+roundi(t/.34*6.))
+   else:frame=(28+floori((t-.34)/.66*5.)) if heavy else (12+floori((t-.34)/.66*9.))
+  guard(pos,frame,sign_dir,k,team)
+
+func battle_strip(d,side,state):
+ var x=397.
+ var y=to_local(app.safe).y+89
+ bevel(x,y,486,68,12,Color("1b3547fa"),Color("0b1726f9"),GOLD)
+ medallion(x+19,y+34,HAN,54,false)
+ medallion(x+467,y+34,SPEAR,56,false)
+ tx("한결   %d"%side.left,x+64,y+30,20,AZURE)
+ tx("수비   %d"%side.right,x+422,y+30,20,SCARLET,1,2)
+ tx("승리" if state=="won" else ("교전 대기" if state=="ready" else "교전 중"),640,y+41,21,GOLD,1,1)
+ for j in 2:
+  var num=side.left if j==0 else side.right
+  var cap=mini(20,int(d.size if j==0 else d.enemy))
+  var w=108./cap
+  for i in cap:
+   box(x+64+i*w if j==0 else x+422-(i+1)*w,y+44,w-2.,7,(AZURE if j==0 else SCARLET) if i<num else Color("43505a"),Color.TRANSPARENT,1)
 
 func party(d,now):
  var map=app.world_map
@@ -654,33 +880,37 @@ func party(d,now):
  var f=clampf((now-d.depart)/(d.arrive-d.depart),0.,1.)
  var start=to_local(map.size*.5+((Vector2(d.home[0],d.home[1])-Vector2.ONE*.5)*map.span()-map.center)*map.zoom)
  var goal=to_local(map.size*.5+((Vector2(d.goal[0],d.goal[1])-Vector2.ONE*.5)*map.span()-map.center)*map.zoom)
- var p=start.lerp(goal,1.-f if state=="back" else f)
- var direction=start.direction_to(goal)
  if state in ["out","back"]:
-  draw_dashed_line(start,goal,Color("fadc8ebf"),3.,10.)
-  var sign_dir=1 if state=="out" else -1
-  for j in 6:
-   var a=fposmod(now*1.7+j*.17,1.)
-   draw_circle(p-direction*sign_dir*a*52.+Vector2(0,sin(j*4.)*8),4+a*7,Color(.94,.77,.5,.55*(1-a)))
-  info("%s  ·  %d명  ·  %d초"%["행군 중" if state=="out" else "귀환 중",d.left,ceili(d.arrive-now)])
-  img(HAN,p.x,p.y-27,62)
+  var away=state=="out"
+  var origin=start if away else goal
+  var dest=goal if away else start
+  var p=origin.lerp(dest,f)
+  draw_dashed_line(origin,dest,Color("331b1280"),5.,10.)
+  draw_dashed_line(origin,dest,Color("ffebb5df"),2.2,10.)
+  if f>.01:draw_line(origin,p,Color("ffde80"),2.2,true)
+  var loss=not away and not d.victory
+  var caption=("행군 중" if away else ("패배  ·  대장 철수" if loss else "귀환 중"))
+  info("%s   ·   %d초"%[caption,maxi(0,ceili(d.arrive-now))] if loss else "%s   ·   %d명   ·   %d초"%[caption,d.left,maxi(0,ceili(d.arrive-now))])
+  parade(p+Vector2(0,16),d.left,1 if dest.x>=origin.x else -1,now)
+  return
+ if state=="ready":
+  for side in [-1,1]:
+   for unit in 3:
+    guard(goal+Vector2(side*(84+23*unit),6+unit*14),38,-side,.63,side==-1)
+  battle_strip(d,d,state)
   return
  var battle=state=="fight"
  var outcome=March.fight(d,now) if battle else d
- var pulse=sin((now-d.start)/d.tick*PI) if battle else 0.
- info("%s   ·   아군 %d명   /   상대 %d명"%[{"fight":"교전 중","won":"승리","ready":"교전 대기"}[state],outcome.left,outcome.right])
- for team in [-1,1]:
-  var count=outcome.left if team==-1 else outcome.right
-  if count<=0:continue
-  var loc=goal+Vector2(team*(78.-pulse*34.),-38)
-  draw_circle(loc,35,Color("114d7b") if team==-1 else Color("913b20"))
-  img(HAN if team==-1 else SPEAR,loc.x,loc.y,63)
-  for j in mini(count,3):
-   img(SPEAR,loc.x+team*(j+1)*22,loc.y+23+sin(j*5.)*13,37)
+ var t=maxf(0.,(now-d.start)/d.tick) if battle else 0.
+ var center=goal+Vector2(0,120 if map.zoom<1.2 else 160)
+ if goal.y<to_local(Vector2(app.w,app.h)-app.safe).y-65:center.y=minf(center.y,to_local(Vector2(app.w,app.h)-app.safe).y-170)
+ var phase=fposmod(t,1.)
+ var heavy=floori(t+(1. if phase>.34 else 0.))%4==0 and t>=.34
 
- if battle:
-  var t=fposmod((now-d.start)/d.tick,1.)
-  var hit=goal+Vector2(0,-39)
-  for j in 8:
-   var u=Vector2.from_angle(j*PI*.25+outcome.turn)
-   draw_line(hit+u*32.*t,hit+u*(17.+26.*t),Color(1,.84,.45,1.-t),3.*(1.-t)+.2,true)
+ rank(center,outcome.left,d.size,1,phase,heavy,battle)
+ rank(center,outcome.right,d.enemy,-1,phase,heavy,battle)
+ if battle and t>=1:impact(center-Vector2(0,33),phase*2.7,heavy)
+ if state=="won":
+  impact(center-Vector2(0,33),(now-result_at)*2.3,true)
+
+ battle_strip(d,outcome,state)

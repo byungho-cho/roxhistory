@@ -186,6 +186,16 @@ var initial_depth:=0.
 var initial_zoom:=1.
 var pinch_origin:=Vector2.ZERO
 
+func show_country()->void:
+	if route_active() or app.atlas.blocking():return
+	clear_input()
+	route=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	route.tween_method(set_atlas_log_zoom,log(zoom),log(FAR),.76 if not app.reduced_ui_motion() else .01)
+
+func record_site(i:int)->void:
+	app.atlas.landmark=i
+	app.atlas.open_page("landmark")
+
 func regional_flight()->void:
 	fly_to("")
 
@@ -389,9 +399,26 @@ func known()->bool:
 func near_home(at:Vector2)->bool:
 	return at.distance_to(pin(0))<minf(105.*zoom,size.y*.17) and at.distance_to(pin(0))<minf(at.distance_to(pin(1)),at.distance_to(pin(2)))
 
+func scouting(i:int)->bool:
+	return i in [1,2] and is_instance_valid(app.atlas) and app.atlas.selecting()
+
+func ferry_route(amount:float)->PackedVector2Array:
+	var a:=pin(int(app.model.state.river_neighbor))
+	var b:=pin(3)
+	var track:=PackedVector2Array()
+	for k in 33:
+		var f:=amount*k/32.
+		var bend:=-sin(f*PI)*.045+sin(f*TAU)*.026
+		track.append(a.lerp(b,f)+a.direction_to(b).orthogonal()*a.distance_to(b)*bend)
+	return track
+
 func tag_rect(i:int)->Rect2:
 	var w:=118. if i==0 else (142. if i==1 else 118.)
-	return Rect2(pin(i)+Vector2(-w*.5,24.*zoom),Vector2(w,33))
+	if scouting(i):w+=60.
+	var pos:=pin(i)+Vector2(-w*.5,24.*zoom)
+	if i==3 and zoom<=1.01:
+		pos.x=minf(pos.x,size.x-w-app.safe.x-14.)
+	return Rect2(pos,Vector2(w,33))
 
 func home_tag()->Rect2:
 	return tag_rect(0)
@@ -410,7 +437,7 @@ func draw_tag(i:int,title:String,rise:float)->void:
 			border.shadow_offset=Vector2(0,2)
 			border.shadow_color=Color("110e0a6b")
 			tags.append(border)
-	var main:=i==0
+	var main:=i==0 or (known() and i==int(app.model.state.river_neighbor))
 	var box:=tag_rect(i)
 	box.position.y+=6.*(1.-rise)
 	var a:=Color(1,1,1,rise)
@@ -426,6 +453,13 @@ func draw_tag(i:int,title:String,rise:float)->void:
 		draw_colored_polygon(PackedVector2Array([q+Vector2(-2.6,0),q+Vector2(0,-3.4),q+Vector2(2.6,0),q+Vector2(0,3.4)]),skin.border_color)
 	var font:Font=app.atlas.bold
 	var font_size:=17 if main else 16
+	if scouting(i):
+		var divider:=box.end.x-80.
+		draw_line(Vector2(divider,box.position.y+7),Vector2(divider,box.end.y-7),Color("b0875d")*a)
+		var troop_count:=int(app.atlas.orders.rules.defenders[i-1])
+		draw_string(font,box.position+Vector2(0,22.5),title,HORIZONTAL_ALIGNMENT_CENTER,box.size.x-70,16,color)
+		draw_string(font,Vector2(divider+1,box.position.y+22.5),"수비 %d"%troop_count,HORIZONTAL_ALIGNMENT_CENTER,66,16,Color("ffbc86")*a)
+		return
 	draw_string(font,box.position+Vector2(0,22.5),title,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,font_size,color)
 
 
@@ -447,16 +481,21 @@ func enter_village(at:Vector2)->void:
 		return
 	if known():
 		var joined:=int(app.model.state.river_neighbor)
-		var pick:=Geometry2D.get_closest_point_to_segment(at,pin(joined),pin(3))
-		if at.distance_to(pick)<12. and at.distance_to(pin(joined))>42.:
-			app.toast("강나루로 이어지는 길입니다.")
+		if at.distance_to(pin(3))<48. or tag_rect(3).has_point(at):
+			record_site(3)
 			return
+		if at.distance_to(pin(joined))>65. and not tag_rect(joined).has_point(at):
+			var track:=ferry_route(1.)
+			for j in range(1,track.size()):
+				if at.distance_to(Geometry2D.get_closest_point_to_segment(at,track[j-1],track[j]))<12.:
+					record_site(3)
+					return
 	for i in (4 if known() else 3):
 		if at.distance_to(pin(i))>clampf(zoom*68.,45.,126.) and not tag_rect(i).has_point(at):continue
 		if i==0:app.toggle_world_map()
-		elif i==3:app.toast("새로 발견한 강나루입니다.")
+		elif i==3:record_site(3)
 		elif app.atlas.enabled() and not known():app.atlas.inspect(i)
-		elif known():app.toast("이웃 마을입니다.")
+		elif known():record_site(i)
 		else:
 			app.story_prompt("neighbor","이웃 마을","이웃과 합류해 강나루까지 길을 열까요?",[
 				{"text":"취소","action":app.close_modal},
@@ -469,7 +508,12 @@ func join_neighbor(i:int)->void:
 	app.close_modal()
 	var state:Dictionary=app.model.state.duplicate(true)
 	state.river_neighbor=i
-	if not app.model.commit(state):app.toast("합류를 저장하지 못했습니다.")
+	if not app.model.commit(state):
+		app.toast("합류를 저장하지 못했습니다.")
+		return
+	app.atlas.joining=2.6
+	app.audio.cue("field_oath")
+	regional_flight()
 	queue_redraw()
 
 func draw_region()->void:
@@ -510,11 +554,25 @@ func draw_region()->void:
 		draw_string(FONT,label.position+Vector2(0,27),labels[0],HORIZONTAL_ALIGNMENT_CENTER,146,18,Color("fff1d4")*Color(1.,1.,1.,far))
 		if zoom<=.34:return
 	if known() and bridge>.86 and zoom>=.76:
-		var start:=pin(app.model.state.river_neighbor)
-		draw_dashed_line(start,pin(3),Color("ffdf84"),3.,9.,true,true)
+		var amount:=1. if app.reduced_ui_motion() else smoothstep(0.,1.,(2.6-float(app.atlas.joining))/1.15)
+		var road:=ferry_route(amount)
+		var tip:=road[32]
+		if amount>.01:
+			draw_polyline(road,Color("71431e99"),8.*zoom,true)
+			draw_polyline(road,Color("f5c074ee"),4.5*zoom,true)
+			draw_polyline(road,Color("ffe4a7db"),1.8*zoom,true)
+			for dot in range(4,32,4):
+				draw_circle(road[dot],2.7*zoom,Color("fff6cf"))
+		if amount<1.:
+			draw_circle(tip,12,Color("ffdc7877"))
+			draw_circle(tip,5,Color("fff3c3"))
 	var detail:=smoothstep(.34,.79,zoom)
 	for i in (4 if known() else 3):
 		var at:=pin(i)
+		if i!=0 and app.atlas.orders.phase() in ["won","fight"] and i!=app.atlas.orders.record().target:
+			var field:Vector2=pin(app.atlas.orders.record().target)+Vector2(0,160.)*app.atlas.scale.x
+			if absf(field.x-at.x)<230.*app.atlas.scale.x and absf(field.y-at.y)<100.*app.atlas.scale.y:continue
+		if i==3 and app.atlas.joining>1.5 and not app.reduced_ui_motion():continue
 		if i==0:
 			app.atlas.village(self,at,zoom,detail)
 		elif bridge<.48:continue
@@ -522,7 +580,10 @@ func draw_region()->void:
 			var dim:=Vector2(86,76)*zoom*detail
 			draw_texture_rect(HUTS[i],Rect2(at-dim*.5,dim),false)
 		else:
-			app.atlas.town(self,at,zoom*detail*smoothstep(.48,.84,bridge),false)
+			var ally:=known() and i==int(app.model.state.river_neighbor)
+			var occupied:bool=app.atlas.orders.phase() in ["won","back","complete"] and app.atlas.orders.record().get("victory",false) and app.atlas.orders.record().get("target")==i
+			app.atlas.town(self,at,zoom*detail*smoothstep(.48,.84,bridge),false,ally or occupied)
 		if bridge<.84 or zoom<.76:continue
 		var rise:=smoothstep(.84,1.,bridge)*smoothstep(.76,.98,zoom)
+		if app.atlas.orders.phase() in ["fight","ready","won"] and (i!=0 or app.atlas.orders.phase()!="ready"):continue
 		draw_tag(i,labels[i],rise)

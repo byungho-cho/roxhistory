@@ -104,13 +104,13 @@ func _ready() -> void:
 	start_button=FigmaArt.button(surface,"gold",Rect2(5,454,420,84),enter_text,_enter_home,app)
 	start_button.name="RegionStart";start_button.enable_art_feedback()
 	return_button=DemoButton.new();surface.add_child(return_button)
-	return_button.name="ReturnToAmsa";return_button.accessibility_name=home_name+("로 돌아가기" if home_name=="전곡리" else "으로 돌아가기")
+	return_button.name="ReturnToAmsa";return_button.accessibility_name="이 지역 둘러보기" if selector and selector.atlas_map else home_name+("로 돌아가기" if home_name=="전곡리" else "으로 돌아가기")
 	return_button.position=Vector2(10,455);return_button.size=Vector2(410,77)
 	for mode in ["normal","hover","pressed","disabled","focus"]:
 		return_button.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
 	frame(return_button,Rect2(0,0,410,77),Color("153337"),Color("d4a15f"),14,2)
 	frame(return_button,Rect2(5,5,400,64),Color("255055"),Color("58817b"),11,2)
-	FigmaArt.text(return_button,home_name+("로 돌아가기" if home_name=="전곡리" else "으로 돌아가기"),Rect2(0,0,410,74),33,FigmaArt.BODY,Color("fff0c9"))
+	FigmaArt.text(return_button,"이 지역 둘러보기" if selector and selector.atlas_map else home_name+("로 돌아가기" if home_name=="전곡리" else "으로 돌아가기"),Rect2(0,0,410,74),33,FigmaArt.BODY,Color("fff0c9"))
 	return_button.pressed.connect(_return_home)
 	return_button.enable_art_feedback()
 	var close:=DemoButton.new();close.name="CloseRegionDetails";close.text="×";close.position=Vector2(354,-19);close.size=Vector2(80,80);close.set_meta("semantic_text","지역 상세 접기")
@@ -122,7 +122,9 @@ func _ready() -> void:
 	close.pressed.connect(func():selector.collapse_card())
 
 func _return_home() -> void:
-	selector.focus_home()
+	if selector and selector.atlas_map:
+		selector.atlas_map.fly_to(current_key)
+	else:selector.focus_home()
 
 func show_region(key:String) -> void:
 	if key==current_key:return
@@ -142,6 +144,8 @@ func show_region(key:String) -> void:
 	var data:Dictionary=RegionCatalog.REGIONS[key]
 	title_label.text=data.name;era_label.text=data.era
 	intro_label.text={"amsa":"한강 기슭에 나무를 모아\n우리 마을의 첫 움집을 지어 보세요.","jeongok":"강가에서 주운 돌을 다듬어\n사냥에 쓸 도구를 만들던 곳이에요.","dongsam":"바다에서 조개를 캐던 사람들의\n흔적이 조개더미로 남아 있어요."}[key]
+	if selector and selector.atlas_map and is_home(key):
+		intro_label.text="강나루까지 길이 열렸습니다.\n마을로 돌아가 정착지를 살펴보세요." if selector.atlas_map.known() else "우리 마을입니다.\n마을로 돌아가 정착지를 살펴보세요."
 	state.text=("내 마을" if selector and selector.atlas_map else "시작 마을") if is_home(key) else "둘러보기"
 	var style:=StyleBoxFlat.new()
 	style.bg_color=Color("6a370e") if is_home(key) else Color("254455")
