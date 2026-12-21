@@ -54,7 +54,10 @@ var quiet:=0.
 var progress:=0.
 
 var utility:=Glass.new(true)
-var profile:=Glass.new()
+var profile:=Glass.new(true)
+var profile_blur:=Glass.new(false,true)
+var profile_group:=CanvasGroup.new()
+var profile_content:=Node2D.new()
 var resource_capacities:Dictionary={}
 var refill_targets:Dictionary={}
 const REFILL_DELAY:=0.75
@@ -145,7 +148,11 @@ func cell_end(i:int)->float:
 
 func _init(owner_app: Node) -> void: app=owner_app
 func _ready() -> void:
-	for layer in [supply_blur,utility_blur,profile]:add_child(layer)
+	for layer in [supply_blur,utility_blur,profile_blur,profile_group]:add_child(layer)
+	profile_group.self_modulate.a=.90
+	profile_group.add_child(profile_content)
+	profile_content.add_child(profile)
+	profile_content.draw.connect(draw_profile)
 	add_child(rail_group)
 	rail_group.add_child(rail_content)
 	rail_content.add_child(supplies)
@@ -189,7 +196,9 @@ var guide_only:=false:
 	set(value):
 		guide_only=value
 		if value:progress=1.
-		if is_node_ready():layout_refill_targets()
+		if is_node_ready():
+			layout_refill_targets()
+			queue_redraw()
 var hud_reveal:=1.
 func reveal_standard_hud(fraction:float)->void:
 	hud_reveal=clampf(fraction,0.,1.)
@@ -628,35 +637,51 @@ func profile_values()->Dictionary:
 		"xp":clampf(float(growth.xp)/needed,0,1) if needed>0 else 1.0,
 		"settlement":clampf(app.model.built_count()/3.0,0,1)}
 
-func _draw()->void:
-	if not is_instance_valid(app.world) or app.model.state.is_empty():
-		for layer in [supply_blur,utility_blur,profile,rail_group]:layer.hide()
-		return
+func draw_profile()->void:
+	if not is_instance_valid(app.world) or app.model.state.is_empty():return
 	var font:=VillageHudArt.font()
 	var k:=VillageHudArt.factor(app)
-	var origin:=VillageHudArt.inset(app)
-	rail_group.show()
-	if guide_only:
-		profile.hide()
-		rail_content.queue_redraw()
-		return
+	var amount:=detail_amount()
+	var at:=VillageHudArt.inset(app)-Vector2(0,(1.-hud_reveal)*88.*k)
+	var height:=lerpf(45.,76.,amount)
+	for layer in [profile,profile_blur]:layer.place(at+Vector2(0,3)*k,Vector2(312,height),k)
 	var values:=profile_values()
 	growth_goal=Vector2(values.xp,values.settlement)
 	if shown_growth.x<0 or app.reduced_ui_motion():shown_growth=growth_goal
+	var canvas:=profile_content
+	var center:=Vector2(lerpf(25.,40.,amount),3.+height*.5)
+	var zoom:=lerpf(.58,1.,amount)
+	canvas.draw_set_transform(at+k*(center-Vector2(40,41)*zoom),0,Vector2.ONE*k*zoom)
+	canvas.draw_circle(Vector2(40,41),29.5,Color("0c191f"),true,-1,true)
+	canvas.draw_texture_rect(portrait,Rect2(7.8,6.35,60.5,69),false)
+	canvas.draw_arc(Vector2(40,41),30.,0.,TAU,64,Color("e3bf81"),1.2,true)
+	canvas.draw_arc(Vector2(40,41),32.5,3.85,5.5,32,Color("ffe1a384"),1.,true)
+	canvas.draw_set_transform(at,0,Vector2.ONE*k)
+	var label:=Vector2(lerpf(52.,83.,amount),lerpf(33.,29.,amount))
+	canvas.draw_string_outline(font,label,values.name,HORIZONTAL_ALIGNMENT_LEFT,148,20,3,Color("253121d0"))
+	canvas.draw_string(font,label,values.name,HORIZONTAL_ALIGNMENT_LEFT,148,20,Color("fff1d4"))
+	canvas.draw_string(font,Vector2(235,label.y-1),"Lv. %d"%values.level,HORIZONTAL_ALIGNMENT_RIGHT,59,14,Color("f4ce88"))
+	if amount>0.:
+		canvas.draw_set_transform(at+Vector2(0,30.*(1.-amount))*k,0,Vector2(1.,amount)*k)
+		for i in 2:
+			canvas.draw_string(font,Vector2(83,49+i*17),"경험치" if i==0 else "정착",HORIZONTAL_ALIGNMENT_LEFT,54,13,Color("d5dfdb"))
+			display_gauge(canvas,Rect2(137,43+i*17,157,4),shown_growth[i],Color("87c9eb") if i==0 else BASE_BAR)
+	canvas.draw_set_transform(Vector2.ZERO)
 
-	var profile_at:=origin-Vector2(0,(1.-hud_reveal)*88.*k)
-	draw_set_transform(profile_at,0,Vector2.ONE*k)
-	profile.place(profile_at+Vector2(0,3)*k,Vector2(312,76),k)
-	draw_circle(Vector2(40,41),29.5,Color("0c191f"),true,-1,true)
-	draw_texture_rect(portrait,Rect2(7.8,6.35,60.5,69),false)
-	draw_arc(Vector2(40,41),30.,0.,TAU,64,Color("e3bf81"),1.2,true)
-	draw_arc(Vector2(40,41),32.5,3.85,5.5,32,Color("ffe1a384"),1.,true)
-	hud_text(font,Vector2(83,29),values.name,148,20)
-	draw_string(font,Vector2(235,28),"Lv. %d"%values.level,HORIZONTAL_ALIGNMENT_RIGHT,59,14,Color("f4ce88"))
-	for i in 2:
-		draw_string(font,Vector2(83,49+i*17),"경험치" if i==0 else "정착",HORIZONTAL_ALIGNMENT_LEFT,54,13,Color("d5dfdb"))
-		display_gauge(self,Rect2(137,43+i*17,157,4),shown_growth[i],Color("87c9eb") if i==0 else BASE_BAR)
-	draw_set_transform(Vector2.ZERO)
+func _draw()->void:
+	if not is_instance_valid(app.world) or app.model.state.is_empty():
+		for layer in [supply_blur,utility_blur,profile_blur,profile_group,rail_group]:layer.hide()
+		return
+	var font:=VillageHudArt.font()
+	var k:=VillageHudArt.factor(app)
+	rail_group.show()
+	if guide_only:
+		profile_group.hide()
+		profile_blur.hide()
+		rail_content.queue_redraw()
+		return
+	profile_group.show()
+	profile_content.queue_redraw()
 	rail_content.queue_redraw()
 	var center:=minimap_center()+Vector2(155.*k*(1.-hud_reveal),0)
 	var points:=PackedVector2Array();var uv:=PackedVector2Array()
@@ -683,10 +708,6 @@ func _draw()->void:
 	var dot:=center+(normalized*120.7*k).limit_length(55*k)
 	draw_location_marker(dot,(dot-center).angle()-PI*.5 if dot.distance_to(center)>43*k else 0.0)
 	draw_set_transform(Vector2.ZERO)
-
-func hud_text(font: Font,at: Vector2,value: String,width: int,point: int,align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	draw_string_outline(font,at,value,align,width,point,3,Color("253121d0"))
-	draw_string(font,at,value,align,width,point,Color("fff1d4"))
 
 func draw_location_marker(at:Vector2,angle:float=0.0)->void:
 	# Twice the former 7.2 x 6 size. Tip stays exactly on projected player position.

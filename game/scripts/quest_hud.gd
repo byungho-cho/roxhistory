@@ -74,6 +74,8 @@ func _ready() -> void:
 	title = caption(self,"",Rect2(47,0,width-97,HEADER),18,Color("f4ce88"))
 	title.z_index=3
 	title.clip_text=true
+	title.add_theme_color_override("font_outline_color",Color("101b20"))
+	title.add_theme_constant_override("outline_size",2)
 	toggle = QuestRewards.art_button(app,self,"QuestToggle",Rect2(width-50,0,50,HEADER),app.toggle_quest,"")
 	toggle.z_index=3
 	toggle.set_meta("semantic_text","퀘스트 상세 펼침·접힘")
@@ -91,6 +93,9 @@ func _ready() -> void:
 	var number := caption(badge,"",Rect2(0,0,82,23),12,Color("342b17"))
 	number.name="Count"
 	number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	for item in [glass,title,emblem,arrow]:item.self_modulate.a=.90
+	badge.modulate.a=.90
+	body.modulate.a=.90
 	refresh(true)
 
 func caption(parent: Control,value: String,rect: Rect2,font_size: int,tint := INK) -> Label:
@@ -282,7 +287,23 @@ func finish_claim() -> void:
 		row.position.y=former[index]
 		row.create_tween().tween_property(row,"position:y",final_y,.23).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+var summary_progress:=-1.0
+func sync_summary()->void:
+	if not is_instance_valid(app.chrome) or app.map_transition_active:return
+	var guided:bool=app.chrome.fixed_resources() or (is_instance_valid(app.tutorial) and app.tutorial.active())
+	var amount:float=1. if guided or reward_sample or busy else app.chrome.detail_amount()
+	if summary_progress==amount:return
+	if not app.chrome.guide_only and app.chrome.hud_reveal>=1.:
+		position.y=VillageHudArt.inset(app).y+lerpf(61.,92.,amount)*scale.y
+	summary_progress=amount
+	title.add_theme_color_override("font_color",Color("fff5dc").lerp(Color("f4ce88"),amount))
+	if not busy:
+		if motion and motion.is_valid():motion.kill()
+		set_body_height(body_target*amount if app.quest_expanded else 0.)
+	update_toggle()
+
 func _process(delta: float) -> void:
+	sync_summary()
 	if current==3 and is_instance_valid(instruction) and app.screen=="play" and app.model.state.get("guided_intro",false) and is_instance_valid(app.build_side) and is_instance_valid(app.build_preview):
 		var text:="‘건설’에서 움집을 지어 보세요."
 		if app.model.pending_construction_count("hut")>0:text="움집을 짓고 있어요."
@@ -317,7 +338,7 @@ func sample_active() -> bool:
 	return reward_sample
 
 func expanded() -> bool:
-	return bool(app.quest_expanded)
+	return bool(app.quest_expanded) and summary_progress!=0.
 
 func show_sample() -> void:
 	var choices: Array[int] = [3,4,5,6,7]

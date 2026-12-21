@@ -277,8 +277,12 @@ func camera_modal()->bool:
 	return modal and is_instance_valid(overlay) and overlay.name=="CompactUpgradeOverlay"
 
 func toggle_quest()->void:
-	quest_expanded=not quest_expanded
-	if is_instance_valid(quest_hud):quest_hud.fold()
+	if is_instance_valid(quest_hud) and quest_hud.summary_progress==0. and is_instance_valid(chrome):
+		quest_expanded=true
+		chrome.toggle_resources()
+	else:
+		quest_expanded=not quest_expanded
+		if is_instance_valid(quest_hud):quest_hud.fold()
 	audio.cue("quest_click")
 
 var popup_sound_revision := 0
