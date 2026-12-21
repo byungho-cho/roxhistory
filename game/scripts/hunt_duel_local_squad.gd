@@ -470,6 +470,8 @@ var uram_combo := UramCombo.new()
 var approved_parry: RES060Parry
 var approved_parry_event := {}
 var approved_taunt_event := {}
+const Stone = preload("res://scripts/stone218/run.gd")
+var stone:Dictionary={}
 var story_encounter: Dictionary = {}
 var story_allied_growth: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0]
 var story_party_stats: Array[Dictionary] = []
@@ -605,6 +607,7 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	if not joins.is_empty(): story_join_slot = opening.size()
 	ally_slots = 5 if free_formation else 3
 	story_encounter = row.duplicate(true)
+	stone=story_encounter.get("stone",{})
 	var members := party.duplicate()
 	if "han" in members: members[members.find("han")] = "hangyeol"
 	special_choice = LinkBook.new().choose(members)
@@ -1144,13 +1147,27 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 				u.max_hp=int(_campaign_ally_stats(i).hp)
 			else:
 				var n:=int(story_encounter.number)
-				var stats:=ChapterEnemyLevels.Expansion.stats(n,i-ally_slots) if n>10 else ChapterEnemyLevels.prey_stats(n,id)
+				var stats:=ChapterEnemyLevels.Expansion.stats(31,0) if not stone.is_empty() and n==40 and i>ally_slots else ChapterEnemyLevels.Expansion.stats(n,i-ally_slots) if n>10 else ChapterEnemyLevels.prey_stats(n,id)
 				if n>10:u.next+=.37*(i-ally_slots)
 				u.max_hp=int(stats.hp)
 				u.level=int(stats.level)
 				u.basic_damage=int(stats.attack)
 				u.skill_damage=int(stats.skill)
 			u.hp = 0 if dormant else u.max_hp
+			if not stone.is_empty():
+				if ally:
+					u.stone_shield=0
+					if not dormant:
+						var snap:Dictionary=stone.units[Hunt.FORMATION_HERO_IDS[i]]
+						u.hp=snap.hp
+						u.max_hp=snap.max_hp
+						u.stone_shield=snap.shield
+				else:
+					var scale_pair:Array=Stone.TUNING[int(stone.wave)-1]
+					u.max_hp=maxi(1,roundi(u.max_hp*scale_pair[0]*.01*(100-stone.effects.get("WOU",0))*.01))
+					u.hp=u.max_hp
+					u.basic_damage=roundi(u.basic_damage*scale_pair[1]*.01)
+					u.skill_damage=roundi(u.skill_damage*scale_pair[1]*.01)
 			u.sp = _story_opening_charge(i) if ally and not dormant else 0.0
 			if i == 2: u.bom_close = false
 		if i==0 and story_han_view!=null and story_han_view.hunt137 and story_join_slot!=1:
@@ -3526,8 +3543,10 @@ func _miss(i:int,j:int,key:String)->void:
 	if wildlife_audio != null and i >= ally_slots: wildlife_audio.cancel(i)
 	hits.append({"from":i,"target":j,"type":key,"result":"miss"})
 
-func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false, shatter := false, break_locked := false) -> void:
+func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false, shatter := false, break_locked := false, move_kind:="skill") -> void:
 	var target:=units[j]
+	if not stone.is_empty():
+		amount=Stone.hit(amount,stone.effects,j>=ally_slots,move_kind)
 	var hp_before := int(target.hp)
 	var raw_damage := amount
 	if j < ally_slots and elapsed < maxf(float(target.get("protected_until",0.)),float(target.get("guest_shield",0.))):
@@ -3541,6 +3560,7 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := fa
 			large = true
 	if j < ally_slots and target.has("grace_until"):
 		amount = Blessing.damage(target,elapsed,raw_damage,amount)
+	if not stone.is_empty() and j<ally_slots:amount=Stone.absorb(target,amount)
 	target.hp=maxi(0,hp_before-amount)
 	if j >= ally_slots and hp_before > 0 and target.hp == 0 and not story_encounter.is_empty():
 		last_defeated_prey = j
@@ -3674,7 +3694,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		big_hit=true
 		locked = units[i].get("break_locked",false) and j==units[i].get("single_lock",-1)
 		units[i].erase("break_locked")
-	_subtract_hp_and_show(j, amount, han_cut_index, big_hit, i == 1 and key == "counter", locked)
+	_subtract_hp_and_show(j, amount, han_cut_index, big_hit, i == 1 and key == "counter", locked, key)
 	if uram_res072 != null and i == 1 and key == "attack" and not uram_res072.basic.is_empty() and target.hp < hp_before:
 		uram_res072.basic.hit_at = elapsed
 		if not uram_res072.basic.has("origin"):

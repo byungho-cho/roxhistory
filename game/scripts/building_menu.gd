@@ -3,6 +3,7 @@ extends Control
 const Skin204=preload("res://scripts/village_ui.gd")
 var app:Node
 var selected_key:=""
+var stone_gate:DemoButton
 var upgrade_button:DemoButton
 var demolish_button:DemoButton
 var saved_camera_offset:=Vector2.ZERO
@@ -150,6 +151,10 @@ func _ready()->void:
 		line.add_theme_font_override("font",VillageHudArt.font())
 		line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	stone_gate=app.button(rows,"반구대 던전",open_stone,true)
+	stone_gate.name="BangudaeGate"
+	stone_gate.custom_minimum_size=Vector2(170,42)
+	stone_gate.hide()
 	info.resized.connect(position_info)
 	app.model.changed.connect(func():state_dirty=true)
 	hide()
@@ -411,6 +416,7 @@ func refresh_actions()->void:
 	state_dirty=false
 	var i:=index()
 	var owned:Dictionary=app.model.lookup_building(selected_key)
+	stone_gate.visible=owned.get("kind","")=="shrine"
 	if owned.is_empty():close();return
 	var upgrade_reason:String=app.building_workflow.upgrade_block_reason(app.model.chief_level()+1,false) if selected_key=="chief" else app.building_workflow.owned_upgrade_reason(selected_key,false)
 	upgrade_button.disabled=not upgrade_reason.is_empty();upgrade_button.hint_text=upgrade_reason
@@ -540,6 +546,10 @@ func _process(_delta:float)->void:
 		if ResidentJobs.BUILDING_JOBS.has(selected_key.get_slice(":",0)):
 			refresh_info(app.model.lookup_building(selected_key))
 	refresh()
+func open_stone()->void:
+	close()
+	preload("res://scripts/stone218/screen.gd").open(app)
+
 func upgrade()->void:
 	var key:=selected_key
 	close()

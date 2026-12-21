@@ -1778,7 +1778,7 @@ func check_village_gate(delta:float)->void:
 			if model.pending_construction_count("shrine")>0:
 				toast("신당이 완공되면 반구대 돌문이 열립니다.")
 			elif model.chief_level()<BuildingRules.REQUIRED_HQ.shrine:
-				toast("반구대 돌문 · 신당 건설에 촌장집 Lv.3 필요")
+				toast("반구대 돌문 · 신당 건설에 촌장집 Lv.4 필요")
 			else:
 				story_prompt("gate","반구대의 숨은 길","신당을 완공하면 반구대 돌문이 열립니다.",[{"text":"나중에","action":close_modal},{"text":"건설 메뉴","action":gate_construction,"primary":true}])
 			return
@@ -3015,6 +3015,7 @@ func restore_last_hunt_stage() -> void:
 	hunt_prey_id = _hunt_lead_species(restored)
 
 func remember_hunt_setup() -> bool:
+	if has_meta("stone_run"):return true
 	# Save setup only: never persist combat HP/SP, clocks, casts or outcome.
 	# Codex replay and the hidden parry layout probe must not change this state.
 	if model.state.is_empty(): return true
@@ -3578,6 +3579,9 @@ func retry_hunt() -> void:
 	show_screen("hunt")
 
 func close_hunt() -> void:
+	if has_meta("stone_run"):
+		preload("res://scripts/stone218/screen.gd").leave(self)
+		return
 	if screen!="hunt":return
 	if not remember_hunt_setup(): return
 	hunt = null

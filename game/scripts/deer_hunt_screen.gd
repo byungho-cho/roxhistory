@@ -15,6 +15,10 @@ var formation_vs_enemy: TextureRect
 var prep_tags:Array[Control]=[]
 var chapter_one_solo:=false
 var chapter_story_encounter: Dictionary = {}
+var stone_run:Dictionary={}
+var stone_display:Label
+const Stone = preload("res://scripts/stone218/run.gd")
+const StoneUI = preload("res://scripts/stone218/screen.gd")
 var prep_ally_count := 3
 var prep_ally_indices: Array[int] = []
 var party_picker: Control
@@ -428,6 +432,7 @@ func _ready() -> void:
 		finish_record_entry()
 
 func _entry_field() -> void:
+	stone_run=app.get_meta("stone_run",{})
 	rules.external_auto_skills = true
 	chapter_story_number = int(app.chapter_one_story_number(int(app.hunt_stage)))
 	use_common_meadow = chapter_story_number > 0
@@ -462,10 +467,23 @@ func _entry_field() -> void:
 			battle_toggles_unlocked=ChapterOneCatalog.is_unlocked(4,completed)
 	# A replay, including a solo replay, uses the same freely selected campaign roster.
 	var completed: Dictionary = app.chapter_one_story_completions()
-	if FormationPolicy.free_selection(chapter_story_number,completed):
+	if not stone_run.is_empty() or FormationPolicy.free_selection(chapter_story_number,completed):
 		chapter_story_preview = true
 		chapter_story_encounter = ChapterOneCatalog.playable_encounter(chapter_story_number,completed,app.hunt_recruitment_clears())
 		var chosen := HuntParty.active_party(app.model.state, _eligible_hunt_party())
+		if not stone_run.is_empty():
+			chosen.clear()
+			for id in stone_run.party:
+				if stone_run.units[id].hp>0:chosen.append(id)
+			chapter_story_encounter.free_formation=true
+			chapter_story_encounter.free_replay=true
+			chapter_story_encounter.first_visit=false
+			chapter_story_encounter.seconds=stone_run.remaining
+			chapter_story_encounter.stone=stone_run
+			chapter_story_encounter.schedule=[[10,20,30],[12,20,30],[13,18,24]][int(stone_run.wave)-1]
+			if stone_run.wave==3:
+				chapter_story_encounter.prey.append("forest")
+				chapter_story_encounter.forest_species.append("Marten")
 		prep_ally_indices.clear()
 		for id in chosen: prep_ally_indices.append(FORMATION_HERO_IDS.find(id))
 		prep_ally_count = chosen.size()
@@ -485,6 +503,7 @@ func _entry_field() -> void:
 		rules.rally_fifths.append_array([0,0])
 	for i in _formation_slot_count():
 		var level: int = HeroGrowth.read(app.model.state, HeroGrowth.HEROES[i]).level
+		if not stone_run.is_empty() and HeroGrowth.HEROES[i] in stone_run.units:level=stone_run.units[HeroGrowth.HEROES[i]].level
 		if i < 3: rules.apply_growth(i, HeroGrowth.secondary_effect_multiplier(level))
 		if chapter_story_number > 0:
 			var stats := HeroGrowth.equipped(app.model.state, HeroGrowth.HEROES[i], level)
@@ -1361,6 +1380,7 @@ func _formation_slot_count() -> int:
 	return 5 if _free_formation() else 3
 
 func _eligible_hunt_party() -> Array:
+	if not stone_run.is_empty():return chapter_story_encounter.party
 	if not _free_formation(): return chapter_story_encounter.get("opening_party",ChapterOneCatalog.SOLO)
 	var result: Array = []
 	for id in FormationPolicy.HEROES:
@@ -2682,6 +2702,7 @@ func _choose_hunt_cell(hero:int,reserved:Array[int]) -> void:
 
 
 func _persist_hunt_formation(automatic := false) -> bool:
+	if not stone_run.is_empty():return true
 	if not formation_changed and not automatic:
 		return app.remember_hunt_setup()
 	var next:Dictionary = app.model.state.duplicate(true)
@@ -4574,6 +4595,11 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	return true
 
 func _process(delta: float) -> void:
+	if not stone_run.is_empty() and not result_shown:
+		if arrival_finished and settle_age>.19 and not running and not combat_layout and transition_elapsed<0 and not app.modal:
+			start_combat()
+		if running and is_instance_valid(chapter_story_battle):
+			_stone_status()
 	if is_instance_valid(guide25):guide25.update_state()
 	if is_instance_valid(chapter_closing):return
 	_stage_combat_frame()
@@ -5937,8 +5963,32 @@ func _finish_visual_ready() -> bool:
 
 var chapter_closing: Control
 
+func _stone_status()->void:
+	if not is_instance_valid(stone_display):
+		stone_display=app.label(self,"",15,Color("fff1c6"))
+		stone_display.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		stone_display.add_theme_color_override("font_outline_color",Color("111d26"))
+		stone_display.add_theme_constant_override("outline_size",5)
+		stone_display.position=Vector2(25,95)
+		stone_display.z_index=100
+	var rows:=PackedStringArray(["물빛 석단  %d / 3"%stone_run.wave])
+	for key in stone_run.history:
+		var card:Array=Stone.CARDS.data[key]
+		rows.append("%s  %d%%"%[card[1],card[3]])
+	for i in chapter_story_battle.ally_slots:
+		var unit:Dictionary=chapter_story_battle.units[i]
+		var hero:String=HeroGrowth.HEROES[i]
+		if hero in stone_run.units:
+			var shield:int=unit.get("stone_shield",0)
+			rows.append(StoneUI.HERO_NAMES[hero]+"  "+("전투 불능" if unit.hp<=0 else str(unit.hp)+("  보호막 %d"%shield if shield else "")))
+	stone_display.text="\n".join(rows)
+
 func show_result() -> void:
 	if result_shown: return
+	if not stone_run.is_empty():
+		result_shown=true
+		StoneUI.result.call_deferred(app,chapter_story_battle,rules.outcome=="win")
+		return
 	result_shown = true
 	if is_instance_valid(han_hunt_trace):
 		han_hunt_trace.clear()

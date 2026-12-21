@@ -3,7 +3,7 @@ extends RefCounted
 
 const KINDS := ["chief", "hut", "outpost", "hearth", "training", "shrine", "farm", "stone_store", "wood_store"]
 const FACILITY_KINDS := ["hearth", "training", "shrine", "farm", "stone_store", "wood_store"]
-const REQUIRED_HQ := {"chief":0,"hut":1,"hearth":2,"training":2,"shrine":3,"outpost":3,"farm":1,"stone_store":1,"wood_store":1}
+const REQUIRED_HQ := {"chief":0,"hut":1,"hearth":2,"training":2,"shrine":4,"outpost":3,"farm":1,"stone_store":1,"wood_store":1}
 const DURATIONS := [10.0,30.0,120.0,300.0]
 const SHRINE_DURATIONS := [30.0,60.0,300.0,600.0]
 const DEVELOPMENT_DURATION := 5.0
