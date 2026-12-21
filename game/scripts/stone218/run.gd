@@ -7,6 +7,57 @@ const STAGES := [32,38,40]
 const TUNING := [[100,100],[120,110],[150,125]]
 const CLOCK := 300.0
 const ROLE := "무예"
+# Numbers are final per-unit HP, normal hit and telegraph damage (v0.2).
+# Unversioned water runs keep their original 0.570.583 roster and tuning.
+const ROOMS := {
+ "bangudae_water":{"title":"물빛 석단","role":ROLE,"book":2,"boss":"큰 멧돼지","stage":40,"tint":"ffb89d","waves":[
+  [["forest",9000,32],["forest",9000,32]],
+  [["forest",7750,28],["juvenile",9500,35],["juvenile",9500,35]],
+  [["adult",36000,49,361],["juvenile",7250,30]]]},
+ "bangudae_echo":{"title":"메아리 회랑","role":"수호","book":1,"boss":"회색늑대","stage":20,"tint":"a6dcff","waves":[
+  [["Wolf",8650,34],["Wolf",8650,34]],
+  [["Wolf",8900,33],["Wolf",8900,33],["Boar",9750,36]],
+  [["Wolf",35250,50,343],["Wolf",7500,32]]]},
+ "bangudae_shade":{"title":"물그늘 제단","role":"지혜","book":3,"boss":"호랑이","stage":30,"tint":"b5efc2","waves":[
+  [["ForestFox",8750,33],["ForestFox",8750,33]],
+  [["ForestFox",8500,32],["ForestFox",8500,32],["Wolf",10000,37]],
+  [["Tiger",35750,51,352],["ForestFox",7250,30]]]},
+ "bangudae_deep":{"title":"깊은 석실","role":"술법","book":4,"boss":"불곰","stage":40,"tint":"dcc3ff","waves":[
+  [["BlackBear",9400,31],["BlackBear",9400,31]],
+  [["BlackBear",9200,32],["BlackBear",9200,32],["Wolf",8900,33]],
+  [["BrownBear",37000,48,370],["BlackBear",7400,29]]]}
+}
+
+static func modern(run:Dictionary)->bool:
+	return run.get("layout",0)==2
+
+static func wave_data(run:Dictionary)->Array:
+	return ROOMS[run.room].waves[int(run.wave)-1]
+
+static func configure(row:Dictionary,run:Dictionary)->void:
+	row.schedule=[[10,20,30],[12,20,30],[13,18,24]][int(run.wave)-1]
+	if not modern(run):
+		if run.wave==3:
+			row.prey.append("forest")
+			row.forest_species.append("Marten")
+		return
+	row.prey=[]
+	row.forest_species=[]
+	row.dangerous=[]
+	row.charges=0
+	row.prey_level=20
+	for data in wave_data(run):
+		var boss:bool=data.size()==4
+		row.forest_species.append(data[0])
+		row.prey.append("adult" if boss else ("juvenile" if data[0] in ["juvenile","Boar"] else "forest"))
+		if boss:
+			row.dangerous=[0]
+			row.charges=3
+
+static func stats(run:Dictionary,index:int)->Dictionary:
+	var data:Array=wave_data(run)[index]
+	return {"hp":data[1],"attack":data[2],"skill":data[3] if data.size()==4 else 0,"level":20}
+
 const BONUS := 0.10
 const CARDS = preload("res://scripts/stone218/cards.json")
 const PARTY = preload("res://scripts/hunt_party_picker.gd")
@@ -31,11 +82,11 @@ static func draw()->Array:
 		result.append(pool.pick_random())
 	return result
 
-static func begin(model,replace_id:String="")->bool:
+static func begin(model,replace_id:String="",room:String=ROOM)->bool:
 	var state:Dictionary=model.state
-	if not allowed(state):return false
+	if not ROOMS.has(room) or not allowed(state):return false
 	var previous:Dictionary=state.get(SLOT,{})
-	if not previous.is_empty() and (previous.id!=replace_id or previous.room==ROOM):return false
+	if not previous.is_empty() and (previous.id!=replace_id or previous.room==room):return false
 	var trial:=not GameState.gate_ready(state)
 	if not trial and used(state,today())>=LIMIT:return false
 	var eligible:=[]
@@ -44,7 +95,7 @@ static func begin(model,replace_id:String="")->bool:
 	var party:Array=PARTY.active_party(state,eligible)
 	if trial:party=["han","uram","saebom"]
 	if party.is_empty():return false
-	var run:={"id":Crypto.new().generate_random_bytes(12).hex_encode(),"room":ROOM,"dungeon":"bangudae",
+	var run:={"id":Crypto.new().generate_random_bytes(12).hex_encode(),"room":room,"layout":2,"dungeon":"bangudae",
 		"wave":1,"phase":"cards","trial":trial,"party":party,"units":{},"offers":draw(),"history":[],"effects":{},"remaining":CLOCK}
 	for hero in party:
 		var level:int=20 if trial else HeroGrowth.read(state,hero).level
@@ -77,7 +128,7 @@ static func choose(model,id:String,wave:int,key:String)->bool:
 	var next:Dictionary=model.state.duplicate(true)
 	var run:Dictionary=next.get(SLOT,{})
 	if run.get("id")!=id or run.wave!=wave or run.phase!="cards" or key not in run.offers:return false
-	if run.room!=ROOM or not can_resume(next,run):return false
+	if not ROOMS.has(run.room) or not can_resume(next,run):return false
 	apply_card(run,key)
 	return model.commit(next)
 
@@ -88,7 +139,7 @@ static func can_resume(state:Dictionary,run:Dictionary)->bool:
 static func finish(model,id:String,wave:int,win:bool,hp:Dictionary,elapsed:float)->bool:
 	var next:Dictionary=model.state.duplicate(true)
 	var run:Dictionary=next.get(SLOT,{})
-	if run.get("id")!=id or run.wave!=wave or run.phase!="fight" or run.room!=ROOM:return false
+	if run.get("id")!=id or run.wave!=wave or run.phase!="fight" or not ROOMS.has(run.room):return false
 	run.remaining-=maxf(0,elapsed)
 	if win and run.remaining>0:
 		if not can_resume(next,run):return false
@@ -110,11 +161,12 @@ static func finish(model,id:String,wave:int,win:bool,hp:Dictionary,elapsed:float
 			if used(next,day)>=LIMIT:return false
 			next.dungeon_daily={"day":day,"count":used(next,day)+1}
 			var books:Dictionary=next.get("dungeon_books",{})
-			books[ROLE]=int(books.get(ROLE,0))+1
+			var role:String=ROOMS[run.room].role
+			books[role]=int(books.get(role,0))+1
 			var bonus:=randf()<BONUS
 			if bonus:books["공용"]=int(books.get("공용",0))+1
 			next.dungeon_books=books
-			next.dungeon_receipt={"id":id,"room":ROOM,"bonus":bonus}
+			next.dungeon_receipt={"id":id,"room":run.room,"bonus":bonus}
 	next.erase(SLOT)
 	return model.commit(next)
 

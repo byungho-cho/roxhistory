@@ -2,42 +2,112 @@ extends RefCounted
 const Run = preload("res://scripts/stone218/run.gd")
 const HERO_NAMES := {"han":"한결","uram":"우람","saebom":"새봄","gahui":"가희","bau":"바우"}
 
-static func open(app)->void:
-	var s:Dictionary=app.model.state
-	var run:Dictionary=s.get(Run.SLOT,{})
-	var test:=not GameState.gate_ready(s)
-	var count:=Run.LIMIT-Run.used(s,Run.today())
-	var body:="물빛 석단   ·   Lv.20   ·   3웨이브\n카드를 한 장 고른 뒤 전투를 시작합니다.\n\n"
-	body+="오늘 남은 성공 횟수   %d / 5\n무예 비기 1권 확정   ·   공용 비기 추가 10%%\n\n"%count
-	body+="잠금  |  수호   ·   지혜   ·   술법   ·   다음 던전"
-	var caption:="입장"
-	var locked:=not Run.allowed(s) or (not test and count<=0)
-	if test:body+="\n\n"+("개발 체험 · 보상과 횟수는 기록하지 않습니다." if Run.allowed(s) else "4-10 승리와 신당 완공이 필요합니다.")
-	if run.get("room")==Run.ROOM:
-		caption="이어하기"
-		body+="\n\n%d웨이브 · %s"%[run.wave,"카드 선택" if run.phase=="cards" else "전투 시작 전"]
-		locked=not Run.can_resume(s,run)
-		if run.trial:body+="  ·  체험"
-	app.show_modal("반구대 암각화",body,[{"text":"닫기","action":app.close_modal},{"text":caption,"action":enter.bind(app),"primary":true,"disabled":locked}],false,false,false,Vector2(780,500))
+static func _frame(scroll:ScrollContainer)->void:
+	var panel:FigmaPanelContainer=scroll.get_parent().get_parent()
+	panel.paper=null
+	panel.shared_shell=null
+	var frame:=StyleBoxFlat.new()
+	frame.bg_color=Color("151226fa")
+	frame.set_content_margin_all(SharedPopupArt.INSET)
+	frame.border_color=Color("a59271")
+	frame.set_border_width_all(2)
+	frame.set_corner_radius_all(18)
+	frame.shadow_size=12
+	panel.add_theme_stylebox_override("panel",frame)
+	var title:Label=panel.find_child("ModalTitle",true,false)
+	title.add_theme_color_override("font_color",Color("ffe5ac"))
+	panel.queue_redraw()
 
-static func enter(app)->void:
+static func open(app)->void:
+	var state:Dictionary=app.model.state
+	var active:Dictionary=state.get(Run.SLOT,{})
+	var count:=maxi(0,Run.LIMIT-Run.used(state,Run.today()))
+	var trial:=not GameState.gate_ready(state)
+	var note:="Lv.20   ·   3웨이브   ·   남은 성공 횟수  %d / 5"%count
+	if trial:note="개발 체험  ·  보상과 횟수는 기록하지 않습니다" if Run.allowed(state) else "4-10 승리와 신당 완공이 필요합니다."
+	var scroll:ScrollContainer=app.show_modal("반구대 암각화","",[],false,false,false,Vector2(1100,550))
+	_frame(scroll)
+	var box:=VBoxContainer.new()
+	box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	box.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+	box.add_theme_constant_override("separation",9)
+	_line(box,note,19,Color("ffe4a7"))
+	var row:=HBoxContainer.new()
+	row.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation",10)
+	box.add_child(row)
+	var sheet:Texture2D=preload("res://scripts/stone218/books.png")
+	for key in Run.ROOMS:
+		var info:Dictionary=Run.ROOMS[key]
+		var resume:bool=active.get("room")==key
+		var locked:=not Run.can_resume(state,active) if resume else not Run.allowed(state) or (not trial and count<=0)
+		var btn:=Button.new()
+		btn.name=key
+		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size.y=242
+		btn.disabled=locked
+		row.add_child(btn)
+		var tint:=Color(info.tint)
+		for mode in ["normal","hover","pressed","focus","disabled"]:
+			var plate:=StyleBoxFlat.new()
+			plate.bg_color=Color("211c34") if mode=="normal" else Color("363048") if mode=="hover" else Color("161324")
+			plate.border_color=tint if resume or mode!="normal" else Color("83778e")
+			plate.set_border_width_all(2)
+			plate.set_corner_radius_all(14)
+			btn.add_theme_stylebox_override(mode,plate)
+		var stack:=VBoxContainer.new()
+		btn.add_child(stack)
+		stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		stack.alignment=BoxContainer.ALIGNMENT_CENTER
+		stack.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		_line(stack,info.title,22,Color("fff0d2"))
+		var book:=TextureRect.new()
+		var clip:=AtlasTexture.new()
+		clip.atlas=sheet
+		clip.region=Rect2(roundi(info.book*sheet.get_width()/5.),108,floori(sheet.get_width()/5.),507)
+		book.texture=clip
+		book.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		book.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		book.custom_minimum_size.y=100
+		book.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		stack.add_child(book)
+		_line(stack,info.role+" 해동비기",19,tint)
+		_line(stack,info.boss if not resume else "%d웨이브 · %s"%[active.wave,"카드 선택" if active.phase=="cards" else "전투"],16,Color("dacee2"))
+		_line(stack,("잠김" if not Run.allowed(state) else "횟수 소진") if locked else ("이어하기  ›" if resume else "입장  ›"),18,Color("ffdc8d"))
+		btn.pressed.connect(enter.bind(app,key))
+	_line(box,"네 방의 횟수를 공유합니다.  ·  전용 비기 1권 확정   +   공용 비기 10%",16,Color("f3e5ca"))
+
+static func _line(parent:Control,text:String,px:int,color:Color)->void:
+	var label:=Label.new()
+	label.text=text
+	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label.theme=DemoArt.theme()
+	label.add_theme_font_size_override("font_size",px)
+	label.add_theme_color_override("font_color",color)
+	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+
+static func enter(app,room:String=Run.ROOM)->void:
 	var run:Dictionary=app.model.state.get(Run.SLOT,{})
-	if not run.is_empty() and run.room!=Run.ROOM:
-		app.show_modal("기존 던전 진행을 초기화할까요?","이어하기는 던전 하나만 저장됩니다. 새 던전에 입장하면 기존 던전 진행이 초기화됩니다.",[{"text":"취소","action":app.close_modal},{"text":"초기화하고 입장","action":replace.bind(app,run.id),"primary":true}])
+	if not Run.ROOMS.has(room) or app.has_meta("stone_run"):return
+	if not run.is_empty() and run.room!=room:
+		app.show_modal("기존 던전 진행을 초기화할까요?","%s에 입장하면 기존 던전 진행이 초기화됩니다. 이어하기는 한 곳만 저장됩니다."%Run.ROOMS[room].title,[{"text":"취소","action":open.bind(app)},{"text":"초기화하고 입장","action":replace.bind(app,run.id,room),"primary":true}])
 		return
 	if run.is_empty():
-		replace(app,"")
+		replace(app,"",room)
 	elif Run.can_resume(app.model.state,run):
 		if run.phase=="cards":cards(app)
 		else:fight(app)
 
-static func replace(app,id:String)->void:
-	if Run.begin(app.model,id):cards(app)
+static func replace(app,id:String,room:String)->void:
+	if Run.begin(app.model,id,room):cards(app)
 	else:app.toast("입장 기록을 저장하지 못했습니다.")
 
 static func cards(app)->void:
 	var run:Dictionary=app.model.state[Run.SLOT]
-	var scroll:ScrollContainer=app.show_modal("물빛 석단   ·   %d / 3 웨이브"%run.wave,"",[{"text":"나중에","action":app.close_modal}],false,false,false,Vector2(980,490))
+	var scroll:ScrollContainer=app.show_modal("%s   ·   %d / 3 웨이브"%[Run.ROOMS[run.room].title,run.wave],"",[{"text":"나중에","action":app.close_modal}],false,false,false,Vector2(980,490))
+	_frame(scroll)
 	var row:=HBoxContainer.new()
 	scroll.add_child(row)
 	row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -81,7 +151,7 @@ static func fight(app)->void:
 	app.close_modal()
 	app.set_meta("stone_run",run.duplicate(true))
 	app.set_meta("before_stone",app.hunt_stage)
-	app.hunt_stage=HuntChapterOneCatalog.route_id(Run.STAGES[int(run.wave)-1])
+	app.hunt_stage=HuntChapterOneCatalog.route_id(Run.ROOMS[run.room].stage if run.wave==3 else Run.STAGES[int(run.wave)-1])
 	app.show_screen("hunt")
 
 static func leave(app)->void:
@@ -108,6 +178,6 @@ static func result(app,battle,won:bool)->void:
 		return
 	var msg:="시간이 다 됐습니다." if elapsed>=run.remaining else "다시 준비해 도전하세요."
 	if won:
-		msg="체험 완료 · 보상 없음" if run.trial else "무예 비기 1권"+("  ·  공용 비기 1권" if app.model.state.dungeon_receipt.bonus else "")
+		msg="체험 완료 · 보상 없음" if run.trial else Run.ROOMS[run.room].role+" 비기 1권"+("  ·  공용 비기 1권" if app.model.state.dungeon_receipt.bonus else "")
 	msg+="\n\n오늘 남은 성공 횟수   %d / 5"%(Run.LIMIT-Run.used(app.model.state,Run.today()))
-	app.show_modal("물빛 석단   ·   "+("승리" if won else "패배"),msg,[{"text":"마을로","action":app.close_modal,"primary":true}])
+	app.show_modal(Run.ROOMS[run.room].title+"   ·   "+("승리" if won else "패배"),msg,[{"text":"마을로","action":app.close_modal,"primary":true}])

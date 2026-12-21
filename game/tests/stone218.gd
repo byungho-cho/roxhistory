@@ -82,5 +82,68 @@ func run():
   assert(R.used(m.state,R.today())==k)
   if k>0:assert(m.state.dungeon_books[R.ROLE]==k)
  assert(not R.begin(m) and R.used(m.state,"next")==0)
+ verify_rooms(store)
  print("PASS Stone 50 cards, 5 clears, reload, double taps, replacement, loss, timeout")
  quit()
+
+func verify_rooms(store):
+ var m=GameState.new(store)
+ var s=m.state.duplicate(true)
+ s.erase("dungeon_daily")
+ s.erase("dungeon_books")
+ s.erase("dungeon_receipt")
+ assert(m.commit(s))
+ var before=s[C.CLEARS_KEY].duplicate(true)
+ var rewards={}
+ var expected=0
+ var hp={"han":100,"uram":0,"saebom":50}
+ for room in R.ROOMS:
+  assert(R.begin(m,"",room))
+  var id=m.state.dungeon_run.id
+  var other=R.ROOM if room!=R.ROOM else "bangudae_echo"
+  var prior=m.state.duplicate(true)
+  assert(not R.begin(m,"",other))
+  store.blocked=true
+  assert(not R.begin(m,id,other))
+  store.blocked=false
+  assert(m.state==prior)
+  assert(R.begin(m,id,other))
+  assert(not R.begin(m,id,room))
+  assert(R.begin(m,m.state.dungeon_run.id,room))
+  id=m.state.dungeon_run.id
+  for wave in [1,2,3]:
+   var run=m.state.dungeon_run.duplicate(true)
+   m=GameState.new(store,true)
+   assert(m.state.dungeon_run==JSON.parse_string(JSON.stringify(run)) and run.wave==wave and run.room==room)
+   var row={}
+   R.configure(row,run)
+   assert(row.prey.size()==[2,3,2][wave-1])
+   assert(row.dangerous==([0] if wave==3 else []))
+   assert(row.charges==(3 if wave==3 else 0))
+   assert(R.choose(m,id,wave,run.offers[0]))
+   var snap=m.state.dungeon_run.duplicate(true)
+   m=GameState.new(store,true)
+   assert(m.state.dungeon_run==JSON.parse_string(JSON.stringify(snap)) and not R.choose(m,id,wave,run.offers[0]))
+   assert(R.finish(m,id,wave,true,hp,12))
+   assert(not R.finish(m,id,wave,true,hp,12))
+   if wave<3:
+    assert(m.state.dungeon_run.units.uram.hp==0)
+    assert(R.used(m.state,R.today())==expected)
+  expected+=1
+  m=GameState.new(store,true)
+  rewards[R.ROOMS[room].role]=1
+  for role in rewards:assert(m.state.dungeon_books.get(role)==1)
+  assert(m.state.dungeon_receipt.room==room and not m.state.has(R.SLOT))
+  assert(R.used(m.state,R.today())==expected and before==m.state[C.CLEARS_KEY])
+ assert(R.begin(m))
+ var legacy=m.state.duplicate(true)
+ legacy.dungeon_run.erase("layout")
+ assert(m.commit(legacy))
+ m=GameState.new(store,true)
+ assert(not R.modern(m.state.dungeon_run))
+ for wave in [1,2,3]:
+  var run=m.state.dungeon_run
+  assert(R.choose(m,run.id,wave,run.offers[1]))
+  assert(R.finish(m,run.id,wave,true,hp,25))
+ for room in R.ROOMS:assert(not R.begin(m,"",room))
+ print("PASS four rooms, shared cap, role payout, checkpoint, stale actions, old water save")

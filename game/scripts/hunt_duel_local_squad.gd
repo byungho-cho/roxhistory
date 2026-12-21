@@ -647,6 +647,7 @@ func _field_charge_source()->int:
 	return best
 
 func _story_enemy_can_use_skill(unit: Dictionary) -> bool:
+	if Stone.modern(stone) and (stone.wave!=3 or unit.slot!=ally_slots):return false
 	if story_encounter.is_empty():
 		return true
 	if stag_practice:return unit.slot == ally_slots
@@ -1147,7 +1148,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 				u.max_hp=int(_campaign_ally_stats(i).hp)
 			else:
 				var n:=int(story_encounter.number)
-				var stats:=ChapterEnemyLevels.Expansion.stats(31,0) if not stone.is_empty() and n==40 and i>ally_slots else ChapterEnemyLevels.Expansion.stats(n,i-ally_slots) if n>10 else ChapterEnemyLevels.prey_stats(n,id)
+				var stats:=Stone.stats(stone,i-ally_slots) if Stone.modern(stone) else ChapterEnemyLevels.Expansion.stats(31,0) if not stone.is_empty() and n==40 and i>ally_slots else ChapterEnemyLevels.Expansion.stats(n,i-ally_slots) if n>10 else ChapterEnemyLevels.prey_stats(n,id)
 				if n>10:u.next+=.37*(i-ally_slots)
 				u.max_hp=int(stats.hp)
 				u.level=int(stats.level)
@@ -1163,7 +1164,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 						u.max_hp=snap.max_hp
 						u.stone_shield=snap.shield
 				else:
-					var scale_pair:Array=Stone.TUNING[int(stone.wave)-1]
+					var scale_pair:Array=[100,100] if Stone.modern(stone) else Stone.TUNING[int(stone.wave)-1]
 					u.max_hp=maxi(1,roundi(u.max_hp*scale_pair[0]*.01*(100-stone.effects.get("WOU",0))*.01))
 					u.hp=u.max_hp
 					u.basic_damage=roundi(u.basic_damage*scale_pair[1]*.01)
@@ -4160,7 +4161,7 @@ func _prepare_wildlife(i:int, u:Dictionary) -> void:
 		var forest:Array = story_encounter.get("forest_species",[])
 		if i-ally_slots < forest.size() and WildlifeView.FOREST.has(forest[i-ally_slots]):
 			species = forest[i-ally_slots]
-		var grade := 2 if story_encounter.number%10==0 else (1 if story_encounter.number%10==5 else 0)
+		var grade := 0 if Stone.modern(stone) and i>ally_slots else 2 if story_encounter.number%10==0 else (1 if story_encounter.number%10==5 else 0)
 		var view := WildlifeView.new()
 		add_child(view)
 		view.setup(u.actor.preview,u.actor.preview,species,grade)

@@ -480,10 +480,7 @@ func _entry_field() -> void:
 			chapter_story_encounter.first_visit=false
 			chapter_story_encounter.seconds=stone_run.remaining
 			chapter_story_encounter.stone=stone_run
-			chapter_story_encounter.schedule=[[10,20,30],[12,20,30],[13,18,24]][int(stone_run.wave)-1]
-			if stone_run.wave==3:
-				chapter_story_encounter.prey.append("forest")
-				chapter_story_encounter.forest_species.append("Marten")
+			Stone.configure(chapter_story_encounter,stone_run)
 		prep_ally_indices.clear()
 		for id in chosen: prep_ally_indices.append(FORMATION_HERO_IDS.find(id))
 		prep_ally_count = chosen.size()
@@ -520,9 +517,12 @@ func _entry_field() -> void:
 	add_child(hunt_audio)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var backdrop:Texture2D=COMMON_MEADOW if use_common_meadow else CLEARING
-	if chapter_story_number>10:backdrop=load("res://assets/ui/chapters541/%d.png"%ceili(chapter_story_number/10.))
+	if Stone.modern(stone_run):backdrop=load("res://scripts/stone218/arena.png")
+	elif chapter_story_number>10:backdrop=load("res://assets/ui/chapters541/%d.png"%ceili(chapter_story_number/10.))
 	ground = app.picture(self,backdrop,Rect2())
 	ground.z_as_relative=false;ground.z_index=-2
+	if Stone.modern(stone_run):
+		ground.modulate=Color.WHITE.lerp(Color(Stone.ROOMS[stone_run.room].tint),.24)
 	if use_common_meadow:
 		ground.name = "CommonMeadowBackdrop"
 		ground.stretch_mode = TextureRect.STRETCH_SCALE
@@ -950,7 +950,7 @@ func _combat_art_bounds(icon: TextureRect) -> Rect2:
 
 
 func _build_chapter_preparation_foes(parent: Node2D) -> void:
-	var species_list: Array = ChapterOneCatalog.encounter(chapter_story_number).prey
+	var species_list: Array = chapter_story_encounter.prey if not stone_run.is_empty() else ChapterOneCatalog.encounter(chapter_story_number).prey
 	for i in species_list.size():
 		var species: String = species_list[i]
 		var actor: NativeBoar
@@ -1326,7 +1326,7 @@ func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
 	if not use_common_meadow:ReadinessArt.sky(parent)
 	var ally := prep_image(parent,_latest_power_portrait(selected_hunter),Rect2(643,4,105,105),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 	ally.name = "HuntBattleAllyPortrait" if in_battle else "HuntAllyReadinessPortrait"
-	var enemy_art := preload(PREP_02E_DIR+"deer-portrait.png") if _presented_prey_species()==ChapterOneCatalog.FLOWER else _portrait_for_prey()
+	var enemy_art := preload(PREP_02E_DIR+"deer-portrait.png") if not Stone.modern(stone_run) and _presented_prey_species()==ChapterOneCatalog.FLOWER else _portrait_for_prey()
 	var enemy := prep_image(parent,enemy_art,Rect2(963,4,120,104),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 	enemy.name = "HuntBattleEnemyPortrait" if in_battle else "HuntEnemyReadinessPortrait"
 	var vs := prep_image(parent,preload(PREP_02E_DIR+"vs-stone.png"),Rect2(784,15,136,145))
@@ -1356,7 +1356,7 @@ func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
 		plate.add_child(value_shade);value_shade.size=plate.size
 		prep_label(plate,MATCH.format_power(ratings[index]),Rect2(0,4,185,38),30,colors[index],PREP_02E_NUMBERS)
 	if in_battle and chapter_story_preview:
-		var planned: Array = ChapterOneCatalog.encounter(chapter_story_number).prey
+		var planned: Array = chapter_story_encounter.prey if not stone_run.is_empty() else ChapterOneCatalog.encounter(chapter_story_number).prey
 		var roster := caption(parent,"적 %d마리" % planned.size() if planned.size() > 1 else _presented_prey_name(),Rect2(),12)
 		roster.name = "ChapterPrepEnemyRosterCaption"
 		roster.hide()
@@ -1502,6 +1502,7 @@ func _prey_is_adult() -> bool:
 	return deer is NativeBoar and deer.native_species == "adult"
 
 func _presented_prey_species() -> String:
+	if Stone.modern(stone_run):return chapter_story_encounter.prey[0]
 	if chapter_story_number>0:
 		var planned:Array=ChapterOneCatalog.encounter(chapter_story_number).get("prey",[])
 		if not planned.is_empty():return str(planned[0])
@@ -1517,6 +1518,7 @@ func _presented_prey_is_boar() -> bool:
 
 
 func _presented_prey_name() -> String:
+	if Stone.modern(stone_run) and chapter_story_encounter.forest_species[0]=="forest":return "꽃사슴"
 	if chapter_story_number>10:return ChapterOneCatalog.Expansion.NAMES[chapter_story_encounter.forest_species[0]]
 	match _presented_prey_species():
 		ChapterOneCatalog.JUVENILE:return "어린 수퇘지"
@@ -1528,12 +1530,17 @@ func _presented_prey_name() -> String:
 func _portrait_for_prey() -> Texture2D:
 	if chapter_story_number>10:
 		var kind:String=chapter_story_encounter.forest_species[0]
+		if kind=="forest":return APPROVED_DEER
 		if kind not in ["adult","juvenile"]:return load("res://assets/ui/chapters541/"+kind+".png")
 	# Use the head only; the empty stage-shield below the approved art is not a portrait.
 	return crop(APPROVED_BOAR,Rect2(274,55,690,437)) if _presented_prey_is_boar() else APPROVED_DEER
 
 func _preparation_power_ratings() -> Array[int]:
 	var prey_power := rules.deer_max_hp*RULES.COUNTER_DAMAGE
+	if Stone.modern(stone_run):
+		prey_power=0
+		for data in Stone.wave_data(stone_run):prey_power+=int(data[1])+10*int(data[2])
+		return [rules.hunter_hp*int(RULES.SKILLS.thrust.damage),prey_power]
 	if chapter_story_number > 0:
 		prey_power = 0
 		for species: String in ChapterOneCatalog.encounter(chapter_story_number).get("forest_species",ChapterOneCatalog.encounter(chapter_story_number).prey):
@@ -1692,7 +1699,7 @@ func build_duel_header() -> void:
 	for badge in [[ally_hud,321],[enemy_hud,730]]:
 		var brush: TextureRect = app.picture(badge[0],NAME_BRUSH,Rect2(badge[1]-28,57,56,16))
 		brush.modulate.a = .8
-		caption(brush,"Lv %d"%(HeroGrowth.read(app.model.state, ChapterOneCatalog.ALLY_HAN).level if badge[0]==ally_hud else ChapterOneCatalog.prey_level(chapter_story_number)),Rect2(0,0,56,16),11)
+		caption(brush,"Lv %d"%(HeroGrowth.read(app.model.state, ChapterOneCatalog.ALLY_HAN).level if badge[0]==ally_hud else (20 if Stone.modern(stone_run) else ChapterOneCatalog.prey_level(chapter_story_number))),Rect2(0,0,56,16),11)
 	auto_button = toggle_control(header_right, Rect2(806, 10, 46, 46), "AUTO", "auto", toggle_auto)
 	speed_indicator = app.picture(header_right, preload("res://assets/ui/hunt-readiness/X2-0.png"), Rect2(868, 10, 46, 46))
 	speed_indicator.name = "HuntSpeed"
@@ -1896,7 +1903,7 @@ func build_combat() -> void:
 		hunter_markers.append(head.panel)
 		hunter_field_bars.append(head.bar)
 	var enemy:=NativeHud.create_head(combat_controls,false)
-	RolePlate.attach(enemy.panel,"enemy-melee",ChapterOneCatalog.prey_level(chapter_story_number))
+	RolePlate.attach(enemy.panel,"enemy-melee",(20 if Stone.modern(stone_run) else ChapterOneCatalog.prey_level(chapter_story_number)))
 	head_headers.append(enemy)
 	prey_hud=enemy.panel
 	prey_hp=enemy.bar
@@ -1917,7 +1924,7 @@ func build_level(marker: Control, ally: bool, role:String="", index := 0) -> voi
 	var glyph:TextureRect=app.picture(badge,ReadinessArt.role_texture(role if not role.is_empty() else "ally-melee" if ally else "enemy-melee"),Rect2(0,0,19,19))
 	glyph.name="HuntCombatType";glyph.set_meta("combat_role",role)
 	glyph.material=ReadinessArt.role_material()
-	var label:=caption(marker,"Lv.%d"%(HeroGrowth.read(app.model.state, HeroGrowth.HEROES[index]).level if ally else ChapterOneCatalog.prey_level(chapter_story_number)),Rect2(-4,-9,38,19),11,Color.WHITE)
+	var label:=caption(marker,"Lv.%d"%(HeroGrowth.read(app.model.state, HeroGrowth.HEROES[index]).level if ally else (20 if Stone.modern(stone_run) else ChapterOneCatalog.prey_level(chapter_story_number))),Rect2(-4,-9,38,19),11,Color.WHITE)
 	label.name="HuntLevelText"
 	label.add_theme_constant_override("outline_size",3)
 	label.add_theme_color_override("font_outline_color",Color.BLACK)
@@ -5971,7 +5978,7 @@ func _stone_status()->void:
 		stone_display.add_theme_constant_override("outline_size",5)
 		stone_display.position=Vector2(25,95)
 		stone_display.z_index=100
-	var rows:=PackedStringArray(["물빛 석단  %d / 3"%stone_run.wave])
+	var rows:=PackedStringArray(["%s  %d / 3"%[Stone.ROOMS[stone_run.room].title,stone_run.wave]])
 	for key in stone_run.history:
 		var card:Array=Stone.CARDS.data[key]
 		rows.append("%s  %d%%"%[card[1],card[3]])
@@ -6103,7 +6110,7 @@ func _exit_tree()->void:
 func _vs_hunter_portrait(index:int)->Texture2D:
 	return hunter_portrait(index)
 func _vs_prey_portrait()->Texture2D:
-	if _presented_prey_is_boar():return _portrait_for_prey()
+	if Stone.modern(stone_run) or _presented_prey_is_boar():return _portrait_for_prey()
 	var source:=load(ReadinessArt.ART+"vs/Deer-Bust-Extended.png") as Texture2D
 	var used:=source.get_image().get_used_rect()
 	var rect:=Rect2(used)
