@@ -26,6 +26,13 @@ func show_loss(victim: int, before: int, after: int, anchor: Vector2, ally: bool
 	queue_redraw()
 	set_process(true)
 
+func show_heal(peer: int, before: int, after: int, feet: Vector2) -> void:
+	if before <= 0 or after <= before or not feet.is_finite(): return
+	entries.append({"victim":peer, "loss":after-before, "heal":true, "ally":true,
+		"born":clock, "anchor":feet+Vector2(-39,-40), "lane":0, "from_ring":true})
+	queue_redraw()
+	set_process(true)
+
 func clear() -> void:
 	entries.clear()
 	queue_redraw()
@@ -43,7 +50,7 @@ func _draw() -> void:
 	for ev in entries:
 		var age := clock - float(ev.born)
 		var alpha := 1.0 - smoothstep(.30, LIFETIME, age)
-		var caption := "−%d" % int(ev.loss)
+		var caption := ("+%d" if ev.get("heal",false) else "−%d") % int(ev.loss)
 		var px:=int(ev.get("font_size",FONT_SIZE))
 		var width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		var lane := int(ev.lane)
@@ -64,6 +71,7 @@ func _draw() -> void:
 			else:
 				at.x=charge_rect.end.x+5.
 		var fill := TeamPalette.duel_team_color(bool(ev.ally))
+		if ev.get("heal",false):fill=Color("83ffcb")
 		fill.a = FILL_OPACITY * alpha
 		var edge := OUTLINE
 		edge.a = alpha

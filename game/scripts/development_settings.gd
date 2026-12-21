@@ -4,7 +4,7 @@ extends RefCounted
 # Add future options here; rows share the same scrollable list and touch sizes.
 static func entries(app:Node)->Array[Dictionary]:
 	var logs:=PerformanceDiagnostics.log_summary()
-	return [
+	var rows:Array[Dictionary]=[
 		{"id":"QuestPreview","title":"퀘스트 바 롱프레스 샘플","kind":"toggle",
 			"value":app.quest_preview_enabled,"read":func():return app.quest_preview_enabled,
 			"changed":app.set_quest_preview_enabled},
@@ -45,6 +45,11 @@ static func entries(app:Node)->Array[Dictionary]:
 		{"id":"FullReset","title":"완전 초기화","kind":"action",
 			"button":"초기화","action":app.confirm_development_reset}
 	]
+
+	if preload("res://scripts/atlas212/expedition.gd").review_build() and is_instance_valid(app.atlas) and not app.model.state.is_empty():
+		rows.push_front({"id":"AtlasTrial","title":"월드맵 출정 테스트 · 4-10 조건 해제","kind":"toggle",
+			"value":app.atlas.orders.testing(),"read":app.atlas.orders.testing,"changed":app.atlas.set_testing})
+	return rows
 
 static func open(app:Node)->void:
 	var scroll:ScrollContainer=app.show_modal("개발 설정","",[

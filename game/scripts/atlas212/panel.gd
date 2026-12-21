@@ -38,6 +38,45 @@ func layout():
  scale=Vector2.ONE*minf(space.x/1280.,space.y/720.)
  position=(Vector2(app.w,app.h)-Vector2(1280,720)*scale)*.5
 
+var trial_badge:Label
+var prior_receipts:Dictionary={}
+
+func set_testing(active:bool):
+ if active==orders.testing() or not March.review_build():return
+ orders.set_testing(active)
+ if orders.testing()!=active:return
+ if active:
+  prior_receipts=pact_receipts
+  pact_receipts={}
+  trial_badge=app.label(self,"출정 테스트",20)
+  trial_badge.position=Vector2(560,98)
+  trial_badge.add_theme_color_override("font_color",GOLD)
+  trial_badge.add_theme_color_override("font_outline_color",Color.BLACK)
+  trial_badge.add_theme_constant_override("outline_size",5)
+  trial_badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ else:
+  pact_receipts=prior_receipts
+  if is_instance_valid(trial_badge):trial_badge.queue_free()
+ page=""
+ target=0
+ ticket=0
+ joining=0.
+ pending_six=false
+ supply_amount=0
+ supply_site=0
+ arrival_pending=""
+ follow_squad=false
+ road_focus=false
+ route_target=false
+ squad_sheet=false
+ chapter_trip=false
+ forecast={}
+ buttons.clear()
+ pointers.clear()
+ dirty_key=[]
+ queue_redraw()
+ if is_instance_valid(app.world_map):app.world_map.queue_redraw()
+
 func enabled():
  return orders.rules.approved and orders.unlocked()
 
@@ -709,6 +748,9 @@ func _input(e):
 func act(k):
  var map=app.world_map
  var now=Time.get_unix_time_from_system()
+ if k in ["send","pick","river"] and orders.missing()!="":
+  app.toast(orders.missing())
+  return
  match k:
   "pact_end":joining=.001
   "detail","det":toggle_squad()
@@ -748,7 +790,8 @@ func act(k):
   "more":training_count=mini(training_count+1,int(orders.rules.batch[mini(4,orders.level())-1]))
   "less":training_count=maxi(1,training_count-1)
   "free","paid":
-   if not orders.recruit(now,10 if k=="free" else training_count,k=="paid"):app.toast("양성 조건과 곡식을 확인해 주세요.")
+   if orders.level()<1:app.toast(orders.missing())
+   elif not orders.recruit(now,10 if k=="free" else training_count,k=="paid"):app.toast("양성 조건과 곡식을 확인해 주세요.")
    else:
     app.audio.cue("field_draft")
     open_page("form" if app.world_map_open and k=="free" else ("train" if k=="paid" else ""))
@@ -860,6 +903,8 @@ func _draw():
    for i in March.SIZE:
     box(932+i*29,410,25,7,JADE if i<ready else Color("35495a"),Color.TRANSPARENT,2)
    if state!="idle":row(493,"출정 현황","부대 활동 중",GOLD)
+   elif orders.level()<1 or not orders.has_leader():
+    tx(orders.missing(),1076,460,18,GOLD,1,1)
    elif ready>=March.SIZE:
     tx("출정 준비 완료" if orders.standby()==March.SIZE else "출정 후 대기 병력 %d명"%(orders.standby()-March.SIZE),1076,460,19,JADE,1,1)
     button("pick","강나루 출정" if app.world_map.known() else "목적지 선택",929,496,295)
@@ -1108,7 +1153,8 @@ func confirmation():
   tx(str(int(after)) if after>=0 else "%d 부족"%(-after),1218,y,19,JADE if after>=0 else RED,1,2)
   if after<0:enough=false
  line(930,540,1220,540)
- if enough and orders.rules.approved:button("send","출정",1060,565,164)
+ if orders.missing()!="":tx(orders.missing(),1100,600,17,RED,1,1)
+ elif enough and orders.rules.approved:button("send","출정",1060,565,164)
  else:tx("자원 부족" if not enough else "출정 준비 중",1142,600,19,RED,1,1)
  if target==3:button("fold_cancel","취소",929,565,115,56,false)
  else:button("compare","비교",929,565,115,56,false)

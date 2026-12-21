@@ -53,7 +53,7 @@ func long_range(b,i):
 func assist(b):
  if rear<0 or b.units[rear].hp<=0:return false
  for i in b.ally_slots:
-  if b.units[i].hp>0 and not b.units[i].get("story_dormant",false) and long_range(b,i):return false
+  if b.units[i].hp>0 and not b.units[i].get("story_dormant",false) and Matchup.is_backline_attacker(Matchup.profile(b.units[i])):return false
  return true
 func resolve(b,i,j,amount,key):
  return roundi(amount*Matchup.factor(b.units[i],b.units[j],key,b.elapsed))

@@ -112,16 +112,10 @@ func build(h):
  art(p,BOW,116,42,30)
  txt(p,"방패병 %d"%enemy.count("Shield"),Rect2(49,40,66,32),14)
  txt(p,"궁병 %d"%enemy.count("Archer"),Rect2(152,40,60,32),14)
- var reach=false
- var magic=false
+ var party=[]
  for data in Heroes:
-  if data[1] not in selected:continue
-  var info=Rules.profile({"focus_role":data[3]})
-  reach=reach or info.get("reach",false)
-  magic=magic or info.school=="spell"
- var tip="방패병부터 쓰러뜨리세요"
- if reach:tip="궁병을 눌러 후열을 노리세요"
- if magic:tip="주술로 방패병을 먼저 공략하세요"
+  if data[1] in selected:party.append(Rules.profile({"focus_role":data[3]}))
+ var tip=Rules.advice(party)
  txt(p,tip,Rect2(8,75,206,27),13,AQUA,1)
  hide()
 
@@ -161,7 +155,7 @@ func open():
   art(card,SHIELD if k==0 else BOW,base+9,77,48)
   txt(card,"전열   방패병 %d명"%enemy.count("Shield") if k==0 else "후열   궁병 %d명"%enemy.count("Archer"),Rect2(base+67,73,245,26),16,GOLD)
   txt(card,"기절하면 3초간 방어 효과 해제" if k==0 else "전열을 모두 쓰러뜨리면 전진",Rect2(base+67,100,245,22),14,PAPER)
- for pair in [["영웅",36,115],["역할",158,92],["방패병 공격 시",252,116],["기절 중 피해",376,108],["평타로 궁병 공략",492,151]]:
+ for pair in [["영웅",36,115],["역할",158,92],["방패병 공격 시",252,116],["기절 중 피해",376,108],["궁병 지정 시",492,151]]:
   txt(card,pair[0],Rect2(pair[1],140,pair[2],26),13,MUTE,0 if pair[1]==36 else 1)
  for i in Heroes.size():
   var data=Heroes[i]
@@ -171,7 +165,8 @@ func open():
   var guard={"line_kind":"shield","uram_splash_stun_until":1.}
   var v=roundi(100*Rules.factor(src,guard,"attack",2.))
   var stunned=roundi(100*Rules.factor(src,guard,"attack",0.))
-  var reach=Rules.profile(src).get("reach",false)
+  var info=Rules.profile(src)
+  var reach=info.get("reach",false)
   box(card,Rect2(20,row_y,636,34),"204453" if pick else "102936","00000000",0,4)
   if pick:box(card,Rect2(20,row_y+6,3,22),"f1ce89","00000000",0,1)
   art(card,Faces.roster_for(i),31,row_y+2,30)
@@ -180,8 +175,9 @@ func open():
   txt(card,data[2],Rect2(158,row_y,92,32),14,PAPER,1)
   txt(card,"%d%%"%v,Rect2(252,row_y,116,32),16,AQUA if v>100 else (PEACH if v<100 else PAPER),1)
   txt(card,"%d%%"%stunned,Rect2(376,row_y,108,32),16,AQUA if stunned>100 else PAPER,1)
-  txt(card,"바로 공격" if reach else "전열부터",Rect2(492,row_y,151,32),15,AQUA if reach else MUTE,1)
- txt(card,"방어형은 타깃을 지정해도 전열을 지킵니다.",Rect2(23,358,447,40),14,MUTE)
+  txt(card,focus_text(info),Rect2(492,row_y,151,32),15,AQUA if reach else MUTE,1)
+ txt(card,"적을 다시 누르면 지정 해제 · 치유 대상은 항상 아군입니다.",Rect2(23,352,462,25),14,MUTE)
+ txt(card,"AUTO는 지정 후 한 번, 준비된 공격형 스킬을 우선합니다.",Rect2(23,377,462,23),14,AQUA)
  var change=action(card,Rect2(494,355,157,46),"ChangeParty","편성 변경",change_party)
  box(change,Rect2(0,1,157,42),"e9c17a","fff0bb",1,7)
  txt(change,"편성 변경",Rect2(0,0,157,43),17,Color("382311"),1)
@@ -203,16 +199,24 @@ func close():
 func change_party():
  if close():host._open_party_picker()
 
+func focus_text(info):
+ if info.get("anchor",false):return "전열 유지"
+ if not info.get("reach",false):return "전열 돌파 후"
+ if info.get("role","")=="healer":return "공격만 집중"
+ return "바로 공격"
+
 func preview(parent,index):
  if is_instance_valid(card):card.free()
  var data=Heroes[index]
  var src={"focus_role":data[3]}
  var amount=roundi(Rules.factor(src,{"line_kind":"shield"},"attack",1.)*100)
- var reach=Rules.profile(src).get("reach",false)
+ var info=Rules.profile(src)
+ var reach=info.get("reach",false)
  card=framed(parent,Rect2(91,146,274,174))
- txt(card,data[0]+"의 상성",Rect2(19,10,236,38),23,GOLD,0,bold)
+ txt(card,data[0]+"의 상성",Rect2(19,10,150,38),23,GOLD,0,bold)
+ txt(card,data[2],Rect2(171,10,83,38),18,MUTE,2)
  box(card,Rect2(19,56,236,1),"90764c","00000000",0,0)
  txt(card,"방패병 공격",Rect2(20,66,140,39),19)
  txt(card,"%d%%"%amount,Rect2(147,66,105,39),22,AQUA if amount>100 else (PEACH if amount<100 else PAPER),2)
- txt(card,"후열 궁병",Rect2(20,113,127,38),19)
- txt(card,"바로 공격" if reach else "전열부터",Rect2(128,113,124,38),19,AQUA if reach else MUTE,2)
+ txt(card,"궁병 지정",Rect2(20,113,127,38),19)
+ txt(card,focus_text(info),Rect2(128,113,124,38),19,AQUA if reach else MUTE,2)

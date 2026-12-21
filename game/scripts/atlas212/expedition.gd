@@ -41,8 +41,43 @@ func _init(owner_model,config:Dictionary=POLICY.data):
 	model=owner_model
 	rules=config
 
+# The capability lives only on an isolated in-memory store, never in save data.
+class TrialStore extends SaveStore:
+	var snapshot:Dictionary
+	var original:SaveStore
+	var current:Dictionary
+	func save_game(data:Dictionary,reset:bool=false)->bool:
+		if blocked or reset or not valid(data):return false
+		current=data.duplicate(true)
+		return true
+	func load_game()->Dictionary:
+		return current.duplicate(true)
+	func erase_progress()->bool:
+		return false
+
+static func review_build()->bool:
+	return (OS.has_feature("editor") and "--test-ui" in OS.get_cmdline_user_args()) or OS.has_feature("atlas_qa")
+
+func testing()->bool:
+	return review_build() and model.store is TrialStore
+
+func set_testing(active:bool)->void:
+	if not review_build() or testing()==active or model.state.is_empty():return
+	if active:
+		var sandbox:=TrialStore.new("user://atlas-review")
+		sandbox.original=model.store
+		sandbox.snapshot=model.state
+		sandbox.current=model.state.duplicate(true)
+		model.store=sandbox
+		model.state=sandbox.load_game()
+	else:
+		var sandbox:TrialStore=model.store
+		model.store=sandbox.original
+		model.state=sandbox.snapshot
+	model.changed.emit()
+
 func unlocked()->bool:
-	return Catalog.is_unlocked(41,model.state.get(Catalog.CLEARS_KEY,{}))
+	return testing() or Catalog.is_unlocked(41,model.state.get(Catalog.CLEARS_KEY,{}))
 
 func level()->int:
 	var result:=0
@@ -105,11 +140,20 @@ func quote(home:Vector2,goal:Vector2)->Dictionary:
 	var seconds:=maxi(int(rules.get("min_march_seconds",30)),ceili(home.distance_to(goal)*rules.seconds_per_map))
 	return {"cost":rules.cost,"out":seconds,"back":ceili(seconds*1.5)}
 
+func has_leader()->bool:
+	return HeroGrowth.owns(model.state,"han")
+
+func missing()->String:
+	if level()<1:return "훈련소 Lv.1 필요"
+	if not has_leader():return "한결이 필요합니다"
+	if standby()<SIZE:return "보병 %d명이 더 필요합니다"%(SIZE-standby())
+	return ""
+
 func send(now:float,target:int,home:Vector2,goal:Vector2,serial:int)->bool:
-	if not unlocked() or phase()!="idle" or standby()<SIZE:return false
+	if not unlocked() or phase()!="idle" or missing()!="":return false
 	if integrated() or (target!=3 if base_index()!=0 else target not in [1,2]):return false
 	if serial!=int(record().get("serial",0)):return false
-	if not rules.approved or not HeroGrowth.owns(model.state,"han"):return false
+	if not rules.approved:return false
 	var q:=quote(home,goal)
 	var next:Dictionary=model.state.duplicate(true)
 	for key in RESOURCES:

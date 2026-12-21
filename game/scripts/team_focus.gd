@@ -1,11 +1,18 @@
 extends Node2D
 # One weak, encounter-local priority. Target identity must not survive slot reuse.
+const Rules=preload("res://scripts/matchup24.gd")
+var pending_order := false
+var notice := ""
+var notice_until := 0.0
 var slot := -1
 var chosen: Dictionary = {}
 var mark_time := 0.0
 var clock := 0.0
 
 func reset() -> void:
+	pending_order = false
+	notice = ""
+	notice_until = 0.0
 	slot = -1
 	chosen = {}
 	visible = false
@@ -36,10 +43,41 @@ func select_at(b,point:Vector2) -> void:
 		slot=who
 		chosen=b.units[who]
 		mark_time=b.elapsed
+		pending_order = b.line21.active and b.auto_skills and not b._scheduled_boss()
 		refresh(b)
+	if b.line21.active:
+		notice = "집중 공격 해제" if clearing else order_text(b)
+		notice_until = b.input_seconds + 1.6
+
+func order_text(b) -> String:
+	if not chosen.get("rear_protected",false):
+		return "방패병 집중" if chosen.get("line_kind","")=="shield" else "집중 공격"
+	var healer := false
+	for i in b.ally_slots:
+		var u:Dictionary=b.units[i]
+		if u.hp<=0 or u.get("story_dormant",false):continue
+		var p:Dictionary=Rules.profile(u)
+		if not Rules.can_focus(p,"attack",true):continue
+		if Rules.is_backline_attacker(p):return "궁병 집중  ·  근접은 전열 유지"
+		if p.get("role","")=="healer":healer=true
+	if healer:return "궁병 집중  ·  치유는 아군에게"
+	return "전열을 돌파하면 궁병을 공격합니다"
+
+# One preference for a deliberate mark. Never spend SP or change the cast clock here.
+func preferred_skill(b) -> int:
+	if not pending_order or not valid(b) or b._scheduled_boss():return -1
+	for offset in b.ally_slots:
+		var i:int=(b.assist_slot+offset)%b.ally_slots
+		var u:Dictionary=b.units[i]
+		if u.hp<=0 or u.get("story_dormant",false) or u.sp+.000001<2.:continue
+		if Rules.profile(u).get("role","")!="attack":continue
+		if u.get("uram_splash_stun_until",0.)>b.elapsed or not b._free_to_cast(i) or not b.story_allows(i,"skill"):continue
+		if accepts(b,i,u.focus_role,"skill"):return i
+	return -1
 
 func refresh(b) -> void:
 	if slot<0:return
+	if not b.auto_skills:pending_order=false
 	if not valid(b):
 		reset()
 		return
@@ -50,18 +88,11 @@ func refresh(b) -> void:
 
 func accepts(b,i:int,role:String, move_key:String="attack") -> bool:
 	if not valid(b) or i>=b.ally_slots:return false
-	if b.line21.active:
-		var profile=b.line21.Matchup.profile(b.units[i])
-		if profile.get("anchor",false):return false
-		if chosen.get("rear_protected",false) and not profile.get("reach",false):return false
-	elif role=="ally-tank":return false
-	if not b.line21.active and chosen.get("rear_protected",false) and role=="ally-melee":
-		for j in range(b.ally_slots,b.units.size()):
-			if b.units[j].hp>0 and not b.units[j].get("story_dormant",false) and not b.units[j].get("rear_protected",false):return false
-	# Authored point casts lock their enemy when the action begins. Never retarget in flight.
-	if move_key in ["skill","chain"]:
-		if move_key=="chain" and role in ["ally-healer","ally-ranged"]:return false
-		if role in ["ally-shaman","ally-healer"] or (role=="ally-melee" and b.story_han_view!=null and i==0):return true
+	var p:Dictionary=Rules.profile(b.units[i])
+	if not Rules.can_focus(p,move_key,chosen.get("rear_protected",false)):return false
+	# Authored point casts lock at launch. Projectiles already in flight are unchanged.
+	if move_key in p.get("point_cast",[]):return true
+	if move_key in ["skill","chain"] and role=="ally-melee" and b.story_han_view!=null and i==0:return true
 	# A priority is not a movement order. Keep formation while a lane is blocked.
 	var reach:float=b._gap(i)+(8. if i<2 or (i==2 and b.rear_support!=null and b.rear_support.enabled()) else 2.)
 	return Vector2(b.units[i].feet).distance_squared_to(chosen.feet)<=reach*reach

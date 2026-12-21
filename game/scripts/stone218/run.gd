@@ -28,6 +28,12 @@ const ROOMS := {
   [["BrownBear",37000,48,370],["BlackBear",7400,29]]]}
 }
 
+# Freeze the pre-four-room checkpoint independently of campaign balance.
+static func legacy_boss_wave(index:int)->Dictionary:
+	var stats:=preload("res://scripts/hunt_expansion.gd").stats(40 if index==0 else 31,0)
+	if index==0:stats.hp=30200
+	return stats
+
 static func modern(run:Dictionary)->bool:
 	return run.get("layout",0)==2
 

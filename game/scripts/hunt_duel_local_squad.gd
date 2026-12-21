@@ -195,6 +195,8 @@ func _guide_link() -> void:
 					message = "패링 준비" if ready_soon and _free_to_cast(1) else "패링   ·   3 SP 필요"
 		elif input_seconds<guard_note_until and not guard_note.is_empty():
 			message = guard_note
+	if not enabled and not chain_window.active() and input_seconds < team_focus.notice_until and (message.is_empty() or message.begins_with("AUTO")):
+		message = team_focus.notice
 	if message.is_empty() and not chain_window.active() and not enabled and _suggest_taunt():
 		message = "우람으로 먼저 도발하세요" if units[1].sp + .000001 >= 2. else "도발 2 SP   ·   패링 3 SP"
 	if boss_guard < 1. and units[ally_slots].hp > 0:
@@ -359,8 +361,10 @@ func _assist_step() -> void:
 	if not auto_skills or not _uses_skill_assist() or battle_elapsed() < assist_due: return
 	if mastery == 0 and boss_guard < 1. and units[1].hp > 0 and charge_count < int(story_encounter.get("charges",3)) and battle_elapsed() + 6.0 >= next_charge: return
 	if chain_window.active() or _pending_uram_skill() >= ally_slots or input_paused or ended: return
-	for offset in ally_slots:
-		var i := (assist_slot + offset) % ally_slots
+	var first:int = team_focus.preferred_skill(self)
+	for offset in range(-1 if first >= 0 else 0, ally_slots):
+		var i := first if offset < 0 else (assist_slot + offset) % ally_slots
+		if offset >= 0 and i == first: continue
 		if mastery>0 and _scheduled_boss() and i==1 and charge_count<int(story_encounter.get("charges",3)):continue
 		var u: Dictionary = units[i]
 		if u.sp + .000001 < 2.0 or not _free_to_cast(i) or not story_allows(i, "skill"): continue
@@ -368,6 +372,7 @@ func _assist_step() -> void:
 		var charge := float(u.sp)
 		_request("skill", i, false, true, true)
 		if float(u.sp) < charge:
+			team_focus.pending_order = false
 			assist_count += 1
 			assist_due = battle_elapsed() + (ASSIST_RECOVERY if assist_count % 2 == 0 else ASSIST_INTERVAL)
 			if mastery>0:
@@ -1148,7 +1153,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 				u.max_hp=int(_campaign_ally_stats(i).hp)
 			else:
 				var n:=int(story_encounter.number)
-				var stats:=Stone.stats(stone,i-ally_slots) if Stone.modern(stone) else ChapterEnemyLevels.Expansion.stats(31,0) if not stone.is_empty() and n==40 and i>ally_slots else ChapterEnemyLevels.Expansion.stats(n,i-ally_slots) if n>10 else ChapterEnemyLevels.prey_stats(n,id)
+				var stats:=Stone.stats(stone,i-ally_slots) if Stone.modern(stone) else Stone.legacy_boss_wave(i-ally_slots) if not stone.is_empty() and n==40 else ChapterEnemyLevels.Expansion.stats(n,i-ally_slots) if n>10 else ChapterEnemyLevels.prey_stats(n,id)
 				if n>10:u.next+=.37*(i-ally_slots)
 				u.max_hp=int(stats.hp)
 				u.level=int(stats.level)
@@ -1186,6 +1191,9 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 		var displayed_level := int(_campaign_ally_stats(i).get("level",1)) if ally else int(u.get("level",1))
 		if not ally and story_encounter.get("forest_species",[]).find("Archer")==i-ally_slots:role="enemy-ranged"
 		u.focus_role=role
+		# Focus is evaluated before the campaign swaps the animation keys.
+		if id=="saebom" and not story_encounter.is_empty():
+			u.attack_profile={"untargeted":["skill"],"point_cast":["chain"]}
 		u.role_plate = RolePlate.make(role,displayed_level)
 		units.append(u)
 		_play(u,"idle")
@@ -1632,7 +1640,7 @@ func _resolve_uram_taunt()->void:
 	enemy.victim=1
 	enemy.next=maxf(float(enemy.next),elapsed+.18)
 	var hit_power=int(_campaign_ally_stats(1).attack)
-	_subtract_hp_and_show(target,line21.resolve(self,1,target,hit_power,"taunt") if line21.active else hit_power)
+	_subtract_hp_and_show(target,line21.resolve(self,1,target,hit_power,"taunt") if line21.active else hit_power,-1,false,false,false,"skill", 1)
 	if enemy.hp <= 0: _play(enemy, "death")
 	hits.append({"from":1,"target":target,"type":"taunt","result":"redirected","hp":enemy.hp})
 
@@ -1649,7 +1657,7 @@ func _resolve_uram_spirit_taunt() -> void:
 	cast.hit_at = elapsed
 	var stats:=_campaign_ally_stats(1)
 	var taunt_power:=int(stats.get("taunt",roundi(float(stats.skill)*.5)))
-	_subtract_hp_and_show(index, line21.resolve(self,1,index,taunt_power,"taunt") if line21.active else taunt_power)
+	_subtract_hp_and_show(index, line21.resolve(self,1,index,taunt_power,"taunt") if line21.active else taunt_power,-1,false,false,false,"skill", 1)
 	story_contact_audio.emit("campaign_uram_skill", 2)
 	if enemy.hp <= 0:
 		_play(enemy, "death")
@@ -3535,7 +3543,7 @@ func _resolve_saebom_near(i:int,j:int,amount:int,beat:int)->void:
 		_damage(i,j,amount,"saebom_melee_2sp_4",edge)
 		return
 	# Preserve the early arc-only motion response, while committing actual HP.
-	_subtract_hp_and_show(j,line21.resolve(self,i,j,amount,"blade") if line21.active else amount)
+	_subtract_hp_and_show(j,line21.resolve(self,i,j,amount,"blade") if line21.active else amount,-1,false,false,false,"skill", i)
 	hits.append({"from":i,"target":j,"type":"saebom_melee_2sp_%d"%(beat+1),"result":"hit","hp":v.hp})
 	if v.hp<=0:_play(v,"death")
 
@@ -3544,7 +3552,13 @@ func _miss(i:int,j:int,key:String)->void:
 	if wildlife_audio != null and i >= ally_slots: wildlife_audio.cancel(i)
 	hits.append({"from":i,"target":j,"type":key,"result":"miss"})
 
-func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false, shatter := false, break_locked := false, move_kind:="skill") -> void:
+static func gap_factor(n:int, gap:int, outgoing:bool, opened:bool)->float:
+	if n<5 or n>50 or n%5!=0 or absi(gap)<2 or (outgoing and opened and gap<0):return 1.0
+	var steps:=clampi(absi(gap)-1,0,3)
+	var cap:=(0.15 if n%10==0 else 0.20) if outgoing else 0.10
+	return 1.0 + signi(gap)*steps*cap*(1.0 if outgoing else -1.0)/3.0
+
+func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false, shatter := false, break_locked := false, move_kind:="skill", src:=-1) -> void:
 	var target:=units[j]
 	if not stone.is_empty():
 		amount=Stone.hit(amount,stone.effects,j>=ally_slots,move_kind)
@@ -3552,13 +3566,22 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := fa
 	var raw_damage := amount
 	if j < ally_slots and elapsed < maxf(float(target.get("protected_until",0.)),float(target.get("guest_shield",0.))):
 		amount = preload("res://scripts/hunt_followup_00133.gd").protected_damage(amount)
+	var level_mul:=1.0
+	if stone.is_empty() and src>=0 and src<units.size() and (src<ally_slots)!=(j<ally_slots) and not story_encounter.is_empty():
+		var outgoing:=src<ally_slots
+		var ally_lv:=int(_campaign_ally_stats(src if outgoing else j).get("level",1))
+		var enemy_lv:=int(units[j if outgoing else src].get("level",ally_lv))
+		var opened:=j==ally_slots and boss_guard<1. and (elapsed<break_until or break_locked)
+		level_mul=gap_factor(int(story_encounter.number),ally_lv-enemy_lv,outgoing,opened)
 	if j == ally_slots and boss_guard < 1. and amount > 0:
-		amount = maxi(1, roundi(amount * (_break_power() if break_locked else _armor_multiplier())))
+		amount = maxi(1, roundi(amount * level_mul * (_break_power() if break_locked else _armor_multiplier())))
 		# One visible counter hit. The fracture itself never crits or chains.
 		if shatter and break_contact and elapsed < break_until:
 			break_contact = false
 			amount += roundi(float(target.max_hp) * FRACTURE_BONUS)
 			large = true
+	elif amount>0 and level_mul!=1.0:
+		amount=maxi(1,roundi(amount*level_mul))
 	if j < ally_slots and target.has("grace_until"):
 		amount = Blessing.damage(target,elapsed,raw_damage,amount)
 	if not stone.is_empty() and j<ally_slots:amount=Stone.absorb(target,amount)
@@ -3695,7 +3718,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 		big_hit=true
 		locked = units[i].get("break_locked",false) and j==units[i].get("single_lock",-1)
 		units[i].erase("break_locked")
-	_subtract_hp_and_show(j, amount, han_cut_index, big_hit, i == 1 and key == "counter", locked, key)
+	_subtract_hp_and_show(j, amount, han_cut_index, big_hit, i == 1 and key == "counter", locked, key, i)
 	if uram_res072 != null and i == 1 and key == "attack" and not uram_res072.basic.is_empty() and target.hp < hp_before:
 		uram_res072.basic.hit_at = elapsed
 		if not uram_res072.basic.has("origin"):
@@ -5161,7 +5184,10 @@ func _resolve_guest(i: int) -> void:
 	if u.id == "gahui" and u.move == "chain":
 		var amount := HeroGrowth.gahui_heal(int(u.max_hp), int(_campaign_ally_stats(i).get("level", 1)))
 		for peer in ally_slots:
-			if units[peer].hp > 0: units[peer].hp = mini(int(units[peer].max_hp),int(units[peer].hp)+amount)
+			var before := int(units[peer].hp)
+			if before <= 0 or units[peer].get("story_dormant",false): continue
+			units[peer].hp = mini(int(units[peer].max_hp), before + amount)
+			damage_numbers.show_heal(peer, before, units[peer].hp, units[peer].feet)
 		hits.append({"from":i,"target":i,"type":"heal","result":"support"})
 		return
 	var stats := _campaign_ally_stats(i)
