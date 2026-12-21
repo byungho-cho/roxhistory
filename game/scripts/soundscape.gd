@@ -48,7 +48,7 @@ const TOWN_UI := ["action_click","bag_close","bag_open","building_select","const
 const TOWN_VARIANTS := ["ui","quest_click","action_click","wood","stone","break","build"]
 const PAGE_AUDIO := ["folio_open","leaf_next","leaf_back","folio_close","folio_shift","hero_shift","study_in"]
 const PARTY_AUDIO := ["pick_on","pick_off","deploy"]
-const TOWN_GAIN := {"field_oath":-13.0,"field_draft":-13.0,"field_break":-9.0,"field_clash":-10.0,"field_call":-13.0,"field_boots":-15.0,"atlas_drift":-14.5,"atlas_ridge":-13.5,"atlas_hearth":-14.0,"quest_arrive":-11.0,"hero_rise":-10.0,"upgrade_fanfare":-12.5,"unlock_once":-12.0}
+const TOWN_GAIN := {"field_bind":-15.5,"field_clash_b":-10.5,"field_rally_b":-15.0,"field_troops":-15.0,"field_rally":-15.0,"field_oath":-13.0,"field_draft":-13.0,"field_break":-9.0,"field_clash":-10.0,"field_call":-13.0,"field_boots":-15.0,"atlas_drift":-14.5,"atlas_ridge":-13.5,"atlas_hearth":-14.0,"quest_arrive":-11.0,"hero_rise":-10.0,"upgrade_fanfare":-12.5,"unlock_once":-12.0}
 const SPATIAL_DB := {"home":-25.0,"fire":-25.0,"leaves":-27.0}
 var town_sources := {}
 var town_players: Dictionary[String,AudioStreamPlayer] = {}
@@ -110,6 +110,11 @@ func _ready() -> void:
 	streams["construction_open"] = preload("res://assets/audio/d0004-approved/popup-open.wav")
 	streams["construction_close"] = preload("res://assets/ui/d0020/building-placement-impact-v2.wav")
 	streams["popup_close"] = preload("res://assets/audio/d0001-approved/popup-close.mp3")
+	streams["field_bind"] = preload("res://scripts/atlas212/bind.res")
+	streams["field_clash_b"] = preload("res://scripts/atlas212/clash_b.res")
+	streams["field_rally_b"] = preload("res://scripts/atlas212/rally_b.res")
+	streams["field_rally"] = preload("res://scripts/atlas212/rally.res")
+	streams["field_troops"] = preload("res://scripts/atlas212/troops.res")
 	streams["field_boots"] = preload("res://scripts/atlas212/boots.res")
 	streams["field_call"] = preload("res://scripts/atlas212/call.res")
 	streams["field_clash"] = preload("res://scripts/atlas212/clash.res")
@@ -377,7 +382,7 @@ func cue(key: String) -> void:
 		var site:Vector4=SITE_MIX.get(region_site,SITE_MIX.amsa)
 		voice.pitch_scale=site.w
 		voice.volume_db-=1.5
-	if key in ["field_clash","field_boots"]:voice.pitch_scale=[1.,.94,1.05,.98][rotate_index(key,4)]
+	if key in ["field_clash","field_boots","field_troops"]:voice.pitch_scale=[1.,.94,1.05,.98][rotate_index(key,4)]
 	if key in ["leaf_next","leaf_back","hero_shift"]:
 		voice.pitch_scale=[1.0,1.065,.967,1.024][rotate_index(key,4)]
 	voice.play()

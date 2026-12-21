@@ -73,6 +73,7 @@ func integrate_river(serial:int)->bool:
 	if not d.get("victory",false) or d.get("serial")!=serial:return false
 	var next:Dictionary=model.state.duplicate(true)
 	next.river_integrated=true
+	credit_supply(next,3)
 	return model.commit(next)
 
 func standby()->int:
@@ -142,6 +143,9 @@ func set_combat_stats(d:Dictionary)->void:
 	d.tick=rules.tick
 	d.unit_hp=maxi(1,roundi(foe.hp/rules.rank_size))
 	d.unit_atk=maxi(1,roundi(foe.attack/rules.squad_divisor))
+	# Deterministic beat count from this roster only. Never retime an existing save.
+	var turns:=int(fight(d,INF).turn)
+	d.tick=10.0/maxi(1,turns)
 
 func forecast(target:int)->Dictionary:
 	if target<1 or target>rules.defenders.size() or not rules.approved:return {}
@@ -228,3 +232,24 @@ func acknowledge()->bool:
 	var d:=record().duplicate(true)
 	d.phase="idle"
 	return write(d,model.state.duplicate(true))
+
+# Pay only together with the first transition to each allied state.
+func supply(site:int)->Array:
+	var entry=rules.get("first_alliance_supply",{}).get(str(site),[])
+	if entry.size()!=2 or not RESOURCES.has(entry[0]):return []
+	return [entry[0],maxi(0,int(entry[1]))]
+
+func credit_supply(next:Dictionary,site:int)->void:
+	var entry:=supply(site)
+	if entry.is_empty():return
+	var key:String=entry[0]
+	next[key]=mini(BuildingRules.MAX_RESOURCE,int(next.get(key,0))+int(entry[1]))
+
+func ally(site:int,serial:int)->bool:
+	var trip:=record()
+	if base_index()!=0 or site not in [1,2] or phase()!="complete":return false
+	if not trip.get("victory",false) or trip.get("target")!=site or trip.get("serial")!=serial:return false
+	var next:Dictionary=model.state.duplicate(true)
+	next.river_neighbor=site
+	credit_supply(next,site)
+	return model.commit(next)

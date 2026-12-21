@@ -30,6 +30,7 @@ func _ready():
  texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  orders.skip(Time.get_unix_time_from_system())
  z_index=55
+ init_leaders()
  layout()
 
 func layout():
@@ -47,9 +48,12 @@ func selecting():
  return page=="pick"
 
 func blocking():
- return page!="" or orders.phase()=="fight" and app.world_map_open
+ return (pending_six and joining>0.) or page!="" or home_pan>=0. or (orders.phase()=="fight" and app.world_map_open and not home_request)
 
 func back():
+ if pending_six and joining>0.:
+  joining=.001
+  return true
  if app.map_transition_active:
   return_extra=1.;coast_zoom=1.
   settle(not outward)
@@ -284,13 +288,17 @@ func finish(to_map):
   local_visibility(to_map)
   if not to_map:
    joining=0.
+   pending_six=false
    app.update_quest()
  else:
   map.activate(to_map)
   app.world.visible=not to_map
   app.world.process_mode=Node.PROCESS_MODE_DISABLED if to_map else Node.PROCESS_MODE_INHERIT
  app.map_transition_active=false
- if follow_squad and to_map:focus_squad()
+ if chapter_trip:
+  chapter_trip=false
+  if not to_map:enter_six.call_deferred()
+ if to_map and (follow_squad or orders.phase()=="fight"):focus_squad()
  follow_squad=false
  if to_map==outward and not app.reduced_ui_motion():
   for child in app.stage.get_children():
@@ -411,12 +419,13 @@ func village(n,center,z,detail):
   for idx in range(8,12):tree(n,idx,garden)
   n.draw_set_transform(Vector2.ZERO)
 
-func town(n,p,z,home,friendly=false):
+func town(n,p,z,home,friendly=false,site=-1):
  var factor=z*(.45 if home else .375)
  n.draw_set_transform(p,0,Vector2.ONE*factor)
  var size=TOWN.get_size()*310./TOWN.get_width()
  n.draw_texture_rect(TOWN,Rect2(-size*Vector2(.5,.62),Vector2(size.x if home else -size.x,size.y)),false)
- banner_glyph(n,Vector2(-85,-159),home or friendly)
+ if home:banner_glyph(n,Vector2(-85,-159),true)
+ else:standard(n,Vector2(-85,-159),friendly,site)
  n.draw_set_transform(Vector2.ZERO)
 
 func inspect(i):
@@ -432,6 +441,10 @@ func pick(at):
    return
 
 func _process(dt):
+ if home_camera(dt):
+  if orders.phase()=="fight":orders.advance(Time.get_unix_time_from_system())
+  queue_redraw()
+  return
  if motion:
   if not app.application_active or app.modal:
    if app.map_tween:app.map_tween.kill()
@@ -445,18 +458,37 @@ func _process(dt):
    var value=lerpf(progress,goal,1.-exp(-dt*41.))
    blend(goal if absf(value-goal)<.0004 else value)
   return
+ fight_camera(dt)
  if app.screen!="play" or not app.application_active:return
  if joining>0.:
+  var last_join=joining
   joining=maxf(0.,joining-dt)
+  if pending_six:
+   settle_claim()
+   if last_join>PACT_END-1.04 and joining<=PACT_END-1.04 and app.world_map_open and not app.modal:
+    app.audio.cue("field_rally_b")
+  if joining<=0. and pending_six:
+   pending_six=false
+   if app.world_map_open and page=="" and not app.modal and not app.world_map.route_active() and app.world_map.zoom>=.76 and app.world_map.fingers.is_empty() and not app.world_map.mouse_down:
+    app.world_map.offer_chapter_six()
   if app.world_map_open:app.world_map.queue_redraw()
   queue_redraw()
+ if route_target:
+  if not app.world_map_open or app.modal:route_target=false
+  elif not app.world_map.route_active():
+   route_target=false
+   if app.world_map.zoom>=1.:locate_unit()
+ if app.world_map_open and Time.get_unix_time_from_system()-seen_phase_at<2.:queue_redraw()
+ sheet_t=move_toward(sheet_t,1. if squad_sheet else 0.,1. if app.reduced_ui_motion() else dt*6.)
+ road_camera(Time.get_unix_time_from_system())
  step_gap=maxf(0.,step_gap-dt)
+ if app.world_map_open and shown and not app.modal and orders.phase() in ["out","back","fight","ready"]:queue_redraw()
  throttle-=dt
- if throttle>0:return
+ if throttle>0 and orders.phase()!="fight":return
  var now=Time.get_unix_time_from_system()
  var map=app.world_map_open
  var active=orders.phase() in ["out","back","fight"]
- throttle=.033 if map and (active or joining>0. or now-result_at<.68) else .25
+ throttle=.033 if map and (active or joining>0. or now-result_at<1. or orders.phase()=="ready") else .25
  if orders.phase()=="fight":sample_exchange(now,map)
  else:previous_turn=-1
  if active or orders.record().has("training"):orders.advance(now)
@@ -474,9 +506,142 @@ func _process(dt):
   layout()
   queue_redraw()
  if ok and not app.map_transition_active:app.map_toggle.visible=not map and not enabled()
- if (active and map) or (page=="train" and orders.record().has("training")):queue_redraw()
+ if (map and (active or orders.phase()=="ready")) or (page=="train" and orders.record().has("training")):queue_redraw()
+
+# World combat owns pinch and wheel. Only an intentional home transition
+# delegates to the normal village bridge, with all other map guards intact.
+var home_request=false
+var pinch_home=false
+const SMALL_MAP=1.10
+const LARGE_MAP=2.00
+const SQUAD_BASE=.75
+const FIELD_DEFAULT=1.39
+const FIELD_MAX=2.6
+var fight_goal=0.
+var contact_points={}
+var pinch_span=0.
+var pinch_start=0.
+var pose_frame=Transform2D.IDENTITY
+var squad_k=1.
+
+func squad_scale(z):
+ # C1 interpolation with flat tails: at normal framing 1.0 unit = 46's scale.
+ if z<=SMALL_MAP:return SQUAD_BASE*.8
+ if z>=LARGE_MAP:return SQUAD_BASE*1.3
+ if z<=FIELD_DEFAULT:
+  var t=(z-SMALL_MAP)/(FIELD_DEFAULT-SMALL_MAP)
+  return SQUAD_BASE*(.8+t*t*(.6-.7*(FIELD_DEFAULT-SMALL_MAP)+t*(.7*(FIELD_DEFAULT-SMALL_MAP)-.4)))
+ var u=(z-FIELD_DEFAULT)/(LARGE_MAP-FIELD_DEFAULT)
+ return SQUAD_BASE*(1.+.3*u*u*(3.-2.*u)+.7*(LARGE_MAP-FIELD_DEFAULT)*u*(1.-u)*(1.-u))
+
+var home_pan=-1.
+var pan_from=Vector2.ZERO
+var pan_to=Vector2.ZERO
+
+func request_home():
+ if not app.world_map_open or app.world_map.route_active() or app.map_transition_active or page!="" or home_pan>=0.:return false
+ var map=app.world_map
+ reset_field_zoom()
+ road_focus=false
+ if not app.reduced_ui_motion() and map.pin(0).distance_to(map.size*.5)>map.size.y*.28:
+  # Bring the real village pin into view before starting the village bridge.
+  home_pan=0.
+  pan_from=map.center
+  pan_to=(map.location(0)-Vector2.ONE*.5)*map.span()
+  return true
+ return land_home()
+
+func land_home():
+ home_pan=-1.
+ home_request=true
+ app.toggle_world_map()
+ home_request=false
+ return app.map_transition_active
+
+func home_camera(dt):
+ if home_pan<0.:return false
+ if not app.world_map_open or app.modal or app.map_transition_active or not app.application_active or app.screen!="play":
+  home_pan=-1.
+  return false
+ var map=app.world_map
+ home_pan=minf(1.,home_pan+dt/.54)
+ map.center=pan_from.lerp(pan_to,smoothstep(0.,1.,home_pan))
+ map.clamp_camera()
+ map.queue_redraw()
+ if home_pan>=1.:land_home()
+ return true
+
+func reset_field_zoom():
+ contact_points.clear()
+ pinch_home=false
+ pinch_span=0.
+ fight_goal=0.
+
+func fight_controls(e):
+ var map=app.world_map
+ if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+  var base=fight_goal if fight_goal>0. else map.zoom
+  var inward=e.button_index==MOUSE_BUTTON_WHEEL_UP
+  var raw=base*pow(1.12,(1. if inward else -1.)*maxf(e.factor,.25))
+  if inward and ((map.near_home(e.position) and raw>=1.74) or map.zoom>=FIELD_MAX-.01):
+   request_home()
+  else:fight_goal=clampf(raw,1.,FIELD_MAX)
+ elif e is InputEventScreenTouch:
+  if e.pressed and not e.canceled:contact_points[e.index]=e.position
+  else:contact_points.erase(e.index)
+  pinch_span=0.
+  if contact_points.size()==2:
+   var pair=contact_points.values()
+   pinch_span=maxf(1.,pair[0].distance_to(pair[1]))
+   pinch_home=map.near_home((pair[0]+pair[1])*.5)
+   pinch_start=map.zoom
+   fight_goal=pinch_start
+ elif e is InputEventScreenDrag and contact_points.has(e.index):
+  contact_points[e.index]=e.position
+  if contact_points.size()==2 and pinch_span>0.:
+   var pair=contact_points.values()
+   var stretch=pair[0].distance_to(pair[1])/pinch_span
+   var raw=pinch_start*stretch
+   # Do not leave the fight when a single pinch merely hits the map limit.
+   var continued=raw>=FIELD_MAX*1.20 or (pinch_start>=FIELD_MAX-.01 and stretch>=1.10)
+   if stretch>1.02 and ((pinch_home and raw>=1.74) or (continued and map.zoom>=FIELD_MAX-.03)):
+    request_home()
+   else:fight_goal=clampf(raw,1.,FIELD_MAX)
+ get_viewport().set_input_as_handled()
+
+func fight_camera(dt):
+ if not app.world_map_open or app.modal or orders.phase()!="fight" or app.map_transition_active or not app.application_active:
+  if fight_goal>0. or not contact_points.is_empty():reset_field_zoom()
+  return
+ if fight_goal<=0.:return
+ var map=app.world_map
+ var z=lerpf(map.zoom,fight_goal,1.-exp(-dt*(25. if pinch_span>0. else 14.)))
+ if absf(z-fight_goal)<.0003 or app.reduced_ui_motion():z=fight_goal
+ if is_equal_approx(z,map.zoom):return
+ var goal=Vector2(orders.record().goal[0],orders.record().goal[1])
+ var ground=(goal-Vector2.ONE*.5)*map.span()
+ var mark=ground+Vector2(52. if int(orders.record().target)==1 else 0.,219.)*scale.x/FIELD_DEFAULT
+ var at=Vector2(52. if int(orders.record().target)==1 else 0.,85.)*scale.x
+ map.zoom=z
+ map.center=mark-at/z
+ map.clamp_camera()
+ map.queue_redraw()
+
+func frame_at(p):
+ pose_frame=Transform2D(0.,Vector2.ONE*squad_k,0.,p*(1.-squad_k))
+ draw_set_transform_matrix(pose_frame)
+
+func field_tx(p=Vector2.ZERO,r=0.,k=Vector2.ONE):
+ draw_set_transform_matrix(pose_frame*Transform2D(r,k,0.,p))
+
+func end_frame():
+ pose_frame=Transform2D.IDENTITY
+ draw_set_transform_matrix(pose_frame)
 
 func _input(e):
+ if home_pan>=0.:
+  if e is InputEventMouse or e is InputEventScreenTouch or e is InputEventScreenDrag:get_viewport().set_input_as_handled()
+  return
  if motion:
   bridge_input(e)
   return
@@ -491,11 +656,19 @@ func _input(e):
  if app.map_transition_active:
   get_viewport().set_input_as_handled()
   return
- if app.world_map_open and app.world_map.overview and app.world_map.overview.visible:return
+ if app.world_map_open and app.world_map.overview and app.world_map.overview.visible:
+  if not captured and not buttons.get("locate",Rect2()).has_point(to_local(e.position)):return
  if not shown or app.build_side.visible or is_instance_valid(app.craft_menu) or (app.building_menu.visible and not training_selected()):
   pointers.clear()
   pressed=""
   captured=false
+  return
+ if app.world_map_open and page=="" and orders.phase()=="fight" and not app.world_map.route_active() and Time.get_unix_time_from_system()>=orders.record().start:
+  if not pointers.is_empty():
+   pointers.clear()
+   captured=false
+   pressed=""
+  fight_controls(e)
   return
  if mouse and e.button_index!=MOUSE_BUTTON_LEFT:
   if blocking():get_viewport().set_input_as_handled()
@@ -537,6 +710,21 @@ func act(k):
  var map=app.world_map
  var now=Time.get_unix_time_from_system()
  match k:
+  "pact_end":joining=.001
+  "detail","det":toggle_squad()
+  "locate":locate_unit()
+  "chapter_info":
+   pending_six=false
+   map.offer_chapter_six()
+  "chapter_enter":
+   if page!="chapter" or not map.accept_chapter_six() or not app.hunt_stage_is_unlocked(151):return
+   open_page("")
+   if app.can_switch_map():
+    chapter_trip=true
+    app.toggle_world_map()
+  "choice1","choice2":
+   inspect(1 if k=="choice1" else 2)
+  "compare":open_page("pick")
   "squad":
    if not app.world_map_open and not app.building_menu.visible and app.can_switch_map():
     follow_squad=true
@@ -553,6 +741,7 @@ func act(k):
    open_page("")
    app.toggle_world_map()
   "train_button":
+   pending_six=false
    if app.building_menu.visible:app.building_menu.close()
    training_count=1
    open_page("train")
@@ -567,20 +756,30 @@ func act(k):
   "pick":
    if map.known():inspect(3)
    else:open_page("pick")
-  "river":inspect(3)
+  "river":
+   pending_six=false
+   inspect(3)
   "send":
-   if orders.send(now,target,map.location(orders.base_index()),map.location(target),ticket):open_page("")
+   if orders.send(now,target,map.location(orders.base_index()),map.location(target),ticket):
+    open_page("")
+    track_route()
+    rank_step()
    else:app.toast("출정에 필요한 병력과 보유 자원을 확인해 주세요.")
   "begin":
    if orders.begin(now):
-    map.zoom=1.39
-    map.center=(map.location(int(orders.record().target))-Vector2.ONE*.5)*map.span()+Vector2(0,48.*scale.x/map.zoom)
+    reset_field_zoom()
+    map.clear_input()
+    if orders.record().start>now:
+     map.zoom=clampf(map.zoom,1.,FIELD_MAX)
+     map.center=(map.location(int(orders.record().target))-Vector2.ONE*.5)*map.span()+Vector2(0,(219./FIELD_DEFAULT-85./map.zoom)*scale.x)
     map.clamp_camera()
     map.queue_redraw()
     open_page("")
   "skip":orders.skip(now)
   "return":
-   if orders.recall(now):map.regional_flight()
+   if orders.recall(now):
+    track_route()
+    if orders.record().left>0:rank_step()
   "retry","restock":
    if orders.acknowledge():
     app.world_map.queue_redraw()
@@ -594,16 +793,18 @@ func act(k):
    if map.known():
     if orders.record().target!=3:return
     open_page("")
-    app.story_prompt("river_union","강나루를 통합할까요?","통합하면 제6장의 마을 통합 조건을 달성합니다.",[
+    app.story_prompt("river_union","강나루를 통합할까요?","두 마을을 잇는 물길이 열립니다.  "+supply_text(3),[
      {"text":"취소","action":app.close_modal},{"text":"통합","action":map.integrate_river.bind(int(orders.record().serial)),"primary":true}],false,true,false,Vector2(510,270))
     return
    open_page("")
-   app.story_prompt("neighbor","이웃 마을","이웃과 합류해 강나루까지 길을 열까요?",[
-    {"text":"취소","action":app.close_modal},{"text":"합류","action":map.join_neighbor.bind(int(orders.record().target)),"primary":true}],false,true,false,Vector2(510,270))
+   app.story_prompt("neighbor","이웃 마을 합류",NAMES[int(orders.record().target)]+" 합류 시  "+supply_text(int(orders.record().target))+"  ·  강나루 길 개방",[
+    {"text":"취소","action":app.close_modal},{"text":"합류","action":map.join_neighbor.bind(int(orders.record().target),int(orders.record().serial)),"primary":true}],false,true,false,Vector2(510,270))
  queue_redraw()
 
 func _draw():
+ unit_tap_area=Rect2()
  buttons.clear()
+ for light in floor_lights:light.hide()
  if app.map_transition_active:
   return
  if not shown or app.modal or app.screen!="play":return
@@ -619,9 +820,17 @@ func _draw():
   draw_texture_rect(ART,Rect2(rect.get_center()-dim*.5,dim),false)
   button("skip","건너뛰기",1060,630,181,54,false)
   return
- if map and app.world_map.overview and app.world_map.overview.visible:return
+ if map and pending_six and joining>0.:
+  supply_banner()
+  if joining<PACT_END-.72:
+   button("pact_end","계속  ›",1092,foot,150,54,false,19)
+  return
+ if map and app.world_map.overview and app.world_map.overview.visible:
+  if app.world_map.country_ready() and state in ["out","back","ready","won"] and not app.world_map.route_active():
+   finder(to_local(app.safe).x+36,foot-84,false)
+  return
  if map and app.world_map.between_maps():return
- if map and app.world_map.route_active() and state not in ["back","out"]:return
+ if map and app.world_map.route_active() and state not in ["back","out","fight"]:return
  if map and app.world_map.zoom<.76 and state!="fight":
   var visit=app.world_map.visiting
   if visit!="":
@@ -630,6 +839,10 @@ func _draw():
    return
   if state in ["out","back"]:march_clock(d,now)
   button("region","지역 지도",1060,foot,190,59,false)
+  return
+ if map and page=="chapter":
+  draw_rect(rect,Color("020911a8"))
+  chapter_card()
   return
  if map and state in ["out","back","ready","won","fight"]:party(d,now)
  if page in ["train","confirm","form","landmark"]:
@@ -655,15 +868,17 @@ func _draw():
     button("train_button","훈련소",929,496,295)
   return
  if selecting():
-  info("수비 병력을 보고 붉은 깃발을 고르세요")
-  button("fold","취소",1080,foot,159,56,false)
+  info("합류할 마을을 한 곳 선택하세요")
+  comparison(foot)
+  button("fold","취소",1094,foot,148,56,false)
   return
  if map:
   if state=="fight":return
   button("zoom_home_button","본마을",1060,foot,190,59,false)
   if app.world_map.known():
    if state!="fight":button("atlas_far","한반도 전도",90,foot,208,59,false)
-   if joining>0.:info("강나루 통합 완료" if orders.integrated() else "이웃 합류   ·   강나루 길 개방")
+   if joining<=0. and enabled() and (orders.integrated() or state=="idle"):
+    button("chapter_info","제6장  ·  단군왕검" if app.chapter_six_lock()=="" else "제6장 안내",799,foot,225,59,app.chapter_six_lock()=="",19)
    if orders.integrated() or not enabled():return
    if state=="idle":
     button("train_button","훈련소",327,foot,178,59,orders.standby()<March.SIZE)
@@ -683,11 +898,13 @@ func _draw():
     button("return","귀환   "+clock_label(d.back),505,foot,270,59)
    "failed":
     var need=maxi(0,March.SIZE-orders.standby())
-    report("패배","보병 %d명 전사   ·   "%(d.size-d.left)+("보병 %d명 양성 필요"%need if need>0 else "대기 병력으로 재도전 가능"),RED)
+    doorstep(d,now)
+    field_report(d,now,true)
     button("retry","귀환 확인",433,foot,178,59,false)
     button("restock","부대 편성" if need==0 else ("양성 현황" if d.has("training") else "보병 보충"),633,foot,214,59)
    "complete":
-    report("귀환 완료","보병 %d명 생존   ·   %d명 전사"%[d.left,d.size-d.left],JADE)
+    doorstep(d,now)
+    field_report(d,now,true)
     button("join","강나루 통합" if app.world_map.known() else "이웃 합류 논의",490,foot,300,59)
  elif enabled():
   button("train_button","훈련소",156,480,182,54)
@@ -696,10 +913,48 @@ func _draw():
    if state!="idle" and not orders.integrated():
     village_status(d,now)
 
+var road_focus=false
+var initial_pan=Vector2.ZERO
+var initial_zoom=1.
+func track_route():
+ recenter_at=-1.
+ var map=app.world_map
+ road_focus=app.world_map_open and not app.reduced_ui_motion() and map.zoom>=.76 and not map.route_active()
+ if not road_focus:return
+ initial_pan=map.center
+ initial_zoom=map.zoom
+
+func road_camera(now):
+ if not road_focus:return
+ var map=app.world_map
+ var d=orders.record()
+ if not app.world_map_open or app.map_transition_active or map.route_active() or not d.phase in ["out","back"]:
+  road_focus=false
+  return
+ var t=now-d.depart
+ var f=clampf(t/(d.arrive-d.depart),0.,1.)
+ var q=smoothstep(.01,.98,f)
+ var move=q if d.phase=="out" else 1.-q
+ var home=Vector2(d.home[0],d.home[1])
+ var goal=Vector2(d.goal[0],d.goal[1])
+ var closeup=1.39
+ var view=((home-Vector2(.5,.5))*map.span()+Vector2(0.,35.*scale.x/closeup)).lerp((goal-Vector2(.5,.5))*map.span()+Vector2(0.,134.*scale.x/closeup),move)
+ var approach=smoothstep(0.,.93,now-recenter_at) if recenter_at>=0. else smoothstep(0.,5.4,t)
+ var end=smoothstep(0.,5.4,d.arrive-now) if d.phase=="back" else 1.
+ map.zoom=lerpf(initial_zoom,lerpf(1.,closeup,end),approach)
+ map.center=initial_pan.lerp(view*end,approach)
+ map.clamp_camera()
+ map.queue_redraw()
+
+
 func focus_squad():
  var map=app.world_map
  var d=orders.record()
  if orders.phase() not in ["out","back","ready","won","fight"]:return
+ if d.phase in ["out","back"] and not app.reduced_ui_motion():
+  track_route()
+  recenter_at=Time.get_unix_time_from_system()
+  return
  var goal_uv=Vector2(d.goal[0],d.goal[1])
  var home_uv=Vector2(d.home[0],d.home[1])
  var moving=d.phase in ["out","back"]
@@ -708,10 +963,12 @@ func focus_squad():
   var t=clampf((Time.get_unix_time_from_system()-d.depart)/(d.arrive-d.depart),0.,1.)
   uv=home_uv.lerp(goal_uv,t if d.phase=="out" else 1.-t)
  var zoom=1.16 if moving else 1.39
- var center=(uv-Vector2.ONE*.5)*map.span()+Vector2(0,(-32. if moving else 48.)*scale.x/zoom)
+ var center=(uv-Vector2.ONE*.5)*map.span()+Vector2(0,(-32. if moving else 134.)*scale.x/zoom)
+ var view_from=map.center
+ var size_from=map.zoom
  var focus=func(t):
-  map.zoom=lerpf(1.,zoom,t)
-  map.center=center*t
+  map.zoom=lerpf(size_from,zoom,t)
+  map.center=view_from.lerp(center,t)
   map.clamp_camera()
   map.queue_redraw()
  if app.reduced_ui_motion():
@@ -743,7 +1000,7 @@ func village_status(d,now):
   jewel(x+165+142*t,y+46,3.5,PAPER)
  else:
   line(x+204,y+15,x+204,y+49,LINE)
-  tx("부대 보기" if d.phase=="ready" else "결과 보기",x+265,y+39,19,PAPER,1,1)
+  tx("부대 보기" if d.phase in ["ready","fight"] else "결과 보기",x+265,y+39,19,PAPER,1,1)
  line(x+329,y+25,x+336,y+32,accent,2.5)
  line(x+336,y+32,x+329,y+39,accent,2.5)
 
@@ -796,15 +1053,15 @@ func landmark_sheet():
  var ferry=landmark==3
  var allied=landmark==int(app.model.state.get("river_neighbor",0))
  sheet("강나루" if ferry else NAMES[landmark],"지역 기록",134,596)
- img(ATLAS if ferry else TOWN,1076,317,118)
+ img(app.world_map.HUTS[2] if ferry else TOWN,1076,317,135)
  row(414,"상태",("통합 완료" if orders.integrated() else "길 개방") if ferry else ("합류 완료" if allied else "이웃 마을"),JADE if allied or ferry else GOLD)
  var hint="합류하지 않은 마을입니다"
  if ferry:hint=NAMES[int(app.model.state.river_neighbor)]+"에서 이어진 길"
  elif allied:
   hint="강나루까지 길이 열렸습니다"
   if not orders.integrated() and not app.model.state.get("ch6_preview_accepted",false):
-   hint="마을을 길게 눌러 6장 해금"
- tx(hint,1076,461,17,PAPER,1,1)
+   hint="길게 눌러 제6장 조건 확인"
+ if not land_note():tx(hint,1076,461,17,PAPER,1,1)
  if ferry and enabled() and not orders.integrated() and orders.phase()=="idle":
   button("river","강나루 출정",929,502,295,56,true)
  else:button("atlas_far","한반도 전도",929,502,295,56,false)
@@ -839,7 +1096,7 @@ func confirmation():
   jewel(939,324,3.5,accent)
   tx("승리 예상" if win else "패배 예상",952,331,19,accent)
   tx("예상 손실  %d명"%forecast.lost,1214,331,18,PAPER,1,2)
-  tx(("승리 후 귀환하면 강나루 통합 가능" if target==3 else "승리 후 이웃 합류 시 강나루 길 개방") if win else "한결의 레벨과 장비를 확인하세요",1076,362,16,DIM,1,1)
+  tx((("첫 통합   " if target==3 else "첫 합류   ")+supply_text(target)) if win else "한결의 레벨과 장비를 확인하세요",1076,362,17,GOLD if win else DIM,1,1)
  row(410,"출정 비용","출발 후 잔량",GOLD)
  var enough=true
  for i in 3:
@@ -853,9 +1110,10 @@ func confirmation():
  line(930,540,1220,540)
  if enough and orders.rules.approved:button("send","출정",1060,565,164)
  else:tx("자원 부족" if not enough else "출정 준비 중",1142,600,19,RED,1,1)
- button("fold_cancel","취소",929,565,115,56,false)
+ if target==3:button("fold_cancel","취소",929,565,115,56,false)
+ else:button("compare","비교",929,565,115,56,false)
 
-const ARMY=preload("res://scripts/atlas212/formation.res")
+
 const AZURE=Color("77dffd")
 const SCARLET=Color("ff9374")
 var last_beat:=""
@@ -869,7 +1127,7 @@ var landmark:=0
 # Work only on the latest exchange. Restoring an old save never replays the whole fight.
 func sample_exchange(now,map_visible):
  var d=orders.record()
- var n=floori((now-d.start)/d.tick)
+ var n=March.fight(d,now).turn
  if n<=0:
   previous_turn=0
   return
@@ -884,6 +1142,19 @@ func sample_exchange(now,map_visible):
  heavy_hit=n%4==0 or after.left==0 or after.right==0
  hit_at=d.start+n*d.tick
 
+# Group fast damage ticks on real hit boundaries. Army HP still follows every tick.
+func rhythm(d,seconds):
+ var tick=float(d.tick)
+ var nb=roundi(10./tick)
+ if tick>=1.5 or absf(nb*tick-10.)>.001:return seconds/tick
+ var groups=clampi(roundi(nb/2.),4,5)
+ var actual=seconds/tick
+ for g in groups:
+  var a=roundi(float(g)*nb/groups)
+  var b=roundi(float(g+1)*nb/groups)
+  if actual<=b or g==groups-1:return g+(actual-a)/float(b-a)
+ return 0.
+
 func field_events(now):
  var state=orders.phase()
  var d=orders.record()
@@ -892,19 +1163,25 @@ func field_events(now):
  var beat=""
  var sound=""
  if state=="fight" and now>=d.start:
-  var turn=floori((now-d.start)/d.tick)
+  var beat_time=rhythm(d,now-d.start)
+  var turn=floori(beat_time)
   beat=str("strike",d.serial,"/",turn)
-  if turn==0:sound="call"
-  elif fposmod(now-d.start,d.tick)<.25:sound="break" if turn%4==0 else "clash"
- elif state in ["out","back"]:
-  var step=floori((now-d.depart)/1.1)
-  beat=str(state,d.serial,"/",step)
-  if (step<2 or step%6==0) and d.left>0:sound="boots"
+  var phase=fposmod(beat_time,1.)
+  if phase>=.565:
+   beat=str("bind",d.serial,"/",turn)
+   if phase<.63:sound="bind"
+  elif turn==0 and now-d.start>=.56:
+   beat=str("rally",d.serial)
+   if now-d.start<.83:sound="rally_b" if int(d.target)%2==0 else "rally"
+  elif turn>0 and phase<.1:sound="break" if turn%4==0 else ("clash_b" if turn%2==0 else "clash")
  if state!=last_phase:
+  seen_phase_at=now
+  squad_sheet=false
+  sheet_t=0.
   if last_phase=="fight" and state in ["back","won"]:
    if visible_map:
     app.world_map.queue_redraw()
-    if state=="back":app.world_map.regional_flight()
+    if state=="back":track_route()
    result_at=now
    if visible_map and now-hit_at>=0. and now-hit_at<.3:app.audio.cue("field_break" if state=="won" else "field_clash")
    sound=""
@@ -915,28 +1192,15 @@ func field_events(now):
   if visible_map:app.world_map.queue_redraw()
   last_phase=state
  if beat!=last_beat or state in ["complete","ready","failed"]:
-  if visible_map and sound!="" and (sound!="boots" or step_gap<=0.):
-   if sound=="boots":step_gap=.94
+  if visible_map and sound!="":
    app.audio.cue("field_"+sound)
   last_beat=beat
  if app.world_map_open and app.world_map.visiting!=last_region:
   last_region=app.world_map.visiting
   if last_region!="" and not app.modal:app.audio.cue("field_draft")
 
- if visible_map and now-result_at<.68:queue_redraw()
+ if visible_map and now-result_at<.95:queue_redraw()
 
-func foot(pos,w,color):
- draw_set_transform(pos,0.,Vector2(1.,.39))
- draw_circle(Vector2.ZERO,w,Color("24180780"))
- draw_arc(Vector2.ZERO,w,-.45,PI+.45,14,color,2.5,true)
- draw_set_transform(Vector2.ZERO)
-
-func guard(pos,frame,dir,k,own):
- foot(pos,19*k,AZURE if own else SCARLET)
- draw_set_transform(pos,0.,Vector2(-dir*k,k))
- var src=Rect2(frame%8*144,floori(frame/8.)*120,144,120)
- draw_texture_rect_region(ARMY,Rect2(-108,-105,144,120),src,Color("d3f5ff") if own else Color("ffccaa"))
- draw_set_transform(Vector2.ZERO)
 
 # Art and labels only. Combat stats still come from the expedition snapshot.
 const ALLY={"title":"한결","art":HAN}
@@ -955,50 +1219,584 @@ static func clock_label(seconds):
  var n=maxi(0,ceili(seconds))
  return "%02d:%02d"%[floori(n/60.),n%60]
 
+var squad_sheet=false
+var sheet_t=0.
+var recenter_at=-1.
+var seen_phase_at=-50.
+var route_target=false
+
+func site_home(d):
+ return NAMES[orders.base_index()] if int(d.target)==3 else NAMES[0]
+
+func toggle_squad():
+ if orders.phase() not in ["out","back"]:return
+ squad_sheet=not squad_sheet
+ if squad_sheet and orders.record().left>0:rank_step()
+ queue_redraw()
+
+func locate_unit():
+ if orders.phase() not in ["out","back","ready","won"] or not app.world_map_open:return
+ var m=app.world_map
+ if m.route_active() or app.map_transition_active:return
+ m.clear_input()
+ if m.zoom<1.:
+  route_target=true
+  m.regional_flight()
+  return
+ if orders.phase() in ["out","back"]:
+  track_route()
+  recenter_at=Time.get_unix_time_from_system()
+  if app.reduced_ui_motion():focus_squad()
+ else:focus_squad()
+ queue_redraw()
+
+func reticle(x,y,col):
+ var p=Vector2(x,y)
+ draw_arc(p,11.,0,TAU,36,col,1.7,true)
+ draw_circle(p,3.9,col,true,-1,true)
+ for v in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
+  draw_line(p+v*8.,p+v*15.,col,2.,true)
+
+func finder(x,y,active):
+ buttons["locate"]=Rect2(x,y,136,62)
+ var down=pressed=="locate"
+ var c=JADE if active else GOLD
+ bevel(x,y,136,62,10,Color("20554f") if active else Color("58462f"),Color("0d222c") if active else Color("241f20"),c,.9)
+ reticle(x+27,y+31,c)
+ tx(("추적 중" if active else "부대 찾기"),x+84,y+38+int(down),19,c,1,1)
+
 func march_clock(d,now):
- var y=to_local(Vector2(app.w,app.h)-app.safe).y-100
+ var y=roundf(to_local(Vector2(app.w,app.h)-app.safe).y-108)
  var away=d.phase=="out"
  var loss=not away and not d.victory
- var label=NAMES[int(d.target)]+" 행군" if away else ("대장 철수" if loss else ("거점 귀환" if d.target==3 else "본마을 귀환"))
- var tone=GOLD if away else JADE
+ var base=site_home(d)
+ var dest=NAMES[int(d.target)]
+ var action="행군" if away else ("철수" if loss else "귀환")
+ var tone=GOLD if away else (RED if loss else JADE)
  var q=clampf((now-d.depart)/(d.arrive-d.depart),0.,1.)
- bevel(428,y,424,67,13,Color("213d4cfa"),Color("091625fa"),Color("cea769"),1.3)
- jewel(448,y+26,4,tone)
- tx(label,464,y+33,20,PAPER)
- tx(ALLY.title if loss else "보병 %d명"%d.left,700,y+33,17,DIM,1,2)
- line(715,y+14,715,y+39,Color("96744f"))
- tx(clock_label(minf(d.arrive-d.depart,d.arrive-now)),829,y+35,27,tone,1,2)
- line(450,y+51,830,y+51,Color("020e15"),7)
- line(450,y+51,830,y+51,Color("44555a"),3)
- if q>0.:line(450,y+51,450+380*q,y+51,tone,3.5)
- jewel(450+380*q,y+51,4.3,PAPER)
+ var x=338.
+ var h=82.
+ if sheet_t>0.001:
+  var top=y-68.*sheet_t
+  bevel(x+22,top,572,y-top+14,minf(13.,(y-top+14.)*.36),Color("203744fa"),Color("0e1b2bf8"),LINE,1.1)
+  if sheet_t>.68:
+   tx("한결 부대",x+45,top+38,18,GOLD)
+   line(x+137,top+18,x+137,top+43,LINE)
+   tx((base if away else dest)+"   →   "+(dest if away else base),x+158,top+38,18,PAPER)
+   tx("수비병 %d명"%d.enemy if away else "전사 %d명"%(d.size-d.left),x+568,top+38,18,DIM,1,2)
+  buttons["det"]=Rect2(x+22,top,572,y-top)
+ # Fixed size typography and generous tap zones, independent of map zoom.
+ buttons["detail"]=Rect2(x-9,y,459,h)
+ box(x,y+4,604,h,INK,Color.TRANSPARENT,14,true)
+ bevel(x,y,604,h,14,Color("233c4afc"),Color("091825fd"),Color("c6a271"),1.3)
+ line(x+18,y+3,x+583,y+3,Color("ffe0aa41"))
+ medallion(x+32,y+40,ALLY.art,55,pressed=="detail")
+ tx((dest if away else base)+" "+action,x+81,y+37,20,PAPER)
+ tx("한결" if loss else "보병 %d명"%d.left,x+314,y+37,17,DIM,1,2)
+ line(x+325,y+16,x+325,y+41,LINE)
+ tx(clock_label(minf(d.arrive-d.depart,d.arrive-now)),x+412,y+39,25,tone,1,2)
+ var off=4. if squad_sheet else -4.
+ draw_polyline([Vector2(x+423,y+29),Vector2(x+430,y+29+off),Vector2(x+437,y+29)],GOLD,2.,true)
+ line(x+82,y+58,x+432,y+58,Color("020e15"),8)
+ line(x+82,y+58,x+432,y+58,Color("44555a"),4)
+ if q>0.:line(x+82,y+58,x+82+350*q,y+58,tone,4)
+ jewel(x+82+350*q,y+58,4.7,PAPER)
+ finder(x+456,y+10,road_focus)
 
-# The map marker, vanguard and its scale stay the same at contact.
-func company(p,leader,own,dir,n,cap,now,moving):
+func field_seal(x,y,win,home,accent):
+ var p=Vector2(x,y)
+ draw_circle(p,31.,Color("101826"),true,-1,true)
+ draw_arc(p,31.,0.,TAU,56,accent,1.4,true)
+ draw_arc(p,27.,0.,TAU,56,Color("d9b57573"),1.,true)
+ for s in [-1.,1.]:
+
+  for i in 4:
+   var a=Vector2((11.+i*4.-i*i*.54)*s,19.-i*5.)
+   draw_colored_polygon([p+a,p+a+Vector2(s*4.,-7.),p+a+Vector2(-s*1.,-3.)],accent)
+ if home:
+  draw_polyline([p+Vector2(-14,0),p+Vector2(0,-14),p+Vector2(14,0)],accent,3.,true)
+  draw_polyline([p+Vector2(-9,-1),p+Vector2(-9,11),p+Vector2(9,11),p+Vector2(9,-1)],accent,2.,true)
+  jewel(x,y+4,3.5,accent)
+ else:
+  line(x-6,y-15,x-6,y+13,accent,2.)
+  jewel(x-6,y-16,2.6,accent)
+  var f=1. if win else .55
+  draw_colored_polygon([p+Vector2(-4,-14),p+Vector2(14*f,-12),p+Vector2(9*f,-6),p+Vector2(14*f,0),p+Vector2(-4,-2)],accent)
+  line(x-11,y+13,x+4,y+13,accent,1.8)
+
+func tally(x,y,label,num,col):
+ tx(label,x,y+28,16,DIM,1,1)
+ tx(str(num)+"명",x,y+62,24,col,1,1)
+
+func field_report(d,now,home):
+ var win=bool(d.victory)
+ var elapsed=now-seen_phase_at
+ var accent=(JADE if win else GOLD) if home else (GOLD if win else RED)
+ var place=site_home(d) if home else NAMES[int(d.target)]
+ var title=("귀환 완료" if win else "철수 완료") if home else ("전투 승리" if win else "전투 패배")
+ var x=316.
+ var y=roundf(to_local(app.safe).y+99.)
+ var age=elapsed-(.62 if not home else 0.)
+ if not app.reduced_ui_motion():y-=roundf(12.*(1.-smoothstep(0.,.31,age)))
+ box(x+1,y+4,648,84,INK,Color.TRANSPARENT,14,true)
+ bevel(x,y,648,84,16,Color("243d48fc") if win else Color("402f34fc"),Color("0a1625fc"),accent,1.3)
+ line(x+22,y+4,x+626,y+4,Color("ffe6af44"))
+ field_seal(x+45,y+42,win,home,accent)
+ tx(place,x+89,y+29,16,DIM)
+ tx(title,x+89,y+62,25,accent,2)
+ for k in [216,320,424]:
+  line(x+k,y+16,x+k,y+68,Color("af97645e"))
+  jewel(x+k,y+42,2.8,LINE)
+ tally(x+268,y,"보병 복귀" if home else "보병 생존",d.left,JADE if d.left>0 else PAPER)
+ tally(x+372,y,"전사",d.size-d.left,RED if d.size>d.left else PAPER)
+ if home:
+  tally(x+533,y,"현재 대기 병력",orders.standby(),PAPER)
+ elif win:
+  var spec=orders.supply(int(d.target))
+  if spec.size()==2:
+   tx("첫 통합 시 보급" if d.target==3 else "첫 합류 시 보급",x+534,y+29,16,DIM,1,1)
+   img(ICON[March.RESOURCES.find(spec[0])],x+504,y+54,35)
+   tx("+%d"%spec[1],x+530,y+62,23,GOLD)
+ else:
+  tally(x+533,y,"남은 적군",d.right,PAPER)
+ if not app.reduced_ui_motion() and age>=0. and age<1.15:
+  var a=sin(PI*age/1.15)
+  for j in [-1,1]:
+   var end=Vector2(x+324.+j*285.*smoothstep(.0,1.15,age),y+2.)
+   draw_line(end-Vector2(j*52,0),end,Color(1.,.86,.47,.53*a),2.,true)
+   if a>.1:jewel(end.x,end.y,4.*a,PAPER)
+ if home:
+  var need=maxi(0,March.SIZE-orders.standby())
+  var msg="보병 %d명 보충 후 재도전"%need if need else "부대 재편성 가능"
+  if win:msg="첫 통합 시 " if d.target==3 else "첫 합류 시 "
+  if win:msg+=supply_text(int(d.target))
+  var w=bold.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+52.
+  bevel(640.-w*.5,y+84,w,36,8,Color("182c37f7"),Color("091a27f5"),LINE,1.)
+  tx(msg,640.,y+108,17,GOLD if win else PAPER,1,1)
+
+func doorstep(d,now):
+ if app.reduced_ui_motion() or now-seen_phase_at>1.45 or now-seen_phase_at<0.:return
+ var map=app.world_map
+ var p=to_local(map.pin(orders.base_index()))+Vector2(0,32)*map.zoom
+ var k=smoothstep(0.,1.45,now-seen_phase_at)
+ var col=JADE if d.victory else GOLD
+ col.a=(1.-k)*.67
+ draw_set_transform(p,0.,Vector2(1.,.40))
+ draw_arc(Vector2.ZERO,(58.+40.*k)*map.zoom,0,TAU,64,col,2.,true)
+ draw_set_transform(Vector2.ZERO)
+ if not d.victory:return
+ for j in 9:
+  var t=k-j*.036
+  if t<.035 or t>.615:continue
+  jewel(p.x+cos(j*2.4)*62.*map.zoom,p.y-68.*t+sin(j*2.4)*16.,3.*sin(t*PI/.65),GOLD)
+
+
+
+
+# These strips are offline captures of the existing battlefield rigs.
+# 42B troop height 95 × .37. At rest the commander is twice the new troop height.
+const RANK_SCALE=.37*1.20
+const COMMANDER_HEIGHT=95.*RANK_SCALE*2.
+
+var unit_tap_area=Rect2()
+func rank_step():
+ if step_gap>0. or not app.world_map_open or app.modal or not app.application_active:return
+ step_gap=3.0
+ app.audio.cue("field_troops")
+func touch_party(at):
+ if page!="" or not shown or not orders.phase() in ["out","back"] or not unit_tap_area.has_point(to_local(at)):return false
+ toggle_squad()
+ return true
+
+const LeaderRing=preload("res://scripts/han137/rings.gd")
+const LeaderFrames=preload("res://scripts/atlas212/leader_frames.json")
+var leader_pages=[]
+var floor_lights=[]
+func init_leaders():
+ for ally in [true,false]:
+  var light=LeaderRing.create(ally)
+  light.z_index=-1
+  add_child(light)
+  light.hide()
+  floor_lights.append(light)
+
+func ground_mark(p,k,own,opacity):
+ var glow=floor_lights[0 if own else 1]
+ glow.position=pose_frame*p
+ glow.scale=Vector2(300,147)*k*squad_k/glow.texture.get_size()
+ glow.modulate.a=opacity
+ glow.visible=opacity>.01
+ field_tx(p,0.,Vector2(1.,.40))
+ for i in range(6,0,-1):
+  draw_circle(Vector2.ZERO,(13.+6.*i)*k,Color(.13,.07,.02,.07*opacity),true,-1,true)
+ field_tx(Vector2.ZERO)
+
+# All units sample the same local timeline. Persistent combat is advanced by March.
+const HEAD=COMMANDER_HEIGHT/123.
+const WING=HEAD*.5
+var trace_pos=Vector2.ZERO
+var trace_foe=Vector2.ZERO
+var trace_wing=Vector2.ZERO
+var trace_age=0.
+func body(key,idx,p,k,mirror,alpha=1.,wash=Color.WHITE):
+ if alpha<.004:return
+ if leader_pages.is_empty():
+  for j in 2:leader_pages.append(load("res://scripts/atlas212/leader_%d.res"%j))
+ var clip=LeaderFrames.data[key]
+ var v=clip[clampi(roundi(idx),0,clip.size()-1)]
+ field_tx(p,0.,Vector2(mirror*k,k))
+ wash.a=alpha
+ draw_texture_rect_region(leader_pages[int(v[9])],Rect2(Vector2(v[4],v[5]),Vector2(v[2],v[3])),Rect2(v[0],v[1],v[2],v[3]),wash)
+ field_tx(Vector2.ZERO)
+
+func dust(p,age,amount,dir):
+ if amount<.02 or app.reduced_ui_motion():return
+ for j in 5:
+  var u=fposmod(age*.96+j*.213,1.)
+  var v=p+Vector2(-dir*(6.+u*(15.+3.*j)),4.*sin(j*5.)-u*9.)
+  var col=Color(.98,.85,.54,.145*amount*sin(PI*u))
+  draw_circle(v,2.2+u*6,col,true,-1,true)
+  draw_circle(v+Vector2(-dir*2,-4),1.15,col.lightened(.5),true,-1,true)
+
+func flank(p,dir,slot,own,clock,patrol,alpha,attack=-1.,tilt=0.):
+ if alpha<.01:return
+ var c=AZURE if own else SCARLET
+ c.a=alpha*.84
+ field_tx(p,0.,Vector2(1,.40))
+ draw_circle(Vector2.ZERO,13,Color(.10,.06,.02,.28*alpha),true,-1,true)
+ draw_arc(Vector2.ZERO,10,.05,PI-.05,15,c,1.6,true)
+ field_tx(Vector2.ZERO)
+ var key="Sentry"
+ var tick=fposmod(clock*.67+slot*.28,1.)*83.
+ if patrol:
+  key="Patrol"
+  tick=fposmod(clock*.72+.11*slot+.018*sin(clock*1.7+slot),1.)*60.
+ if attack>=0:
+  key="Guard"
+  tick=attack
+ var shade=Color("d3f6ff") if own else Color("ffcfba")
+ body(key,tick,p+Vector2(-dir*tilt*5.,tilt*4.),WING,-dir,alpha,shade)
+
+func field_anchor(goal):
+ var left=to_local(app.safe).x
+ var bottom=to_local(Vector2(app.w,app.h)-app.safe).y
+ var p=goal+Vector2(52. if orders.record().get("target")==1 else 0.,219.)*(app.world_map.zoom/FIELD_DEFAULT)
+ if home_pan>=0.:return p
+ p.y=clampf(p.y,to_local(app.safe).y+323.,bottom-164.)
+ p.x=clampf(p.x,left+188.,1280.-left-188.)
+ return p
+
+func curve(a,b,f):
+ var bend=Vector2(0.,-minf(56.,a.distance_to(b)*.17))
+ return a.lerp(b,f)+bend*(4.*f*(1.-f))
+
+func road(a,b,t,age,alpha):
+ if alpha<=.01:return
+ var path=PackedVector2Array()
+ var seen=PackedVector2Array()
+ for j in range(33):
+  path.append(curve(a,b,j/32.))
+  seen.append(curve(a,b,t*j/32.))
+ draw_polyline(path,Color(.16,.085,.04,.42*alpha),4.,true)
+ for j in range(0,32,2):
+  draw_line(path[j],path[j+1],Color(1.,.88,.55,.86*alpha),1.9,true)
+ if t>.002:draw_polyline(seen,Color(.99,.75,.27,.9*alpha),2.2,true)
+ if not app.reduced_ui_motion():
+  for j in 3:
+   var u=fposmod(age*.09+j/3.,1.)
+   var pos=curve(a,b,u)
+   draw_circle(pos,3.1,Color(1.,.93,.59,.23*alpha),true,-1,true)
+   draw_circle(pos,1.7,Color(1.,1.,.86,.9*alpha),true,-1,true)
+
+func wing_offset(j,dir,ready):
+ var col=Vector2([-39.,-46.,-71.][j],[-21.,16.,-3.][j])
+ var line=Vector2([-23.,-21.,-53.][j],[-36.,23.,-5.][j])
+ return col.lerp(line,ready)*Vector2(dir,1.)
+
+func troop_count(n,cap):
+ if n<=0:return 0
+ if n>=cap:return 3
+ return 2 if n>.4*cap else 1
+
+func opposing_arrival(d,center,dir,phase,now):
+ var fade=smoothstep(0.,.26,phase)
+ var walk=1.-smoothstep(0.,1.,phase)
+ var p=center+Vector2(dir*(68.+27.*walk),-1-62.*walk)
+ frame_at(center)
+ trace_foe=pose_frame*p
+ ground_mark(p,.43,false,fade)
+ for j in [0,2,1]:
+  flank(p+wing_offset(j,-dir,1.),-dir,j,false,now,walk>.045,fade)
+ body("Patrol" if walk>.045 else "Sentry",fposmod(now*.65,1.)*60 if walk>.045 else 0.,p,HEAD,dir,fade)
+
+func on_road(d,now,start,goal,dir):
+ var outwards=d.phase=="out"
+ var length=d.arrive-d.depart
+ var age=clampf(now-d.depart,0.,length)
+ var remain=length-age
+ var reduced=app.reduced_ui_motion()
+ var sign_x=dir if outwards else -dir
+ var center=field_anchor(goal)
+ var home=start+Vector2(dir*38.,79.)*(app.world_map.zoom/FIELD_DEFAULT)
+ var target_pos=center+Vector2(-dir*68.,3.)*squad_k
+ var f=clampf((age-1.05)/(length-1.68),0.,1.)
+ # Smooth only the start and stop to retain a steady march in between.
+ var ramp=.045
+ if f<ramp:f=f*f/(2.*ramp*(1.-ramp))
+ elif f>1.-ramp:f=1.-(1.-f)*(1.-f)/(2.*ramp*(1.-ramp))
+ else:f=(f-.5*ramp)/(1.-ramp)
+ var from=home if outwards else target_pos
+ var dest=target_pos if outwards else home
+ var p=curve(from,dest,f)
+ var alpha=smoothstep(0.,.45,age) if outwards else smoothstep(.68,1.22,remain)
+ var gate=start+Vector2(0.,26.)*app.world_map.zoom
+ var entering=0. if outwards else 1.-smoothstep(.62,2.35,remain)
+ if not outwards:p=p.lerp(gate,entering)
+ var spread=smoothstep(.08,1.25,age) if outwards else smoothstep(.12,1.2,remain)
+ var ready=1.-smoothstep(.35,2.75,remain if outwards else age)
+ var pace=age if not reduced else 0.
+ var sign_step=sign_x
+ if not outwards and not d.victory and age<.68 and d.has("start"):
+  var last=d.duplicate()
+  last.phase="fight"
+  draw_skirmish(last,now,goal,dir)
+  return
+ var spin=not outwards and (d.victory and age<.76 or not d.victory and age<1.44) and not reduced
+ if spin and age<.38:sign_step=dir
+ if outwards:p+=Vector2(-dir*35,-40)*(1.-spread)
+ trace_pos=p
+ var w=maxf(34.,34.*squad_k)
+ unit_tap_area=Rect2(p-Vector2(w,COMMANDER_HEIGHT*squad_k+10),Vector2(w*2,COMMANDER_HEIGHT*squad_k+27))
+ road(from,dest,f,pace,alpha*smoothstep(.15,1.45,age)*smoothstep(.1,3.,remain))
+ frame_at(p)
+ if not outwards and remain<2.35 and not reduced:
+  var land=1.-remain/2.35
+  var glow=sin(PI*land)
+  draw_set_transform(gate,0.,Vector2(1.,.40))
+  for j in 4:draw_circle(Vector2.ZERO,22.+j*8.,Color(1.,.81,.31,.085*glow),true,-1,true)
+  draw_arc(Vector2.ZERO,46.+land*13.,0,TAU,48,Color(1.,.84,.41,.55*glow),1.4,true)
+  field_tx()
+ ground_mark(p,.43,true,alpha)
+ if step_gap>2.49 and not reduced:
+  var touch=clampf((3.-step_gap)/.51,0.,1.)
+  field_tx(p,0.,Vector2(1.,.45))
+  draw_arc(Vector2.ZERO,39.+22.*touch,0.,TAU,48,Color(.49,.93,1.,.63*(1.-touch)),1.6,true)
+  field_tx(Vector2.ZERO)
+ if outwards and remain<2.8:
+  opposing_arrival(d,center,dir,1.-remain/2.8,pace)
+  frame_at(p)
+ var n=troop_count(d.left,d.size)
+ var rotate=1. if outwards else smoothstep(.08,1.35,age)
+ for j in [0,2,1]:
+  if j>=n:continue
+  var off=wing_offset(j,sign_x,ready)
+  if rotate<1.:
+   off.x*=2.*rotate-1.
+   off.y+=(-21. if j!=1 else 21.)*sin(PI*rotate)
+  var gather=smoothstep(.12*j,1.+.12*j,age if outwards else remain)
+  var pos=p+off*(.22+.78*gather)
+  var rank_alpha=alpha*gather
+  if not outwards and remain<2.5:
+   var delay=[.22,.39,.57][j]
+   var lane=1.-smoothstep(.62,2.35,remain+delay)
+   var behind=curve(from,dest,f).lerp(gate,lane)
+   pos=behind+off*(1.-lane)
+   rank_alpha=smoothstep(.68,1.18,remain+delay)
+  if not reduced:pos+=Vector2(1.1*sin(pace*3+j),.65*sin(pace*2+j))*(1.-ready)
+  if j==0:trace_wing=pose_frame*pos
+  flank(pos,sign_step,j,true,pace,not reduced and (not outwards or remain>.30),rank_alpha)
+ var stride=fposmod((pace-.76)*.63+39./64.,1.)*64.
+ if reduced:stride=0.
+ if spin:body("About",31.*maxf(0.,age-(0. if d.victory else .68))/.76,p,HEAD,dir,alpha)
+ elif outwards and remain<.35:body("HanBasicA",0,p,HEAD,dir,alpha)
+ else:body("HanCarry",stride,p,HEAD,sign_x,alpha)
+ dust(p,pace,.78*spread*alpha*(1.-ready),sign_x)
+ end_frame()
+ if squad_sheet and not reduced and alpha>.02:
+  var orbit=1.-fposmod(age*.76,1.)
+  draw_set_transform(p,0.,Vector2(1.,.45))
+  draw_arc(Vector2.ZERO,42.+(1.-orbit)*22.,0.,TAU,48,Color(.48,.85,1.,orbit*.61*alpha),1.55,true)
+  draw_set_transform(Vector2.ZERO)
+ if outwards and remain<.45:
+  heads(center,dir,d.left,d.right,d,-1.)
+ march_clock(d,now)
+ if not outwards and not d.victory and age<4.:field_report(d,now,false)
+
+func heads(center,dir,count,enemies,d,age):
+ var y=center.y-44.-96.*squad_k
+ unit_bar(Vector2(center.x-dir*maxf(66.,69.*squad_k),y),true,count,d.size,ALLY.title,age)
+ if enemies>0 or (age>=0. and age<.46):unit_bar(Vector2(center.x+dir*maxf(66.,69.*squad_k),y),false,enemies,d.enemy,DEFENDER.title,age)
+
+
+func unit_bar(p,own,num,cap,label,age):
  var tint=AZURE if own else SCARLET
- var moving_fx=moving and not app.reduced_ui_motion()
- var amount=clampi(ceili(3.*n/cap),0,3)
- var c=p-Vector2(0,78)
- draw_set_transform(p,0.,Vector2(1.,.32))
- draw_circle(Vector2.ZERO,29,Color("17202a68"),true,-1,true)
- draw_arc(Vector2.ZERO,26,0,TAU,42,tint,3,true)
- draw_set_transform(Vector2.ZERO)
- for i in amount:
-  var tail=p+Vector2(-dir*[24,40,29][i],[-4,2,9][i])
-  var frame=floori(fposmod(now*9.+4*i,12.)) if moving_fx else 38
-  guard(tail,frame,dir,.235,own)
- draw_colored_polygon([p+Vector2(-12,-39),p+Vector2(0,-3),p+Vector2(12,-39)],Color("472a16"))
- draw_colored_polygon([p+Vector2(-9,-38),p+Vector2(0,-10),p+Vector2(9,-38)],tint)
- draw_circle(c+Vector2(0,4),49,Color("1b130ea0"),true,-1,true)
- draw_circle(c,48,Color("251b15"),true,-1,true)
- draw_circle(c,46,GOLD,true,-1,true)
- draw_circle(c,44,Color("102331") if own else Color("391d1e"),true,-1,true)
- draw_arc(c,42.7,0,TAU,72,tint,2.1,true)
- draw_arc(c,46.,-2.58,-.56,32,Color("fff0bb"),1.7,true)
- draw_set_transform(c,0.,Vector2(dir if own else -dir,1.))
- img(leader.art,0,0,79)
- draw_set_transform(Vector2.ZERO)
- for j in [-1,1]:jewel(c.x+j*45,c.y,3,GOLD)
+ var ink=Color("0a1822ed")
+ var x=roundi(p.x)-61
+ var y=roundi(p.y)
+ var power=clampf(float(num)/maxi(1,cap),0.,1.)
+ bevel(x,y,122,36,6,ink,Color("0c1923f8"),Color("799dae") if own else Color("ae745c"),1.15)
+ tx(label,x+9,y+19,16,tint)
+ tx("%d / %d"%[num,cap],x+113,y+19,16,PAPER,1,2)
+ var a=Color("238ec9") if own else Color("d84236")
+ var b=Color("8ce9ff") if own else Color("ff9c77")
+ draw_rect(Rect2(x+8,y+24,106,6),Color("394048"))
+ if age>=0. and age<.54 and not app.reduced_ui_motion():
+  var old=minf(1.,power+float(losses[0 if own else 1])/cap)
+  draw_rect(Rect2(x+8,y+24,106*lerpf(old,power,smoothstep(.08,.49,age)),6),Color("ffe4a9"))
+ if power>0.:
+  draw_rect(Rect2(x+8,y+24,106*power,6),a)
+  draw_rect(Rect2(x+8,y+24,106*power,2),b)
+ for i in range(1,int(cap)):line(x+8+i*106./cap,y+24,x+8+i*106./cap,y+30,Color("12171885"),1.)
+
+func blade_sweep(key,idx,p,k,dir):
+ var last=roundi(idx)
+ if not ((last>=15 and last<=26) or (last>=50 and last<=61)):return
+ var first=maxi(13 if last<28 else 48,last-6)
+ var frames=LeaderFrames.data[key]
+ var poly=PackedVector2Array()
+ for j in range(first,last+1):
+  var row=frames[j]
+  poly.append(p+Vector2(row[6]*dir,row[7])*k)
+ var path=PackedVector2Array([poly[0]])
+ for i in range(poly.size()-1):
+  for h in range(1,5):
+   path.append(poly[i].cubic_interpolate(poly[i+1],poly[maxi(0,i-1)],poly[mini(poly.size()-1,i+2)],h*.25))
+ poly=path
+ for j in range(1,poly.size()):
+  var w=float(j)/poly.size()
+  var a=poly[j-1]
+  var b=poly[j]
+  var fade=1.-smoothstep(19.,26.,idx) if last<28 else 1.-smoothstep(54.,61.,idx)
+  draw_line(a,b,Color(.06,.65,1.,.22*w*fade),8.*w+1.,true)
+  draw_line(a,b,Color(.23,.83,1.,.75*w*fade),3.5*w+.7,true)
+  draw_line(a,b,Color(.88,1.,1.,.96*w*fade),1.5*w+.25,true)
+
+func swing_sample(u):
+ # The first pass is a bind, the second carries the simulated hit.
+ var x=[0.,.17,.26,.38,.48,.57,.67,.79,.88,.943,1.,1.06,1.14,1.235,1.28]
+ var y=[0.,0.,0.,5.,12.,18.,27.,36.,44.,49.,53.,58.,68.,78.,80.]
+ for i in range(1,x.size()):
+  if u<=x[i]:return lerpf(y[i-1],y[i],clampf((u-x[i-1])/(x[i]-x[i-1]),0,1))
+ return 80.
+
+func pulse(t,a,b,c):
+ return smoothstep(a,b,t)*(1.-smoothstep(b,c,t))
+
+func wings(center,dir,own,d,n,age,u,seconds,travel,beat_end,front):
+ var count=troop_count(n,d.size if own else d.enemy)
+ var old=troop_count(n+losses[0 if own else 1],d.size if own else d.enemy) if age>=0. else count
+ var reduced=app.reduced_ui_motion()
+ for j in ([1] if front else [0,2]):
+  if j>=maxi(count,old):continue
+  var gone=j>=count
+  var fade=1.-smoothstep(.06,.48,age) if gone else 1.
+  if fade<=0.:continue
+  var offset=wing_offset(j,dir,1.)
+  var pos=center+Vector2(-dir*68.,3 if own else -1)+offset
+  var drive=0.
+  var index=-1.
+  var hit=0.
+  if not reduced:
+   var delay=[.0,.138,.21][j]+(.022 if not own else 0.)
+   var w=u-delay
+   var advance=pulse(w,.29,.55,.89)
+   var flurry=pulse(w,.70,.93,1.19)
+   if j!=2:
+    drive=advance if j==0 else flurry
+    var h=(w-.55 if j==0 else w-.93)
+    if absf(h)<.19:index=lerpf(0.,38.,smoothstep(-.19,.0,h)) if h<0. else lerpf(38.,70.,smoothstep(0.,.19,h))
+    pos.x+=dir*((absf(offset.x)+42.)*drive+travel*.74*(1.-drive))
+    pos.y+=(-5 if j==0 else 4)*drive
+   else:
+    pos.x+=dir*(travel+9.*advance)
+   if age>=0.:
+    hit=pulse(age,.0,.10,.42)
+    pos.x-=dir*hit*(9 if beat_end else 4)
+   if gone:pos.x-=dir*13.*smoothstep(0.,.46,age)
+  if j==0 and own:trace_wing=pose_frame*pos
+  flank(pos,dir,j,own,seconds,drive>.03 and index<0,fade,index,hit)
+
+func draw_skirmish(d,now,goal,dir):
+ var center=field_anchor(goal)
+ var battle=d.phase=="fight"
+ var won=d.phase=="won"
+ var side=March.fight(d,now) if battle else d
+ var reduced=app.reduced_ui_motion()
+ var age=now-hit_at
+ var fresh=(won or battle) and age>=0. and age<.72
+ var seconds=maxf(0.,now-d.start) if battle or won else 0.
+ var t=rhythm(d,seconds) if battle or won else 0.
+ if won and age>=2.:t=0.
+ var cycle=maxi(0,floori(t-.28))
+ var u=t-cycle
+ if won and not fresh:u=0.
+ var key="HanBasicB" if cycle%2 else "HanBasicA"
+ var idx=swing_sample(u)
+ var thrust=0.
+ var jab=0.
+ if u>=.28 and u<.79:jab=lerpf(0.,38.,smoothstep(.28,.57,u)) if u<.57 else lerpf(38.,70.,smoothstep(.57,.79,u))
+ elif u>=.79:jab=lerpf(0.,38.,smoothstep(.79,.997,u)) if u<1. else lerpf(38.,70.,smoothstep(1.,1.18,u))
+ var power=(cycle+1)%4==0
+ if not reduced:thrust=29.*pulse(u,.34,.57,.79)+(32. if power else 30.)*pulse(u,.81,1.,1.24)
+ var recoil=pulse(age,0.,.108,.43) if fresh and not reduced else 0.
+ var volley=fresh and d.tick<1.5 and absf(rhythm(d,hit_at-d.start)-roundf(rhythm(d,hit_at-d.start)))>.01
+ if volley:recoil*=.25
+ var a=center+Vector2(-dir*(68.-thrust+recoil*5.),3)
+ var b=center+Vector2(dir*(68.-thrust+recoil*(11. if heavy_hit else 6.)),-1)
+ var opacity=1. if not won else (1.-smoothstep(.12,.64,age) if fresh else 0.)
+ if won and fresh and not reduced:b.x+=dir*27.*smoothstep(0.,.56,age)
+ frame_at(center)
+ trace_pos=pose_frame*a
+ trace_foe=pose_frame*b
+ trace_age=seconds
+ ground_mark(a,.43,true,1.)
+ if opacity>.01:ground_mark(b,.43,false,opacity)
+ var loss_age=age if fresh else -1.
+ for own in [true,false]:
+  wings(center,dir if own else -dir,own,d,side.left if own else side.right,loss_age,u,seconds,thrust,heavy_hit,false)
+ if opacity>.01:
+  if won and not reduced:body("Stagger",lerpf(10.,41.,smoothstep(.01,.66,age)),b,HEAD,dir,opacity)
+  elif jab>0. and jab<70.:body("Guard",jab,b,HEAD,dir,opacity)
+  else:body("Sentry",fposmod(seconds*60.,84.),b,HEAD,dir,opacity)
+ body(key,idx,a,HEAD,dir)
+ if not reduced and (battle or fresh):
+  blade_sweep(key,idx,a,HEAD,dir)
+  if jab>=30. and jab<48. and opacity>.2:
+   var point=b+Vector2(-dir*55.,-30.)
+   var strength=pulse(jab,30.,38.,48.)
+   for z in 3:draw_line(point,point+Vector2(dir*32,-11),Color(1.,.69+.12*z,.23+.29*z,(.17+z*.26)*strength),[6.,3.,1.1][z],true)
+  if u>.53 and u<.62:
+   field_tx(center+Vector2(0,-59),0,Vector2.ONE*.23)
+   impact(Vector2.ZERO,(u-.53)/.09,false)
+   field_tx(Vector2.ZERO)
+  if u>.535 and u<.65:
+   field_tx(center+Vector2(0,-37),0,Vector2.ONE*.33)
+   impact(Vector2.ZERO,(u-.535)/.115,false)
+   field_tx(Vector2.ZERO)
+  dust(a,seconds,thrust*.018,dir)
+  dust(b,seconds+.5,thrust*.018*opacity,-dir)
+ for own in [true,false]:
+  wings(center,dir if own else -dir,own,d,side.left if own else side.right,loss_age,u,seconds,thrust,heavy_hit,true)
+ if fresh:
+  var contact=Vector2(dir*3,-34) if not volley else Vector2(dir*8,-54 if previous_turn%2==0 else 7)
+  field_tx(center+contact,0.,Vector2.ONE*(.19 if volley else (.62 if heavy_hit else .42)))
+  if heavy_hit and not volley:strike(Vector2.ZERO,age/.36,true)
+  else:impact(Vector2.ZERO,age/.26,false)
+  field_tx(Vector2.ZERO)
+ end_frame()
+ if fresh:
+  for i in 2:
+   if losses[i]<=0:continue
+   var alpha=1.-smoothstep(.33,.64,age)
+   var pos=center+Vector2(dir*(118 if i else -118),-64.-14.*smoothstep(.0,.41,age))*squad_k
+   var color=PAPER if i else SCARLET
+   color.a=alpha
+   if alpha>.01:
+    draw_circle(pos,15,Color(.06,.09,.11,.82*alpha),true,-1,true)
+    tx("−%d"%losses[i],pos.x,pos.y+6,16,color,1,1)
+ heads(center,dir,side.left,side.right,d,loss_age)
+ if won and not fresh:field_report(d,now,false)
+
 
 func strike(c,u,heavy):
  if u>=1. or u<0.:return
@@ -1030,110 +1828,226 @@ func impact(pos,u,big):
  for side in [-1,1]:
   draw_circle(pos+Vector2(side*(19+u*46),36-u*14),6.+12*u,Color(.98,.77,.48,.42*a))
 
-func report(title,detail,tint):
- var top=to_local(app.safe).y+90
- var w=maxf(400.,bold.get_string_size(detail,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+190.)
- var x=640.-w*.5
- bevel(x,top,w,59,12,Color("22384bfa"),Color("0b1927fc"),LINE,1.3)
- jewel(x+21,top+29,4,tint)
- tx(title,x+79,top+37,21,tint,1,1)
- line(x+137,top+15,x+137,top+44,LINE)
- tx(detail,x+159,top+36,18,PAPER)
-
-func battle_strip(d,side,state,dir,now):
- var x=397.
- var y=to_local(app.safe).y+89
- bevel(x,y,486,68,12,Color("1b3547fa"),Color("0b1726f9"),GOLD)
- var enemy=enemy_leader(d.target)
- var normal=dir>0
- medallion(x+19,y+34,ALLY.art if normal else enemy.art,53,false)
- medallion(x+467,y+34,enemy.art if normal else ALLY.art,53,false)
- var a=ALLY.title+"   %d"%side.left
- var b=enemy.title+"   %d"%side.right
- tx(a if normal else b,x+64,y+30,20,AZURE if normal else SCARLET)
- tx(b if normal else a,x+422,y+30,20,SCARLET if normal else AZURE,1,2)
- var age=now-hit_at
- var active_hit=age>=0. and age<.54 and state!="ready"
- var title="승리" if state=="won" else ("교전 대기" if state=="ready" else ("강타" if active_hit and heavy_hit else "교전 중"))
- tx(title,640,y+41,21,GOLD,1,1)
- if state=="won":
-  bevel(495,y+69,290,36,8,Color("142433f9"),Color("0c1a28ef"),LINE)
-  tx("보병 %d명 생존    ·    %d명 전사"%[d.left,d.size-d.left],640,y+94,17,PAPER,1,1)
- for j in 2:
-  var ally=(j==0)==normal
-  var num=side.left if ally else side.right
-  var cap=mini(20,int(d.size if ally else d.enemy))
-  var w=108./cap
-  for i in cap:
-   var px=x+64+i*w if j==0 else x+422-(i+1)*w
-   box(px,y+44,w-2.,7,(AZURE if ally else SCARLET) if i<num else Color("43505a"),Color.TRANSPARENT,1)
-   if active_hit and not app.reduced_ui_motion() and i>=num and i<num+losses[0 if ally else 1]:
-    draw_rect(Rect2(px,y+44,w-2.,7),Color(1.,.78,.46,.84*(1.-age/.54)))
-
 func party(d,now):
  var map=app.world_map
+ squad_k=squad_scale(map.zoom)
  var state=d.phase
  var f=clampf((now-d.depart)/(d.arrive-d.depart),0.,1.)
  var start=to_local(map.size*.5+((Vector2(d.home[0],d.home[1])-Vector2.ONE*.5)*map.span()-map.center)*map.zoom)
  var goal=to_local(map.size*.5+((Vector2(d.goal[0],d.goal[1])-Vector2.ONE*.5)*map.span()-map.center)*map.zoom)
  if state in ["out","back"]:
-  var away=state=="out"
-  var origin=start if away else goal
-  var dest=goal if away else start
-  var p=origin.lerp(dest,f)
-  draw_dashed_line(origin,dest,Color("331b1280"),5.,10.)
-  draw_dashed_line(origin,dest,Color("ffebb5df"),2.2,10.)
-  if f>.01:draw_line(origin,p,Color("ffde80"),2.2,true)
-  company(p+Vector2(0,9),ALLY,true,1 if dest.x>=origin.x else -1,d.left,d.size,now,true)
-  march_clock(d,now)
-  if not away and not d.victory:report("패배","대장 철수 중   ·   보병 %d명 전사"%(d.size-d.left),RED)
+  on_road(d,now,start,goal,1 if goal.x>=start.x else -1)
   return
- var battle=state=="fight"
- var outcome=March.fight(d,now) if battle else d
- var t=maxf(0.,(now-d.start)/d.tick) if battle else 0.
- var center=goal+Vector2(0,163 if map.zoom<1.2 else 192)
- if goal.y<to_local(Vector2(app.w,app.h)-app.safe).y-65:center.y=minf(center.y,to_local(Vector2(app.w,app.h)-app.safe).y-127)
- var phase=fposmod(t,1.)
- var age=now-hit_at
- var impact_live=age>=0. and age<.61 and state in ["fight","won"]
- var heavy=heavy_hit and impact_live
- var dir=1 if goal.x>=start.x else -1
- var gap=82.
- # Preserve the player's camera on arrival. When the bottom action row
- # clamps the tokens upwards, flank the village instead of covering its roof.
- if state=="ready":
-  var clearance=center.y-78.-goal.y
-  var overlap=1.-smoothstep(45.*map.zoom,105.*map.zoom,absf(clearance))
-  gap=lerpf(82.,maxf(82.,54.+77.*map.zoom),overlap)
- if battle and not app.reduced_ui_motion():
-  gap-=(16. if (int(t)+1)%4==0 else 11.)*smoothstep(.77,1.,phase)
-  if impact_live:
-   gap+=lerpf(-12.,10. if heavy else 5.,smoothstep(0.,.10,age))*(1.-smoothstep(.10,.35,age))
- company(center-Vector2(dir*gap,0),ALLY,true,dir,outcome.left,d.size,now,false)
- if outcome.right>0:company(center+Vector2(dir*gap,0),enemy_leader(d.target),false,-dir,outcome.right,d.enemy,now,false)
- elif state=="won" and impact_live and not app.reduced_ui_motion():
-  var fade=smoothstep(.075,.45,age)
-  var c=center+Vector2(dir*(gap+fade*17.),-78.)
-  var opacity=1.-fade
-  draw_circle(c,46.,Color(.19,.09,.08,opacity),true,-1,true)
-  draw_arc(c,46.,0,TAU,64,Color(.95,.66,.44,opacity),2.,true)
-  draw_set_transform(c,0.,Vector2(-dir,1.))
-  var art=enemy_leader(d.target).art
-  var size=art.get_size()*79./maxf(art.get_width(),art.get_height())
-  draw_texture_rect(art,Rect2(-size*.5,size),false,Color(1.,1.,1.,opacity))
-  draw_set_transform(Vector2.ZERO)
- if impact_live:
-  var point=center-Vector2(0,78)
-  strike(point,age/(.46 if heavy else .31),heavy)
-  if not app.reduced_ui_motion():
-   var u=age/.61
-   for i in 2:
-    if losses[i]==0:continue
-    var side_sign=dir*(-1 if i==0 else 1)
-    var at=point+Vector2(side_sign*(gap+61.),-15.-25.*(1.-pow(1.-u,3)))
-    var alpha=1.-smoothstep(.34,.61,age)
-    var tint=SCARLET if i==0 else PAPER
-    tint.a=alpha
-    draw_circle(at,17.,Color(.05,.08,.13,.81*alpha),true,-1,true)
-    tx("−%d"%losses[i],at.x,at.y+6,17,tint,1,1)
- battle_strip(d,outcome,state,dir,now)
+ draw_skirmish(d,now,goal,1 if goal.x>=start.x else -1)
+
+var pending_six:=false
+var chapter_trip:=false
+var supply_site:=0
+var supply_amount:=0
+const SUPPLY_NAMES=["곡식","목재","석재"]
+
+func supply_text(site,amount=-1):
+ var spec=orders.supply(site)
+ if spec.is_empty():return ""
+ return "%s  +%d"%[SUPPLY_NAMES[March.RESOURCES.find(spec[0])],spec[1] if amount<0 else amount]
+
+func celebrate(site,previous):
+ supply_site=site
+ var spec=orders.supply(site)
+ supply_amount=0 if spec.is_empty() else int(app.model.state[spec[0]])-int(previous[spec[0]])
+ pact_camera=app.world_map.center
+ pact_zoom=app.world_map.zoom
+ pact_before=int(previous[spec[0]]) if not spec.is_empty() else 0
+ pact_stock=pact_before+supply_amount
+ if not spec.is_empty():pact_receipts[site]=[spec[0],supply_amount]
+ joining=PACT_END
+ pending_six=true
+ app.world_map.clear_input()
+ buttons.clear()
+ settle_claim()
+
+func comparison(foot):
+ for i in [1,2]:
+  var x=151+(i-1)*448
+  var y=foot-29
+  var k="choice"+str(i)
+  var down=pressed==k and not drag
+  var q=orders.quote(app.world_map.location(0),app.world_map.location(i))
+  var spec=orders.supply(i)
+  var accent=JADE if i==1 else GOLD
+  buttons[k]=Rect2(x,y,428,107)
+  box(x+2,y+5,426,103,Color("05101bbb"),Color.TRANSPARENT,13,true)
+  bevel(x,y,428,107,13,Color("335562") if down else Color("1c3444fc"),Color("0b1a28fc"),GOLD if down else Color("caa66d"),1.5)
+  line(x+15,y+4,x+413,y+4,Color("ffedb644"))
+  medallion(x+53,y+53,ICON[March.RESOURCES.find(spec[0])],49,down)
+  tx(NAMES[i],x+104,y+43,24,PAPER)
+  tx(supply_text(i),x+391,y+42,21,accent,1,2)
+  tx("수비 %d명    ·    행군 %s"%[orders.rules.defenders[i-1],clock_label(q.out)],x+104,y+80,18,DIM)
+  tx("정찰  〉",x+400,y+80,17,GOLD,1,2)
+
+# Presentation only. Never write or replay an award here.
+const PACT_END=4.8
+var pact_camera=Vector2.ZERO
+var pact_zoom=1.
+var pact_before=0
+var pact_stock=0
+var pact_receipts={}
+func pact_time():
+ if not pending_six or joining<=0. or app.reduced_ui_motion():return PACT_END
+ return PACT_END-joining
+
+func settle_claim():
+ var m=app.world_map
+ if not app.world_map_open:return
+ var t=pact_time()
+ var u=smoothstep(0.,.96,t)*(1.-smoothstep(1.26,2.95,t))
+ var center=(m.location(supply_site)-Vector2(.5,.5))*m.span()
+ var z=lerpf(pact_zoom,1.,smoothstep(.0,2.9,t))
+ m.zoom=lerpf(z,1.53,u)
+ m.center=pact_camera*(1.-smoothstep(0.,.96,t))+center*u
+ m.clamp_camera()
+ m.queue_redraw()
+
+func standard(n,p,team,site):
+ var t=pact_time() if team and supply_site==site else PACT_END
+ var blue=team and t>=.55
+ var shift=0.
+ if t<1.16:shift=52.*smoothstep(.18,.54,t)*(1.-smoothstep(.55,1.11,t))
+ var cloth=(1.-.73*shift/52.)
+ var c=Color("126090") if blue else Color("ab3323")
+ var shade=Color("0b3856") if blue else Color("732021")
+ var rim=Color("ffdc88")
+ n.draw_line(p+Vector2(0,91),p,Color("432618"),4.5,true)
+ n.draw_line(p+Vector2(-1,90),p,Color("dfad61"),1.45,true)
+ var a=p+Vector2(0,shift)
+ var flap=sin(t*12.)*5.*(1.-smoothstep(.99,1.8,t))
+ var pts=PackedVector2Array()
+ var h=32.*cloth
+ for q in [Vector2(0,0),Vector2(23,1),Vector2(47,-2+flap),Vector2(64,flap),Vector2(51,15+flap),Vector2(63,32+flap),Vector2(45,30+flap),Vector2(23,33),Vector2(0,32)]:
+  pts.append(a+q*Vector2(.42+.58*cloth,cloth))
+ n.draw_colored_polygon(pts,c)
+ n.draw_colored_polygon([pts[1],pts[2],pts[6],pts[7]],shade.lerp(c,.38))
+ pts.append(pts[0])
+ n.draw_polyline(pts,rim,1.5,true)
+ var sun=a+Vector2(17.*(.42+.58*cloth),h*.5)
+ n.draw_circle(sun,4.9*cloth,rim,true,-1,true)
+ if cloth>.6:
+  for j in 8:
+   var dir=Vector2.from_angle(j*PI*.25)
+   n.draw_line(sun+dir*6.5*cloth,sun+dir*10.6*cloth,rim,2.,true)
+ n.draw_circle(p,4.2,rim,true,-1,true)
+ var glow=smoothstep(.55,.89,t)*(1.-smoothstep(.89,1.56,t))
+ if glow>.005:
+  for i in range(7,0,-1):n.draw_circle(p,i*5.,Color(1.,.76,.24,.067*glow),true,-1,true)
+  for dir in [Vector2(0,1),Vector2(.76,0)]:
+   n.draw_line(p-dir*26.*glow,p+dir*26.*glow,Color(1.,.94,.69,glow),3.,true)
+
+func supply_banner():
+ if supply_site==0:return
+ var t=pact_time()
+ var x=640.
+ var y=to_local(Vector2(app.w,app.h)-app.safe).y-111.+23.*(1.-smoothstep(.51,.87,t))
+ if t<.51:return
+ var c=Color("88e3d5")
+ var final=supply_site==3
+ var spec=orders.supply(supply_site)
+ if spec.is_empty():return
+ var art=ICON[March.RESOURCES.find(spec[0])]
+ var title=NAMES[supply_site]+(" 통합" if final else " 합류")
+ var x0=x-323.
+ box(x0+6,y+6,634,83,Color("0c1d285e"),Color.TRANSPARENT,15,true)
+ bevel(x0,y,646,85,14,Color("1e3f4afc"),Color("091827fa"),Color("e8bb71"),1.5)
+ line(x0+17,y+4,x0+629,y+4,Color("ffe6a14a"))
+ for end in [x0+11,x0+635]:jewel(end,y+42,3,GOLD)
+ var center=Vector2(x0+53,y+43)
+ draw_circle(center,28,Color("102634"),true,-1,true)
+ draw_arc(center,28,0,TAU,56,GOLD,1.2,true)
+ for j in 12:
+  var z=Vector2.from_angle(j*TAU/12.)
+  draw_line(center+z*21,center+z*24,Color("e8c8878f"),1.5,true)
+ draw_line(center+Vector2(-8,-14),center+Vector2(-8,14),GOLD,2.,true)
+ draw_colored_polygon([center+Vector2(-7,-12),center+Vector2(14,-12),center+Vector2(9,-5),center+Vector2(14,2),center+Vector2(-7,2)],GOLD)
+ tx(title,x0+98,y+38,25,PAPER)
+ tx("물길이 하나로 이어졌습니다" if final else "강나루로 가는 길이 열렸습니다",x0+98,y+64,16,c)
+ line(x0+329,y+16,x0+329,y+69,Color("a4916f80"))
+ var delta=supply_amount
+ var step=smoothstep(1.79,3.01,t)
+ var qty=pact_stock
+ var ix=x0+366
+ img(art,ix,y+43,44)
+ var label=SUPPLY_NAMES[March.RESOURCES.find(spec[0])]
+ tx("첫 보급  ·  "+label,x0+399,y+34,16,DIM)
+ tx("+"+str(delta) if delta>0 else "한도 도달",x0+616,y+36,22,GOLD,1,2)
+ tx(str(pact_before),x0+399,y+65,22,PAPER)
+ var ax=x0+492
+ line(ax,y+56,ax+23,y+56,GOLD,1.8)
+ line(ax+17,y+51,ax+23,y+56,GOLD,1.8)
+ line(ax+17,y+61,ax+23,y+56,GOLD,1.8)
+ tx(str(qty),x0+616,y+65,23,c,1,2)
+ if step>0. and step<1.:
+  line(ix-13,y+80,ix-13+264.*step,y+80,Color("99faddaa"),1.45)
+
+func land_note():
+ var data=pact_receipts.get(landmark,[])
+ if data.is_empty():return false
+ var row_y=459
+ img(ICON[March.RESOURCES.find(data[0])],962,row_y-5,32)
+ tx("첫 보급  ·  "+SUPPLY_NAMES[March.RESOURCES.find(data[0])],988,row_y+2,18,DIM)
+ tx("+"+str(data[1]) if data[1]>0 else "보유 한도",1203,row_y+3,20,GOLD,1,2)
+ return true
+
+
+
+var chapter_art:Texture2D
+func chapter_card():
+ if not chapter_art:chapter_art=load("res://assets/ui/forest-selection-preview/Ch06.png")
+ var done=orders.integrated()
+ var missing=app.chapter_six_lock(true)
+ var early=not done and not app.model.state.get("ch6_preview_accepted",false)
+ var x=242
+ var y=138
+ box(x-4,y-4,804,452,Color("08131e"),Color("b08b57"),15,true)
+ bevel(x,y,796,444,10,Color("193746"),Color("0a1927"),GOLD,1.3)
+ if chapter_art:
+  var w=chapter_art.get_width()
+  var h=chapter_art.get_height()
+  var source=Vector2(w,minf(h,w*184./778.))
+  var art=Rect2(x+9,y+9,778,184)
+  draw_texture_rect_region(chapter_art,art,Rect2(0,(h-source.y)*.43,source.x,source.y))
+  var fade=PackedColorArray([Color("050f1a33"),Color("050f1a33"),Color("0a1a27ff"),Color("0a1a27ff")])
+  draw_polygon([art.position,Vector2(art.end.x,art.position.y),art.end,Vector2(art.position.x,art.end.y)],fade)
+ tx("제  6  장",640,y+87,21,GOLD,2,1)
+ for sign in [-1,1]:
+  line(640+sign*57,y+79,640+sign*143,y+79,GOLD,1.1)
+  jewel(640+sign*57,y+79,3,GOLD)
+ tx("단군왕검",640,y+153,52,PAPER,2,1)
+ var conditions=[app.chapter_one_story_completions().get("ch5-10",false),app.model.chief_level()>=5,orders.base_index()!=0]
+ for i in 3:
+  var cx=403+i*237
+  var good=conditions[i]
+  var color=JADE if good else GOLD
+  var label=["5-10 승리","촌장집 Lv.5","이웃 합류"][i]
+  var px=cx-bold.get_string_size(label,0,-1,21).x*.5-14
+  draw_circle(Vector2(px,y+229),10,color,false,1.5,true)
+  if good:draw_polyline([Vector2(px-5,y+229),Vector2(px-1,y+233),Vector2(px+6,y+225)],color,2.,true)
+  tx(label,cx+10,y+237,21,color,1,1)
+ line(x+59,y+264,x+737,y+264,Color("a7936555"))
+ jewel(640,y+264,3,GOLD)
+ if missing!="":
+  tx(missing,640,y+311,21,GOLD,1,1)
+  button("fold","월드맵으로",506,y+347,268,63,false)
+ else:
+  var tale="강나루를 지나, 한 나라의 기틀을 세울 때입니다." if done else ("강나루는 나중에 통합해도 됩니다. 먼저 제6장으로 갈까요?" if early else "강나루는 언제든 다시 찾아갈 수 있습니다.")
+  if app.chapter_one_story_completions().get("ch6-01",false):tale="6-1 전장을 다시 살펴볼 수 있습니다."
+  tx(tale,640,y+310,21,PAPER,1,1)
+  button("fold","월드맵에 머물기",365,y+347,249,63,false)
+  button("chapter_enter","6-1 전장 보기",644,y+347,272,63,true)
+
+func enter_six():
+ if not app.can_switch_map() or app.world_map_open or not app.hunt_stage_is_unlocked(151):return
+ app.cancel_task()
+ app.gestures.clear()
+ app.world.player.direction=Vector2.ZERO
+ app.hunt_stage=151
+ app.hunt_prey_id=app._hunt_lead_species(151)
+ app.show_screen("hunt_select")

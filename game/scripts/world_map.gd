@@ -73,6 +73,7 @@ func _draw()->void:
 		draw_texture_rect(AssetCatalog.texture(object[0]),Rect2(place-dimensions*.5,dimensions),false)
 
 func zoom_at(at:Vector2,value:float)->void:
+	if not natural_only and is_instance_valid(app.atlas):app.atlas.road_focus=false
 	if not natural_only:
 		snap_elapsed=-1.
 		if zoom>=1. or is_equal_approx(zoom,FAR):from_country=zoom<1.
@@ -93,6 +94,7 @@ func zoom_at(at:Vector2,value:float)->void:
 	queue_redraw()
 	if enter:app.toggle_world_map(fingers.duplicate(),distance,fingers.is_empty())
 func pan(delta:Vector2)->void:
+	if not natural_only and is_instance_valid(app.atlas):app.atlas.road_focus=false
 	center-=delta/zoom
 	clamp_camera()
 	queue_redraw()
@@ -311,6 +313,7 @@ func set_atlas_log_zoom(v:float)->void:
 	queue_redraw()
 
 func fly_to(key:String)->void:
+	if not natural_only and is_instance_valid(app.atlas):app.atlas.road_focus=false
 	if route_active() or app.atlas.blocking():return
 	if key!="" and key!=app.model.state.region:
 		visiting=key
@@ -479,6 +482,9 @@ func tag_rect(i:int)->Rect2:
 	var w:=118. if i==0 else (142. if i==1 else 118.)
 	if scouting(i):w+=60.
 	var pos:=pin(i)+Vector2(-w*.5,24.*zoom)
+	if i==2 and scouting(i) and pos.y+33.>size.y-app.safe.y-app.atlas.scale.y*128.:
+		pos=pin(i)+Vector2(66.*zoom,-12.)
+		if pos.x+w>size.x-app.safe.x-20.:pos.x=pin(i).x-w-66.*zoom
 	if i==3 and zoom<=1.01:
 		pos.x=minf(pos.x,size.x-w-app.safe.x-14.)
 	return Rect2(pos,Vector2(w,33))
@@ -500,7 +506,7 @@ func draw_tag(i:int,title:String,rise:float)->void:
 			border.shadow_offset=Vector2(0,2)
 			border.shadow_color=Color("110e0a6b")
 			tags.append(border)
-	var main:bool=i==0 or (known() and i==int(app.model.state.river_neighbor)) or (i==3 and app.atlas.orders.integrated())
+	var main:bool=i==0 or ((i!=app.atlas.supply_site or app.atlas.pact_time()>.68) and ((known() and i==int(app.model.state.river_neighbor)) or (i==3 and app.atlas.orders.integrated())))
 	var box:=tag_rect(i)
 	box.position.y+=6.*(1.-rise)
 	var a:=Color(1,1,1,rise)
@@ -539,6 +545,7 @@ func enter_village(at:Vector2)->void:
 	if app.atlas.selecting():
 		app.atlas.pick(at)
 		return
+	if not natural_only and app.atlas.touch_party(at):return
 	if home_tag().has_point(at):
 		app.toggle_world_map()
 		return
@@ -569,18 +576,29 @@ func enter_village(at:Vector2)->void:
 func integrate_river(serial:int)->void:
 	if not visible:return
 	app.close_modal()
+	var stock:Dictionary=app.model.state
 	if not app.atlas.orders.integrate_river(serial):
 		if not app.atlas.orders.integrated():app.toast("강나루 통합을 저장하지 못했습니다.")
 		return
+	union_celebration(3,stock)
+
+func union_celebration(site:int,previous:Dictionary)->void:
 	app.audio.cue("field_oath")
-	app.atlas.joining=2.6
-	regional_flight()
+	app.atlas.celebrate(site,previous)
 	queue_redraw()
 
-func join_neighbor(i:int)->void:
+func join_neighbor(i:int,serial:=-1)->void:
 	if not visible or known() or i not in [1,2]:return
 	app.close_modal()
-	var state:Dictionary=app.model.state.duplicate(true)
+	var stock:Dictionary=app.model.state
+	if app.atlas.enabled():
+		if not app.atlas.orders.ally(i,serial):
+			app.toast("합류 기록을 확인해 주세요.")
+			return
+		union_celebration(i,stock)
+		return
+	# Preserve early exploration. There is no expedition reward in this path.
+	var state:Dictionary=stock.duplicate(true)
 	state.river_neighbor=i
 	if not app.model.commit(state):
 		app.toast("합류를 저장하지 못했습니다.")
@@ -592,25 +610,103 @@ func join_neighbor(i:int)->void:
 
 func offer_chapter_six()->void:
 	if not visible or not known() or app.modal or not app.world_map_open:return
-	if app.atlas.orders.integrated() or app.model.state.get("ch6_preview_accepted",false):
-		app.toast(app.chapter_six_lock() if not app.chapter_six_lock().is_empty() else "6장이 열렸습니다.")
+	if not app.atlas.enabled():
+		app.toast(app.chapter_six_lock())
 		return
-	var text:="강나루 통합 전에도 제6장에 도전할 수 있습니다.\n닫은 뒤에는 합류한 마을을 길게 눌러 다시 열 수 있어요."
-	var required:String=app.chapter_six_lock(true)
-	if required!="":text+="\n"+required
-	app.story_prompt("six_unlock","6장을 해금할까요?",text,[
-		{"text":"닫기","action":app.close_modal},{"text":"확인","action":accept_chapter_six,"primary":true}],false,true,false,Vector2(560,330))
+	if app.atlas.orders.phase()!="idle" and not app.atlas.orders.integrated():return
+	app.atlas.open_page("chapter")
 
-func accept_chapter_six()->void:
-	if not known() or not visible or not app.modal:return
-	app.close_modal()
-	if app.model.state.get("ch6_preview_accepted",false) or app.atlas.orders.integrated():return
+func accept_chapter_six()->bool:
+	if not known() or not visible or app.modal or app.atlas.page!="chapter" or app.chapter_six_lock(true)!="":return false
+	if app.model.state.get("ch6_preview_accepted",false) or app.atlas.orders.integrated():return true
 	var next:Dictionary=app.model.state.duplicate(true)
 	next.ch6_preview_accepted=true
 	if not app.model.commit(next):
-		app.toast("저장하지 못했습니다. 합류 마을을 길게 눌러 다시 시도하세요.")
-		return
-	app.toast(app.chapter_six_lock() if not app.chapter_six_lock().is_empty() else "6장이 열렸습니다.")
+		app.toast("저장하지 못했습니다. 다시 시도해 주세요.")
+		return false
+	return true
+
+# The frontier, roads and effects are behind map props. The tag remains the input target.
+func land_claims():
+	var hud=app.atlas
+	var base:int=hud.orders.base_index()
+	var closed:bool=hud.orders.integrated()
+	var sea:bool=hud.supply_site==3
+	var t:float=hud.pact_time()
+	var growth:float=smoothstep(.7,2.24,t)
+	var on:float=smoothstep(.73,.99,zoom)*smoothstep(.79,.99,bridge)
+	if visiting!="" or not hud.enabled():on=0.
+	if hud.orders.phase() in ["fight","ready","won"]:on*=.32
+	var m:ShaderMaterial=mist.material
+	m.set_shader_parameter("border_strength",on)
+	if on<=0.:return
+	m.set_shader_parameter("hold_a",location(1))
+	m.set_shader_parameter("hold_b",location(2))
+	m.set_shader_parameter("hold_c",location(3))
+	m.set_shader_parameter("reach",Vector2(1. if sea else growth,growth if closed else 0.))
+	var side:float=1. if sea else smoothstep(.47,.78,t)
+	m.set_shader_parameter("pact",Vector2(side if base==1 else 0.,side if base==2 else 0.))
+	m.set_shader_parameter("river_enemy",1.-smoothstep(.47,.78,t) if closed else smoothstep(1.65,2.08,t))
+	m.set_shader_parameter("conquest_glint",smoothstep(.73,1.,t)*(1.-smoothstep(1.2,2.5,t)))
+
+func trade_line(path:PackedVector2Array,share:float,ours:bool,packet:float):
+	if share<.002 or path.size()<2:return
+	var coords:=PackedVector2Array()
+	var last:=share*(path.size()-1)
+	for i in range(1+floori(last)):coords.append(path[i])
+	if last<path.size()-1 and fposmod(last,1.)>.0001:coords.append(path[floori(last)].lerp(path[ceili(last)],fposmod(last,1.)))
+	if coords.size()<2:return
+	var ink:=Color("17333ba9") if ours else Color("663417a9")
+	var rim:=Color("9ae4e0") if ours else Color("ffda8b")
+	var k:=clampf(zoom,.7,1.6)
+	draw_polyline(coords,ink,5.6*k,true)
+	if ours:draw_polyline(coords,rim,2.35*k,true)
+	else:
+		for i in range(1,coords.size(),2):draw_line(coords[i-1],coords[i],rim,2.6*k,true)
+	for i in range(4,coords.size()-2,6):
+		draw_circle(coords[i],2.5*k,ink,true,-1,true)
+		draw_circle(coords[i],1.6*k,Color("ffecb8"),true,-1,true)
+	if packet>=0. and packet<1.:
+		var q:=packet*(path.size()-1)
+		var tip:=path[floori(q)].lerp(path[ceili(q)],fposmod(q,1.))
+		for i in range(7,0,-1):
+			draw_circle(tip,(float(i)*1.72+1.)*k,Color(1.,.79,.29,.07),true,-1,true)
+		draw_circle(tip,3.7*k,Color("fff8d3"),true,-1,true)
+
+func routes53():
+	var hud=app.atlas
+	var t:float=hud.pact_time()
+	var final:bool=hud.orders.integrated()
+	var first:float=1. if final else smoothstep(.9,1.96,t)
+	var second:float=1. if final else smoothstep(1.84,2.86,t)
+	var home:=pin(0)
+	var ally:=pin(hud.orders.base_index())
+	var path:=PackedVector2Array()
+	for i in 33:
+		var f:=float(i)/32.
+		path.append(home.lerp(ally,f)+home.direction_to(ally).orthogonal()*sin(f*PI)*24.*zoom)
+	var send:=smoothstep(2.06 if final else 1.87,3.02 if final else 2.85,t)
+	var next:=smoothstep(.89,2.06,t)
+	trade_line(path,first,true,first if first<1. else (1.-send if send>0. and send<1. else -1.))
+	trade_line(ferry_route(1.),second,final and t>.7,second if second<1. else (1.-next if final and next>0. and next<1. else -1.))
+
+func claim_halo(at:Vector2,site:int):
+	var t:float=app.atlas.pact_time()
+	if site!=app.atlas.supply_site or t<.58 or t>=2.32:return
+	var u:=smoothstep(.58,2.32,t)
+	var k:=zoom
+	var opacity:=smoothstep(.58,.78,t)*(1.-u)
+	var hit:=at+Vector2(0.,9.)*k
+	for sign_i in 3:
+		var rad:float=(31.+u*81.-float(sign_i)*5.)*k
+		draw_arc(hit,rad,.0,TAU,68,Color(1.,.86,.45,opacity*[.82,.31,.14][sign_i]),k*[1.8,3.,8.][sign_i],true)
+	for j in 21:
+		var dir:=Vector2.from_angle(j*2.39996)
+		var p:=hit+dir*(32.+(46.+float(j%6)*6.)*u)*k
+		var s:=k*(1.4+float(j%3))*(1.-u)
+		draw_line(p-Vector2(0,s),p+Vector2(0,s),Color(1,.95,.64,opacity),1.6,true)
+		draw_line(p-Vector2(s*.75,0),p+Vector2(s*.75,0),Color(1,.85,.43,opacity),1.1,true)
+
 
 func draw_region()->void:
 	if not visible or not mist:return
@@ -621,6 +717,7 @@ func draw_region()->void:
 	mist.material.set_shader_parameter("land_center",Vector2.ONE*.5+center/span())
 	mist.material.set_shader_parameter("bridge",bridge)
 	mist.material.set_shader_parameter("home",pin(0)/size)
+	land_claims()
 	mist.material.set_shader_parameter("view",size)
 	mist.material.set_shader_parameter("origin",app.model.building_position("chief"))
 	mist.material.set_shader_parameter("unit",.085*zoom)
@@ -649,46 +746,37 @@ func draw_region()->void:
 		draw_style_box(label_box,label)
 		draw_string(FONT,label.position+Vector2(0,27),labels[0],HORIZONTAL_ALIGNMENT_CENTER,146,18,Color("fff1d4")*Color(1.,1.,1.,far))
 		if zoom<=.34:return
-	if known() and bridge>.86 and zoom>=.76:
-		var amount:=1. if app.reduced_ui_motion() else smoothstep(0.,1.,(2.6-float(app.atlas.joining))/1.15)
-		var road:=ferry_route(amount)
-		var tip:=road[32]
-		if amount>.01:
-			draw_polyline(road,Color("71431e99"),8.*zoom,true)
-			draw_polyline(road,Color("f5c074ee"),4.5*zoom,true)
-			draw_polyline(road,Color("ffe4a7db"),1.8*zoom,true)
-			for dot in range(4,32,4):
-				draw_circle(road[dot],2.7*zoom,Color("fff6cf"))
-		if amount<1.:
-			draw_circle(tip,12,Color("ffdc7877"))
-			draw_circle(tip,5,Color("fff3c3"))
+	if known() and bridge>.86 and zoom>=.76:routes53()
 	var detail:=smoothstep(.34,.79,zoom)
 	for i in (4 if known() else 3):
 		var at:=pin(i)
-		if i!=0 and app.atlas.orders.phase() in ["won","fight"] and i!=app.atlas.orders.record().target:
-			var field:Vector2=pin(app.atlas.orders.record().target)+Vector2(0,160.)*app.atlas.scale.x
-			if absf(field.x-at.x)<230.*app.atlas.scale.x and absf(field.y-at.y)<100.*app.atlas.scale.y:continue
-		if i==3 and app.atlas.joining>1.5 and not app.reduced_ui_motion():continue
+		if i!=0 and app.atlas.orders.phase() in ["ready","won","fight"] and i!=app.atlas.orders.record().target:
+			var field:Vector2=app.atlas.field_anchor(app.atlas.to_local(pin(int(app.atlas.orders.record().target))))
+			var delta:Vector2=app.atlas.to_local(at)-field
+			if absf(delta.x)<213. and delta.y>-200. and delta.y<100.:continue
+		if i==3 and not app.atlas.orders.integrated() and app.atlas.pact_time()<2.61:continue
+		if zoom>=.76 and known() and (i==app.atlas.orders.base_index() or (i==3 and app.atlas.orders.integrated())):
+			claim_halo(at,i)
 		if i==0:
 			app.atlas.village(self,at,zoom,detail)
 		elif bridge<.48:continue
 		elif i==3:
-			var dim:=Vector2(86,76)*zoom*detail
-			draw_texture_rect(HUTS[i],Rect2(at-dim*.5,dim),false)
-			if app.atlas.orders.integrated():
-				draw_set_transform(at,0.,Vector2.ONE*zoom*detail*.34)
-				app.atlas.banner_glyph(self,Vector2(-85,-159),true)
+			var reveal:float=1. if app.atlas.orders.integrated() else smoothstep(2.61,2.9,app.atlas.pact_time())
+			if reveal<.02:continue
+			var dim:=Vector2(86,76)*zoom*detail*reveal
+			draw_texture_rect(HUTS[2],Rect2(at-dim*.5,dim),false)
+			if known():
+				draw_set_transform(at,0.,Vector2.ONE*zoom*detail*.34*reveal)
+				app.atlas.standard(self,Vector2(-57,-135),app.atlas.orders.integrated(),3)
 				draw_set_transform(Vector2.ZERO)
 		else:
 			var ally:=known() and i==int(app.model.state.river_neighbor)
-			var occupied:bool=app.atlas.orders.phase() in ["won","back","complete"] and app.atlas.orders.record().get("victory",false) and app.atlas.orders.record().get("target")==i
-			app.atlas.town(self,at,zoom*detail*smoothstep(.48,.84,bridge),false,ally or occupied)
+			app.atlas.town(self,at,zoom*detail*smoothstep(.48,.84,bridge),false,ally,i)
 		if bridge<.84 or zoom<.76:continue
+		if not Rect2(Vector2.ZERO,size).encloses(tag_rect(i)):continue
+		if app.atlas.pending_six and (app.atlas.pact_time()<2.72 or tag_rect(i).end.y>size.y-122.*app.atlas.scale.y-app.safe.y):continue
 		var rise:=smoothstep(.84,1.,bridge)*smoothstep(.76,.98,zoom)
-		if app.atlas.orders.phase() in ["fight","ready","won"] and (i!=0 or app.atlas.orders.phase()!="ready"):continue
-		# Keep the road clear under the upper village. The HUD identifies the destination.
-		if app.atlas.orders.phase() in ["out","back"]:
-			var target=int(app.atlas.orders.record().target)
-			var upper=0 if location(0).y<location(target).y else target
-			if i==upper:continue
+		if app.atlas.orders.phase() in ["fight","ready","won"]:continue
+		# The march timer identifies the route. Keep both endpoints clear of labels.
+		if app.atlas.orders.phase() in ["out","back"]:continue
 		draw_tag(i,labels[i],rise)

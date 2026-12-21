@@ -16,6 +16,67 @@ uniform vec2 view;
 uniform vec2 home;
 uniform float unit;
 uniform float bridge=1.;
+// Regional influence in land coordinates. Never run this layer on the peninsula or in the village.
+uniform vec2 hold_a;
+uniform vec2 hold_b;
+uniform vec2 hold_c;
+uniform vec2 reach;
+uniform vec2 pact;
+uniform float border_strength=0.;
+uniform float river_enemy=0.;
+float rim_blend(float a,float b){
+ float h=max(0.,24.-abs(a-b));
+ return min(a,b)-h*h/96.;
+}
+float valley(vec2 x,vec2 a,vec2 b,float front){
+ vec2 ab=b-a;
+ float t=clamp(dot(x-a,ab)/max(dot(ab,ab),1.),0.,1.);
+ return length(x-a-ab*t)-mix(37.,68.,abs(2.*t-1.))+max(t-front,0.)*length(ab)*1.8+(1.-smoothstep(.0,.23,front))*95.;
+}
+vec3 marches(vec3 land,vec2 uv,float light){
+ vec2 measure=vec2(960.,645.);
+ vec2 q=uv*measure;
+ // Coastline ripple remains fixed to map space.
+ vec2 r=q+vec2(7.*sin(q.y*.064)+2.4*sin(q.y*.18)+.8*sin(q.y*.41),6.*sin(q.x*.086)+2.8*sin(q.x*.16+q.y*.14)+.92*sin(q.x*.39));
+ vec2 a=hold_a*measure;
+ vec2 b=hold_b*measure;
+ vec2 c=hold_c*measure;
+ vec2 core=home*land_scale+land_center-.5*land_scale;
+ vec2 h=core*measure;
+ float d0=length(r-h)-86.;
+ float da=length(r-a)-76.;
+ float db=length(r-b)-75.;
+ float dc=length(r-c)-68.;
+ float friend_d=d0;
+ vec2 ally=pact.x>.5?a:b;
+ if(open && reach.x>.001){
+  float shell=length(r-ally)-79.*reach.x;
+  friend_d=rim_blend(d0,rim_blend(shell,valley(r,h,ally,reach.x)));
+  if(reach.y>.001){
+   friend_d=rim_blend(friend_d,rim_blend(length(r-c)-72.*reach.y,valley(r,ally,c,reach.y)));
+  }
+ }
+ float rival=min(da+pact.x*86.,db+pact.y*86.);
+ if(open){rival=min(rival,dc+80.*(1.-river_enemy));}
+ float d=friend_d;
+ float foe=max(rival,7.-d);
+ float px=clamp(land_scale.x*measure.x/view.x,.29,1.4);
+ float edge_width=1.35*px;
+ float glow=1.-smoothstep(0.,12.,abs(d));
+ float fill=(1.-smoothstep(-22.,3.,d))*.087+glow*.145;
+ vec3 paper=mix(land,vec3(.03,.41,.54),fill);
+ paper=mix(paper,vec3(.016,.22,.28),.59*(1.-smoothstep(edge_width,edge_width+1.4*px,abs(d))));
+ paper=mix(paper,vec3(.64,.98,.94),.68*(1.-smoothstep(.3*px,1.24*px,abs(d+.65*px))));
+ paper=mix(paper,vec3(1.,.92,.59),light*.59*(1.-smoothstep(.0,5.,abs(d))));
+ float danger=(1.-smoothstep(-12.,2.,foe))*.073+.115*(1.-smoothstep(.0,9.,abs(foe)));
+ paper=mix(paper,vec3(.93,.24,.073),danger);
+ paper=mix(paper,vec3(.49,.165,.085),.65*(1.-smoothstep(.45*px,1.72*px,abs(foe))));
+ paper=mix(paper,vec3(1.,.72,.43),.66*(1.-smoothstep(.25*px,1.15*px,abs(foe+px))));
+ return mix(land,paper,border_strength);
+}
+uniform float conquest_glint=0.;
+
+
 void fragment(){
  vec2 p=land_center+(UV-.5)*land_scale;
  float n=sin(p.y*31.+sin(p.x*27.))*.021+sin(p.x*54.+sin(p.y*33.))*.014;
@@ -83,5 +144,6 @@ void fragment(){
   }
   scene=mix(scene,plain,smoothstep(.22,1.,focus));
  }
+ if(border_strength>.001){scene=marches(scene,p,conquest_glint);}
  COLOR=vec4(scene,blend);
 }

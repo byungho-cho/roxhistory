@@ -214,7 +214,10 @@ func open(app,id:String,heading:String,message:String,actions:Array,dismiss:Call
    heading="새 여정을 시작할까요?"
    message="소리 설정은 그대로 유지됩니다."
    detail="기존 진행 상황을 덮어씁니다."
-  "neighbor":heading="이웃 마을과 합류할까요?";message="합류하면 강나루까지 길이 열립니다."
+  "neighbor":
+   if heading!="이웃 마을 합류":
+    heading="이웃 마을과 합류할까요?"
+    message="합류하면 강나루까지 길이 열립니다."
   "gate":message="신당을 완공하면 반구대 돌문이 열립니다."
  var extended:=not detail.is_empty() or id in ["save","six_unlock"]
  var width:=560.

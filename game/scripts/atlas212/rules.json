@@ -1,5 +1,10 @@
 {
   "approved": true,
+  "first_alliance_supply": {
+    "1": ["wood",60],
+    "2": ["stone",80],
+    "3": ["grain",60]
+  },
   "cost": {
     "grain": 10,
     "wood": 3,

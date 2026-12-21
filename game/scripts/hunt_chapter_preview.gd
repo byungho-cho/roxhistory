@@ -643,6 +643,7 @@ func _layout_panel() -> void:
 	var extent:=panel.size*.79
 	panel.scale=Vector2.ONE*unit*.79
 	var shift:=minf(88.,maxf(0.,size.x*.5/maxf(unit,.001)-extent.x*.5-24.))
+	if chapter==5:shift=0.
 	panel.position = size*.5-Vector2(extent.x*.5+shift,360-_panel_bottom()+extent.y)*unit
 
 func _panel_bottom() -> float:
@@ -776,7 +777,9 @@ func _gui_input(event: InputEvent) -> void:
 		elif absf(point.x-160)<36:
 			_show_chapter(chapter+1)
 	elif _can_view_intro() and Rect2(-4,589,219,69).has_point(point):
-		get_parent().app.prepare_selected_hunt()
+		if chapter==5:
+			_prepare_six.call_deferred()
+		else:get_parent().app.prepare_selected_hunt()
 	elif _can_view_intro() and Rect2(-214,589,189,69).has_point(point) and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):
 		get_parent().app.open_hunt_power_settings()
 	elif point.y>400 and point.y<556:
@@ -959,3 +962,10 @@ func _play_entry()->void:
 	film.chapter_number = chapter + 1
 	add_child(film)
 	film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _prepare_six()->void:
+	if not is_inside_tree() or chapter!=5:return
+	var owner_app=get_parent().app
+	if owner_app.screen=="hunt_select" and owner_app.hunt_stage==151 and owner_app.application_active:
+		owner_app.prepare_selected_hunt()
