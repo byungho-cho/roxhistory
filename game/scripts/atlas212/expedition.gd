@@ -82,7 +82,7 @@ func recruit(now:float,n:int=SIZE,paid:=false)->bool:
 
 func quote(home:Vector2,goal:Vector2)->Dictionary:
 	if not rules.approved:return {}
-	var seconds:=maxi(1,ceili(home.distance_to(goal)*rules.seconds_per_map))
+	var seconds:=maxi(int(rules.get("min_march_seconds",30)),ceili(home.distance_to(goal)*rules.seconds_per_map))
 	return {"cost":rules.cost,"out":seconds,"back":ceili(seconds*1.5)}
 
 func send(now:float,target:int,home:Vector2,goal:Vector2,serial:int)->bool:

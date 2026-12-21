@@ -585,6 +585,7 @@ func _draw():
   button("skip","건너뛰기",1060,630,181,54,false)
   return
  if map and app.world_map.overview and app.world_map.overview.visible:return
+ if map and app.world_map.between_maps():return
  if map and app.world_map.route_active() and state not in ["back","out"]:return
  if map and app.world_map.zoom<.76 and state!="fight":
   var visit=app.world_map.visiting
@@ -592,6 +593,7 @@ func _draw():
    if app.world_map.visit_depth>.87:
     explore_region(app.world_map)
    return
+  if state in ["out","back"]:march_clock(d,now)
   button("region","지역 지도",1060,foot,190,59,false)
   return
  if map and state in ["out","back","ready","won","fight"]:party(d,now)
@@ -601,11 +603,11 @@ func _draw():
   elif page=="train":drill(d,now)
   elif page=="confirm":confirmation()
   else:
-   sheet("한결 부대","첫 출정   /   부대 편성",150)
+   sheet(ALLY.title+" 부대","첫 출정   /   부대 편성",150)
    var ready=mini(March.SIZE,orders.standby())
-   medallion(996,324,HAN,57,false)
+   medallion(996,324,ALLY.art,57,false)
    medallion(1156,324,SPEAR,57,false)
-   tx("대장  한결",996,388,19,PAPER,1,1)
+   tx("대장  "+ALLY.title,996,388,19,PAPER,1,1)
    tx("보병  %d / %d"%[ready,March.SIZE],1156,388,19,PAPER,1,1)
    for i in March.SIZE:
     box(932+i*29,410,25,7,JADE if i<ready else Color("35495a"),Color.TRANSPARENT,2)
@@ -723,9 +725,9 @@ func confirmation():
  var map=app.world_map
  var q=orders.quote(map.location(0),map.location(target))
  sheet(NAMES[target],"출정 확인",98,650)
- row(246,"대장  한결","보병 10명")
- row(281,"상대 수비병","%d명"%int(orders.rules.defenders[target-1]),RED)
- row(316,"행군 · 귀환","%d초 · %d초"%[q.out,q.back],BLUE)
+ row(246,"대장  "+ALLY.title,"보병 10명")
+ row(281,enemy_leader(target).title+"  ·  수비병","%d명"%int(orders.rules.defenders[target-1]),RED)
+ row(316,"행군 · 귀환","%s  /  %s"%[clock_label(q.out),clock_label(q.back)],BLUE)
  line(930,338,1220,338)
  row(372,"출정 비용","출발 후 잔량",GOLD)
  var enough=true
@@ -803,25 +805,84 @@ func guard(pos,frame,dir,k,own):
  draw_texture_rect_region(ARMY,Rect2(-108,-105,144,120),src,Color("d3f5ff") if own else Color("ffccaa"))
  draw_set_transform(Vector2.ZERO)
 
-func parade(p,count,dir,now):
- if count<1:
-  medallion(p.x,p.y-26,HAN,48,false)
-  return
- var walking=not app.reduced_ui_motion()
- var tempo=fposmod(now,1.)
- var units=mini(5,count)
- var tail=p-Vector2(dir*39,1)
- for j in 8:
-  var u=fposmod(tempo+j*.127,1.)
-  if walking:draw_circle(tail+Vector2(-dir*u*34,j%3*5-u*9),3.+u*6.,Color(.98,.85,.56,.43*(1.-u)))
- for j in units:
-  var pos=p+Vector2((j%3-1)*24-10*(j/3),14*(j/3)-7)
-  guard(pos,int(fposmod(tempo*12+j*5,12)) if walking else 38,dir,.45,true)
- var crest=p+Vector2(-dir*8,-80)
- line(crest.x,crest.y+20,crest.x,crest.y+35,GOLD,2.)
- draw_set_transform(crest,0.,Vector2(.73,.73))
- medallion(0,0,HAN,53,false)
+# Art and labels only. Combat stats still come from the expedition snapshot.
+const ALLY={"title":"한결","art":HAN}
+const DEFENDER={"title":"창병","art":SPEAR}
+var portraits={}
+func enemy_leader(idx):
+ var key=orders.rules.get("enemy_leaders",{}).get(str(int(idx)),"Spearman")
+ if key not in ["Captain","Chief"]:return DEFENDER
+ if not portraits.has(key):
+  var path="res://assets/ui/chapters541/"+key+".png"
+  if not ResourceLoader.exists(path):return DEFENDER
+  portraits[key]={"title":March.Catalog.Expansion.NAMES[key],"art":load(path)}
+ return portraits[key]
+
+static func clock_label(seconds):
+ var n=maxi(0,ceili(seconds))
+ return "%02d:%02d"%[floori(n/60.),n%60]
+
+func march_clock(d,now):
+ var y=to_local(Vector2(app.w,app.h)-app.safe).y-100
+ var away=d.phase=="out"
+ var loss=not away and not d.victory
+ var label=NAMES[int(d.target)]+" 행군" if away else ("대장 철수" if loss else "본마을 귀환")
+ var tone=GOLD if away else JADE
+ var q=clampf((now-d.depart)/(d.arrive-d.depart),0.,1.)
+ bevel(428,y,424,67,13,Color("213d4cfa"),Color("091625fa"),Color("cea769"),1.3)
+ jewel(448,y+26,4,tone)
+ tx(label,464,y+33,20,PAPER)
+ tx(ALLY.title if loss else "보병 %d명"%d.left,700,y+33,17,DIM,1,2)
+ line(715,y+14,715,y+39,Color("96744f"))
+ tx(clock_label(minf(d.arrive-d.depart,d.arrive-now)),829,y+35,27,tone,1,2)
+ line(450,y+51,830,y+51,Color("020e15"),7)
+ line(450,y+51,830,y+51,Color("44555a"),3)
+ if q>0.:line(450,y+51,450+380*q,y+51,tone,3.5)
+ jewel(450+380*q,y+51,4.3,PAPER)
+
+# The map marker, vanguard and its scale stay the same at contact.
+func company(p,leader,own,dir,n,cap,now,moving):
+ var tint=AZURE if own else SCARLET
+ var moving_fx=moving and not app.reduced_ui_motion()
+ var amount=clampi(ceili(3.*n/cap),0,3)
+ var c=p-Vector2(0,78)
+ draw_set_transform(p,0.,Vector2(1.,.32))
+ draw_circle(Vector2.ZERO,29,Color("17202a68"),true,-1,true)
+ draw_arc(Vector2.ZERO,26,0,TAU,42,tint,3,true)
  draw_set_transform(Vector2.ZERO)
+ for i in amount:
+  var tail=p+Vector2(-dir*[24,40,29][i],[-4,2,9][i])
+  var frame=floori(fposmod(now*9.+4*i,12.)) if moving_fx else 38
+  guard(tail,frame,dir,.235,own)
+ draw_colored_polygon([p+Vector2(-12,-39),p+Vector2(0,-3),p+Vector2(12,-39)],Color("472a16"))
+ draw_colored_polygon([p+Vector2(-9,-38),p+Vector2(0,-10),p+Vector2(9,-38)],tint)
+ draw_circle(c+Vector2(0,4),49,Color("1b130ea0"),true,-1,true)
+ draw_circle(c,48,Color("251b15"),true,-1,true)
+ draw_circle(c,46,GOLD,true,-1,true)
+ draw_circle(c,44,Color("102331") if own else Color("391d1e"),true,-1,true)
+ draw_arc(c,42.7,0,TAU,72,tint,2.1,true)
+ draw_arc(c,46.,-2.58,-.56,32,Color("fff0bb"),1.7,true)
+ draw_set_transform(c,0.,Vector2(dir if own else -dir,1.))
+ img(leader.art,0,0,79)
+ draw_set_transform(Vector2.ZERO)
+ for j in [-1,1]:jewel(c.x+j*45,c.y,3,GOLD)
+
+func strike(c,u,heavy):
+ if u>=1. or u<0.:return
+ if app.reduced_ui_motion():
+  draw_circle(c,8.,Color(1.,.89,.57,.55*(1.-u)),true,-1,true)
+  return
+ for j in [-1,1]:
+  var v=Vector2(.64*j,-.77)*(70 if heavy else 52)
+  var a=c-v*(1.-u)
+  var b=c+v*(.55+.45*u)
+  var glow=AZURE if j==1 else SCARLET
+  var side=v.orthogonal().normalized()*(1.-u)
+  for width in [9.,4.,1.8]:
+   var shade=PAPER if width<2. else glow
+   shade.a=(1.-u)*(.21 if width>5 else .9)
+   draw_colored_polygon([a,c+side*width,b,c-side*width],shade)
+ impact(c,u,heavy)
 
 func impact(pos,u,big):
  if u>=1. or u<0. or app.reduced_ui_motion():return
@@ -836,43 +897,26 @@ func impact(pos,u,big):
  for side in [-1,1]:
   draw_circle(pos+Vector2(side*(19+u*46),36-u*14),6.+12*u,Color(.98,.77,.48,.42*a))
 
-func rank(at,n,total,sign_dir,phase,heavy,combat):
- var amount=mini(5,roundi(float(n)*5./total)) if n>0 else 0
- if n>0:amount=maxi(1,amount)
- if amount<1:return
- var team=sign_dir==1
- var k=.96
- var rest=app.reduced_ui_motion()
- for slot in 5:
-  var j=[3,1,0,2,4][slot]
-  if j>=amount:continue
-  var pos=at+Vector2(-sign_dir*[148,101,65,111,165][slot],[-30,-14,7,30,44][slot])
-  var frame=38
-  if combat and not rest:
-   var t=fposmod(phase+.032*(j%3),1.)
-   var thrust=smoothstep(.59,.99,t)-smoothstep(.0,.24,t)+1.
-   var recoil=sin(PI*clampf(t/.27,0.,1.))
-   pos.x+=sign_dir*((38. if heavy else 31.)*thrust-11*recoil)
-   if t<.34:
-    frame=(33+roundi(t/.34*4.)) if heavy else (21+roundi(t/.34*6.))
-   else:frame=(28+floori((t-.34)/.66*5.)) if heavy else (12+floori((t-.34)/.66*9.))
-  guard(pos,frame,sign_dir,k,team)
-
-func battle_strip(d,side,state):
+func battle_strip(d,side,state,dir):
  var x=397.
  var y=to_local(app.safe).y+89
  bevel(x,y,486,68,12,Color("1b3547fa"),Color("0b1726f9"),GOLD)
- medallion(x+19,y+34,HAN,54,false)
- medallion(x+467,y+34,SPEAR,56,false)
- tx("한결   %d"%side.left,x+64,y+30,20,AZURE)
- tx("수비   %d"%side.right,x+422,y+30,20,SCARLET,1,2)
+ var enemy=enemy_leader(d.target)
+ var normal=dir>0
+ medallion(x+19,y+34,ALLY.art if normal else enemy.art,53,false)
+ medallion(x+467,y+34,enemy.art if normal else ALLY.art,53,false)
+ var a=ALLY.title+"   %d"%side.left
+ var b=enemy.title+"   %d"%side.right
+ tx(a if normal else b,x+64,y+30,20,AZURE if normal else SCARLET)
+ tx(b if normal else a,x+422,y+30,20,SCARLET if normal else AZURE,1,2)
  tx("승리" if state=="won" else ("교전 대기" if state=="ready" else "교전 중"),640,y+41,21,GOLD,1,1)
  for j in 2:
-  var num=side.left if j==0 else side.right
-  var cap=mini(20,int(d.size if j==0 else d.enemy))
+  var ally=(j==0)==normal
+  var num=side.left if ally else side.right
+  var cap=mini(20,int(d.size if ally else d.enemy))
   var w=108./cap
   for i in cap:
-   box(x+64+i*w if j==0 else x+422-(i+1)*w,y+44,w-2.,7,(AZURE if j==0 else SCARLET) if i<num else Color("43505a"),Color.TRANSPARENT,1)
+   box(x+64+i*w if j==0 else x+422-(i+1)*w,y+44,w-2.,7,(AZURE if ally else SCARLET) if i<num else Color("43505a"),Color.TRANSPARENT,1)
 
 func party(d,now):
  var map=app.world_map
@@ -888,29 +932,22 @@ func party(d,now):
   draw_dashed_line(origin,dest,Color("331b1280"),5.,10.)
   draw_dashed_line(origin,dest,Color("ffebb5df"),2.2,10.)
   if f>.01:draw_line(origin,p,Color("ffde80"),2.2,true)
-  var loss=not away and not d.victory
-  var caption=("행군 중" if away else ("패배  ·  대장 철수" if loss else "귀환 중"))
-  info("%s   ·   %d초"%[caption,maxi(0,ceili(d.arrive-now))] if loss else "%s   ·   %d명   ·   %d초"%[caption,d.left,maxi(0,ceili(d.arrive-now))])
-  parade(p+Vector2(0,16),d.left,1 if dest.x>=origin.x else -1,now)
-  return
- if state=="ready":
-  for side in [-1,1]:
-   for unit in 3:
-    guard(goal+Vector2(side*(84+23*unit),6+unit*14),38,-side,.63,side==-1)
-  battle_strip(d,d,state)
+  company(p+Vector2(0,9),ALLY,true,1 if dest.x>=origin.x else -1,d.left,d.size,now,true)
+  march_clock(d,now)
   return
  var battle=state=="fight"
  var outcome=March.fight(d,now) if battle else d
  var t=maxf(0.,(now-d.start)/d.tick) if battle else 0.
- var center=goal+Vector2(0,120 if map.zoom<1.2 else 160)
- if goal.y<to_local(Vector2(app.w,app.h)-app.safe).y-65:center.y=minf(center.y,to_local(Vector2(app.w,app.h)-app.safe).y-170)
+ var center=goal+Vector2(0,163 if map.zoom<1.2 else 192)
+ if goal.y<to_local(Vector2(app.w,app.h)-app.safe).y-65:center.y=minf(center.y,to_local(Vector2(app.w,app.h)-app.safe).y-127)
  var phase=fposmod(t,1.)
- var heavy=floori(t+(1. if phase>.34 else 0.))%4==0 and t>=.34
-
- rank(center,outcome.left,d.size,1,phase,heavy,battle)
- rank(center,outcome.right,d.enemy,-1,phase,heavy,battle)
- if battle and t>=1:impact(center-Vector2(0,33),phase*2.7,heavy)
- if state=="won":
-  impact(center-Vector2(0,33),(now-result_at)*2.3,true)
-
- battle_strip(d,outcome,state)
+ var heavy=int(t)%4==0
+ var dir=1 if goal.x>=start.x else -1
+ var gap=82.
+ if battle and not app.reduced_ui_motion():
+  gap-=10.*(1.-smoothstep(0.,.16,phase) if t>=1. and phase<.16 else smoothstep(.78,1.,phase))
+ company(center-Vector2(dir*gap,0),ALLY,true,dir,outcome.left,d.size,now,false)
+ if outcome.right>0:company(center+Vector2(dir*gap,0),enemy_leader(d.target),false,-dir,outcome.right,d.enemy,now,false)
+ if battle and t>=1:strike(center-Vector2(0,78),phase*2.65,heavy)
+ if state=="won":strike(center-Vector2(0,78),(now-result_at)*2.3,true)
+ battle_strip(d,outcome,state,dir)

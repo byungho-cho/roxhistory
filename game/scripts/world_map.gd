@@ -73,6 +73,10 @@ func _draw()->void:
 		draw_texture_rect(AssetCatalog.texture(object[0]),Rect2(place-dimensions*.5,dimensions),false)
 
 func zoom_at(at:Vector2,value:float)->void:
+	if not natural_only:
+		snap_elapsed=-1.
+		if zoom>=1. or is_equal_approx(zoom,FAR):from_country=zoom<1.
+		wheel_wait=.14 if fingers.is_empty() else 0.
 	var enter:=false
 	var distance:=1.0
 	if not natural_only and pinch_site=="" and value>zoom and value>=1.74 and (home_pinch or (fingers.is_empty() and near_home(at))) and app.can_switch_map():
@@ -93,7 +97,7 @@ func pan(delta:Vector2)->void:
 	clamp_camera()
 	queue_redraw()
 func accepts(at:Vector2)->bool:
-	if is_instance_valid(overview) and overview.visible:return not overview.ui_hit(at)
+	if is_instance_valid(overview) and overview.visible:return not country_ready() or not overview.ui_hit(at)
 	return at.y>app.safe.y+110 and not Rect2(Vector2(app.w-app.safe.x-64,app.safe.y+90),Vector2(64,64)).has_point(at)
 func _input(event:InputEvent)->void:
 	if app.map_transition_active and not natural_only:
@@ -134,6 +138,8 @@ func _input(event:InputEvent)->void:
 			if fingers.size()>1:
 				gesture_moved=true
 				if fingers.size()==2:
+					snap_elapsed=-1.
+					wheel_wait=0.
 					var pair:=fingers.values()
 					gap=maxf(1.,pair[0].distance_to(pair[1]))
 					initial_depth=visit_depth
@@ -172,6 +178,41 @@ func _input(event:InputEvent)->void:
 		get_viewport().set_input_as_handled()
 
 const FAR:=.09
+const COUNTRY_EDGE:=.137
+var wheel_wait:=0.
+var from_country:=false
+var snap_elapsed:=-1.
+var snap_start:=0.
+var snap_target:=1.
+var snap_duration:=0.
+
+# Only the pinch hand-off between the two maps snaps. Regional pan/zoom,
+# site visits and scripted flights retain their own cameras.
+func _process(delta:float)->void:
+	if natural_only or not visible:return
+	if not between_maps() or app.map_transition_active or route_active():
+		snap_elapsed=-1.
+		wheel_wait=0.
+		return
+	if not app.application_active or app.modal:
+		clear_input()
+	elif fingers.size()>=2:return
+	wheel_wait=maxf(0.,wheel_wait-delta)
+	if wheel_wait>0.:return
+	if snap_elapsed<0.:
+		# A small reversal falls back to the view where the gesture started.
+		snap_target=FAR if zoom<=(.145 if from_country else .63) else 1.
+		snap_start=log(zoom)
+		snap_duration=.12+.21*absf(log(snap_target)-snap_start)/absf(log(FAR))
+		snap_elapsed=0.
+	snap_elapsed+=delta
+	if snap_elapsed>=snap_duration or app.reduced_ui_motion() or not app.application_active or app.modal:
+		set_atlas_log_zoom(log(snap_target))
+		snap_elapsed=-1.
+		return
+	var u:=snap_elapsed/snap_duration
+	set_atlas_log_zoom(lerpf(snap_start,log(snap_target),u*(2.-u)))
+
 const RELIEF=preload("res://assets/figma-latest/94b86.png")
 var overview:RegionSelection
 var framing:=RegionCamera.new()
@@ -210,10 +251,12 @@ func update_overview()->void:
 		app.stage.add_child(overview)
 		overview.mouse_filter=MOUSE_FILTER_STOP
 	if not is_instance_valid(overview):return
-	var opacity:float=(1.-smoothstep(FAR,.137,zoom))*(1.-smoothstep(0.,.14,visit_depth))
+	var opacity:float=(1.-smoothstep(FAR,COUNTRY_EDGE,zoom))*(1.-smoothstep(0.,.14,visit_depth))
 	overview.visible=visible and opacity>0. and not app.map_transition_active
-	overview.modulate.a=opacity
-	overview.process_mode=Node.PROCESS_MODE_INHERIT if overview.visible else Node.PROCESS_MODE_DISABLED
+	# The map surface occludes the regional HUD, even during a held pinch.
+	overview.ui_root.modulate.a=opacity
+	overview.markers.modulate.a=opacity
+	overview.process_mode=Node.PROCESS_MODE_INHERIT if country_ready() else Node.PROCESS_MODE_DISABLED
 
 func site_point(key:String)->Vector2:
 	return pin(0)+(Vector2(RegionCatalog.REGIONS[key].point)-locality())*framing.factor*zoom/FAR
@@ -221,8 +264,14 @@ func site_point(key:String)->Vector2:
 func site_box(key:String)->Rect2:
 	return overview.markers.frame_rect(key)
 
+func between_maps()->bool:
+	return zoom>FAR and zoom<1. and visiting==""
+
+func country_ready()->bool:
+	return is_instance_valid(overview) and overview.visible and zoom<=FAR and visiting==""
+
 func site_at(at:Vector2)->String:
-	if not is_instance_valid(overview) or not overview.visible:return ""
+	if not country_ready():return ""
 	for key in RegionCatalog.REGIONS:
 		if overview.markers.contains(key,at):return key
 	return ""
@@ -245,7 +294,7 @@ func settle_visit(enter:bool)->void:
 	if not enter:route.tween_callback(func():visiting="";update_overview();queue_redraw())
 
 func set_atlas_log_zoom(v:float)->void:
-	zoom=exp(v)
+	zoom=FAR if is_equal_approx(v,log(FAR)) else exp(v)
 	if zoom>=1.:center=Vector2.ZERO
 	clamp_camera()
 	queue_redraw()
@@ -360,6 +409,8 @@ func activate(value:bool)->void:
 	queue_redraw()
 
 func clear_input()->void:
+	snap_elapsed=-1.
+	wheel_wait=0.
 	fingers.clear()
 	pinch_site=""
 	home_pinch=false
@@ -465,7 +516,7 @@ func draw_tag(i:int,title:String,rise:float)->void:
 
 func enter_village(at:Vector2)->void:
 	if not visible or app.modal or app.map_transition_active:return
-	if visiting!="":return
+	if visiting!="" or snap_elapsed>=0. or (zoom<1. and not country_ready()):return
 	if zoom<.76:
 		var key:=site_at(at)
 		if key!="":
@@ -539,10 +590,10 @@ func draw_region()->void:
 		draw_visit()
 		return
 
-	if zoom<=.113:return
+	if zoom<=COUNTRY_EDGE:return
 	var labels:Array=[RegionCatalog.REGIONS[app.model.state.region].name,"강 건너 마을","산들 마을","강나루"]
 	if zoom<.76:
-		var far:=(1.-smoothstep(.35,.76,zoom))*smoothstep(.113,.151,zoom)
+		var far:=(1.-smoothstep(.35,.76,zoom))*smoothstep(COUNTRY_EDGE,.171,zoom)
 		var pos:=pin(0)
 		draw_circle(pos,10.*far,Color("402f21"))
 		draw_circle(pos,7.*far,Color("ffd470"))
@@ -586,4 +637,9 @@ func draw_region()->void:
 		if bridge<.84 or zoom<.76:continue
 		var rise:=smoothstep(.84,1.,bridge)*smoothstep(.76,.98,zoom)
 		if app.atlas.orders.phase() in ["fight","ready","won"] and (i!=0 or app.atlas.orders.phase()!="ready"):continue
+		# Keep the road clear under the upper village. The HUD identifies the destination.
+		if app.atlas.orders.phase() in ["out","back"]:
+			var target=int(app.atlas.orders.record().target)
+			var upper=0 if location(0).y<location(target).y else target
+			if i==upper:continue
 		draw_tag(i,labels[i],rise)
