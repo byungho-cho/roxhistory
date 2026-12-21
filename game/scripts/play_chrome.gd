@@ -35,7 +35,7 @@ const BASE_BAR := Color("73d4a0")
 const ICON_INSETS := [24,21,21,22,23]
 var gauge_skins:Dictionary={}
 const Glass=preload("res://scripts/village_hud_glass.gd")
-var rail_group:=CanvasGroup.new()
+var rail_group:=Node2D.new()
 var rail_content:=Node2D.new()
 var supplies:=Glass.new(true)
 var supply_blur:=Glass.new(false,true)
@@ -127,8 +127,11 @@ func update_resources(delta:float)->void:
 func supply_start()->float:
 	return RAIL_RIGHT-lerpf(270.,382.,detail_amount())
 
+func utility_width()->float:
+	return lerpf(164.,UTILITY_WIDTH,detail_amount())
+
 func utility_start()->float:
-	return supply_start()-GROUP_GAP-UTILITY_WIDTH
+	return supply_start()-GROUP_GAP-utility_width()
 
 func utility_drop()->float:
 	var k:=VillageHudArt.factor(app)
@@ -136,13 +139,13 @@ func utility_drop()->float:
 	return -(resource_rail_rect().position.y/k+46.)*(1.-t)
 
 func cell_edge(i:int)->float:
-	if i>=3:return utility_start()+(GEM_WIDTH if i==3 else 0.)
+	if i>=3:return utility_start()+(lerpf(82.,GEM_WIDTH,detail_amount()) if i==3 else 0.)
 	var span:=382./3. if fixed_resources() else lerpf(82.,120.,detail_amount())
 	return supply_start()+i*span
 
 func cell_end(i:int)->float:
 	if i==4:return cell_edge(3)
-	if i==3:return utility_start()+UTILITY_WIDTH
+	if i==3:return supply_start()-GROUP_GAP
 	if i==2:return RAIL_RIGHT if fixed_resources() else RAIL_RIGHT-lerpf(24.,22.,detail_amount())
 	return cell_edge(i+1)
 
@@ -221,7 +224,8 @@ func slot(kind: String) -> Rect2:
 
 func rail_anchor(index:int)->Vector2:
 	var inset:float=ICON_INSETS[index]
-	if index<3 and not fixed_resources():inset=lerpf(18. if index==0 else 15.,21. if index==0 else 17.,detail_amount())
+	if index>=3:inset=lerpf(18. if index==4 else 15.,inset,detail_amount())
+	elif not fixed_resources():inset=lerpf(18. if index==0 else 15.,21. if index==0 else 17.,detail_amount())
 	return Vector2(cell_edge(index)+inset,22.5)
 
 func resource_icon_center(kind: String) -> Vector2:
@@ -239,8 +243,8 @@ static func compact_amount(value: int) -> String:
 	return str(whole)+("."+str(digit) if digit>0 else "")+suffix
 
 func draw_amount(font:Font,i:int,amount:int,limit:int)->void:
-	var t:=detail_amount() if i<3 else 1.
-	var left:=rail_anchor(i).x+(lerpf(14.,17.,t) if i<3 else 18.)
+	var t:=detail_amount()
+	var left:=rail_anchor(i).x+lerpf(14.,17. if i<3 else 18.,t)
 	var room:=cell_end(i)-left-10.
 	var over:=i<3 and amount>limit
 	var stock:=compact_amount(amount)
@@ -272,12 +276,12 @@ func draw_amount(font:Font,i:int,amount:int,limit:int)->void:
 	if detail_amount()<1.:
 		rail_content.draw_string_outline(font,pos,stock,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,3,Color(.025,.045,.065,.82*(1.-detail_amount())))
 	rail_content.draw_string(font,pos,stock,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,colour)
+	if t<=.06:return
 	if i==4:
 		# Decorative only. The gem inventory has no capacity or charge level.
-		rail_content.draw_texture_rect(VillageHudArt.silver(),Rect2(left,30.,room,4.),false,Color("65beea62"))
-		rail_content.draw_texture_rect(VillageHudArt.silver(),Rect2(left,31.,room,2.),false,Color("ade8ffed"))
+		rail_content.draw_texture_rect(VillageHudArt.silver(),Rect2(left,30.,room,4.),false,Color("65beea62")*Color(1,1,1,t))
+		rail_content.draw_texture_rect(VillageHudArt.silver(),Rect2(left,31.,room,2.),false,Color("ade8ffed")*Color(1,1,1,t))
 		return
-	if t<=.06:return
 	pos.x+=stock_width+gap
 	var reveal:=smoothstep(.64,1.,t)
 	if reveal>0.:
@@ -305,7 +309,10 @@ func draw_resource_rail()->void:
 	var reveal:=0. if guide_only else hud_reveal
 	var start:=cell_edge(0)
 	var opacity:=lerpf(.50,.90,detail_amount())
-	rail_group.self_modulate.a=opacity
+	# Blend each resource layer directly, independent of CanvasGroup backbuffer composition.
+	rail_group.modulate.a=opacity
+	supply_blur.self_modulate.a=.25
+	utility_blur.self_modulate.a=.25
 	for layer in [supplies,supply_blur]:layer.place(rect.position+Vector2(start,1)*k,Vector2(RAIL_RIGHT-start,43),k)
 	if not fixed_resources():
 		var v:=3.*(1.-2.*detail_amount())
@@ -319,7 +326,7 @@ func draw_resource_rail()->void:
 			if reveal<=.68:break
 			var pos:=rect.position+Vector2(0.,utility_drop()*k)
 			rail_content.draw_set_transform(pos,0.,Vector2.ONE*k)
-			for layer in [utility,utility_blur]:layer.place(pos+Vector2(utility_start(),1)*k,Vector2(UTILITY_WIDTH,43),k)
+			for layer in [utility,utility_blur]:layer.place(pos+Vector2(utility_start(),1)*k,Vector2(utility_width(),43),k)
 			draw_dividers([cell_edge(3)])
 		var key:String=RESOURCE_KEYS[i]
 		var amount:int=app.model.diamonds() if key=="diamonds" else app.model.resident_count() if key=="residents" else displayed_amount(key)
@@ -328,7 +335,7 @@ func draw_resource_rail()->void:
 			limit=app.model.resident_capacity() if key=="residents" else resource_capacities["grain" if key=="tokens" else key]
 		var icon_size:Vector2=ICON_SIZES[i]
 		var icon:=VillageHudArt.GEM if i==4 else resource_icon(key)
-		if i<3:icon_size*=lerpf(.82,1.,detail_amount())
+		icon_size*=lerpf(.82,1.,detail_amount())
 		var art_rect:=Rect2(rail_anchor(i)-icon_size*.5,icon_size)
 		var flash:=float(pulse.get(key,0.))
 		if flash>0. and not app.reduced_ui_motion():
