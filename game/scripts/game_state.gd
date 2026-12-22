@@ -680,12 +680,16 @@ func building_position(key:String)->Vector2:
 	var found:=OwnedBuildingUpgrades.lookup(self,key)
 	return found.position if not found.is_empty() else Vector2.INF
 
+func fixed_plots()->bool:
+	return state.get("fixed_plots",false)==true
+
 func placement_requirement(kind:String,position:Vector2,ignore_key:String="")->String:
 	kind=BuildingRules.canonical(kind)
 	if not kind in BuildingRules.KINDS:return "지원하지 않는 건물이에요"
 	if not ignore_key.is_empty():
 		var moving:=lookup_building(ignore_key)
 		if not moving.is_empty() and moving.data.has("upgrade"):return "공사를 완료하거나 취소한 후 이동할 수 있어요"
+	if fixed_plots():return VillageLayout.check_plot(self,kind,position,ignore_key)
 	if not position.is_finite() or not VillageBounds.rect_for_level(chief_level()).grow(-100).has_point(position):return "마을 경계 안에 배치해 주세요"
 	if chief_level()>=5:
 		var target:=position+Vector2(0,24) if kind=="chief" else position

@@ -1,5 +1,13 @@
 extends Node2D
 var traces=[]
+var owners=[]
+func crosses(shape,ignore):
+ for i in traces.size():
+  if owners[i]==ignore:continue
+  var line=PackedVector2Array()
+  for p in traces[i]:line.append(Vector2(p.x,p.y))
+  if not Geometry2D.intersect_polyline_with_polygon(line,shape).is_empty():return true
+ return false
 var cache
 var origin:Vector2
 var dim:Vector2
@@ -18,6 +26,7 @@ var distance_grid={}
 var blocked={}
 var region:Rect2i
 var seats=[]
+var reserved=[]
 var portals={}
 var chief_cell
 func cell(p):return Vector2i((p/UNIT).round())
@@ -49,7 +58,7 @@ func routes(s):
     if delta.length()<obstacle[1]+15.:blocked[c]=true
  seats=s
  var box=Rect2i(cell(s[0].at),Vector2i.ONE)
- for b in s:
+ for b in s+reserved:
   var v=cell(b.at)
   box=box.expand(v)
   var r=2*b.span+3
@@ -137,11 +146,13 @@ func routes(s):
     if clearance(mid+shift)>22. and legal(cell(mid+shift)) and open_segment(cell(mid+shift),cell(p)) and open_segment(cell(mid+shift),cell(knots[j-1])):mid+=shift
     points.append([mid.x,mid.y,width-1.])
    points.append([p.x,p.y,width+2.*sin(j*1.82)+(4. if j==knots.size()-1 else 0.)])
+  owners.append(b.id)
   link(points)
  if chief_cell!=null:
   var top=pos(chief_cell)
   var foot=s[0].at
   var step=foot.lerp(top,.62)
+  owners.append("chief")
   link([[step.x,step.y,28.],[top.x,top.y,31.]])
 func build(s):
  bake(s)

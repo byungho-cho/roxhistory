@@ -1032,6 +1032,10 @@ func pick_field()->Vector2:
 		for offset in range(24):
 			var q:=h+Vector2.from_angle(TAU*offset/24.)*rad
 			var pad:=Rect2(q-Vector2(128,98),Vector2(256,196))
+			if app.model.fixed_plots():
+				var lot:=VillageLayout.pad_rect(app.model,"farm",4)
+				lot.position+=q
+				pad=pad.merge(lot)
 			var hidden:=false
 			for obj in obstructed:
 				if obj.intersects(pad):

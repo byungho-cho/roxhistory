@@ -96,11 +96,11 @@ func _process(delta: float) -> void:
 
 func draw_ground() -> void:
 	if not is_instance_valid(foundation):
-		VillageLayout.draw_move_foundation(ground_art,target,kind,level,foundation_opacity())
+		VillageLayout.draw_move_foundation(ground_art,target,kind,level,foundation_opacity(),app.model)
 	var drop_age := clock-drop_delay(kind)
 	var approach := clampf(drop_age / DROP_TIME, 0.0, 1.0)
 	var fade := 1.0 - clampf((drop_age - DROP_TIME) / SETTLE_TIME, 0.0, 1.0)
-	var pad := VillageLayout.foundation_rect(6 if kind == "chief" else 4)
+	var pad := VillageLayout.pad_rect(app.model,kind,6 if kind == "chief" else 4)
 	var radius := pad.size * lerpf(.33, .23, approach)
 	var center := target + pad.get_center()
 	for layer in range(3):

@@ -234,7 +234,10 @@ func refresh() -> void:
 		card.position = Vector2(end_padding+visible_kinds.find(kind)*TILE_SIZE.x,0)
 		var art: Control = card.art_feedback.get_node("Composition/Artwork")
 		if kind=="shrine":
-			art.get_node("ShrineArt").texture=BuildingVisuals.shrine_texture(app.model.chief_level())
+			var shrine:TextureRect=art.get_node("ShrineArt")
+			shrine.texture=BuildingVisuals.shrine_texture(app.model.chief_level())
+			shrine.size=Vector2(112,91) if app.model.chief_level()<5 else Vector2(86,91)
+			shrine.position=Vector2(81-shrine.size.x*.5,20 if app.model.chief_level()<5 else 11)
 			art.get_node("GroundPad").visible=app.model.chief_level()<5
 		var locked: bool = locked_by_kind[kind]
 		var reason: String = app.building_workflow.build_block_reason(kind,false)

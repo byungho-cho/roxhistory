@@ -23,6 +23,8 @@ static func shrine_texture(hq:int)->Texture2D:
 	return preload("res://scripts/dawn210/art/shrine.png") if hq>=5 else texture("shrine",1)
 
 static func texture(kind: String, level: int = 1) -> Texture2D:
+	if kind=="shrine" and level==1:
+		return preload("res://assets/shrine237.png")
 	if kind=="chief":return load("res://assets/chief-retouch/l%d.png"%clampi(level,1,4))
 	if kind=="farm":return load("res://assets/farm/d0025/farm-world-empty-l%d.png"%clampi(level,1,4))
 	if kind in ["stone_store","wood_store"]:
@@ -61,7 +63,7 @@ static func display_size(kind: String, level: int = 1, ground_width: float = 230
 			# Approved broad silhouette, progressive stages, and requested 10% display reduction.
 			scale_factor = float(TRAINING_HEIGHTS[stage]) * ground_width / REFERENCE_WIDTH / source.get_height()
 		"shrine":
-			scale_factor = SHRINE_HEIGHT * ground_width / REFERENCE_WIDTH / source.get_height()
+			scale_factor = (320.0 if level==1 else SHRINE_HEIGHT) * ground_width / REFERENCE_WIDTH / source.get_height()
 		"hearth":
 			scale_factor = float(HEARTH_HEIGHTS[stage]) * ground_width / REFERENCE_WIDTH / source.get_height()
 		"outpost":
@@ -81,7 +83,7 @@ static func display_rect(kind: String, level: int = 1, ground_width: float = 230
 			center = Vector2(0, 12.0 * ground_width / 340.0) + (Vector2(0.5, 0.5) - anchor) * dimensions
 		"training", "shrine":
 			# All stages sit on the same ground contact line rather than drifting with height.
-			center.y = ground_width * 0.12 - dimensions.y * 0.5
+			center.y = ground_width * 0.12 - dimensions.y * (0.33 if kind=="shrine" and level==1 else 0.5)
 		"hearth":
 			# A low firepit stays centered over its separate common square foundation.
 			center.y = -ground_width * 0.03

@@ -61,7 +61,7 @@ func refresh():
   var kind=e.kind
   var tag=EraSkin.skin(5,kind,int(e.data.get("level",1)),int(e.data.get("style",hash(key))))
   texture(tag)
-  plots.append({"id":key,"at":e.position,"span":4,"kind":kind,"east":e.position.x<chief.x})
+  plots.append({"id":key,"at":e.position,"span":VillageLayout.lot_span(kind) if m.fixed_plots() else 4,"kind":kind,"east":e.position.x<chief.x})
   actors[key]=[b,e.position,tag]
   if kind in ["shrine","hearth"]:
    var life=b.get_parent().get_node_or_null("BuildingLifeEffects")
@@ -98,7 +98,7 @@ func preview(b,kind,level,key):
   b.centered=false
   b.offset=Vector2(-628,-868)
   b.scale=Vector2.ONE*.285
-  b.position=Vector2(-4,15)
+  b.position=Vector2(-4,3 if m.fixed_plots() else 15)
   return
  var tag=actors[key][2] if actors.has(key) else EraSkin.skin(5,BuildingRules.canonical(kind),level)
  texture(tag)
@@ -115,9 +115,9 @@ func room(at,extent):
 
 func rebuild(plots,chief):
  seats=plots
- for size in [8,6,4]:
+ for size in ([8] if m.fixed_plots() else [8,6,4]):
   span=size
-  focus=chief+Vector2(0,24) if size==8 else chief
+  focus=chief+(VillageLayout.offset_for("chief") if m.fixed_plots() else Vector2(0,24)) if size==8 else chief
   seats[0].span=size
   seats[0].at=focus
   if room(focus,32*size) and not seats.slice(1).any(func(other):return EraSkin.overlap(seats[0],other)):break
@@ -150,6 +150,7 @@ func rebuild(plots,chief):
 func start_route():
  running=Paths.new()
  running.water=world.water.polygon.duplicate()
+ if m.fixed_plots():running.reserved=VillageLayout.reservations(m)
  running.bounds=world.playable_rect().grow(-16)
  running.obstacles=obstacles.duplicate(true)
  task=WorkerThreadPool.add_task(running.bake.bind(queued))

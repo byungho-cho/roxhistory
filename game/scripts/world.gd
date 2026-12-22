@@ -494,10 +494,14 @@ func draw_rewards()->void:
 			reward_markers.draw_polyline(tail,reward_bubble.border_color,2,true)
 			reward_markers.draw_texture_rect(AssetCatalog.texture("UI-SEED"),Rect2(body.position+Vector2(10,5),Vector2(52,48)),false)
 
+func site_plot(id:int)->PackedVector2Array:
+	if model.fixed_plots():return VillageLayout.corners("hut",DemoConfig.BUILD_SITES[id])
+	return VillageLayout.plot_polygon(id)
+
 func draw_site(at:Vector2,chosen:bool)->void:
 	var id:=DemoConfig.BUILD_SITES.find(at)
 	if id<0:return
-	var p:=VillageLayout.plot_polygon(id);var ring:=p.duplicate();ring.append(p[0])
+	var p:=site_plot(id);var ring:=p.duplicate();ring.append(p[0])
 	draw_colored_polygon(p,Color(.83,.66,.30,.15 if chosen else .045))
 	draw_polyline(ring,Color(.96,.84,.54,.8 if chosen else .3),2,true)
 	for i in 4:
@@ -508,16 +512,16 @@ func draw_site(at:Vector2,chosen:bool)->void:
 
 func site_at(at:Vector2)->int:
 	for id in DemoConfig.BUILD_SITES.size():
-		if model.site_free(id) and Geometry2D.is_point_in_polygon(at,VillageLayout.plot_polygon(id)):return id
+		if model.site_free(id) and Geometry2D.is_point_in_polygon(at,site_plot(id)):return id
 	return -1
 
 func site_available(id:int)->bool:
 	if not model.site_free(id):return false
 	var at:Vector2=DemoConfig.BUILD_SITES[id]
 	for animal in animals:
-		if Geometry2D.is_point_in_polygon(animal.position,VillageLayout.plot_polygon(id)):return false
+		if Geometry2D.is_point_in_polygon(animal.position,site_plot(id)):return false
 	var query:=PhysicsShapeQueryParameters2D.new();var shape:=ConvexPolygonShape2D.new()
-	shape.points=VillageLayout.plot_polygon(id);query.shape=shape;query.transform=Transform2D.IDENTITY;query.margin=8
+	shape.points=site_plot(id);query.shape=shape;query.transform=Transform2D.IDENTITY;query.margin=8
 	query.exclude=[player.get_rid()]
 	if not get_world_2d().direct_space_state.intersect_shape(query,1).is_empty():return false
 	return true
@@ -638,7 +642,10 @@ func placement_requirement(kind:String,at:Vector2,ignore_key:String="")->String:
 	if not at.is_finite():return "마을 안의 위치를 선택해 주세요"
 	var width:=340.0 if kind=="chief" else 230.0
 	var points:=EnvironmentProp.hut_footprint(width)
-	if is_instance_valid(dawn):
+	if model.fixed_plots():
+		var trail=dawn.trail if is_instance_valid(dawn) and not dawn.waiting else get_node("VillageLayout").road_layer
+		if is_instance_valid(trail) and trail.has_method("crosses") and trail.crosses(VillageLayout.corners(kind,at),ignore_key):return "길을 비워 주세요"
+	elif is_instance_valid(dawn):
 		var rect:=VillageLayout.foundation_rect(8 if kind=="chief" else 4)
 		var center:=rect.get_center()
 		points=PackedVector2Array([Vector2(0,rect.position.y),Vector2(rect.end.x,center.y),Vector2(0,rect.end.y),Vector2(rect.position.x,center.y)])

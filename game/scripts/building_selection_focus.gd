@@ -28,7 +28,7 @@ func select(building: String) -> void:
 	app.world.add_child(stones)
 	stones.position=app.model.building_position(key)
 	var span:int=(app.world.dawn.span if is_instance_valid(app.world.dawn) else 6) if key=="chief" else 4
-	var bounds:=VillageLayout.foundation_rect(span)
+	var bounds:=VillageLayout.pad_rect(app.model,app.model.lookup_building(key).kind,span)
 	if key=="chief" and is_instance_valid(app.world.dawn):bounds.position=app.world.dawn.focus-stones.position-bounds.size*.5
 	# Rounded diamond follows the actual foundation instead of tracing the grass texture.
 	var c:=bounds.get_center()
@@ -60,7 +60,7 @@ func draw_stones() -> void:
 func _process(_delta: float) -> void:
 	if not is_instance_valid(sprite) or not sprite.is_visible_in_tree():release();return
 	var bounds:Rect2=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
-	var plot:=VillageLayout.foundation_rect((app.world.dawn.span if is_instance_valid(app.world.dawn) else 6) if key=="chief" else 4)
+	var plot:=VillageLayout.pad_rect(app.model,app.model.lookup_building(key).kind,(app.world.dawn.span if is_instance_valid(app.world.dawn) else 6) if key=="chief" else 4)
 	stones.position=app.model.building_position(key)
 	var shape:=get_global_transform_with_canvas().affine_inverse() * bounds.merge(stones.get_global_transform_with_canvas()*plot)
 	material.set_shader_parameter("focus",shape.get_center())

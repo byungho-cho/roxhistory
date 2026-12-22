@@ -7,6 +7,43 @@ const AXIS_Y := Vector2(-32,16)
 const CHIEF := Vector2(-5,-4)
 const PLOTS := [Vector2(2,-4),Vector2(-5,3),Vector2(2,3),Vector2(9,3),Vector2(2,10),Vector2(9,10)]
 const PLAYABLE := VillageBounds.PLAYABLE
+# Each design square covers two existing ground grid steps per side.
+const LOTS := {"chief":4,"hearth":4,"shrine":4,"training":3,"farm":3,"stone_store":3,"wood_store":3,"hut":2,"outpost":2}
+static func lot_span(kind:String)->int:
+	return 2*int(LOTS[BuildingRules.canonical(kind)])
+
+static func offset_for(kind:String)->Vector2:
+	return Vector2(0,12) if kind=="chief" else Vector2.ZERO
+
+static func pad_rect(m:GameState,kind:String,legacy:int)->Rect2:
+	if not m.fixed_plots():return foundation_rect(legacy)
+	var extent:=Vector2(64,32)*lot_span(kind)
+	return Rect2(offset_for(kind)-extent*.5,extent)
+
+static func corners(kind:String,at:Vector2)->PackedVector2Array:
+	return polygon(unproject(at+offset_for(kind)),lot_span(kind))
+
+static func overlaps(a:Vector2,kind:String,b:Vector2,other:String)->bool:
+	var d:=(a+offset_for(kind)-b-offset_for(other)).abs()
+	return d.x+2*d.y<32*(lot_span(kind)+lot_span(other))
+
+static func check_plot(m:GameState,kind:String,at:Vector2,ignore:String)->String:
+	var limit:=VillageBounds.rect_for_level(m.chief_level()).grow(-24)
+	if not at.is_finite():return "마을 안의 위치를 선택해 주세요"
+	var shape:=corners(kind,at)
+	for p in shape:
+		if not limit.has_point(p) or not ground_ok(p):return "마을 경계 안에 배치해 주세요"
+	if not Geometry2D.intersect_polygons(shape,PackedVector2Array(DemoWorld.RIVER_POLYGON)).is_empty():return "물 위에 지을 수 없어요"
+	var keys:=OwnedBuildingUpgrades.keys(m)
+	if m.chief_level()>0:keys.append("chief")
+	for key in keys:
+		if key==ignore:continue
+		var other:=m.lookup_building(key)
+		if overlaps(at,kind,other.position,other.kind):return "다른 건물과 겹쳐요"
+	for job in m.construction_jobs():
+		if str(job.uid)!=ignore and overlaps(at,kind,DemoConfig.point(job.position),str(job.kind)):return "공사 중인 부지와 겹쳐요"
+	return ""
+
 var model:GameState
 var layout_signature:=""
 var move_grid := false
@@ -41,13 +78,16 @@ func _draw()->void:
 func rebuild_art()->void:
 	if model.chief_level()>=5 and not model.state.get("dawn210_pending",false):return
 	var chief:=model.building_position("chief")
-	var signature:=str([model.chief_level(),chief,model.homes(),model.outposts(),model.facilities(),BrushRoadNetwork.enabled()])
+	var signature:=str([model.fixed_plots(),model.chief_level(),chief,model.homes(),model.outposts(),model.facilities(),model.construction_jobs() if model.fixed_plots() else [],BrushRoadNetwork.enabled()])
 	if signature==layout_signature:return
 	layout_signature=signature
 	var had_roads := is_instance_valid(road_layer)
 	var old_roads := road_segments(road_layer)
 	for child in get_children():remove_child(child);child.queue_free()
 	road_layer=null
+	if model.fixed_plots():
+		rebuild_lots(chief)
+		return
 	var positions:Array=[];var levels:Array=[]
 	for i in model.built_count():positions.append(model.home_position(i));levels.append(int(model.homes()[i].get("level",1)))
 	for i in model.outposts().size():positions.append(model.outpost_position(i));levels.append(int(model.outposts()[i].get("level",1)))
@@ -95,6 +135,69 @@ func rebuild_art()->void:
 	for i in positions.size():
 		foundation(unproject(positions[i]-Vector2(0,24)),4,levels[i])
 	queue_redraw()
+const Paths=preload("res://scripts/dawn210/paths9.gd")
+var baking
+var bake_id:=-1
+var revision:=0
+static func reservations(m:GameState)->Array:
+	var result:=[]
+	for job in m.construction_jobs():
+		result.append({"at":DemoConfig.point(job.position)+offset_for(job.kind),"span":lot_span(job.kind)})
+	return result
+
+func rebuild_lots(chief:Vector2)->void:
+	revision+=1
+	if model.chief_level()<1:return
+	var seats:Array=[]
+	var keys:=OwnedBuildingUpgrades.keys(model)
+	keys.push_front("chief")
+	for key in keys:
+		var b:=model.lookup_building(key)
+		var kind:String=b.kind
+		var at:Vector2=b.position
+		var level:int=model.chief_level() if key=="chief" else int(b.data.get("level",1))
+		foundation(unproject(at-Vector2(0,24)),lot_span(kind),level,kind)
+		seats.append({"id":key,"kind":kind,"at":at+offset_for(kind),"span":lot_span(kind),"east":at.x<chief.x})
+	completed_plot_count=seats.size()-1
+	if seats.size()<2:return
+	if bake_id>=0:return
+	baking=Paths.new()
+	baking.bounds=VillageBounds.rect_for_level(model.chief_level()).grow(-16)
+	baking.water=PackedVector2Array(DemoWorld.RIVER_POLYGON)
+	baking.reserved=reservations(model)
+	if get_parent() is DemoWorld:
+		for resource in get_parent().resource_layout_view():
+			baking.obstacles.append([DemoConfig.point(resource.position),62.])
+	baking.set_meta("revision",revision)
+	bake_id=WorkerThreadPool.add_task(baking.bake.bind(seats))
+	set_process(true)
+
+func _process(_dt:float)->void:
+	if bake_id<0:
+		set_process(false)
+		return
+	if not WorkerThreadPool.is_task_completed(bake_id):return
+	WorkerThreadPool.wait_for_task_completion(bake_id)
+	bake_id=-1
+	var baked=baking
+	baking=null
+	if baked.get_meta("revision")!=revision:
+		baked.free()
+		layout_signature=""
+		rebuild_art()
+		return
+	road_layer=baked
+	baked.activate()
+	add_child(baked)
+	baked.modulate.a=0.
+	baked.create_tween().tween_property(baked,"modulate:a",1.,.42).set_delay(relocated_road_delay)
+
+func _exit_tree()->void:
+	if bake_id>=0:
+		WorkerThreadPool.wait_for_task_completion(bake_id)
+		bake_id=-1
+		baking.free()
+
 func road_segments(layer: Node2D) -> Dictionary:
 	var result := {}
 	if not is_instance_valid(layer): return result
@@ -113,8 +216,8 @@ static func foundation_rect(span: int) -> Rect2:
 	var extent:=Vector2(float(span)*64.0,float(span)*64.0*676.0/1088.0*.81)
 	return Rect2(Vector2(0,span*6-24)-extent*.5,extent)
 
-static func draw_move_foundation(canvas: CanvasItem, at: Vector2, kind: String, level: int, opacity: float = 1.0) -> void:
-	var bounds:=foundation_rect(6 if kind=="chief" else 4)
+static func draw_move_foundation(canvas: CanvasItem, at: Vector2, kind: String, level: int, opacity: float = 1.0, state:GameState=null) -> void:
+	var bounds:=pad_rect(state,kind,6 if kind=="chief" else 4) if state else foundation_rect(6 if kind=="chief" else 4)
 	bounds.position+=at
 	var id:="GROUND-PAD-L%d"%clampi(level,1,4)
 	var alpha: Array=AssetCatalog.entry(id).alpha_bounds
@@ -132,16 +235,16 @@ func foundation_at(at: Vector2) -> Sprite2D:
 			return child as Sprite2D
 	return null
 
-func foundation(cell:Vector2,span:int,level:int=1)->void:
+func foundation(cell:Vector2,span:int,level:int=1,kind:String="")->void:
 	var id:="GROUND-PAD-L%d"%clampi(level,1,4)
 	var entry:=AssetCatalog.entry(id)
 	var bounds:Array=entry.alpha_bounds
 	var s:=Sprite2D.new();s.texture=AssetCatalog.texture(id)
 	# Preserve the old visible ground extent and centre; source PNG padding stays intact.
-	var visible_size:=foundation_rect(span).size
+	var visible_size:=Vector2(64,32)*span if model.fixed_plots() else foundation_rect(span).size
 	s.scale=visible_size/Vector2(bounds[2],bounds[3])
 	s.offset=s.texture.get_size()*.5-(Vector2(bounds[0],bounds[1])+Vector2(bounds[2],bounds[3])*.5)
-	s.position=project(cell)+Vector2(0,span*6)
+	s.position=project(cell)+Vector2(0,24)+offset_for(kind) if model.fixed_plots() else project(cell)+Vector2(0,span*6)
 	s.set_meta("foundation_level",clampi(level,1,4));s.set_meta("foundation_cell",cell);s.set_meta("foundation_span",span)
 	s.z_index=1;s.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(s)

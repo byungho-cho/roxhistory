@@ -51,8 +51,7 @@ func active()->bool:return placement_active
 func block_reason()->String:
 	if not placement_active:return "위치를 먼저 선택해 주세요"
 	if not moving_key.is_empty() and app.model.lookup_building(moving_key).get("data",{}).has("upgrade"):return "공사 완료 후 이동할 수 있어요"
-	var reason:String=app.model.placement_requirement(kind,placement_position,moving_key)
-	if reason.is_empty() and app.world.has_method("placement_requirement"):reason=app.world.placement_requirement(kind,placement_position,moving_key)
+	var reason:String=app.world.placement_requirement(kind,placement_position,moving_key)
 	if reason.is_empty() and moving_key.is_empty():reason=app.building_workflow.build_block_reason(kind,false)
 	return reason
 func validity()->bool:return block_reason().is_empty()
@@ -64,7 +63,7 @@ func move_marker_hit(at: Vector2) -> bool:
 	return not moving_key.is_empty() and not move_dragging and Geometry2D.is_point_in_polygon(at-position,move_outline())
 
 func move_outline() -> PackedVector2Array:
-	var bounds:=VillageLayout.foundation_rect((8 if is_instance_valid(app.world.dawn) else 6) if kind=="chief" else 4)
+	var bounds:=VillageLayout.pad_rect(app.model,kind,(8 if is_instance_valid(app.world.dawn) else 6) if kind=="chief" else 4)
 	var center:=bounds.get_center()
 	return PackedVector2Array([Vector2(center.x,bounds.position.y),Vector2(bounds.end.x,center.y),Vector2(center.x,bounds.end.y),Vector2(bounds.position.x,center.y)])
 
@@ -110,7 +109,7 @@ func _draw()->void:
 	var valid := validity()
 	var color := Color(.55,.85,.3,.16) if valid else Color(1,.2,.1,.16)
 	if valid:
-		if moving_key.is_empty():VillageLayout.draw_move_foundation(self,Vector2.ZERO,kind,1)
+		if moving_key.is_empty():VillageLayout.draw_move_foundation(self,Vector2.ZERO,kind,1,1.0,app.model)
 		color=Color(1,.94,.76,.96)
 	else:
 		draw_colored_polygon(outline,color)
