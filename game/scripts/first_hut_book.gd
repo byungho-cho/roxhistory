@@ -50,7 +50,7 @@ var needs_refresh:=true
 var locks:Dictionary={}
 var reasons:Dictionary={}
 var prices:Dictionary={}
-var icons:Dictionary={}
+
 var clock:=0.
 var still:=false
 var styles:Dictionary={}
@@ -117,18 +117,7 @@ func _ready()->void:
 	app.model.changed.connect(func(): needs_refresh=true)
 
 func art(k:String)->Texture2D:
-	if k=="shrine":return BuildingVisuals.shrine_texture(app.model.chief_level())
-	if icons.has(k):return icons[k]
-	var img:Texture2D=ICONS[k]
-	if k=="hut" or k=="training":
-		var atlas:=AtlasTexture.new()
-		atlas.atlas=img
-		var cut:=Rect2(.038,.391,.168,.428) if k=="hut" else Rect2(.004,.286,.201,.69)
-		atlas.region=Rect2(img.get_size()*cut.position,img.get_size()*cut.size)
-		atlas.filter_clip=true
-		img=atlas
-	icons[k]=img
-	return img
+	return BuildingVisuals.texture(k,1,app.model.chief_level()>=5)
 
 func fit(c:Control,img:Texture2D,r:Rect2,col:=Color.WHITE)->void:
 	var n:=img.get_size()

@@ -29,8 +29,11 @@ func glint(c:Control,p:Vector2,r:float,k:float)->void:
 	var pts:=PackedVector2Array()
 	for i in 8:
 		var v:=Vector2.from_angle(i*PI*.25)*Vector2(.76,1.)
-		pts.append(p+v*r*(1. if i%2==0 else .28))
+		pts.append(v*(1. if i%2==0 else .28))
+	# Triangulate the star in unit coordinates even at subpixel sizes.
+	c.draw_set_transform(p,0.0,Vector2.ONE*r)
 	c.draw_colored_polygon(pts,Color(1,.97,.7,k))
+	c.draw_set_transform(Vector2.ZERO)
 
 func display(c:Control,goal:Vector2,tex:Texture2D)->void:
 	if quiet:return

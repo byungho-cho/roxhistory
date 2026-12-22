@@ -4,7 +4,6 @@ const Paths=preload("res://scripts/dawn210/paths9.gd")
 var shrine_light:ShaderMaterial
 var world
 var m
-var hall
 var rails
 var land
 var barn
@@ -35,9 +34,6 @@ func _ready():
  land=Node2D.new()
  land.z_index=-15
  world.add_child(land)
- hall=preload("res://scripts/dawn210/chief_hall.gd").new()
- hall.setup(EraSkin.get_tex("hall"))
- world.get_node("ExistingHut").sprite.add_child(hall)
  rails=preload("res://scripts/dawn210/rails.gd").new()
  rails.setup(EraSkin.get_tex("Rail"))
  world.add_child(rails)
@@ -60,7 +56,7 @@ func refresh():
   if not is_instance_valid(b):continue
   var kind=e.kind
   var tag=EraSkin.skin(5,kind,int(e.data.get("level",1)),int(e.data.get("style",hash(key))))
-  texture(tag)
+  BuildingVisuals.texture(kind,1,true)
   plots.append({"id":key,"at":e.position,"span":VillageLayout.lot_span(kind) if m.fixed_plots() else 4,"kind":kind,"east":e.position.x<chief.x})
   actors[key]=[b,e.position,tag]
   if kind in ["shrine","hearth"]:
@@ -83,7 +79,6 @@ func refresh():
   obstacles=blocks
   rebuild(plots,chief)
  if waiting:
-  hall.hide()
   rails.hide()
   barn.hide()
   land.hide()
@@ -92,18 +87,8 @@ func refresh():
  else:
   opening.animate_buildings()
 
-func preview(b,kind,level,key):
- if kind=="chief":
-  b.texture=texture("hall")
-  b.centered=false
-  b.offset=Vector2(-628,-868)
-  b.scale=Vector2.ONE*.285
-  b.position=Vector2(-4,3 if m.fixed_plots() else 15)
-  return
- var tag=actors[key][2] if actors.has(key) else EraSkin.skin(5,BuildingRules.canonical(kind),level)
- texture(tag)
- EraSkin.apply(b,Vector2.ZERO,tag,textures)
- b.position=Vector2.ZERO
+func preview(b,kind,level,_key):
+ BuildingVisuals.apply(b,kind,level,340 if kind=="chief" else 230,true)
 
 func room(at,extent):
  for v in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP*.5,Vector2.DOWN*.5]:
@@ -213,19 +198,19 @@ func show_plot(i):
  var plot=seats[i]
  if i==0:
   var sprite=world.building_sprite("chief")
-  sprite.texture=texture("hall")
-  sprite.centered=false
-  sprite.offset=Vector2(-628,-868)
-  sprite.scale=Vector2.ONE*.285*span/8.
-  sprite.global_position=focus+Vector2(-4,-9)
-  sprite.self_modulate.a=0.
-  hall.show()
-  hall.global_position=sprite.global_position
-  hall.global_scale=Vector2.ONE*span/8.
+  BuildingVisuals.apply(sprite,"chief",5,340,true)
+  sprite.global_position=focus
+  sprite.global_scale=Vector2.ONE*span/8.
+  sprite.self_modulate=Color.WHITE
   rails.visible=span==8
-  return hall
- var a=[barn,plot.at,"granary"] if plot.id=="granary" else actors[plot.id]
- EraSkin.apply(a[0],a[1],a[2],textures)
+  return sprite
+ if plot.id=="granary":
+  EraSkin.apply(barn,plot.at,"granary",textures)
+  barn.show()
+  return barn
+ var a=actors[plot.id]
+ BuildingVisuals.apply(a[0],plot.kind,int(m.lookup_building(plot.id).data.get("level",1)),230,true)
+ a[0].global_position=plot.at
  if a[2]=="shrine":
   if shrine_light==null:
    shrine_light=ShaderMaterial.new()

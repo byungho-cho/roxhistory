@@ -25,7 +25,8 @@ static func corners(kind:String,at:Vector2)->PackedVector2Array:
 
 static func overlaps(a:Vector2,kind:String,b:Vector2,other:String)->bool:
 	var d:=(a+offset_for(kind)-b-offset_for(other)).abs()
-	return d.x+2*d.y<32*(lot_span(kind)+lot_span(other))
+	# One shared gap = two internal grid steps along either isometric axis.
+	return d.x+2*d.y<32*(lot_span(kind)+lot_span(other)+4)
 
 static func check_plot(m:GameState,kind:String,at:Vector2,ignore:String)->String:
 	var limit:=VillageBounds.rect_for_level(m.chief_level()).grow(-24)
@@ -34,14 +35,17 @@ static func check_plot(m:GameState,kind:String,at:Vector2,ignore:String)->String
 	for p in shape:
 		if not limit.has_point(p) or not ground_ok(p):return "마을 경계 안에 배치해 주세요"
 	if not Geometry2D.intersect_polygons(shape,PackedVector2Array(DemoWorld.RIVER_POLYGON)).is_empty():return "물 위에 지을 수 없어요"
+	return spacing_error(m,kind,at,ignore)
+
+static func spacing_error(m:GameState,kind:String,at:Vector2,ignore:String)->String:
 	var keys:=OwnedBuildingUpgrades.keys(m)
 	if m.chief_level()>0:keys.append("chief")
 	for key in keys:
 		if key==ignore:continue
 		var other:=m.lookup_building(key)
-		if overlaps(at,kind,other.position,other.kind):return "다른 건물과 겹쳐요"
+		if overlaps(at,kind,other.position,other.kind):return "건물 사이에 한 칸을 비워 주세요"
 	for job in m.construction_jobs():
-		if str(job.uid)!=ignore and overlaps(at,kind,DemoConfig.point(job.position),str(job.kind)):return "공사 중인 부지와 겹쳐요"
+		if str(job.uid)!=ignore and overlaps(at,kind,DemoConfig.point(job.position),str(job.kind)):return "공사 중인 부지와 한 칸을 비워 주세요"
 	return ""
 
 var model:GameState

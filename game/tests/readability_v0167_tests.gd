@@ -70,9 +70,8 @@ func run()->void:
    check(total==7,"Only chief, three huts, outpost and two training buildings keep shared pads")
  var bubble:Button=app.resident_panel.bubbles["wood_store:ws"]
  var visual:Control=bubble.get_node("BubbleVisual")
- var lower:Vector2=visual.get_global_transform()*Vector2(23,44)
- var roof:Vector2=bubble.get_meta("roof_anchor")
- check(absf(lower.y-roof.y-8)<1,"Visible bubble art meets visible roof with eight-pixel overlap")
+ var post:Vector2=bubble.get_meta("sign_anchor")
+ check(bubble.get_global_rect().get_center().distance_to(app.world.get_global_transform_with_canvas()*post)<1,"Resident sign follows its plot corner")
  check(bubble.size==Vector2(46,44),"Assignment hit area remains unshrunk")
  app.build_side.show();await frames()
  check(BuildSideMenu.ART_SCALE==.9 and app.build_side.visible_slots==6,"Readable artwork and six-slot scrolling retained")

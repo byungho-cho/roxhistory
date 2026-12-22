@@ -6,16 +6,6 @@ const KINDS := ["outpost","shrine","hearth","training","stone_store","wood_store
 const FILTERS := ["open","locked"]
 const FILTER_SIZE := Vector2(58,58)
 const FILTER_ICON_SIZE := Vector2(45,45) * 0.7
-const CARD_ART := {
-	"hut":[preload("res://assets/ui/d0025/hut-normal-body.png"),Rect2(67.34,56.03,81.31,69.89)],
-	"farm":[preload("res://assets/ui/d0025/farm-normal-body.png"),Rect2(58.61,70.78,98.78,59.14)],
-	"wood_store":[preload("res://assets/ui/d0025/sawmill-normal-body.png"),Rect2(59.29,65.98,107.48,70.06)],
-	"stone_store":[preload("res://assets/ui/d0025/quarry-normal-body.png"),Rect2(56.26,61.70,103.49,69.22)],
-	"training":[preload("res://assets/ui/d0025/training-normal-body.png"),Rect2(77.76,45.30,60.48,69.22)],
-	"hearth":[preload("res://assets/ui/d0025/hearth-normal-body.png"),Rect2(70,77,75,50)],
-	"shrine":[preload("res://assets/buildings/approved-v001/shrine/shrine-l4.png"),Rect2(77.09,51.03,61.82,69.40)],
-	"outpost":[preload("res://assets/ui/d0025/outpost-normal-body.png"),Rect2(58.61,53,98.78,73.92)],
-}
 const MENU_ICONS:={
 	"farm":preload("res://assets/ui/construction-side-v006/menu-farm.png"),
 	"hearth":preload("res://assets/ui/construction-side-v006/menu-hearth.png"),
@@ -153,15 +143,9 @@ func add_card(kind: String) -> void:
 	var cut: Array = AssetCatalog.entry("GROUND-PAD-L1").alpha_bounds
 	var pad := IntegratedMenuArt.trimmed(AssetCatalog.texture("GROUND-PAD-L1"),Rect2(cut[0],cut[1],cut[2],cut[3]))
 	app.picture(art,pad,Rect2(14,50,134,66)).name="GroundPad"
-	var source: Array = CARD_ART[kind]
-	var authored: Rect2 = source[1]
-	# The exported body is already resized in the 216×160 design composition.
-	var body_rect := Rect2(authored.position*.75+Vector2(0,3.95),authored.size*.75)
-	if kind=="shrine":
-		var icon:TextureRect=app.picture(art,source[0],Rect2(38,11,86,91))
-		icon.name="ShrineArt"
-		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	else:app.picture(art,source[0],body_rect).stretch_mode = TextureRect.STRETCH_SCALE
+	var icon:TextureRect=app.picture(art,BuildingVisuals.texture(kind),Rect2(0,0,100,100))
+	icon.name="BuildingArt"
+	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var name_label := FigmaArt.text(composition,"움집" if kind=="hut" else BuildingWorkflow.building_name(kind),Rect2(0,115,162,34),23,FigmaArt.BODY,INK)
 	name_label.name = "MenuLabel"
 	var cost := layer(composition)
@@ -233,12 +217,14 @@ func refresh() -> void:
 		if not card.visible: continue
 		card.position = Vector2(end_padding+visible_kinds.find(kind)*TILE_SIZE.x,0)
 		var art: Control = card.art_feedback.get_node("Composition/Artwork")
-		if kind=="shrine":
-			var shrine:TextureRect=art.get_node("ShrineArt")
-			shrine.texture=BuildingVisuals.shrine_texture(app.model.chief_level())
-			shrine.size=Vector2(112,91) if app.model.chief_level()<5 else Vector2(86,91)
-			shrine.position=Vector2(81-shrine.size.x*.5,20 if app.model.chief_level()<5 else 11)
-			art.get_node("GroundPad").visible=app.model.chief_level()<5
+		var icon:TextureRect=art.get_node("BuildingArt")
+		var dawn:bool=app.model.chief_level()>=5
+		icon.texture=BuildingVisuals.texture(kind,1,dawn)
+		var rect:=BuildingVisuals.display_rect(kind,1,230,dawn)
+		var factor:=minf(112.0/rect.size.x,74.0/maxf(1.0,-rect.position.y))
+		factor=minf(factor,30.0/maxf(1.0,rect.end.y))
+		icon.size=rect.size*factor
+		icon.position=Vector2(81,80)+rect.position*factor
 		var locked: bool = locked_by_kind[kind]
 		var reason: String = app.building_workflow.build_block_reason(kind,false)
 		# Display the campaign level even when another prerequisite is also unmet.

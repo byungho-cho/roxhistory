@@ -1015,7 +1015,6 @@ func invite_farm()->void:
 func farm_guided()->bool:
 	return app.screen=="play" and is_instance_valid(app.world) and app.model.state.get("guided_intro",false) and not app.model.state.get("tutorial_skipped",false)
 
-const FIELD_IMAGE:=preload("res://assets/farm/d0025/farm-world-empty-l1.png")
 func pick_field()->Vector2:
 	var h:Vector2=app.model.building_position("chief")
 	var obstructed:Array[Rect2]=[]
@@ -1170,7 +1169,7 @@ func draw_farm_step()->void:
 			var k:=a*(1. if farm_quiet else smoothstep(.48,.84,t))
 			ripple(q,62.+4.*wave,k,.46)
 			var slot:=BuildingVisuals.display_rect("farm",1,230.)
-			draw_texture_rect(FIELD_IMAGE,tf*Rect2(field_site+slot.position,slot.size),false,Color(1.,1.,.95,.62*k))
+			draw_texture_rect(BuildingVisuals.texture("farm",1),tf*Rect2(field_site+slot.position,slot.size),false,Color(1.,1.,.95,.62*k))
 			if clear_field_label(at):whisper(at,"추천 터",k,true)
 			draw_texture_rect(HAND,Rect2(q-HAND_TIP*68.-Vector2(0,6.*wave),Vector2.ONE*68.),false,Color(1,1,1,k))
 		"ready","built","person","done":

@@ -23,11 +23,9 @@ func _ready()->void:
 	app.model.changed.connect(refresh_visual)
 	refresh_visual()
 static func approved_texture(id:String)->Texture2D:
-	if id=="BLD-CHIEF-L5":return load("res://scripts/dawn210/art/hall.png")
-	if id.begins_with("BLD-CHIEF-"):return BuildingVisuals.texture("chief",int(id.get_slice("-",2).trim_prefix("L")))
-	if id.begins_with("BLD-STONE_STORE-"):return BuildingVisuals.texture("stone_store",int(id.get_slice("-",2).trim_prefix("L")))
-	if id.begins_with("BLD-WOOD_STORE-"):return BuildingVisuals.texture("wood_store",int(id.get_slice("-",2).trim_prefix("L")))
-	if id.begins_with("BLD-FARM-"):return BuildingVisuals.texture("farm",int(id.get_slice("-",2).trim_prefix("L")))
+	if id.begins_with("BLD-") and id.get_slice("-",2).begins_with("L"):
+		var kind:=id.get_slice("-",1).to_lower()
+		if kind in BuildingRules.KINDS:return BuildingVisuals.texture(kind,int(id.get_slice("-",2).trim_prefix("L")))
 	var entry:=AssetCatalog.entry(id)
 	if not entry.get("approved",false):return null
 	var path:String=entry.get("file","")

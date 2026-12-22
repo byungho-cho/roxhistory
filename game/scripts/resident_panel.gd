@@ -582,6 +582,15 @@ func _process(_delta:float)->void:
 			for state in ["normal","hover","pressed","disabled","focus"]:button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 			button.custom_minimum_size=Vector2(46,44);button.size=button.custom_minimum_size
 			var visual:=Panel.new();visual.name="BubbleVisual";visual.mouse_filter=Control.MOUSE_FILTER_IGNORE;visual.add_theme_stylebox_override("panel",frame);visual.size=Vector2(46,44);visual.pivot_offset=Vector2(23,22);button.add_child(visual)
+			var post:=ColorRect.new()
+			post.color=Color("653918")
+			post.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			post.position=Vector2(18,43)
+			post.size=Vector2(10,18)
+			visual.add_child(post)
+			frame.border_color=Color("75441d")
+			frame.set_border_width_all(3)
+			frame.set_corner_radius_all(5)
 			var portrait:=art(visual,icon("idle"),Vector2.ZERO);portrait.name="AssignmentPortrait";portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);bubbles[key]=button
 		var button:DemoButton=bubbles[key];var occupant:=ResidentJobs.new(app.model).assigned_to(key)
 		var face:TextureRect=button.get_node("BubbleVisual/AssignmentPortrait")
@@ -601,9 +610,12 @@ func _process(_delta:float)->void:
 		button.visible=not app.modal and app.screen=="play" and not app.world_map_open and is_instance_valid(sprite) and sprite.is_visible_in_tree()
 		if button.visible:
 			var bounds:Rect2=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
-			var visual_height:float=44.0*(1.0 if emphasized else .5)
-			button.position=Vector2(bounds.get_center().x-23,bounds.position.y-22-visual_height*.5+8)
-			button.set_meta("roof_anchor",Vector2(bounds.get_center().x,bounds.position.y))
+			var kind:=key.get_slice(":",0)
+			var span:=VillageLayout.lot_span(kind) if app.model.fixed_plots() else (6 if kind=="chief" else 4)
+			var base:Vector2=app.model.building_position(key)+VillageLayout.offset_for(kind)
+			var corner:Vector2=base+Vector2(32*(span-2),26)
+			button.position=app.world.get_global_transform_with_canvas()*corner-button.size*.5
+			button.set_meta("sign_anchor",corner)
 			button.visible=bounds.intersects(Rect2(0,0,app.w,app.h).grow(4)) and not hud_occludes(button.get_global_rect())
 
 func fixed_hud_rects()->Array[Rect2]:

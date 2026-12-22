@@ -690,6 +690,9 @@ func placement_requirement(kind:String,position:Vector2,ignore_key:String="")->S
 		var moving:=lookup_building(ignore_key)
 		if not moving.is_empty() and moving.data.has("upgrade"):return "공사를 완료하거나 취소한 후 이동할 수 있어요"
 	if fixed_plots():return VillageLayout.check_plot(self,kind,position,ignore_key)
+	if position.is_finite():
+		var gap:=VillageLayout.spacing_error(self,kind,position,ignore_key)
+		if not gap.is_empty():return gap
 	if not position.is_finite() or not VillageBounds.rect_for_level(chief_level()).grow(-100).has_point(position):return "마을 경계 안에 배치해 주세요"
 	if chief_level()>=5:
 		var target:=position+Vector2(0,24) if kind=="chief" else position

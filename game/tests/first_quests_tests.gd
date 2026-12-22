@@ -126,7 +126,7 @@ func run()->void:
 	await frames()
 	check(not app.modal and model.state.grain==200,"Backdrop closes without awarding")
 	var chief:Sprite2D=app.world.building_sprite("chief")
-	check(chief.texture.resource_path.ends_with("chief-retouch/l1.png"),"Actual chief uses approved art")
+	check(chief.texture.atlas.resource_path.ends_with("village588/unit00.png"),"Actual chief uses approved art")
 	if DisplayServer.get_name()!="headless":
 		app.world.player.zoom_at(Vector2(app.w,app.h)*.5,1.1,model.building_position("chief"))
 		await frames(8)
@@ -150,7 +150,7 @@ func run()->void:
 		var stage_state:=model.state.duplicate(true)
 		stage_state.chief_level=level
 		check(model.commit(stage_state),"chief fixture saved");await frames(3)
-		check(app.world.building_sprite("chief").texture.resource_path.ends_with(("chief-retouch/l%d.png" if level<=2 else "d0030/chief-l%d-base.png")%level),"Chief %d uses its approved retouch"%level)
+		check(app.world.building_sprite("chief").texture.atlas.resource_path.ends_with("village588/unit%02d.png"%(level-1)),"Chief %d uses its approved retouch"%level)
 	app.close_modal()
 	app.building_workflow.pending_growth_notice=""
 	check(model.start_new(),"Isolated fixture resets for guide checks")

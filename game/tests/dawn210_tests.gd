@@ -33,6 +33,6 @@ func _initialize():
    var era=load("res://scripts/dawn210/era_artwork.gd")
    var tag=era.skin(5,kind,level)
    check(era.skin(4,kind,level)=="legacy" and tag.begins_with("simple_")==(level<4 and kind!="shrine") and era.get_tex(tag)!=null,kind+str(level))
- check(BuildingVisuals.shrine_texture(4)==preload("res://assets/shrine237.png"),"stone shrine icon")
- check(BuildingVisuals.shrine_texture(5)==load("res://scripts/dawn210/art/shrine.png"),"dawn shrine icon")
+ check(BuildingVisuals.shrine_texture(4).atlas==preload("res://assets/village588/unit08.png"),"stone shrine icon")
+ check(BuildingVisuals.shrine_texture(5).atlas==load("res://assets/village588/unit55.png"),"dawn shrine icon")
  quit(bad)
