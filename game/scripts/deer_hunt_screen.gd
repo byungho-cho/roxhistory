@@ -16,6 +16,7 @@ var prep_tags:Array[Control]=[]
 var chapter_one_solo:=false
 var chapter_story_encounter: Dictionary = {}
 var stone_run:Dictionary={}
+var ink66:Control
 var stone_display:Control
 var stone_refresh_at:=-1.0
 const Stone = preload("res://scripts/stone218/run.gd")
@@ -900,6 +901,10 @@ func _begin_stone_opening() -> void:
 	stone_opening.commit_requested.connect(finish_battle_transition)
 	stone_opening.completed.connect(func():stone_vs_fade_age=0.;stone_opening=null)
 	add_child(stone_opening)
+	if is_instance_valid(ink66):
+		stone_opening.vfx.hide()
+		battle_vs_art.self_modulate.a=0.
+		stone_opening.boxes.hide()
 	# Freeze the actual prepared camera; only the UI overlay moves before commit.
 	battlefield.queue_redraw()
 
@@ -4606,6 +4611,12 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 
 func _process(delta: float) -> void:
 	if not stone_run.is_empty() and not result_shown:
+		if is_instance_valid(ink66):
+			if is_instance_valid(location_caption):location_caption.visible=false
+			if running and not is_instance_valid(stone_opening):
+				ink66.queue_free()
+				ink66=null
+			else:ink66.queue_redraw()
 		if arrival_finished and settle_age>.19 and not running and not combat_layout and transition_elapsed<0 and not app.modal:
 			start_combat()
 		if running and is_instance_valid(chapter_story_battle):
@@ -5979,12 +5990,12 @@ func _stone_status()->void:
 		add_child(stone_display)
 		stone_display.name="StoneBattleReadout"
 		stone_display.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		stone_display.position=Vector2(15,80)
-		stone_display.size=Vector2(164,42+20*stone_run.party.size()+18*stone_run.history.size())
-		stone_display.z_index=100
+		stone_display.position=Vector2.ZERO
+		stone_display.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		stone_display.z_index=1090
 		stone_display.draw.connect(StoneUI.status.bind(stone_display,stone_run,chapter_story_battle))
-	stone_display.visible=not chapter_story_battle.han_cinema_active()
-	if chapter_story_battle.elapsed>=stone_refresh_at:
+	stone_display.visible=not chapter_story_battle.han_cinema_active() and not is_instance_valid(stone_opening)
+	if chapter_story_battle.elapsed>=stone_refresh_at or chapter_story_battle.victory_age>=0.:
 		stone_refresh_at=chapter_story_battle.elapsed+.1
 		stone_display.queue_redraw()
 

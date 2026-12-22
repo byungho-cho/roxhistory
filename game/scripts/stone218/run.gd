@@ -37,8 +37,27 @@ static func legacy_boss_wave(index:int)->Dictionary:
 static func modern(run:Dictionary)->bool:
 	return run.get("layout",0)==2
 
+const TEMPO63={
+ "bangudae_water":["속공","적 체력 감소 · 빠른 돌파", [87,87,89], [100,100,100], 100],
+ "bangudae_echo":["반격","강한 돌진 · 패링으로 반격", [96,96,105], [91,91,88], 134],
+ "bangudae_shade":["지구전","초반 맹공 · 회복으로 버티기", [104,105,96], [106,106,94], 95],
+ "bangudae_deep":["결전","장기전 · 불곰 체력 증가", [100,100,124], [94,94,92], 100]
+}
+static func profiled(run:Dictionary)->bool:
+	return modern(run) and run.get("profile_version",0)==63
+
 static func wave_data(run:Dictionary)->Array:
-	return ROOMS[run.room].waves[int(run.wave)-1]
+	var i:=int(run.wave)-1
+	var base:Array=ROOMS[run.room].waves[i]
+	if not profiled(run):return base
+	var profile:Array=TEMPO63[run.room]
+	var rows:=base.duplicate(true)
+	for row in rows:
+		if i!=2 or row.size()==4:
+			row[1]=roundi(row[1]*profile[2][i]*.01)
+		row[2]=roundi(row[2]*profile[3][i]*.01)
+		if row.size()==4:row[3]=roundi(row[3]*profile[4]*.01)
+	return rows
 
 static func configure(row:Dictionary,run:Dictionary)->void:
 	row.schedule=[[10,20,30],[12,20,30],[13,18,24]][int(run.wave)-1]
@@ -79,14 +98,31 @@ static func used(state:Dictionary,day:String)->int:
 static func allowed(state:Dictionary)->bool:
 	return GameState.gate_ready(state) or state.get("debug_unlimited_buildings",false)
 
-static func draw()->Array:
-	var result:=[]
-	for group in ["공격","방어","회복"]:
-		var pool:=[]
-		for key in CARDS.data:
-			if CARDS.data[key][0]==group:pool.append(key)
-		result.append(pool.pick_random())
-	return result
+# Only filter new rolls. Saved offers stay legal and are never redrawn on resume.
+static func draw(run:Dictionary={})->Array:
+	var focus:=false
+	var missing:=false
+	var regen_gain:=false
+	var effects:Dictionary=run.get("effects",{})
+	for unit in run.get("units",{}).values():
+		if unit.hp<=0:continue
+		focus=focus or unit.hp*2<=unit.max_hp
+		missing=missing or unit.hp<unit.max_hp
+		regen_gain=regen_gain or unit.hp+roundi(unit.max_hp*effects.get("REG",0)*.01)<unit.max_hp
+	var pools:={"공격":[],"방어":[],"회복":[]}
+	for key in CARDS.data:
+		var kind:String=key.left(3)
+		if not run.is_empty():
+			if kind=="RES" and not focus:continue
+			if kind=="REG" and run.wave==3 and not regen_gain:continue
+			if kind=="WRD" and effects.get("GRD",0)+effects.get("WRD",0)>=50:continue
+		pools[CARDS.data[key][0]].append(key)
+	var offense=pools["공격"].pick_random()
+	var recovery=pools["회복"].pick_random()
+	# At full health overflow and shield would otherwise offer the same one-wave effect.
+	if not run.is_empty() and not missing and recovery.begins_with("HEL"):
+		pools["방어"]=pools["방어"].filter(func(key):return not key.begins_with("SHD"))
+	return [offense,pools["방어"].pick_random(),recovery]
 
 static func begin(model,replace_id:String="",room:String=ROOM)->bool:
 	var state:Dictionary=model.state
@@ -101,12 +137,13 @@ static func begin(model,replace_id:String="",room:String=ROOM)->bool:
 	var party:Array=PARTY.active_party(state,eligible)
 	if trial:party=["han","uram","saebom"]
 	if party.is_empty():return false
-	var run:={"id":Crypto.new().generate_random_bytes(12).hex_encode(),"room":room,"layout":2,"dungeon":"bangudae",
-		"wave":1,"phase":"cards","trial":trial,"party":party,"units":{},"offers":draw(),"history":[],"effects":{},"remaining":CLOCK}
+	var run:={"id":Crypto.new().generate_random_bytes(12).hex_encode(),"room":room,"layout":2,"profile_version":63,"dungeon":"bangudae",
+		"wave":1,"phase":"cards","trial":trial,"party":party,"units":{},"offers":[],"history":[],"effects":{},"remaining":CLOCK}
 	for hero in party:
 		var level:int=20 if trial else HeroGrowth.read(state,hero).level
 		var hp:int=HeroGrowth.equipped(state,hero,level).hp
 		run.units[hero]={"max_hp":hp,"hp":hp,"shield":0,"level":level}
+	run.offers=draw(run)
 	var next:=state.duplicate(true)
 	next[SLOT]=run
 	return model.commit(next)
@@ -160,7 +197,7 @@ static func finish(model,id:String,wave:int,win:bool,hp:Dictionary,elapsed:float
 		if wave<3:
 			run.wave+=1
 			run.phase="cards"
-			run.offers=draw()
+			run.offers=draw(run) if modern(run) else draw()
 			return model.commit(next)
 		if not run.trial:
 			var day:=today()
