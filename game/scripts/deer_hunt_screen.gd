@@ -16,7 +16,8 @@ var prep_tags:Array[Control]=[]
 var chapter_one_solo:=false
 var chapter_story_encounter: Dictionary = {}
 var stone_run:Dictionary={}
-var stone_display:Label
+var stone_display:Control
+var stone_refresh_at:=-1.0
 const Stone = preload("res://scripts/stone218/run.gd")
 const StoneUI = preload("res://scripts/stone218/screen.gd")
 var prep_ally_count := 3
@@ -1241,6 +1242,7 @@ const Strategy25=preload("res://scripts/hunt_strategy25.gd")
 var guide25
 func build_preparation() -> void:
 	preparation = layer()
+	if not stone_run.is_empty():preparation.hide()
 	if _free_formation() and Strategy25.available(chapter_story_encounter):
 		guide25=Strategy25.new()
 		preparation.add_child(guide25)
@@ -1669,6 +1671,7 @@ func build_duel_header() -> void:
 	location_brush.position=prep_rect(Rect2(135,21.5,310,77)).position
 	location_brush.size=prep_rect(Rect2(0,0,310,77)).size
 	var stage_title:String = ChapterOneCatalog.Expansion.caption(chapter_story_number) if chapter_story_number>0 else "초원"
+	if not stone_run.is_empty():stage_title=Stone.ROOMS[stone_run.room].title+"   "+str(stone_run.wave)+" / 3"
 	location_caption = prep_label(location_brush,stage_title,Rect2(0,0,310,77),33,Color.WHITE)
 	location_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	location_caption.autowrap_mode=TextServer.AUTOWRAP_OFF
@@ -5972,23 +5975,18 @@ var chapter_closing: Control
 
 func _stone_status()->void:
 	if not is_instance_valid(stone_display):
-		stone_display=app.label(self,"",15,Color("fff1c6"))
+		stone_display=Control.new()
+		add_child(stone_display)
+		stone_display.name="StoneBattleReadout"
 		stone_display.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		stone_display.add_theme_color_override("font_outline_color",Color("111d26"))
-		stone_display.add_theme_constant_override("outline_size",5)
-		stone_display.position=Vector2(25,95)
+		stone_display.position=Vector2(15,80)
+		stone_display.size=Vector2(164,42+20*stone_run.party.size()+18*stone_run.history.size())
 		stone_display.z_index=100
-	var rows:=PackedStringArray(["%s  %d / 3"%[Stone.ROOMS[stone_run.room].title,stone_run.wave]])
-	for key in stone_run.history:
-		var card:Array=Stone.CARDS.data[key]
-		rows.append("%s  %d%%"%[card[1],card[3]])
-	for i in chapter_story_battle.ally_slots:
-		var unit:Dictionary=chapter_story_battle.units[i]
-		var hero:String=HeroGrowth.HEROES[i]
-		if hero in stone_run.units:
-			var shield:int=unit.get("stone_shield",0)
-			rows.append(StoneUI.HERO_NAMES[hero]+"  "+("전투 불능" if unit.hp<=0 else str(unit.hp)+("  보호막 %d"%shield if shield else "")))
-	stone_display.text="\n".join(rows)
+		stone_display.draw.connect(StoneUI.status.bind(stone_display,stone_run,chapter_story_battle))
+	stone_display.visible=not chapter_story_battle.han_cinema_active()
+	if chapter_story_battle.elapsed>=stone_refresh_at:
+		stone_refresh_at=chapter_story_battle.elapsed+.1
+		stone_display.queue_redraw()
 
 func show_result() -> void:
 	if result_shown: return
