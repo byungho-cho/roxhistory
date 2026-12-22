@@ -25,6 +25,23 @@ func _initialize():
  for id in BuildingVisuals.Art.BOUNDS:
   var tex:=load("res://assets/village588/unit%02d.png"%id) as Texture2D
   check(tex!=null and tex.get_size()==Vector2(512,560),"missing art "+str(id))
+ for spec in [["training",12,56,62],["stone_store",16,57,78],["wood_store",20,58,94],["farm",24,59,110],["outpost",28,60,126],["home",32,61,142],["hearth",4,54,158],["chief",0,36,37]]:
+  var building:String=spec[0]
+  for lv in range(1,5):
+   check(BuildingVisuals.art_index(building,lv)==spec[1]+lv-1,"prehistoric "+building)
+   check(BuildingVisuals.art_index(building,lv,true)==spec[2],"dawn "+building)
+  var expected:=[spec[2]]+range(spec[3],spec[3]+16)
+  if building=="chief":expected=[36,37]+range(39,54)
+  for lv in range(5,15):
+   var eras:=[""]
+   if lv in [7,8]:eras=["gaya","goguryeo","baekje","silla"]
+   if lv==9:eras=["unified_silla","balhae"]
+   for era in eras:
+    var prop:=Sprite2D.new()
+    BuildingVisuals.apply(prop,building,lv,340 if building=="chief" else 230,true,era)
+    check(prop.texture.atlas.resource_path.ends_with("unit%d.png"%expected.pop_front()),"%s %d %s"%[building,lv,era])
+    check(prop.transform*prop.get_rect()==BuildingVisuals.display_rect(building,lv,340 if building=="chief" else 230,true,era),building+" bounds")
+    prop.free()
  for fixed in [false,true]:
   var m=GameState.new(SaveStore.new("user://plot588_%d"%Time.get_ticks_usec()))
   m.start_new()
