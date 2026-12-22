@@ -48,6 +48,7 @@ static func apply(sprite:Sprite2D,kind:String,level:int=1,ground_width:float=230
 	var rect:=display_rect(kind,level,ground_width,dawn)
 	if not rect.has_area():return
 	sprite.texture=texture(kind,level,dawn)
+	if kind=="chief":preload("res://scripts/chief_idle_vfx.gd").attach(sprite,5 if dawn else level)
 	sprite.centered=false
 	sprite.offset=Art.BOUNDS[art_index(kind,level,dawn)].position-Art.ANCHOR
 	sprite.scale=rect.size/sprite.texture.get_size()

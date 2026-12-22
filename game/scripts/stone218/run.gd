@@ -154,9 +154,21 @@ static func heal(unit:Dictionary,pct:int,overflow:=false)->void:
 	if overflow:unit.shield+=maxi(0,healed-unit.max_hp)
 	unit.hp=mini(unit.max_hp,healed)
 
+static func card_for_wave(run:Dictionary,key:String)->Array:
+	var data:Array=CARDS.data[key].duplicate()
+	if key.begins_with("REG-") and run.get("wave",1)==3:
+		data[3]=roundi(float(data[3])*1.5)
+		data[2]="마지막 웨이브 회복"
+		data[4]="이번 웨이브 시작 시 1회"
+	return data
+
+static func reduction_for(bonus:Dictionary,normal:bool)->int:
+	var ward:=int(bonus.get("WRD",0))
+	return mini(50,int(bonus.get("GRD",0))+(floori(ward*.25) if normal else ward))
+
 static func apply_card(run:Dictionary,key:String)->void:
 	var type:=key.get_slice("-",0)
-	var pct:=int(CARDS.data[key][3])
+	var pct:=int(card_for_wave(run,key)[3])
 	if type not in ["SHD","HEL","RES"]:run.effects[type]=int(run.effects.get(type,0))+pct
 	for unit in run.units.values():
 		if unit.hp<=0:continue
@@ -218,7 +230,7 @@ static func hit(amount:int,bonus:Dictionary,outgoing:bool,kind:String)->int:
 	if outgoing:
 		var pct:=int(bonus.get("ATK",0))+int(bonus.get("BAS" if kind=="attack" else "SKL",0))
 		return roundi(amount*(100+pct)*.01)
-	var reduction:=int(bonus.get("GRD",0))+(int(bonus.get("WRD",0)) if kind!="attack" else 0)
+	var reduction:=reduction_for(bonus,kind=="attack")
 	return maxi(1,roundi(amount*(100-mini(50,reduction))*.01))
 
 static func absorb(unit:Dictionary,damage:int)->int:

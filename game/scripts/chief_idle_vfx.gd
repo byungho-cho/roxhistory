@@ -1,43 +1,54 @@
 extends Node2D
 
-const FLAG_CYCLE := 8.733
+# Mask the original skull directly from the existing Lv.4 art. The horn tips
+# and both eye emitters share one local frame, even while dragging or zooming.
+const BASE := preload("res://assets/ui/d0030/chief-l4-base.png")
+const ATLAS := preload("res://assets/ui/d0030/chief-vfx-atlas.png")
+const SOCKETS := [Vector2(194,225),Vector2(278,217)]
 const FLAME_START := 0.15
 const FLAME_DURATION := 2.9
 const SMOKE_START := FLAME_START + FLAME_DURATION + 1.0
 const SMOKE_DURATION := 1.2
 const CYCLE := SMOKE_START + SMOKE_DURATION + 4.983
-const CHIMNEY_PUFFS := 19
 const EYE_PUFFS := 3
-const FLAME_LAYERS := 4
-const ATLAS := preload("res://assets/ui/d0030/chief-vfx-atlas.png")
-const RIGS := {
-	3: [preload("res://assets/ui/d0030/chief-l3-base.png"), preload("res://assets/ui/d0030/chief-l3-flag-cloth.png"),
-		Vector2(748.06,475.88), Vector2(828.25,469.79), Vector2(590.05,254.25), Vector4(1024.49,178.46,958.51,357.45)],
-	4: [preload("res://assets/ui/d0030/chief-l4-base.png"), preload("res://assets/ui/d0030/chief-l4-flag-cloth.png"),
-		Vector2(744.09,465.49), Vector2(828.19,456.95), Vector2(599,238), Vector4(1034.69,180.69,975.2,357.11)]
-}
-
-var level := 0
 var clock := 0.0
-var flag := Sprite2D.new()
-var flag_material := ShaderMaterial.new()
 var smoke_material := ShaderMaterial.new()
-var chimney_material := ShaderMaterial.new()
 var flame_material := ShaderMaterial.new()
 var puffs: Array[Sprite2D] = []
 var puff_index := 0
 
+static func attach(sprite:Sprite2D, stage:int) -> void:
+	var crest := sprite.get_node_or_null("OxCrest") as Node2D
+	if stage not in [3,4]:
+		if crest:
+			crest.hide()
+			crest.set_process(false)
+		return
+	if not crest:
+		crest = new()
+		crest.name = "OxCrest"
+		crest.visibility_layer = sprite.visibility_layer
+		sprite.add_child(crest)
+	crest.show()
+	crest.set_process(true)
+	var ratio := .267 if stage == 3 else .285
+	crest.scale = Vector2.ONE * ratio
+	crest.position = Vector2(286,338) - Vector2(256,424) - Vector2(236,221)*ratio
+
 func _ready() -> void:
-	flag_material.shader = preload("res://shaders/chief_flag.gdshader")
+	var skull := Polygon2D.new()
+	skull.polygon = PackedVector2Array([Vector2(68,6),Vector2(47,2),Vector2(19,25),Vector2(3,55),Vector2(1,116),Vector2(18,153),Vector2(58,182),Vector2(107,203),Vector2(139,209),Vector2(157,245),Vector2(173,258),Vector2(195,261),Vector2(217,302),Vector2(233,324),Vector2(269,320),Vector2(280,297),Vector2(277,262),Vector2(296,239),Vector2(289,194),Vector2(325,180),Vector2(367,145),Vector2(389,99),Vector2(389,60),Vector2(372,22),Vector2(347,1),Vector2(318,1),Vector2(332,46),Vector2(326,83),Vector2(295,108),Vector2(252,125),Vector2(211,124),Vector2(167,137),Vector2(111,129),Vector2(68,116),Vector2(49,92),Vector2(46,44)])
+	var uv := skull.polygon
+	for i in uv.size():uv[i] += Vector2(550,240)
+	skull.uv = uv
+	skull.texture = BASE
+	skull.visibility_layer = visibility_layer
+	add_child(skull)
 	smoke_material.shader = preload("res://shaders/chief_smoke.gdshader")
-	chimney_material.shader = smoke_material.shader
-	chimney_material.set_shader_parameter("white_core", 0.78)
 	flame_material.shader = preload("res://shaders/chief_eye_flame.gdshader")
-	flag.material = flag_material
-	z_index = 1
-	add_child(flag)
-	for index in CHIMNEY_PUFFS + maxi(EYE_PUFFS, FLAME_LAYERS) * 2:
+	for index in 8:
 		var particle := Sprite2D.new()
+		particle.visibility_layer = visibility_layer
 		particle.texture = ATLAS
 		particle.region_enabled = true
 		particle.region_filter_clip_enabled = true
@@ -45,49 +56,15 @@ func _ready() -> void:
 		add_child(particle)
 		puffs.append(particle)
 
-func apply_level(sprite: Sprite2D, next_level: int) -> void:
-	var rig: Array = RIGS[next_level]
-	sprite.texture = rig[0]
-	if level == next_level:
-		return
-	level = next_level
-	clock = 0.0
-	flag.texture = rig[1]
-	var size := flag.texture.get_size()
-	flag_material.set_shader_parameter("seam", rig[5] / Vector4(size.x,size.y,size.x,size.y))
-
-func _process(delta: float) -> void:
-	if level == 0 or not is_visible_in_tree():
-		return
-	clock += delta
-	var beat := fposmod(clock, FLAG_CYCLE)
-	var wind := 0.42
-	for start in [0.17, 1.60, 4.54, 5.97]:
-		var pulse := clampf((beat - float(start)) / 1.31, 0.0, 1.0)
-		wind += sin(pulse * PI) * 2.0
-	flag_material.set_shader_parameter("clock", clock)
-	flag_material.set_shader_parameter("wind", wind)
-	update_particles()
-
-func update_particles() -> void:
+func _process(delta:float) -> void:
+	if not is_visible_in_tree():return
+	clock = fposmod(clock+delta,CYCLE)
+	var beat := clock
+	if puff_index == 0 and not (beat >= FLAME_START and beat < FLAME_START+FLAME_DURATION or beat >= SMOKE_START and beat < SMOKE_START+SMOKE_DURATION):return
 	puff_index = 0
-	var rig: Array = RIGS[level]
-	var origin := -flag.texture.get_size() * 0.5
-	var outlet: Vector2 = origin + rig[4]
-	for index in CHIMNEY_PUFFS:
-		var emission := clock / 8.6 + float(index) / CHIMNEY_PUFFS
-		var age := fposmod(emission, 1.0)
-		var phase := sin(floorf(emission) * 3.14 + float(index) * 2.4)
-		var drift := Vector2(520 * age * age + phase * 106 * age, -1206 * age)
-		var alpha := smoothstep(0.0, 0.055, age) * (1.0 - smoothstep(0.44, 1.0, age))
-		var spread := smoothstep(0.0, 1.0, age)
-		var extent := Vector2(115,134).lerp(Vector2(550,420), spread) * (1.0 + phase * 0.15)
-		draw_puff(0, outlet + drift, extent, alpha * 0.72, phase * 0.58 * age)
-
-	var beat := fposmod(clock, CYCLE)
 	flame_material.set_shader_parameter("clock", beat)
 	for index in 2:
-		var eye: Vector2 = origin + rig[index + 2]
+		var eye: Vector2 = SOCKETS[index]
 		var lean := -0.09 if index == 0 else 0.09
 		if beat >= FLAME_START and beat < FLAME_START + FLAME_DURATION:
 			var elapsed := beat - FLAME_START
@@ -124,7 +101,7 @@ func draw_puff(tile: int, at: Vector2, size: Vector2, alpha: float, rotation_ang
 	var particle := puffs[puff_index]
 	puff_index += 1
 	particle.region_rect = Rect2(tile * 128, 0, 128, 128)
-	particle.material = chimney_material if tile == 0 else smoke_material if tile == 1 else null
+	particle.material = smoke_material if tile == 1 else null
 	if tile == 2:
 		particle.material = flame_material
 	particle.position = at

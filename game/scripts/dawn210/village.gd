@@ -120,9 +120,9 @@ func rebuild(plots,chief):
  pads.clear()
  for plot in seats:
   var pad=Sprite2D.new()
-  pad.texture=AssetCatalog.texture("GROUND-PAD-L1")
-  var rect=AssetCatalog.entry("GROUND-PAD-L1").alpha_bounds
-  pad.offset=pad.texture.get_size()*.5-(Vector2(rect[0],rect[1])+Vector2(rect[2],rect[3])*.5)
+  var pad_kind=plot.get("kind",plot.id)
+  VillageLayout.Yard.style(pad,pad_kind,4)
+  var rect=AssetCatalog.entry(VillageLayout.Yard.pad(pad_kind,4)).alpha_bounds
   pad.scale=Vector2(64,32)*float(plot.span)/Vector2(rect[2],rect[3])
   pad.position=plot.at
   pad.modulate.a=.88

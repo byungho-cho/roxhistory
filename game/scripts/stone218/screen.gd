@@ -164,9 +164,7 @@ static func offer_note(run,key)->String:
 		if ty=="REG" and run.wave<3:return "다음 웨이브에도 회복"
 		return "지금은 추가 회복 없음"
 	if ty=="GRD" or ty=="WRD":
-		var total=mini(50,clone.effects.get("GRD",0)+clone.effects.get("WRD",0))
-		if not clone.effects.get("GRD",0):return "특수 피해 감소 합계 %d%%"%total
-		return "평타 −%d%%   ·   특수 −%d%%"%[mini(50,clone.effects.get("GRD",0)),total]
+		return "평타 −%d%%   ·   특수 −%d%%"%[Run.reduction_for(clone.effects,true),Run.reduction_for(clone.effects,false)]
 	if ty=="WOU":return "적 최대 체력 감소 합계 %d%%"%clone.effects.WOU
 	var atk=clone.effects.get("ATK",0)
 	var basic=atk+clone.effects.get("BAS",0)
@@ -273,14 +271,15 @@ static func choice(b,key,data,note):
 	kite(b,Vector2(x,cut),3.1,rim)
 	var pct=str(int(data[3]))+"%"
 	var desc={"ATK":"공격력 +","BAS":"평타 피해 +","SKL":"스킬 피해 +","GRD":"받는 피해 −","WRD":"특수 피해 −","WOU":"적 최대 체력 −","REG":"매 웨이브 회복 ","SHD":"보호막 ","RES":"집중 회복 ","HEL":"즉시 회복 "}[ty]
+	if ty=="REG" and data[2]=="마지막 웨이브 회복":desc="마지막 회복 "
 	word(b,desc+pct,x,z+room*.411,21,tint,text_limit,true)
 	var target="생존 아군 전체"
 	if ty in ["REG","SHD","HEL"]:target="생존 아군 · 최대 체력 기준"
 	if ty=="WOU":target="등장하는 모든 적"
 	if ty=="RES":target="체력 50% 이하인 생존 아군"
-	if ty=="WRD":target="보스 특수 공격에 적용"
+	if ty=="WRD":target=data[4]
 	word(b,target,x,z+room*.55,15,Color("f5e8cd"),text_limit)
-	var lines={"HEL":"초과분은 이번 웨이브 보호막","RES":"한 번만 적용 · 초과분 소멸","SHD":"이번 웨이브만 적용","WOU":"이번 웨이브부터 계속","REG":"이번 웨이브부터 매번 시작 시","WRD":"피해 감소와 합산 · 최대 50%"}
+	var lines={"HEL":"초과분은 이번 웨이브 보호막","RES":"한 번만 적용 · 초과분 소멸","SHD":"이번 웨이브만 적용","WOU":"이번 웨이브부터 계속","REG":("시작 시 1회 · 1.5배 반영" if data[2]=="마지막 웨이브 회복" else "이번 웨이브부터 매번 시작 시"),"WRD":"피해 감소와 합산 · 최대 50%"}
 	word(b,lines.get(ty,"이번 던전이 끝날 때까지 누적"),x,z+room*.668,14,Color("c4cad8"),text_limit)
 	if not b.has_meta("picked63"):
 		var cy=h*.854
@@ -596,7 +595,7 @@ static func party_tip(run:Dictionary)->String:
 			var hero=targets[0]
 			var unit:Dictionary=run.units[hero]
 			var after=unit.duplicate()
-			Run.heal(after,Run.CARDS.data[heal_key][3])
+			Run.heal(after,Run.card_for_wave(run,heal_key)[3])
 			Run.heal(after,run.get("effects",{}).get("REG",0))
 			return "회복 선택 시   %s 체력   %d%% → %d%%"%[HERO_NAMES[hero],hp_percent(unit.hp,unit.max_hp),hp_percent(after.hp,unit.max_hp)]
 	if heal_kind=="RES":
@@ -724,7 +723,11 @@ static func cards(app)->void:
 	shader.code=FOIL665
 	var reduced=app.reduced_ui_motion()
 	for key in order665(run):
-		var data:Array=Run.CARDS.data[key]
+		var data:Array=Run.card_for_wave(run,key)
+		if key.begins_with("WRD-"):
+			var effect_view:Dictionary=run.effects.duplicate()
+			effect_view.WRD=int(effect_view.get("WRD",0))+int(data[3])
+			data[4]="적용 후 평타 피해 −%d%%"%Run.reduction_for(effect_view,true)
 		var button=StoneButton.new()
 		button.name="Seal"+str(row.get_child_count()+1)
 		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -1119,7 +1122,7 @@ static func imprint66(b,h):
 	var key=run.history[-1]
 	var g=group63(key)
 	var c=PALETTE63[g]
-	var data=Run.CARDS.data[key]
+	var data=Run.card_for_wave(run,key)
 	var age=h.stone_opening.age if is_instance_valid(h.stone_opening) else (2.12 if h.running else -1.+minf(1.,h.arrival_elapsed/maxf(.1,h.arrival_duration)))
 	var center=b.size*.5
 	var fade=1.-smoothstep(.34,1.22,age)
@@ -1300,6 +1303,7 @@ static func active66(run,battle):
 			pct=mini(pct,50-int(run.effects.get("GRD",0)))
 		if kind=="REG":name="시작 회복" if run.wave<3 else "회복 완료"
 		var note=name+" "+sign+str(pct)+"%"
+		if kind=="WRD":note="평타%d%%·특수%d%%↓"%[Run.reduction_for(run.effects,true),Run.reduction_for(run.effects,false)]
 		var alpha=1.
 		if kind=="REG" and run.wave==3:alpha=.7
 		if kind in ["SHD","RES","HEL"]:
@@ -1316,7 +1320,7 @@ static func active66(run,battle):
 				elif kind=="SHD":note="보호막 소진"
 		elif kind in ids:
 			var idx=ix[kind]
-			rows[idx][1]=note+" ×"+str(ids.count(kind)+1)
+			rows[idx][1]=note if kind=="WRD" else note+" ×"+str(ids.count(kind)+1)
 			ids.append(kind)
 			continue
 		ids.append(kind)
@@ -1594,7 +1598,7 @@ static func arrival68(b,h,key,age,center):
 	var lines=[foename+" 두 마리",foename+" · "+NAME68.get(enemy[-1][0],"야수")+"  총 3마리",cue]
 	word(b,lines[w-1],l,y+24,18,Color(tone.lerp(PAPER,.48),z),262)
 	# The effect token points to the actual recipients in the next phase.
-	var data=Run.CARDS.data[key]
+	var data=Run.card_for_wave(run,key)
 	var ty=key.left(3)
 	var short={"WOU":"적 최대 체력 −","SKL":"스킬 피해 +","BAS":"평타 피해 +","ATK":"공격력 +","GRD":"받는 피해 −","WRD":"특수 피해 −","REG":"시작 시 회복 ","SHD":"보호막 ","HEL":"즉시 회복 ","RES":"집중 회복 "}[ty]+str(int(data[3]))+"%"
 	if ty=="HEL":

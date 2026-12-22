@@ -1,5 +1,6 @@
 class_name VillageLayout
 extends Node2D
+const Yard = preload("res://scripts/village_yard.gd")
 # One isometric ground coordinate system for plots, roads and occupancy.
 const ORIGIN := Vector2(1130,720)
 const AXIS_X := Vector2(32,16)
@@ -92,11 +93,11 @@ func rebuild_art()->void:
 	if model.fixed_plots():
 		rebuild_lots(chief)
 		return
-	var positions:Array=[];var levels:Array=[]
-	for i in model.built_count():positions.append(model.home_position(i));levels.append(int(model.homes()[i].get("level",1)))
-	for i in model.outposts().size():positions.append(model.outpost_position(i));levels.append(int(model.outposts()[i].get("level",1)))
+	var positions:Array=[];var levels:Array=[];var kinds:Array=[]
+	for i in model.built_count():kinds.append("hut");positions.append(model.home_position(i));levels.append(int(model.homes()[i].get("level",1)))
+	for i in model.outposts().size():kinds.append("outpost");positions.append(model.outpost_position(i));levels.append(int(model.outposts()[i].get("level",1)))
 	for entry in model.facilities():
-		positions.append(model.building_position(str(entry.kind)+":"+str(entry.uid)));levels.append(int(entry.get("level",1)))
+		kinds.append(entry.kind);positions.append(model.building_position(str(entry.kind)+":"+str(entry.uid)));levels.append(int(entry.get("level",1)))
 	var added_plot := positions.size() > completed_plot_count
 	completed_plot_count = positions.size()
 	# Use actual saved building anchors, including free placement and moves.
@@ -135,9 +136,9 @@ func rebuild_art()->void:
 				var segment: CanvasItem=new_roads[key]
 				segment.modulate.a=0.0
 				segment.create_tween().tween_property(segment,"modulate:a",1.0,.46).set_delay(relocated_road_delay).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		foundation(start,6,model.chief_level())
+		foundation(start,6,model.chief_level(),"chief")
 	for i in positions.size():
-		foundation(unproject(positions[i]-Vector2(0,24)),4,levels[i])
+		foundation(unproject(positions[i]-Vector2(0,24)),4,levels[i],kinds[i])
 	queue_redraw()
 const Paths=preload("res://scripts/dawn210/paths9.gd")
 var baking
@@ -223,10 +224,11 @@ static func foundation_rect(span: int) -> Rect2:
 static func draw_move_foundation(canvas: CanvasItem, at: Vector2, kind: String, level: int, opacity: float = 1.0, state:GameState=null) -> void:
 	var bounds:=pad_rect(state,kind,6 if kind=="chief" else 4) if state else foundation_rect(6 if kind=="chief" else 4)
 	bounds.position+=at
-	var id:="GROUND-PAD-L%d"%clampi(level,1,4)
+	var id:=Yard.pad(kind,level)
 	var alpha: Array=AssetCatalog.entry(id).alpha_bounds
 	var source:=Rect2(alpha[0],alpha[1],alpha[2],alpha[3])
-	canvas.draw_texture_rect_region(AssetCatalog.texture(id),bounds,source,Color(1,1,1,opacity))
+	canvas.draw_texture_rect_region(AssetCatalog.texture(id),bounds,source,Color(Color(Yard.TINT.get(BuildingRules.canonical(kind),"ffffff")),opacity))
+	Yard.details(canvas,BuildingRules.canonical(kind),bounds,opacity)
 
 func foundation_at(at: Vector2) -> Sprite2D:
 	var era=get_parent().get("dawn")
@@ -240,14 +242,13 @@ func foundation_at(at: Vector2) -> Sprite2D:
 	return null
 
 func foundation(cell:Vector2,span:int,level:int=1,kind:String="")->void:
-	var id:="GROUND-PAD-L%d"%clampi(level,1,4)
+	var id:=Yard.pad(kind,level)
 	var entry:=AssetCatalog.entry(id)
 	var bounds:Array=entry.alpha_bounds
-	var s:=Sprite2D.new();s.texture=AssetCatalog.texture(id)
+	var s:=Sprite2D.new();Yard.style(s,kind,level)
 	# Preserve the old visible ground extent and centre; source PNG padding stays intact.
 	var visible_size:=Vector2(64,32)*span if model.fixed_plots() else foundation_rect(span).size
 	s.scale=visible_size/Vector2(bounds[2],bounds[3])
-	s.offset=s.texture.get_size()*.5-(Vector2(bounds[0],bounds[1])+Vector2(bounds[2],bounds[3])*.5)
 	s.position=project(cell)+Vector2(0,24)+offset_for(kind) if model.fixed_plots() else project(cell)+Vector2(0,span*6)
 	s.set_meta("foundation_level",clampi(level,1,4));s.set_meta("foundation_cell",cell);s.set_meta("foundation_span",span)
 	s.z_index=1;s.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
