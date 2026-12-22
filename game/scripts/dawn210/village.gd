@@ -198,7 +198,7 @@ func show_plot(i):
  var plot=seats[i]
  if i==0:
   var sprite=world.building_sprite("chief")
-  BuildingVisuals.apply(sprite,"chief",5,340,true)
+  BuildingVisuals.apply(sprite,"chief",m.chief_level(),340,true)
   sprite.global_position=focus
   sprite.global_scale=Vector2.ONE*span/8.
   sprite.self_modulate=Color.WHITE

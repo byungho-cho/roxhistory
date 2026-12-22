@@ -136,23 +136,35 @@ func plan_route(destination:Vector2,blocked:Array,shared_grid:AStarGrid2D=null)-
 	if blocked.is_empty() and segment_ground_ok(player.position,destination) and not player.test_move(player.global_transform,destination-player.global_position):
 		return PackedVector2Array([player.position,destination])
 	var cells:=VillageBounds.navigation_cells()
-	var grid:=shared_grid if shared_grid!=null else AStarGrid2D.new()
-	if grid.region.size==Vector2i.ZERO:
-		grid.region=Rect2i(Vector2i.ZERO,cells);grid.cell_size=Vector2.ONE*VillageBounds.NAV_CELL;grid.offset=VillageBounds.WORLD_RECT.position+grid.cell_size*.5;grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES;grid.update()
-		for y in cells.y:
-			for x in cells.x:
-				var point:=grid.get_point_position(Vector2i(x,y))
-				var pose:=player.global_transform;pose.origin=point
-				grid.set_point_solid(Vector2i(x,y),not app.world.playable_rect().grow(-24).has_point(point) or not VillageLayout.ground_ok(point) or player.test_move(pose,Vector2.ZERO,null,.08,true))
-		for cell in blocked:
-			if grid.is_in_boundsv(cell):grid.set_point_solid(cell,true)
+	var full:=Rect2i(Vector2i.ZERO,cells)
 	var from:=Vector2i(((player.position-VillageBounds.WORLD_RECT.position)/VillageBounds.NAV_CELL).floor())
 	var to:=Vector2i(((destination-VillageBounds.WORLD_RECT.position)/VillageBounds.NAV_CELL).floor())
-	if not grid.is_in_boundsv(from):return PackedVector2Array()
+	if not full.has_point(from):return PackedVector2Array()
+	# Reuse the full snapshot for multi-target scoring. For one tap first
+	# search the corridor around the endpoints, then widen for long detours.
+	if shared_grid==null and full.has_point(to):
+		var local:=Rect2i(from,Vector2i.ONE).expand(to).grow(6).intersection(full)
+		if local.get_area()<full.get_area()*.7:
+			var route:=_grid_path(destination,blocked,AStarGrid2D.new(),local,from,to)
+			if not route.is_empty():return route
+	return _grid_path(destination,blocked,shared_grid if shared_grid!=null else AStarGrid2D.new(),full,from,to)
+
+func _grid_path(destination:Vector2,blocked:Array,grid:AStarGrid2D,area:Rect2i,from:Vector2i,to:Vector2i)->PackedVector2Array:
+	var player:DemoPlayer=app.world.player
+	if grid.region.size==Vector2i.ZERO:
+		grid.region=area;grid.cell_size=Vector2.ONE*VillageBounds.NAV_CELL;grid.offset=VillageBounds.WORLD_RECT.position+grid.cell_size*.5;grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES;grid.update()
+		var playable:Rect2=app.world.playable_rect().grow(-24)
+		for y in range(area.position.y,area.end.y):
+			for x in range(area.position.x,area.end.x):
+				var point:=grid.get_point_position(Vector2i(x,y))
+				var pose:=player.global_transform;pose.origin=point
+				grid.set_point_solid(Vector2i(x,y),not playable.has_point(point) or not VillageLayout.ground_ok(point) or player.test_move(pose,Vector2.ZERO,null,.08,true))
+		for cell in blocked:
+			if grid.is_in_boundsv(cell):grid.set_point_solid(cell,true)
 	grid.set_point_solid(from,false)
 	var candidates:Array[Vector2i]=[]
-	for y in range(maxi(0,to.y-2),mini(cells.y,to.y+3)):
-		for x in range(maxi(0,to.x-2),mini(cells.x,to.x+3)):
+	for y in range(maxi(area.position.y,to.y-2),mini(area.end.y,to.y+3)):
+		for x in range(maxi(area.position.x,to.x-2),mini(area.end.x,to.x+3)):
 			var cell:=Vector2i(x,y);var point:=grid.get_point_position(cell)
 			var pose:=player.global_transform;pose.origin=point
 			if not grid.is_point_solid(cell) and not player.test_move(pose,destination-point):candidates.append(cell)

@@ -575,6 +575,7 @@ func _process(_delta:float)->void:
 		if ResidentJobs.BUILDING_JOBS.has(key.get_slice(":",0)):keys.append(key)
 	for key in bubbles.keys():
 		if not key in keys:bubbles[key].queue_free();bubbles.erase(key)
+	var sign_jobs:=ResidentJobs.new(app.model)
 	for key in keys:
 		if not bubbles.has(key):
 			var target:=key;var button:DemoButton=app.button(self,"",open_bubble_assignment.bind(target));button.name="AssignmentBubble_"+key.replace(":","_")
@@ -583,23 +584,35 @@ func _process(_delta:float)->void:
 			button.custom_minimum_size=Vector2(46,44);button.size=button.custom_minimum_size
 			var visual:=Panel.new();visual.name="BubbleVisual";visual.mouse_filter=Control.MOUSE_FILTER_IGNORE;visual.add_theme_stylebox_override("panel",frame);visual.size=Vector2(46,44);visual.pivot_offset=Vector2(23,22);button.add_child(visual)
 			var post:=ColorRect.new()
-			post.color=Color("653918")
+			post.color=Color("58301b")
 			post.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			post.position=Vector2(18,43)
-			post.size=Vector2(10,18)
+			post.position=Vector2(18,41)
+			post.size=Vector2(10,15)
 			visual.add_child(post)
-			frame.border_color=Color("75441d")
+			frame.shadow_color=Color("24120488")
+			frame.shadow_size=4
+			frame.shadow_offset=Vector2(1,3)
+			frame.border_color=Color("59351c")
 			frame.set_border_width_all(3)
-			frame.set_corner_radius_all(5)
-			var portrait:=art(visual,icon("idle"),Vector2.ZERO);portrait.name="AssignmentPortrait";portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);bubbles[key]=button
-		var button:DemoButton=bubbles[key];var occupant:=ResidentJobs.new(app.model).assigned_to(key)
+			frame.set_corner_radius_all(10)
+			var portrait:=art(visual,icon("idle"),Vector2.ZERO)
+			portrait.name="AssignmentPortrait"
+			portrait.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+			portrait.position=Vector2(5,4)
+			portrait.size=Vector2(36,36)
+			visual.draw.connect(draw_sign.bind(visual))
+			bubbles[key]=button
+		var button:DemoButton=bubbles[key];var occupant:=sign_jobs.assigned_to(key)
 		var face:TextureRect=button.get_node("BubbleVisual/AssignmentPortrait")
 		var hint:bool=key.begins_with("farm:") and is_instance_valid(app.tutorial) and app.tutorial.farm_guided() and FirstQuests.current(app.model.state)==7
-		var candidates:Array=waiting(ResidentJobs.new(app.model)) if hint else []
+		var candidates:Array=waiting(sign_jobs) if hint else []
 		var portrait_id:String=candidates[0] if candidates.size()==1 else occupant
 		var shown:bool=not portrait_id.is_empty() and key.begins_with("farm:") and is_instance_valid(app.tutorial) and (hint or (key==app.tutorial.farmer_key and occupant==app.tutorial.farmer_id))
-		face.texture=portrait_for(portrait_id) if shown else icon("idle")
-		face.modulate.a=1.0 if key=="chief" or shown or not occupant.is_empty() else .18
+		var vacant:bool=key!="chief" and not shown and occupant.is_empty()
+		if face.visible==vacant:
+			face.visible=not vacant
+			face.get_parent().queue_redraw()
+		if not vacant:face.texture=portrait_for(portrait_id) if portrait_id!="" else icon("idle")
 		var emphasized := assignment_menu_open(key)
 		var input_filter := Control.MOUSE_FILTER_STOP if emphasized and not app.choosing_plot else Control.MOUSE_FILTER_IGNORE
 		if button.mouse_filter != input_filter:
@@ -607,7 +620,7 @@ func _process(_delta:float)->void:
 			button.mouse_filter = input_filter
 		button.get_node("BubbleVisual").scale=Vector2.ONE*(1.0 if emphasized else .5)
 		var sprite:Sprite2D=app.world.building_sprite(key)
-		button.visible=not app.modal and app.screen=="play" and not app.world_map_open and is_instance_valid(sprite) and sprite.is_visible_in_tree()
+		button.visible=not app.modal and app.screen=="play" and not app.world_map_open and not app.map_transition_active and is_instance_valid(sprite) and sprite.is_visible_in_tree()
 		if button.visible:
 			var bounds:Rect2=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
 			var kind:=key.get_slice(":",0)
@@ -617,6 +630,15 @@ func _process(_delta:float)->void:
 			button.position=app.world.get_global_transform_with_canvas()*corner-button.size*.5
 			button.set_meta("sign_anchor",corner)
 			button.visible=bounds.intersects(Rect2(0,0,app.w,app.h).grow(4)) and not hud_occludes(button.get_global_rect())
+
+func draw_sign(panel:Panel)->void:
+	var vacant:bool=not panel.get_node("AssignmentPortrait").visible
+	panel.draw_style_box(Skin201.plate(Color("1d4941") if vacant else Color("f4dca8"),Color("e5b66b"),7),Rect2(3,3,40,38))
+	if vacant:
+		for axis in [Vector2.RIGHT,Vector2.DOWN]:
+			panel.draw_line(Vector2(23,22)-axis*10,Vector2(23,22)+axis*10,Color("ffdd94"),5,true)
+	for x in [5,41]:
+		panel.draw_circle(Vector2(x,22),2,Color("ffd589"))
 
 func fixed_hud_rects()->Array[Rect2]:
 	var rects:Array[Rect2]=[Rect2(VillageHudArt.inset(app),Vector2(312,80)*VillageHudArt.factor(app))]

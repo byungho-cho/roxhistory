@@ -79,10 +79,11 @@ static func cancel(model:GameState,key:String)->bool:
 
 static func valid(entry:Dictionary)->bool:
 	var level:Variant=entry.get("level",1)
-	if not BuildingRules.valid_number(level,1,4,true):return false
+	var ceiling:=BuildingRules.max_level(str(entry.get("kind","hut")))
+	if not BuildingRules.valid_number(level,1,ceiling,true):return false
 	if not entry.has("upgrade"):return true
 	var job:Variant=entry.upgrade
 	if not BuildingRules.valid_clock(job):return false
-	if not BuildingRules.valid_number(job.get("from"),1,3,true) or not BuildingRules.valid_number(job.get("to"),2,4,true):return false
+	if not BuildingRules.valid_number(job.get("from"),1,ceiling-1,true) or not BuildingRules.valid_number(job.get("to"),2,ceiling,true):return false
 	# Historical saves retain their actual paid prices and completion times.
 	return job.from==level and job.to==level+1

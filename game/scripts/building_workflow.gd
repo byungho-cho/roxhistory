@@ -45,7 +45,7 @@ func has_upgrade_art(id: String) -> bool:
 	return upgrade_art_available[id]
 
 static func building_asset_id(kind:String,level:int=1)->String:
-	return "BLD-%s-L%d"%[{"chief":"CHIEF","hut":"HUT","home":"HUT","outpost":"OUTPOST","hearth":"HEARTH","training":"TRAINING","shrine":"SHRINE","farm":"FARM","stone_store":"STONE_STORE","wood_store":"WOOD_STORE"}.get(kind,"HUT"),clampi(level,1,5 if kind=="chief" else 4)]
+	return "BLD-%s-L%d"%[{"chief":"CHIEF","hut":"HUT","home":"HUT","outpost":"OUTPOST","hearth":"HEARTH","training":"TRAINING","shrine":"SHRINE","farm":"FARM","stone_store":"STONE_STORE","wood_store":"WOOD_STORE"}.get(kind,"HUT"),clampi(level,1,maxi(1,BuildingRules.max_level(kind)))]
 static func building_name(kind:String)->String:
 	return {"chief":"촌장집","hut":"주민 움집","home":"주민 움집","outpost":"초소","hearth":"화덕","training":"훈련소","shrine":"신당","farm":"농장","stone_store":"채석장","wood_store":"제재소"}.get(kind,"건물")
 static func cost_text(cost:Dictionary)->String:return "나무 %d개 · 돌 %d개"%[int(cost.get("wood",0)),int(cost.get("stone",0))]
@@ -95,7 +95,7 @@ func show_upgrade_confirmation(key:String,cost:Dictionary,callback:Callable)->vo
 	scroll.add_child(preload("res://scripts/upgrade_popup_content.gd").new(app,str(found.get("kind","chief")),current,cost,callback,confirm_instant_upgrade.bind(key,current+1)))
 	confirmation_overlay=app.overlay
 func upgrade_description(cost:Dictionary,target:int)->String:
-	return "%s\n공사 시간 %d초\n앱을 닫아도 공사가 진행돼요"%[cost_text(cost),int(app.model.building_duration(target))]
+	return "%s\n공사 시간 %d초\n앱을 닫아도 공사가 진행돼요"%[cost_text(cost),int(app.model.building_duration(target,"chief"))]
 func confirm_upgrade(target:int)->bool:
 	if not app.modal or not app.application_active or confirmation_target!=target or not is_instance_valid(confirmation_overlay) or app.overlay!=confirmation_overlay:return false
 	var reason:=upgrade_block_reason(target)
@@ -163,7 +163,7 @@ func _process(delta:float)->void:
 		if app.model.state.has("chief_upgrade") and app.model.chief_upgrade_remaining()<=0:
 			if app.model.finish_chief_upgrade():
 				close_completed_cancellation("chief",true)
-				if app.model.chief_level()<5:show_upgrade_completed("chief",app.model.chief_level())
+				if app.model.chief_level()!=5:show_upgrade_completed("chief",app.model.chief_level())
 		retry_after=.1
 	update_owned_upgrades();update_constructions()
 func confirm_instant_upgrade(key: String, target: int) -> bool:

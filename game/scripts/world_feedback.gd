@@ -43,11 +43,14 @@ func remember(event: String) -> void:
 	events.append(event)
 	if events.size() > 64: events.pop_front()
 
+static func is_wood(node_id:String)->bool:
+	return node_id.trim_prefix("edge_").begins_with("wood")
+
 func begin(kind: String, id := "") -> void:
 	cancel()
 	activity = kind; target = id; elapsed = 0; gather_hit_index = 0; next_hit = DemoPlayer.VILLAGE_HAN.GATHER_CONTACTS[0] if kind=="gather" else HeroMotion.CONTACT
-	sound_cue.emit(("wood" if id.begins_with("wood") else "stone") if kind=="gather" else "build")
-	world.player.hybrid.work_kind = ("wood" if id.begins_with("wood") else "stone") if kind == "gather" else "build"
+	if kind=="build":sound_cue.emit("build")
+	world.player.hybrid.work_kind = ("wood" if is_wood(id) else "stone") if kind == "gather" else "build"
 	world.player.external_work_clock = true
 	preview_progress = 0
 	preview.visible = kind == "build"
@@ -68,7 +71,7 @@ func update_work(seconds: float, total: float) -> void:
 		var color := Color("d9ad6b")
 		if activity == "gather" and world.art_nodes.has(target):
 			point = world.art_nodes[target].position+Vector2(0,-35)
-			color = Color("d4bd92") if target.begins_with("wood") else Color("b6b7a4")
+			color = Color("d4bd92") if is_wood(target) else Color("b6b7a4")
 		# Particles originate at the rendered tool head, not the object's center
 		# several pixels away. Object sway and the matching sound share this beat.
 		if activity=="gather" and world.player.use_3d:
@@ -82,15 +85,17 @@ func update_work(seconds: float, total: float) -> void:
 		resource_impact_point = point
 		if activity=="gather" and world.art_nodes.has(target):
 			resource_impact_point=world.art_nodes[target].position+Vector2(0,-18)
-		if story_details and activity=="gather":struck(resource_impact_point,target.begins_with("wood"))
-		else:burst(resource_impact_point,color,6,0.40,("wood" if target.begins_with("wood") else "stone") if activity=="gather" else "wood")
+		if story_details and activity=="gather":struck(resource_impact_point,is_wood(target))
+		else:burst(resource_impact_point,color,6,0.40,("wood" if is_wood(target) else "stone") if activity=="gather" else "wood")
 		if activity=="gather":
-			if not story_details:burst(resource_impact_point,Color(.62,.53,.38,.22) if target.begins_with("wood") else Color(.65,.66,.64,.20),3,.30,"dust")
+			if not story_details:burst(resource_impact_point,Color(.62,.53,.38,.22) if is_wood(target) else Color(.65,.66,.64,.20),3,.30,"dust")
 		else:
 			burst(world.site.position+Vector2(0,-35),Color(.76,.65,.46,.28),12,.65,"dust")
 			burst(world.site.position+Vector2(0,-70),Color(1,.8,.34,.7),8,.6)
 		remember("impact:"+activity)
 		if activity=="gather":
+			# Each town171 recording is a single hit, not a three-hit track.
+			sound_cue.emit("wood" if is_wood(target) else "stone")
 			gather_hit_index+=1
 			next_hit=DemoPlayer.VILLAGE_HAN.GATHER_CONTACTS[gather_hit_index] if gather_hit_index<DemoPlayer.VILLAGE_HAN.GATHER_CONTACTS.size() else INF
 		else:
@@ -116,7 +121,7 @@ func burst(at: Vector2, color: Color, count: int, lifetime: float, material_kind
 	if particles.size() > 120: particles = particles.slice(particles.size()-120)
 
 func gathered(id: String) -> void:
-	var kind := "wood" if id.begins_with("wood") else "stone"
+	var kind := "wood" if is_wood(id) else "stone"
 	var at: Vector2 = world.art_nodes[id].position+Vector2(0,-35)
 	burst(at,Color("f4d58b"),5,0.45)
 	remember("credit:"+kind)
@@ -144,7 +149,7 @@ func _process(delta: float) -> void:
 	if activity == "gather" and world.art_nodes.has(target):
 		var item:Node2D=world.art_nodes[target].get_child(0)
 		if story_details:
-			var wood:=target.begins_with("wood")
+			var wood:=is_wood(target)
 			var dir:=signf(world.art_nodes[target].position.x-world.player.position.x)
 			var k:=minf(1.,shock_time/(.51 if wood else .23))
 			item.rotation=dir*(.061 if wood else .036)*sin(k*TAU*1.21)*pow(1.-k,2.)

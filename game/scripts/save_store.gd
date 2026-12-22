@@ -40,13 +40,13 @@ func valid(s: Variant) -> bool:
 	if s.has("diamonds") and not BuildingRules.valid_number(s.diamonds,0,BuildingRules.MAX_RESOURCE,true):return false
 	if s.has("hut_style") and not BuildingRules.valid_number(s.hut_style,0,2,true):return false
 	var hq:Variant=s.get("chief_level",0 if s.get("hq_can_be_absent",false) else 1)
-	if not BuildingRules.valid_number(hq,0 if s.get("hq_can_be_absent",false) else 1,5,true):return false
+	if not BuildingRules.valid_number(hq,0 if s.get("hq_can_be_absent",false) else 1,BuildingRules.max_level("chief"),true):return false
 	if s.has("dawn210_pending") and (hq!=5 or not s.dawn210_pending is bool):return false
 	if s.has("chief_position") and not BuildingRules.valid_position(s.chief_position):return false
 	if s.has("chief_upgrade"):
 		var job:Variant=s.chief_upgrade
 		if not BuildingRules.valid_clock(job):return false
-		if not BuildingRules.valid_number(job.get("from"),1,4,true) or not BuildingRules.valid_number(job.get("to"),2,5,true):return false
+		if not BuildingRules.valid_number(job.get("from"),1,BuildingRules.max_level("chief")-1,true) or not BuildingRules.valid_number(job.get("to"),2,BuildingRules.max_level("chief"),true):return false
 		if job.from!=hq or job.to!=hq+1:return false
 	for serial in ["outpost_serial","home_serial","construction_serial"]:
 		if s.has(serial) and not BuildingRules.valid_number(s[serial],0,BuildingRules.MAX_RESOURCE,true):return false

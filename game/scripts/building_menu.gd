@@ -380,7 +380,7 @@ func refresh_info(owned:Dictionary)->void:
 		if parts.size()>2:status=" · ".join(parts.slice(0,2))+"\n"+" · ".join(parts.slice(2))
 	heading.text=BuildingWorkflow.building_name(kind)
 	tip_level.text="Lv. %d"%level
-	tip_icon.texture=BuildingVisuals.shrine_texture(app.model.chief_level()) if kind=="shrine" else BuildingVisuals.texture(kind,level)
+	tip_icon.texture=BuildingVisuals.shrine_texture(app.model.chief_level()) if kind=="shrine" else BuildingVisuals.texture(kind,level,app.model.chief_level()>=5)
 	tip_icon.visible=tip_icon.texture!=null
 	var housing:=kind in ["hut","home"]
 	tip_total.visible=housing

@@ -203,7 +203,7 @@ func pose_axe_and_arms(dt:float):
  var wr=0.;var wl=0.
  var p=clampf(mode_age/maxf(.01,mode_duration),0.,1.)
  if mode=="draw":
-  var f=smoothstep(.26,1.,p)
+  var f=smoothstep(.09,1.,p)
   wanted=back.interpolate_with(ready,f)
   wanted.origin+=model.global_basis.y.normalized()*.12*sin(PI*f)
   wr=lerpf(draw_right_weight,1.,smoothstep(0.,.70,p));wl=lerpf(draw_left_weight,1.,smoothstep(.50,.94,p))

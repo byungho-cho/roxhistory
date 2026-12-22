@@ -2,8 +2,8 @@ extends HybridCharacter
 
 const V3Adapter := preload("res://scripts/village_han_v3/adapter.gd")
 const ANGRY := preload("res://assets/characters/village_han_v3/Han-Village-Angry-Existing.res")
-const GATHER_PREPARE_SECONDS := 1.2
-const GATHER_DRAW_SECONDS := .8
+const GATHER_PREPARE_SECONDS := .52
+const GATHER_DRAW_SECONDS := .46
 const GATHER_STOW_SECONDS := .8
 var v3_adapter: Node
 var v3_post_age := INF

@@ -63,9 +63,9 @@ func chief_upgrade_cost() -> Dictionary:
 	return building_cost("chief",chief_level()+1)
 
 func can_upgrade_chief() -> bool:
-	if state.is_empty() or chief_level()<1 or chief_level()>=5 or state.has("chief_upgrade") or not builder_available():return false
+	if state.is_empty() or chief_level()<1 or chief_level()>=BuildingRules.max_level("chief") or state.has("chief_upgrade") or not builder_available():return false
 	var cost:=chief_upgrade_cost()
-	if cost.is_empty() or (chief_level()==4 and not dawn_capacity(cost)):return false
+	if cost.is_empty() or not dawn_capacity(cost):return false
 	return state.wood>=cost.wood and state.stone>=cost.stone
 
 func chief_upgrade_duration(target_level:int) -> float:
@@ -617,6 +617,7 @@ func building_requirement(kind:String,check_resources:bool=true)->String:
 	if not reason.is_empty():return reason
 	if not check_resources:return ""
 	var cost:=building_cost(kind,1)
+	if not dawn_capacity(cost):return ResourceStorage.capacity_hint(self,cost)
 	if state.wood<cost.wood or state.stone<cost.stone:return "나무 %d개와 돌 %d개가 필요해요" % [cost.wood,cost.stone]
 	return ""
 
@@ -626,15 +627,14 @@ func upgrade_requirement(key:String="chief",check_resources:bool=true)->String:
 	if found.kind in ["stone_store","wood_store"] and not BuildingRules.STORAGE_TIMING_CONFIRMED:return "저장 건물 공사 시간 확인 대기 중"
 	var level:=int(found.data.get("level",1))
 	if found.data.has("upgrade"):return "이미 업그레이드 중이에요"
-	if found.kind=="shrine" and chief_level()<5:return "고조선 시대에 승급할 수 있어요"
-	if level>=(5 if key=="chief" else 4):return "최고 레벨이에요"
-	if key!="chief" and level>=chief_level():return "촌장집 Lv.%d 필요" % (level+1)
+	if level>=BuildingRules.max_level(found.kind):return "최고 레벨이에요"
+	var minimum:=BuildingRules.minimum_chief(found.kind,level+1)
+	if chief_level()<minimum:return "촌장집 Lv.%d 필요"%minimum
 	if not builder_available():return "건설자 1명이 작업 중이에요"
 	var cost:=building_cost(found.kind,level+1)
 	if cost.is_empty():return "승급 준비 중이에요"
 	if not check_resources:return ""
-	if key=="chief" and level==4 and not dawn_capacity(cost):
-		return "제재소 확장 필요" if ResourceStorage.capacity(self,"wood")<cost.wood else "채석장 확장 필요"
+	if not dawn_capacity(cost):return ResourceStorage.capacity_hint(self,cost)
 	if state.wood<cost.wood or state.stone<cost.stone:return "나무 %d개와 돌 %d개가 필요해요" % [cost.wood,cost.stone]
 	return ""
 

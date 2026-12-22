@@ -1,7 +1,6 @@
 class_name ResourceStorage
 extends RefCounted
 const STORE_KINDS:={"wood":"wood_store","stone":"stone_store"}
-const LIMITS:=[300,500,1000,2000]
 static func building(model:GameState,kind:String)->Dictionary:
 	for item in model.facilities():
 		if item.kind==STORE_KINDS.get(kind,""):return item
@@ -9,10 +8,11 @@ static func building(model:GameState,kind:String)->Dictionary:
 static func capacity(model:GameState,kind:String)->int:
 	if kind=="grain":
 		var total:=100
-		for home in model.homes():total+=100*clampi(int(home.get("level",1)),1,4)
+		for farm in model.facilities():
+			if farm.kind=="farm":total+=BuildingRules.storage("farm",int(farm.get("level",1)))
 		return total
 	var store:=building(model,kind)
-	return LIMITS[clampi(int(store.get("level",1)),1,4)-1] if not store.is_empty() else 100
+	return BuildingRules.storage(STORE_KINDS[kind],int(store.get("level",0)))
 static func room(model:GameState,kind:String)->int:
 	return maxi(0,capacity(model,kind)-int(model.state.get(kind,0)))
 static func receive(model:GameState,next:Dictionary,kind:String,amount:int)->int:
@@ -36,18 +36,23 @@ static func delivery_name(model:GameState,kind:String)->String:
 	if building(model,kind).is_empty():return "촌장집"
 	return "제재소" if kind=="wood" else "채석장"
 
+static func capacity_hint(model:GameState,cost:Dictionary)->String:
+	var issues:=PackedStringArray()
+	for kind in STORE_KINDS:
+		var limit:=capacity(model,kind)
+		var price:=int(cost.get(kind,0))
+		if price>limit:
+			issues.append("%s 확장 필요 %d/%d"%["제재소" if kind=="wood" else "채석장",limit,price])
+	return " · ".join(issues)
+
 static func shortage_hint(model:GameState,cost:Dictionary)->String:
+	var limits:=capacity_hint(model,cost)
+	if not limits.is_empty():return limits
 	var missing:=PackedStringArray()
 	var sources:=PackedStringArray()
 	for kind in ["wood","stone"]:
 		var price:=int(cost.get(kind,0))
 		if price<=int(model.state.get(kind,0)):continue
-		if price>capacity(model,kind):
-			var store:Dictionary=building(model,kind)
-			var name:="제재소" if kind=="wood" else "채석장"
-			if store.is_empty():return "저장 한도 초과 · "+name+" 건설 필요"
-			if int(store.level)<LIMITS.size():return "저장 한도 초과 · "+name+" 확장 필요"
-			return "저장 한도를 초과했어요"
 		missing.append(kind)
 		sources.append("나무" if kind=="wood" else "바위")
 	if missing.is_empty():return ""

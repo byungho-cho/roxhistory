@@ -76,7 +76,7 @@ func _ready() -> void:
 	var fade := create_tween()
 	fade.tween_property(glow_art,"modulate:a",1.0,.24)
 	fade.tween_property(glow_art,"modulate:a",.56,.66)
-	var image := BuildingVisuals.shrine_texture(app.model.chief_level()) if kind=="shrine" else BuildingWorkflow.approved_texture(BuildingWorkflow.building_asset_id(kind,current+1))
+	var image := BuildingVisuals.texture(kind,current+1,app.model.chief_level()>=5)
 	if image:
 		var atlas := AtlasTexture.new()
 		atlas.atlas=image
@@ -95,13 +95,15 @@ func _ready() -> void:
 	match kind:
 		"chief":
 			if current==4:detail="고조선 시대 개막"
+			elif current>=5:detail="일반 건물 승급 상한  Lv.%d → Lv.%d"%[current,current+1]
 			elif current < DemoConfig.MAX_RESIDENT_HOMES:
 				detail = "건설 가능 움집"
 		"hut":
 			var limits := [1,2,3,5]
-			detail = "주민 수용  %d → %d" % [limits[current-1],limits[current]]
-		"wood_store","stone_store":
-			detail = "저장 한도  %d → %d\n주민 배정  %d → %d" % [ResourceStorage.LIMITS[current-1],ResourceStorage.LIMITS[current],current,current+1]
+			if current<limits.size():detail = "주민 수용  %d → %d" % [limits[current-1],limits[current]]
+		"wood_store","stone_store","farm":
+			detail = "저장 한도  %d → %d" % [BuildingRules.storage(kind,current),BuildingRules.storage(kind,current+1)]
+			if kind!="farm" and current<4:detail+="\n주민 배정  %d → %d"%[current,current+1]
 	var unlocks: Array[String] = []
 	if kind=="chief":
 		for building: String in BuildingRules.REQUIRED_HQ:
@@ -174,7 +176,7 @@ func _ready() -> void:
 		add_shortage_art(item,amount,resource)
 	var seconds := int(app.model.building_duration(current+1,kind))
 	var time := "%d초" % seconds if seconds<60 else "%d분" % (seconds/60)
-	if seconds>=3600 and seconds%3600==0:time="%d시간" % (seconds/3600)
+	if seconds>=3600:time="%d시간"%[seconds/3600]+("%d분"%[(seconds%3600)/60] if seconds%3600!=0 else "")
 	action(Rect2(282,300,176,44),"즉시 업그레이드",str(BuildingRules.INSTANT_DIAMOND_COST),preload(UPDATE_ART+"diamond-premium-illustrated.png"),true)
 	action(Rect2(476,300,176,44),"업그레이드",time,preload(UPDATE_ART+"hourglass-teal-amber-illustrated.png"),false)
 	unsupported_notice=FigmaArt.text(art,"",Rect2(0,300,272,44),14,FigmaArt.BODY,Color("f4e7cc"))
@@ -222,9 +224,11 @@ func refresh_cost_ink() -> void:
 		amount.text = "%d/%d"%[required-missing,required] if required>0 else "0"
 		amount.add_theme_color_override("font_color",SHORTAGE_INK if missing>0 else COST_INK)
 		var badge: Label = shortage_labels[resource]
-		badge.text = "%d 부족"%missing if missing>0 else ""
-		badge.visible = missing>0
-	var lacks:=resource_deficit("wood")>0 or resource_deficit("stone")>0
+		var limited:=required>ResourceStorage.capacity(app.model,resource)
+		badge.text = "한도 부족" if limited else ("%d 부족"%missing if missing>0 else "")
+		badge.visible = limited or missing>0
+		amount.add_theme_font_size_override("font_size",12 if amount.text.length()>10 else 16)
+	var lacks:=not ResourceStorage.capacity_hint(app.model,costs).is_empty() or resource_deficit("wood")>0 or resource_deficit("stone")>0
 	for b in footer_buttons:
 		if b.has_meta("lacks_material") and b.get_meta("lacks_material")==lacks:continue
 		b.set_meta("lacks_material",lacks)
@@ -236,7 +240,7 @@ func refresh_cost_ink() -> void:
 
 func play_shortage() -> bool:
 	refresh_cost_ink()
-	if resource_deficit("wood")<=0 and resource_deficit("stone")<=0: return false
+	if ResourceStorage.capacity_hint(app.model,costs).is_empty() and resource_deficit("wood")<=0 and resource_deficit("stone")<=0: return false
 	app.audio.cue("upgrade_insufficient")
 	show_instant_notice(ResourceStorage.shortage_hint(app.model,costs))
 	if app.reduced_ui_motion(): return true
@@ -281,7 +285,7 @@ func request_instant_upgrade() -> void:
 		refresh_cost_ink()
 
 func show_instant_notice(message: String) -> void:
-	unsupported_notice.text = message
+	unsupported_notice.text = message.replace(" · ","\n")
 	if notice_fade and notice_fade.is_valid():notice_fade.kill()
 	unsupported_notice.modulate.a=1.0
 	notice_fade=create_tween()
@@ -319,7 +323,7 @@ func action(rect: Rect2, title: String, value: String, icon: Texture2D, locked: 
 	var icon_x := 12.0 if locked else 15.0
 	app.picture(button,icon,Rect2(icon_x,9,25,25))
 	var ink := Color("fff3df") if locked else Color("472e1d")
-	FigmaArt.text(button,value,Rect2(icon_x+30,0,34,42),14,FigmaArt.BODY,ink,false)
+	FigmaArt.text(button,value,Rect2(icon_x+26,0,50,42),11 if value.length()>4 else 13,FigmaArt.BODY,ink,false)
 	FigmaArt.text(button,title,Rect2(66.0 if locked else 78.0,0,104,42),15,FigmaArt.BODY,ink,false)
 
 	for node in button.get_children():

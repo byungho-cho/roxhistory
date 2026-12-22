@@ -5,6 +5,7 @@ var app:Node
 var zoom:=1.0
 var bridge:=1.0
 var center:=Vector2.ZERO
+var regional_origin:=Vector2.ZERO
 var fingers:Dictionary={}
 var mouse_down:=false
 var middle_down:=false
@@ -87,9 +88,10 @@ func zoom_at(at:Vector2,value:float)->void:
 			value=maxf(1.74,zoom)
 	if pinch_site==app.model.state.region:value=minf(value,1.)
 	var from_far:=zoom<1.
+	if not from_far and value<1.:regional_origin=center
 	var anchor:=center+(at-size*.5)/zoom
 	zoom=clampf(value,1.0 if natural_only or app.atlas.selecting() else FAR,2.85)
-	center=Vector2.ZERO if from_far and zoom>=1. else anchor-(at-size*.5)/zoom
+	center=regional_origin if from_far and zoom>=1. else anchor-(at-size*.5)/zoom
 	clamp_camera()
 	queue_redraw()
 	if enter:app.toggle_world_map(fingers.duplicate(),distance,fingers.is_empty())
@@ -224,7 +226,7 @@ func _process(delta:float)->void:
 		snap_elapsed=-1.
 		return
 	var u:=snap_elapsed/snap_duration
-	set_atlas_log_zoom(lerpf(snap_start,log(snap_target),u*(2.-u)))
+	set_atlas_log_zoom(lerpf(snap_start,log(snap_target),smoothstep(0.,1.,u)))
 
 const RELIEF=preload("res://assets/figma-latest/94b86.png")
 var overview:RegionSelection
@@ -307,8 +309,9 @@ func settle_visit(enter:bool)->void:
 	if not enter:route.tween_callback(func():visiting="";update_overview();queue_redraw())
 
 func set_atlas_log_zoom(v:float)->void:
+	if zoom>=1. and v<0.:regional_origin=center
 	zoom=FAR if is_equal_approx(v,log(FAR)) else exp(v)
-	if zoom>=1.:center=Vector2.ZERO
+	if zoom>=1.:center=regional_origin if snap_elapsed>=0. else Vector2.ZERO
 	clamp_camera()
 	queue_redraw()
 
@@ -443,7 +446,9 @@ func clamp_camera()->void:
 		# Pull the home marker to its geographic location as the local map recedes.
 		var home:=(location(0)-Vector2.ONE*.5)*span()
 		var focus:=framing.project(locality())-size*.5
-		center=(home-focus/zoom)*smoothstep(0.,1.,log(zoom)/log(FAR))
+		var t:=smoothstep(0.,1.,log(zoom)/log(FAR))
+		center=regional_origin.lerp(home-focus/zoom,t)
+		if t>=1.:regional_origin=Vector2.ZERO
 		return
 	var cap:Vector2=(span()-size/zoom).max(Vector2.ZERO)*.5
 	center=center.clamp(-cap,cap)

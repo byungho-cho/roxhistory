@@ -31,7 +31,7 @@ static func tick(model:GameState,seconds:float)->bool:
 		var previous_phase:String=cycle.phase
 		cycle.elapsed=minf(float(cycle.elapsed)+seconds,PREPARATION if cycle.phase=="prepare" else GROWTH)
 		if cycle.phase=="prepare" and cycle.elapsed>=PREPARATION:
-			cycle.phase="grow";cycle.elapsed=0.0;cycle.cycle_level=int(farm.get("level",1));cycle.cuts=0
+			cycle.phase="grow";cycle.elapsed=0.0;cycle.cycle_level=clampi(int(farm.get("level",1)),1,YIELDS.size());cycle.cuts=0
 		elif cycle.phase=="grow" and cycle.elapsed>=GROWTH:cycle.phase="ready"
 		next.farm_cycles[key]=cycle
 		updated.append(key)
