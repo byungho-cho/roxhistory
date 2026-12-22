@@ -160,7 +160,7 @@ func refresh(error:=""):
 	W.label(left,"강화 한도  +%d"%cap,Rect2(194,94,109,40),17,W.DIM)
 	W.rule(left,26,151,272)
 
-	var stats:=HeroGrowth.stats_at(selected,offer.level)
+	var stats:=HeroGrowth.stats_at(selected,offer.level,HeroGrowth.has_breakthrough(app.model.state,selected))
 	var values:=[stats.attack,roundi(stats.skill*.5) if selected=="uram" else stats.skill,stats.get("chain",stats.skill)]
 	if selected=="saebom":
 		var cloud=preload("res://scripts/saebom_rally_cloud.gd")

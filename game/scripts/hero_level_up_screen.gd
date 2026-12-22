@@ -99,6 +99,8 @@ const SILVER_LOCK := preload(FINAL_ART+"lock-silver.png")
 const Readiness := preload("res://scripts/hunt_readiness_art.gd")
 
 var app
+var break_page
+var meat_icon
 var board: Control
 var world_view: Control
 var active_scene: Control
@@ -515,7 +517,7 @@ func make_growth() -> void:
 		text_at(growth_panel,"→",Rect2(230,y,30,30),18,Color("a8bdb8"),HORIZONTAL_ALIGNMENT_CENTER)
 		after_text.append(text_at(growth_panel,"",Rect2(267,y,70,30),21,Color("c1e0a3"),HORIZONTAL_ALIGNMENT_RIGHT,true))
 		panel_at(growth_panel,Rect2(26,y+38,311,1),Color("b7c9ca40"))
-	app.picture(growth_panel,DemoArt.icon("meat"),Rect2(26,342,37,35))
+	meat_icon=app.picture(growth_panel,DemoArt.icon("meat"),Rect2(26,342,37,35))
 	meat_text=text_at(growth_panel,"",Rect2(167,345,170,30),20,Color("f1d6a1"),HORIZONTAL_ALIGNMENT_RIGHT,true)
 	upgrade=action(growth_panel,Rect2(26,422,311,68),"FeedHero",Callable())
 	growth_hint=text_at(growth_panel,"",Rect2(14,377,335,36),20,Color("dbe9e7"),HORIZONTAL_ALIGNMENT_CENTER)
@@ -644,6 +646,12 @@ func make_roster() -> void:
 		panel_at(card,Rect2(7.5,7.5,26,26),Color("2e4856e6"),Color("a0b8b0a8"),1,5).name="RoleBadgeRim"
 		var badge:TextureRect=app.picture(card,Readiness.role_texture(DATA[i][3]),Rect2(9.5,9.5,22,22));badge.name="RoleBadge";roster_roles.append(badge)
 		var lock:TextureRect=app.picture(card,SILVER_LOCK,Rect2(72.8,9.5,17.4,22));locks.append(lock)
+		var mark=Control.new()
+		mark.name="Ascended"
+		mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		card.add_child(mark)
+		mark.position=Vector2(83,18)
+		mark.draw.connect(draw_awakened.bind(mark))
 	swipe_card_hint=panel_at(roster_content,Rect2(0,0,102,102),Color.TRANSPARENT,GOLD,3,11);swipe_card_hint.hide()
 
 func layout_roster()->void:
@@ -666,6 +674,8 @@ func refresh() -> void:
 	for i in roster.size():
 		var unlocked := HeroGrowth.owns(state, HeroGrowth.HEROES[i])
 		var active := i == selected
+		var emblem=roster[i].get_node_or_null("Ascended")
+		if emblem:emblem.visible=unlocked and HeroGrowth.has_breakthrough(state,HeroGrowth.HEROES[i])
 		var card := roster[i]
 		card.get_node("Portrait").modulate.a = 1.0 if unlocked else 0.48 if i >= 3 else 0.75
 		locks[i].visible = not unlocked
@@ -688,7 +698,7 @@ func refresh() -> void:
 	var id: String = HeroGrowth.HEROES[selected]
 	var preview_only := not HeroGrowth.owns(state, id)
 	var progress := {"level": 1, "xp": 0} if preview_only else HeroGrowth.read(state, id)
-	var limit := HeroGrowth.cap(state)
+	var limit := HeroGrowth.cap(state,id)
 	var has_next: bool = int(progress.level) < limit
 	var need := HeroGrowth.needed_at(progress.level) if has_next else 0
 	var stats := HeroGrowth.equipped(state, id, progress.level)
@@ -731,6 +741,10 @@ func refresh() -> void:
 	skill_art[0].modulate.a=1.;skill_value[0].modulate.a=1.
 	skill_value[0].text="도발 · 피해 %d"%int(stats.get("taunt",roundi(stats.skill*.5))) if id=="uram" else "피해 %d"%int(stats.skill)
 	skill_value[1].text="반격 피해 %d"%int(stats.chain) if id=="uram" else "공격 +20% · 5초" if id=="saebom" else "피해 %d"%int(stats.get("chain",stats.skill))
+	if id=="gahui":
+		growth_stat_names[2].text="치유"
+		before_text[2].text=str(HeroGrowth.gahui_heal(stats.hp,progress.level))
+		after_text[2].text=str(HeroGrowth.gahui_heal(next_stats.hp,progress.level+int(has_next)))
 	if PREVIEW_SKILLS.has(selected):
 		for i in 2:skill_value[i].text=PREVIEW_SKILLS[selected][i][1]
 	var chain_available: bool = selected != 0 or app.chapter_one_story_completions().get("ch1-01", false)
@@ -739,6 +753,32 @@ func refresh() -> void:
 	skill_art[1].modulate.a = 1.0 if chain_available else 0.78
 	skill_value[1].modulate.a = skill_art[1].modulate.a
 	if upgrade.disabled: stop_hold()
+	meat_icon.visible=true
+	if HeroGrowth.can_breakthrough(state,id):
+		upgrade.disabled=false
+		upgrade.get_node("ApprovedCTA").show()
+		status_plate.hide()
+		cta_label.text="한계 돌파"
+		cta_label.add_theme_color_override("font_color",Color("352313"))
+		upgrade.accessibility_name=cta_label.text
+		remaining_text.text="돌파 가능"
+		growth_hint.text="돌파하면 Lv.30까지 성장해요"
+		meat_icon.hide()
+		var manual_name=HeroGrowth.Manuals.key(id)
+		meat_text.text="%s 비기  %d / 3권"%[manual_name,state.dungeon_books[manual_name]]
+		var improved=HeroGrowth.preview_breakthrough(state,id)
+		for k in 3:
+			after_text[k].text=str(improved[HeroGrowth.STATS[k]])
+			after_text[k].add_theme_color_override("font_color",GOLD)
+
+		if id=="gahui":after_text[2].text=str(HeroGrowth.gahui_heal(improved.hp,20))
+	elif HeroGrowth.Manuals.eligible(id) and limit==20 and not preview_only and progress.level==20 and GameState.gate_ready(state):
+		var manual_name=HeroGrowth.Manuals.key(id)
+		meat_icon.hide()
+		meat_text.text="%s 비기  %d / 3권"%[manual_name,state.get("dungeon_books",{}).get(manual_name,0)]
+		growth_hint.text="반구대에서 비기를 모으세요"
+		cta_label.text="비기 부족"
+		upgrade.accessibility_name=cta_label.text
 
 func style_chain_skill(available: bool) -> void:
 	skill_back[1].add_theme_stylebox_override("panel",style(Color.TRANSPARENT,Color.TRANSPARENT,0,14))
@@ -896,6 +936,11 @@ func cancel_valley_drag() -> void:
 	valley_anim.chain().tween_callback(flush_transition_tap)
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(break_page):
+		if event.is_action_pressed("ui_cancel"):
+			break_page.dismiss()
+			get_viewport().set_input_as_handled()
+		return
 	if not is_visible_in_tree() or not app.application_active or app.modal:
 		clear_transition_tap()
 		return
@@ -987,6 +1032,14 @@ func pointer(index: int, point: Vector2, pressed: bool) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if pressed and upgrade.get_global_rect().has_point(point):
+		if not is_instance_valid(break_page) and HeroGrowth.can_breakthrough(app.model.state,HeroGrowth.HEROES[selected]):
+			stop_hold()
+			break_page=preload("res://scripts/awakening87/ritual.gd").new()
+			break_page.host=self
+			board.add_child(break_page)
+			break_page.z_index=60
+			get_viewport().set_input_as_handled()
+			return
 		if held == NONE and not upgrade.disabled:
 			held = index
 			hold_seconds = 0.0
@@ -1184,8 +1237,8 @@ func feed(amount: int = 1) -> void:
 		app.audio.cue("hero_rise")
 		cancel_celebration()
 		var id: String = HeroGrowth.HEROES[selected]
-		var from := HeroGrowth.stats_at(id, result.before.level)
-		var to := HeroGrowth.stats_at(id, result.after.level)
+		var from := HeroGrowth.equipped(app.model.state,id,result.before.level)
+		var to := HeroGrowth.equipped(app.model.state,id,result.after.level)
 		celebration_text.text = "Lv. %d 달성!" % int(result.after.level)
 		var counter_stat := id == "uram"
 		celebration_stats.text = ("체력 %+d · 공격 %+d · 반격 %+d" if counter_stat else "체력 %+d · 공격 %+d · 스킬 %+d") % [to.hp - from.hp, to.attack - from.attack, (to.chain - from.chain) if counter_stat else (to.skill - from.skill)]
@@ -1269,3 +1322,10 @@ func action(parent: Control, rect: Rect2, key: String, callback: Callable) -> Bu
 	if callback.is_valid(): button.pressed.connect(callback)
 	place(parent, button, rect)
 	return button
+
+func draw_awakened(m):
+	var gold=Color("ffdb82")
+	m.draw_circle(Vector2.ZERO,13,Color("102033"),true,-1,true)
+	m.draw_arc(Vector2.ZERO,12,0,TAU,36,gold,1.6,true)
+	m.draw_colored_polygon([Vector2.UP*9,Vector2.RIGHT*5,Vector2.DOWN*9,Vector2.LEFT*5],gold)
+	m.draw_polyline([Vector2(-8,0),Vector2(0,7),Vector2(8,0)],Color("ffe4ad"),1.2,true)

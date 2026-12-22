@@ -55,7 +55,7 @@ func run() -> void:
 		var stats := HeroGrowth.stats_at(id,1)
 		check([stats.hp,stats.attack] == base,"level 1 stats "+id)
 		check(HeroGrowth.stats_at(id,2).hp == roundi(base[0]*1.3),"preserve growth "+id)
-	check(HeroGrowth.cap({}) == 5 and HeroGrowth.MAX_LEVEL == 20, "preserve chapter cap")
+	check(HeroGrowth.cap({}) == 5 and HeroGrowth.cap({"hunt_entered_chapter":5},"han") == 20 and HeroGrowth.MAX_LEVEL == 30, "preserve chapter cap")
 	var han_skill := {1:93, 5:266, 10:811}
 	for level: int in han_skill:
 		check(HeroGrowth.stats_at("han", level).skill == han_skill[level], "Han 2SP at Lv.%d" % level)

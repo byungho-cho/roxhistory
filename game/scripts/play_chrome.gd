@@ -639,7 +639,7 @@ func draw_quest_flights() -> void:
 func profile_values()->Dictionary:
 	var state:Dictionary=app.model.state
 	var growth:=HeroGrowth.read(state,"han")
-	var needed:=HeroGrowth.needed_at(growth.level) if growth.level<HeroGrowth.cap(state) else 0
+	var needed:=HeroGrowth.needed_at(growth.level) if growth.level<HeroGrowth.cap(state,"han") else 0
 	return {"name":str(state.get("player_name",state.get("name","새벽"))),"level":growth.level,
 		"xp":clampf(float(growth.xp)/needed,0,1) if needed>0 else 1.0,
 		"settlement":clampf(app.model.built_count()/3.0,0,1)}

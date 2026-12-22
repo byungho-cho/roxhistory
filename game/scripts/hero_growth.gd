@@ -18,11 +18,43 @@ const BASE_STATS := {
 
 # S40700 provisional rules for the 0.313.314 review.
 const XP_PER_MEAT := 1
-const MAX_LEVEL := 20
+const MAX_LEVEL := 30
 const FAST_FEED_FRACTION := 0.10
-const XP_TO_NEXT := [10,20,35,55,75,95,120,150,185,210,230,250,270,290,310,330,350,370,390]
+const XP_TO_NEXT := [10,20,35,55,75,95,120,150,185,210,230,250,270,290,310,330,350,370,390,500,600,700,800,900,1100,1300,1500,1700,1900]
 
-static func cap(state:Dictionary)->int:
+const Manuals=preload("res://scripts/awakening87/manuals.gd")
+const BREAK_COST=Manuals.COST
+static func has_breakthrough(state:Dictionary,id:String)->bool:
+	var flags=state.get("hero_breakthroughs",{})
+	return Manuals.eligible(id) and flags is Dictionary and flags.get(id,0)==1
+
+static func can_breakthrough(state:Dictionary,id:String)->bool:
+	if not state.get("hero_breakthroughs",{}) is Dictionary or not state.get("dungeon_books",{}) is Dictionary:return false
+	var stock=state.get("dungeon_books",{}).get(Manuals.key(id),0)
+	if not BuildingRules.valid_number(stock,0,BuildingRules.MAX_RESOURCE,true):return false
+	return Manuals.eligible(id) and not has_breakthrough(state,id) and GameState.gate_ready(state) and id in Story.replay_opening_party(state.get(Story.CLEARS_KEY,{}),state.get(Story.RECRUITS_KEY,[])) and read(state,id).level==20 and int(state.get("dungeon_books",{}).get(Manuals.key(id),0))>=BREAK_COST
+
+static func preview_breakthrough(state:Dictionary,id:String)->Dictionary:
+	var s=state.duplicate(true)
+	var flags:Dictionary=s.get("hero_breakthroughs",{})
+	flags[id]=1
+	s.hero_breakthroughs=flags
+	return equipped(s,id,20)
+
+static func try_breakthrough(model,id:String)->bool:
+	if model.busy or not can_breakthrough(model.state,id):return false
+	var s:Dictionary=model.state.duplicate(true)
+	s.dungeon_books[Manuals.key(id)]-=BREAK_COST
+	var flags:Dictionary=s.get("hero_breakthroughs",{})
+	flags[id]=1
+	s.hero_breakthroughs=flags
+	model.busy=true
+	var ok:bool=model.commit(s)
+	model.busy=false
+	return ok
+
+static func cap(state:Dictionary,id:String="")->int:
+	if has_breakthrough(state,id):return 30
 	return 5*clampi(int(state.get("hunt_entered_chapter",1)),1,4)
 
 static func owns(state: Dictionary, id: String) -> bool:
@@ -50,13 +82,14 @@ static func secondary_effect_multiplier(level: int) -> float:
 	# Legacy combat and separate effects such as Saebom's wind retain their tuning.
 	return (19 + clampi(level, 1, 20)) / 20.0
 
-static func stats_at(id: String, level: int) -> Dictionary:
+static func stats_at(id: String, level: int, passed:bool=false) -> Dictionary:
 	var base: Dictionary = BASE_STATS.get(id, {})
 	if base.is_empty(): return {}
 	# Compute from Lv.1; only round the final value. Feeding still stops at MAX_LEVEL.
 	var steps := clampi(level, 1, 20) - 1
 	var factor := pow(1.30, mini(4, steps)) * pow(1.25, clampi(steps-4,0,5))
 	for lv in range(11,steps+2):factor *= (133-lv)/100.0
+	if passed and level>=20:factor*=Manuals.BONUS*pow(1.04,clampi(level-20,0,10))
 	var stats := {}
 	for key in STATS:
 		stats[key] = roundi(base[key] * factor)
@@ -67,7 +100,7 @@ static func stats_at(id: String, level: int) -> Dictionary:
 	return stats
 
 static func equipped(state:Dictionary,id:String,level:int)->Dictionary:
-	var stats:=stats_at(id,level)
+	var stats:=stats_at(id,level,has_breakthrough(state,id))
 	var n:=mini(clampi(level,0,8),int(state.get("gear_ranks",{}).get(id,0)))
 	if stats.is_empty() or n<=0:return stats
 	if id=="saebom":stats.wind_bonus=n
@@ -81,7 +114,7 @@ static func needed_at(level: int) -> int:
 	return XP_TO_NEXT[level - 1] if level > 0 and level < MAX_LEVEL else 0
 
 static func can_feed(state: Dictionary, id: String) -> bool:
-	return int(state.get("meat", 0)) > 0 and owns(state, id) and int(read(state, id).level) < cap(state)
+	return int(state.get("meat", 0)) > 0 and owns(state, id) and int(read(state, id).level) < cap(state,id)
 
 ## Planned fast-repeat batch is based on the current level's full XP cost.
 static func fast_feed_cap(level: int) -> int:
@@ -100,12 +133,12 @@ static func after_feed(state: Dictionary, id: String, requested: int = 1) -> Dic
 	if amount == 0: return {}
 	var progress := read(state, id)
 	progress.xp += XP_PER_MEAT * amount
-	while progress.level < cap(state):
+	while progress.level < cap(state,id):
 		var required := needed_at(progress.level)
 		if progress.xp < required: break
 		progress.xp -= required
 		progress.level += 1
-	if progress.level == cap(state): progress.xp = 0
+	if progress.level == cap(state,id): progress.xp = 0
 	return progress
 
 static func gahui_heal(max_hp:int, level:int) -> int:
