@@ -10,6 +10,10 @@ var dirty:=true
 var suppressed:=""
 var fades:Dictionary={}
 
+# A continuous fade on the village side of the world-map threshold.
+static func detail_amount(zoom:float)->float:
+	return smoothstep(.64,.78,zoom)
+
 func suppress(key:String)->void:
 	if suppressed==key:return
 	var previous:=suppressed;suppressed=key;dirty=true
@@ -68,7 +72,7 @@ func hit_key(screen_point: Vector2) -> String:
 	for key in signs:
 		var marker: Control = signs[key]
 		var bounds := marker.get_global_rect()
-		if key==suppressed or marker.get_meta("restoring",false) or not marker.is_visible_in_tree() or not bounds.has_point(screen_point):continue
+		if key==suppressed or (marker.get_meta("world_art") as Node2D).modulate.a<.3 or marker.get_meta("restoring",false) or not marker.is_visible_in_tree() or not bounds.has_point(screen_point):continue
 		if app.resident_panel.hud_occludes(bounds):continue
 		var world_art: Node2D = marker.get_meta("world_art")
 		if world_art.position.y > frontmost:
@@ -82,6 +86,12 @@ func _process(_delta:float)->void:
 	if dirty:refresh()
 	var screen:=Rect2(Vector2.ZERO,Vector2(app.w,app.h))
 	var zoom:float=app.world.player.zoom_factor
+	var density:=detail_amount(zoom)
+	if density<.08:
+		visible=false
+		return
+	var clarity:=smoothstep(.78,1.24,zoom)
+	var obstacles:Array[Rect2]=app.resident_panel.protected_hud_rects()
 	var visual_extent:=40.0*clampf(zoom,.78,1.6)
 	var hit_extent:=maxf(HIT_SIZE.x,visual_extent+4.0)
 	for key in signs:
@@ -101,15 +111,15 @@ func _process(_delta:float)->void:
 		art.position=Vector2.ONE*(hit_extent-visual_extent)*.5
 		marker.size=Vector2.ONE*hit_extent
 		marker.position=south-Vector2(hit_extent*.5,hit_extent*.93)
-		# Position the complete sign (including its tap area) above the field clock.
-		if key.begins_with("farm:"):
-			var plot:=sprite.get_parent().get_node_or_null("TemporaryCropVisual") as FarmPlotVisual
-			if plot and plot.hud_bounds.has_area():
-				var clock_y:=plot.hud_bounds.end.y+(9. if plot.first_sowing else 24.)
-				var clock_top:=plot.get_global_transform_with_canvas()*Vector2(0,clock_y)
-				marker.position.y=minf(marker.position.y,clock_top.y-4.-hit_extent)
 		var hit_bounds := marker.get_global_rect()
-		marker.visible = screen.intersects(bounds) and screen.intersects(hit_bounds)
+		marker.visible = screen.intersects(bounds) and screen.intersects(hit_bounds) and not app.resident_panel.covered(hit_bounds,obstacles)
+		if not marker.visible:continue
+		# Art lives under the world, while its controller owns the touch rect.
+		var returning:bool=marker.get_meta("restoring",false)
+		var tone:=Color(.91,.89,.83,.78).lerp(Color(1.,.99,.95,.97),clarity)
+		if returning:tone=tone.lerp(Color(1.19,1.11,1.03,1.),sin(marker.modulate.a*PI))
+		tone.a*=density*marker.modulate.a
+		world_art.modulate=tone
 		# Sort at the ground anchor so the building cannot cover its own sign.
 		var sort_anchor := Vector2(marker.position.x,south.y)
 		art.position.y += marker.position.y-sort_anchor.y

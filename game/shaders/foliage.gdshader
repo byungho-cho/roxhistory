@@ -6,7 +6,7 @@ uniform bool animated = true;
 void vertex() {
 	float tip = pow(clamp(1.0 - UV.y, 0.0, 1.0), 2.4);
 	float wind = sin(TIME * speed + phase) + 0.28 * sin(TIME * speed * 1.73 + phase * 2.1);
-	VERTEX.x += (animated ? 1.0 : 0.0) * wind * strength * tip;
+	VERTEX.x += (animated ? 1.0 : 0.0) * wind * strength * tip * (1.0 + .19 * sin(TIME * .64 + phase));
 }
 void fragment() {
 	COLOR = texture(TEXTURE, UV);

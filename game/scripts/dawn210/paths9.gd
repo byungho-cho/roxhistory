@@ -157,6 +157,52 @@ func routes(s):
 func build(s):
  bake(s)
  activate()
+# The walking graph and placement traces stay exact. Only round the paint.
+var paint_paths=[]
+func stroke_points(line):
+ var curve=PackedVector3Array()
+ for k in line.size():
+  var p=line[k]
+  if k==0 or k==line.size()-1:
+   curve.append(p)
+   continue
+  var before=line[k-1]
+  var after=line[k+1]
+  var a=p.lerp(before,minf(.44,45./maxf(1.,before.distance_to(p))))
+  var b=p.lerp(after,minf(.44,45./maxf(1.,after.distance_to(p))))
+  var mid=(a+2.*p+b)*.25
+  if clearance(Vector2(mid.x,mid.y))<18. or not legal(cell(Vector2(mid.x,mid.y))):
+   curve.append(p)
+   continue
+  for step in 5:
+   var f=step*.25
+   curve.append(a.lerp(p,f).lerp(p.lerp(b,f),f))
+ return curve
+
+func paint_entries():
+ var plots=seats+reserved
+ for lot in seats:
+  if not portals.has(lot.id):continue
+  var door=portals[lot.id]
+  var d=door-lot.at
+  var length=absf(d.x)+2.*absf(d.y)
+  if length<1.:continue
+  # An apron touches its own diamond without crossing a second plot.
+  var edge=lot.at+d*((32.*lot.span-1.)/length)
+  var span=door.distance_to(edge)
+  var samples=maxi(1,ceili(span/3.))
+  for k in samples+1:
+   var u=float(k)/samples
+   var point=door.lerp(edge,u)
+   if not bounds.has_point(point) or not VillageLayout.ground_ok(point) or Geometry2D.is_point_in_polygon(point,water):break
+   var free=true
+   for other in plots:
+    if other.get("id","")==lot.id:continue
+    var delta=(point-other.at).abs()
+    if delta.x+2.*delta.y<32.*other.span+12.:free=false;break
+   if not free:break
+   var size=23. if lot.id=="chief" else (20. if lot.get("kind","") in ["farm","training","hearth","hut"] else 17.)
+   mark(point,size*(1.-.19*u+.16*u*u*u))
 func bake(s):
  var time=Time.get_ticks_usec()
  routes(s)
@@ -168,13 +214,18 @@ func bake(s):
  dim=(area.end-origin+Vector2(96,64)).ceil()
  cache=Image.create(ceili(dim.x/STEP),ceili(dim.y/STEP),false,Image.FORMAT_R8)
  dim=Vector2(cache.get_size())*STEP
- for trace in traces:
-  for i in range(trace.size()-1):
-   var count=ceili(trace[i].distance_to(trace[i+1])/4.0)
-   if count<1:continue
-   for j in count+1:
-    var sample=trace[i].cubic_interpolate(trace[i+1],trace[maxi(i-1,0)],trace[mini(i+2,trace.size()-1)],float(j)/count)
-    if legal(cell(Vector2(sample.x,sample.y))):mark(Vector2(sample.x,sample.y),sample.z)
+ for line in traces:
+  var stroke=stroke_points(line)
+  paint_paths.append(stroke)
+  for i in range(stroke.size()-1):
+   var a=stroke[i]
+   var b=stroke[i+1]
+   var steps=maxi(1,ceili(a.distance_to(b)/3.8))
+   for j in steps+1:
+    var sample=a.lerp(b,float(j)/steps)
+    var pt=Vector2(sample.x,sample.y)
+    if legal(cell(pt)):mark(pt,sample.z*.93)
+ paint_entries()
  build_details()
  elapsed=(Time.get_ticks_usec()-time)/1000.
 var road_display:Sprite2D
@@ -250,7 +301,7 @@ func build_details():
  # Draw one stable set of details, with less wear in quiet side paths.
  var rng=RandomNumberGenerator.new()
  rng.seed=76119
- for trace in traces:
+ for trace in paint_paths:
   for i in range(trace.size()-1):
    var a=trace[i]
    var b=trace[i+1]
@@ -258,7 +309,7 @@ func build_details():
    var normal=Vector2(-vec.y,vec.x).normalized()/Vector2(1.,FORESHORTENING)
    var p=rng.randf_range(8.,28.)
    while p<vec.length()-3.:
-    var q=a.cubic_interpolate(b,trace[maxi(0,i-1)],trace[mini(i+2,trace.size()-1)],p/vec.length())
+    var q=a.lerp(b,p/vec.length())
     var pos=Vector2(q.x,q.y)+normal*(1 if rng.randf()<.5 else -1)*(q.z*.92+rng.randf_range(-.5,6.))
     var xy=Vector2i((pos-origin)/STEP)
     if cache.get_pixelv(xy).r<.67:

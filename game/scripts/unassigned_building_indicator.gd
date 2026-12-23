@@ -27,12 +27,18 @@ func refresh()->void:
 	set_process(visible)
 	if not visible or not is_instance_valid(sprite):return
 	var bounds:Rect2=sprite.transform*BuildingVisuals.visible_rect(sprite)
-	# The assignment bubble owns the roof center; crops/progress sit below the farm.
+	# The assignment bubble owns the roof center; the timer stays inside the farm.
 	position=Vector2(bounds.end.x-16,bounds.position.y+14)
 	queue_redraw()
 
 func _process(delta:float)->void:
 	if not is_visible_in_tree() or (world!=null and world.simulation_paused):return
+	if world and is_instance_valid(world.player):
+		var strength:=smoothstep(.76,1.2,world.player.zoom_factor)
+		if strength<.02:
+			self_modulate.a=0.
+			return
+		self_modulate.a=.70*strength
 	clock=fposmod(clock+delta,CYCLE)
 	queue_redraw()
 

@@ -6,7 +6,23 @@ const CROPS:=[preload("res://assets/farm/v003/grain-growth-01.png"),preload("res
 var model:GameState
 var key:String
 var progress_track:=StyleBoxFlat.new()
-var progress_fill:=StyleBoxFlat.new()
+const CLOCK_REST:=0.50
+const CLOCK_ACTIVE:=0.90
+var clock_selected:=false
+var detail:=0.
+var compact_track:=StyleBoxFlat.new()
+var compact_fill:=StyleBoxFlat.new()
+var compact_center:=-32.
+const SLIM:=Vector2(146.,13.)
+const INSPECT_SECONDS:=3.
+func inspect_clock()->void:
+	pulse_left=maxf(pulse_left,INSPECT_SECONDS)
+
+var pulse_left:=0.
+var last_phase:=""
+var last_stock:=-1
+var last_worker:=""
+var stock_label:=false
 var hud_bounds:=Rect2()
 var hud_visible:=true
 var crop_drop_progress := 1.0
@@ -39,12 +55,22 @@ func _ready()->void:
 	timer_art.name="FarmTimer"
 	add_child(timer_art)
 	timer_art.draw.connect(draw_timer)
-	progress_track.bg_color=Color("132724fc")
-	progress_track.border_color=Color("e4b367")
+	timer_art.modulate.a=CLOCK_REST
+	compact_track.bg_color=Color("102526")
+	compact_track.border_color=Color("e0bf83")
+	compact_track.set_border_width_all(1)
+	compact_track.set_corner_radius_all(7)
+	compact_track.shadow_size=2
+	compact_track.shadow_color=Color("1c0d07a0")
+	compact_track.shadow_offset=Vector2(0,1)
+	compact_fill.set_corner_radius_all(4)
+	progress_track.bg_color=Color("10292d")
+	progress_track.border_color=Color("dab473")
 	progress_track.set_border_width_all(2)
-	progress_track.set_corner_radius_all(14)
-	progress_fill.bg_color=Color("715629")
-	progress_fill.set_corner_radius_all(12)
+	progress_track.set_corner_radius_all(16)
+	progress_track.shadow_color=Color("28140888")
+	progress_track.shadow_size=4
+	progress_track.shadow_offset=Vector2(0,3)
 	if layout_data.is_empty():layout_data=JSON.parse_string(FileAccess.get_file_as_string("res://assets/farm/v003/manifest.json"))
 	model.changed.connect(queue_redraw)
 	model.farm_clock_changed.connect(on_farm_clock_changed)
@@ -65,37 +91,62 @@ func _process(_delta:float)->void:
 		fade_elapsed=minf(1.,fade_elapsed+_delta)
 		queue_redraw()
 	if not hud_bounds.has_area():return
+	pulse_left=maxf(0.,pulse_left-_delta)
+	var lit:=clock_selected or first_sowing or pulse_left>0.
+	var goal:=1. if lit else 0.
+	if detail!=goal:
+		detail=goal if still else move_toward(detail,goal,_delta*(7. if lit else 4.5))
+		timer_art.queue_redraw()
+	timer_art.modulate.a=lerpf(CLOCK_REST,CLOCK_ACTIVE,smoothstep(0.,1.,detail))
+	var world:=get_parent().get_parent() as DemoWorld
+	var density:=1.
+	if world and is_instance_valid(world.player) and not (clock_selected or first_sowing) and last_phase!="ready":
+		density=BuildingUpgradeSigns.detail_amount(world.player.zoom_factor)
+	timer_art.self_modulate.a=density
 	var factor:=timer_scale()
-	if not is_equal_approx(factor,last_scale):
+	if not is_equal_approx(factor,last_scale) or not is_equal_approx(last_unit,get_global_transform_with_canvas().x.length()):
 		place_timer(factor)
 	var bounds:=get_global_transform_with_canvas()*hud_bounds
 	var onscreen:=bounds.intersects(get_viewport_rect().grow(4))
 	if onscreen!=hud_visible:
 		hud_visible=onscreen
 		timer_art.queue_redraw()
-var stored:=false
-var harvesting:=false
+# The closed strip sits 10% of the cultivated field height below the old centre.
 func clock_rect()->Rect2:
-	if first_sowing and not harvesting:return Rect2(-123,hud_bounds.end.y+9,246,49)
-	return Rect2(-116,hud_bounds.end.y+24,232,45)
+	var k:=smoothstep(0.,1.,detail)
+	var extent:=SLIM.lerp(Vector2(242. if first_sowing else 220.,49.),k)
+	var cy:=lerpf(compact_center,-24.5,k)
+	return Rect2(Vector2(-extent.x*.5,cy-extent.y*.5),extent)
 
 var last_scale:=0.
+var last_unit:=0.
 func timer_scale()->float:
 	return clampf(.50/maxf(.01,get_global_transform_with_canvas().x.length()),1.,2.3)
-# Scale around the top of the bar without rebuilding the field on every pinch.
 func place_timer(factor:float)->void:
 	last_scale=factor
 	timer_art.scale=Vector2.ONE*factor
-	timer_art.position=Vector2(0,clock_rect().position.y*(1.-factor))
+	var unit:=maxf(.01,get_global_transform_with_canvas().x.length())
+	last_unit=unit
+	var previous:=-maxf(20.,12./unit)
+	var shift:=.1*hud_bounds.size.y
+	var ref_size:Vector2=VillageBounds.OVERVIEW_REFERENCE_SIZE
+	var viewport:=get_viewport_rect().size
+	var zoom:=clampf(unit/maxf(.01,maxf(viewport.x/ref_size.x,viewport.y/ref_size.y)),.78,1.6)
+	var span:=VillageLayout.lot_span("farm") if model.fixed_plots() else 4
+	var arrow_height:=40.*zoom
+	var top:=(16.*span-14.)*unit-maxf(44.,arrow_height+4.)*.43-arrow_height*.5
+	var bottom:=minf(previous+shift,(top-3.)/unit)
+	timer_art.position=Vector2(0,bottom)
+	var cy:=minf(-24.5+(previous+shift-bottom)/factor,(top-3.-bottom*unit)/(unit*factor)-SLIM.y*.5)
+	if not is_equal_approx(compact_center,cy):
+		compact_center=cy
+		timer_art.queue_redraw()
 
 func screen_clock()->Rect2:
-	if not hud_bounds.has_area() or not hud_visible or relocating or not is_visible_in_tree():return Rect2()
-	var box:=clock_rect()
-	var factor:=timer_scale()
-	box.position.x*=factor
-	box.size*=factor
-	if stored:box.size.y+=22.*factor
-	return get_global_transform_with_canvas()*box
+	if timer_art.self_modulate.a<.3 or not hud_bounds.has_area() or not hud_visible or relocating or not is_visible_in_tree():return Rect2()
+	var area:=clock_rect()
+	if stock_label and detail>=.99:area=area.grow_side(SIDE_TOP,24.)
+	return timer_art.get_global_transform_with_canvas()*area
 
 func _draw()->void:
 	timer_art.queue_redraw()
@@ -142,72 +193,90 @@ func draw_timer()->void:
 	if found.is_empty():return
 	var cycle:=FarmProduction.entry(model,key)
 	var progress:=float(cycle.elapsed)/FarmProduction.GROWTH if cycle.phase=="grow" else (1.0 if cycle.phase in ["ready","harvest"] else 0.0)
-	var rect:=hud_bounds
-	# Keep the bar under the field and clear of both side work positions.
-	harvesting=cycle.phase=="harvest"
-	stored=int(cycle.stock)>0
-	var bar:=clock_rect()
+	var worker:=ResidentJobs.new(model).assigned_to(key)
+	if last_phase!="" and (last_phase!=cycle.phase or int(cycle.stock)!=last_stock or last_worker!=worker):
+		pulse_left=2.4
+	last_phase=cycle.phase
+	last_stock=int(cycle.stock)
+	last_worker=worker
 	place_timer(timer_scale())
+	var bar:=clock_rect()
 	var ratio:=progress
 	var status:="성장"
 	var duration:=FarmProduction.GROWTH
+	var accent:=Color("85e1c2")
 	match cycle.phase:
 		"prepare":
 			status="준비"
+			if first_sowing:status="대기" if worker.is_empty() else "파종"
 			duration=FarmProduction.PREPARATION
 			ratio=float(cycle.elapsed)/duration
+			accent=Color("eedaaa")
 		"ready":
 			status="수확 대기"
+			accent=Color("ffd178")
+			if first_sowing and cut>=0.:
+				status="수확 중"
+				ratio=cut
 		"harvest":
 			status="수확 중"
+			accent=Color("ffd178")
 			ratio=1.0-float(cycle.cuts)/FarmProduction.CUTS[int(cycle.cycle_level)-1]
 	ratio=clampf(ratio,0,1)
-	if first_sowing and cycle.phase in ["grow","prepare","ready"]:
-		var label:="파종" if cycle.phase=="prepare" else "성장"
-		if cycle.phase=="prepare" and ResidentJobs.new(model).assigned_to(key).is_empty():label="대기"
-		if found.data.has("upgrade"):label="중단"
-		var rem:=ceili(maxf(0,duration-float(cycle.elapsed)))
-		var txt:="수확 대기" if cycle.phase=="ready" else "%s %d%%    %02d:%02d"%[label,mini(99,floori(ratio*100)),rem/60,rem%60]
-		if cut>=0. and cycle.phase=="ready":
-			txt="수확 중"
-			ratio=cut
-		var rect_bar:=clock_rect()
-		if not has_meta("sow_track"):
-			var track:=progress_track.duplicate() as StyleBoxFlat
-			track.bg_color=Color("0c292afa")
-			track.border_color=Color("eaba67")
-			track.shadow_color=Color("3518038a")
-			track.shadow_size=5
-			track.shadow_offset=Vector2(0,3)
-			track.set_corner_radius_all(18)
-			set_meta("sow_track",track)
-		timer_art.draw_style_box(get_meta("sow_track"),rect_bar)
-		timer_art.draw_string(FigmaArt.BODY,Vector2(-122,rect_bar.position.y+29),txt,HORIZONTAL_ALIGNMENT_CENTER,244,25,Color("fff2ce"))
-		timer_art.draw_line(Vector2(-102,rect_bar.end.y-10),Vector2(102,rect_bar.end.y-10),Color("426056"),5.,true)
-		if ratio>.001:timer_art.draw_line(Vector2(-102,rect_bar.end.y-10),Vector2(-102+204*ratio,rect_bar.end.y-10),Color("ffca53") if cycle.phase!="grow" else Color("a5e274"),5.,true)
+	if found.data.has("upgrade"):status="중단"
+	if detail<.99:
+		stock_label=false
+		var eased:=smoothstep(0.,1.,detail)
+		compact_track.set_corner_radius_all(roundi(lerpf(7.,16.,eased)))
+		timer_art.draw_style_box(compact_track,bar)
+		var x_in:=lerpf(3.,16.,eased)
+		var thickness:=lerpf(7.,4.,eased)
+		var line_y:=lerpf(bar.get_center().y,bar.end.y-9.,eased)
+		var width:=bar.size.x-2.*x_in
+		if ratio>.0:
+			compact_fill.bg_color=accent
+			timer_art.draw_style_box(compact_fill,Rect2(bar.position.x+x_in,line_y-thickness*.5,maxf(3.,width*ratio),thickness))
 		return
 	timer_art.draw_style_box(progress_track,bar)
-	if ratio>0:
-		var inner:=bar.grow(-2)
-		inner.size.x*=ratio
-		timer_art.draw_style_box(progress_fill,inner)
-		if inner.size.x>14:
-			timer_art.draw_line(inner.position+Vector2(7,4),Vector2(inner.end.x-7,inner.position.y+4),Color("ffdc8f95"),1.7,true)
-	if cycle.phase in ["grow","prepare"]:timer_art.draw_line(bar.get_center()+Vector2(10,-10),bar.get_center()+Vector2(10,10),Color("ffd69765"),1.4,true)
-
-	var font:=DemoArt.theme().default_font
-	var baseline:=bar.get_center().y+(font.get_ascent(22)-font.get_descent(22))*.5
-	var left:=Vector2(bar.position.x+12,baseline)
-	var width:=bar.size.x-24
-	if cycle.phase in ["prepare","grow"]:
+	var half:=bar.size.x*.5
+	var x:=half-16.
+	var sheen:=PackedVector2Array([Vector2(-x-7,-40),Vector2(-x,-46),Vector2(x,-46),Vector2(x+7,-40),Vector2(x+7,-13),Vector2(-x-7,-13)])
+	var high:=Color("6a93812f")
+	var low:=Color("12302c00")
+	timer_art.draw_polygon(sheen,PackedColorArray([high,high,high,high,low,low]))
+	timer_art.draw_line(Vector2(-x,-46),Vector2(x,-46),Color("ffe0a15e"),1.5,true)
+	timer_art.draw_line(Vector2(-x,-9),Vector2(x,-9),Color("426060"),4.,true)
+	if ratio>.001:
+		var end:=Vector2(lerpf(-x,x,ratio),-9)
+		timer_art.draw_line(Vector2(-x,-9),end,accent,4.,true)
+		timer_art.draw_circle(end,2.5,accent.lightened(.3))
+	var font:Font=FigmaArt.BODY if first_sowing else DemoArt.theme().default_font
+	var timed:bool=cycle.phase in ["grow","prepare"]
+	var stock:=int(cycle.stock)
+	var right:=""
+	if timed:
 		var remaining:=ceili(maxf(0,duration-float(cycle.elapsed)))
-		draw_bar_text(font,left,"%s %d%%"%[status,roundi(ratio*100)],HORIZONTAL_ALIGNMENT_LEFT,width)
-		draw_bar_text(font,left,"%02d:%02d"%[remaining/60,remaining%60],HORIZONTAL_ALIGNMENT_RIGHT,width)
+		status+=" %d%%"%mini(99,floori(ratio*100))
+		right="%02d:%02d"%[remaining/60,remaining%60]
+	elif stock>0:
+		right="보관 %d"%stock
+	if right.is_empty():
+		draw_bar_text(font,Vector2(-x,-18),status,HORIZONTAL_ALIGNMENT_CENTER,x*2,accent)
 	else:
-		draw_bar_text(font,left,status,HORIZONTAL_ALIGNMENT_CENTER,width)
-	if int(cycle.stock)>0:
-		timer_art.draw_string(font,Vector2(bar.position.x,bar.end.y+18),"보관 %d"%int(cycle.stock),HORIZONTAL_ALIGNMENT_CENTER,bar.size.x,15,Color("fff0d3"))
+		var split:=6. if timed else 0.
+		timer_art.draw_line(Vector2(split,-37),Vector2(split,-17),Color("dfb67791"),1.3,true)
+		timer_art.draw_colored_polygon(PackedVector2Array([Vector2(split,-31),Vector2(split+3,-27),Vector2(split,-23),Vector2(split-3,-27)]),Color("efcc87"))
+		draw_bar_text(font,Vector2(-half+5,-18),status,HORIZONTAL_ALIGNMENT_CENTER,half+split-8.,accent)
+		draw_bar_text(font,Vector2(split+2,-18),right,HORIZONTAL_ALIGNMENT_CENTER,half-split-7.,Color("fff3d3"))
+	stock_label=stock>0 and timed
+	if stock_label:
+		var label:="보관 %d"%stock
+		timer_art.draw_string_outline(font,Vector2(-x,-54),label,HORIZONTAL_ALIGNMENT_CENTER,x*2,18,5,Color("162019"))
+		timer_art.draw_string(font,Vector2(-x,-54),label,HORIZONTAL_ALIGNMENT_CENTER,x*2,18,Color("ffe5ac"))
 
-func draw_bar_text(font:Font,at:Vector2,label:String,alignment:HorizontalAlignment,width:float)->void:
-	timer_art.draw_string_outline(font,at,label,alignment,width,22,4,Color("0e1917"))
-	timer_art.draw_string(font,at,label,alignment,width,22,Color("fffae0"))
+func draw_bar_text(font:Font,at:Vector2,label:String,alignment:HorizontalAlignment,width:float,ink:Color)->void:
+	var px:=23
+	while px>15 and font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:px-=1
+	at.y-=(23-px)*.4
+	timer_art.draw_string_outline(font,at,label,alignment,width,px,4,Color("091716"))
+	timer_art.draw_string(font,at,label,alignment,width,px,ink)

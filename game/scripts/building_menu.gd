@@ -163,7 +163,16 @@ func _ready()->void:
 	focus_visual.process_priority=process_priority+1
 	get_parent().add_child.call_deferred(focus_visual)
 	focus_visual.hide();focus_visual.set_process(false)
+var clock_focus:FarmPlotVisual
+func select_clock(k:String)->void:
+	if is_instance_valid(clock_focus):clock_focus.clock_selected=false
+	clock_focus=null
+	if not k.begins_with("farm:"):return
+	clock_focus=app.world.get_node_or_null("Facility_"+k.get_slice(":",1)+"/TemporaryCropVisual") as FarmPlotVisual
+	if is_instance_valid(clock_focus):clock_focus.clock_selected=true
+
 func close()->void:
+	select_clock("")
 	if is_instance_valid(focus_visual):focus_visual.release()
 	var signs:Node=app.stage.get_node_or_null("BuildingUpgradeSigns") if is_instance_valid(app.stage) else null
 	if signs:signs.suppress("")
@@ -188,13 +197,13 @@ func index()->int:
 		if app.model.home_key(i)==selected_key:return i
 	return -1
 func hit_key(at:Vector2)->String:
+	var point:Vector2=app.world.get_global_transform_with_canvas()*at
+	var signs:BuildingUpgradeSigns=app.stage.get_node_or_null("BuildingUpgradeSigns")
+	var sign_key:=signs.hit_key(point) if signs else ""
 	if is_instance_valid(app.resident_panel):
-		var bubble_key: String = app.resident_panel.building_at_bubble(app.world.get_global_transform_with_canvas()*at)
-		if not bubble_key.is_empty():return bubble_key
-	var signs: BuildingUpgradeSigns = app.stage.get_node_or_null("BuildingUpgradeSigns")
-	if signs:
-		var sign_key := signs.hit_key(app.world.get_global_transform_with_canvas()*at)
-		if not sign_key.is_empty():return sign_key
+		var bubble:String=app.resident_panel.building_at_bubble(point)
+		if not bubble.is_empty():return app.resident_panel.resolve_badges(point,bubble,sign_key,signs)
+	if not sign_key.is_empty():return sign_key
 	var keys:Array[String]=OwnedBuildingUpgrades.keys(app.model)
 	if app.model.chief_level()>0:keys.append("chief")
 	# The frontmost rendered building owns overlapping roof taps.
@@ -205,10 +214,28 @@ func hit_key(at:Vector2)->String:
 		if sprite.is_pixel_opaque(sprite.to_local(at)):return key
 		if Geometry2D.is_point_in_polygon(at-app.model.building_position(key),EnvironmentProp.hut_footprint(340 if key=="chief" else 230)):return key
 	return ""
+func inspect_farm_strip(point:Vector2,key:String)->bool:
+	if visible or app.choosing_plot or app.map_transition_active:return false
+	if not key.is_empty() and not key.begins_with("farm:"):return false
+	for farm in app.model.facilities():
+		if farm.kind!="farm":continue
+		var plot:=app.world.get_node_or_null("Facility_"+str(farm.uid)+"/TemporaryCropVisual") as FarmPlotVisual
+		if not plot or plot.first_sowing or not plot.timer_art.is_visible_in_tree():continue
+		if not key.is_empty() and key!=plot.key:continue
+		var area:=plot.screen_clock()
+		if not area.has_area():continue
+		var target:=area.grow_individual(0.,maxf(0.,(22.-area.size.y)*.5),0.,maxf(0.,(22.-area.size.y)*.5))
+		if not target.has_point(point):continue
+		if not area.has_point(point) and key!=plot.key:continue
+		plot.inspect_clock()
+		return true
+	return false
+
 func show_at(screen_point:Vector2)->bool:
 	if app.modal or app.world_map_open or not app.application_active:return false
 	var at:Vector2=app.world.get_global_transform_with_canvas().affine_inverse()*screen_point
 	var key:=hit_key(at)
+	if inspect_farm_strip(screen_point,key):return true
 	if key.is_empty():return false
 	app.cancel_build_preview();app.build_side.hide();app.navigation.cancel()
 	if not framing_active:saved_camera_offset=app.world.player.camera.offset;framing_active=true
@@ -219,6 +246,7 @@ func show_at(screen_point:Vector2)->bool:
 	demolish_button.visible=focus_left<=0.
 	show();refresh()
 	if visible:
+		select_clock(key)
 		focus_visual.select(key)
 		var signs:Node=app.stage.get_node_or_null("BuildingUpgradeSigns")
 		if signs:signs.suppress(key)

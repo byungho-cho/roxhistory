@@ -22,18 +22,18 @@ void fragment(){
  float med=n(g*.117);
  float fine=n(g*.31);
  float tooth=n(g*vec2(.59,.81));
- float d=mask+(low-.5)*.29+(med-.5)*.22+(fine-.5)*.16+(tooth-.5)*.11;
- float opacity=smoothstep(.037,.82,d)*smoothstep(0.,.17,mask);
- float worn=smoothstep(.49,.95,d);
+ float d=mask+(low-.5)*.23+(med-.5)*.14+(fine-.5)*.105+(tooth-.5)*.075;
+ float opacity=smoothstep(.02,.71,d)*smoothstep(.0,.16,mask);
+ float worn=smoothstep(.54,.97,d);
  vec2 st=p+vec2(low,med)*7.;
  vec2 tile=1.-abs(fract(st/vec2(260.,126.))*2.-1.);
  vec3 soil=texture(earth,vec2(.316,.331)+tile*vec2(.365,.302)).rgb;
  float dust=n(g*.021);
  vec3 patina=soil-vec3(.858,.622,.386);
  float traffic=smoothstep(.09,.726,d);
- opacity=smoothstep(.012,.599,d)*smoothstep(.01,.185,mask);
- vec3 ochre=mix(vec3(.762,.518,.295),vec3(.69,.443,.224),traffic);
- soil=ochre+patina*.75+.083*(dust-.5)+.07*(med-.5)+.043*(fine-.5);
+ opacity*=.87+.055*dust;
+ vec3 ochre=mix(vec3(.825,.591,.358),vec3(.705,.454,.241),traffic);
+ soil=ochre+patina*.65+.068*(dust-.5)+.05*(med-.5)+.036*(fine-.5)+worn*vec3(.041,.037,.028);
  // Irregular gravel at the shoulders. Track details in world space.
  vec2 field=g/vec2(14.,12.);
  vec2 cell=floor(field);

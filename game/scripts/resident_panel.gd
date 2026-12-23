@@ -549,16 +549,64 @@ func assignment_menu_open(key: String) -> bool:
 
 func building_at_bubble(screen_point: Vector2) -> String:
 	if app.choosing_plot:return ""
+	var winner: String = ""
+	var best := INF
 	for key in bubbles:
-		var button: DemoButton = bubbles[key]
-		if button.is_visible_in_tree() and button.get_global_rect().has_point(screen_point):
-			return key
-	return ""
+		var button:DemoButton = bubbles[key]
+		if not button.is_visible_in_tree() or button.modulate.a<.30:continue
+		var bounds:=button.get_global_rect()
+		if not bounds.has_point(screen_point):continue
+		var dist:=screen_point.distance_squared_to(bounds.get_center())
+		if dist<best:
+			winner=key
+			best=dist
+	return winner
+
+# Resolve the shared padding only. Visible art retains priority over invisible gutters.
+func resolve_badges(point:Vector2, bubble:String, sign_key:String, signs:BuildingUpgradeSigns)->String:
+	if bubble.is_empty():return sign_key
+	if sign_key.is_empty() or bubble==sign_key:return bubble
+	var face:Control=bubbles[bubble].get_node("BubbleVisual")
+	var disk:=face.get_global_rect()
+	var marker:Control=signs.signs[sign_key]
+	var arrow:=marker.get_global_rect()
+	var art_side:=40.0*clampf(app.world.player.zoom_factor,.78,1.6)
+	var visible_sign:=arrow.grow((art_side-arrow.size.x)*.5)
+	if disk.has_point(point)!=visible_sign.has_point(point):
+		return bubble if disk.has_point(point) else sign_key
+	return bubble if point.distance_squared_to(disk.get_center())<=point.distance_squared_to(arrow.get_center()) else sign_key
+
+func roof_badge_center(origin:Vector2,roof_width:float,half:Vector2,occupied:Array[Rect2])->Vector2:
+	var pos:=origin
+	var limit:=minf(42.,roof_width*.39)
+	for box in occupied:
+		var delta:=pos-box.get_center()
+		var reach:=half+box.size*.5+Vector2(6,5)
+		if absf(delta.y)>=reach.y or absf(delta.x)>=reach.x:continue
+		# Follow the roof ridge, without moving the building or its hit box.
+		var push:float=minf(reach.x-absf(delta.x),(reach.y-absf(delta.y))*4.8)
+		var dir:=1. if delta.x>=0. else -1.
+		pos.x=clampf(pos.x+dir*push,origin.x-limit,origin.x+limit)
+	return pos
 
 func open_bubble_assignment(key: String) -> void:
 	if assignment_menu_open(key) and not app.choosing_plot and not app.modal:
 		if app.tutorial.offer_farmer(key):return
 		show_building(key)
+
+# Reflect the current job phase. This never assigns a worker or advances a task.
+func update_badge(visual:Panel,staffed:bool,working:bool,emphasized:bool)->void:
+	var state:=3 if emphasized else (2 if working else (1 if staffed else 0))
+	if visual.get_meta("roster_state",-1)==state:return
+	visual.set_meta("roster_state",state)
+	var style:=visual.get_theme_stylebox("panel") as StyleBoxFlat
+	style.bg_color=[Color("ebdfc4"),Color("ffedc5"),Color("fff0ce"),Color("fff2ca")][state]
+	style.border_color=[Color("947349"),Color("ba8140"),Color("1c715d"),Color("ffc661")][state]
+	style.set_border_width_all(2 if state<2 else 3)
+	style.shadow_size=2
+	style.shadow_offset=Vector2(0,2)
+	style.shadow_color=Color("321a1044")
+	visual.get_node("Working").visible=working and not emphasized
 
 func _process(_delta:float)->void:
 	if not is_instance_valid(app.world):return
@@ -569,13 +617,36 @@ func _process(_delta:float)->void:
 			for i in range(status_labels.size()-1,-1,-1):
 				if not is_instance_valid(status_labels[i]):status_labels.remove_at(i)
 				else:update_delivery_label(status_labels[i])
+	var zoom:float=app.world.player.zoom_factor
+	var density:=BuildingUpgradeSigns.detail_amount(zoom)
+	if app.modal or app.screen!="play" or app.world_map_open or app.map_transition_active or (density<.08 and not app.building_menu.visible and not app.tutorial.active()):
+		for b in bubbles.values():b.hide()
+		return
+	var obstacles:=protected_hud_rects()
+	var working_ids:Dictionary={}
+	for actor in app.world.residents:
+		if is_instance_valid(actor) and not actor.waiting_for_space and actor.job_phase in ["harvest","guard","return"]:
+			working_ids[actor.resident_id]=true
 	var keys:Array[String]=[]
 	if app.model.chief_level()>0:keys.append("chief")
 	for key in OwnedBuildingUpgrades.keys(app.model):
 		if ResidentJobs.BUILDING_JOBS.has(key.get_slice(":",0)):keys.append(key)
 	for key in bubbles.keys():
 		if not key in keys:bubbles[key].queue_free();bubbles.erase(key)
+	var occupied:Array[Rect2]=[]
+	var signs:BuildingUpgradeSigns=app.stage.get_node_or_null("BuildingUpgradeSigns") if is_instance_valid(app.stage) else null
+	if is_instance_valid(signs) and signs.is_visible_in_tree():
+		for marker in signs.signs.values():
+			if marker.is_visible_in_tree():
+				var bounds:Rect2=marker.get_global_rect()
+				var side:=40.0*clampf(app.world.player.zoom_factor,.78,1.6)
+				occupied.append(bounds.grow((side-bounds.size.x)*.5))
 	var sign_jobs:=ResidentJobs.new(app.model)
+	var roster:Dictionary={}
+	for id in ResidentAdmission.ids(app.model.state):
+		var job:Dictionary=app.model.state.get("resident_jobs",{}).get(id,{})
+		var slot:String=ResourceStorage.STORE_KINDS.get(job.get("job",""),job.get("building",""))
+		if slot!="" and not roster.has(slot):roster[slot]=id
 	for key in keys:
 		if not bubbles.has(key):
 			var target:=key;var button:DemoButton=app.button(self,"",open_bubble_assignment.bind(target));button.name="AssignmentBubble_"+key.replace(":","_")
@@ -584,28 +655,51 @@ func _process(_delta:float)->void:
 			button.custom_minimum_size=Vector2(46,44);button.size=button.custom_minimum_size
 			var visual:=Panel.new();visual.name="BubbleVisual";visual.mouse_filter=Control.MOUSE_FILTER_IGNORE;visual.add_theme_stylebox_override("panel",frame);visual.size=Vector2(46,44);visual.pivot_offset=Vector2(23,22);button.add_child(visual)
 			var portrait:=art(visual,icon("idle"),Vector2.ZERO);portrait.name="AssignmentPortrait";portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);bubbles[key]=button
-		var button:DemoButton=bubbles[key];var occupant:=sign_jobs.assigned_to(key)
+			var pin:=Panel.new()
+			pin.name="Working";pin.position=Vector2(32,30);pin.size=Vector2(13,13)
+			pin.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			var stone:=StyleBoxFlat.new()
+			stone.set_corner_radius_all(7);stone.set_border_width_all(2)
+			stone.bg_color=Color("57e3b0");stone.border_color=Color("155649")
+			pin.add_theme_stylebox_override("panel",stone)
+			visual.add_child(pin)
+		var button:DemoButton=bubbles[key]
+		var kind:String=key.get_slice(":",0)
+		var occupant:String=roster.get(kind if kind in ["wood_store","stone_store"] else key,"")
 		var face:TextureRect=button.get_node("BubbleVisual/AssignmentPortrait")
 		var hint:bool=key.begins_with("farm:") and is_instance_valid(app.tutorial) and app.tutorial.farm_guided() and FirstQuests.current(app.model.state)==7
 		var candidates:Array=waiting(sign_jobs) if hint else []
 		var portrait_id:String=candidates[0] if candidates.size()==1 else occupant
 		var shown:bool=not portrait_id.is_empty() and key.begins_with("farm:") and is_instance_valid(app.tutorial) and (hint or (key==app.tutorial.farmer_key and occupant==app.tutorial.farmer_id))
-		face.texture=portrait_for(portrait_id) if shown else icon("idle")
-		face.modulate.a=1.0 if key=="chief" or shown or not occupant.is_empty() else .18
+		face.texture=portrait_for(portrait_id) if shown or not occupant.is_empty() else icon("idle")
+		face.modulate.a=1.0 if key=="chief" or shown or not occupant.is_empty() else .32
 		var emphasized := assignment_menu_open(key)
+		var important:bool=hint or shown or emphasized or app.tutorial.active()
+		var amount:=1. if important else density*lerpf(.8,1.,smoothstep(.78,1.18,zoom))
+		button.modulate.a=amount
+		update_badge(button.get_node("BubbleVisual"),not occupant.is_empty() or key=="chief",working_ids.has(occupant),emphasized)
 		var input_filter := Control.MOUSE_FILTER_STOP if emphasized and not app.choosing_plot else Control.MOUSE_FILTER_IGNORE
 		if button.mouse_filter != input_filter:
 			button.clear()
 			button.mouse_filter = input_filter
 		button.get_node("BubbleVisual").scale=Vector2.ONE*(1.0 if emphasized else .5)
 		var sprite:Sprite2D=app.world.building_sprite(key)
-		button.visible=not app.modal and app.screen=="play" and not app.world_map_open and not app.map_transition_active and is_instance_valid(sprite) and sprite.is_visible_in_tree()
+		button.visible=amount>=.07 and not app.modal and app.screen=="play" and not app.world_map_open and not app.map_transition_active and is_instance_valid(sprite) and sprite.is_visible_in_tree()
 		if button.visible:
 			var bounds:Rect2=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
 			var visual_height:float=44.0*(1.0 if emphasized else .5)
-			button.position=Vector2(bounds.get_center().x-23,bounds.position.y-22-visual_height*.5+8)
+			var origin:=Vector2(bounds.get_center().x,bounds.position.y-visual_height*.5+8)
+			var half:=Vector2(23,22)*(1. if emphasized else .5)
+			if key.begins_with("farm:"):
+				var plot:=sprite.get_parent().get_node_or_null("TemporaryCropVisual") as FarmPlotVisual
+				if plot:
+					var field_clock:=plot.screen_clock()
+					if field_clock.has_area():origin.y=minf(origin.y,field_clock.position.y-half.y-5.)
+			var spot:=roof_badge_center(origin,bounds.size.x,half,occupied)
+			button.position=spot-Vector2(23,22)
 			button.set_meta("roof_anchor",Vector2(bounds.get_center().x,bounds.position.y))
-			button.visible=bounds.intersects(Rect2(0,0,app.w,app.h).grow(4)) and not hud_occludes(button.get_global_rect())
+			button.visible=bounds.intersects(Rect2(0,0,app.w,app.h).grow(4)) and not covered(button.get_global_rect(),obstacles)
+			if button.visible:occupied.append(Rect2(spot-half,half*2.))
 
 func fixed_hud_rects()->Array[Rect2]:
 	var rects:Array[Rect2]=[Rect2(VillageHudArt.inset(app),Vector2(312,80)*VillageHudArt.factor(app))]
@@ -626,7 +720,9 @@ func protected_hud_rects()->Array[Rect2]:
 			if is_instance_valid(child.cancel_button):rects.append(child.cancel_button.get_global_rect())
 	return rects
 func hud_occludes(bounds:Rect2)->bool:
-	for rect in protected_hud_rects():
+	return covered(bounds,protected_hud_rects())
+func covered(bounds:Rect2,rectangles:Array[Rect2])->bool:
+	for rect in rectangles:
 		if rect.intersects(bounds):return true
 	return false
 
