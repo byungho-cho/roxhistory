@@ -420,6 +420,17 @@ func build_rewards() -> void:
 		coin_count.position=Vector2(reward_left+47.,0)
 		coin_count.size=Vector2(amount_width,44)
 
+static func prepare_victory(parent: Control) -> VideoStreamPlayer:
+	var stream := load(RES+"han-result-success.ogv") as VideoStream
+	if stream == null:
+		return null
+	var player := VideoStreamPlayer.new()
+	player.hide()
+	player.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	player.stream = stream
+	parent.add_child(player)
+	return player
+
 func make_actor() -> void:
 	var prefix := RES+"han-result-"+("success" if won else "failure")
 	var stream := load(prefix+".ogv") as VideoStream if not reduced_motion else null
@@ -430,15 +441,20 @@ func make_actor() -> void:
 		return
 	result_last.hide()
 	result_first=app.picture(plate,load(prefix+"-start.png"),actor_rect)
-	result_video=VideoStreamPlayer.new()
+	if not is_instance_valid(result_video):
+		result_video=VideoStreamPlayer.new()
+		result_video.stream=stream
 	result_video.name="ConfirmedResultMotion"
-	result_video.stream=stream
 	result_video.expand=true
 	result_video.position=actor_rect.position
 	result_video.size=actor_rect.size
 	result_video.volume_db=-80.0
 	result_video.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	plate.add_child(result_video)
+	if result_video.get_parent():
+		result_video.reparent(plate, false)
+		result_video.show()
+	else:
+		plate.add_child(result_video)
 	result_video.finished.connect(func():
 		finish_actor_motion()
 	)

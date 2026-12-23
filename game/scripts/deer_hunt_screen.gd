@@ -432,7 +432,10 @@ func _ready() -> void:
 		build_preparation, build_combat, _entry_labels, _entry_layout, _entry_materials])
 	_entry_field()
 	if stone_run.is_empty():
-		app.hunt_preloader.prioritize_results(app.reduced_ui_motion())
+		var relic: String = {5: "handaxe", 10: "chopper"}.get(chapter_story_number, "")
+		if not relic.is_empty() and app.model.state.get("craft_claims", {}).get(relic, false):
+			relic = ""
+		app.hunt_preloader.prioritize_results(app.reduced_ui_motion(), relic)
 	if not prepare_during_record:
 		finish_record_entry()
 
@@ -2910,6 +2913,8 @@ func request_direct_replay(party: Array,cells: Array) -> void:
 	t.tween_property(shield,"modulate:a",0.,.18 if not app.reduced_ui_motion() else .01)
 	t.tween_callback(shield.queue_free)
 
+var prepared_victory: VideoStreamPlayer
+
 func start_combat(automatic := false) -> void:
 	if start_pending or (not automatic and app.hunt_auto.locked): return
 	if settle_age<.18:
@@ -2932,6 +2937,10 @@ func start_combat(automatic := false) -> void:
 	if not _persist_hunt_formation(automatic):return
 	if is_instance_valid(prep_auto153):prep_auto153.hide()
 	if automatic and stone_run.is_empty() and chapter_story_number in range(1,51):_admit_auto()
+	# Android opens the Theora decoder on stream assignment. Do this before
+	# the VS animation, without starting the movie or its result audio.
+	if OS.get_name() == "Android" and stone_run.is_empty() and not app.reduced_ui_motion():
+		prepared_victory = preload("res://scripts/hunt_result.gd").prepare_victory(canvas)
 	# Quick starts can beat the normal staging pass.
 	if chapter_story_preview and 0 in prep_ally_indices and not is_instance_valid(staged_squad):
 		_stage_combat_frame(true)
@@ -6198,6 +6207,8 @@ func show_result() -> void:
 		if auto_seconds==0 and combat.units.size()==combat.ally_slots+1 and chapter_story_number%5==0:
 			var foe:Dictionary=combat.units[combat.ally_slots]
 			result.hp_left=clampi(roundi(100.*foe.hp/maxf(1.,foe.max_hp)),1,100) if foe.hp>0 else 0
+	if result.won and is_instance_valid(prepared_victory):
+		result.result_video = prepared_victory
 	power_result = result
 	add_child(result)
 	result.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

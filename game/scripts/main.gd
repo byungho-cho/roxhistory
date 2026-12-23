@@ -1268,11 +1268,9 @@ func replay_reward()->void:
 	if CraftRules.grant(next,"video") and model.commit(next):show_craft_reward("video")
 
 func show_craft_reward(id:String)->void:
-	show_modal("","",[],false,true,false,Vector2.ZERO,false,true)
+	# The discovery card has its own panel. Skip loading the generic paper and throwing it away.
+	_open_modal_layer(close_modal, false, true, "popup_open", "")
 	show_modal_immediately()
-	var placeholder:=overlay.get_child(1)
-	overlay.remove_child(placeholder)
-	placeholder.queue_free()
 	var popup:=preload("res://scripts/craft_screen.gd").new()
 	popup.app=self
 	popup.mode="reward"
@@ -2815,7 +2813,7 @@ func show_about() -> void:
 func story_prompt(kind:String,title:String,body:String,actions:Array,compact:=false,preserve_work:=false,brief:=false,panel_size:=Vector2.ZERO,confirmation:=false)->ScrollContainer:
 	return show_modal(title,body,actions,compact,preserve_work,brief,panel_size,confirmation,false,"popup_open","",kind)
 
-func show_modal(title: String, body: String, actions: Array, compact: bool = false, preserve_work:bool=false, brief:bool=false, panel_size:Vector2=Vector2.ZERO,confirmation:bool=false,custom_panel:=false, opening_cue := "popup_open", stone_format := "",story_kind: String="") -> ScrollContainer:
+func _open_modal_layer(dismiss: Callable, compact: bool, preserve_work: bool, opening_cue: String, story_kind: String) -> void:
 	if is_instance_valid(region_selection):region_selection.cancel_input()
 	if gestures: gestures.clear()
 	if is_instance_valid(joystick): joystick.clear()
@@ -2843,13 +2841,16 @@ func show_modal(title: String, body: String, actions: Array, compact: bool = fal
 	overlay.set_meta("modal_fade_in",fade_in)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	var dismiss:Callable=actions[0].action if confirmation and actions.size()>1 else close_modal
-	var displayed_actions:Array=[actions[-1]] if confirmation and not actions.is_empty() else actions
 	var shade := ModalBackdrop.new();shade.name="ModalBackdrop";shade.dismiss=dismiss
 	shade.color = Color(0,0,0,0.18 if compact else 0.55)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func show_modal(title: String, body: String, actions: Array, compact: bool = false, preserve_work:bool=false, brief:bool=false, panel_size:Vector2=Vector2.ZERO,confirmation:bool=false,custom_panel:=false, opening_cue := "popup_open", stone_format := "",story_kind: String="") -> ScrollContainer:
+	var dismiss:Callable=actions[0].action if confirmation and actions.size()>1 else close_modal
+	var displayed_actions:Array=[actions[-1]] if confirmation and not actions.is_empty() else actions
+	_open_modal_layer(dismiss, compact, preserve_work, opening_cue, story_kind)
 	if not story_kind.is_empty():
 		return preload("res://scripts/story_dialog.gd").new().open(self,story_kind,title,body,actions,dismiss)
 	var width := minf(300 if brief else 390 if compact else 680,w-safe.x*2)

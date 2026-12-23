@@ -54,8 +54,15 @@ static func result_assets(reduced:bool)->PackedStringArray:
 	return effects
 
 # Direct entry and retry may skip the stage preparation queue.
-func prioritize_results(reduced:bool)->void:
-	for path in result_assets(reduced):
+func prioritize_results(reduced:bool, relic: String = "")->void:
+	var paths := result_assets(reduced)
+	# First manual clears open the discovery card on the payout frame.
+	# Use the optional stage queue so these textures never block entry.
+	if relic in ["handaxe", "chopper"]:
+		for key in ["popup-panel", "stage-accent", "ribbon-new-discovery", "reward-card",
+				"relic-" + relic, "button-secondary", "quick-dismantle-button", "button-primary"]:
+			paths.append("res://assets/ui/craft173/" + key + ".png")
+	for path in paths:
 		if state(path)!=State.MISSING:continue
 		optional[path]=true
 		queue.erase(path)
