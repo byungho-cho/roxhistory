@@ -19,10 +19,15 @@ const NEW_PLOT:="@new_plot"
 var moving_key:=""
 var drag_pointer:=-1
 var move_offset:=Vector2.ZERO
+var plot_velocity:=Vector2.ZERO
+var lift_progress:=0.0
+const LIFT_TIME:=.14
 var last_move_point := Vector2.INF
 var mouse_move_candidate := ""
 func _init(owner_app: Node) -> void: app=owner_app
 func clear() -> void:
+	plot_velocity=Vector2.ZERO
+	lift_progress=0.
 	if is_instance_valid(app.tutorial):app.tutorial.pointer=-2
 	if is_instance_valid(app.first_book):app.first_book.cancel_pointer()
 	if is_instance_valid(app.build_side):app.build_side.cancel_pointer()
@@ -44,9 +49,6 @@ func clear() -> void:
 		app.world.player.settle_pan(false)
 func ui_hit(at: Vector2) -> bool:
 	if is_instance_valid(app.build_side) and app.build_side.contains_point(at):return true
-	if app.choosing_plot and is_instance_valid(app.build_preview) and app.build_preview.cost_display.is_visible_in_tree():
-		for icon in app.build_preview.cost_display.icons:
-			if icon.get_global_rect().has_point(at):return true
 	if app.choosing_plot and is_instance_valid(app.build_preview) and app.build_preview.cost_display.is_visible_in_tree():
 		for icon in app.build_preview.cost_display.icons:
 			if icon.get_global_rect().has_point(at):return true
@@ -225,6 +227,8 @@ func move_candidate(screen_point: Vector2) -> String:
 func begin_drag(key: String, point: Vector2, pointer: int) -> bool:
 	var at: Vector2 = app.world.get_global_transform_with_canvas().affine_inverse()*point
 	var preview: BuildPreview = app.build_preview
+	plot_velocity=Vector2.ZERO
+	lift_progress=0.
 	if key==NEW_PLOT:
 		if not app.choosing_plot:return false
 		if not preview.active():preview.select_position(at,app.build_kind)
@@ -252,6 +256,7 @@ func handle_building_drag(event:InputEvent)->bool:
 		return false
 	# A second finger transfers ownership to pinch, never to a placement tap.
 	if event is InputEventScreenTouch and event.pressed and event.index!=drag_pointer:
+		plot_velocity=Vector2.ZERO
 		if moving_key==NEW_PLOT:
 			app.build_preview.drag_new=false
 			if touches.has(drag_pointer):
@@ -280,6 +285,7 @@ func handle_building_drag(event:InputEvent)->bool:
 			last_move_point=point
 			update_new_position()
 		if release:
+			plot_velocity=Vector2.ZERO
 			app.build_preview.drag_new=false
 			touches.erase(drag_pointer)
 			moving_key="";mouse_start=Vector2.INF;mouse_move_candidate=""
@@ -288,31 +294,47 @@ func handle_building_drag(event:InputEvent)->bool:
 		return true
 	if not point.is_finite():return false
 	if not release or not point.is_equal_approx(last_move_point):
-		var world_at:Vector2=app.world.get_global_transform_with_canvas().affine_inverse()*point+move_offset
-		app.build_preview.select_position(world_at,app.build_preview.kind,moving_key)
 		last_move_point=point
+		update_new_position()
 	if release:
+		plot_velocity=Vector2.ZERO
 		if event is InputEventScreenTouch and event.canceled: app.cancel_build_preview()
 		else: app.finish_building_move()
 		touches.erase(drag_pointer);moving_key="";mouse_start=Vector2.INF
 		blocked=not touches.is_empty()
 	get_viewport().set_input_as_handled();return true
 
+func touch_lift()->float:
+	if drag_pointer<0 or app.tutorial.active():return 0.
+	var clearance:=clampf(float(app.h)*.064,32.,54.)
+	# Gradually yield near the top, so the player can still reach the map boundary.
+	return smoothstep(0.,1.,lift_progress)*clearance*smoothstep(36.,160.,last_move_point.y)
+
 func update_new_position()->void:
-	var at:Vector2=app.world.get_global_transform_with_canvas().affine_inverse()*last_move_point+move_offset
+	var pointer:=last_move_point-Vector2(0,touch_lift())
+	var at:Vector2=app.world.get_global_transform_with_canvas().affine_inverse()*pointer+move_offset
+	if moving_key!=NEW_PLOT:
+		app.build_preview.select_position(at,app.build_preview.kind,moving_key)
+		return
 	if not app.tutorial.active():
 		at=preload("res://scripts/verge116.gd").aim(app.world,app.build_preview.kind,at)
 	app.build_preview.follow_pointer(at)
 
 func scroll_plot(delta:float)->void:
-	if moving_key!=NEW_PLOT or not last_move_point.is_finite():return
+	if moving_key.is_empty() or not last_move_point.is_finite():return
 	var size:=Vector2(app.w,app.h)
 	var margin:=clampf(size.y*.085,40.,76.)
 	var dir:=Vector2.ZERO
 	for axis in 2:
 		var p:=last_move_point[axis]
 		dir[axis]=smoothstep(0.,margin,margin-p)-smoothstep(0.,margin,p-size[axis]+margin)
-	if not dir.is_zero_approx():
-		app.world.player.pan_camera(dir.limit_length()*minf(delta,.05)*330.)
+	var dt:=minf(delta,.05)
+	var rising:=drag_pointer>=0 and lift_progress<1.
+	if rising:lift_progress=minf(1.,lift_progress+dt/LIFT_TIME)
+	var speed:=dir.limit_length()*330.
+	plot_velocity=plot_velocity.move_toward(speed,(1650. if speed.length_squared()>plot_velocity.length_squared() else 3000.)*dt)
+	var scrolling:=not plot_velocity.is_zero_approx()
+	if scrolling:
+		app.world.player.pan_camera(plot_velocity*dt)
 		app.world.player.camera.force_update_scroll()
-		update_new_position()
+	if scrolling or rising:update_new_position()

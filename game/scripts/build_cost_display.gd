@@ -82,3 +82,26 @@ func stop_shakes()->void:
 		resource_groups[i].position.x=0.
 func clear_shortage()->void:
 	last_cost.clear();last_owned.clear();flashed=false;shortage=Vector2i.ZERO;stop_shakes()
+
+# Visual copy only. No delayed transaction, interactive buttons or duplicate callbacks.
+func close_after_commit(center:Vector2)->void:
+	if not is_visible_in_tree():return
+	var ink:=Control.new()
+	ink.name="PlacementExit"
+	ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ink.z_index=z_index
+	ink.position=position
+	ink.size=screen_extent
+	ink.pivot_offset=screen_extent*.5
+	get_parent().add_child(ink)
+	for child in resource_groups:
+		ink.add_child(child.duplicate(0))
+	for button in [cancel_button,confirm_button]:
+		var art:=button.art_feedback.duplicate(0) as Control
+		art.position+=button.position
+		ink.add_child(art)
+	var tween:=ink.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(ink,"position",ink.position+(center-ink.position-ink.pivot_offset).limit_length(22.),.18)
+	tween.tween_property(ink,"scale",Vector2.ONE*.87,.18)
+	tween.tween_property(ink,"modulate:a",0.,.18).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(ink.queue_free)

@@ -19,6 +19,45 @@ var note:=Label.new()
 var paper:=StyleBoxFlat.new()
 var reason_now:=""
 var side_known:=false
+var arc:=preload("res://scripts/plot_arc123.gd").new()
+var pulse:=0.
+var blocked_drag:=false
+var stable:=0.
+var cooldown:=0.
+
+func drag_feedback(delta:float)->void:
+	cooldown=maxf(0.,cooldown-delta)
+	if pulse>0.:
+		pulse=maxf(0.,pulse-delta)
+		queue_redraw()
+	if not (drag_new or move_dragging) or app.tutorial.active():
+		blocked_drag=false
+		stable=0.
+		return
+	arc.anchor=Vector2.INF
+	if not reason_now.is_empty():
+		blocked_drag=true
+		stable=0.
+		pulse=0.
+	elif blocked_drag:
+		stable+=delta
+		if stable<.065:return
+		blocked_drag=false
+		if cooldown>0. or app.reduced_ui_motion():return
+		cooldown=.45
+		pulse=.18
+		queue_redraw()
+		if OS.has_feature("android") and app.gestures.drag_pointer>=0 and Engine.has_singleton("AndroidRuntime"):
+			var activity:Variant=Engine.get_singleton("AndroidRuntime").getActivity()
+			if activity!=null and activity.checkCallingOrSelfPermission("android.permission.VIBRATE")==0:
+				Input.vibrate_handheld(18,.32)
+
+func on_unavailable(reason:String)->void:
+	if not placement_active:return
+	if reason_now.is_empty() and cost_display.shortage!=Vector2i.ZERO:
+		cost_display.flash_shortage()
+	elif not note.visible:app.toast(reason)
+
 
 func init_guide()->void:
 	guide.name="PlotGuide"
@@ -51,11 +90,11 @@ func short_reason(why:String)->String:
 	if why.contains("겹쳐"):return "다른 건물과 겹침"
 	return why
 
-func show_note(msg:String,at:Vector2,ok:bool)->void:
+func show_note(msg:String,at:Vector2)->void:
 	if msg!=note.text:
 		note.text=msg
-		paper.bg_color=Color("17372ff2") if ok else Color("54271cf2")
-		paper.border_color=Color("e5be79") if ok else Color("f7b37c")
+		paper.bg_color=Color("622422f2")
+		paper.border_color=Color("f7b37c")
 		note.add_theme_color_override("font_color",Color("fff4d7"))
 		note.size=Vector2(note.get_minimum_size().x+30.,32.)
 	note.position=ConstructionHudArt.place_group(app,at-note.size*.5,note.size).round()
@@ -74,7 +113,7 @@ func _ready()->void:
 	ghost=EnvironmentProp.new();ghost.configure("hut",230,Vector2.ZERO);ghost.set_hut_style(1);add_child(ghost)
 	ghost.modulate=Color(1,1,.87,.52)
 	cost_display=BuildCostDisplay.new();app.stage.add_child(cost_display);cost_display.z_index=46;cost_display.hide()
-	cost_display.confirm_button.pressed.connect(app.confirm_build_preview);cost_display.confirm_button.unavailable.connect(app.toast)
+	cost_display.confirm_button.pressed.connect(app.confirm_build_preview);cost_display.confirm_button.unavailable.connect(on_unavailable)
 	cost_display.cancel_button.pressed.connect(app.cancel_build_preview)
 	hide()
 func select(id:int)->void:
@@ -119,7 +158,13 @@ func refresh_validity()->void:
 		blocked_edges.clear()
 		queue_redraw()
 	reason_now=reason
-	confirm_button.disabled=not reason.is_empty();confirm_button.hint_text=reason
+	var hint:=reason
+	if moving_key.is_empty():
+		refresh_cost()
+		if hint.is_empty() and cost_display.shortage!=Vector2i.ZERO:hint="건설 자원 부족"
+	var disabled:=not hint.is_empty()
+	if confirm_button.disabled!=disabled:confirm_button.disabled=disabled
+	confirm_button.hint_text=hint
 	ghost.modulate=Color(1,1,.87,.74+.08*sin(age*TAU/2.4) if not moving_key.is_empty() else .52) if reason.is_empty() else Color(1,.45,.35,.48)
 func move_marker_hit(at: Vector2) -> bool:
 	return not moving_key.is_empty() and not move_dragging and Geometry2D.is_point_in_polygon(at-position,move_outline())
@@ -134,6 +179,10 @@ func clear()->void:
 	note.hide()
 	drag_new=false
 	side_known=false
+	arc.anchor=Vector2.INF
+	pulse=0.
+	stable=0.
+	blocked_drag=false
 	move_dragging=false
 	site_id=-1;placement_active=false;moving_key="";hide()
 	if is_instance_valid(cost_display):
@@ -146,20 +195,22 @@ func _process(delta:float)->void:
 	if not app.application_active or app.modal or app.world_map_open or app.map_transition_active:
 		cost_display.hide();note.hide();guide.reset();return
 	var assisted:bool=app.tutorial.active()
-	if drag_new:app.gestures.scroll_plot(delta)
-	if not assisted and app.choosing_plot:
-		var focus:Vector2=placement_position if placement_active else app.world.get_global_transform_with_canvas().affine_inverse()*(Vector2(app.w,app.h)*.5)
-		guide.show_near(app.world,kind if placement_active else app.build_kind,focus,moving_key)
-	else:guide.reset()
-	if not placement_active:return
+	if drag_new or move_dragging:app.gestures.scroll_plot(delta)
+	if not placement_active:
+		guide.reset()
+		return
 	age+=delta
 	ghost.position.y=-4. if drag_new else -4.-3.*sin(age*TAU/2.4)
 	refresh_validity()
-	if reason_now.is_empty() and not drag_new and not move_dragging:guide.hide()
+	drag_feedback(delta)
+	if not assisted and (move_dragging or (app.choosing_plot and (drag_new or not reason_now.is_empty()))):
+		guide.show_result(kind,placement_position,reason_now.is_empty())
+	else:
+		guide.reset()
 	if not moving_key.is_empty():
 		if not assisted and not reason_now.is_empty():
 			var center:=get_global_transform_with_canvas().origin
-			show_note(short_reason(reason_now),center+Vector2(0,65),false)
+			show_note(short_reason(reason_now),center+Vector2(0,65))
 		else:note.hide()
 		return
 	update_overlay_layout()
@@ -191,32 +242,51 @@ func update_overlay_layout()->void:
 	var below:=high+80.+(9. if side_known and cost_display.below else 0.)>above or high+extent.y-17.>pad.position.y
 	if below and bottom+extent.y>limit and top>viewport.position.y:below=false
 	side_known=true
+	if not tutorial and not drag_new:
+		var space:=Rect2(viewport.position.x,upper_limit,viewport.size.x,limit-upper_limit)
+		cost_display.position=arc.avoid(app,pad,above,foot,below,space,extent)
+		below=arc.lower
+	elif tutorial:
+		cost_display.position=ConstructionHudArt.place_group(app,Vector2(x-extent.x*.5,bottom if below else high),extent).round()
 	cost_display.orient(below)
-	var y:=bottom if below else high
-	if not tutorial:
-		var right:float=app.w-app.safe.x
-		var inset:=167. if y<230. else 94.
-		x=clampf(x,app.safe.x+extent.x*.5+8.,maxf(app.safe.x+extent.x*.5+8.,right-extent.x*.5-inset))
-	cost_display.position=ConstructionHudArt.place_group(app,Vector2(x-extent.x*.5,y),extent).round()
 	cost_display.visible=not drag_new
-	refresh_cost()
 	if tutorial:
 		note.hide()
 		return
-	var ok:=reason_now.is_empty()
 	var msg:=short_reason(reason_now)
-	if ok:
-		msg="놓을 수 있어요" if drag_new else ""
-		if cost_display.shortage!=Vector2i.ZERO:msg="건설 자원 부족"
+	if not drag_new and msg.is_empty() and cost_display.shortage!=Vector2i.ZERO:
+		var need:=cost_display.shortage
+		var parts:=PackedStringArray()
+		if need.x>0:parts.append("목재 %d"%need.x)
+		if need.y>0:parts.append("석재 %d"%need.y)
+		msg=" · ".join(parts)+" 부족"
 	if msg.is_empty():
 		note.hide()
 		return
 	var label_y:=above-23. if below or drag_new else foot+23.
-	if label_y<upper_limit+28. or label_y>limit-15.:
+	var top_room:=upper_limit
+	if below and not drag_new and reason_now.is_empty() and upper_limit==reserve:
+		top_room-=10.
+	if below and not drag_new and above>=top_room+34.:label_y=maxf(label_y,top_room+16.)
+	if label_y<top_room+16. or label_y>limit-15.:
 		label_y=foot+23. if drag_new and above<upper_limit+51. else (bottom+extent.y+18. if below else high-20.)
+	if guide.visible:
+		var margin:float=32.*guide.RINGS*get_global_transform_with_canvas().y.length()
+		var up:=minf(above,pad.position.y-margin)-25.
+		var down:=maxf(foot,pad.end.y+margin)+25.
+		if (below or drag_new) and up>=upper_limit+18.:label_y=up
+		elif (not below or drag_new) and down<=limit-18.:label_y=down
 	if drag_new:
 		label_y=clampf(label_y,reserve+20.,limit-20.)
-	show_note(msg,Vector2(x,label_y),ok and cost_display.shortage==Vector2i.ZERO)
+	if not drag_new and label_y>bottom+extent.y:
+		# Very high lots may have a full action row and a resident below the menu.
+		var left_edge:=minf(pad.position.x,bounds.position.x)
+		var text_width:=note.get_theme_font("font").get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+30.
+		if left_edge-text_width>viewport.position.x+12. and pad.get_center().y>=upper_limit+16. and left_edge-text_width>viewport.position.x+265.:
+			x=left_edge-text_width*.5-9.
+			label_y=pad.get_center().y
+		else:label_y=cost_display.position.y+extent.y+12.
+	show_note(msg,Vector2(x,label_y))
 
 func refresh_cost() -> void:
 	cost_display.update_cost(app.model.building_cost(kind,1),{"wood":app.model.state.wood,"stone":app.model.state.stone})
@@ -249,24 +319,26 @@ func _draw()->void:
 	if not placement_active:return
 	var outline:=move_outline()
 	var valid := reason_now.is_empty()
-	var color := Color(.55,.85,.3,.16) if valid else Color(1,.2,.1,.16)
+	var color := Color(.55,.85,.3,.16) if valid else Color("ed27254d")
 	if valid:
 		if moving_key.is_empty():VillageLayout.draw_move_foundation(self,Vector2.ZERO,kind,1,1.0,app.model)
-		color=Color(.72,1.,.68,.99)
-		draw_colored_polygon(outline,Color(.28,.94,.48,.09))
+		color=Color("a4e6ff")
+		draw_colored_polygon(outline,Color("1288ff47"))
 	else:
 		draw_colored_polygon(outline,color)
 		color.a=.7
-	var width := 2.1/maxf(.25,get_global_transform_with_canvas().get_scale().x)
+	var blink:=sin(PI*pulse/.18) if valid else 0.
+	color=color.lerp(Color.WHITE,blink*.75)
+	var width := (2.1+blink*1.25)/maxf(.25,get_global_transform_with_canvas().get_scale().x)
 	for k in range(0,blocked_edges.size(),2):
 		draw_line(blocked_edges[k],blocked_edges[k+1],Color("7a1c0d"),width*3.,true)
-		draw_line(blocked_edges[k],blocked_edges[k+1],Color("ffd6a1"),width*1.35,true)
+		draw_line(blocked_edges[k],blocked_edges[k+1],Color("ffa598"),width*1.35,true)
 	for i in outline.size():
 		var at := outline[i]
 		var next := outline[(i+1)%outline.size()]
 		var previous := outline[posmod(i-1,outline.size())]
 		var corner:=PackedVector2Array([at.lerp(previous,.19),at,at.lerp(next,.19)])
-		draw_polyline(corner,Color("285333b8" if valid else "993325b0"),width*2.0,true)
+		draw_polyline(corner,Color("075aabe8" if valid else "993325b0"),width*2.0,true)
 		draw_polyline(corner,color if valid else Color("ff9979"),width,true)
 		draw_line(at.lerp(next,.44),at.lerp(next,.56),color,width,true)
 func _exit_tree()->void:

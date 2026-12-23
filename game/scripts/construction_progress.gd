@@ -170,7 +170,23 @@ func ready_build_hud()->void:
 	hammer=ConstructionHudArt.picture(self,ConstructionHudArt.FINAL+"progress-hammer.png",Rect2(0,27,25.2,31.2),"ConstructionHammer");hammer.pivot_offset=Vector2(12.6,25)*ConstructionHudArt.UNIT;hammer.hide()
 	visible=false
 
+# New builds only. Existing jobs, upgrades, tutorials and reduced motion skip this.
+var reveal_left:=0.
+func reveal_after_placement()->void:
+	reveal_left=.33
+	hide()
+	modulate.a=0.
+	cancel_pointer=-2
+	cancel_button.disabled=true
+
 func process_build_hud(delta:float)->void:
+	if reveal_left>0.:
+		reveal_left=maxf(0.,reveal_left-delta)
+		modulate.a=1.-smoothstep(0.,.14,reveal_left)
+		cancel_button.disabled=reveal_left>0.
+		if reveal_left>=.14:
+			hide()
+			return
 	visible=is_instance_valid(app.world) and app.screen=="play" and (not app.modal or app.camera_modal()) and not app.world_map_open and app.application_active
 	if visible:
 		if upgrading or not construction_uid.is_empty():visible=not durable_job().is_empty()
@@ -248,7 +264,7 @@ func upgrade_sprite()->Sprite2D:
 # Explicit ownership for the detached X hit target: it can lie outside the
 # scaled progress Control bounds and behind later full-screen GUI siblings.
 func _input(event:InputEvent)->void:
-	if not is_instance_valid(cancel_button) or not is_visible_in_tree() or (app.modal and not app.camera_modal()) or not app.application_active:
+	if reveal_left>0. or not is_instance_valid(cancel_button) or not is_visible_in_tree() or (app.modal and not app.camera_modal()) or not app.application_active:
 		cancel_pointer=-2
 		return
 	var pointer:=-2

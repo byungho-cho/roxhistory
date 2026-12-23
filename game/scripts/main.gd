@@ -2309,9 +2309,16 @@ func confirm_build_preview()->void:
 		return
 	if not can_build_selected(): return
 	if model.begin_construction(build_kind,at):
+		var guided_hut:bool=build_kind=="hut" and model.state.get("guided_intro",false) and FirstQuests.current(model.state)==3
+		if not guided_hut and not tutorial.active() and not reduced_ui_motion():
+			build_preview.cost_display.close_after_commit(world.get_global_transform_with_canvas()*at)
+			building_workflow.update_constructions()
+			var uid:=str(model.construction_jobs().back().uid)
+			var meter:ConstructionProgress=building_workflow.construction_progress.get(uid)
+			if is_instance_valid(meter):meter.reveal_after_placement()
 		world.evacuate_animals(at,build_kind)
 		cancel_build_preview()
-		if model.state.get("guided_intro",false) and FirstQuests.current(model.state)==3 and build_kind=="hut":tutorial.house_started(at)
+		if guided_hut:tutorial.house_started(at)
 		elif not tutorial.active():toast("건설을 시작했어요")
 	else:toast("건설 조건이 변경되었어요. 다시 확인해 주세요")
 
