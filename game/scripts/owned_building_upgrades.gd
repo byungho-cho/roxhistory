@@ -2,9 +2,11 @@ class_name OwnedBuildingUpgrades
 extends RefCounted
 
 static func lookup(model:GameState,key:String)->Dictionary:
-	for i in model.built_count():
+	# The caller owns the returned record. Avoid copying the whole village per query.
+	var homes:=model._homes_view()
+	for i in homes.size():
 		if model.home_key(i)==key:
-			return {"collection":"homes","index":i,"data":model.homes()[i],"position":model.home_position(i),"kind":"hut","key":key}
+			return {"collection":"homes","index":i,"data":homes[i].duplicate(true),"position":model.home_position(i),"kind":"hut","key":key}
 	var posts:Array=model.state.get("outposts",[])
 	for i in posts.size():
 		if "outpost:"+str(posts[i].uid)==key:
@@ -19,8 +21,8 @@ static func lookup(model:GameState,key:String)->Dictionary:
 static func keys(model:GameState)->Array[String]:
 	var result:Array[String]=[]
 	for i in model.built_count():result.append(model.home_key(i))
-	for entry in model.outposts():result.append("outpost:"+str(entry.uid))
-	for entry in model.facilities():result.append(str(entry.kind)+":"+str(entry.uid))
+	for entry in model.state.get("outposts",[]):result.append("outpost:"+str(entry.uid))
+	for entry in model.state.get("facilities",[]):result.append(str(entry.kind)+":"+str(entry.uid))
 	return result
 
 static func start(model:GameState,key:String,now:float=-1)->bool:

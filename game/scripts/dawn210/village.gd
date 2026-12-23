@@ -30,7 +30,7 @@ func _ready():
  world=get_parent()
  m=world.model
  base_color=world.terrain_art.self_modulate
- waiting=m.state.get("dawn210_pending",false)
+ waiting=m.state.get("dawn210_pending",false) or m.state.get("dawn210_title_due",false)
  land=Node2D.new()
  land.z_index=-15
  world.add_child(land)
@@ -181,22 +181,29 @@ func try_open(app,dt):
  if retry>0:
   retry-=dt
   return
- if not m.state.get("dawn210_pending",false) or m.busy:return
+ if m.busy or m.chief_level()!=5:return
+ var replay=not m.state.get("dawn210_pending",false)
+ if replay and not m.state.get("dawn210_title_due",false):return
  var next=m.state.duplicate(true)
- next.erase("dawn210_pending")
+ # Only the title can be retried. Never repeat the upgrade or the building wave.
+ if replay:
+  next.erase("dawn210_title_due")
+ else:
+  next.erase("dawn210_pending")
+  next.dawn210_title_due=true
  if not m.commit(next):
   retry=2.
   return
  waiting=false
  opening=preload("res://scripts/dawn210/opening.gd").new()
- opening.prepare(app,self)
+ opening.prepare(app,self,replay)
  add_child(opening)
 
 func _exit_tree():
  if task>=0:
   WorkerThreadPool.wait_for_task_completion(task)
   running.free()
- if is_instance_valid(opening):opening.restore()
+ if is_instance_valid(opening):opening.stop_voices()
 
 func show_plot(i):
  var plot=seats[i]

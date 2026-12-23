@@ -7,6 +7,10 @@ const HIT_SIZE:=Vector2(44,44)
 var app:Node
 var signs:Dictionary={}
 var dirty:=true
+# Keep world anchors only until the next model change. Projection and HUD
+# obstruction checks still follow pan, zoom and screen insets on every frame.
+var anchors:Dictionary={}
+var targets:Dictionary={}
 var suppressed:=""
 var fades:Dictionary={}
 
@@ -39,6 +43,8 @@ func _ready()->void:
 
 func refresh()->void:
 	dirty=false
+	anchors.clear()
+	targets.clear()
 	var keys:=OwnedBuildingUpgrades.keys(app.model)
 	if app.model.chief_level()>0:keys.append("chief")
 	var eligible: Array[String] = []
@@ -54,9 +60,12 @@ func refresh()->void:
 			signs[key].queue_free()
 			signs.erase(key)
 	for key in eligible:
+		var record:Dictionary=app.model.lookup_building(key)
+		anchors[key]=lot_anchor(record.position,record.kind)
+		targets[key]=app.world.building_sprite(key)
 		if signs.has(key):continue
 		var marker := Control.new()
-		marker.set_meta("kind",app.model.lookup_building(key).kind)
+		marker.set_meta("kind",record.kind)
 		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(marker)
 		var world_art := WORLD_ART.new()
@@ -81,9 +90,13 @@ func hit_key(screen_point: Vector2) -> String:
 	return result
 
 # Roster and upgrade art must use the same frame's camera, even during a pan.
-func ground_anchor(key:String,kind:String)->Vector2:
+func lot_anchor(at:Vector2,kind:String)->Vector2:
 	var span:=VillageLayout.lot_span(kind) if app.model.fixed_plots() else (6 if kind=="chief" else 4)
-	return app.world.get_global_transform_with_canvas()*(app.model.building_position(key)+VillageLayout.offset_for(kind)+Vector2(0,16*span-14))
+	return at+VillageLayout.offset_for(kind)+Vector2(0,16*span-14)
+
+func ground_anchor(key:String,kind:String)->Vector2:
+	var at:Vector2=anchors[key] if not dirty and anchors.has(key) else lot_anchor(app.model.building_position(key),kind)
+	return app.world.get_global_transform_with_canvas()*at
 
 func art_rect(key:String,kind:String,zoom:float)->Rect2:
 	var side:=40.*clampf(zoom,.78,1.6)
@@ -114,13 +127,21 @@ func _process(_delta:float)->void:
 				resting=true
 				break
 		if resting or key==suppressed:marker.hide();continue
-		var sprite:Sprite2D=app.world.building_sprite(key)
+		var sprite:Sprite2D
+		if is_instance_valid(targets.get(key)) and targets[key].is_inside_tree():
+			sprite=targets[key]
+		else:
+			sprite=app.world.building_sprite(key)
+			targets[key]=sprite
 		if not is_instance_valid(sprite) or not sprite.is_visible_in_tree():
 			marker.hide()
 			continue
-		var bounds:=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
 		var kind:String=marker.get_meta("kind")
 		var south:=ground_anchor(key,kind)
+		if not screen.grow(hit_extent).has_point(south):
+			marker.hide()
+			continue
+		var bounds:=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
 		var world_art:Node2D=marker.get_meta("world_art")
 		var art:TextureRect=world_art.get_child(0)
 		art.size=Vector2.ONE*visual_extent

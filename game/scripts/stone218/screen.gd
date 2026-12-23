@@ -232,6 +232,7 @@ static func choice(b,key,data,note):
 	var card=Rect2(1,1,w-2,h-2)
 	var focus=b.has_meta("picked63")
 	var rim=Color("ffdfa0") if focus else Color("c29c5d")
+	if focus and rank>=4:rim=Color("ffd675") if rank==5 else Color("bde7ff")
 	var art=image_rect631(b)
 	var left=art.position.x
 	var top=art.position.y
@@ -347,6 +348,11 @@ static func accept63(app,id,wave,key,b):
 	audio.tween_callback(cue665.bind(glass,TURN665,-5.,.91))
 	audio.tween_interval(.49)
 	audio.tween_callback(cue665.bind(glass,CUES63[family],-5.,.985+.009*int(key.get_slice("-",1))))
+	var grade=int(key.get_slice("-",1))
+	if grade>=4:
+		var high=glass.create_tween()
+		high.tween_interval(1.43)
+		high.tween_callback(cue665.bind(glass,CUES63[2],-14. if grade==5 else -17.,1.27 if grade==5 else 1.16))
 	audio.tween_interval(.93)
 	audio.tween_callback(cue665.bind(glass,SLIP665,-10.,1.02))
 	audio.tween_interval(.095)
@@ -988,6 +994,8 @@ static func rail70(b,y,c,span):
 	kite(b,center,3.1,c)
 
 static func medal70(b,p,t,c,book):
+	if t<=0:return
+	orbit78(b,p,t,c)
 	var f=smoothstep(.04,.52,t)
 	var pop=sin(PI*smoothstep(.29,.77,t))
 	var at=p+Vector2(0,(1.-f)*16.-3.*pop)
@@ -1047,7 +1055,7 @@ static func end70(b,scene,d):
 			var a=smoothstep(.27,.58,age)
 			word(b,row.role+" 비기  +1권",mid,321,24,Color(PAPER,a),256,true)
 			var count=d.books.get(row.role,0)
-			word(b,("추가 획득   ·   " if i==1 else "")+"보유 %d권"%count,mid,348,16,Color(tint,a),254)
+			stock78(b,mid,age,tint,count,i==1)
 	else:
 		var portrait=BOSSES[r.room] if r.wave==3 else HUNT68.get(Run.wave_data(r)[0][0],BOSSES[r.room])
 		seal68(b,t,p,58.,f,c,portrait)
@@ -1065,7 +1073,15 @@ static func end70(b,scene,d):
 	if not d.won:status="횟수 차감 없음     ·     "+status
 	if d.left==0:status="오늘 받을 수 있는 비기를 모두 받았습니다"
 	if r.trial:status="개발 체험   ·   보상 횟수 차감 없음"
-	word(b,status,x,405,18,c,650,true)
+	if d.paid:
+		word(b,status,x,396,16,c,640,true)
+		for j in Run.LIMIT:
+			var q=Vector2(x+23.*(j-2),414.)
+			var live=j<d.left
+			if j>0:b.draw_line(q-Vector2(17,0),q-Vector2(6,0),Color(GOLD,.38),1.)
+			kite(b,q,4.6,GOLD if live else Color("736655"))
+			kite(b,q,2.35,Color("ffefc7") if live else Color("0c1628"))
+	else:word(b,status,x,405,18,c,650,true)
 
 static func draw_link(b):
 	bevel(b,Rect2(1,2,b.size.x-2,b.size.y-4),Color("3a3540"),Color("201f2c"),Color("ab8c61"),7)
@@ -1233,7 +1249,7 @@ static func cave66layer(b,fade):
 static func status(b,run,battle):
 	if not is_instance_valid(battle):return
 	var info=Run.ROOMS[run.room]
-	if Run.profiled(run) and run.wave==3:mark69(b,battle,info)
+	if Run.profiled(run) and run.wave==3:mark69(b,battle,info,run.room)
 	var c=Color(info.tint)
 	var x=15.
 	var top=79.
@@ -1501,6 +1517,7 @@ static func shine665(fx,b,key,reduced):
 	var a=sin(smoothstep(.1,1.03,t)*PI)
 	var tint=PALETTE63[group63(key)] if t>.92 else GOLD
 	var lvl=int(key.get_slice("-",1))
+	foil77(fx,b,t,lvl,tint)
 	if a>0.:
 		bloom66(fx,mid,GOLD,135.,a*.45)
 		for k in 26:
@@ -1558,6 +1575,7 @@ static func arrival68(b,h,key,age,center):
 	var room=Run.ROOMS[run.room]
 	var enemy=Run.wave_data(run)
 	var tone=[Color("89d7ea"),Color("efbb77"),Color("ff9e61")][w-1]
+	if boss:tone=Color(HALL76[run.room][0])
 	var reduced=h.app.reduced_ui_motion()
 	var t=0. if reduced else age
 	var z=(1.-smoothstep(.53,1.07,age))*smoothstep(-1.01,-.74,age)
@@ -1593,8 +1611,9 @@ static func arrival68(b,h,key,age,center):
 	var heading=room.boss if boss else ["첫 조우","협공"][w-1]
 	word(b,heading,l,y-9,48 if boss else 42,Color(PAPER,z),234,true)
 	var foename=NAME68.get(enemy[0][0],"야수")
-	var cue={"bangudae_water":"큰 멧돼지부터 집중 공격","bangudae_echo":"강한 돌진에 대비하세요","bangudae_shade":"남은 체력을 지키세요","bangudae_deep":"돌진을 패링하세요"}[run.room]
-	if run.room=="bangudae_deep" and (not run.units.has("uram") or run.units.uram.hp<=0):cue="불곰의 돌진에 주의하세요"
+	var cue=HALL76[run.room][2]
+	if not run.units.has("uram") or run.units.uram.hp<=0:
+		if run.room in ["bangudae_echo","bangudae_deep"]:cue="강한 돌진에 주의하세요"
 	var lines=[foename+" 두 마리",foename+" · "+NAME68.get(enemy[-1][0],"야수")+"  총 3마리",cue]
 	word(b,lines[w-1],l,y+24,18,Color(tone.lerp(PAPER,.48),z),262)
 	# The effect token points to the actual recipients in the next phase.
@@ -1617,6 +1636,7 @@ static func arrival68(b,h,key,age,center):
 			var d=Vector2.from_angle(i*TAU/48.-t*.09)
 			b.draw_line(pic+d*101.,pic+d*(108. if i%3==0 else 104.),Color(GOLD,.69*z),1.,true)
 		seal68(b,t,pic,rad,z,tone,BOSSES[run.room])
+		track76(b,pic,HALL76.keys().find(run.room),108.,tone,z)
 		spark66(b,pic+Vector2.from_angle(-1.+.24*t)*(rad+4.),9.+power*4.,GOLD,z)
 		if power>0.:
 			b.draw_arc(pic,116.+46.*smoothstep(.37,.74,age),0,TAU,100,Color(tone,z*power*.58),1.25,true)
@@ -1634,19 +1654,137 @@ static func arrival68(b,h,key,age,center):
 		kite(b,node,6. if j==w-1 else 4.,Color(tone if j<w else Color("697181"),z))
 		if j==w-1:kite(b,node,2.9,Color(PAPER,z))
 
-static func mark69(b,battle,room):
+# 76 · Keep the beast's tell on its own plate. No input or clock changes.
+const HALL76={
+	"bangudae_water":["65d6f1","엄니 돌진","큰 멧돼지를 먼저 노리세요"],
+	"bangudae_echo":["ffc275","늑대의 도약","강한 돌진을 받아치세요"],
+	"bangudae_shade":["89e0b2","범의 기습","초반 맹공을 버티세요"],
+	"bangudae_deep":["c0a2ff","불곰의 강타","불곰의 돌진을 받아치세요"]
+}
+
+static func track76(b,p,idx,r,c,f):
+	for i in range(2+idx):
+		var q=(i-(1+idx)*.5)*.18
+		var d=Vector2.from_angle(q-PI*.5)
+		var m=p+d*r
+		var side=d.orthogonal()
+		b.draw_polygon([m-side*3.,m+d*(7. if i in [0,idx+1] else 11.),m+side*3.,m-d*3.],[Color(c,.65*f),Color(PAPER,f),Color(c,.65*f),Color(c,.24*f)])
+
+static func mark69(b,battle,room,id):
 	var u=battle.units[battle.ally_slots]
 	if u.hp<=0 or battle.ended:return
 	var ratio=clampf(float(u.hp)/maxi(1,u.max_hp),0.,1.)
-	var mid=Vector2(b.size.x-104,128.)
-	var hot=ratio<=.5
-	var edge=Color("ffaf72") if hot else GOLD
-	plate631(b,Rect2(mid-Vector2(87,23),Vector2(174,46)),Color("0b1225dc"),Color(edge,.77),9,1,3)
-	kite(b,mid+Vector2(-73,-5),4.,edge)
-	word(b,room.boss,mid.x-22,mid.y,16,PAPER,83,true)
-	word(b,"%d%%"%ceili(ratio*100.),mid.x+51,mid.y,15,edge,44,true)
-	b.draw_rect(Rect2(mid+Vector2(-74,8),Vector2(148,5)),Color("070c1a"))
-	b.draw_rect(Rect2(mid+Vector2(-74,8),Vector2(148*ratio,5)),Color("f38856") if hot else Color("ea7869"))
-	for j in [-1,0,1]:
-		var q=mid+Vector2(37*j,8)
+	var style=HALL76[id]
+	var mid=Vector2(b.size.x-110,129.)
+	var danger=u.move=="skill" and u.contact>u.age and u.get("uram_splash_stun_until",0.)<=battle.elapsed
+	var tone=Color(style[0])
+	var edge=Color("ff9867") if danger else tone
+	var left=mid+Vector2(-95,-22)
+	if danger:
+		var progress=clampf(float(u.age)/maxf(.001,float(u.contact)),0.,1.)
+		var y=mid.y+23.
+		plate631(b,Rect2(mid.x-69,y-9,163,39),Color("2e1419f8"),Color("e28751"),8,1)
+		word(b,style[1],mid.x+13,y+16,14,Color("ffe4af"),130,true)
+		for sign_ in [-1,1]:
+			var a=Vector2(mid.x+13+sign_*72,y+23)
+			b.draw_line(a,a-Vector2(sign_*70,0),Color("784339"),3.)
+			b.draw_line(a,a-Vector2(sign_*70*progress,0),Color("ffc37e"),3.)
+			kite(b,a-Vector2(sign_*70*progress,0),2.7,PAPER)
+	plate631(b,Rect2(left,Vector2(190,44)),Color("0b1225f2"),Color(edge,.83),10,1,3)
+	var pic=mid+Vector2(-73,-1)
+	seal68(b,0.,pic,18.,1.,edge,BOSSES[id])
+	word(b,room.boss,mid.x-3,mid.y,15,PAPER,90,true)
+	word(b,"%d%%"%ceili(ratio*100.),mid.x+60,mid.y,14,edge,49,true)
+	var start=mid+Vector2(-44,7)
+	b.draw_rect(Rect2(start-Vector2.ONE,Vector2(128,7)),Color("040913"))
+	var wid=126.*ratio
+	var fill=Color("ff9161") if ratio<=.35 else Color("ec6f63")
+	b.draw_rect(Rect2(start,Vector2(wid,5)),fill)
+	b.draw_line(start,start+Vector2(wid,0),Color("ffbc90"),1.)
+	for j in [1,2,3]:
+		var q=start+Vector2(31.5*j,0)
 		b.draw_line(q,q+Vector2.DOWN*5,Color("372329"),1.5)
+	kite(b,start+Vector2(wid,2.5),2.5,Color("ffe1a4"))
+
+
+# 77 · No grade-dependent cue until the chosen face has turned.
+static func foil77(fx,b,t,rank,ink):
+	if rank<4 or t<1.05 or t>3.65:return
+	var p=smoothstep(1.05,1.92,t)
+	var alpha=smoothstep(1.05,1.26,t)*(1.-smoothstep(3.25,3.65,t))
+	var g=Color("ffbf5c") if rank==5 else Color("c4e6ff")
+	var center=b.size*.5
+	for sign_ in [-1.,1.]:
+		var x=center.x*(1.+sign_)+sign_*3.
+		var top=Vector2(x,center.y-(center.y-14.)*p)
+		var bottom=Vector2(x,b.size.y-top.y)
+		fx.draw_line(top,bottom,Color(g,alpha*.8),1.55,true)
+		for dir in [-1.,1.]:
+			var a=top if dir<0 else bottom
+			var u=smoothstep(1.55,2.08,t)
+			var q=a-Vector2(sign_*(center.x-14.)*u,0)
+			if u>0.:
+				var pivot=Vector2(x-sign_*14.,a.y)
+				var ang=0. if sign_==1 else PI
+				fx.draw_arc(pivot,14.,ang,ang+sign_*dir*PI*.5*minf(1.,4.*u),12,Color(g,alpha*.82),1.5,true)
+				a=pivot+Vector2(0,dir*14.)
+				q=a-Vector2(sign_*(center.x-11.)*smoothstep(.18,1.,u),0)
+			else:q=a
+			if u>.18:fx.draw_line(a,q,Color(g,alpha*.76),1.5,true)
+			if t<2.1:spark66(fx,q,7.,g,alpha*.87)
+			for j in 3:
+				var k=Vector2(x,center.y+dir*(43+j*11))
+				kite(fx,k+Vector2(sign_*5,0),2.+j*.37,Color(g,alpha*.84))
+	var art=image_rect631(b)
+	var v=smoothstep(1.26,1.98,t)
+	if v>0 and v<1:
+		var o=Vector2(lerpf(art.position.x,art.end.x,v),art.position.y)
+		fx.draw_line(o,o+Vector2(0,art.size.y),Color(g,.08*sin(PI*v)),9.,true)
+		spark66(fx,o,11.,PAPER,sin(PI*v))
+	if rank==5:
+		var y=roundf((art.position.y+6.)*.5)
+		for j in 5:
+			var point=Vector2(b.size.x-art.position.x-53+12*j,y)
+			var glint=exp(-pow((t-1.54-j*.075)/.063,2))
+			if glint>.02:spark66(fx,point,6.6,g,glint)
+		for j in 20:
+			var k=fposmod(j*.618+t*.46,1.)
+			var origin=Vector2((-11. if j%2 else b.size.x+11.),b.size.y*(1.-k))
+			origin.x+=sin(j*3.14+k*5.)*6.
+			kite(fx,origin,1.+(j%3)*.39,Color(ink.lerp(g,k),sin(k*PI)*alpha))
+
+# 78 · Book insignia, restricted to confirmed payouts.
+static func orbit78(b,p,t,c):
+	if t<.01:return
+	var a=smoothstep(.0,.48,t)
+	var u=smoothstep(.26,.94,t)
+	var m=sin(PI*u)
+	bloom66(b,p,c,111.,.14*a)
+	for i in 16:
+		var q=Vector2.from_angle(i*TAU/16.+.15*(1.-a))
+		var h=q.orthogonal()
+		var s=p+q*71.
+		var k=p+q*(78.+(5. if i%2==0 else 0.)+5.*m)
+		b.draw_colored_polygon([s-h*4.,k,s+h*4.,s+q*2.],Color(c,(.21+.3*m)*a))
+	for d in [-1,1]:
+		var angle=PI if d<0 else 0.
+		b.draw_arc(p,81.,angle-1.07*a,angle+1.07*a,44,Color(c,.39*a),.9,true)
+		for j in range(3):
+			var pos=p+Vector2(d*(84.+j*11.),0)
+			kite(b,pos,4.2-j,Color(GOLD,a*(1.-.21*j)))
+			if j==0:kite(b,pos,2.1,Color("131729",a))
+		if m>.01:spark66(b,p+Vector2.from_angle(angle-1.+u*2.)*80.,8.,PAPER,m*.75)
+
+static func stock78(b,x,age,c,count,bonus):
+	var f=smoothstep(.28,.65,age)
+	var glint=sin(PI*smoothstep(.45,1.28,age))
+	var start=x-90.
+	plate631(b,Rect2(start,331.,180.,26.),Color("081224",.86*f),Color(c,(.44+.35*glint)*f),12,1)
+	word(b,"추가 보상" if bonus else "보유 수량",x-46,349,14,Color(c,f),74,true)
+	b.draw_line(Vector2(x-7,337),Vector2(x-7,351),Color(c,.37*f))
+	word(b,str(maxi(count-1,0)),x+12,349,14,Color("bdc8db",f),31)
+	var mid=Vector2(x+33,344)
+	b.draw_line(mid-Vector2(6,0),mid+Vector2(6,0),Color(c,f),1.3,true)
+	b.draw_colored_polygon([mid+Vector2(6,0),mid+Vector2(1,-3),mid+Vector2(1,3)],Color(c,f))
+	word(b,str(count)+"권",x+62,349,16,Color(PAPER,f),46,true)
+	if glint>.01:spark66(b,Vector2(x+80,334),6.,GOLD,glint*.9)

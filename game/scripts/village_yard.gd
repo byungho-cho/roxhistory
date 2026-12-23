@@ -33,9 +33,43 @@ static func style(sprite:Sprite2D,kind:String,level:int)->void:
 	sprite.offset=sprite.texture.get_size()*.5-Vector2(a[0]+a[2]*.5,a[1]+a[3]*.5)
 	sprite.self_modulate=Color(TINT.get(k,"ffffff"))
 	if k not in ["farm","training","hearth"]:return
-	sprite.draw.connect(details.bind(sprite,k,Rect2(-Vector2(a[2],a[3])*.5,Vector2(a[2],a[3])),1.0))
+	# A fixed yard has one of a few local shapes. Reuse its geometry at every zoom.
+	var mesh_key:=k+"/"+id
+	if not overlays.has(mesh_key):
+		var ink:=YardInk.new()
+		var extent:=Vector2(a[2],a[3])
+		details(ink,k,Rect2(-extent*.5,extent),1.)
+		overlays[mesh_key]=ink.bake()
+	sprite.draw.connect(sprite.draw_mesh.bind(overlays[mesh_key],null))
 
-static func details(c:CanvasItem,k:String,rect:Rect2,opacity:float)->void:
+static var overlays:Dictionary={}
+class YardInk:
+	var points:=PackedVector2Array()
+	var colors:=PackedColorArray()
+	var indices:=PackedInt32Array()
+
+	func draw_colored_polygon(p:PackedVector2Array,ink:Color)->void:
+		var offset:=points.size()
+		for i in Geometry2D.triangulate_polygon(p):indices.append(offset+i)
+		points.append_array(p)
+		for _v in p:colors.append(ink)
+
+	func draw_line(a:Vector2,b:Vector2,ink:Color,width:float)->void:
+		var n:=(b-a).orthogonal().normalized()*(width*.5)
+		draw_colored_polygon(PackedVector2Array([a-n,a+n,b+n,b-n]),ink)
+
+	func bake()->ArrayMesh:
+		var data:=[]
+		data.resize(Mesh.ARRAY_MAX)
+		data[Mesh.ARRAY_VERTEX]=points
+		data[Mesh.ARRAY_COLOR]=colors
+		data[Mesh.ARRAY_INDEX]=indices
+		var mesh:=ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+		return mesh
+
+# Placement previews still draw at their supplied origin and opacity.
+static func details(c,k:String,rect:Rect2,opacity:float)->void:
 	var center:=rect.get_center()
 	var half:=rect.size*.5
 	# Local axes run from the centre towards the near right and near left edges.
@@ -53,7 +87,7 @@ static func details(c:CanvasItem,k:String,rect:Rect2,opacity:float)->void:
 				var a:=TAU*i/26
 				var r:=Vector2(cos(a),sin(a))*(1.+.027*sin(i*4.1))
 				slab(c,center+r*half*.53,r*half*.049,r.orthogonal()*half*.053,Color("998678"),opacity)
-static func slab(c:CanvasItem,p:Vector2,u:Vector2,v:Vector2,col:Color,alpha:float)->void:
+static func slab(c,p:Vector2,u:Vector2,v:Vector2,col:Color,alpha:float)->void:
 	var tone:=sin(p.x*.024+p.y*.015)
 	col=col.lightened(tone*.14)
 	var shape:=PackedVector2Array([p-u-v*.74,p-u*.81-v,p+u*.79-v,p+u-v*.75,p+u+v*.7,p+u*.72+v,p-u*.84+v,p-u+v*.68])

@@ -18,12 +18,20 @@ var restored=false
 var labels=[]
 var clips={}
 
-func prepare(owner,village):
+const TITLE_START=4.76
+const TITLE_SHOWN=8.37
+const TITLE_END=9.48
+var title_only=false
+var save_retry=0.
+
+func prepare(owner,village,replay=false):
+ title_only=replay
  app=owner
  town=village
  screen=Reveal.new()
  for id in ["hall","twilight","go-jo-seon"]:
   clips[id]=load("res://scripts/dawn210/sfx/"+id+".wav")
+ if title_only:return
  for i in 10:
   var id="plot-%02d"%(i+1)
   clips[id]=load("res://scripts/dawn210/sfx/"+id+".wav")
@@ -67,6 +75,10 @@ func _ready():
   cues.append([screen.hits[i]-.166,"plot-%02d"%(k%10+1),i,1./sqrt(count)])
  cues.append([4.77,"twilight",-1,1.])
  cues.append([5.,"go-jo-seon",-1,1.])
+ if title_only:
+  town.settle()
+  time=TITLE_START
+  cues=cues.slice(cues.size()-2)
  town.land.show()
  render()
 
@@ -83,7 +95,12 @@ func _process(dt):
  if not app.application_active:return
  time+=dt
  render()
- if time>=11.:
+ if not title_only and time>=TITLE_SHOWN and time>=save_retry and not town.m.busy and town.m.state.get("dawn210_title_due",false):
+  save_retry=time+1.
+  var next=town.m.state.duplicate(true)
+  next.erase("dawn210_title_due")
+  town.m.commit(next)
+ if time>=(TITLE_END if title_only else 11.):
   restore()
   queue_free()
 
@@ -98,7 +115,7 @@ func render():
  var dt=time-1.8
  if dt>=0 and dt<.36:center+=Vector2(3.2*sin(dt*74.),-11.5*sin(dt*52.))*exp(-dt*13.)
  var z=1.125+.076*smoothstep(0.,1.8,time)-.107*smoothstep(1.8,2.66,time)+.045*smoothstep(5.,10.8,time)
- player.zoom_at(frame,lerpf(old_zoom,z*clampf(size.x/size.y/1.58,.67,1.),pull),center)
+ if not title_only:player.zoom_at(frame,lerpf(old_zoom,z*clampf(size.x/size.y/1.58,.67,1.),pull),center)
  var tf=town.world.get_global_transform_with_canvas()
  screen.tf=screen.get_global_transform().affine_inverse()*tf
  screen.focus=screen.tf*home
@@ -122,6 +139,7 @@ func render():
   v.play()
 
 func animate_buildings():
+ if title_only:return
  town.world.get_node("VillageLayout").modulate.a=1.-smoothstep(1.26,3.53,time)
  town.land.modulate.a=smoothstep(1.21,3.24,time)
  for i in mini(town.seats.size(),screen.hits.size()):
@@ -140,16 +158,21 @@ func animate_buildings():
    town.world.building_sprite("chief").modulate=prior.chief
   weight(node,node.global_position,t,i==0)
 
+func stop_voices():
+ for voice in voices:
+  if is_instance_valid(voice):voice.stop();voice.queue_free()
+ voices.clear()
+
 func restore():
  if restored:return
  restored=true
- for voice in voices:
-  if is_instance_valid(voice):voice.stop();voice.queue_free()
+ stop_voices()
+ if not is_inside_tree() or not is_instance_valid(app) or not is_instance_valid(town):return
  for item in labels:
   if is_instance_valid(item[0]):item[0].visible=item[1]
  if is_instance_valid(app.ui):app.ui.visible=old_ui
- if is_instance_valid(player) and player.is_inside_tree():
-  player.zoom_at(get_viewport().get_visible_rect().size*.5,old_zoom,old_center)
+ if is_instance_valid(player) and player.is_inside_tree() and is_instance_valid(player.get_viewport()):
+  if not title_only:player.zoom_at(player.get_viewport().get_visible_rect().size*.5,old_zoom,old_center)
   player.manual_camera=old_manual
  if is_instance_valid(town) and town.is_inside_tree():
   town.settle()

@@ -42,6 +42,7 @@ func valid(s: Variant) -> bool:
 	var hq:Variant=s.get("chief_level",0 if s.get("hq_can_be_absent",false) else 1)
 	if not BuildingRules.valid_number(hq,0 if s.get("hq_can_be_absent",false) else 1,BuildingRules.max_level("chief"),true):return false
 	if s.has("dawn210_pending") and (hq!=5 or not s.dawn210_pending is bool):return false
+	if s.has("dawn210_title_due") and (hq!=5 or not s.dawn210_title_due is bool):return false
 	if s.has("chief_position") and not BuildingRules.valid_position(s.chief_position):return false
 	if s.has("chief_upgrade"):
 		var job:Variant=s.chief_upgrade
