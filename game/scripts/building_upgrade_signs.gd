@@ -80,6 +80,17 @@ func hit_key(screen_point: Vector2) -> String:
 			frontmost = world_art.position.y
 	return result
 
+# Roster and upgrade art must use the same frame's camera, even during a pan.
+func ground_anchor(key:String,kind:String)->Vector2:
+	var span:=VillageLayout.lot_span(kind) if app.model.fixed_plots() else (6 if kind=="chief" else 4)
+	return app.world.get_global_transform_with_canvas()*(app.model.building_position(key)+VillageLayout.offset_for(kind)+Vector2(0,16*span-14))
+
+func art_rect(key:String,kind:String,zoom:float)->Rect2:
+	var side:=40.*clampf(zoom,.78,1.6)
+	var half_hit:=.5*maxf(HIT_SIZE.x,side+4.)
+	var mid:=ground_anchor(key,kind)-Vector2(0,.86*half_hit)
+	return Rect2(mid-Vector2.ONE*(side*.5),Vector2.ONE*side)
+
 func _process(_delta:float)->void:
 	visible=app.application_active and not app.choosing_plot and not app.world_map_open and not app.map_transition_active and not app.tutorial.active()
 	if not visible:return
@@ -109,8 +120,7 @@ func _process(_delta:float)->void:
 			continue
 		var bounds:=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
 		var kind:String=marker.get_meta("kind")
-		var span:=VillageLayout.lot_span(kind) if app.model.fixed_plots() else (6 if kind=="chief" else 4)
-		var south:Vector2=app.world.get_global_transform_with_canvas()*(app.model.building_position(key)+VillageLayout.offset_for(kind)+Vector2(0,16*span-14))
+		var south:=ground_anchor(key,kind)
 		var world_art:Node2D=marker.get_meta("world_art")
 		var art:TextureRect=world_art.get_child(0)
 		art.size=Vector2.ONE*visual_extent

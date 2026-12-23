@@ -72,8 +72,11 @@ static func text_padding(text: Label) -> Vector2:
 	return Vector2(BUBBLE_TEXT_PADDING, maxf(0.0, (BUBBLE_BODY_HEIGHT - text.get_minimum_size().y) * .5))
 
 
+func busy_placing133()->bool:
+	return app.choosing_plot or (is_instance_valid(app.build_preview) and app.build_preview.active())
+
 func request()->void:
-	if talking or app.modal or app.world_map_open or not app.application_active or not app.model.family_available():return
+	if busy_placing133() or talking or app.modal or app.world_map_open or not app.application_active or not app.model.family_available():return
 	var needed:int=app.model.family_visitor_count()
 	if app.model.resident_capacity()-app.model.resident_count()<needed:
 		show_capacity_needed();return
@@ -118,7 +121,7 @@ func show_home()->void:
 func _process(delta:float)->void:
 	if not is_instance_valid(app.world):return
 	tick_neighbor(delta)
-	if app.model.family_available() and not app.model.state.get("resident_guide_seen",false) and not app.modal and not app.choosing_plot and not app.world_map_open and app.application_active:
+	if app.model.family_available() and not app.model.state.get("resident_guide_seen",false) and not app.modal and not busy_placing133() and not app.world_map_open and app.application_active:
 		if first_neighbor() and not app.reduced_ui_motion() and arrival_wait<1.32:
 			arrival_wait+=delta
 			bubble.hide()
@@ -131,7 +134,7 @@ func _process(delta:float)->void:
 		visit_check_elapsed+=delta
 		if visit_check_elapsed>=1.0:
 			visit_check_elapsed=0.0;app.model.ensure_family_visit()
-	bubble.visible=app.model.family_available() and not app.modal and not app.world_map_open
+	bubble.visible=app.model.family_available() and not app.modal and not app.world_map_open and not busy_placing133()
 	if bubble.visible and is_instance_valid(app.tutorial) and app.tutorial.farm_guided() and app.tutorial.farm_mode in ["menu","check","site","work","person","ready","built","done"] and app.tutorial.beat_time<8.6:
 		bubble.hide()
 	if bubble.visible and is_instance_valid(app.tutorial) and (app.tutorial.crop_note.visible or app.tutorial.first_delivery.visible or app.tutorial.hunt_invite.visible):bubble.hide()

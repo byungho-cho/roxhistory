@@ -70,3 +70,11 @@ static func place_group(app:Node,desired:Vector2,extent:Vector2)->Vector2:
 	var lower:float=app.h-app.safe.y
 	if is_instance_valid(app.action_row) and app.action_row.is_visible_in_tree():lower=minf(lower,app.action_row.global_position.y-6)
 	return desired.clamp(app.safe,Vector2(maxf(app.safe.x,app.w-app.safe.x-extent.x),maxf(app.safe.y,lower-extent.y)))
+
+# Check only once per presentation so passing villagers never move the cancel target.
+static func resident_above128(app:Node,box:Rect2)->bool:
+	for actor in app.world.residents:
+		if not is_instance_valid(actor) or not actor.is_visible_in_tree():continue
+		var xf:Transform2D=actor.get_global_transform_with_canvas()
+		if box.intersects(xf*Rect2(-31,-114,62,115)):return true
+	return false

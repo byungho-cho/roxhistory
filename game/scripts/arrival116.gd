@@ -4,6 +4,10 @@ const DUST:=preload("res://assets/ui/d0019/ground-dust-soft.png")
 static var light:GradientTexture2D
 var age:=0.
 var tier:=0
+var sheen:Sprite2D
+var find_site:=true
+var assess_site:=true
+var below_site:=false
 var radius:=115.
 var rise:=150.
 var app:Node
@@ -74,20 +78,53 @@ func trim()->void:
 		root.draw_line(p,p+Vector2(side*28.*t,0),Color("ffdc8e"),1.6,true)
 		root.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5,p+Vector2.RIGHT*4,p+Vector2.DOWN*5,p+Vector2.LEFT*4]),Color("ffdc8e"))
 
+func begin_sheen()->void:
+	find_site=false
+	for key in OwnedBuildingUpgrades.keys(app.model):
+		if app.model.building_position(key).distance_to(position)>1.:continue
+		var s:Sprite2D=app.world.building_sprite(key)
+		if not is_instance_valid(s) or not s.texture or not s.is_visible_in_tree():continue
+		sheen=Sprite2D.new()
+		sheen.visibility_layer=2
+		sheen.centered=s.centered
+		sheen.offset=s.offset
+		sheen.texture=s.texture
+		sheen.region_enabled=s.region_enabled
+		sheen.region_rect=s.region_rect
+		sheen.flip_h=s.flip_h
+		sheen.flip_v=s.flip_v
+		sheen.transform=global_transform.affine_inverse()*s.global_transform
+		var b:=s.get_rect()
+		var mat:=ShaderMaterial.new()
+		mat.shader=preload("res://shaders/lustre128.gdshader")
+		mat.set_shader_parameter("box",Vector4(b.position.x,b.position.y,b.size.x,b.size.y))
+		sheen.material=mat
+		add_child(sheen)
+		return
+
 func _process(dt:float)->void:
 	age+=dt
 	var life:=1.96 if tier>1 else 1.48
 	if age>=life or not is_instance_valid(app) or app.screen!="play" or app.world_map_open or not app.application_active:
 		queue_free()
 		return
-	var k:=smoothstep(.075,.29,age)
+	if tier==1 and not reduced:
+		if find_site and age>.18:begin_sheen()
+		if is_instance_valid(sheen):
+			if age>=.87:sheen.queue_free()
+			else:sheen.material.set_shader_parameter("age",age-.15)
+	var k:=smoothstep(.16,.40,age)
 	var out:=smoothstep(life-.36,life,age)
 	var xf:=get_global_transform_with_canvas()
 	var zoom:=maxf(.05,xf.x.length())
 	var h:=rise+26.
 	var home:=Vector2(0,-h-(k*14. if not reduced else 12.))
 	var top:=xf*home
-	if top.y<94.:home=Vector2(0,radius*.48+36./zoom)
+	if assess_site:
+		below_site=tier==1 and ConstructionHudArt.resident_above128(app,Rect2(top-Vector2(72,25),Vector2(144,50)))
+		assess_site=false
+	var foot:=Vector2(0,radius*.63+32./zoom)
+	if top.y<94. or (below_site and (xf*foot).y<app.h-110.):home=foot
 	var screen:=xf*home
 	screen=ConstructionHudArt.place_group(app,screen-Vector2(114,29),Vector2(228,58))+Vector2(114,29)
 	home=xf.affine_inverse()*screen
@@ -122,7 +159,15 @@ func _draw()->void:
 			var p:=unit*Vector2(radius,radius*.39)*(.62+life*.65)-Vector2(0,life*life*18.)
 			var sz:=Vector2(73.,38.)*(.46+life*1.17)
 			draw_texture_rect(DUST,Rect2(p-sz*.5,sz),false,Color(1,.9,.71,sin(life*PI)*(.37 if tier>1 else .58)))
-	if a>.001:
+	if tier==1 and a>.001:
+		for side in [-1.,1.]:
+			var spread:=radius*(.69+.5*sweep)
+			var tail:=Vector2(side*spread*sweep,spread*.50*(1.-sweep))
+			var foot:=Vector2(0,spread*.50)
+			draw_line(foot,tail,Color(1.,.62,.17,.23*a),6.,true)
+			draw_line(foot,tail,Color(1.,.91,.58,.90*a),1.65,true)
+			glint(tail,5.*a,a)
+	if tier>1 and a>.001:
 		var r:=radius*(.6+.76*sweep)
 		draw_texture_rect(light,Rect2(-r,-r*.56,r*2.,r),false,Color(1,.91,.67,a*.62))
 		draw_set_transform(Vector2.ZERO,0,Vector2(1,.41))
@@ -136,7 +181,7 @@ func _draw()->void:
 		if f<=.001 or f>=.999:continue
 		var x:=sin(i*2.38)*radius*(.79+f*.52)
 		var y:float=-rise*(.55+fmod(i*.39,.65))*(1.-pow(1.-f,2.))
-		if tier==1:y*=.62
+		if tier==1:y*=.94
 		var k:=sin(f*PI)
 		var p:=Vector2(x,y)
 		if i%3==0:glint(p,k*(6.+i%5),k)

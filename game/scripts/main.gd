@@ -1933,7 +1933,7 @@ func switch_map_scene()->void:
 	if world_map_open:close_craft_menu()
 	action_row.visible=not world_map_open
 	objective.get_parent().visible=not world_map_open
-	family.bubble.visible=not world_map_open and model.family_available()
+	family.bubble.visible=not world_map_open and model.family_available() and not family.busy_placing133()
 	map_toggle.icon=null if world_map_open else VillageHudArt.MAP
 	map_toggle.material=null if world_map_open else map_toggle.get_meta("round_map")
 	var home_face=map_toggle.get_node_or_null("FigmaHomeFace")
@@ -2319,7 +2319,7 @@ func confirm_build_preview()->void:
 		world.evacuate_animals(at,build_kind)
 		cancel_build_preview()
 		if guided_hut:tutorial.house_started(at)
-		elif not tutorial.active():toast("건설을 시작했어요")
+		elif not tutorial.active() and not get_viewport().get_visible_rect().has_point(world.get_global_transform_with_canvas()*at):toast("건설을 시작했어요")
 	else:toast("건설 조건이 변경되었어요. 다시 확인해 주세요")
 
 func start_building_move(key:String)->bool:
@@ -2545,6 +2545,7 @@ func world_tap(screen_point:Vector2) -> void:
 	if choosing_plot:
 		build_preview.select_position(at,build_kind,build_preview.moving_key)
 		return
+	if building_workflow.site_press129(screen_point):return
 	if world.visitor_hit(at) and (building_menu.hit_key(at).is_empty() or world.visitor_hit(at,true)):
 		family.request()
 		return

@@ -108,7 +108,7 @@ func refresh_visual()->void:
 	var level:int=app.model.chief_level()
 	var changed:=last_visual_level>=1 and level>last_visual_level
 	if changed and level<5:
-		scaffold_fade_left=.35
+		scaffold_fade_left=0.
 		pending_growth_notice="촌장집 %d단계 · 마을 경계가 넓어졌어요"%level
 	last_visual_level=level
 	if not is_instance_valid(scaffold):
@@ -129,8 +129,9 @@ func update_scaffold()->void:
 		var job:Dictionary=app.model.state.chief_upgrade
 		var duration:float=float(job.get("clock_duration",job.finishes_at-job.started_at))
 		var progress:=clampf(1.0-app.model.chief_upgrade_remaining()/maxf(.001,duration),0,1)
-		scaffold.modulate.a=smoothstep(0,.12,progress)
+		scaffold.modulate.a=0.
 func _process(delta:float)->void:
+	touch_lock129=maxf(0.,touch_lock129-delta)
 	sound_cooldown=maxf(0.,sound_cooldown-delta)
 	work_cooldown=maxf(0.,work_cooldown-delta)
 	notice_delay=maxf(0.,notice_delay-delta)
@@ -186,19 +187,46 @@ func confirm_instant_upgrade(key: String, target: int) -> bool:
 var sound_cooldown:=0.
 var notice_delay:=0.
 var work_cooldown:=0.
+var translucent129:=true
+var touch_lock129:=0.
+func site_press129(p:Vector2)->bool:
+	if not is_instance_valid(app.world) or app.world_map_open or app.modal or app.choosing_plot or not app.application_active:return false
+	if is_instance_valid(app.resident_panel) and app.resident_panel.fixed_hud_at(p):return false
+	for fx in get_tree().get_nodes_in_group(&"work_sites129"):
+		if not fx.is_visible_in_tree() or fx.get_parent().get_parent()!=app.world or not fx.hit(p):continue
+		if fx.get_parent().job_data().is_empty():continue
+		if touch_lock129<=0. and sound_cooldown<=0.:
+			app.audio.cue("knock129")
+			touch_lock129=.72
+			work_cooldown=maxf(work_cooldown,.6)
+		return not fx.get_parent().construction_uid.is_empty()
+	return false
 func show_upgrade_completed(key:String,level:int)->void:
 	var found:Dictionary=app.model.lookup_building(key)
-	if not found.is_empty():present_finish(found.position,found.kind,level)
+	if not found.is_empty():present_finish(found.position,found.kind,level,key)
 
-func present_finish(at:Vector2,kind:String,level:int)->void:
+func present_finish(at:Vector2,kind:String,level:int,key:String="")->void:
 	if not is_instance_valid(app.world) or app.screen!="play" or app.world_map_open or not app.application_active:return
 	var world:DemoWorld=app.world
 	var point:=world.get_global_transform_with_canvas()*at
 	if not Rect2(0,0,app.w,app.h).has_point(point):return
-	if kind=="chief" and not pending_growth_notice.is_empty() and not app.reduced_ui_motion():notice_delay=1.65
-	world.add_child(preload("res://scripts/arrival116.gd").new(app,at,kind,level))
+	for site in get_tree().get_nodes_in_group(&"work_sites129"):
+		if not is_instance_valid(site) or site.get_parent().get_parent()!=world:continue
+		if site.at.distance_squared_to(at)>1.:continue
+		if app.reduced_ui_motion():site.hide()
+		else:
+			site.get_parent().cover=null
+			site.remove_from_group(&"work_sites129")
+			site.reparent(world)
+			site.z_index=7
+			site.release()
+	if level>1:
+		if kind=="chief" and not pending_growth_notice.is_empty():notice_delay=2.42 if not app.reduced_ui_motion() else 1.85
+		world.add_child(preload("res://scripts/rank129.gd").new(app,at,kind,level,key))
+	else:
+		world.add_child(preload("res://scripts/arrival116.gd").new(app,at,kind,level))
 	if sound_cooldown<=0.:
-		app.audio.cue("raise116" if level>1 else "settle116")
+		app.audio.cue(("chief129" if kind=="chief" else "raise116") if level>1 else "settle116")
 		sound_cooldown=.74
 	if app.reduced_ui_motion():return
 	if level>1 and world.player.position.distance_to(at)<410. and app.task.is_empty():
@@ -209,8 +237,9 @@ func present_finish(at:Vector2,kind:String,level:int)->void:
 		if actor.can_idle_gesture() and actor.gesture.is_empty() and actor.greet_delay<0.:neighbors.append(actor)
 	neighbors.sort_custom(func(a,b):return a.position.distance_squared_to(at)<b.position.distance_squared_to(at))
 	for i in mini(neighbors.size(),2):
+		neighbors[i].rest_time=maxf(neighbors[i].rest_time,1.2)
 		neighbors[i].greet_at=at
-		neighbors[i].greet_delay=.13+.32*i
+		neighbors[i].greet_delay=.32+.47*i
 
 func owned_upgrade_reason(key:String,check_resources:bool=true)->String:
 	var found:Dictionary=app.model.lookup_building(key)

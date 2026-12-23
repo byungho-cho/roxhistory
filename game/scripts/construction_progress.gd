@@ -192,6 +192,7 @@ func process_build_hud(delta:float)->void:
 		if upgrading or not construction_uid.is_empty():visible=not durable_job().is_empty()
 		else:visible=app.task=="build"
 	if not visible:
+		assess_site=true
 		clock=0;cancel_pointer=-2;timber_count=-1;hammer_age=1.;hammer.hide();return
 	clock+=delta
 	var remaining:float=app.task_remaining;var total:float=app.task_total
@@ -215,6 +216,9 @@ func process_build_hud(delta:float)->void:
 		anchor.x=clampf(anchor.x,107,app.w-121.)
 		if anchor.y>app.h-36.:anchor.y-=192.
 		position=anchor+Vector2(72.,0.)-cancel_button.position-cancel_button.size*.5
+		return
+	if (upgrading or not construction_uid.is_empty()) and not cancel_button.has_meta("guide_medal"):
+		show_site128(ratio,remaining)
 		return
 	update_timber(ratio,delta)
 	percent.text="%d%%"%clampi(floori(ratio*100),0,99 if remaining>0 else 100)
@@ -282,3 +286,132 @@ func _input(event:InputEvent)->void:
 		cancel_pointer=-2
 		get_viewport().set_input_as_handled()
 		if inside and not (event is InputEventScreenTouch and event.canceled):request_cancel()
+
+var site_style:StyleBoxFlat
+var site_progress:=0.
+var assess_site:=true
+var below_site:=false
+func paint_site128()->void:
+	draw_style_box(site_style,Rect2(1,2,167,38))
+	draw_line(Vector2(33,32),Vector2(124,32),Color("08191b"),4.,true)
+	if site_progress>0.:
+		var tip:=Vector2(33.+91.*site_progress,32.)
+		draw_line(Vector2(33,32),tip,Color("efbf68"),3.,true)
+		draw_circle(tip,1.75,Color("fff1ac"),true,-1,true)
+	draw_line(Vector2(130,10),Vector2(130,32),Color("85978984"),1.,true)
+func paint_x128()->void:
+	for y in [-1,1]:
+		cancel_button.art_feedback.draw_line(Vector2(15,22-7*y),Vector2(29,22+7*y),Color("ffe5b9"),2.6,true)
+
+func show_site128(ratio:float,remaining:float)->void:
+	if not site_style:
+		get_node("IntegratedStone").hide()
+		fill.hide()
+		size=Vector2(169,42)
+		site_style=StyleBoxFlat.new()
+		site_style.bg_color=Color("132a2ceF")
+		site_style.border_color=Color("deb979")
+		site_style.set_border_width_all(1)
+		site_style.set_corner_radius_all(13)
+		site_style.shadow_size=4
+		site_style.shadow_offset=Vector2(0,2)
+		site_style.shadow_color=Color("29170760")
+		draw.connect(paint_site128)
+		cancel_button.position=Vector2(127,-1)
+		cancel_button.art_feedback.get_node("Icon").hide()
+		cancel_button.art_feedback.draw.connect(paint_x128)
+		cancel_button.art_feedback.queue_redraw()
+		timer.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		percent.position=Vector2(85,3)
+		percent.size=Vector2(40,25)
+		percent.add_theme_color_override("font_color",Color("ffda8d"))
+		percent.add_theme_font_size_override("font_size",13)
+		timer.position=Vector2(29,3)
+		timer.size=Vector2(58,25)
+		timer.add_theme_font_size_override("font_size",15)
+		hammer.position=Vector2(8,8)
+		hammer.size=Vector2(21,26)
+		hammer.pivot_offset=Vector2(16,21)
+		hammer.modulate=Color("ffdfac")
+	hammer.show()
+	hammer.rotation=0. if app.reduced_ui_motion() else -.36*pow(1.-fposmod(clock*1.6,1.),4.)
+	if site_progress!=ratio:
+		site_progress=ratio
+		fill.size.x=maxf(.01,ratio*320.)
+		queue_redraw()
+	var seconds:=ceili(remaining)
+	timer.text="%02d:%02d"%[seconds/60,seconds%60] if seconds<3600 else "%d:%02d:%02d"%[seconds/3600,(seconds/60)%60,seconds%60]
+	timer.add_theme_font_size_override("font_size",12 if seconds>=3600 else 15)
+	percent.text="%d%%"%floori(100.*ratio)
+	var job:=durable_job()
+	var xf:Transform2D=app.world.get_global_transform_with_canvas()
+	var mid:Vector2=xf*(app.model.building_position(building_key) if upgrading else DemoConfig.point(job.position))
+	var effect=app.world.get_node_or_null("ConstructionEffects_"+construction_uid.replace(":","_"))
+	var top:=mid.y-110.*xf.x.length()
+	if upgrading:
+		var img:=upgrade_sprite()
+		if not is_instance_valid(img):hide();return
+		var rect:Rect2=img.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(img)
+		top=rect.position.y-4.
+		if building_key=="chief":top-=24.
+	elif effect and is_instance_valid(effect.scaffold):
+		var frame:Rect2=effect.scaffold.get_global_transform_with_canvas()*effect.scaffold.get_rect()
+		top=frame.position.y
+		if is_instance_valid(effect.planned_building):
+			var model:Rect2=effect.planned_building.get_global_transform_with_canvas()*effect.planned_building.get_rect()
+			top=minf(top,model.position.y)
+	if upgrading:effect=app.world.get_node_or_null("ChiefUpgradeEffects" if building_key=="chief" else "OwnedUpgradeEffects_"+building_key.replace(":","_"))
+	if effect and is_instance_valid(effect.cover):
+		var wrap:Rect2=effect.cover.get_global_transform_with_canvas()*effect.cover.cover_rect
+		top=wrap.position.y
+	if not get_viewport_rect().grow(4.).has_point(mid):hide();return
+	var pos:=Vector2(mid.x-size.x*.5,top-size.y-10.)
+	var bottom:=mid.y+VillageLayout.lot_span(str(job.kind))*16.*xf.x.length()+4.
+	var avoid:Array[Rect2]=[]
+	if is_instance_valid(app.resident_panel):avoid=app.resident_panel.fixed_hud_rects()
+	if not is_in_group("job_bars132"):add_to_group("job_bars132")
+	# Stable tree order. Only the later bar resolves a conflict.
+	for other in get_tree().get_nodes_in_group("job_bars132"):
+		if other==self:break
+		if other.is_visible_in_tree():
+			avoid.append(other.get_global_rect().grow(6.))
+	if assess_site or clock<.15:
+		bias132=0.
+		for actor in app.world.residents:
+			var anchor:Vector2=xf*actor.position
+			if Rect2(pos,size).grow(30.).intersects(Rect2(anchor-Vector2(31.,110.)*xf.x.length(),Vector2(62.,115.)*xf.x.length())):
+				bias132=46.*signf(mid.x-anchor.x)
+				break
+		# Leave the strip between neighboring sites free for their workers.
+		for other in get_tree().get_nodes_in_group("job_bars132"):
+			if other==self:break
+			if not other.is_visible_in_tree():continue
+			var d:Vector2=pos+size*.5-other.get_global_rect().get_center()
+			if absf(d.x)<198. and absf(d.y)<118. and absf(d.x)>58.:
+				bias132=48.*signf(d.x)
+		below_site=ConstructionHudArt.resident_above128(app,Rect2(pos+Vector2(bias132,0),size))
+		assess_site=false
+		slot132=-1
+	var under:=Vector2(pos.x,bottom)
+	var picks:=[pos+Vector2(bias132,0.),under,pos+Vector2(74.,0),pos-Vector2(74.,0),under+Vector2(74.,0),under-Vector2(74.,0),pos-Vector2(0,53.),under+Vector2(0,53.)]
+	var best:=INF
+	var choice:=0
+	var placed:=pos
+	for i in picks.size():
+		var wanted:Vector2=picks[i]
+		var pt:=ConstructionHudArt.place_group(app,wanted,size)
+		var box:=Rect2(pt,size)
+		var score:=pt.distance_to(wanted)*2.+(0. if i%2==int(below_site) else 27.)+(44. if i>=2 else 0.)
+		if i==slot132:score-=24.
+		for rect in avoid:
+			if rect.intersects(box):score+=240.+rect.intersection(box).get_area()
+		if score<best:
+			best=score
+			choice=i
+			placed=pt
+	if cancel_pointer<0:
+		position=placed
+		slot132=choice
+
+var slot132:=-1
+var bias132:=0.

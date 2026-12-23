@@ -11,6 +11,9 @@ var assignment_count: Label
 var assignment_building := ""
 var status_labels:Array[Label]=[]
 var status_elapsed:=0.0
+const Notice=preload("res://scripts/production_notice126.gd")
+var first_draw:=true
+var fresh:Array[String]=[]
 const JOB_NAMES:={"idle":"미배정","wood":"나무꾼","stone":"석공","farmer":"농부","guard":"보초"}
 func _init(owner_app:Node)->void:app=owner_app
 func _ready()->void:
@@ -65,7 +68,7 @@ func style_scroll(bar: ScrollBar, vertical: bool) -> void:
 		bar.add_theme_stylebox_override(style_name,skin)
 
 func content(title:String,subtitle:String,height := 664.0)->VBoxContainer:
-	var scroll:ScrollContainer=app.show_modal(title,"",[],false,true,false,Vector2(560,height))
+	var scroll:ScrollContainer=app.show_modal(title,"",[],false,true,false,Vector2(738 if title=="주민 배정" else 686,height))
 	scroll.name="ResidentAssignmentScroll"
 	var list:=VBoxContainer.new();list.name="AssignmentContent";list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;list.add_theme_constant_override("separation",14);scroll.add_child(list)
 	var text:Label=app.label(list,subtitle,17);text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -117,47 +120,31 @@ func assignment_icon(job: String) -> Texture2D:
 	return icon(job)
 
 func assignment_slot(parent: Control, callback: Callable, texture: Texture2D, rect: Rect2, caption: String, state := "occupied") -> DemoButton:
-	var button: DemoButton = app.button(parent,"",callback)
-	button.custom_minimum_size = Vector2(70,70)
-	var backgrounds := {
-		"occupied": preload("res://assets/ui/d0010/slot-occupied.png"),
-		"locked": preload("res://assets/ui/d0010/slot-locked.png"),
-		"open": preload("res://assets/ui/d0010/slot-open.png"),
-		"picker": preload("res://assets/ui/d0010/slot-picker-unassigned.png"),
-	}
-	for style in ["normal","pressed","hover","focus","disabled"]:
-		button.add_theme_stylebox_override(style,StyleBoxEmpty.new())
-	var background: TextureRect = app.picture(button,backgrounds[state],Rect2(0,0,70,70))
-	background.name = "SlotBackground"
-	if state in ["locked","open","occupied","picker"]:
-		background.hide()
-		var face:=Skin201.plate(Color("162725") if state=="locked" else Color("33524f"),Color("51625e") if state=="locked" else Color("bf9d62"),9)
-		for style in ["normal","pressed","hover","focus","disabled"]:button.add_theme_stylebox_override(style,face)
-	button.clip_contents = state == "occupied"
-	var picture: TextureRect = app.picture(button,texture,rect)
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var name_label: Label = app.label(button,caption,11 if state == "occupied" else 12 if state == "picker" else 9,Color("fff0cf") if state == "occupied" else Color("49321e"))
-	name_label.name = "ResidentCaption"
-	if state=="picker":name_label.add_theme_color_override("font_color",Skin201.IVORY)
-	if state in ["locked","open"]:
-		name_label.add_theme_color_override("font_color",Color("bfcbc4") if state=="locked" else Skin201.IVORY)
-		name_label.add_theme_font_size_override("font_size",11 if state=="locked" else 12)
-		if state=="open":
-			picture.modulate=Color(1.65,2.,2.,1.)
-			Skin201.label_on(button,"+",Rect2(46,1,19,22),17,Skin201.GOLD,true)
-	name_label.position = Vector2(0,44 if state in ["locked","open"] else 51)
-	name_label.size = Vector2(70,18)
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if state == "locked":
-		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.focus_mode = Control.FOCUS_NONE
+	var button:DemoButton=app.button(parent,"",callback)
+	var seated:=state=="occupied"
+	var open:=state=="open"
+	button.custom_minimum_size=Vector2(78,71 if seated else 66)
+	button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var fill:=Color("183432") if open else Color("304944")
+	var border:=Color("759e8c") if open else Color("ad935f")
+	for k in ["normal","hover","pressed","focus","disabled"]:
+		var hot:bool=k in ["hover","pressed","focus"]
+		button.add_theme_stylebox_override(k,Skin201.plate(fill.lightened(.06) if hot else fill,Skin201.GOLD if hot else border,10))
+	var picture:TextureRect=app.picture(button,texture,rect)
+	picture.name="Portrait"
+	if open:
+		picture.modulate=Color(1.42,1.78,1.68,.85)
+		Skin201.label_on(button,"+",Rect2(45,1,18,23),18,Skin201.GOLD,true)
+	var caption_label:=Skin201.label_on(button,caption,Rect2(0,34 if seated else 40,78,20),13,Skin201.IVORY,true)
+	caption_label.name="ResidentCaption"
+	button.accessibility_name=caption
 	return button
 
 func add_delivery_label(parent:Control,id:String)->void:
 	var line:Label=app.label(parent,"",11)
 	line.name="DeliveryStatus"
-	line.position=Vector2(-5,71)
-	line.size=Vector2(80,34)
+	line.position=Vector2(0,71)
+	line.size=Vector2(78,34)
 	line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	line.set_meta("resident_id",id)
@@ -165,22 +152,35 @@ func add_delivery_label(parent:Control,id:String)->void:
 	update_delivery_label(line)
 
 func update_delivery_label(line:Label)->void:
+	if line.has_meta("role"):
+		var job:String=line.get_meta("role")
+		var msg:=Notice.work(app.model,job,line.get_meta("building"))
+		line.text=msg if not msg.is_empty() else {"wood":"목재 채집","stone":"석재 채집","farmer":"곡식 생산","guard":"마을 경비"}[job]
+		line.add_theme_color_override("font_color",Skin201.MUTED if msg.is_empty() else Skin201.GOLD)
+		return
 	var id:String=line.get_meta("resident_id")
 	var item:=ResidentJobs.new(app.model).entry(id)
-	var message:=""
-	var full:=false
+	var message:=status(id)
+	var warning:=message=="창고 가득"
 	if not item.cargo.is_empty():
-		var kind:=str(item.cargo.kind)
-		full=ResourceStorage.room(app.model,kind)==0
-		var resource_name:String={"wood":"목재","stone":"석재","grain":"식량"}[kind]
-		var detail:=status(id)
-		message="%s %d\n%s"%[resource_name,item.cargo.amount,detail]
-	elif item.job in ["wood","stone","farmer"]:
-		message=status(id)
-		full=message=="창고 가득"
+		var resource:String={"wood":"목재","stone":"석재","grain":"곡식"}[item.cargo.kind]
+		warning=ResourceStorage.room(app.model,item.cargo.kind)==0
+		var goods:="%s %d"%[resource,item.cargo.amount]
+		if line.name=="DeliveryStatus":message=goods+"\n"+message
+		else:message="창고 가득" if warning else "운반 중"
+	elif item.job=="farmer":
+		var key:String=item.get("building","")
+		var stop:=Notice.work(app.model,"farmer",key)
+		var phase:String=FarmProduction.entry(app.model,key).phase
+		if not stop.is_empty():
+			warning=true
+			message="수확 보류" if stop=="곡식 창고 가득" else stop
+		elif phase=="grow":message="성장 중"
+	elif item.job=="guard" and message.length()>6:message="이동 중"
+	if line.name!="DeliveryStatus" and message.length()>6:message=message.replace("자원으로 ","").replace("자원·경로 대기","채집 대기").replace("작업 준비 중","작업 준비")
 	if line.text!=message:
 		line.text=message
-		line.add_theme_color_override("font_color",Color("ffb298") if full else Color("d2ece4"))
+		line.add_theme_color_override("font_color",Color("ffba93") if warning else Color("b1d8c9"))
 
 func show_summary(_page:int=0)->void:
 	if app.screen!="play" or not app.application_active or app.world_map_open:return
@@ -189,10 +189,12 @@ func show_summary(_page:int=0)->void:
 func open_assignment_panel(key := "") -> void:
 	close_waiting()
 	assignment_building = key
+	first_draw=true
+	fresh.clear()
 	var heading_text := "주민 배정"
 	if not key.is_empty():
 		heading_text = BuildingWorkflow.building_name(key.get_slice(":",0)) + " · 주민 배정"
-	var list := content(heading_text,"",498.0 if key.is_empty() else 247.0)
+	var list := content(heading_text,"",498.0 if key.is_empty() else 231.0)
 	assignment_list = list
 	var header: HBoxContainer = list.get_parent().get_parent().get_node("ModalHeader")
 	var heading := header.find_child("ModalTitle",true,false) as Label
@@ -213,7 +215,7 @@ func open_assignment_panel(key := "") -> void:
 	count.reparent(header,false)
 	header.move_child(count,header.get_node("ModalClose").get_index())
 	count.add_theme_color_override("font_color",Skin201.GOLD)
-	count.custom_minimum_size=Vector2(91,31)
+	count.custom_minimum_size=Vector2(182,32)
 	count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	count.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	count.add_theme_stylebox_override("normal",Skin201.plate(Skin201.TILE,Color("9b8153"),9))
@@ -239,98 +241,128 @@ func refresh_assignment_panel() -> void:
 	var scoped_job: String = ResidentJobs.BUILDING_JOBS.get(building.get("kind",""),"")
 	var assigned := jobs.assigned_ids(key)
 	var limit := jobs.gatherer_limit(scoped_job) if scoped_job in ["wood","stone"] else 1
-	assignment_count.text = "배정  %d/%d" % ([assigned.size(),limit] if scoped else [ids.size()-waiting(jobs).size(),ids.size()])
+	var free:=waiting(jobs)
+	var total:=ids.size()
+	assignment_count.text="배정 %d/%d    ·    대기 %d명"%[assigned.size() if scoped else total-free.size(),limit if scoped else total,free.size()]
 	var visible_jobs: Array = [scoped_job] if scoped else ["wood","stone","farmer","guard"]
+	var animated:bool=not app.reduced_ui_motion()
 	for job: String in visible_jobs:
-		if job.is_empty(): continue
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation",10)
+		if job.is_empty():continue
+		var active:Array[String]=[]
+		for id in ids:
+			if jobs.entry(id).job==job and (not scoped or assigned.has(id)):active.append(id)
+		var vacant:=available_slots(job,jobs,key)
+		var capacity:=active.size()+vacant.size()
+		var can_work:=not vacant.is_empty() and not free.is_empty()
 		var band:=PanelContainer.new()
-		var has_place:=not available_slots(job,jobs,key).is_empty()
-		var inset:=Skin201.plate(Color("29423c") if has_place else Skin201.TILE,Color("ae915d") if has_place else Skin201.LINE,11)
-		inset.content_margin_left=10
-		inset.content_margin_right=12
-		band.add_theme_stylebox_override("panel",inset)
+		band.name="Row_"+job
+		var rim:=Color("8e7952") if can_work else Color("3d5652")
+		var skin:=Skin201.plate(Color("243f3c") if can_work else (Color("1e3332") if capacity else Color("182b2a")),rim,10)
+		skin.content_margin_left=14
+		skin.content_margin_right=14
+		band.add_theme_stylebox_override("panel",skin)
+		band.custom_minimum_size.y=106 if scoped else 85
 		list.add_child(band)
+		if animated and first_draw:Skin201.rise(band,.021*list.get_child_count())
+		var row:=HBoxContainer.new()
+		row.add_theme_constant_override("separation",11)
 		band.add_child(row)
 		var identity:=Control.new()
-		identity.custom_minimum_size=Vector2(145,72)
+		identity.custom_minimum_size=Vector2(167,72)
 		identity.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		row.add_child(identity)
-		var dye:=Skin201.GOLD
-		Skin201.role_medallion(identity,dye)
-		if not app.reduced_ui_motion():Skin201.rise(band,.025*list.get_child_count())
+		Skin201.role_medallion(identity,Skin201.BRASS if capacity else Color("728582"))
 		var resource:TextureRect=app.picture(identity,assignment_icon(job),Rect2(5,15,42,42))
-		resource.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		Skin201.label_on(identity,job_name(job),Rect2(62,10,85,28),18,Skin201.IVORY)
-		Skin201.label_on(identity,{"wood":"목재 채집","stone":"석재 채집","farmer":"식량 생산","guard":"마을 경비"}[job],Rect2(62,38,85,22),13,Skin201.MUTED)
-		var auto:DemoButton=app.button(row,"자동 배치",auto_assign.bind(job,key))
-		Skin201.action(auto)
-		auto.disabled=available_slots(job,jobs,key).is_empty()
-		auto.custom_minimum_size=Vector2(100,42)
-		auto.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		var rail := ScrollContainer.new()
-		rail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rail.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		if not capacity:resource.modulate=Color(.82,.84,.84,.76)
+		Skin201.label_on(identity,job_name(job),Rect2(63,9,67,28),18,Skin201.IVORY if capacity else Skin201.MUTED)
+		if capacity:
+			Skin201.label_on(identity,"%d/%d"%[active.size(),capacity],Rect2(124,10,40,26),14,Skin201.GOLD,true)
+		var job_info:=Skin201.label_on(identity,"",Rect2(63,38,104,23),12,Skin201.MUTED)
+		job_info.set_meta("role",job)
+		var info_key:=key
+		if job=="farmer" and not scoped and capacity==1:
+			info_key=vacant[0] if active.is_empty() else str(jobs.entry(active[0]).get("building",""))
+		job_info.set_meta("building",info_key)
+		status_labels.append(job_info)
+		update_delivery_label(job_info)
+		var rule:=ColorRect.new()
+		rule.color=Color("9ab6a738")
+		rule.custom_minimum_size=Vector2(1,48)
+		rule.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		row.add_child(rule)
+		if not capacity:
+			var blocked:=HBoxContainer.new()
+			blocked.add_theme_constant_override("separation",9)
+			blocked.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			blocked.alignment=BoxContainer.ALIGNMENT_CENTER
+			row.add_child(blocked)
+			art(blocked,preload("res://era_art/era-lock.png"),Vector2(23,23))
+			var building_name:String={"wood":"제재소","stone":"채석장","farmer":"농장","guard":"초소"}[job]
+			var pending_kind:String={"wood":"wood_store","stone":"stone_store","farmer":"farm","guard":"outpost"}[job]
+			var text:=building_name+" 건설 후 배정"
+			if app.model.pending_construction_count(pending_kind)>0:text=building_name+" 완공 후 배정"
+			elif job=="guard" and app.model.chief_level()<BuildingRules.REQUIRED_HQ["outpost"]:text="촌장집 Lv.%d 이후 초소 건설"%int(BuildingRules.REQUIRED_HQ["outpost"])
+			elif job=="farmer" and not app.model.built_count():text="주민 움집을 지은 뒤 농장 건설"
+			var notice:Label=app.label(blocked,text,14,Skin201.MUTED)
+			notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			continue
+		var rail:=ScrollContainer.new()
+		rail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		rail.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		rail.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
+		rail.custom_minimum_size.y=76
+		rail.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		style_scroll(rail.get_h_scroll_bar(),false)
-		rail.custom_minimum_size.y = 86
 		row.add_child(rail)
-		row.move_child(auto,-1)
-		var slots := HBoxContainer.new()
-		slots.add_theme_constant_override("separation",10)
-		var padding := MarginContainer.new()
-		padding.add_theme_constant_override("margin_top",7)
-		padding.add_theme_constant_override("margin_right",8)
-		rail.add_child(padding)
-		padding.add_child(slots)
-		if scoped:
-			padding.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			slots.alignment=BoxContainer.ALIGNMENT_CENTER
-			rail.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-			band.custom_minimum_size.y=119
-		for id in ids:
-			var item := jobs.entry(id)
-			if item.job != job or (scoped and not assigned.has(id)): continue
-			var target := str(item.get("building",""))
-			var slot := assignment_slot(slots,show_waiting.bind(job,target,id),portrait_for(id),Rect2(9,2,52,52),display_name(id))
-			if not app.reduced_ui_motion():
-				for child in slot.get_children():
-					if child is TextureRect and child.visible:Skin201.seat(child)
-			var holder := Control.new()
-			holder.custom_minimum_size = slot.custom_minimum_size
-			holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			slots.add_child(holder)
-			slot.reparent(holder,false)
-			slot.position = Vector2.ZERO
-			slot.size = holder.custom_minimum_size
-			if job!="guard" or not item.cargo.is_empty():
-				rail.custom_minimum_size.y=120
-				holder.custom_minimum_size.y=106
-				add_delivery_label(holder,id)
-			var remove := HudButtons.create(holder,false,unassign_resident.bind(id),"UnassignResident")
-			remove.custom_minimum_size = Vector2(18,18)
-			remove.size = Vector2(18,18)
-			remove.position = Vector2(59,-5)
-			remove.art_feedback.get_node("Icon").size = remove.size
-		for target in available_slots(job,jobs,key):
-			assignment_slot(slots,show_waiting.bind(job,target),preload("res://assets/ui/d0010/slot-silhouette.png"),Rect2(21,13,28,28),"주민 추가","open")
-		var locked := "" if scoped and job not in ["wood","stone"] else unlock_hint(job)
-		if not locked.is_empty():
-			var level := limit+1 if scoped else next_unlock_level(job)
-			var levels := range(level,5) if level>0 and job in ["wood","stone"] else [level]
-			for required_level: int in levels:
-				var caption := "Lv.%d 해제" % required_level if required_level > 0 else "건설 후 해제"
-				if slots.get_child_count()==0 and not scoped:
-					var name_hint:String={"wood":"제재소","stone":"채석장","farmer":"농장","guard":"초소"}[job]
-					var message:=name_hint+" 건설 후 해제" if required_level<=0 else "촌장집 Lv.%d 필요"%required_level
-					var notice:=Control.new()
-					notice.custom_minimum_size=Vector2(177,70)
-					slots.add_child(notice)
-					app.picture(notice,preload("res://era_art/era-lock.png"),Rect2(4,20,29,29))
-					Skin201.label_on(notice,message,Rect2(40,0,135,70),13,Skin201.MUTED)
-					continue
-				assignment_slot(slots,func(): pass,preload("res://era_art/era-lock.png"),Rect2(17,6,36,36),caption,"locked")
+		var slots:=HBoxContainer.new()
+		slots.add_theme_constant_override("separation",8)
+		slots.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		slots.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		slots.alignment=BoxContainer.ALIGNMENT_BEGIN
+		rail.add_child(slots)
+		for id in active:
+			var target:=str(jobs.entry(id).get("building",""))
+			var slot:=assignment_slot(slots,show_waiting.bind(job,target,id),portrait_for(id),Rect2(17,1,44,39),display_name(id))
+			slot.name="Assigned_"+id
+			slot.accessibility_name=display_name(id)+" 교체 또는 배정 해제"
+			var status_line:=Skin201.label_on(slot,"",Rect2(1,51,76,17),11,Color("a6d9c1"),true)
+			status_line.set_meta("resident_id",id)
+			status_labels.append(status_line)
+			update_delivery_label(status_line)
+			if animated and id in fresh:
+				Skin201.seat(slot.get_node("Portrait"))
+		for target in vacant:
+			var add_btn:=assignment_slot(slots,open_vacancy.bind(job,target),preload("res://assets/ui/d0010/slot-silhouette.png"),Rect2(24,9,27,27),"주민 추가","open")
+			add_btn.accessibility_name=job_name(job)+" 주민 추가"
+			add_btn.set_meta("vacancy",job)
+			if free.is_empty():add_btn.modulate=Color(.85,.86,.86,.76)
+		var action_button:DemoButton
+		if can_work:
+			action_button=app.button(row,"자동 배정",auto_assign.bind(job,key))
+			action_button.name="AutoAssign"
+			Skin201.action(action_button)
+		elif active.size()==1:
+			var owner:=active[0]
+			var target:=str(jobs.entry(owner).get("building",""))
+			action_button=app.button(row,"교체 · 해제" if not free.is_empty() else "배정 관리",show_waiting.bind(job,target,owner))
+			Skin201.action(action_button,true)
+		else:
+			var guide_text:Label=app.label(row,"대기 주민 없음" if not vacant.is_empty() else "초상화로 관리",13,Skin201.MUTED)
+			guide_text.custom_minimum_size=Vector2(110,44)
+			guide_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			guide_text.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			continue
+		action_button.custom_minimum_size=Vector2(110,44)
+		action_button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	first_draw=false
+	fresh.clear()
 
+func open_vacancy(job:String,target:String)->void:
+	var available:=waiting(ResidentJobs.new(app.model))
+	if available.size()==1 and not app.tutorial.active() and ResidentJobs.new(app.model).entry(available[0]).cargo.is_empty():
+		assign_waiting(job,target,available[0])
+		return
+	show_waiting(job,target)
 
 func next_unlock_level(job: String) -> int:
 	if job in ["wood","stone"]:
@@ -401,56 +433,102 @@ func show_waiting(job: String, target: String, occupant := "") -> void:
 	waiting_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	app.overlay.add_child(waiting_overlay)
 	waiting_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var width := minf(520,app.w-2*app.safe.x-22)
-	var height := minf(270 if not occupant.is_empty() else 226,app.h-2*app.safe.y-24)
-	var panel: PanelContainer = app.box(waiting_overlay,Rect2((app.w-width)*.5,(app.h-height)*.5,width,height))
+	var free_ids:=waiting(jobs)
+	var changing:=not occupant.is_empty()
+	# Keep short rows compact while preserving the same left edge as candidates are added.
+	var content_width:=90.*free_ids.size()-12.+(126. if changing else 0.)
+	var preferred:=532. if free_ids.is_empty() else clampf(content_width+64.,402. if changing else 332.,532.)
+	var width:=minf(preferred,app.w-2*app.safe.x-22.)
+	var cargo:=false
+	for id in free_ids:
+		if not jobs.entry(id).cargo.is_empty():cargo=true
+	var panel_height:float=(294. if changing else 232.)+(42. if cargo else 0.)
+	if free_ids.is_empty():panel_height=212.
+	var height:=minf(panel_height,app.h-2*app.safe.y-24.)
+	var panel:PanelContainer=app.box(waiting_overlay,Rect2((app.w-width)*.5,(app.h-height)*.5,width,height))
 	app.animate_popup(panel)
 	Skin201.frame(panel,26)
-	var list: VBoxContainer = app.column(panel,8)
-	var header := HBoxContainer.new()
+	var list:VBoxContainer=app.column(panel,10)
+	var header:=HBoxContainer.new()
+	header.add_theme_constant_override("separation",10)
 	list.add_child(header)
-	var title: Label = app.label(header,"%s 배정"%job_name(job) if occupant.is_empty() else "%s 교체"%job_name(job),22)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	art(header,assignment_icon(job),Vector2(37,37))
+	var title:Label=app.label(header,job_name(job)+(" 관리" if changing else " 배정"),22)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	SharedPopupArt.header_title(title)
 	Skin201.corner(panel,HudButtons.create_modal_close(header,close_waiting,"CloseWaiting"))
 	Skin201.header_text(title)
-	var ids := waiting(jobs)
-	app.label(list,"미배정 %d명 · 주민을 누르면 바로 배정합니다."%ids.size() if occupant.is_empty() else "%s · 교체할 주민을 선택하세요."%display_name(occupant),15,Color("d1e0d9"))
-	var rail := ScrollContainer.new()
-	rail.custom_minimum_size.y = 80
-	rail.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	style_scroll(rail.get_h_scroll_bar(),false)
-	list.add_child(rail)
-	var slots := HBoxContainer.new()
-	slots.alignment = BoxContainer.ALIGNMENT_CENTER
-	slots.add_theme_constant_override("separation",10)
-	slots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rail.add_child(slots)
-	var selected := [""]
-	var replace: DemoButton
-	if not occupant.is_empty():
-		var actions := HBoxContainer.new()
-		actions.alignment = BoxContainer.ALIGNMENT_END
-		actions.add_theme_constant_override("separation",12)
-		list.add_child(actions)
-		replace = app.button(actions,"교체",func(): select_waiting(job,target,str(selected[0]),occupant))
-		Skin201.action(replace)
-		replace.custom_minimum_size = Vector2(120,38)
-		replace.disabled = true
-		var release:DemoButton=app.button(actions,"배정 해제",unassign_resident.bind(occupant))
-		Skin201.action(release,true)
-		release.custom_minimum_size = Vector2(120,38)
-		actions.move_child(release,0)
-	for id in ids:
-		var callback := select_waiting.bind(job,target,id,occupant)
-		if is_instance_valid(replace):
-			callback = choose_replacement.bind(id,selected,replace,slots)
-		var slot := assignment_slot(slots,callback,portrait_for(id),Rect2(9,3,52,52),display_name(id),"picker")
-		slot.set_meta("resident_id",id)
-		if not jobs.entry(id).cargo.is_empty():
-			rail.custom_minimum_size.y=120
+	var info:="일할 주민을 선택하세요."
+	if changing:info="새로 일할 주민을 선택한 뒤 교체하세요."
+	if free_ids.is_empty():
+		info="대기 중인 주민이 없어요. 다른 일터에서 배정을 해제해 주세요." if app.model.resident_count()>0 else "움집에 주민을 먼저 맞이해 주세요."
+		if changing:info=display_name(occupant)+" 근무 중   ·   교체할 대기 주민이 없어요."
+	var message:Label=app.label(list,info,15,Skin201.MUTED)
+	message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	if not free_ids.is_empty():
+		var rail:=ScrollContainer.new()
+		rail.custom_minimum_size.y=121 if cargo else 83
+		rail.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		style_scroll(rail.get_h_scroll_bar(),false)
+		list.add_child(rail)
+		var slots:=HBoxContainer.new()
+		slots.alignment=BoxContainer.ALIGNMENT_BEGIN
+		slots.add_theme_constant_override("separation",12)
+		slots.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		rail.add_child(slots)
+		if changing:
+			var current:=Control.new()
+			current.custom_minimum_size=Vector2(114,74)
+			current.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			var line:=HBoxContainer.new()
+			line.add_theme_constant_override("separation",12)
+			list.add_child(line)
+			line.add_child(current)
+			rail.reparent(line,false)
+			line.alignment=BoxContainer.ALIGNMENT_BEGIN
+			rail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			app.picture(current,portrait_for(occupant),Rect2(17,2,46,43))
+			Skin201.label_on(current,display_name(occupant),Rect2(0,44,80,23),14,Skin201.MUTED,true)
+			current.draw.connect(func():
+				current.draw_arc(Vector2(40,24),23.,0.,TAU,40,Skin201.BRASS,1.5,true)
+				current.draw_polyline(PackedVector2Array([Vector2(91,27),Vector2(100,35),Vector2(91,43)]),Skin201.GOLD,2.5,true))
+		var selected:=[""]
+		var replace:DemoButton
+		if changing:
+			var actions:=HBoxContainer.new()
+			actions.alignment=BoxContainer.ALIGNMENT_CENTER
+			actions.add_theme_constant_override("separation",14)
+			list.add_child(actions)
+			add_release(actions,occupant)
+			replace=app.button(actions,"교체",func():select_waiting(job,target,str(selected[0]),occupant))
+			replace.name="ConfirmSwap"
+			Skin201.action(replace)
+			replace.custom_minimum_size=Vector2(154,44)
+			replace.disabled=true
+		for id in free_ids:
+			var callback:=select_waiting.bind(job,target,id,occupant)
+			if changing:callback=choose_replacement.bind(id,selected,replace,slots)
+			var slot:=assignment_slot(slots,callback,portrait_for(id),Rect2(15,0,48,44),display_name(id),"picker")
+			slot.set_meta("resident_id",id)
 			slot.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
-			add_delivery_label(slot,id)
+			if not jobs.entry(id).cargo.is_empty():add_delivery_label(slot,id)
+	else:
+		var actions:=HBoxContainer.new()
+		actions.alignment=BoxContainer.ALIGNMENT_CENTER
+		actions.size_flags_vertical=Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
+		list.add_child(actions)
+		if changing:add_release(actions,occupant)
+		else:
+			var back:DemoButton=app.button(actions,"주민 배정 보기",func():close_waiting();show_summary())
+			Skin201.action(back)
+			back.custom_minimum_size=Vector2(174,44)
+
+func add_release(actions:Control,occupant:String)->void:
+	var release:DemoButton=app.button(actions,"배정 해제",unassign_resident.bind(occupant))
+	release.name="UnassignResident"
+	Skin201.action(release,true)
+	release.custom_minimum_size=Vector2(154,44)
 
 func choose_replacement(id: String, selected: Array, replace: DemoButton, slots: HBoxContainer) -> void:
 	selected[0] = id
@@ -470,13 +548,16 @@ func select_waiting(job: String, target: String, id: String, occupant: String) -
 		return
 	var jobs := ResidentJobs.new(app.model)
 	if jobs.replace_assignment(occupant,id,job,target):
+		fresh.append(id)
 		refresh_assignment_panel()
+		app.audio.cue("select")
 	else:
 		app.toast("주민이나 작업 자리 상태가 바뀌었어요.")
 
 func unassign_resident(id: String) -> void:
 	if ResidentJobs.new(app.model).assign(id,"idle"):
 		refresh_assignment_panel()
+	else:app.toast("주민 배정을 해제할 수 없어요.")
 
 func assign_waiting(job: String, target: String, id: String) -> void:
 	var jobs := ResidentJobs.new(app.model)
@@ -485,8 +566,10 @@ func assign_waiting(job: String, target: String, id: String) -> void:
 		app.toast("주민이나 작업 자리 상태가 바뀌었어요.")
 		return
 	if jobs.assign(id,job,target):
+		fresh.append(id)
 		refresh_assignment_panel()
-		app.toast("%s · %s"%[display_name(id),job_name(job)])
+		app.audio.cue("select")
+	else:app.toast("주민과 일터를 다시 확인해 주세요.")
 
 func auto_assign(job: String, key: String) -> void:
 	var jobs := ResidentJobs.new(app.model)
@@ -498,9 +581,11 @@ func auto_assign(job: String, key: String) -> void:
 	for i in mini(ids.size(),slots.size()):
 		if not waiting(jobs).has(ids[i]) or not available_slots(job,jobs,key).has(slots[i]):break
 		if not jobs.assign(ids[i],job,slots[i]):break
+		fresh.append(ids[i])
 		assigned += 1
 	refresh_assignment_panel()
-	app.toast("%s %d명을 배정했어요."%[job_name(job),assigned])
+	if assigned:app.audio.cue("select")
+	else:app.toast("배정할 수 없어요. 주민과 일터를 확인해 주세요.")
 func show_assignment(index:int,selected_job:String="",selected_building:String="")->void:
 	var id:=id_at(index)
 	if id.is_empty():show_summary();return
@@ -583,6 +668,10 @@ func roof_badge_center(origin:Vector2,roof_width:float,half:Vector2,occupied:Arr
 		var delta:=pos-box.get_center()
 		var reach:=half+box.size*.5+Vector2(6,5)
 		if absf(delta.y)>=reach.y or absf(delta.x)>=reach.x:continue
+		# A centred marker clears vertically. Tiny drift around zero must not flip the side.
+		if absf(delta.x)<8. and delta.y<=0.:
+			pos.y=box.position.y-half.y-5.
+			continue
 		# Follow the roof ridge, without moving the building or its hit box.
 		var push:float=minf(reach.x-absf(delta.x),(reach.y-absf(delta.y))*4.8)
 		var dir:=1. if delta.x>=0. else -1.
@@ -623,6 +712,9 @@ func _process(_delta:float)->void:
 		for b in bubbles.values():b.hide()
 		return
 	var obstacles:=protected_hud_rects()
+	for canopy in get_tree().get_nodes_in_group(&"canopies129"):
+		if canopy.is_visible_in_tree():
+			obstacles.append(canopy.get_global_transform_with_canvas()*canopy.cover_rect)
 	var working_ids:Dictionary={}
 	for actor in app.world.residents:
 		if is_instance_valid(actor) and not actor.waiting_for_space and actor.job_phase in ["harvest","guard","return"]:
@@ -636,11 +728,13 @@ func _process(_delta:float)->void:
 	var occupied:Array[Rect2]=[]
 	var signs:BuildingUpgradeSigns=app.stage.get_node_or_null("BuildingUpgradeSigns") if is_instance_valid(app.stage) else null
 	if is_instance_valid(signs) and signs.is_visible_in_tree():
-		for marker in signs.signs.values():
-			if marker.is_visible_in_tree():
-				var bounds:Rect2=marker.get_global_rect()
-				var side:=40.0*clampf(app.world.player.zoom_factor,.78,1.6)
-				occupied.append(bounds.grow((side-bounds.size.x)*.5))
+		for sign_key in signs.signs:
+			var marker:Control=signs.signs[sign_key]
+			if marker.is_visible_in_tree() and sign_key in keys:
+				occupied.append(signs.art_rect(sign_key,marker.get_meta("kind"),zoom))
+			elif marker.is_visible_in_tree():
+				var bounds:=marker.get_global_rect()
+				occupied.append(bounds.grow((40.*clampf(zoom,.78,1.6)-bounds.size.x)*.5))
 	var sign_jobs:=ResidentJobs.new(app.model)
 	var roster:Dictionary={}
 	for id in ResidentAdmission.ids(app.model.state):
@@ -698,7 +792,7 @@ func _process(_delta:float)->void:
 			var spot:=roof_badge_center(origin,bounds.size.x,half,occupied)
 			button.position=spot-Vector2(23,22)
 			button.set_meta("roof_anchor",Vector2(bounds.get_center().x,bounds.position.y))
-			button.visible=bounds.intersects(Rect2(0,0,app.w,app.h).grow(4)) and not covered(button.get_global_rect(),obstacles)
+			button.visible=bounds.intersects(Rect2(0,0,app.w,app.h).grow(4)) and not covered(Rect2(spot-half,half*2.).grow(1.),obstacles)
 			if button.visible:occupied.append(Rect2(spot-half,half*2.))
 
 func fixed_hud_rects()->Array[Rect2]:

@@ -31,6 +31,13 @@ var gesture := ""
 var gesture_age := 0.0
 var reply_pending:=false
 var greet_delay:=-1.
+var site_look:=0.
+var site_direction:=Vector2.ZERO
+func watch_site128(at:Vector2)->bool:
+	if not can_idle_gesture() or not gesture.is_empty() or greet_delay>=0. or site_look>0.:return false
+	site_direction=(at-position).normalized()
+	site_look=2.0+cadence*.62
+	return true
 var greet_at:=Vector2.ZERO
 var conversation_partner: TrialResident
 var conversation_facing := Vector2.ZERO
@@ -41,12 +48,27 @@ const GATHER_MULTIPLIER:=10.0
 func gather_seconds()->float:return float(DemoConfig.get_data().gather_seconds)*GATHER_MULTIPLIER
 var duty_clock:=0.0
 var patrol_step:=-1
+var post_anchor:=Vector2.INF
+var watch_point:=Vector2.INF
+# Local presentation only. No change to inventory, harvest clock or save schema.
+var farm_age:=0.
+var guard_age:=0.
+var neighbor_cooldown:=0.
+var cadence:=0.
+var last_heading:=Vector2.ZERO
+var footstep_budget:=0.
+var social_ink:StyleBoxFlat
+var tending:=false
+var sowing:=false
+var tending_period:=8.
 func _ready()->void:
 	if resident_id.is_empty():resident_id="resident-0" if variant=="female" else "resident-1"
 	# Other residents are pass-through; terrain, buildings and wildlife remain solid.
 	collision_layer=RESIDENT_LAYER
 	collision_mask=1
 	jobs=ResidentJobs.new(get_parent().model)
+	cadence=float(abs((resident_id+"-work").hash())%997)/997.
+	tending_period=7.1+2.9*cadence
 	origin=position;destination=position;rng.seed=abs(resident_id.hash())+122;rest_time=rng.randf_range(1.4,5.8)
 	var shape:=CollisionShape2D.new();var circle:=CircleShape2D.new();circle.radius=12;shape.shape=circle;add_child(shape)
 	if variant in ["female", "sturdy_male"]:
@@ -71,18 +93,111 @@ func _draw()->void:
 	draw_set_transform(Vector2(4,-2)*size_factor,0,Vector2(1,.28))
 	draw_circle(Vector2.ZERO,20*size_factor,SceneStyle.CONTACT_COLOR)
 	draw_set_transform(Vector2.ZERO)
-	if job_phase=="harvest":
-		var bar_top := -66.0 * size_factor
-		draw_rect(Rect2(-20,bar_top,40,5),Color(0,0,0,.65))
-		draw_rect(Rect2(-19,bar_top+1,38*clampf(1-job_timer/(1.2 if job_kind=="farmer" else gather_seconds()),0,1),3),Color("bfd274"))
-	if gesture == "speak":
-		var font := ThemeDB.fallback_font
-		var mark:String = ["·","··","···"][mini(2,int(gesture_age*4.))]
-		var at := Vector2(-font.get_string_size(mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x * .5, -86 * size_factor)
-		draw_string_outline(font, at, mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, 4, Color("49311f"))
-		draw_string(font, at, mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color("fff5d9"))
+	if job_phase=="harvest" and job_kind in ["wood","stone"]:
+		var done:=clampf(1.-job_timer/gather_seconds(),0.,1.)
+		draw_line(Vector2(-25,14),Vector2(25,14),Color("302618ae"),7.,true)
+		draw_line(Vector2(-24,14),Vector2(-24+48*done,14),Color("f1d68fd9"),3.6,true)
+	if gesture == "speak" and resident_sprite:
+		# Small, non-interactive speech mark, clear of the hair at gameplay zoom.
+		if not social_ink:
+			social_ink=StyleBoxFlat.new()
+			social_ink.set_corner_radius_all(12)
+			social_ink.set_border_width_all(2)
+			social_ink.shadow_size=3
+			social_ink.shadow_offset=Vector2(0,2)
+		var opacity:=smoothstep(0.,.17,gesture_age)*(1.-smoothstep(2.06,2.38,gesture_age))
+		var cream:=Color("fff0c6")
+		cream.a=opacity*.94
+		social_ink.bg_color=cream
+		social_ink.border_color=Color(.35,.20,.10,opacity*.86)
+		social_ink.shadow_color=Color(.16,.09,.04,.23*opacity)
+		var c:=Vector2(13.*signf(conversation_facing.x),-163. if variant=="female" else -173.)
+		draw_style_box(social_ink,Rect2(c-Vector2(24,14),Vector2(48,28)))
+		draw_colored_polygon(PackedVector2Array([c+Vector2(-6,11),c+Vector2(-3,20),c+Vector2(5,11)]),cream)
+		for n in 3:
+			var bounce:=maxf(0.,sin(gesture_age*8.-n*1.12))
+			draw_circle(c+Vector2((n-1)*10,1.-bounce*3.),3.25,Color(.37,.21,.10,opacity),true,-1.,true)
+
+# Short visual visits only. Authoritative work and inventory always take priority.
+var site132:Node2D
+var task132:=""
+var elapsed132:=0.
+var saved_z132:=0
+var stand132:Vector2
+var side132:=1.
+var carry132:=false
+func candidate132(spot:Vector2)->bool:
+	if not can_idle_gesture() or strolling or not gesture.is_empty() or greet_delay>=0.:return false
+	var world:DemoWorld=get_parent()
+	if not world.playable_rect().grow(-24.).has_point(spot) or not VillageLayout.ground_ok(spot):return false
+	if test_move(transform,spot-position) or not _clear_stroll(world,spot):return false
+	for peer in world.residents:
+		if peer==self or peer.task132.is_empty():continue
+		if peer.stand132.distance_squared_to(spot)<90.*90.:return false
+		if Geometry2D.segment_intersects_segment(position,spot,peer.position,peer.stand132)!=null:return false
+	return true
+
+func visit132(target:Node2D,spot:Vector2,side:float)->void:
+	site132=target
+	stand132=spot
+	side132=side
+	elapsed132=0.
+	task132="bring"
+	site_look=0.
+	saved_z132=z_index
+	carry132=position.distance_to(spot)>69.
+	rest_time=maxf(rest_time,1.6)
+
+func leave132()->void:
+	if task132.is_empty():return
+	task132=""
+	site132=null
+	z_index=saved_z132
+	destination=position
+	rest_time=2.4
+	velocity=Vector2.ZERO
+
+func visit_tick132(dt:float)->bool:
+	if task132.is_empty():return false
+	if not is_instance_valid(site132) or site132.departing or not site132.live132:
+		leave132()
+		return false
+	var prev:=elapsed132
+	elapsed132+=dt
+	match task132:
+		"bring":
+			var gap:=position.distance_to(stand132)
+			if gap<.7:
+				velocity=Vector2.ZERO
+				z_index=maxi(8,z_index)
+				task132="unload"
+				elapsed132=0.
+				if carry132:site132.land132(self,0)
+			elif elapsed132>3.6:
+				leave132()
+			else:
+				var pace:=.45*lerpf(.55,1.,minf(smoothstep(0.,.15,elapsed132),smoothstep(0.,19.,gap)))
+				ActorMovement.move(self,ActorMovement.direction_to(position,stand132,dt,pace),pace)
+		"unload":
+			if elapsed132>.36:
+				task132="strike"
+				elapsed132=0.
+		"strike":
+			for n in 2:
+				var hit:=25./30.-.30+n
+				if prev<hit and elapsed132>=hit:site132.land132(self,n+1)
+			if elapsed132>=2.:
+				site_direction=Vector2(-side132,0.)
+				site_look=1.3
+				var left:=float(site132.get_parent().job_data().get("finishes_at",0.))-Time.get_unix_time_from_system()
+				leave132()
+				if left<5.:
+					rest_time=maxf(rest_time,left+.85)
+					site_look=rest_time
+	return true
 
 func can_idle_gesture() -> bool:
+	if not task132.is_empty():return false
 	if not resident_sprite or not jobs.available(resident_id) or rest_time <= 0.0 or velocity.length_squared() > .01:
 		return false
 	var item := jobs.entry(resident_id)
@@ -91,6 +206,7 @@ func can_idle_gesture() -> bool:
 func play_idle_gesture(motion: String, partner: TrialResident = null) -> bool:
 	if not can_idle_gesture():
 		return false
+	if motion=="speak" or motion=="listen":neighbor_cooldown=19.+cadence*9.
 	reply_pending=false
 	gesture = motion
 	gesture_age = 0.0
@@ -101,6 +217,9 @@ func play_idle_gesture(motion: String, partner: TrialResident = null) -> bool:
 	return true
 
 func _update_gesture(delta: float, travelled: float) -> void:
+	if site_look>0.:
+		site_look=maxf(0.,site_look-delta)
+		if travelled>.01 or not can_idle_gesture() or not gesture.is_empty():site_look=0.
 	if greet_delay>=0.:
 		greet_delay-=delta
 		if not gesture.is_empty() or travelled>.01 or not can_idle_gesture():
@@ -121,10 +240,10 @@ func _update_gesture(delta: float, travelled: float) -> void:
 		if is_instance_valid(partner) and partner.gesture=="listen" and partner.conversation_partner==self:
 			partner.play_idle_gesture("speak",self)
 			play_idle_gesture("listen",partner)
-			partner.gesture_age=1.84
-			partner.rest_time=rest_time
+			partner.gesture_age=0.
+			partner.rest_time=maxf(partner.rest_time,rest_time)+.42+.72*partner.cadence
 			return
-	if interrupted or gesture_age >= RESIDENT_SPRITE.gesture_duration(gesture):
+	if interrupted or gesture_age >= (2.38 if gesture=="speak" else RESIDENT_SPRITE.gesture_duration(gesture)):
 		gesture = ""
 		conversation_partner = null
 		conversation_facing = Vector2.ZERO
@@ -133,6 +252,7 @@ const IDLE_SPACING:=54.
 var stroll_speed:=.6
 var stretch_cooldown:=0.
 var strolling:=false
+var stroll_age:=0.
 var spawn_checked:=false
 
 func _clear_stroll(world:DemoWorld,point:Vector2)->bool:
@@ -157,7 +277,7 @@ func _begin_stroll(world:DemoWorld)->bool:
 		if not VillageLayout.ground_ok(point) or not _clear_stroll(world,point):continue
 		var pose:=transform;pose.origin=point
 		if test_move(pose,Vector2.ZERO,null,.08,true) or test_move(transform,point-position):continue
-		destination=point;stroll_speed=rng.randf_range(.52,.72);strolling=true
+		destination=point;stroll_speed=rng.randf_range(.39,.54);strolling=true;stroll_age=0.
 		return true
 	return false
 
@@ -168,7 +288,10 @@ func _idle_tick(world:DemoWorld,delta:float,before:Vector2)->void:
 		rest_time-=delta
 		if rest_time<=0 and not _begin_stroll(world):rest_time=rng.randf_range(1.5,3.)
 		return
-	ActorMovement.move(self,ActorMovement.direction_to(position,destination,delta,stroll_speed),stroll_speed)
+	stroll_age+=delta
+	var ease:=minf(smoothstep(0.,.23,stroll_age),smoothstep(0.,32.,position.distance_to(destination)))
+	var pace:=stroll_speed*lerpf(.36,1.,ease)
+	ActorMovement.move(self,ActorMovement.direction_to(position,destination,delta,pace),pace)
 	if position.distance_to(destination)>3. and position.distance_to(before)>=.01:return
 	strolling=false;velocity=Vector2.ZERO
 	rest_time=rng.randf_range(3.,6.5)
@@ -188,16 +311,20 @@ func _physics_process(delta:float)->void:
 			position=world.resident_spawn_position(int(resident_id.trim_prefix("resident-")),self)
 			origin=position;destination=position
 	duty_clock+=delta
+	neighbor_cooldown=maxf(0.,neighbor_cooldown-delta)
 	var before:=position
 	if _job_tick(delta):
+		leave132()
 		if strolling:
 			strolling=false;rest_time=rng.randf_range(1.,2.)
-	else:
+	elif not visit_tick132(delta):
 		_idle_tick(world,delta,before)
 	# The contact shadow follows the node transform. Only the bar and speech change.
-	if job_phase == "harvest" or had_progress or had_speech != (gesture == "speak"):
+	if job_phase == "harvest" or had_progress or had_speech or gesture=="speak":
 		queue_redraw()
 	var travelled:=position.distance_to(before)
+	if resident_sprite:
+		_update_duty(delta,travelled,world)
 	var stride:=visual.stride_world_length()*visual.scale.x if visual else DemoPlayer.STRIDE*(1.08 if variant=="female" else 1.16)
 	if travelled>.01:phase=fposmod(phase+travelled/stride*TAU,TAU);idle_time=0
 	else:idle_time+=delta
@@ -210,7 +337,7 @@ func _physics_process(delta:float)->void:
 		if visual:visual.viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		visual_elapsed=0
 		return
-	if visual_elapsed>=1.0/30.0:
+	if visual_elapsed>=1.0/30.0 or (resident_sprite and travelled>.01 and last_heading.is_zero_approx()):
 		var cargo:Dictionary=jobs.entry(resident_id).cargo
 		if visual:
 			visual.idle_elapsed=idle_time
@@ -223,9 +350,39 @@ func _physics_process(delta:float)->void:
 				facing = (gather_visual_target-position).normalized()
 			if action == "farmer":
 				action = "grain"
+			var moving:=travelled>.01
+			if moving:
+				var dir:=(position-before).normalized()
+				if last_heading.is_zero_approx() or dir.dot(last_heading)<-.2:last_heading=dir
+				last_heading=last_heading.lerp(dir,1.-exp(-visual_elapsed*14.)).normalized()
+				facing=last_heading
+			elif job_phase in ["travel","return","station_travel"] and not job_route.is_empty() and not last_heading.is_zero_approx() and job_stuck<.08:
+				# Intermediate path nodes must not flash an idle frame.
+				moving=true
+				facing=last_heading
+			else:last_heading=Vector2.ZERO
+			if site_look>0. and not moving and gesture.is_empty() and cargo.is_empty():facing=site_direction
+			var local_motion:=gesture
+			var age:=gesture_age
+			if action=="farm_care" and tending:
+				action="grain"
+				action_time=fposmod(farm_age,tending_period)*1.2/2.55
+			if action=="guard" and job_phase=="guard":
+				var look_out:=guard_age>1.+cadence and guard_age<4.8+cadence
+				facing=Vector2.DOWN
+				if look_out:facing=Vector2.LEFT if patrol_step==0 else Vector2.RIGHT
+				if guard_age<4.0:
+					local_motion="listen"
+					age=guard_age
 			if not gesture.is_empty() and not conversation_facing.is_zero_approx():
-				facing = conversation_facing
-			resident_sprite.pose(facing, travelled > .01, action, action_time, idle_time + float(abs(resident_id.hash())%31)*.113, cargo, gesture, gesture_age)
+				facing=conversation_facing
+			if task132=="bring" and carry132 and moving:cargo={"kind":"wood"}
+			if task132 in ["unload","strike"]:
+				facing=Vector2(-side132,0.)
+				if task132=="strike":
+					action="stone"
+					action_time=.30+elapsed132
+			resident_sprite.pose(facing,moving,action,action_time,idle_time+cadence*3.9,cargo,local_motion,age)
 		else:
 			carried_load.update_load(cargo)
 			visual.set_render_zoom(world.player.zoom_factor)
@@ -233,6 +390,28 @@ func _physics_process(delta:float)->void:
 			visual.animate(visual_elapsed,facing,phase,travelled>.01,action,action_time,false)
 			visual.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
 		visual_elapsed=0
+
+func _update_duty(delta:float,travelled:float,world:DemoWorld)->void:
+	guard_age=guard_age+delta if job_phase=="guard" else 0.
+	if job_phase=="farm_wait":
+		var previous:=fposmod(farm_age,tending_period)
+		farm_age+=delta
+		var beat:=fposmod(farm_age,tending_period)
+		tending=beat<2.55 and (sowing or int(farm_age/tending_period)%2==0)
+		if tending and beat>previous:
+			for stroke in [.95,1.94]:
+				if previous<stroke and beat>=stroke:
+					var spot:=position+position.direction_to(farm_origin)*58.+Vector2(0,-12)
+					world.feedback.burst(spot,Color(.86,.60,.29,.66) if sowing else Color(.75,.81,.31,.77),3,.28,"wood")
+	else:
+		farm_age=0.
+		tending=false
+	if travelled>.01:
+		footstep_budget+=travelled
+		if footstep_budget>86.:
+			footstep_budget=fposmod(footstep_budget,86.)
+			if job_phase=="return" and get_global_transform_with_canvas().get_scale().x>.33:
+				world.feedback.burst(position+Vector2(0,-1),Color(.75,.51,.28,.22),2,.17,"dust")
 
 # Read-only status used by the resident assignment panel. No rewards occur here.
 func work_status()->String:
@@ -259,7 +438,7 @@ func _job_tick(delta:float)->bool:
 	if not jobs.available(resident_id):jobs.model.release_gather(resident_id);return false
 	if item.job!=job_kind:
 		jobs.model.release_gather(resident_id)
-		job_kind=item.job;job_route.clear();job_phase="idle";job_timer=0;farm_stand=Vector2.INF
+		job_kind=item.job;watch_point=Vector2.INF;job_route.clear();job_phase="idle";job_timer=0;farm_stand=Vector2.INF
 	var delivery_kind:=str(item.cargo.get("kind",job_kind))
 	if delivery_kind in ["wood","stone","grain"] and ResourceStorage.room(jobs.model,delivery_kind)<=0:
 		if not waiting_for_space or job_phase!="wait":_job_wait()
@@ -308,6 +487,10 @@ func _job_tick(delta:float)->bool:
 				if world.art_nodes.has(job_target):
 					var art: Node2D = world.art_nodes[job_target]
 					var at := art.position + Vector2(0,-28 if job_kind=="wood" else -13)
+					at+=art.position.direction_to(position)*(15. if job_kind=="wood" else 9.)
+					var screen:=get_global_transform_with_canvas().origin
+					if screen.distance_to(get_viewport_rect().size*.5)<get_viewport_rect().size.y*.58:
+						world.feedback.sound_cue.emit("resident_"+job_kind)
 					world.feedback.burst(at, Color("d4bd92") if job_kind=="wood" else Color("b6b7a4"), 4, .24, job_kind)
 		if job_timer<=0:
 			var harvested:=false
@@ -321,6 +504,7 @@ func _job_tick(delta:float)->bool:
 	elif job_route.is_empty():
 		if not _choose_gather_route():_job_wait();return true
 	if job_route.is_empty():return true
+	_advance_waypoint()
 	var offset:=job_route[0]-position
 	if offset.length()<=3:
 		job_route.remove_at(0)
@@ -331,6 +515,10 @@ func _job_tick(delta:float)->bool:
 	job_stuck=job_stuck+delta if position.distance_to(before)<.01 else 0.0
 	if job_stuck>1.5:job_route.clear();_job_wait()
 	return true
+
+func _advance_waypoint()->void:
+	if job_route.size()>1 and position.distance_squared_to(job_route[0])<=9. and not test_move(transform,job_route[1]-position):
+		job_route.remove_at(0)
 
 func _choose_gather_route()->bool:
 	var choices:Array=[]
@@ -431,12 +619,20 @@ func _station_tick(delta:float,item:Dictionary)->void:
 			if not farm_stand.is_finite():_job_wait();return
 		at=farm_stand
 	if job_kind=="guard":
-		var step:=int(duty_clock/8.0)%3
-		if step!=patrol_step:patrol_step=step;job_route.clear()
-		at=found.position+[Vector2(-65,90),Vector2(0,115),Vector2(65,90)][step]
+		var step:int=[0,1,2,1][int((duty_clock+cadence*3.)/8.0)%4]
+		if step!=patrol_step or post_anchor!=found.position or not watch_point.is_finite():
+			post_anchor=found.position
+			patrol_step=step
+			job_route.clear()
+			# Keep the sentry clear of the upgrade sign. Retain the old point for crowded posts.
+			watch_point=post_anchor+[Vector2(-105,139),Vector2(0,206),Vector2(105,139)][step]
+			if not _plan_job_route(watch_point):
+				watch_point=post_anchor+[Vector2(-65,90),Vector2(0,115),Vector2(65,90)][step]
+		at=watch_point
 	if position.distance_to(at)>5:
 		if job_route.is_empty() and not _plan_job_route(at):_job_wait();return
 		if not job_route.is_empty():
+			_advance_waypoint()
 			if position.distance_to(job_route[0])<=3:job_route.remove_at(0)
 			elif not job_route.is_empty():
 				var before:=position
@@ -448,6 +644,7 @@ func _station_tick(delta:float,item:Dictionary)->void:
 	if job_kind=="guard":job_phase="guard";return
 	if found.data.has("upgrade"):job_phase="wait";return
 	var cycle:=FarmProduction.entry(jobs.model,key)
+	sowing=cycle.phase=="prepare"
 	if cycle.phase not in ["ready","harvest"] or ResourceStorage.room(jobs.model,"grain")<=0:job_phase="farm_wait";return
 	if job_phase!="harvest":job_phase="harvest";job_timer=1.2
 	job_timer-=delta
@@ -455,6 +652,7 @@ func _station_tick(delta:float,item:Dictionary)->void:
 		FarmProduction.harvest(jobs.model,resident_id,key);job_phase="farm_wait"
 
 func job_walk_factor()->float:
+	if job_kind=="guard" and job_phase!="return":return .39+cadence*.06
 	if job_kind in ["wood","stone"] or jobs.entry(resident_id).cargo.get("kind","") in ["wood","stone"]:
 		return .3 if not jobs.entry(resident_id).cargo.is_empty() else .5
 	return WORK_WALK_FACTOR if job_kind=="farmer" or not jobs.entry(resident_id).cargo.is_empty() else 1.0

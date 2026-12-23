@@ -8,7 +8,12 @@ var key:String
 var progress_track:=StyleBoxFlat.new()
 const CLOCK_REST:=0.50
 const CLOCK_ACTIVE:=0.90
+const Notice126=preload("res://scripts/production_notice126.gd")
 var clock_selected:=false
+var hold_reason:=""
+func can_offer_farmer()->bool:
+	if first_sowing or detail<.99 or hold_reason!="농부 필요":return false
+	return Notice126.work(model,"farmer",key)==hold_reason
 var detail:=0.
 var compact_track:=StyleBoxFlat.new()
 var compact_fill:=StyleBoxFlat.new()
@@ -32,6 +37,7 @@ var fade_elapsed:=1.
 var old_stage:=-1
 var first_sowing:=false
 var cut:=-1.
+var active_cut:=-1.
 func cutting(progress:float)->void:
 	if is_equal_approx(cut,progress):return
 	cut=progress
@@ -99,6 +105,17 @@ func _process(_delta:float)->void:
 		timer_art.queue_redraw()
 	timer_art.modulate.a=lerpf(CLOCK_REST,CLOCK_ACTIVE,smoothstep(0.,1.,detail))
 	var world:=get_parent().get_parent() as DemoWorld
+	# Project real harvesting onto the rows it removes. First sowing has its own director.
+	if not first_sowing and world and not world.simulation_paused:
+		var fraction:=-1.
+		if last_phase in ["ready","harvest"] and hud_visible and not relocating:
+			for actor in world.residents:
+				if actor.job_kind=="farmer" and actor.station_key==key and actor.job_phase=="harvest":
+					fraction=snappedf(clampf(1.-actor.job_timer/1.2,0.,1.),.04)
+					break
+		if fraction!=active_cut:
+			active_cut=fraction
+			queue_redraw()
 	var density:=1.
 	if world and is_instance_valid(world.player) and not (clock_selected or first_sowing) and last_phase!="ready":
 		density=BuildingUpgradeSigns.detail_amount(world.player.zoom_factor)
@@ -114,7 +131,7 @@ func _process(_delta:float)->void:
 # The closed strip sits 10% of the cultivated field height below the old centre.
 func clock_rect()->Rect2:
 	var k:=smoothstep(0.,1.,detail)
-	var extent:=SLIM.lerp(Vector2(242. if first_sowing else 220.,49.),k)
+	var extent:=SLIM.lerp(Vector2(242. if first_sowing or not hold_reason.is_empty() else 220.,49.),k)
 	var cy:=lerpf(compact_center,-24.5,k)
 	return Rect2(Vector2(-extent.x*.5,cy-extent.y*.5),extent)
 
@@ -185,7 +202,16 @@ func _draw()->void:
 			draw_ears(old_stage,at,dimensions,(1.-a)*f)
 			draw_ears(idx,at,dimensions,a*f)
 			continue
-		draw_texture_rect(texture,Rect2(at-Vector2(.5,.915)*dimensions,dimensions),false,Color(1,1,1,smoothstep(0.0,.6,crop_drop_progress)))
+		var alpha:=smoothstep(0.0,.6,crop_drop_progress)
+		if active_cut>=0. and not still and cycle.phase in ["ready","harvest"]:
+			var cuts:=int(FarmProduction.CUTS[int(cycle.cycle_level)-1])
+			var left:=ceili(anchors.size()*(1.-(float(cycle.cuts)+1.)/cuts))
+			if i>=left:
+				var ripple:=float(count-1-i)/maxi(1,count-left)
+				var bend:=smoothstep(.18+.42*ripple,.53+.42*ripple,active_cut)
+				at+=Vector2(9.,-5.)*bend
+				alpha*=1.-bend
+		draw_texture_rect(texture,Rect2(at-Vector2(.5,.915)*dimensions,dimensions),false,Color(1,1,1,alpha))
 
 func draw_timer()->void:
 	if relocating or not hud_visible or not hud_bounds.has_area():return
@@ -194,6 +220,10 @@ func draw_timer()->void:
 	var cycle:=FarmProduction.entry(model,key)
 	var progress:=float(cycle.elapsed)/FarmProduction.GROWTH if cycle.phase=="grow" else (1.0 if cycle.phase in ["ready","harvest"] else 0.0)
 	var worker:=ResidentJobs.new(model).assigned_to(key)
+	var issue:="" if first_sowing else Notice126.farm(model,key,cycle,worker)
+	if issue!=hold_reason:
+		if last_phase!="":pulse_left=2.4
+		hold_reason=issue
 	if last_phase!="" and (last_phase!=cycle.phase or int(cycle.stock)!=last_stock or last_worker!=worker):
 		pulse_left=2.4
 	last_phase=cycle.phase
@@ -215,6 +245,7 @@ func draw_timer()->void:
 		"ready":
 			status="수확 대기"
 			accent=Color("ffd178")
+			if active_cut>=0. and not first_sowing:status="수확 중"
 			if first_sowing and cut>=0.:
 				status="수확 중"
 				ratio=cut
@@ -224,6 +255,9 @@ func draw_timer()->void:
 			ratio=1.0-float(cycle.cuts)/FarmProduction.CUTS[int(cycle.cycle_level)-1]
 	ratio=clampf(ratio,0,1)
 	if found.data.has("upgrade"):status="중단"
+	if not hold_reason.is_empty():
+		status=hold_reason
+		accent=Color("ffd082") if hold_reason=="농부 필요" else Color("ffb29a")
 	if detail<.99:
 		stock_label=false
 		var eased:=smoothstep(0.,1.,detail)
@@ -254,7 +288,16 @@ func draw_timer()->void:
 	var timed:bool=cycle.phase in ["grow","prepare"]
 	var stock:=int(cycle.stock)
 	var right:=""
-	if timed:
+	if not hold_reason.is_empty():
+		timed=false
+		right=Notice126.remedy(hold_reason)
+		if hold_reason=="농부 필요":
+			status="파종 대기" if cycle.phase=="prepare" else "수확 대기"
+			if clock_selected:right="농부 필요"
+		elif hold_reason=="곡식 창고 가득":
+			status="창고 가득"
+			right="곡식 사용"
+	elif timed:
 		var remaining:=ceili(maxf(0,duration-float(cycle.elapsed)))
 		status+=" %d%%"%mini(99,floori(ratio*100))
 		right="%02d:%02d"%[remaining/60,remaining%60]

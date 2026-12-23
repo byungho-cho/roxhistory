@@ -1,6 +1,10 @@
 class_name DemoSoundscape
 extends Node
 
+var labor_voice:AudioStreamPlayer
+var next_labor:=0.
+var repeat_labor:=0.
+var last_labor:=""
 var enabled := false
 var active := true
 var in_world := false
@@ -102,8 +106,15 @@ func _ready() -> void:
 	streams["guide_open"] = preload("res://assets/audio/d0045/guide-open-A.wav")
 	streams["guide_dismiss"] = preload("res://assets/audio/d0045/guide-dismiss-D.wav")
 	streams["upgrade_insufficient"] = preload("res://assets/audio/d0045/upgrade-insufficient-1A.wav")
-	streams["raise116"]=preload("res://scripts/raise116.res")
-	streams["settle116"]=preload("res://scripts/settle116.res")
+	streams["raise116"]=preload("res://scripts/rise129.res")
+	streams["knock129"]=preload("res://scripts/knock129.res")
+	streams["chief129"]=preload("res://scripts/chief129.res")
+	streams["settle116"]=preload("res://scripts/open132.res")
+	streams["drop132"]=preload("res://scripts/drop132.res")
+	streams["nail132"]=preload("res://scripts/nail132.res")
+	streams["pin132"]=preload("res://scripts/pin132.res")
+	streams["join128"]=preload("res://scripts/join128.res")
+	streams["roof128"]=preload("res://scripts/roof128.res")
 	streams["timber116"]=preload("res://scripts/timber116.res")
 	streams["upgrade_diamond_complete"] = preload("res://assets/audio/d0046/upgrade-diamond-complete-3B.wav")
 	streams["upgrade_spend"] = preload("res://assets/audio/d0045/upgrade-spend-2A.wav")
@@ -131,6 +142,7 @@ func _ready() -> void:
 	streams["map_close"] = preload("res://assets/audio/d0001-approved/map-close.mp3")
 	streams["wind"] = preload("res://assets/audio/village-sfx-v02/village-wind-b02.wav")
 	streams["hunt_impact"] = streams["stone_0"]
+	labor_voice=AudioStreamPlayer.new();labor_voice.bus=&"SFX";add_child(labor_voice)
 	recorded_work=AudioStreamPlayer.new();recorded_work.name="RecordedActionVoice";recorded_work.bus=&"SFX";add_child(recorded_work)
 	for i in 6:
 		var voice := AudioStreamPlayer.new()
@@ -311,6 +323,7 @@ func summon_marker(serial: int, marker: String) -> void:
 
 func stop_effects() -> void:
 	stop_summon()
+	if labor_voice:labor_voice.stop()
 	if recorded_work:recorded_work.stop()
 	for voice in voices: voice.stop()
 	for receipt in resource_receipt_voices.values(): receipt.stop()
@@ -335,6 +348,18 @@ func story_cue(id: String) -> void:
 
 func cue(key: String) -> void:
 	if not enabled or not active: return
+	if key in ["resident_wood","resident_stone"]:
+		if not town_audible() or ducked or next_labor>0. or labor_voice.playing or recorded_work.playing:return
+		if last_labor==key and repeat_labor>0.:return
+		var material:=key.trim_prefix("resident_")
+		var n:=rotate_index(key,3)
+		labor_voice.stream=streams["town_"+material+str(n)]
+		labor_voice.volume_db=-18.5+clampf((town_zoom-1.3)*7.,-6.,2.)
+		labor_voice.play()
+		last_labor=key
+		next_labor=1.08+.12*n
+		repeat_labor=3.42+.26*n
+		return
 	if resource_receipt_voices.has(key):
 		resource_receipt_voices[key].play()
 		remember_cue(key)
@@ -378,8 +403,10 @@ func cue(key: String) -> void:
 	voice.set_meta("group",group)
 	voice.set_meta("action_cue",key in ACTION_CUES)
 	voice.volume_db = -20.0 if key == "bird" else float(TOWN_GAIN.get(key,-12.0))
-	if key=="timber116":voice.volume_db=-14.
-	elif key in ["settle116","raise116"]:voice.volume_db=-9.
+	if key in ["join128","roof128","nail132","pin132"]:voice.volume_db=-12.
+	elif key=="drop132":voice.volume_db=-14.
+	elif key=="timber116":voice.volume_db=-14.
+	elif key in ["settle116","raise116","chief129"]:voice.volume_db=-9.
 	if key.begins_with("story_"):voice.volume_db-=4.0
 	if not local_ui and key in ["bag_close","construction_close"]: voice.volume_db -= 5.0
 	voice.pitch_scale = nature_random.randf_range(.96,1.02) if key == "bird" else 1.0
@@ -494,6 +521,9 @@ func fade_scene_music(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if not enabled or not active: return
+	next_labor=maxf(0.,next_labor-delta)
+	repeat_labor=maxf(0.,repeat_labor-delta)
+	if labor_voice.playing and (not town_audible() or ducked):labor_voice.stop()
 	fade_scene_music(delta)
 	if region_exit>=0.0:region_exit=minf(.60,region_exit+delta)
 	var crossing:=smoothstep(.04,.60,region_exit)

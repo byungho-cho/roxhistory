@@ -227,6 +227,9 @@ func inspect_farm_strip(point:Vector2,key:String)->bool:
 		var target:=area.grow_individual(0.,maxf(0.,(22.-area.size.y)*.5),0.,maxf(0.,(22.-area.size.y)*.5))
 		if not target.has_point(point):continue
 		if not area.has_point(point) and key!=plot.key:continue
+		if plot.can_offer_farmer() and not app.tutorial.active() and not app.modal:
+			app.resident_panel.show_building(plot.key)
+			return true
 		plot.inspect_clock()
 		return true
 	return false

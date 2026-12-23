@@ -829,7 +829,7 @@ func cheer_idle_residents() -> void:
 func start_resident_conversation() -> void:
 	var waiting: Array[TrialResident] = []
 	for resident in residents:
-		if resident.gesture.is_empty() and resident.can_idle_gesture():
+		if resident.neighbor_cooldown<=0. and resident.gesture.is_empty() and resident.can_idle_gesture():
 			waiting.append(resident)
 	if waiting.size() < 2:
 		return

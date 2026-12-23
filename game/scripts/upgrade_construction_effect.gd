@@ -24,12 +24,18 @@ func _ready()->void:
 	if not construction_uid.is_empty() or building_key!="chief":
 		scaffold=Sprite2D.new();scaffold.texture=preload("res://assets/effects/construction-scaffold.png");scaffold.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS;scaffold.visibility_layer=2
 		scaffold.scale=Vector2.ONE*250/scaffold.texture.get_width();add_child(scaffold)
-		if is_instance_valid(planned_building) and job_data().get("kind","")=="hut" and app.model.state.get("guided_intro",false) and FirstQuests.current(app.model.state)==3 and not app.reduced_ui_motion():
+		if is_instance_valid(planned_building) and job_data().get("kind","")=="hut" and app.model.state.get("guided_intro",false) and FirstQuests.current(app.model.state)==3 and not app.reduced_ui_motion() and float(job_data().get("clock_duration",60.))<=12.:
 			first_home=true
 			for item in [planned_building,scaffold]:
 				item.material=ShaderMaterial.new()
 				item.material.shader=preload("res://scripts/reed_roof.gdshader")
 			planned_building.z_index=1
+		if is_instance_valid(planned_building) and not first_home and not (job_data().kind=="chief" and app.tutorial.active()):
+			raising=preload("res://scripts/raise128.gd").new()
+			add_child(raising)
+			raising.prepare(self,str(job_data().kind),job_position())
+var cover:Node2D
+var raising:Node2D
 var first_home:=false
 var stage_k:=0.
 var work_id:=""
@@ -40,8 +46,11 @@ const DUST116:=preload("res://assets/ui/d0019/ground-dust-soft.png")
 func _process(_delta:float)->void:
 	var job:=job_data()
 	visible=not job.is_empty() and app.screen=="play" and not app.world_map_open and app.application_active
+	if job.is_empty() and is_instance_valid(cover):
+		cover.queue_free()
+		cover=null
 	if visible:
-		if is_instance_valid(scaffold):scaffold.position=job_position()+Vector2(0,-scaffold.texture.get_height()*scaffold.scale.y*.5+40)
+		if not raising and is_instance_valid(scaffold):scaffold.position=job_position()+Vector2(0,-scaffold.texture.get_height()*scaffold.scale.y*.5+40)
 		stage_k=BuildingRules.progress(job)
 		var token:=str(job.started_at)
 		if token!=work_id:
@@ -51,15 +60,25 @@ func _process(_delta:float)->void:
 			while next_hit<3 and IMPACTS[next_hit]<stage_k:next_hit+=1
 		work_age+=_delta
 		if not first_home:
-			if is_instance_valid(planned_building):planned_building.modulate.a=.14+.86*smoothstep(.16,.95,stage_k)
-			if is_instance_valid(scaffold):scaffold.modulate.a=smoothstep(0.,.09,stage_k)*(1.-smoothstep(.71,.975,stage_k))
-			if next_hit<3 and stage_k>=IMPACTS[next_hit]:
+			if raising:raising.advance(stage_k,_delta)
+			if raising or construction_uid.is_empty():
+				if not is_instance_valid(cover):
+					var model:=planned_building if raising else app.world.building_sprite(building_key) as Sprite2D
+					cover=preload("res://scripts/cover129.gd").new()
+					cover.setup(self,job_position(),str(job.kind),model,app.building_workflow.translucent129)
+				if is_instance_valid(scaffold):scaffold.hide()
+			elif is_instance_valid(planned_building):
+				planned_building.modulate.a=.14+.86*smoothstep(.16,.95,stage_k)
+			if not is_instance_valid(cover) and next_hit<3 and stage_k>=IMPACTS[next_hit]:
 				next_hit+=1
+				if raising and next_hit<=3 and not raising.reduced and not app.modal and not app.choosing_plot:
+					for actor in app.world.residents:
+						if actor.position.distance_squared_to(job_position())<295.*295. and actor.watch_site128(job_position()):break
 				work_age=0.
 				var duration:=float(job.get("clock_duration",job.finishes_at-job.started_at))
 				var on_screen:=Rect2(0,0,app.w,app.h).has_point(get_global_transform_with_canvas()*job_position())
 				if (duration*stage_k>1.46 and duration*(1.-stage_k)>.42) and on_screen and not app.modal and not app.choosing_plot and app.building_workflow.work_cooldown<=0. and app.building_workflow.sound_cooldown<=0.:
-					app.audio.cue("timber116")
+					app.audio.cue(("roof128" if next_hit==3 else "join128") if raising else "timber116")
 					app.building_workflow.work_cooldown=1.4
 		if first_home:
 			scaffold.material.set_shader_parameter("completion",smoothstep(.105,.46,stage_k))
@@ -68,6 +87,7 @@ func _process(_delta:float)->void:
 		queue_redraw()
 	elif (building_key!="chief" or not construction_uid.is_empty()) and job.is_empty():queue_free()
 func _draw()->void:
+	if raising:return
 	var job:=job_data()
 	if job.is_empty():return
 	var duration:float=maxf(.001,float(job.get("clock_duration",job.finishes_at-job.started_at)))

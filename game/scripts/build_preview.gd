@@ -284,7 +284,11 @@ func update_overlay_layout()->void:
 		var text_width:=note.get_theme_font("font").get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+30.
 		if left_edge-text_width>viewport.position.x+12. and pad.get_center().y>=upper_limit+16. and left_edge-text_width>viewport.position.x+265.:
 			x=left_edge-text_width*.5-9.
-			label_y=pad.get_center().y
+			# The compact arc sits on the guide. Keep the whole caption clear of the outer button.
+			label_y=minf(pad.get_center().y,cost_display.position.y-21.)
+			if label_y<upper_limit+16.:
+				x=pad.get_center().x
+				label_y=cost_display.position.y+extent.y+12.
 		else:label_y=cost_display.position.y+extent.y+12.
 	show_note(msg,Vector2(x,label_y))
 
