@@ -340,7 +340,9 @@ func _draw():
     rule(55.,maxf(67.,ui.stage_label.get_theme_font("font").get_string_size(ui.stage_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x*.5+16.),108.,c,gate)
     if won:
         var count=ui.star_labels.size()
-        for k in range(count,3):
+        # AUTO has no star grade, including empty medal outlines.
+        var slots := 0 if ui.assisted153 else 3
+        for k in range(count,slots):
             var at=Vector2((k-1)*58.,235. if k==1 else 241.)
             var path=PackedVector2Array()
             for i in 10:path.append(at+Vector2.from_angle(-PI*.5+i*PI/5.)*(1. if k!=1 else 1.18)*(21. if i%2==0 else 10.8))
