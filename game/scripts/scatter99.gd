@@ -124,6 +124,9 @@ func rebuild(trail=null,extra=[]):
    if not clear_site(q,sz*35.):continue
    anchors.append([q,sz*35.,kind,flip])
    count_by_type[0 if kind%5 in [1,4] else (1 if kind%5 in [2,3] else 2)]+=1
+ if is_instance_valid(trail) and trail.has_method("crosses"):
+  preload("res://scripts/verge116.gd").plant(self,m)
+ else:set_meta("verge_count",0)
  var points=PackedVector2Array()
  var uv=PackedVector2Array()
  var shades=PackedColorArray()

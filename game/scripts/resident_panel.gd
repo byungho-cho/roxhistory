@@ -619,7 +619,7 @@ func _process(_delta:float)->void:
 				else:update_delivery_label(status_labels[i])
 	var zoom:float=app.world.player.zoom_factor
 	var density:=BuildingUpgradeSigns.detail_amount(zoom)
-	if app.modal or app.screen!="play" or app.world_map_open or app.map_transition_active or (density<.08 and not app.building_menu.visible and not app.tutorial.active()):
+	if app.modal or (app.choosing_plot and not app.tutorial.active()) or app.screen!="play" or app.world_map_open or app.map_transition_active or (density<.08 and not app.building_menu.visible and not app.tutorial.active()):
 		for b in bubbles.values():b.hide()
 		return
 	var obstacles:=protected_hud_rects()

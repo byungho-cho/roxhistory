@@ -81,7 +81,7 @@ func hit_key(screen_point: Vector2) -> String:
 	return result
 
 func _process(_delta:float)->void:
-	visible=app.application_active and not app.world_map_open and not app.map_transition_active and not app.tutorial.active()
+	visible=app.application_active and not app.choosing_plot and not app.world_map_open and not app.map_transition_active and not app.tutorial.active()
 	if not visible:return
 	if dirty:refresh()
 	var screen:=Rect2(Vector2.ZERO,Vector2(app.w,app.h))
@@ -94,9 +94,15 @@ func _process(_delta:float)->void:
 	var obstacles:Array[Rect2]=app.resident_panel.protected_hud_rects()
 	var visual_extent:=40.0*clampf(zoom,.78,1.6)
 	var hit_extent:=maxf(HIT_SIZE.x,visual_extent+4.0)
+	var celebrating:=get_tree().get_nodes_in_group(&"local_finish116")
 	for key in signs:
 		var marker:Control=signs[key]
-		if key==suppressed:marker.hide();continue
+		var resting:=false
+		for effect in celebrating:
+			if effect.get_parent()==app.world and effect.position.distance_squared_to(app.model.building_position(key))<1.:
+				resting=true
+				break
+		if resting or key==suppressed:marker.hide();continue
 		var sprite:Sprite2D=app.world.building_sprite(key)
 		if not is_instance_valid(sprite) or not sprite.is_visible_in_tree():
 			marker.hide()

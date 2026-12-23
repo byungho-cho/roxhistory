@@ -32,13 +32,36 @@ func _ready()->void:
 			planned_building.z_index=1
 var first_home:=false
 var stage_k:=0.
+var work_id:=""
+var work_age:=9.
+var next_hit:=0
+const IMPACTS:=[.18,.51,.83]
+const DUST116:=preload("res://assets/ui/d0019/ground-dust-soft.png")
 func _process(_delta:float)->void:
 	var job:=job_data()
 	visible=not job.is_empty() and app.screen=="play" and not app.world_map_open and app.application_active
 	if visible:
 		if is_instance_valid(scaffold):scaffold.position=job_position()+Vector2(0,-scaffold.texture.get_height()*scaffold.scale.y*.5+40)
+		stage_k=BuildingRules.progress(job)
+		var token:=str(job.started_at)
+		if token!=work_id:
+			work_id=token
+			work_age=9.
+			next_hit=0
+			while next_hit<3 and IMPACTS[next_hit]<stage_k:next_hit+=1
+		work_age+=_delta
+		if not first_home:
+			if is_instance_valid(planned_building):planned_building.modulate.a=.14+.86*smoothstep(.16,.95,stage_k)
+			if is_instance_valid(scaffold):scaffold.modulate.a=smoothstep(0.,.09,stage_k)*(1.-smoothstep(.71,.975,stage_k))
+			if next_hit<3 and stage_k>=IMPACTS[next_hit]:
+				next_hit+=1
+				work_age=0.
+				var duration:=float(job.get("clock_duration",job.finishes_at-job.started_at))
+				var on_screen:=Rect2(0,0,app.w,app.h).has_point(get_global_transform_with_canvas()*job_position())
+				if (duration*stage_k>1.46 and duration*(1.-stage_k)>.42) and on_screen and not app.modal and not app.choosing_plot and app.building_workflow.work_cooldown<=0. and app.building_workflow.sound_cooldown<=0.:
+					app.audio.cue("timber116")
+					app.building_workflow.work_cooldown=1.4
 		if first_home:
-			stage_k=BuildingRules.progress(job)
 			scaffold.material.set_shader_parameter("completion",smoothstep(.105,.46,stage_k))
 			scaffold.modulate.a=1.-smoothstep(.59,.88,stage_k)
 			planned_building.material.set_shader_parameter("completion",smoothstep(.40,.966,stage_k))
@@ -69,7 +92,20 @@ func _draw()->void:
 			draw_line(foot,top,Color(.29,.12,.04,opacity),9.,true)
 			draw_line(foot-Vector2(1,0),top-Vector2(1,0),Color(.78,.43,.15,opacity),5.,true)
 			draw_circle(top,4.,Color(1,.77,.43,opacity),true,-1,true)
-	WorldFeedback.draw_build_activity(self,at,shape,elapsed,elapsed/duration)
+		WorldFeedback.draw_build_activity(self,at,shape,elapsed,elapsed/duration)
+		return
+	if app.reduced_ui_motion():return
+	var foot:=at+Vector2(-52. if next_hit%2 else 52.,13.)
+	for j in 6:
+		var f:=fposmod(elapsed*.73+j*.168,1.)
+		var p:=at+Vector2(sin(2.4*j)*77.,20.-f*47.)
+		var size:=Vector2(72.,37.)*(.6+f)
+		draw_texture_rect(DUST116,Rect2(p-size*.5,size),false,Color(1,.93,.79,sin(f*PI)*.24))
+	if work_age<.45:
+		var t:=work_age/.45
+		for i in 8:
+			var offset:=Vector2(cos(i*2.4)*55.*t,-(22.+5.*i)*4.*t*(1.-t))
+			draw_line(foot+offset,foot+offset+Vector2(2.,3.),Color(1.,.86,.51,1.-t),2.1,true)
 func job_data()->Dictionary:
 	if not construction_uid.is_empty():return app.building_workflow.construction_job(construction_uid)
 	if building_key=="chief":return app.model.state.get("chief_upgrade",{})

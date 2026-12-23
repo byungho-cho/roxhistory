@@ -42,14 +42,6 @@ func _ready() -> void:
 	header_rule = rule(Rect2(0,0,652,1))
 	rule(Rect2(284,20,1,239))
 	footer_rule = rule(Rect2(0,277,652,1))
-	var shade := Gradient.new()
-	shade.colors=PackedColorArray([Color(.01,.03,.02,.72),Color(.29,.20,.13,0)])
-	var texture := GradientTexture2D.new()
-	texture.gradient=shade
-	texture.fill=GradientTexture2D.FILL_RADIAL
-	texture.fill_from=Vector2(.5,.5)
-	texture.fill_to=Vector2(1,.5)
-	app.picture(art,texture,Rect2(46,195,191,34)).stretch_mode=TextureRect.STRETCH_SCALE
 	var sparkle := Gradient.new()
 	sparkle.colors=PackedColorArray([Color(1,.95,.64,.76),Color(1,.77,.30,0)])
 	sparkle.add_point(.45,Color(1,.77,.30,.34))
@@ -76,18 +68,26 @@ func _ready() -> void:
 	var fade := create_tween()
 	fade.tween_property(glow_art,"modulate:a",1.0,.24)
 	fade.tween_property(glow_art,"modulate:a",.56,.66)
-	var image := BuildingVisuals.texture(kind,current+1,app.model.chief_level()>=5)
-	if image:
-		var atlas := AtlasTexture.new()
-		atlas.atlas=image
-		atlas.region=Rect2(image.get_image().get_used_rect())
-		atlas.filter_clip=true
-		var preview: TextureRect = app.picture(art,atlas,Rect2(24,41,236,176))
-		preview.name = "UpgradeBuildingPreview"
-		if not app.reduced_ui_motion():
-			preview.pivot_offset=preview.size*.5
-			preview.scale=Vector2(.93,.93)
-			preview.create_tween().tween_property(preview,"scale",Vector2.ONE,.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	# Match the map's atlas UVs, material, separate contact shadow and Lv.4 crest.
+	var stage5:bool=app.model.chief_level()>=5
+	var preview:=building_art(art,kind,current+1,stage5,Rect2(37,39,210,144))
+	preview.name="UpgradeBuildingPreview"
+	if not app.reduced_ui_motion():
+		preview.scale=Vector2(.93,.93)
+		preview.create_tween().tween_property(preview,"scale",Vector2.ONE,.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var tag:=Panel.new()
+	tag.position=Vector2(80,187)
+	tag.size=Vector2(124,26)
+	tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var ink:=StyleBoxFlat.new()
+	ink.bg_color=Color("122d2e")
+	ink.border_color=Color("bc995b")
+	ink.set_border_width_all(1)
+	ink.set_corner_radius_all(13)
+	tag.add_theme_stylebox_override("panel",ink)
+	art.add_child(tag)
+	var caption:=FigmaArt.text(tag,"Lv. %d  완성 모습"%(current+1),Rect2(0,-1,124,26),14,FigmaArt.BODY,Color("f9df9e"),false)
+	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	FigmaArt.text(art,"Lv. %d" % current,Rect2(308,24,86,38),27,FigmaArt.BODY,Color("c8dcd6"),false)
 	app.picture(art,preload(FINISH_ART+"upgrade-level-arrow-gold-right.svg"),Rect2(392,28,36,36))
 	FigmaArt.text(art,"Lv. %d"%(current+1),Rect2(445,24,122,40),31,FigmaArt.BODY,Color("ffdb88"),false)
@@ -156,7 +156,7 @@ func _ready() -> void:
 			FigmaArt.text(group,"신규 건설",Rect2(14,y,244,19),17,FigmaArt.BODY,Color("f4e7cc"),false)
 			for i in unlocks.size():
 				var pitch:=minf(142.,320./unlocks.size())
-				app.picture(group,BuildingVisuals.texture(unlocks[i],1),Rect2(14+i*pitch,y+26,40,38))
+				building_art(group,unlocks[i],1,current+1>=5,Rect2(14+i*pitch,y+26,40,38))
 				Skin201.label_on(group,BuildingWorkflow.building_name(unlocks[i]),Rect2(61+i*pitch,y+26,pitch-47,38),15,Skin201.IVORY)
 	var cost_row := HBoxContainer.new()
 	cost_row.position = Vector2(0,238)
@@ -328,3 +328,18 @@ func action(rect: Rect2, title: String, value: String, icon: Texture2D, locked: 
 
 	for node in button.get_children():
 		if node is Label:node.set_meta("ready_ink",ink)
+
+func building_art(parent:Control,category:String,target:int,dawn:bool,box:Rect2)->Node2D:
+	var anchor:=Node2D.new()
+	parent.add_child(anchor)
+	anchor.position=box.get_center()
+	var sprite:=Sprite2D.new()
+	anchor.add_child(sprite)
+	BuildingVisuals.apply(sprite,category,target,230.,dawn)
+	var bounds:=sprite.get_rect()
+	if bounds.has_area():
+		sprite.scale=Vector2.ONE*minf(box.size.x/bounds.size.x,box.size.y/bounds.size.y)
+		sprite.position=-bounds.get_center()*sprite.scale
+	if app.reduced_ui_motion() and sprite.has_node("OxCrest"):
+		sprite.get_node("OxCrest").process_mode=Node.PROCESS_MODE_DISABLED
+	return anchor

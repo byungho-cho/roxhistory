@@ -102,6 +102,9 @@ func _ready() -> void:
 	streams["guide_open"] = preload("res://assets/audio/d0045/guide-open-A.wav")
 	streams["guide_dismiss"] = preload("res://assets/audio/d0045/guide-dismiss-D.wav")
 	streams["upgrade_insufficient"] = preload("res://assets/audio/d0045/upgrade-insufficient-1A.wav")
+	streams["raise116"]=preload("res://scripts/raise116.res")
+	streams["settle116"]=preload("res://scripts/settle116.res")
+	streams["timber116"]=preload("res://scripts/timber116.res")
 	streams["upgrade_diamond_complete"] = preload("res://assets/audio/d0046/upgrade-diamond-complete-3B.wav")
 	streams["upgrade_spend"] = preload("res://assets/audio/d0045/upgrade-spend-2A.wav")
 	streams["reward_confirm"] = reward_confirmation(streams["reward"])
@@ -375,6 +378,8 @@ func cue(key: String) -> void:
 	voice.set_meta("group",group)
 	voice.set_meta("action_cue",key in ACTION_CUES)
 	voice.volume_db = -20.0 if key == "bird" else float(TOWN_GAIN.get(key,-12.0))
+	if key=="timber116":voice.volume_db=-14.
+	elif key in ["settle116","raise116"]:voice.volume_db=-9.
 	if key.begins_with("story_"):voice.volume_db-=4.0
 	if not local_ui and key in ["bag_close","construction_close"]: voice.volume_db -= 5.0
 	voice.pitch_scale = nature_random.randf_range(.96,1.02) if key == "bird" else 1.0

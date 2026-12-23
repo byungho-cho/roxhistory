@@ -29,6 +29,9 @@ var rest_time:=2.0
 var rng:=RandomNumberGenerator.new()
 var gesture := ""
 var gesture_age := 0.0
+var reply_pending:=false
+var greet_delay:=-1.
+var greet_at:=Vector2.ZERO
 var conversation_partner: TrialResident
 var conversation_facing := Vector2.ZERO
 var idle_time:=0.0
@@ -74,7 +77,7 @@ func _draw()->void:
 		draw_rect(Rect2(-19,bar_top+1,38*clampf(1-job_timer/(1.2 if job_kind=="farmer" else gather_seconds()),0,1),3),Color("bfd274"))
 	if gesture == "speak":
 		var font := ThemeDB.fallback_font
-		var mark := "…"
+		var mark:String = ["·","··","···"][mini(2,int(gesture_age*4.))]
 		var at := Vector2(-font.get_string_size(mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x * .5, -86 * size_factor)
 		draw_string_outline(font, at, mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, 4, Color("49311f"))
 		draw_string(font, at, mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color("fff5d9"))
@@ -88,6 +91,7 @@ func can_idle_gesture() -> bool:
 func play_idle_gesture(motion: String, partner: TrialResident = null) -> bool:
 	if not can_idle_gesture():
 		return false
+	reply_pending=false
 	gesture = motion
 	gesture_age = 0.0
 	conversation_partner = partner
@@ -97,6 +101,12 @@ func play_idle_gesture(motion: String, partner: TrialResident = null) -> bool:
 	return true
 
 func _update_gesture(delta: float, travelled: float) -> void:
+	if greet_delay>=0.:
+		greet_delay-=delta
+		if not gesture.is_empty() or travelled>.01 or not can_idle_gesture():
+			greet_delay=-1.
+		elif greet_delay<0. and play_idle_gesture("cheer"):
+			conversation_facing=(greet_at-position).normalized()
 	if gesture.is_empty():
 		return
 	gesture_age += delta
@@ -105,6 +115,15 @@ func _update_gesture(delta: float, travelled: float) -> void:
 	if social:
 		interrupted = interrupted or not is_instance_valid(conversation_partner) or not conversation_partner.can_idle_gesture()
 		interrupted = interrupted or conversation_partner.gesture == "cheer"
+	if not interrupted and reply_pending and gesture=="speak" and gesture_age>=2.38:
+		reply_pending=false
+		var partner:=conversation_partner
+		if is_instance_valid(partner) and partner.gesture=="listen" and partner.conversation_partner==self:
+			partner.play_idle_gesture("speak",self)
+			play_idle_gesture("listen",partner)
+			partner.gesture_age=1.84
+			partner.rest_time=rest_time
+			return
 	if interrupted or gesture_age >= RESIDENT_SPRITE.gesture_duration(gesture):
 		gesture = ""
 		conversation_partner = null
@@ -206,7 +225,7 @@ func _physics_process(delta:float)->void:
 				action = "grain"
 			if not gesture.is_empty() and not conversation_facing.is_zero_approx():
 				facing = conversation_facing
-			resident_sprite.pose(facing, travelled > .01, action, action_time, idle_time, cargo, gesture, gesture_age)
+			resident_sprite.pose(facing, travelled > .01, action, action_time, idle_time + float(abs(resident_id.hash())%31)*.113, cargo, gesture, gesture_age)
 		else:
 			carried_load.update_load(cargo)
 			visual.set_render_zoom(world.player.zoom_factor)

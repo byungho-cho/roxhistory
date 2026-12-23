@@ -126,7 +126,10 @@ func gathered(id: String) -> void:
 	burst(at,Color("f4d58b"),5,0.45)
 	remember("credit:"+kind)
 
-func built(at: Vector2 = Vector2.INF) -> void:
+func built(at: Vector2 = Vector2.INF,local_finish:=false) -> void:
+	if local_finish:
+		remember("built")
+		return
 	celebration = 1.5
 	celebration_point=world.site.position if not at.is_finite() else at
 	if not story_details:burst(celebration_point+Vector2(0,-90),Color("ffe2a0"),24,1.1)

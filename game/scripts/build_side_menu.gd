@@ -436,7 +436,7 @@ func select_kind(kind:String) -> void:
 	app.choosing_plot=true
 	app.world.show_candidates=false
 	app.world.queue_redraw()
-	app.toast("%s을 지을 위치를 눌러 주세요"%BuildingWorkflow.building_name(kind))
+	app.toast("흰 칸은 건설 가능 · 빗금은 배치 불가")
 
 func select_hut()->void:select_kind("hut")
 func select_outpost()->void:select_kind("outpost")

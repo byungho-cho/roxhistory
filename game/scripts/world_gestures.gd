@@ -15,6 +15,7 @@ var middle_dragging:=false
 var mouse_dragging:=false
 var mouse_can_pan:=false
 var panning:=false
+const NEW_PLOT:="@new_plot"
 var moving_key:=""
 var drag_pointer:=-1
 var move_offset:=Vector2.ZERO
@@ -25,7 +26,9 @@ func clear() -> void:
 	if is_instance_valid(app.tutorial):app.tutorial.pointer=-2
 	if is_instance_valid(app.first_book):app.first_book.cancel_pointer()
 	if is_instance_valid(app.build_side):app.build_side.cancel_pointer()
-	if is_instance_valid(app.build_preview) and not app.build_preview.moving_key.is_empty(): app.cancel_build_preview()
+	if is_instance_valid(app.build_preview):
+		if moving_key==NEW_PLOT:app.build_preview.drag_new=false
+		elif not app.build_preview.moving_key.is_empty():app.cancel_build_preview()
 	moving_key=""
 	mouse_move_candidate=""
 	mouse_start=Vector2.INF
@@ -41,6 +44,12 @@ func clear() -> void:
 		app.world.player.settle_pan(false)
 func ui_hit(at: Vector2) -> bool:
 	if is_instance_valid(app.build_side) and app.build_side.contains_point(at):return true
+	if app.choosing_plot and is_instance_valid(app.build_preview) and app.build_preview.cost_display.is_visible_in_tree():
+		for icon in app.build_preview.cost_display.icons:
+			if icon.get_global_rect().has_point(at):return true
+	if app.choosing_plot and is_instance_valid(app.build_preview) and app.build_preview.cost_display.is_visible_in_tree():
+		for icon in app.build_preview.cost_display.icons:
+			if icon.get_global_rect().has_point(at):return true
 	if app.modal and not app.camera_modal(): return true
 	if app.camera_modal():
 		var hud:UpgradeConfirmation=app.overlay.get_node_or_null("UpgradeConfirmation")
@@ -90,7 +99,7 @@ func _input(event: InputEvent) -> void:
 			mouse_last=event.position
 			get_viewport().set_input_as_handled();return
 		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and not ui_hit(event.position):
-			if event.button_index==MOUSE_BUTTON_WHEEL_DOWN and app.world.player.zoom_factor<=DemoPlayer.MIN_ZOOM+.001 and not app.tutorial.active() and not app.modal:
+			if event.button_index==MOUSE_BUTTON_WHEEL_DOWN and app.world.player.zoom_factor<=DemoPlayer.MIN_ZOOM+.001 and not app.tutorial.active() and not app.modal and not app.choosing_plot:
 				app.toggle_world_map({},1.,true)
 				get_viewport().set_input_as_handled()
 				return
@@ -197,9 +206,17 @@ func _input(event: InputEvent) -> void:
 		if blocked: get_viewport().set_input_as_handled()
 
 func move_candidate(screen_point: Vector2) -> String:
-	if app.modal or app.choosing_plot: return ""
+	if app.modal: return ""
 	var at: Vector2 = app.world.get_global_transform_with_canvas().affine_inverse()*screen_point
 	var preview: BuildPreview = app.build_preview
+	if app.choosing_plot:
+		if not preview.active():return NEW_PLOT
+		if preview.cost_display.visible:
+			for icon in preview.cost_display.icons:
+				if icon.get_global_rect().has_point(screen_point):return ""
+		var local:=at-preview.position
+		var over_art:=preview.ghost.sprite.get_rect().has_point(preview.ghost.sprite.to_local(at))
+		return NEW_PLOT if over_art or Geometry2D.is_point_in_polygon(local,preview.move_outline()) else ""
 	if preview.move_marker_hit(at): return preview.moving_key
 	var key: String = app.building_menu.selected_key
 	if app.building_menu.visible and not key.is_empty() and app.building_menu.hit_key(at) == key: return key
@@ -208,6 +225,17 @@ func move_candidate(screen_point: Vector2) -> String:
 func begin_drag(key: String, point: Vector2, pointer: int) -> bool:
 	var at: Vector2 = app.world.get_global_transform_with_canvas().affine_inverse()*point
 	var preview: BuildPreview = app.build_preview
+	if key==NEW_PLOT:
+		if not app.choosing_plot:return false
+		if not preview.active():preview.select_position(at,app.build_kind)
+		move_offset=preview.placement_position-at
+		moving_key=key
+		drag_pointer=pointer
+		last_move_point=point
+		blocked=true
+		preview.drag_new=true
+		preview.cost_display.hide()
+		return true
 	var origin: Vector2 = preview.placement_position if preview.move_marker_hit(at) else app.model.building_position(key)
 	if not app.start_building_move(key): return false
 	move_offset = origin-app.world.get_global_transform_with_canvas().affine_inverse()*point
@@ -218,10 +246,20 @@ func begin_drag(key: String, point: Vector2, pointer: int) -> bool:
 	return true
 
 func handle_building_drag(event:InputEvent)->bool:
-	if app.modal or not app.build_preview.active():moving_key="";return false
+	if app.modal or not app.build_preview.active():
+		if moving_key==NEW_PLOT:clear()
+		else:moving_key=""
+		return false
 	# A second finger transfers ownership to pinch, never to a placement tap.
 	if event is InputEventScreenTouch and event.pressed and event.index!=drag_pointer:
-		app.cancel_build_preview();moving_key="";blocked=false;return false
+		if moving_key==NEW_PLOT:
+			app.build_preview.drag_new=false
+			if touches.has(drag_pointer):
+				touches[drag_pointer].at=last_move_point
+				touches[drag_pointer].moved=true
+		else:app.cancel_build_preview()
+		moving_key="";blocked=false;mouse_start=Vector2.INF
+		return false
 	var release:=false
 	var point:=Vector2.INF
 	if event is InputEventMouseMotion and drag_pointer==-1:point=event.position
@@ -230,6 +268,24 @@ func handle_building_drag(event:InputEvent)->bool:
 		point=event.position;release=true
 	elif event is InputEventScreenTouch and not event.pressed and event.index==drag_pointer:
 		point=event.position;release=true
+	if moving_key==NEW_PLOT:
+		if not point.is_finite():
+			if event is InputEventMouseButton or event is InputEventScreenTouch:
+				get_viewport().set_input_as_handled()
+				return true
+			return false
+		if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT)==0:release=true
+		var cancelled:bool=event is InputEventScreenTouch and event.canceled
+		if not cancelled:
+			last_move_point=point
+			update_new_position()
+		if release:
+			app.build_preview.drag_new=false
+			touches.erase(drag_pointer)
+			moving_key="";mouse_start=Vector2.INF;mouse_move_candidate=""
+			blocked=not touches.is_empty()
+		get_viewport().set_input_as_handled()
+		return true
 	if not point.is_finite():return false
 	if not release or not point.is_equal_approx(last_move_point):
 		var world_at:Vector2=app.world.get_global_transform_with_canvas().affine_inverse()*point+move_offset
@@ -241,3 +297,22 @@ func handle_building_drag(event:InputEvent)->bool:
 		touches.erase(drag_pointer);moving_key="";mouse_start=Vector2.INF
 		blocked=not touches.is_empty()
 	get_viewport().set_input_as_handled();return true
+
+func update_new_position()->void:
+	var at:Vector2=app.world.get_global_transform_with_canvas().affine_inverse()*last_move_point+move_offset
+	if not app.tutorial.active():
+		at=preload("res://scripts/verge116.gd").aim(app.world,app.build_preview.kind,at)
+	app.build_preview.follow_pointer(at)
+
+func scroll_plot(delta:float)->void:
+	if moving_key!=NEW_PLOT or not last_move_point.is_finite():return
+	var size:=Vector2(app.w,app.h)
+	var margin:=clampf(size.y*.085,40.,76.)
+	var dir:=Vector2.ZERO
+	for axis in 2:
+		var p:=last_move_point[axis]
+		dir[axis]=smoothstep(0.,margin,margin-p)-smoothstep(0.,margin,p-size[axis]+margin)
+	if not dir.is_zero_approx():
+		app.world.player.pan_camera(dir.limit_length()*minf(delta,.05)*330.)
+		app.world.player.camera.force_update_scroll()
+		update_new_position()

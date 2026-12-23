@@ -131,7 +131,10 @@ func update_scaffold()->void:
 		var progress:=clampf(1.0-app.model.chief_upgrade_remaining()/maxf(.001,duration),0,1)
 		scaffold.modulate.a=smoothstep(0,.12,progress)
 func _process(delta:float)->void:
-	if not pending_growth_notice.is_empty() and app.screen=="play" and not app.modal and not app.choosing_plot and not app.world_map_open and app.application_active:
+	sound_cooldown=maxf(0.,sound_cooldown-delta)
+	work_cooldown=maxf(0.,work_cooldown-delta)
+	notice_delay=maxf(0.,notice_delay-delta)
+	if notice_delay<=0. and not pending_growth_notice.is_empty() and app.screen=="play" and not app.modal and not app.choosing_plot and not app.world_map_open and app.application_active:
 		if app.model.chief_level()==2 and app.model.state.get("guided_intro",false) and not app.model.state.get("tutorial_skipped",false) and FirstQuests.current(app.model.state)==6:
 			app.show_character_guide("촌장집이 2단계가 됐어요!", "건설에서 농장을 지어 보세요.",app.tutorial.invite_farm,false,5)
 		else:
@@ -147,7 +150,9 @@ func _process(delta:float)->void:
 				if construction_job(str(job.uid)).is_empty():
 					close_completed_cancellation(str(job.uid),false)
 					if is_instance_valid(app.world) and app.screen=="play":
-						app.world.feedback.built(DemoConfig.point(job.position))
+						var at:=DemoConfig.point(job.position)
+						app.world.feedback.built(at,true)
+						present_finish(at,str(job.kind),1)
 						if job.kind=="hut" and app.model.built_count()==1 and FirstQuests.current(app.model.state)==4 and app.model.state.get("guided_intro",false):
 							app.tutorial.house_done(DemoConfig.point(job.position))
 		var pending: Dictionary={}
@@ -178,21 +183,34 @@ func confirm_instant_upgrade(key: String, target: int) -> bool:
 	app.close_modal()
 	return true
 
-func show_upgrade_completed(key: String, level: int) -> void:
+var sound_cooldown:=0.
+var notice_delay:=0.
+var work_cooldown:=0.
+func show_upgrade_completed(key:String,level:int)->void:
+	var found:Dictionary=app.model.lookup_building(key)
+	if not found.is_empty():present_finish(found.position,found.kind,level)
+
+func present_finish(at:Vector2,kind:String,level:int)->void:
 	if not is_instance_valid(app.world) or app.screen!="play" or app.world_map_open or not app.application_active:return
-	app.world.cheer_idle_residents()
-	var at: Vector2=app.model.building_position(key)
-	var screen_point: Vector2=app.world.get_global_transform_with_canvas()*at
-	if not Rect2(0,0,app.w,app.h).has_point(screen_point):
-		app.world.player.play_village_gesture(&"cheer")
-		return
-	var player: DemoPlayer = app.world.player
-	var fanfare := func():
-		if app.screen=="play" and not app.world_map_open and app.application_active:
-			app.audio.cue("upgrade_fanfare")
-			if is_instance_valid(player):
-				player.play_village_gesture(&"cheer")
-	app.world.add_child(preload("res://scripts/village_upgrade_feedback.gd").new(at,level,fanfare))
+	var world:DemoWorld=app.world
+	var point:=world.get_global_transform_with_canvas()*at
+	if not Rect2(0,0,app.w,app.h).has_point(point):return
+	if kind=="chief" and not pending_growth_notice.is_empty() and not app.reduced_ui_motion():notice_delay=1.65
+	world.add_child(preload("res://scripts/arrival116.gd").new(app,at,kind,level))
+	if sound_cooldown<=0.:
+		app.audio.cue("raise116" if level>1 else "settle116")
+		sound_cooldown=.74
+	if app.reduced_ui_motion():return
+	if level>1 and world.player.position.distance_to(at)<410. and app.task.is_empty():
+		world.player.play_village_gesture(&"cheer")
+	var neighbors:Array[TrialResident]=[]
+	for actor in world.residents:
+		if actor.position.distance_squared_to(at)>350.*350.:continue
+		if actor.can_idle_gesture() and actor.gesture.is_empty() and actor.greet_delay<0.:neighbors.append(actor)
+	neighbors.sort_custom(func(a,b):return a.position.distance_squared_to(at)<b.position.distance_squared_to(at))
+	for i in mini(neighbors.size(),2):
+		neighbors[i].greet_at=at
+		neighbors[i].greet_delay=.13+.32*i
 
 func owned_upgrade_reason(key:String,check_resources:bool=true)->String:
 	var found:Dictionary=app.model.lookup_building(key)

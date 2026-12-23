@@ -842,9 +842,10 @@ func start_resident_conversation() -> void:
 			if speaker.test_move(speaker.transform,partner.position-speaker.position):
 				continue
 			speaker.play_idle_gesture("speak", partner)
-			partner.play_idle_gesture("speak" if resident_social_rng.randf() < .35 else "listen", speaker)
+			partner.play_idle_gesture("listen", speaker)
 			partner.rest_time = maxf(partner.rest_time, speaker.rest_time)
 			speaker.rest_time = partner.rest_time
+			speaker.reply_pending=true
 			return
 
 func refresh_residents()->void:

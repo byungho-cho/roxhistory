@@ -13,8 +13,63 @@ var cost_display:BuildCostDisplay
 var placement_active:=false
 var move_dragging := false
 var moving_level := 1
+var drag_new:=false
+var guide:=preload("res://scripts/plot_guide115.gd").new()
+var note:=Label.new()
+var paper:=StyleBoxFlat.new()
+var reason_now:=""
+var side_known:=false
+
+func init_guide()->void:
+	guide.name="PlotGuide"
+	guide.z_index=-9
+	guide.visibility_layer=visibility_layer
+	guide.hide()
+	get_parent().add_child.call_deferred(guide)
+	note.name="PlacementNote"
+	note.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	note.add_theme_font_override("font",VillageHudArt.font())
+	note.add_theme_font_size_override("font_size",16)
+	note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	note.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	paper.set_corner_radius_all(15)
+	paper.set_border_width_all(1)
+	paper.shadow_color=Color("2e14073d")
+	paper.shadow_size=3
+	paper.shadow_offset=Vector2(0,2)
+	note.add_theme_stylebox_override("normal",paper)
+	note.z_index=47
+	app.stage.add_child(note)
+	note.hide()
+
+func short_reason(why:String)->String:
+	if why.contains("한 칸"):return "건물 사이를 한 칸 띄워 주세요"
+	if why.contains("경계"):return "마을 경계 밖"
+	if why.contains("길을"):return "길 위에는 지을 수 없어요"
+	if why.contains("물 위"):return "물 위에는 지을 수 없어요"
+	if why.contains("주민"):return "건물·자원·주민과 겹침"
+	if why.contains("겹쳐"):return "다른 건물과 겹침"
+	return why
+
+func show_note(msg:String,at:Vector2,ok:bool)->void:
+	if msg!=note.text:
+		note.text=msg
+		paper.bg_color=Color("17372ff2") if ok else Color("54271cf2")
+		paper.border_color=Color("e5be79") if ok else Color("f7b37c")
+		note.add_theme_color_override("font_color",Color("fff4d7"))
+		note.size=Vector2(note.get_minimum_size().x+30.,32.)
+	note.position=ConstructionHudArt.place_group(app,at-note.size*.5,note.size).round()
+	note.show()
+
+func follow_pointer(at:Vector2)->void:
+	placement_position=at
+	position=at
+	site_id=-1
+	queue_redraw()
+
 func _init(owner_app:Node)->void:app=owner_app
 func _ready()->void:
+	init_guide()
 	z_index=3 # Both the destination ghost and source move marker overlay buildings.
 	ghost=EnvironmentProp.new();ghost.configure("hut",230,Vector2.ZERO);ghost.set_hut_style(1);add_child(ghost)
 	ghost.modulate=Color(1,1,.87,.52)
@@ -57,6 +112,13 @@ func block_reason()->String:
 func validity()->bool:return block_reason().is_empty()
 func refresh_validity()->void:
 	var reason:=block_reason()
+	if reason_now!=reason:queue_redraw()
+	if reason.contains("한 칸") and is_instance_valid(app.world) and app.model.fixed_plots():
+		mark_blockers()
+	elif not blocked_edges.is_empty():
+		blocked_edges.clear()
+		queue_redraw()
+	reason_now=reason
 	confirm_button.disabled=not reason.is_empty();confirm_button.hint_text=reason
 	ghost.modulate=Color(1,1,.87,.74+.08*sin(age*TAU/2.4) if not moving_key.is_empty() else .52) if reason.is_empty() else Color(1,.45,.35,.48)
 func move_marker_hit(at: Vector2) -> bool:
@@ -68,58 +130,146 @@ func move_outline() -> PackedVector2Array:
 	return PackedVector2Array([Vector2(center.x,bounds.position.y),Vector2(bounds.end.x,center.y),Vector2(center.x,bounds.end.y),Vector2(bounds.position.x,center.y)])
 
 func clear()->void:
+	guide.reset()
+	note.hide()
+	drag_new=false
+	side_known=false
 	move_dragging=false
 	site_id=-1;placement_active=false;moving_key="";hide()
 	if is_instance_valid(cost_display):
 		cost_display.clear_shortage()
 		cost_display.hide()
 func _process(delta:float)->void:
-	if not placement_active:return
-	if not app.application_active or app.modal or app.world_map_open:cost_display.hide();return
-	age+=delta;ghost.position.y=-4-3*sin(age*TAU/2.4)
-	if not moving_key.is_empty():
-		if not move_dragging:refresh_validity()
-		else:ghost.modulate.a=.68+.08*sin(age*TAU/2.4)
+	if not placement_active and not app.choosing_plot:
+		if guide.visible:guide.reset()
 		return
+	if not app.application_active or app.modal or app.world_map_open or app.map_transition_active:
+		cost_display.hide();note.hide();guide.reset();return
+	var assisted:bool=app.tutorial.active()
+	if drag_new:app.gestures.scroll_plot(delta)
+	if not assisted and app.choosing_plot:
+		var focus:Vector2=placement_position if placement_active else app.world.get_global_transform_with_canvas().affine_inverse()*(Vector2(app.w,app.h)*.5)
+		guide.show_near(app.world,kind if placement_active else app.build_kind,focus,moving_key)
+	else:guide.reset()
+	if not placement_active:return
+	age+=delta
+	ghost.position.y=-4. if drag_new else -4.-3.*sin(age*TAU/2.4)
 	refresh_validity()
-	update_overlay_layout();queue_redraw()
+	if reason_now.is_empty() and not drag_new and not move_dragging:guide.hide()
+	if not moving_key.is_empty():
+		if not assisted and not reason_now.is_empty():
+			var center:=get_global_transform_with_canvas().origin
+			show_note(short_reason(reason_now),center+Vector2(0,65),false)
+		else:note.hide()
+		return
+	update_overlay_layout()
+
 func update_overlay_layout()->void:
-	# Anchor to the rendered building, not a fixed world height or a separate HUD band.
-	# At an edge, flip the controls as a group instead of letting them stop following.
 	var bounds:Rect2=ghost.sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(ghost.sprite)
+	var pad:Rect2=get_global_transform_with_canvas()*VillageLayout.pad_rect(app.model,kind,(8 if is_instance_valid(app.world.dawn) else 6) if kind=="chief" else 4)
 	var viewport:=Rect2(app.safe,Vector2(app.w,app.h)-app.safe*2)
 	if not visible or not bounds.intersects(viewport):
-		cost_display.hide();return
-	cost_display.set_world_scale(app.world.get_global_transform_with_canvas().get_scale().x)
+		cost_display.hide();note.hide();return
 	var extent:=cost_display.screen_extent
-	var top:=bounds.position.y-extent.y+14*ConstructionHudArt.UNIT
-	var below:=top<viewport.position.y
-	var y:=bounds.end.y+8 if below else top
-	var x:=bounds.get_center().x-extent.x*.5
-	cost_display.position=ConstructionHudArt.place_group(app,Vector2(x,y),extent)
-	cost_display.visible=moving_key.is_empty()
+	var tutorial:bool=app.tutorial.active()
+	# Ignore the floating preview animation when computing persistent hit targets.
+	bounds.position.y-=(ghost.position.y+4.)*get_global_transform_with_canvas().y.length()
+	var above:=minf(bounds.position.y,pad.position.y)
+	var foot:=maxf(bounds.end.y,pad.end.y)
+	var top:=above-extent.y+8.
+	var bottom:=foot+2.
+	var reserve:=viewport.position.y+76.
+	var limit:=viewport.end.y
+	if is_instance_valid(app.action_row) and app.action_row.is_visible_in_tree():limit=app.action_row.global_position.y-6.
+	var x:=pad.get_center().x
+	var upper_limit:=reserve
+	if not tutorial and x<extent.x*.5+app.safe.x+260.:
+		var task:Control=app.objective.get_parent()
+		if task.is_visible_in_tree():upper_limit=maxf(reserve,task.get_global_rect().end.y+4.-12.*ConstructionHudArt.UNIT)
+	# Empty corners of the arc can overlap empty air alongside tall roofs.
+	var high:=maxf(top,upper_limit)
+	var below:=high+80.+(9. if side_known and cost_display.below else 0.)>above or high+extent.y-17.>pad.position.y
+	if below and bottom+extent.y>limit and top>viewport.position.y:below=false
+	side_known=true
+	cost_display.orient(below)
+	var y:=bottom if below else high
+	if not tutorial:
+		var right:float=app.w-app.safe.x
+		var inset:=167. if y<230. else 94.
+		x=clampf(x,app.safe.x+extent.x*.5+8.,maxf(app.safe.x+extent.x*.5+8.,right-extent.x*.5-inset))
+	cost_display.position=ConstructionHudArt.place_group(app,Vector2(x-extent.x*.5,y),extent).round()
+	cost_display.visible=not drag_new
 	refresh_cost()
+	if tutorial:
+		note.hide()
+		return
+	var ok:=reason_now.is_empty()
+	var msg:=short_reason(reason_now)
+	if ok:
+		msg="놓을 수 있어요" if drag_new else ""
+		if cost_display.shortage!=Vector2i.ZERO:msg="건설 자원 부족"
+	if msg.is_empty():
+		note.hide()
+		return
+	var label_y:=above-23. if below or drag_new else foot+23.
+	if label_y<upper_limit+28. or label_y>limit-15.:
+		label_y=foot+23. if drag_new and above<upper_limit+51. else (bottom+extent.y+18. if below else high-20.)
+	if drag_new:
+		label_y=clampf(label_y,reserve+20.,limit-20.)
+	show_note(msg,Vector2(x,label_y),ok and cost_display.shortage==Vector2i.ZERO)
 
 func refresh_cost() -> void:
 	cost_display.update_cost(app.model.building_cost(kind,1),{"wood":app.model.state.wood,"stone":app.model.state.stone})
 
+var blocked_edges:Array[Vector2]=[]
+func mark_blockers()->void:
+	var edges:Array[Vector2]=[]
+	var p:=placement_position+VillageLayout.offset_for(kind)
+	var boxes:=VillageLayout.reservations(app.model)
+	var keys:=OwnedBuildingUpgrades.keys(app.model)
+	if app.model.chief_level()>0:keys.append("chief")
+	for key in keys:
+		if key==moving_key:continue
+		var info:Dictionary=app.model.lookup_building(key)
+		boxes.append({"at":info.position+VillageLayout.offset_for(info.kind),"span":VillageLayout.lot_span(info.kind)})
+	for box in boxes:
+		var delta:=VillageLayout.unproject(p)-VillageLayout.unproject(box.at)
+		if maxf(absf(delta.x),absf(delta.y))>=(box.span+VillageLayout.lot_span(kind))*.5+2.:continue
+		var normal:=0 if absf(delta.x)>=absf(delta.y) else 1
+		var offset:=Vector2.ZERO
+		offset[normal]=signf(delta[normal]) if delta[normal]!=0. else 1.
+		var edge:Vector2=VillageLayout.unproject(box.at)+offset*(box.span*.5)
+		var half:Vector2=offset.orthogonal()*box.span*.5
+		edges.append(VillageLayout.project(edge-half)-placement_position)
+		edges.append(VillageLayout.project(edge+half)-placement_position)
+	if blocked_edges!=edges:
+		blocked_edges=edges
+		queue_redraw()
 func _draw()->void:
 	if not placement_active:return
 	var outline:=move_outline()
-	var valid := validity()
+	var valid := reason_now.is_empty()
 	var color := Color(.55,.85,.3,.16) if valid else Color(1,.2,.1,.16)
 	if valid:
 		if moving_key.is_empty():VillageLayout.draw_move_foundation(self,Vector2.ZERO,kind,1,1.0,app.model)
-		color=Color(1,.94,.76,.96)
+		color=Color(.72,1.,.68,.99)
+		draw_colored_polygon(outline,Color(.28,.94,.48,.09))
 	else:
 		draw_colored_polygon(outline,color)
 		color.a=.7
-	var width := 1.5/maxf(.25,get_global_transform_with_canvas().get_scale().x)
+	var width := 2.1/maxf(.25,get_global_transform_with_canvas().get_scale().x)
+	for k in range(0,blocked_edges.size(),2):
+		draw_line(blocked_edges[k],blocked_edges[k+1],Color("7a1c0d"),width*3.,true)
+		draw_line(blocked_edges[k],blocked_edges[k+1],Color("ffd6a1"),width*1.35,true)
 	for i in outline.size():
 		var at := outline[i]
 		var next := outline[(i+1)%outline.size()]
 		var previous := outline[posmod(i-1,outline.size())]
-		draw_polyline(PackedVector2Array([at.lerp(previous,.16),at,at.lerp(next,.16)]),color,width,true)
+		var corner:=PackedVector2Array([at.lerp(previous,.19),at,at.lerp(next,.19)])
+		draw_polyline(corner,Color("285333b8" if valid else "993325b0"),width*2.0,true)
+		draw_polyline(corner,color if valid else Color("ff9979"),width,true)
 		draw_line(at.lerp(next,.44),at.lerp(next,.56),color,width,true)
 func _exit_tree()->void:
+	if is_instance_valid(note):note.queue_free()
+	if is_instance_valid(guide):guide.queue_free()
 	if is_instance_valid(cost_display):cost_display.queue_free()

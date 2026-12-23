@@ -14,11 +14,23 @@ var button_holder:Control
 var brush:TextureRect
 var screen_extent:=Vector2(229,109)*ConstructionHudArt.UNIT
 const POSITIONS=[Vector2(12,46),Vector2(59,12)]
+var below:=false
+var plate:=ShaderMaterial.new()
+func orient(lower:bool)->void:
+	if below==lower:return
+	below=lower
+	# Mirror the positions, never the ink, text or button artwork.
+	for i in 2:
+		resource_groups[i].position.y=(60.-2.*POSITIONS[i].y)*ConstructionHudArt.UNIT if below else 0.
+	cancel_button.position.y=(46. if below else 14.)*ConstructionHudArt.UNIT
+	confirm_button.position.y=(12. if below else 48.)*ConstructionHudArt.UNIT
+
 func _ready()->void:
+	plate.shader=preload("res://shaders/limestone115.gdshader")
 	name="PlacementCost";mouse_filter=Control.MOUSE_FILTER_IGNORE;size=screen_extent
 	for i in 2:
 		var group:=Control.new();group.name="ResourceWood" if i==0 else "ResourceStone";group.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(group);resource_groups.append(group);shake_tweens.append(null)
-		var icon:=ConstructionHudArt.picture(group,ConstructionHudArt.FINAL+("confirm-wood.png" if i==0 else "confirm-stone.png"),Rect2(POSITIONS[i],Vector2(45,45)),"Wood" if i==0 else "Stone");icons.append(icon)
+		var icon:=ConstructionHudArt.picture(group,ConstructionHudArt.FINAL+("confirm-wood.png" if i==0 else "confirm-stone.png"),Rect2(POSITIONS[i],Vector2(45,45)),"Wood" if i==0 else "Stone");icons.append(icon);icon.material=plate
 		var center:Vector2=POSITIONS[i]+Vector2(22.5,32.45)
 		var dim:=ConstructionHudArt.picture(group,"amount-dim.png",Rect2(center-Vector2(15,10.5),Vector2(30,21)))
 		if brush==null:brush=dim
@@ -63,10 +75,10 @@ func flash_shortage()->void:
 		var group:=resource_groups[i]
 		var motion:=create_tween();shake_tweens[i]=motion
 		motion.tween_method(func(t:float):group.position.x=sin(t*TAU*2.)*3.*ConstructionHudArt.UNIT*(1.-t),0.,1.,.28)
-		motion.tween_callback(func():group.position=Vector2.ZERO)
+		motion.tween_callback(func():group.position.x=0.)
 func stop_shakes()->void:
 	for i in shake_tweens.size():
 		if shake_tweens[i] and shake_tweens[i].is_valid():shake_tweens[i].kill()
-		resource_groups[i].position=Vector2.ZERO
+		resource_groups[i].position.x=0.
 func clear_shortage()->void:
 	last_cost.clear();last_owned.clear();flashed=false;shortage=Vector2i.ZERO;stop_shakes()
