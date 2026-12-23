@@ -96,14 +96,14 @@ func rebuild(trail=null,extra=[]):
  var choices=[0,5,10,0,5,1,6,11,4,9,14,4,6,11,2,7,12,3,8,13]
  var clusters=[]
  var grove=RandomNumberGenerator.new()
- for i in 253:
+ for i in 319:
   rng.seed=hash(Vector3i(i,3517,seed_value))&0x7fffffff
   var p=VillageBounds.WORLD_RECT.position+Vector2(rng.randf(),rng.randf())*VillageBounds.WORLD_SIZE
-  var size=rng.randf_range(.78,1.52)
+  var size=rng.randf_range(.79,1.57)
   var crowded=false
   # Reject against the fixed seed stream, independent of plots and road updates.
   for other in clusters:
-   if ((p-other)*Vector2(1.,1.62)).length_squared()<23716.:crowded=true;break
+   if ((p-other)*Vector2(1.,1.62)).length_squared()<21609.:crowded=true;break
   if crowded:continue
   clusters.append(p)
   var id=choices[rng.randi_range(0,choices.size()-1)]
@@ -111,7 +111,7 @@ func rebuild(trail=null,extra=[]):
   grove.seed=hash(Vector3i(i,753,seed_value))&0x7fffffff
   var lush=sin(p.x*.009+p.y*.007)*cos(p.y*.015-p.x*.003)
   if lush<-.42 and grove.randf()<.46:continue
-  var wings=grove.randi_range(1,3) if grove.randf()<.48+.32*lush else 0
+  var wings=grove.randi_range(1,3) if grove.randf()<.60+.25*lush else 0
   for j in range(wings+1):
    var q=p
    var sz=size

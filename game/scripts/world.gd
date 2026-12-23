@@ -912,4 +912,7 @@ func update_ground_look()->void:
 		trail.select_ground(clay_enabled)
 	ground_nature.visible=clay_enabled
 	if clay_enabled and is_inside_tree() and is_instance_valid(water):
-		ground_nature.rebuild(trail,dawn.seats if advanced else [])
+		# A route worker will refresh both masks and foliage once, in the same frame.
+		var pending:bool=dawn.task>=0 if advanced else (layout!=null and layout.bake_id>=0)
+		if not pending or not is_instance_valid(trail):
+			ground_nature.rebuild(trail,dawn.seats if advanced else [])

@@ -57,22 +57,33 @@ static func plant(nature:Node2D,m:GameState)->void:
 		for b in boxes:
 			var line:=band(a,b)
 			if line.size==Vector2.ZERO:continue
-			var total:=ceili(line.size.length()*3.1)
+			# Two small clumps leave a break in the middle of the shared strip.
+			var length:=line.size.length()
 			var rng:=RandomNumberGenerator.new()
 			rng.seed=hash(line)
-			for i in total:
-				var f:=(i+.5)/total
-				var pos:=VillageLayout.project((line.position+line.size*f)*2.)
-				pos+=Vector2(rng.randf_range(-3.,3.),rng.randf_range(-1.7,1.7))
-				var tile:int=[4,7,13,6,8,12,10,14,3,1][i%10]
-				var sz:=rng.randf_range(21.,25.) if tile%5!=0 else 13.
-				if not nature.clear_site(pos,minf(17.,sz)):continue
-				var crowded:=false
-				for p in placed:
-					if pos.distance_squared_to(p)<225.:crowded=true;break
-				if crowded:continue
-				placed.append(pos)
-				nature.anchors.append([pos,sz,tile,1. if i%2==0 else -1.])
-				nature.count_by_type[0 if tile%5 in [1,4] else (1 if tile%5 in [2,3] else 2)]+=1
+			var groups:=clampi(roundi(length),1,3)
+			var flower_group:=rng.randi_range(0,groups-1)
+			var side:=Vector2.RIGHT if line.size.x==0. else Vector2.DOWN
+			var along:=line.size.normalized()
+			for group in groups:
+				var u:=(group+.5+rng.randf_range(-.09,.09))/groups
+				var center:=line.position+line.size*u
+				var flip:=1. if rng.randf()<.5 else -1.
+				var offsets:=[Vector2(0.,-.075),Vector2(.22,.11),Vector2(-.24,.08)]
+				var types:=[rng.randi_range(0,2)*5+(0 if group==flower_group else 1),rng.randi_range(0,2)*5+4,rng.randi_range(0,2)*5+2]
+				for n in offsets.size():
+					var delta:Vector2=offsets[n]*flip
+					var pos:=VillageLayout.project((center+along*delta.x+side*delta.y)*2.)
+					var tile:int=types[n]
+					var sz:=rng.randf_range(24.,28.) if n==0 else rng.randf_range(15.,20.)
+					var footprint:=minf(sz,18.)
+					if not nature.clear_site(pos,footprint):continue
+					var crowded:=false
+					for p in placed:
+						if pos.distance_squared_to(p)<170.:crowded=true;break
+					if crowded:continue
+					placed.append(pos)
+					nature.anchors.append([pos,sz,tile,flip])
+					nature.count_by_type[0 if tile%5 in [1,4] else (1 if tile%5 in [2,3] else 2)]+=1
 		boxes.append(a)
 	nature.set_meta("verge_count",placed.size())

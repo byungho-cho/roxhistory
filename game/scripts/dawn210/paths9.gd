@@ -168,8 +168,8 @@ func stroke_points(line):
    continue
   var before=line[k-1]
   var after=line[k+1]
-  var a=p.lerp(before,minf(.44,45./maxf(1.,before.distance_to(p))))
-  var b=p.lerp(after,minf(.44,45./maxf(1.,after.distance_to(p))))
+  var a=p.lerp(before,minf(.48,61./maxf(1.,before.distance_to(p))))
+  var b=p.lerp(after,minf(.48,61./maxf(1.,after.distance_to(p))))
   var mid=(a+2.*p+b)*.25
   if clearance(Vector2(mid.x,mid.y))<18. or not legal(cell(Vector2(mid.x,mid.y))):
    curve.append(p)
@@ -178,6 +178,29 @@ func stroke_points(line):
    var f=step*.25
    curve.append(a.lerp(p,f).lerp(p.lerp(b,f),f))
  return curve
+
+# Reconnect a grid junction to its smoothed parent in the projected soil mask only.
+func connect_paint(stroke:PackedVector3Array):
+ if stroke.size()<2 or paint_paths.is_empty():return
+ var end=stroke[-1]
+ var at=Vector2(end.x,end.y)
+ if chief_cell!=null and at.is_equal_approx(pos(chief_cell)):return
+ var stretch=Vector2(1.,FORESHORTENING)
+ var target=at
+ var best=76.
+ for parent in paint_paths:
+  for i in range(1,parent.size()):
+   var a=parent[i-1]
+   var b=parent[i]
+   var foot=Geometry2D.get_closest_point_to_segment(at*stretch,Vector2(a.x,a.y)*stretch,Vector2(b.x,b.y)*stretch)/stretch
+   var dist=((at-foot)*stretch).length()
+   if dist<3.:return
+   if dist>=best or clearance(foot)<17. or not legal(cell(foot)):continue
+   if not open_segment(cell(at),cell(foot)):continue
+   best=dist
+   target=foot
+ if not target.is_equal_approx(at):
+  stroke.append(Vector3(target.x,target.y,end.z+1.))
 
 func paint_entries():
  var plots=seats+reserved
@@ -202,7 +225,7 @@ func paint_entries():
     if delta.x+2.*delta.y<32.*other.span+12.:free=false;break
    if not free:break
    var size=23. if lot.id=="chief" else (20. if lot.get("kind","") in ["farm","training","hearth","hut"] else 17.)
-   mark(point,size*(1.-.19*u+.16*u*u*u))
+   mark(point,size*(.98+.24*smoothstep(.32,1.,u)))
 func bake(s):
  var time=Time.get_ticks_usec()
  routes(s)
@@ -216,6 +239,7 @@ func bake(s):
  dim=Vector2(cache.get_size())*STEP
  for line in traces:
   var stroke=stroke_points(line)
+  connect_paint(stroke)
   paint_paths.append(stroke)
   for i in range(stroke.size()-1):
    var a=stroke[i]
@@ -224,7 +248,7 @@ func bake(s):
    for j in steps+1:
     var sample=a.lerp(b,float(j)/steps)
     var pt=Vector2(sample.x,sample.y)
-    if legal(cell(pt)):mark(pt,sample.z*.93)
+    if legal(cell(pt)):mark(pt,sample.z*1.01)
  paint_entries()
  build_details()
  elapsed=(Time.get_ticks_usec()-time)/1000.

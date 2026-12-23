@@ -88,8 +88,13 @@ func rebuild_art()->void:
 	layout_signature=signature
 	var had_roads := is_instance_valid(road_layer)
 	var old_roads := road_segments(road_layer)
-	for child in get_children():remove_child(child);child.queue_free()
-	road_layer=null
+	# Keep a usable map (including placement queries) until its replacement is ready.
+	var keep_roads := model.fixed_plots() and had_roads and road_layer.has_method("crosses")
+	for child in get_children():
+		if keep_roads and child==road_layer:continue
+		remove_child(child)
+		child.queue_free()
+	if not keep_roads:road_layer=null
 	if model.fixed_plots():
 		rebuild_lots(chief)
 		return
@@ -150,9 +155,17 @@ static func reservations(m:GameState)->Array:
 		result.append({"at":DemoConfig.point(job.position)+offset_for(job.kind),"span":lot_span(job.kind)})
 	return result
 
+func discard_road_layer()->void:
+	if is_instance_valid(road_layer):
+		remove_child(road_layer)
+		road_layer.queue_free()
+	road_layer=null
+
 func rebuild_lots(chief:Vector2)->void:
 	revision+=1
-	if model.chief_level()<1:return
+	if model.chief_level()<1:
+		discard_road_layer()
+		return
 	var seats:Array=[]
 	var keys:=OwnedBuildingUpgrades.keys(model)
 	keys.push_front("chief")
@@ -164,7 +177,9 @@ func rebuild_lots(chief:Vector2)->void:
 		foundation(unproject(at-Vector2(0,24)),lot_span(kind),level,kind)
 		seats.append({"id":key,"kind":kind,"at":at+offset_for(kind),"span":lot_span(kind),"east":at.x<chief.x})
 	completed_plot_count=seats.size()-1
-	if seats.size()<2:return
+	if seats.size()<2:
+		discard_road_layer()
+		return
 	if bake_id>=0:return
 	baking=Paths.new()
 	baking.bounds=VillageBounds.rect_for_level(model.chief_level()).grow(-16)
@@ -191,12 +206,15 @@ func _process(_dt:float)->void:
 		layout_signature=""
 		rebuild_art()
 		return
-	road_layer=baked
+	var replacing:=is_instance_valid(road_layer)
 	baked.activate()
+	discard_road_layer()
+	road_layer=baked
 	add_child(baked)
 	if get_parent() is DemoWorld:get_parent().update_ground_look()
-	baked.modulate.a=0.
-	baked.create_tween().tween_property(baked,"modulate:a",1.,.42).set_delay(relocated_road_delay)
+	if not replacing:
+		baked.modulate.a=0.
+		baked.create_tween().tween_property(baked,"modulate:a",1.,.42).set_delay(relocated_road_delay)
 
 func _exit_tree()->void:
 	if bake_id>=0:

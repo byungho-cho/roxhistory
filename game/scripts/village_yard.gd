@@ -14,11 +14,22 @@ static func pad(kind:String,level:int)->String:
 	var grades:Array = SURFACES.get(BuildingRules.canonical(kind),[1,2,3,4])
 	return "GROUND-PAD-L%d"%grades[clampi(level,1,4)-1]
 
+static var pad_materials:Dictionary={}
+static func grade_ground(sprite:Sprite2D,id:String,bounds:Array)->void:
+	if not pad_materials.has(id):
+		var mat:=ShaderMaterial.new()
+		mat.shader=preload("res://shaders/yard138.gdshader")
+		mat.set_shader_parameter("half_pad",Vector2(bounds[2],bounds[3])*.5)
+		mat.set_shader_parameter("fade",.55 if id=="GROUND-PAD-L4" else .89)
+		pad_materials[id]=mat
+	sprite.material=pad_materials[id]
+
 static func style(sprite:Sprite2D,kind:String,level:int)->void:
 	var k:=BuildingRules.canonical(kind)
 	var id:=pad(k,level)
 	var a:Array=AssetCatalog.entry(id).alpha_bounds
 	sprite.texture=AssetCatalog.texture(id)
+	grade_ground(sprite,id,a)
 	sprite.offset=sprite.texture.get_size()*.5-Vector2(a[0]+a[2]*.5,a[1]+a[3]*.5)
 	sprite.self_modulate=Color(TINT.get(k,"ffffff"))
 	if k not in ["farm","training","hearth"]:return

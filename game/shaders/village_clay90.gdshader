@@ -23,12 +23,14 @@ void fragment(){
  float h=dot(art,vec3(.44,.49,.07));
  vec3 base=vec3(.832,.668,.441)+vec3(.385,.38,.302)*(h-.54);
  vec3 c=base+.47*(dirt-vec3(.853,.616,.377))+.038*(variation-.5)+vec3(.012,.03,.017)*(dust.g-.55);
+ float patch=smoothstep(.17,.86,variation*.5+dust.g*.5+(.56-grain.g)*.8);
+ c+=vec3(.013,.038,.029)*(patch-.5)+vec3(.035,.023,.009)*(grain.r-dust.r);
  vec2 field=(land+shift*.44)/vec2(28.,26.);
  vec2 cell=floor(field);
  float k=rand(cell);
  vec2 q=fract(field)-.5-vec2(rand(cell+6.)-.5,k-.5)*.61;
- float radius=.038+.072*rand(cell-8.);
- float pick=smoothstep(.839,.94,rand(cell+35.))*smoothstep(.27,.58,rand(floor(cell/4.)));
+ float radius=.039+.081*rand(cell-8.);
+ float pick=smoothstep(.81,.932,rand(cell+35.))*smoothstep(.27,.58,rand(floor(cell/4.)));
  float nd=length(q*vec2(.83,1.1));
  c*=1.-.23*pick*(1.-smoothstep(radius,radius+.066,length(q-vec2(0.,.06))));
  c=mix(c,vec3(.744,.592,.412)+.20*(1.-smoothstep(-.092,.086,q.y+q.x*.2)),pick*(1.-smoothstep(radius-.032,radius+.037,nd)));

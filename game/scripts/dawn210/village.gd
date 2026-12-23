@@ -162,15 +162,18 @@ func _process(_dt):
   running.free()
   start_route()
   return
- if is_instance_valid(trail):
-  trail.create_tween().tween_property(trail,"modulate:a",0.,.35).finished.connect(trail.queue_free)
+ var replacing=is_instance_valid(trail)
+ if replacing:
+  land.remove_child(trail)
+  trail.queue_free()
  trail=running
  running=null
  trail.activate()
  land.add_child(trail)
  world.update_ground_look()
- trail.modulate.a=0.
- trail.create_tween().tween_property(trail,"modulate:a",1.,.42)
+ if not replacing:
+  trail.modulate.a=0.
+  trail.create_tween().tween_property(trail,"modulate:a",1.,.42)
  set_process(false)
 
 func try_open(app,dt):
