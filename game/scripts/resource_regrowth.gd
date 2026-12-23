@@ -29,10 +29,12 @@ func find_position(old:Vector2)->Vector2:
 	var start:=Vector2i(((world.player.position-VillageBounds.WORLD_RECT.position)/40).floor())
 	if not grid.region.has_point(start):return Vector2.INF
 	grid.set_point_solid(start,false)
+	var plots:=ResourcePlacement.plots_for(world.model)
 	for attempt in 300:
 		var cell:=Vector2i(randi_range(3,cells.x-4),randi_range(3,cells.y-4))
 		var at:=grid.get_point_position(cell)
 		if not world.playable_rect().grow(-130).has_point(at) or at.distance_to(old)<180 or grid.is_point_solid(cell):continue
+		if not ResourcePlacement.fits_clearing(at,plots):continue
 		var clear:=true
 		for rock in SceneStyle.PAINTED_ROCKS:
 			if at.distance_to(rock)<110:clear=false

@@ -21,6 +21,7 @@ static func style(sprite:Sprite2D,kind:String,level:int)->void:
 	sprite.texture=AssetCatalog.texture(id)
 	sprite.offset=sprite.texture.get_size()*.5-Vector2(a[0]+a[2]*.5,a[1]+a[3]*.5)
 	sprite.self_modulate=Color(TINT.get(k,"ffffff"))
+	if k not in ["farm","training","hearth"]:return
 	sprite.draw.connect(details.bind(sprite,k,Rect2(-Vector2(a[2],a[3])*.5,Vector2(a[2],a[3])),1.0))
 
 static func details(c:CanvasItem,k:String,rect:Rect2,opacity:float)->void:
@@ -30,16 +31,6 @@ static func details(c:CanvasItem,k:String,rect:Rect2,opacity:float)->void:
 	var x:=half*.5
 	var y:=Vector2(-x.x,x.y)
 	match k:
-		"chief","shrine","hut","wood_store","outpost":
-			var wood:=k in ["wood_store","outpost"]
-			var count:=3 if k=="hut" else 5
-			for i in count:
-				var f:=(float(i)+.5)/count
-				var p:=center+x*(.44+f*.42)+y*(.13 if k=="chief" else .04)
-				var w:=.19/count
-				var h:=.18 if wood else .145 if k=="chief" else .11
-				var col:=Color("b57c46") if wood else Color("a59983") if k=="shrine" else Color("dcc19a")
-				slab(c,p,x*w,y*h,col,opacity)
 		"farm","training":
 			for side in [-1,1]:
 				for i in 3:
@@ -51,11 +42,6 @@ static func details(c:CanvasItem,k:String,rect:Rect2,opacity:float)->void:
 				var a:=TAU*i/26
 				var r:=Vector2(cos(a),sin(a))*(1.+.027*sin(i*4.1))
 				slab(c,center+r*half*.53,r*half*.049,r.orthogonal()*half*.053,Color("998678"),opacity)
-		"stone_store":
-			for i in 12:
-				var p:=center+x*(.58+.12*sin(i*4.))+y*(i*.097-.54)
-				slab(c,p,x*(.044+.02*sin(i*3.)),y*.042,Color("aaa79e"),opacity)
-
 static func slab(c:CanvasItem,p:Vector2,u:Vector2,v:Vector2,col:Color,alpha:float)->void:
 	var tone:=sin(p.x*.024+p.y*.015)
 	col=col.lightened(tone*.14)

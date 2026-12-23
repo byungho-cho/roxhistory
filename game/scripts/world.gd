@@ -40,6 +40,9 @@ var reward_roof_bounds:=Rect2()
 var boundary_level:=-1
 var boundary_fog:Node2D
 var terrain_art: Node2D
+var ground_nature
+var clay_enabled:=true
+var clay_material:ShaderMaterial
 var boundary_debug:=false
 var boundary_root:Node2D
 var boundary_pulse:Tween
@@ -70,6 +73,13 @@ func _ready() -> void:
 	add_child(distant_fog)
 	terrain_art = preload("res://scripts/village_outer_art.gd").new()
 	add_child(terrain_art)
+	clay_material=ShaderMaterial.new()
+	clay_material.shader=preload("res://shaders/village_clay90.gdshader")
+	clay_material.set_shader_parameter("soil",AssetCatalog.texture("GROUND-PAD-L1"))
+	ground_nature=preload("res://scripts/scatter99.gd").new()
+	add_child(ground_nature)
+	terrain_art.material=clay_material
+	if "settlement" in terrain_art:terrain_art.get("settlement").hide()
 
 	# Small natural silhouettes entirely outside the expanded movement boundary.
 	var mountains:=Node2D.new();mountains.name="NorthernMountains";mountains.z_index=-19;add_child(mountains)
@@ -351,11 +361,13 @@ func _refresh_structures(saved_homes:Array)->void:
 		get_node("HomeCollision"+str(i)).position=homes[i].position
 	refresh_outposts()
 	refresh_facilities()
+	terrain_art.refresh_settlement(model)
 	if model.chief_level()>=5:
 		if not is_instance_valid(dawn):
 			dawn=preload("res://scripts/dawn210/village.gd").new()
 			add_child(dawn)
 		dawn.refresh()
+	update_ground_look()
 
 func _refresh_sites()->void:
 	if selected_site>=0 and not model.site_free(selected_site):selected_site=-1
@@ -597,7 +609,7 @@ func refresh_facilities()->void:
 			life=BuildingLifeEffects.new(sprite,kind,level);body.add_child(life)
 		life.level=level
 		life.visible=not entry.has("upgrade")
-		if kind=="hearth":sprite.material=null
+		if kind=="hearth":sprite.material=BuildingVisuals.surface97(BuildingVisuals.art_index(kind,level))
 		refresh_unassigned_indicator(body,sprite,kind+":"+str(entry.uid))
 	remove_stale_buildings("Facility_",wanted)
 
@@ -883,3 +895,20 @@ func resident_spawn_position(index:int,actor:TrialResident=null)->Vector2:
 					occupied=true;break
 			if not occupied:return at
 	return actor.position if actor else DemoConfig.point(model.state.position)
+
+# Lab only. Never mutate plots, elevations, path graph, camera, or save data.
+func update_ground_look()->void:
+	if not is_instance_valid(ground_nature) or not is_instance_valid(terrain_art):return
+	var advanced:=is_instance_valid(dawn) and model.chief_level()>=5
+	var settled:bool=advanced and not dawn.waiting and not is_instance_valid(dawn.opening)
+	terrain_art.material=clay_material if clay_enabled else null
+	if "settlement" in terrain_art:terrain_art.get("settlement").visible=not clay_enabled
+	if not advanced or not is_instance_valid(dawn.opening):
+		terrain_art.self_modulate=Color.WHITE if clay_enabled or not settled else Color(.56,.81,.95)
+	var layout=get_node_or_null("VillageLayout")
+	var trail=dawn.trail if advanced else (layout.road_layer if layout else null)
+	if is_instance_valid(trail) and trail.has_method("select_ground"):
+		trail.select_ground(clay_enabled)
+	ground_nature.visible=clay_enabled
+	if clay_enabled and is_inside_tree() and is_instance_valid(water):
+		ground_nature.rebuild(trail,dawn.seats if advanced else [])

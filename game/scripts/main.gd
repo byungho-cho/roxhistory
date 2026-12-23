@@ -2619,7 +2619,36 @@ func show_development_settings()->void:
 
 func show_lab_notice() -> void:
 	if screen == "play" and not modal and application_active:
-		toast("실험실은 준비 중입니다.")
+		if not is_instance_valid(world) or world_map_open or map_transition_active:return
+		world.clay_enabled=not world.clay_enabled
+		world.update_ground_look()
+		var lab=stage.get_node_or_null("LabEntry")
+		if not is_instance_valid(lab):return
+		var caption=lab.get_node_or_null("GroundHint")
+		if caption:
+			lab.remove_child(caption)
+			caption.queue_free()
+		caption=Label.new()
+		caption.name="GroundHint"
+		caption.text="황토" if world.clay_enabled else "기존 잔디"
+		caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		caption.add_theme_font_size_override("font_size",13)
+		caption.add_theme_color_override("font_color",Color("ffefce"))
+		var bg=StyleBoxFlat.new()
+		bg.bg_color=Color("122522eb")
+		bg.set_corner_radius_all(12)
+		bg.border_color=Color("d6ab63")
+		bg.set_border_width_all(1)
+		caption.add_theme_stylebox_override("normal",bg)
+		caption.position=Vector2(-82,11)
+		caption.size=Vector2(78,26)
+		lab.add_child(caption)
+		var fx=caption.create_tween()
+		fx.tween_interval(.76)
+		fx.tween_property(caption,"modulate:a",0.,.22)
+		fx.tween_callback(caption.queue_free)
 
 func add_lab_entry(at: Vector2) -> void:
 	var lab := button(stage, "", show_lab_notice, false, "", "")

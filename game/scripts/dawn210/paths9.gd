@@ -177,9 +177,11 @@ func bake(s):
     if legal(cell(Vector2(sample.x,sample.y))):mark(Vector2(sample.x,sample.y),sample.z)
  build_details()
  elapsed=(Time.get_ticks_usec()-time)/1000.
+var road_display:Sprite2D
 func activate():
  if not cache:return
  var trail=Sprite2D.new()
+ road_display=trail
  trail.centered=false
  trail.texture=ImageTexture.create_from_image(cache)
  trail.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
@@ -282,3 +284,13 @@ func stone(at,r):
  oval(at+Vector2(.3,.54),r+1.,.54,Color(.28,.18,.066,.47))
  oval(at,r,.54,Color(.68,.506,.316))
  oval(at+Vector2(-.37,-.648),r*.8,.54,Color(.92,.759,.49))
+
+func select_ground(clay:bool):
+ if not is_instance_valid(road_display):return
+ var shader=preload("res://shaders/road89.gdshader") if clay else preload("res://scripts/dawn210/court_soil.gdshader")
+ var soil=road_display.material
+ if soil.shader==shader:return
+ soil.shader=shader
+ soil.set_shader_parameter("field_origin",origin)
+ soil.set_shader_parameter("field_size",dim)
+ soil.set_shader_parameter("earth",AssetCatalog.texture("GROUND-PAD-L1"))

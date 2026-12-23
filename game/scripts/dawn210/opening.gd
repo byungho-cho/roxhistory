@@ -104,7 +104,7 @@ func render():
  screen.focus=screen.tf*home
  screen.at=time
  screen.tick()
- town.world.terrain_art.self_modulate=town.base_color.lerp(Color(.56,.81,.95),smoothstep(1.28,4.36,time))
+ town.world.terrain_art.self_modulate=town.base_color.lerp(Color.WHITE if town.world.clay_enabled else Color(.56,.81,.95),smoothstep(1.28,4.36,time))
  animate_buildings()
  while cues.size() and time>=cues[0][0]:
   var cue=cues.pop_front()

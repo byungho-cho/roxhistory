@@ -104,6 +104,7 @@ func set_effects_enabled(enabled: bool) -> void:
 func _draw() -> void:
 	if kind == "grass": return
 	if kind=="hut":
+		if sprite.has_meta("building_visual_kind"):return
 		# Soil and contact shading retain their original size independently of the image.
 		var width:=configured_width
 		# Irregular worn soil beneath the entrance, never a new navigation obstacle.

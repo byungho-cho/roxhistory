@@ -194,6 +194,7 @@ func _process(_dt:float)->void:
 	road_layer=baked
 	baked.activate()
 	add_child(baked)
+	if get_parent() is DemoWorld:get_parent().update_ground_look()
 	baked.modulate.a=0.
 	baked.create_tween().tween_property(baked,"modulate:a",1.,.42).set_delay(relocated_road_delay)
 

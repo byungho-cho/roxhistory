@@ -63,11 +63,70 @@ static func display_rect(kind:String, level:int=1, ground_width:float=230.0, daw
 static func display_size(kind:String, level:int=1, ground_width:float=230.0)->Vector2:
 	return display_rect(kind,level,ground_width).size
 
+static var surfaces:Dictionary={}
+static var base_shadow:ShaderMaterial
+const DEPTHS=[42,43,46,47,34,36,38,41,40,41,42,46,23,28,35,43,32,34,36,37,31,34,36,38,0,0,0,0,23,24,25,25,25,26,27,27]
+static func profile98(id:int)->Vector3:
+	# The early farm art has a soft oval baked across the front fence.
+	if id in [24,25,26,27,59]:
+		var h:float={24:29.0,25:30.0,26:29.,27:28.5,59:30.}[id]
+		return Vector3(h*2.42,h,1.)
+	var depth:float=DEPTHS[id] if id<36 else 67 if id<=46 else {57:39,58:39,60:29,61:28}.get(id,0)
+	var round_shape:=id<16 or (id>=32 and id<36) or id==61
+	return Vector3(depth*(2.42 if round_shape else 2. if depth>50 else 2.22),depth,1 if round_shape else -1)
+static func lower_light(id:int)->float:
+	if id in [3,36,37,55,59,61] or id in range(0,3) or id in range(8,12) or id in range(24,28) or id in range(32,36):return 1.
+	if id in range(39,54) or id in range(110,126) or id in range(142,158):return .62
+	return 0.
+static func surface97(id:int)->ShaderMaterial:
+	var key:=id if lower_light(id)>0. or profile98(id).x>0 or (id>=94 and id<=109 and id!=102) else -1
+	if not surfaces.has(key):
+		var mat:=ShaderMaterial.new()
+		mat.shader=preload("res://shaders/earth_contact92.gdshader")
+		mat.set_shader_parameter("veil",profile98(id))
+		mat.set_shader_parameter("bone_mount",id==3)
+		mat.set_shader_parameter("bounce",lower_light(id))
+		if id==3:mat.set_shader_parameter("tied_roof",preload("res://assets/village588/unit02.png"))
+		if key>=94 and key<=109 and key!=102:
+			mat.set_shader_parameter("silhouette",preload("res://shaders/feet97.res"))
+			mat.set_shader_parameter("workshop_id",key-94)
+		surfaces[key]=mat
+	return surfaces[key]
+static func ground98(sprite:Sprite2D,id:int)->void:
+	var shade:=sprite.get_node_or_null("GroundContact98") as Sprite2D
+	if not shade:
+		shade=Sprite2D.new()
+		shade.name="GroundContact98"
+		shade.show_behind_parent=true
+		shade.texture=preload("res://shaders/ground100.res")
+		shade.region_enabled=true
+		shade.region_filter_clip_enabled=true
+		shade.centered=false
+		shade.position=Vector2(-256,-104)
+		shade.scale=Vector2(2,2)
+		shade.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		if base_shadow==null:
+			base_shadow=ShaderMaterial.new()
+			base_shadow.shader=preload("res://shaders/ground98.gdshader")
+		shade.material=base_shadow
+		sprite.add_child(shade)
+	shade.visibility_layer=sprite.visibility_layer
+	shade.region_rect=Rect2((id%14)*256,floori(id/14.)*112,256,112)
+	shade.self_modulate.a=.84
 static func apply(sprite:Sprite2D,kind:String,level:int=1,ground_width:float=230.0,dawn:bool=false, era:String="")->void:
 	var rect:=display_rect(kind,level,ground_width,dawn,era)
 	if not rect.has_area():return
 	sprite.texture=texture(kind,level,dawn,era)
-	if kind=="chief":preload("res://scripts/chief_idle_vfx.gd").attach(sprite,5 if dawn else level)
+	var id:=art_index(kind,level,dawn,era)
+	if sprite.material==null or (sprite.material is ShaderMaterial and sprite.material.shader==preload("res://shaders/earth_contact92.gdshader")):
+		sprite.material=surface97(id)
+	elif sprite.material is ShaderMaterial:
+		sprite.material.set_shader_parameter("veil",profile98(id))
+		sprite.material.set_shader_parameter("bone_mount",id==3)
+		sprite.material.set_shader_parameter("bounce",lower_light(id))
+		if id==3:sprite.material.set_shader_parameter("tied_roof",preload("res://assets/village588/unit02.png"))
+	ground98(sprite,id)
+	if kind=="chief" or sprite.has_node("OxCrest"):preload("res://scripts/chief_idle_vfx.gd").attach(sprite,(5 if dawn else level) if kind=="chief" else 0,id)
 	sprite.centered=false
 	sprite.offset=Art.BOUNDS[art_index(kind,level,dawn,era)].position-Art.ANCHOR
 	sprite.scale=rect.size/sprite.texture.get_size()

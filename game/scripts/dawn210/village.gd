@@ -168,6 +168,7 @@ func _process(_dt):
  running=null
  trail.activate()
  land.add_child(trail)
+ world.update_ground_look()
  trail.modulate.a=0.
  trail.create_tween().tween_property(trail,"modulate:a",1.,.42)
  set_process(false)
@@ -215,12 +216,14 @@ func show_plot(i):
   if shrine_light==null:
    shrine_light=ShaderMaterial.new()
    shrine_light.shader=preload("res://scripts/dawn210/shrine_glow.gdshader")
+  shrine_light.set_shader_parameter("bounce",1.)
+  shrine_light.set_shader_parameter("veil",BuildingVisuals.profile98(55))
   a[0].material=shrine_light
  a[0].show()
  return a[0]
 
 func settle():
- world.terrain_art.self_modulate=Color(.56,.81,.95)
+ world.terrain_art.self_modulate=Color.WHITE if world.clay_enabled else Color(.56,.81,.95)
  land.show()
  land.modulate.a=1.
  barn.hide()

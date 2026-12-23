@@ -1,5 +1,10 @@
 shader_type canvas_item;
+#include "res://shaders/earth_contact92.gdshaderinc"
+varying vec4 tint92;
+void vertex() { tint92=COLOR; }
+
 void fragment(){
+ COLOR=earth_contact(texture(TEXTURE,UV),UV)*tint92;
  vec3 ink = COLOR.rgb;
  float gold = smoothstep(0.09,0.35,ink.r-ink.b)*smoothstep(0.26,0.62,ink.g);
  float pulse = 0.5+0.5*sin(TIME*1.66);

@@ -52,6 +52,7 @@ func refresh()->void:
 	for key in eligible:
 		if signs.has(key):continue
 		var marker := Control.new()
+		marker.set_meta("kind",app.model.lookup_building(key).kind)
 		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(marker)
 		var world_art := WORLD_ART.new()
@@ -91,15 +92,15 @@ func _process(_delta:float)->void:
 			marker.hide()
 			continue
 		var bounds:=sprite.get_global_transform_with_canvas()*BuildingVisuals.visible_rect(sprite)
-		var ground_offset:=132.0 if key=="chief" else 85.0
-		if key.begins_with("wood_store:") or key.begins_with("stone_store:"):ground_offset=46.0+BuildingVisuals.WORKSHOP_OFFSET
-		var south:Vector2=app.world.get_global_transform_with_canvas()*(app.model.building_position(key)+Vector2(0,ground_offset))
+		var kind:String=marker.get_meta("kind")
+		var span:=VillageLayout.lot_span(kind) if app.model.fixed_plots() else (6 if kind=="chief" else 4)
+		var south:Vector2=app.world.get_global_transform_with_canvas()*(app.model.building_position(key)+VillageLayout.offset_for(kind)+Vector2(0,16*span-14))
 		var world_art:Node2D=marker.get_meta("world_art")
 		var art:TextureRect=world_art.get_child(0)
 		art.size=Vector2.ONE*visual_extent
 		art.position=Vector2.ONE*(hit_extent-visual_extent)*.5
 		marker.size=Vector2.ONE*hit_extent
-		marker.position=south-Vector2(hit_extent*.5,hit_extent*.8)
+		marker.position=south-Vector2(hit_extent*.5,hit_extent*.93)
 		# Position the complete sign (including its tap area) above the field clock.
 		if key.begins_with("farm:"):
 			var plot:=sprite.get_parent().get_node_or_null("TemporaryCropVisual") as FarmPlotVisual

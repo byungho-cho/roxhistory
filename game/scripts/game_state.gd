@@ -173,11 +173,12 @@ func prepare_resource_positions(next:Dictionary)->void:
 	if not next.has("node_positions"):next.node_positions={}
 	var previous:Dictionary=state
 	state=next
+	var plots:=ResourcePlacement.plots_for(self)
 	var active:=nodes()
 	var bounds:=VillageBounds.rect_for_level(chief_level()).grow(-100)
 	var occupied:Array=[];var missing:Array=[];var edge_slots:Dictionary={}
 	for n in active:
-		if next.node_positions.has(n.id) and bounds.has_point(DemoConfig.point(next.node_positions[n.id])):
+		if next.node_positions.has(n.id) and bounds.has_point(DemoConfig.point(next.node_positions[n.id])) and ResourcePlacement.fits_clearing(DemoConfig.point(next.node_positions[n.id]),plots):
 			occupied.append(DemoConfig.point(next.node_positions[n.id]))
 		else:
 			missing.append(n.id)
@@ -187,11 +188,11 @@ func prepare_resource_positions(next:Dictionary)->void:
 	for key in OwnedBuildingUpgrades.keys(self):reserved.append(building_position(key))
 	for id in edge_slots:
 		var at: Vector2 = edge_slots[id]
-		if ResourcePlacement.clear(at,chief_level(),occupied,reserved):
+		if ResourcePlacement.clear(at,chief_level(),occupied,reserved,plots):
 			next.node_positions[id]=[at.x,at.y]
 			occupied.append(at)
 			missing.erase(id)
-	var positions:=ResourcePlacement.generate(int(next.resource_seed),chief_level(),missing.size(),occupied,reserved)
+	var positions:=ResourcePlacement.generate(int(next.resource_seed),chief_level(),missing.size(),occupied,reserved,plots)
 	for i in mini(missing.size(),positions.size()):next.node_positions[missing[i]]=[positions[i].x,positions[i].y]
 	next.resource_placement_revision=36
 	state=previous
@@ -218,6 +219,7 @@ func ensure_respawn_timers(now:float=-1.0)->bool:
 func respawn(id:String, at:Vector2, now:float=-1.0) -> bool:
 	if now<0:now=Time.get_unix_time_from_system()
 	if not is_finite(now) or not at.is_finite():return false
+	if not ResourcePlacement.fits_clearing(at,ResourcePlacement.plots_for(self)):return false
 	if busy or float(state.get("respawn_due",{}).get(id,INF))>now:return false
 	for n in nodes():
 		if n.id!=id or int(state.depleted.get(id,0))<int(n.charges):continue
@@ -299,6 +301,10 @@ func commit(next: Dictionary, reset: bool = false, farm_clock_keys: Array[String
 		failed.emit(store.message)
 		return false
 	var clock_only: bool = not reset and not farm_clock_keys.is_empty() and next.get("quests_done") == state.get("quests_done") and next.get("quests_claimed") == state.get("quests_claimed")
+	if not gather_claims.is_empty() and state.get("node_positions")!=next.get("node_positions"):
+		for owner in gather_claims.keys():
+			var target:String=gather_claims[owner]
+			if state.get("node_positions",{}).get(target)!=next.get("node_positions",{}).get(target):release_gather(owner)
 	state = next
 	prune_gather_claims()
 	if clock_only:
@@ -736,6 +742,7 @@ func move_building(key:String,position:Vector2)->bool:
 		var entry:Dictionary=next[found.collection][found.index]
 		entry.position=[position.x,position.y]
 		entry.erase("site");entry.erase("legacy_slot")
+	prepare_resource_positions(next)
 	busy=true
 	var ok:=commit(next)
 	busy=false
@@ -757,6 +764,7 @@ func begin_construction(kind:String,position:Vector2,now:float=-1.0,site_id:int=
 	next.construction_jobs=construction_jobs()
 	next.construction_jobs.append(job)
 	next.wood-=int(job.cost.wood);next.stone-=int(job.cost.stone)
+	prepare_resource_positions(next)
 	busy=true
 	var ok:=commit(next)
 	busy=false

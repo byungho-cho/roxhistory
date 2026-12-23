@@ -24,8 +24,35 @@ var world_bounds: Rect2
 var regions: Array
 var props: Array
 
+var settlement:=Node2D.new()
+var surface_plots:Array=[]
+var surface_level:=-1
+var surface_tile:=GradientTexture2D.new()
+
+func refresh_settlement(model:GameState)->void:
+	var level:=model.chief_level()
+	var plots:=ResourcePlacement.plots_for(model) if level>1 else []
+	if level==surface_level and plots==surface_plots:return
+	surface_level=level
+	surface_plots=plots
+	settlement.material.set_shader_parameter("age",clampf((level-2)/12.0,0.,1.))
+	settlement.queue_redraw()
+
+func draw_settlement()->void:
+	for plot in surface_plots:
+		var radius:=float(plot.span)*32.+100.+surface_level*7.
+		var extent:=Vector2(radius,radius*.5)
+		settlement.draw_texture_rect(surface_tile,Rect2(plot.at-extent,extent*2),false)
+
 func _init() -> void:
 	name = "Terrain"
+	surface_tile.width=2
+	surface_tile.height=2
+	surface_tile.gradient=Gradient.new()
+	settlement.material=ShaderMaterial.new()
+	settlement.material.shader=preload("res://shaders/village_settlement.gdshader")
+	settlement.draw.connect(draw_settlement)
+	add_child(settlement)
 	z_index = -20
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/d0033-village-outer.json"))
