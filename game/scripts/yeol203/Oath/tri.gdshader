@@ -65,5 +65,5 @@ void fragment(){
  col+=warmth*.12*exp(-w*35.);
  col=mix(col,vec3(1.,.84,.56),1.-smoothstep(.003,.008,w));
  col+=vec3(1.,.92,.67)*exp(-max(cut,0.)*40.);
- COLOR=vec4(col,smoothstep(0.,.005,w)*smoothstep(0.,.015,cut));
+ COLOR=vec4(col,COLOR.a*smoothstep(0.,.005,w)*smoothstep(0.,.015,cut));
 }

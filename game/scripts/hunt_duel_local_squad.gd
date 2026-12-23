@@ -75,11 +75,60 @@ var guard_serial := 0
 var guard_stop := 0.0
 var parry_impact_time := -100.
 var recoil_axis := Vector2.RIGHT
+var boss_impact := false
+var manual_window := -1
+var missed_openings := 0
+var missed_sp := 0
+var sp_warning := -1
+var assist_used := false
+var break_cast := false
+var break_seen := false
+
+# The guard belongs to the actual primary combatant, never to escorts.
+func _armored_target(slot:int) -> bool:
+	return slot == ally_slots and boss_guard < 1. and stone.is_empty()
+
+# Display only. No displacement of feet, rings, aim or attack clocks.
+func _small_contact(u:Dictionary, view:Node2D) -> void:
+	var age := input_seconds - float(u.get("tap_at",-10.))
+	if age < 0. or age >= .155 or u.move in ["skill","death"] or effect_level >= 2: return
+	var strength := 1. if effect_level==0 else .55
+	var weight:=int(u.get("tap_grade",0))
+	var exposed:=bool(u.get("tap_exposed",false))
+	var gleam := (1.-smoothstep(.012,.083+.017*weight,age))*strength
+	var highlight := Vector3(.22,.16,.09) if not exposed else Vector3(.17,.30,.22)
+	highlight *= gleam*(1.+.28*weight)
+	view.modulate *= Color(1.+highlight.x,1.+highlight.y,1.+highlight.z)
+	if u.move in ["idle","walk","run","attack"] and not u.has("close_basic_impulse") and u.get("visual_offset",Vector2.ZERO)==Vector2.ZERO:
+		var impulse := smoothstep(0.,.035,age)*(1.-smoothstep(.035,.155,age))
+		var reach:=2.5+weight*.85
+		if _armored_target(int(u.slot)):reach=1.45+weight*.55
+		view.position += Vector2(u.tap_dir)*(reach*strength*impulse)
+
+# Restrained ground crescent on confirmed boss death. No full-screen pass.
+func _boss_coda() -> void:
+	if story_outcome!="win" or not _armored_target(last_defeated_prey) or han_cinema_active(): return
+	var u := units[last_defeated_prey]
+	# The low arc follows the portrait dissolve, within the original victory hold.
+	var age := _effect_clock()-float(u.get("story_death_at",-10.))
+	if prepared_special!=null and prepared_special.close_title:age-=.53
+	if age<0. or age>=.36 or input_seconds-parry_impact_time < .72: return
+	var p:Vector2=u.story_death_point
+	var opacity := (1.-smoothstep(.025,.36,age))*(1. if effect_level==0 else .5)
+	var radius := 18.+78.*(1.-pow(1.-age/.36,3.))
+	for k in 2:
+		var pts := PackedVector2Array()
+		for j in 21:
+			var a := .2+PI*k+(PI-.40)*j/20.
+			pts.append(p+Vector2(cos(a),.37*sin(a))*radius)
+		paint.draw_polyline(pts,Color("dc923b",opacity*.19),5.,true)
+		paint.draw_polyline(pts,Color("ffdf9e",opacity*.80),1.5,true)
+
 
 # Real-time presentation. The strike is already confirmed when this starts.
 func parry_offset() -> Vector2:
 	var t := input_seconds - parry_impact_time
-	if t<0. or t>=.23 or ended or input_paused or effect_level>=2 or han_cinema_active():return Vector2.ZERO
+	if not boss_impact or t<0. or t>=.23 or ended or input_paused or effect_level>=2 or han_cinema_active():return Vector2.ZERO
 	var envelope := 1.-smoothstep(.008,.23,t)
 	var force := -sin(t*54.)*5.2
 	var side := sin(t*73.)*1.32
@@ -109,15 +158,21 @@ func _guard_result(i:int, ok:bool) -> void:
 		guard_note = "패링 성공"
 		guard_stop = .09
 		parry_impact_time = input_seconds
+		boss_impact = _armored_target(i)
+		if boss_impact and elapsed<break_until:break_seen=true
 		recoil_axis = Vector2(u.feet).direction_to(source.feet)
 		pose_transition = true
 		if is_instance_valid(guard_fx):
 			var pos := Vector2(u.feet)+Vector2(0,-41)+Vector2(u.feet).direction_to(source.feet)*27.
-			guard_fx.strike(pos,input_seconds,hud_sound_enabled,effect_level,Vector2(u.feet).direction_to(source.feet))
+			guard_fx.strike(pos,input_seconds,hud_sound_enabled,effect_level,Vector2(u.feet).direction_to(source.feet),boss_impact)
 	elif u.get("parry_try",-1) == source.get("parry_id",-2):
 		guard_note = str(u.get("parry_error",""))
 	else:
 		guard_note = ""
+		var serial := int(source.get("parry_id",-2))
+		if not auto_skills and serial>=0 and u.hp>0:
+			if serial == manual_window: missed_openings+=1
+			elif serial == sp_warning and u.sp+.000001<3.: missed_sp+=1
 	if not guard_note.is_empty() and not auto_skills: result_guard_log.append(guard_note)
 	guard_note_until = input_seconds + (1.0 if ok else 1.12)
 	if u.get("parry_try",-1) == source.get("parry_id",-2):
@@ -153,6 +208,7 @@ func _signal_link(message: String, seconds: float) -> void:
 	link_until = input_seconds + seconds
 
 func _guide_link() -> void:
+	if auto_skills:assist_used=true
 	if not (stag_practice or _parry_feedback_enabled()) or not is_instance_valid(hud_parent): return
 	if not is_instance_valid(link_banner):
 		link_banner = Control.new()
@@ -220,6 +276,12 @@ func _guide_link() -> void:
 				elif boss_guard < 1.:
 					message = "특수 공격 소진 후 방어 약화"
 	if chain_window.active() and input_seconds<guard_note_until: message=guard_note
+	# Let the second beat announce the damage window even during a chain.
+	if boss_impact and elapsed<break_until and not enabled and units[ally_slots].hp>0 and guard_note=="패링 성공" and (message=="패링 성공" or message.is_empty()):
+		if input_seconds-parry_impact_time>=.68 or input_seconds>=guard_note_until:
+			armor_notice=1
+			message="방어 붕괴"
+			hot=true
 	link_banner.visible = not message.is_empty() and not ended and not input_paused and not story_controls_locked()
 	if link_banner.visible:
 		# Party controls follow the bottom safe edge. Mirror that offset for the header.
@@ -231,6 +293,9 @@ func _guide_link() -> void:
 		var wait_mark: bool = message=="패링 준비" and enabled and not attempting and not chain_window.active() and left>=URAM_GUARD_EARLIEST and units[source].get("delayed_blow",false)
 		if wait_mark and message=="패링 준비":message="모아치기  ·  대기"
 		link_banner.set_meta("wait_mark",wait_mark)
+		if not auto_skills and current>=0 and not attempting:
+			if valid and message=="지금 패링!":manual_window=current
+			elif message=="패링   ·   3 SP 필요" and _free_to_cast(1) and left>URAM_GUARD_LATEST and left<URAM_GUARD_EARLIEST:sp_warning=current
 		link_banner.set_meta("copy",message)
 		link_banner.set_meta("hot",hot)
 		link_banner.queue_redraw()
@@ -344,7 +409,7 @@ func _paint_armor_notice(c: Control, face: Font, opened: bool) -> void:
 	var clock := "%.1f초" % (maxf(1.,ceilf(seconds*10.))*.1)
 	c.draw_string(face,Vector2(61,baseline),clock,HORIZONTAL_ALIGNMENT_CENTER,70,17,Color("ffda92"))
 	c.draw_rect(Rect2(-131,12,262,2),Color("020b12"))
-	c.draw_rect(Rect2(-131,12,262*clampf(seconds/duration,0.,1.),2),Color("fff4cd"))
+	c.draw_rect(Rect2(-131,12,262*clampf(seconds/duration,0.,1.),2),accent if opened else Color("fff4cd"))
 
 
 func _free_hunt() -> bool:
@@ -1498,6 +1563,8 @@ func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=fal
 			defer_finisher_audio = manual_special and role == &"hangyeol"
 			var step:=chain_window.accept(role,input_seconds,func(id):return _role_ready(id) and _cast(key,i,false))
 			accepted=not step.is_empty()
+			if accepted and not automatic and soft_field() and effect_level<2 and i<huds.size() and int(step.index)>0:
+				huds[i].chain_focus.confirm_link()
 			if i==0 and key=="chain" and step.get("full",false) and step.get("finished",false):
 				# Snapshot only this accepted finisher. At 2X the rally can expire during the cut.
 				_lock_parry_finisher(u,manual_special)
@@ -3586,6 +3653,19 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := fa
 		amount = Blessing.damage(target,elapsed,raw_damage,amount)
 	if not stone.is_empty() and j<ally_slots:amount=Stone.absorb(target,amount)
 	target.hp=maxi(0,hp_before-amount)
+	if target.hp<hp_before and src>=0 and src<ally_slots and j>=ally_slots and stone.is_empty() and _parry_feedback_enabled():
+		if _armored_target(j):
+			if (elapsed<break_until or break_locked) and move_kind in ["skill","chain","han_chain_splash"]:break_cast=true
+		# Use confirmed damage and existing large-hit flags only. No invented critical rolls.
+		var exposed:=_armored_target(j) and elapsed<break_until
+		var grade:=2 if large or move_kind=="chain" else (0 if move_kind=="attack" else 1)
+		if target.hp>0 and effect_level<2 and target.move not in ["skill","death"] and not shatter and (not _armored_target(j) or exposed):
+			var gap:=input_seconds-float(target.get("tap_at",-1.))
+			if gap>.19 or (gap>.06 and grade>int(target.get("tap_grade",0))):
+				target.tap_at=input_seconds
+				target.tap_grade=grade
+				target.tap_exposed=exposed
+				target.tap_dir=Vector2(units[src].feet).direction_to(target.feet)
 	if j >= ally_slots and hp_before > 0 and target.hp == 0 and not story_encounter.is_empty():
 		last_defeated_prey = j
 		target.story_death_at = elapsed
@@ -4151,9 +4231,38 @@ func _campaign_cast_caster() -> Dictionary:
 	return caster
 
 
+# One visual envelope per fight. Never reset at a change of caster.
+var field_focus := 0.0
+
+func soft_field() -> bool:
+	return stone.is_empty() and _parry_feedback_enabled()
+
+func field_depth() -> float:
+	return .33 if boss_guard < 1.0 else .18
+
+func advance_field_light(seconds: float) -> void:
+	if not soft_field():return
+	var dt := maxf(0.,seconds)
+	if prepared_special != null:prepared_special.settle(dt*(maxf(1.,hud_charge_rate) if story_outcome=="win" else 1.))
+	if effect_level == 2 or han_cinema_active():
+		field_focus = 0.
+		return
+	var goal := 0.
+	if chain_window.active() and chain_window.guard_confirmed and not ended and story_outcome.is_empty():
+		# The middle member can use a support skill. Carry the same contrast through it.
+		goal = 1.
+	elif not _campaign_cast_caster().is_empty():
+		goal = .43 if campaign_cast_move=="skill" else 1.
+	# Leave a short bridge between consecutive casts. Death releases immediately.
+	elif chain_window.active() and not ended and story_outcome.is_empty():
+		goal = field_focus
+	field_focus = move_toward(field_focus,goal,dt/(.34 if goal>field_focus else .32))
+
 func campaign_cast_dim() -> float:
 	if effect_level == 2:
 		return 0.0
+	if soft_field():
+		return field_depth()*smoothstep(0.,1.,field_focus)
 	var caster := _campaign_cast_caster()
 	if caster.is_empty(): return 0.0
 	var age := float(caster.age)
@@ -4497,6 +4606,7 @@ func _draw_pose(dt:float)->void:
 					wake.append({"at":elapsed,"foot":u.feet,"tip":tip})
 				if wake.size()>20:wake.pop_front()
 		if u.has("animal_view") and u.hp>0:u.animal_view.squad(self,u)
+		if i>=ally_slots and u.hp>0 and u.has("tap_at"):_small_contact(u,actor.preview)
 		actor.death_effect.modulate.a = 0.0 if hide_effects else 1.0
 
 	if not story_encounter.is_empty() and units.size()>ally_slots and uram_res072!=null:
@@ -4514,7 +4624,7 @@ func _draw_pose(dt:float)->void:
 	if special_view != null:
 		var frame_time:float = units[special_view.slots[2]].age * special_choice.rate
 		if frame_time >= special_view.end_frame or not special_view.active():
-			special_view.stop()
+			special_view.stop(soft_field() and effect_level==0)
 			special_view = null
 		else:
 			special_view.frame(frame_time)
@@ -4581,6 +4691,11 @@ func _sync_skill_huds(dt:float)->void:
 			"ultimate_unlocked":chain_allowed and (not story_controls_locked() or demonstrated),
 			"incapacitated":u.has("han_boss_knockdown") or float(u.get("uram_splash_stun_until",0.))>elapsed,
 			"ended":ended}
+		if soft_field():
+			var cue=huds[i].chain_focus
+			cue.link_step=chain_window.phase+1 if i==focus and chain_window.guard_confirmed else 0
+			cue.link_total=chain_window.order.size()
+			cue.update_ack(input_seconds,ended or effect_level==2 or u.hp<=0 or input_paused)
 		huds[i].sync(u.sp,u.hp,MAX_HP if story_encounter.is_empty() else u.max_hp,u.hp>0,_free_to_cast(i) and skill_allowed,dt,can_input,context)
 		if not skill_allowed:huds[i].badge.hide()
 
@@ -4689,6 +4804,11 @@ func _paint_guard(at: Vector2) -> void:
 	bars_paint.draw_colored_polygon(pts, Color("182435"))
 	pts.append(pts[0])
 	bars_paint.draw_polyline(pts, tint,1.5,true)
+	if open and soft_field() and effect_level<2:
+		var flash_age:=input_seconds-float(units[ally_slots].get("tap_at",-1.))
+		if flash_age>=0. and flash_age<.17:
+			var hit_alpha:=(1.-smoothstep(.0,.17,flash_age))*.76
+			bars_paint.draw_polyline(pts,Color("fff1b2",hit_alpha),3.,true)
 	if open:
 		var u := float(1.-smoothstep(.0,.52,(8. if int(story_encounter.number)%10==0 else 7.)-(break_until-elapsed)))
 		if u>0.:
@@ -4696,7 +4816,7 @@ func _paint_guard(at: Vector2) -> void:
 				var r := float(side)*(12.+(1.-u)*16.)
 				bars_paint.draw_line(pos+Vector2(r,-5),pos+Vector2(r*1.4,-8),Color(tint,u),2.,true)
 				bars_paint.draw_line(pos+Vector2(r,4),pos+Vector2(r*1.25,7),Color(tint,u),1.5,true)
-	if fractured and not tough:
+	if (fractured or open) and not tough:
 		bars_paint.draw_polyline(PackedVector2Array([pos+Vector2(2,-8),pos+Vector2(-3,0),pos+Vector2(3,-1),pos+Vector2(-2,8)]),tint,2.,true)
 	else:
 		bars_paint.draw_line(pos+Vector2(0,-4),pos+Vector2(0,5),tint,2.,true)
@@ -4771,6 +4891,7 @@ func _paint()->void:
 	if effect_level == 2:
 		return
 	if not story_encounter.is_empty():
+		if last_defeated_prey>=0:_boss_coda()
 		for hit in glints:
 			if hit.get("saebom_projectile",false):continue # Approved projectile owns its contact flash.
 			var age := _effect_clock()-float(hit.at)

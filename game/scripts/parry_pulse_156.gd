@@ -13,6 +13,7 @@ var target_pos := Vector2.ZERO
 var last_note := -1
 var lead := -1.0
 var grade := 0
+var heavy := true
 var burst := -1.0
 var now := 0.0
 var field := Node2D.new()
@@ -88,11 +89,15 @@ func _mix(db: float) -> void:
 func _exit_tree() -> void:
 	_mix(0.)
 
-func strike(point: Vector2, clock: float, sound: bool, fx: int, direction := Vector2.RIGHT) -> void:
+func strike(point: Vector2, clock: float, sound: bool, fx: int, direction := Vector2.RIGHT, armored := true) -> void:
+	heavy=armored
+	field.scale=Vector2.ONE*(1. if heavy else .64)
+	metal.volume_db=-6. if heavy else -8.5
+	slam.volume_db=-7.5 if heavy else -12.
 	released = -1.
 	axis = direction if direction.length_squared() > .01 else Vector2.RIGHT
 	light.set_shader_parameter("aim",axis)
-	light.set_shader_parameter("intensity",1.0 if fx==0 else .64)
+	light.set_shader_parameter("intensity",(1.0 if fx==0 else .64)*(1. if heavy else .68))
 	burst = clock
 	now = clock
 	field.position = point
@@ -102,7 +107,7 @@ func strike(point: Vector2, clock: float, sound: bool, fx: int, direction := Vec
 func shatter(point: Vector2, clock: float, sound: bool) -> void:
 	if burst < 0. or released >= 0.: return
 	released = clock
-	target_pos = point - field.position
+	target_pos = (point - field.position)/field.scale
 	light.set_shader_parameter("target",target_pos)
 	if sound: slam.play()
 
@@ -128,7 +133,7 @@ func sync(b, left: float, serial: int, can_tap: bool, active: bool) -> void:
 	var dt := clampf(now-mix_clock,0.,.10)
 	mix_clock = now
 	if stopped or not sound: _mix(0.)
-	elif burst>=0. and now-burst<.54: _mix(move_toward(duck_db,-4.5,dt*80.))
+	elif burst>=0. and now-burst<.54: _mix(move_toward(duck_db,-4.5 if heavy else -2.8,dt*80.))
 	elif visible or active: _mix(move_toward(duck_db,-3.6,dt*34.))
 	elif duck_db != 0.: _mix(move_toward(duck_db,0.,dt*13.))
 	var age := now-burst
@@ -159,7 +164,7 @@ func _paint_contact() -> void:
 		_sparks(target_pos, now-released, true)
 
 func _sparks(origin: Vector2, seconds: float, armor: bool) -> void:
-	var count := 27 if grade==0 else 12
+	var count := (23 if grade==0 else 10) if heavy else (10 if grade==0 else 5)
 	for k in count:
 		var life := (.40 if armor else .29)+fmod(k*.181, .21)
 		var t := (seconds-fmod(k*.0357,.073))/life

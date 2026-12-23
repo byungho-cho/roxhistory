@@ -110,6 +110,8 @@ func _end_prime(p):
  hide()
 
 func launch():
+ tail=-1.
+ modulate.a=1.
  f=0.
  split=b.effect_level==0 and DisplayServer.get_name()!="headless"
  if split and panels==null:make_panes()
@@ -143,12 +145,43 @@ func restore():
   actors[0].combat_art.shield.transform=shield_transform
  poses.clear()
 
-func stop():
+# Only the portrait artwork and ink continue during the existing victory hold.
+# Combat, bones, hit times and audio have already stopped.
+var finish_from := -1.
+var close_title := false
+var tail:=-1.
+func stop(soft:=false):
  restore()
- hide()
  audio.stop()
- if panels!=null:panels.hide()
  target=-1
+ if soft and split and visible and f>=68. and f<184.:
+  finish_from=f
+  close_title=b.story_outcome=="win" and f<146.
+  tail=0.
+ else:
+  finish_tail()
+
+func finish_tail():
+ tail=-1.
+ close_title=false
+ hide()
+ if panels!=null:panels.hide()
+ modulate.a=1.
+
+func settle(dt:float):
+ if tail<0.:return
+ tail+=dt
+ var span:=.26
+ if close_title:
+  # Keep the final seal legible even when the attack kills during the second glyph.
+  span=.80
+  f=lerpf(finish_from,maxf(138.,finish_from),smoothstep(0.,.21,tail))
+  if tail<=.24:
+   panels.sample(f)
+   queue_redraw()
+   front.queue_redraw()
+ modulate.a=1.-smoothstep(span-.26,span,tail)
+ if tail>=span or b.effect_level!=0:finish_tail()
 
 func offset(j,row,k):
  var r=rigs[j]
@@ -206,7 +239,9 @@ func frame(time):
 
 func _draw():
  if not split:return
- draw_rect(Rect2(-1100,-1100,3200,2800),Color(.012,.022,.049,.64*smoothstep(68.,88.,f)*(1.-smoothstep(158.,184.,f))))
+ var veil:=.64
+ if b.soft_field():veil=.20 if b.boss_guard<1. else .14
+ draw_rect(Rect2(-1100,-1100,3200,2800),Color(.012,.022,.049,veil*smoothstep(68.,88.,f)*(1.-smoothstep(158.,184.,f))))
 func trim():
  var fade=smoothstep(79.,93.,f)*(1.-smoothstep(155.,174.,f))
  if split and fade>0.:

@@ -97,7 +97,7 @@ func play(scenario,rate,stage:=10):
  var charged2=scenario not in ["none","first"]
  var start=b.input_seconds
  var seen=[]
- var veils=0
+ var dagger_cast=false
  var dt=1./30.
  for frame in 520:
   if b.elapsed>2.2 and mark<0.:
@@ -144,15 +144,14 @@ func play(scenario,rate,stage:=10):
    var amount=impacts.front()
    confirmed_loss=amount.loss
    print("FINISH ",rate," damage=",confirmed_loss," rally=",b.units[0].rally-b.elapsed)
-   # A full chain snapshots rally on input. Boss vulnerability is checked at impact.
+   # The 3SP dagger attack grants no rally multiplier. The boss break doubles the locked hit once.
    var stored_power = b.units[0].get("parry_finisher",0.)
-   ck(is_equal_approx(float(stored_power),144.),"snapshot keeps rally through the windup")
+   ck(is_equal_approx(float(stored_power),120.),"basic attack bonus must not scale the finisher")
    var solo:bool = stage==10
    var opened:bool = b.elapsed < b.break_until
    ck(opened==solo,"the 1-10 strike lands in the break, 1-9 has no boss armor")
-   var combo := 216 if solo else 144
-   var expected := combo * 2 if solo else combo
-   ck(amount.font_size==32 and confirmed_loss==expected,"one solo adjustment, one break multiplier")
+   var expected := 240 if solo else 120
+   ck(amount.font_size==32 and confirmed_loss==expected,"one break multiplier")
    if stage==9:
     ck(b.units[0].get("single_finisher",false),"manual special accepted")
 
@@ -161,8 +160,9 @@ func play(scenario,rate,stage:=10):
    if b.huds[i].chain_focus.visible:focus.append(i)
   if focus.size()>1:ck(false,"multiple highlighted buttons")
   if not focus.is_empty() and not focus[0] in seen:seen.append(focus[0])
-  if b.units[0].get("protected_until",0.)>b.elapsed:
-   veils=maxi(veils,b.rally_veil._shells.filter(func(v):return v.visible).size())
+  # In the campaign, Saebom uses the dagger animation for 3SP and the team buff for 2SP.
+  if first>=0. and b.units[2].move=="skill" and b.units[2].victim>=b.ally_slots:
+   dagger_cast=true
   if scenario.begins_with("timeout") and mark>=0. and (scenario=="timeout1" or first>=0.) and confirmed>=0.:
    var opened=mark if scenario=="timeout1" else first
    var duration=b.input_seconds-opened
@@ -183,8 +183,8 @@ func play(scenario,rate,stage:=10):
  ck(not w.active() and b.huds.all(func(hud):return not hud.chain_focus.visible),"window closed")
  if scenario=="timeout1":ck(b.units[2].sp==3. and b.units[0].sp==3.,"timeout 1 keeps SP")
  if scenario=="timeout2":ck(b.units[0].sp==3.,"timeout 2 keeps SP")
- if first>=0.:ck(veils==3 and not b.has_node("SaebomProtection"),"single layer three recipients")
+ if first>=0.:ck(dagger_cast and b.units.slice(0,3).all(func(u):return u.get("protected_until",0.)<=b.elapsed and u.get("basic_until",0.)<=b.elapsed) and not b.has_node("SaebomProtection"),"dagger targets enemy without applying the 2SP buff or arrival shield")
  if scenario!="early":ck(seen==[1,2,0].slice(0,3 if scenario in ["both","timeout2"] else 2 if charged1 else 1),"highlight order "+str(seen))
- print("END ",scenario," x",rate," casts=",casts," focus=",seen," veils=",veils," SP=",b.units.slice(0,3).map(func(u):return u.sp)," time=",b.input_seconds-start," frames=",serial)
+ print("END ",scenario," x",rate," casts=",casts," focus=",seen," dagger=",dagger_cast," SP=",b.units.slice(0,3).map(func(u):return u.sp)," time=",b.input_seconds-start," frames=",serial)
  app.show_screen("hunt_select")
  await process_frame

@@ -68,17 +68,33 @@ static func plot_polygon(id:int)->PackedVector2Array:return polygon(PLOTS[id],4)
 func _init(state:GameState)->void:model=state
 func _ready()->void:
 	name="VillageLayout";z_index=-15;model.changed.connect(rebuild_art);rebuild_art()
+	while _grid_rows < 122:
+		_build_grid_rows(4)
+		if _grid_rows < 122:await get_tree().process_frame
+
+# The playable polygon and projection are shared by all villages.
+static var _move_lines := PackedVector2Array()
+static var _grid_rows := 0
+static func _build_grid_rows(count:int)->void:
+	for row in range(_grid_rows,mini(122,_grid_rows+count)):
+		var u := row%61-30
+		var active := false
+		for v in range(-30,31):
+			var a := project(Vector2(u,v) if row<61 else Vector2(v,u))
+			var b := project(Vector2(u,v+1) if row<61 else Vector2(v+1,u))
+			var valid := ground_ok(a) and ground_ok(b)
+			if valid!=active:_move_lines.append(a)
+			if valid and v==30:_move_lines.append(b)
+			active=valid
+		_grid_rows+=1
+
 func set_move_grid(value: bool) -> void:
 	if move_grid == value: return
 	move_grid=value;queue_redraw()
 func _draw()->void:
 	if not move_grid:return
-	# Clipped fine grid: square world cells project to the same 2:1 diamonds.
-	for u in range(-30,31):
-		for v in range(-30,31):
-			var a:=project(Vector2(u,v));var b:=project(Vector2(u+1,v));var c:=project(Vector2(u,v+1))
-			if ground_ok(a) and ground_ok(b):draw_line(a,b,Color(.94,.87,.55,.10),1,true)
-			if ground_ok(a) and ground_ok(c):draw_line(a,c,Color(.94,.87,.55,.10),1,true)
+	if _grid_rows<122:_build_grid_rows(122)
+	draw_multiline(_move_lines,Color(.94,.87,.55,.10),1,true)
 
 func rebuild_art()->void:
 	if model.chief_level()>=5 and not model.state.get("dawn210_pending",false):return

@@ -430,6 +430,8 @@ func _ready() -> void:
 	_entry_steps.assign([_entry_allies, _entry_art, _setup_prep_equipment, _entry_prey,
 		build_preparation, build_combat, _entry_labels, _entry_layout, _entry_materials])
 	_entry_field()
+	if stone_run.is_empty():
+		app.hunt_preloader.prioritize_results(app.reduced_ui_motion())
 	if not prepare_during_record:
 		finish_record_entry()
 
@@ -4751,7 +4753,11 @@ func _advance_hunt_frame(delta: float, final_step := true) -> void:
 				update_camera(delta)
 				return
 		if not had_cinema:update_camera(delta)
-		ground.self_modulate = Color.WHITE.lerp(Color.BLACK, chapter_story_battle.campaign_cast_dim() * (chapter_story_battle.parry_cue.dim_weight if chapter_story_battle.parry_cue else 1.0))
+		chapter_story_battle.advance_field_light(delta/maxf(.001,battle_speed))
+		var shade:float = chapter_story_battle.campaign_cast_dim()
+		if chapter_story_battle.parry_cue and not chapter_story_battle.soft_field():
+			shade *= chapter_story_battle.parry_cue.dim_weight
+		ground.self_modulate = Color.WHITE.lerp(Color.BLACK, shade)
 		if had_cinema:
 			var cinema: ApprovedHanCinema = chapter_story_battle.han_cinema
 			ground.self_modulate = cinema.foreground_tint() if cinema.active() else Color.WHITE
@@ -6088,7 +6094,11 @@ func show_result() -> void:
 		result.clock=combat.battle_elapsed()
 		result.limit_sec=float(combat.story_encounter.seconds)
 		result.fallen=_has_fallen_ally()
-		if combat.assist_count==0:result.guard_log.assign(combat.result_guard_log)
+		if combat.assist_count==0 and not combat.assist_used and not combat.auto_skills:
+			result.guard_log.assign(combat.result_guard_log)
+			result.missed_openings=combat.missed_openings
+			result.missed_sp=combat.missed_sp
+			result.unused_break=combat.break_seen and not combat.break_cast and combat.elapsed>=combat.break_until
 		if combat.units.size()==combat.ally_slots+1 and chapter_story_number%5==0:
 			var foe:Dictionary=combat.units[combat.ally_slots]
 			result.hp_left=clampi(roundi(100.*foe.hp/maxf(1.,foe.max_hp)),1,100) if foe.hp>0 else 0

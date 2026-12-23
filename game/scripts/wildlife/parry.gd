@@ -156,6 +156,10 @@ func step(b):
    var blend=smoothstep(0.,.59,float(u.age)) if u.move=="chain" else 1.
    exposure=1.-blend
    dim_weight=blend
+ # Trade the telegraph vignette for cast shading, without stacking both.
+ if b.soft_field():
+  var contrast:float=.57 if b._armored_target(source) else .30
+  exposure*=contrast*(1.-smoothstep(0.,1.,b.field_focus))
  focus.visible=exposure>.003
  focus.material.set_shader_parameter("hero",u.feet)
  focus.material.set_shader_parameter("foe",e.ring.position)

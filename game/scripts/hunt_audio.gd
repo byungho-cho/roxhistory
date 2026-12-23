@@ -1,6 +1,8 @@
 extends Node
 
 const SoundTimeline := preload("res://scripts/action_sound_timeline.gd")
+var basic_cycle:=0
+const BASIC_PITCH:=[1.,.986,1.012,.995,1.007]
 var han_skill_sound:=SoundTimeline.new()
 var blade_finish:=SoundTimeline.new()
 var finish_playing:=false
@@ -182,6 +184,9 @@ func cue(id: String, priority := 1) -> void:
 	if HAN_ATTACK_STREAMS.has(id):
 		han_attack.stop()
 		han_attack.stream = HAN_ATTACK_STREAMS[id]
+		var basic:=id in ["res070_han_first","res070_han_second"]
+		han_attack.pitch_scale=BASIC_PITCH[basic_cycle] if basic else 1.
+		if id=="res070_han_second":basic_cycle=(basic_cycle+1)%BASIC_PITCH.size()
 		han_attack.volume_db = 0.0 if id == "res070_han_skill" else -9.0
 		han_attack.play()
 		return

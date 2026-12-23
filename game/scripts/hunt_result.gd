@@ -63,6 +63,21 @@ var limit_sec:=0.
 var hp_left:=-1
 var fallen:=false
 var guard_log:Array[String]=[]
+var missed_openings:=0
+var missed_sp:=0
+var unused_break:=false
+
+func _guard_tip() -> String:
+	if guard_log.has("패링 성공"):
+		return "방어 붕괴 중에 공격 스킬을 써 보세요" if unused_break else ""
+	if not guard_log.is_empty():
+		if guard_log.all(func(n):return n=="조금 빨랐어요"):return "조금 빨랐어요. ‘지금 패링!’이 뜨면 누르세요"
+		if guard_log.all(func(n):return n=="조금 늦었어요"):return "조금 늦었어요. 신호가 뜨자마자 누르세요"
+		return "‘지금 패링!’이 뜰 때 우람을 눌러 보세요"
+	if missed_openings>0:return "‘지금 패링!’이 뜨면 우람을 눌러 보세요"
+	if missed_sp>0:return "돌진에 대비해 우람의 SP를 3칸 남겨 두세요"
+	return ""
+
 var detail:Label
 var map_link:DemoButton
 var record_broken:=false
@@ -117,12 +132,10 @@ func update_summary():
 		else:text="전투 종료"
 		if hp_left>0 and not wiped:text+="   ·   보스 체력 %d%% 남음"%hp_left
 		hint="영웅을 눌러 전력을 높여 보세요" if not first_story_attempt else "다시 준비해 도전해 보세요"
-		if wiped and guard_log.size()<2 and not first_story_attempt:
+		var tip:=_guard_tip()
+		if not tip.is_empty():hint=tip
+		elif wiped and guard_log.size()<2 and not first_story_attempt:
 			hint="영웅의 레벨과 배치를 확인해 보세요"
-		elif not guard_log.is_empty() and guard_log.all(func(n):return n=="조금 빨랐어요"):
-			hint="패링이 빨랐어요. ‘지금 패링!’에 맞춰 보세요"
-		elif not guard_log.is_empty() and guard_log.all(func(n):return n=="조금 늦었어요"):
-			hint="패링이 늦었어요. 신호가 뜨면 눌러 보세요"
 		elif hp_left in range(1,11):hint="거의 다 왔어요. 한 번 더 도전해 보세요"
 		title_group.get_node("DefeatMessage").text=text
 	write(title_group,hint,Rect2(0,379 if won else 207,432,28),17 if won else 15,Color("673812" if won else "b9d3e7"))

@@ -84,6 +84,7 @@ const HUNT_PREP_MODELS := {
 }
 const HUNT_PREP_WAIT_SECONDS := 10.0
 var hunt_preloader := HUNT_PRELOADER.new()
+var map_preloader := HUNT_PRELOADER.new()
 var hunt_loading:Control
 var hunt_preparation_input:Control
 const HUNT_LOADING_SHOW_DELAY:=.15
@@ -2107,6 +2108,12 @@ func _process(delta: float) -> void:
 	performance_diagnostics.tick(self,delta)
 	_tick_hunt_power_auto()
 	hunt_preloader.pump()
+	if screen=="play" and application_active and is_instance_valid(world) and not hunt_background_suppressed and map_preloader.wanted.is_empty():
+		var faces := PackedStringArray(["res://assets/refactor-v035/map-button.png",
+			"res://shaders/figma_home_toggle.gdshader","res://assets/ui/review-v037/home-background.svg",
+			"res://assets/ui/review-v037/home-border-mask.svg",AssetCatalog.entry("WORLD-VILLAGE").get("file","")])
+		map_preloader.set_paths(faces,PackedStringArray(),true)
+	map_preloader.pump()
 	_tick_background_hunt_warm(delta)
 	if is_instance_valid(hunt_loading):hunt_loading.sample(hunt_preloader.progress(),delta,application_active)
 	if screen=="intro":
@@ -3137,16 +3144,7 @@ func _queue_hunt_resources(paths:PackedStringArray) -> void:
 			effects.append_array(hunt_effect_paths[id])
 	# Optional only: the result must never extend the entry progress gate.
 	# Held with the current hunt manifest until eviction or memory pressure.
-	const RESULTS := "res://assets/ui/hunt-result/res065/"
-	for button in ["button-gold.png","button-silver.png"]:
-		effects.append(RESULTS+button)
-	for outcome in ["success","failure"]:
-		var base:String=RESULTS+"han-result-"+outcome
-		effects.append(base+"-end.png")
-		if not reduced_ui_motion():
-			effects.append(base+"-start.png")
-	for mix in ["victory1","victory2","victory3","defeat"]:
-		effects.append("res://scripts/result191/"+mix+".res")
+	effects.append_array(HUNT_PRELOADER.result_assets(reduced_ui_motion()))
 	hunt_preloader.set_paths(paths,effects)
 	# Only on confirmed entry. Browsing stones must never trigger GPU compilation.
 	if hunt_preparing and paths.has(HUNT_GUEST.SOURCE_PATHS.bau):
@@ -3837,6 +3835,7 @@ func save_and_quit_windows() -> bool:
 
 func _quit_after_windows_cleanup() -> void:
 	hunt_preloader.finish_pending()
+	map_preloader.finish_pending()
 	var tree := get_tree()
 	if not OS.has_feature("windows"):
 		tree.quit()
@@ -3851,6 +3850,7 @@ func _exit_tree() -> void:
 	# Scene replacement and test teardown can bypass the normal quit path.
 	if hunt_preloader != null:
 		hunt_preloader.finish_pending()
+		map_preloader.finish_pending()
 	for path in intro_preload_paths:
 		ResourceLoader.load_threaded_get(path)
 	intro_preload_paths.clear()
@@ -3860,6 +3860,7 @@ func _notification(what: int) -> void:
 		# Release optional idle cache under OS pressure; the next click uses the
 		# ordinary bounded loader. Never build scene nodes in a worker thread.
 		hunt_background_suppressed=true
+		map_preloader.set_paths(PackedStringArray())
 		hunt_preloader.set_paths(PackedStringArray())
 		return
 	# Synthetic tests issue PAUSED/RESUMED explicitly; desktop focus is external.

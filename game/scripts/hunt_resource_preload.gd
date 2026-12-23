@@ -38,6 +38,29 @@ func finish_pending() -> void:
 var optional: Dictionary = {}
 var queue: Array[String] = []
 
+static func result_assets(reduced:bool)->PackedStringArray:
+	var effects := PackedStringArray()
+	const RESULTS := "res://assets/ui/hunt-result/res065/"
+	for button in ["button-gold.png","button-silver.png"]:
+		effects.append(RESULTS+button)
+	for outcome in ["success","failure"]:
+		var base:String=RESULTS+"han-result-"+outcome
+		effects.append(base+"-end.png")
+		if not reduced:
+			effects.append(base+"-start.png")
+			effects.append(base+".ogv")
+	for mix in ["victory1","victory2","victory3","defeat"]:
+		effects.append("res://scripts/result191/"+mix+".res")
+	return effects
+
+# Direct entry and retry may skip the stage preparation queue.
+func prioritize_results(reduced:bool)->void:
+	for path in result_assets(reduced):
+		if state(path)!=State.MISSING:continue
+		optional[path]=true
+		queue.erase(path)
+		queue.append(path)
+
 func set_paths(paths: PackedStringArray, effects := PackedStringArray(), idle := false) -> void:
 	background = idle
 	deferred.clear()
