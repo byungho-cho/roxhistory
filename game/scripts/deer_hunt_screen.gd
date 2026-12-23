@@ -407,6 +407,7 @@ var actor_delta := 0.0
 var pose := ""
 var exit_button: DemoButton
 var prep_sound_button: DemoButton
+var prep_auto153:DemoButton
 var prep_camera_button: DemoButton
 var prep_bag_button: DemoButton
 var prep_camera_guide: CanvasLayer
@@ -469,6 +470,8 @@ func _entry_field() -> void:
 		if bool(chapter_story_encounter.get("free_replay",false)):
 			chapter_one_solo=prep_ally_count==1
 			battle_toggles_unlocked=ChapterOneCatalog.is_unlocked(4,completed)
+	if stone_run.is_empty() and chapter_story_number in range(1,51):
+		battle_toggles_unlocked=app.hunt_auto_available(app.hunt_stage)
 	# A replay, including a solo replay, uses the same freely selected campaign roster.
 	var completed: Dictionary = app.chapter_one_story_completions()
 	if not stone_run.is_empty() or FormationPolicy.free_selection(chapter_story_number,completed):
@@ -1182,6 +1185,7 @@ func advance_arrival(delta: float) -> void:
 		preparation.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
 		header.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
 		fit_layout()
+		if is_instance_valid(prep_auto153) and not app.hunt_auto.locked:prep_auto153.show()
 		preparation_ready.emit()
 
 func entry_ease(progress: float) -> float:
@@ -1553,7 +1557,7 @@ func _preparation_power_ratings() -> Array[int]:
 	if chapter_story_number > 0:
 		prey_power = 0
 		for species: String in ChapterOneCatalog.encounter(chapter_story_number).get("forest_species",ChapterOneCatalog.encounter(chapter_story_number).prey):
-			prey_power += int(ChapterOneCatalog.prey_stats(chapter_story_number,species).power)
+			prey_power += int(ChapterOneCatalog.field_stats(chapter_story_number,species,chapter_story_encounter.get("free_replay",false)).power)
 	return [rules.hunter_hp*int(RULES.SKILLS.thrust.damage),prey_power]
 
 
@@ -1672,6 +1676,13 @@ func build_duel_header() -> void:
 	clear_button_art(prep_camera_button)
 	prep_image(prep_camera_button,preload("res://assets/ui/result-followup-00121/camera-stone.png"),Rect2(0,0,77,77))
 	prep_camera_button.hide()
+	if _auto_scope153():
+		prep_auto153=toggle_control(header_right,prep_rect(Rect2(1349,19,77,77)),"AUTO","auto",_toggle_prep153)
+		prep_auto153.name="PreparationAuto153"
+		prep_auto153.z_as_relative=false
+		prep_auto153.z_index=CHROME_Z
+		prep_auto153.hide()
+		_refresh_prep153()
 	location_brush = TextureRect.new()
 	location_brush.name="HuntPreparationLocation";location_brush.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	header_left.add_child(location_brush)
@@ -1760,9 +1771,39 @@ func clear_hunt_power_input() -> void:
 	get_viewport().gui_release_focus()
 
 
+var auto_rank:=0
+var auto_seconds:=0
+var auto_age:=0.
+var auto_admitted:=false
+
+func cancel_timed_auto()->void:
+	# Releasing the power lock resumes live play. Re-locking cannot roll this entry again.
+	if auto_admitted and not result_shown:
+		auto_seconds=0
+		auto_rank=0
+		auto_age=0.
+
+func _admit_auto()->void:
+	auto_admitted=true
+	auto_rank=AutoMastery.effective(app.model.state,chapter_story_number)
+	auto_seconds=AutoMastery.duration(chapter_story_number,auto_rank)
+
+func _timed_auto_frame(delta:float)->void:
+	if not app.application_active or app.modal or exit_popup!=null or result_shown:return
+	auto_age=minf(auto_seconds,auto_age+delta)
+	if auto_age<auto_seconds-.000001:return
+	var b=chapter_story_battle
+	var payout:=AutoMastery.resolve(chapter_story_number,auto_rank,randi_range(0,99))
+	b.elapsed=float(auto_seconds)+b.join_presentation_seconds
+	b.ended=true
+	b.story_outcome="win" if payout>0 else "loss"
+	rules.outcome=b.story_outcome
+	show_result()
+
 func enable_hunt_power_auto() -> void:
 	if battle_toggles_unlocked and not _story_bottom_controls_locked():
 		rules.set_auto(true)
+		if is_instance_valid(chapter_story_battle):chapter_story_battle.assist_used=true
 		update_toggles()
 
 
@@ -1840,11 +1881,40 @@ func toggle_control(parent: Control, rect: Rect2, label: String, asset: String, 
 	button.accessibility_name = label
 	return button
 
+func _auto_scope153()->bool:
+	return stone_run.is_empty() and not chapter_record_entry and battle_toggles_unlocked and chapter_story_number in range(1,51)
+
+func used_auto153()->bool:
+	return auto_admitted or rules.auto_enabled or (is_instance_valid(chapter_story_battle) and AutoMastery.is_assisted(chapter_story_battle))
+
+func _pref153()->bool:
+	return bool(app.settings.get_value("app","hunt_auto_enabled_153",true))
+
+func _save_pref153(value:bool)->void:
+	var before:=_pref153()
+	app.settings.set_value("app","hunt_auto_enabled_153",value)
+	if app.settings.save(app.prefs_path)!=OK:
+		app.settings.set_value("app","hunt_auto_enabled_153",before)
+		app.toast("자동 전투 설정을 저장하지 못했어요.",2.)
+
+func _refresh_prep153()->void:
+	var icon:TextureRect=prep_auto153.get_meta("toggle_icon")
+	icon.texture=load("res://assets/ui/hunt-readiness/AUTO-%d.png"%int(_pref153()))
+	prep_auto153.accessibility_name="스킬 자동 사용 "+("켜짐" if _pref153() else "꺼짐")
+
+func _toggle_prep153()->void:
+	if not arrival_finished or running or start_pending or combat_layout or app.modal or app.hunt_auto.locked:return
+	_save_pref153(not _pref153())
+	_refresh_prep153()
+	app.toast("AUTO 켜짐" if _pref153() else "직접 조작  ·  별 기록 도전",1.6)
+
 func toggle_auto() -> void:
 	if is_instance_valid(auto_info) and auto_info.consumed(): return
 	if not battle_toggles_unlocked or exit_popup or app.modal or result_shown or _story_bottom_controls_locked():return
 	hunt_audio.cue("S06")
 	rules.set_auto(running and not rules.auto_enabled)
+	if running and _auto_scope153():_save_pref153(rules.auto_enabled)
+	if rules.auto_enabled and is_instance_valid(chapter_story_battle):chapter_story_battle.assist_used=true
 	update_toggles()
 
 
@@ -2461,10 +2531,12 @@ func handle_pan(event: InputEvent, at: Vector2) -> bool:
 	if not arrival_finished or transition_elapsed>=0 or result_shown or exit_popup or app.modal or not app.application_active:
 		pan_pointer = -2
 		return false
+	var precision:bool=running and is_instance_valid(chapter_story_battle) and chapter_story_battle.soft_field() and chapter_story_battle.units.size()>chapter_story_battle.ally_slots+1
+	var slop:=clampf(10.*absf(canvas.scale.x),9.,20.) if precision else 7.
 	if release:
 		if pan_pointer!=pointer:return false
 		pan_pointer = -2
-		if running and not pan_moved and at.distance_to(pan_start)<7. and not event.canceled and is_instance_valid(chapter_story_battle) and not _integrated_hud_contains(at):
+		if running and not pan_moved and at.distance_to(pan_start)<slop and not event.canceled and is_instance_valid(chapter_story_battle) and not _integrated_hud_contains(at):
 			chapter_story_battle.team_focus.select_at(chapter_story_battle,chapter_story_battle.to_local(at))
 		return pan_moved or running
 	if press:
@@ -2475,7 +2547,7 @@ func handle_pan(event: InputEvent, at: Vector2) -> bool:
 		pan_moved = false
 		return true
 	if pan_pointer!=pointer:return false
-	if not pan_moved and at.distance_to(pan_start)<7.0:return true
+	if not pan_moved and at.distance_to(pan_start)<slop:return true
 	pan_moved = true
 	pan += (at-pan_last)/canvas.scale
 	if use_common_meadow:
@@ -2858,6 +2930,8 @@ func start_combat(automatic := false) -> void:
 			_refresh_quick_deploy()
 			return
 	if not _persist_hunt_formation(automatic):return
+	if is_instance_valid(prep_auto153):prep_auto153.hide()
+	if automatic and stone_run.is_empty() and chapter_story_number in range(1,51):_admit_auto()
 	# Quick starts can beat the normal staging pass.
 	if chapter_story_preview and 0 in prep_ally_indices and not is_instance_valid(staged_squad):
 		_stage_combat_frame(true)
@@ -3081,7 +3155,10 @@ func finish_battle_transition() -> void:
 	combat_back_art.show()
 	exit_button.size = Vector2(48,48)
 	power_header.show()
-	if app.hunt_auto.locked and app.hunt_auto.remaining > 0: enable_hunt_power_auto()
+	if app.hunt_auto.locked and (auto_admitted or app.hunt_auto.remaining > 0): enable_hunt_power_auto()
+	elif _auto_scope153() and _pref153():
+		rules.set_auto(true)
+		if is_instance_valid(chapter_story_battle):chapter_story_battle.assist_used=true
 	update_toggles()
 	fit_layout()
 	if solo:
@@ -4348,7 +4425,7 @@ func _start_chapter_story_preview() -> void:
 		auto_info=null
 	battle.mastery=AutoMastery.effective(app.model.state,chapter_story_number)
 	battle.assist_due=[6.,5.,4.5,4.05][battle.mastery]
-	if chapter_story_number in AutoMastery.BOSSES:
+	if chapter_story_number in AutoMastery.BOSSES and battle_toggles_unlocked:
 		auto_info=AutoMastery.new()
 		auto_info.bind(auto_button,chapter_story_number,app.model.state)
 	var guest:String={20:"gahui",30:"bau"}.get(chapter_story_number,"")
@@ -4742,6 +4819,10 @@ func _advance_hunt_frame(delta: float, final_step := true) -> void:
 		advance_transition(delta)
 		return
 	if running and is_instance_valid(chapter_story_battle):
+		if auto_admitted:chapter_story_battle.assist_used=true
+		if auto_seconds>0 and app.hunt_auto.locked:
+			_timed_auto_frame(delta)
+			return
 		chapter_story_battle.auto_skills = rules.auto_enabled and battle_toggles_unlocked
 		var had_cinema: bool = chapter_story_battle.han_cinema_active()
 		if chapter_story_battle.story_outcome.is_empty() or had_cinema:
@@ -4754,6 +4835,9 @@ func _advance_hunt_frame(delta: float, final_step := true) -> void:
 				return
 		if not had_cinema:update_camera(delta)
 		chapter_story_battle.advance_field_light(delta/maxf(.001,battle_speed))
+		hunt_audio.assist_mix=chapter_story_battle.soft_field() and chapter_story_battle.auto_skills
+		hunt_audio.mix_clock=chapter_story_battle.input_seconds
+		hunt_audio.calm=chapter_story_battle.soft_field() and (rules.auto_enabled or battle_speed>1.1 or chapter_story_battle.field_casts>=5)
 		var shade:float = chapter_story_battle.campaign_cast_dim()
 		if chapter_story_battle.parry_cue and not chapter_story_battle.soft_field():
 			shade *= chapter_story_battle.parry_cue.dim_weight
@@ -6031,17 +6115,19 @@ func show_result() -> void:
 		rules.outcome="loss"
 	var key18:String=ChapterOneCatalog.ALL_KEYS[chapter_story_number-1] if chapter_story_number>0 else ""
 	var old18:=int(app.model.state.get(ChapterOneCatalog.BEST_STARS_KEY,{}).get(key18,0))
+	var was_auto153:=used_auto153()
 	var mastery18=preload("res://scripts/auto_mastery158.gd")
-	var rank18:int=mastery18.level(mastery18.read(app.model.state,chapter_story_number))
+	var rank18:int=mastery18.effective(app.model.state,chapter_story_number)
 	app.note_hunt_result(app.hunt_stage,rules.outcome,app.hunt_auto.locked,chapter_record_entry)
 	var earned_stars:=3
 	var reward:Dictionary={}
 	if rules.outcome == "win":
-		if stage_one_one:
+		if stage_one_one and rules.first_hunt:
 			earned_stars=int(ChapterOneCatalog.encounter(1).first_clear_stars)
 		elif is_instance_valid(chapter_story_battle):
 			earned_stars=ChapterOneCatalog.victory_stars(chapter_story_battle.battle_elapsed(),chapter_story_battle.story_encounter.seconds)
-		if _has_fallen_ally():
+		if auto_seconds>0:earned_stars=auto_rank
+		elif _has_fallen_ally():
 			earned_stars = mini(2, earned_stars)
 		reward=app.record_hunt_win(earned_stars,self)
 		if first_hunt_end_age < 0.0 and (not is_instance_valid(chapter_story_battle) or chapter_story_battle.victory_age < 0.0):
@@ -6063,6 +6149,7 @@ func show_result() -> void:
 	deer.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	# Only a successful, durable first clear can request the film. Never re-enter the payout path.
 	if reward.get("show_closing",false):
+		if app.hunt_auto.locked:app.unlock_hunt_power_lock()
 		hunt_audio.update(false,true)
 		chapter_closing=preload("res://scripts/river_closing.gd").new()
 		chapter_closing.app=app
@@ -6086,12 +6173,16 @@ func show_result() -> void:
 			result.participants.append({"id":FORMATION_HERO_IDS[i],"dead":rules.party_hp[i]<=0,"name":["한결","우람","새봄","가희","바우"][i]})
 	result.won = rules.outcome == "win"
 	if result.won:
-		result.stars=earned_stars
+		result.meat_tier153=earned_stars
+		result.stars=0 if was_auto153 else earned_stars
 		result.reward=reward
 	result.progression_advanced=app.chapter_one_story_completions()!=previous_story if chapter_story_preview else int(app.model.state.get("hunt_cleared",0))>previous_progress
 	result.previous_stars=old18
+	result.auto_rank=auto_rank if auto_seconds>0 else 0
+	result.assisted153=was_auto153
+	result.show_source153=chapter_story_number>0
 	result.rank_before=rank18
-	result.rank_after=mastery18.level(mastery18.read(app.model.state,chapter_story_number))
+	result.rank_after=mastery18.effective(app.model.state,chapter_story_number)
 	result.saved_stars=int(app.model.state.get(ChapterOneCatalog.BEST_STARS_KEY,{}).get(key18,0))
 	result.story_number=chapter_story_number
 	if is_instance_valid(chapter_story_battle):
@@ -6104,7 +6195,7 @@ func show_result() -> void:
 			result.missed_openings=combat.missed_openings
 			result.missed_sp=combat.missed_sp
 			result.unused_break=combat.break_seen and not combat.break_cast and combat.elapsed>=combat.break_until
-		if combat.units.size()==combat.ally_slots+1 and chapter_story_number%5==0:
+		if auto_seconds==0 and combat.units.size()==combat.ally_slots+1 and chapter_story_number%5==0:
 			var foe:Dictionary=combat.units[combat.ally_slots]
 			result.hp_left=clampi(roundi(100.*foe.hp/maxf(1.,foe.max_hp)),1,100) if foe.hp>0 else 0
 	power_result = result

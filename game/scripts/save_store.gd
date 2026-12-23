@@ -57,6 +57,11 @@ func valid(s: Variant) -> bool:
 	for stage_key in best_stars:
 		if stage_key not in HuntChapterOneCatalog.ALL_KEYS or not BuildingRules.valid_number(best_stars[stage_key], 1, 3, true):
 			return false
+	for source in ["hunt_manual_best_153"]:
+		var scores:Variant=s.get(source,{})
+		if not scores is Dictionary:return false
+		for key in scores:
+			if key not in HuntChapterOneCatalog.ALL_KEYS or not BuildingRules.valid_number(scores[key],1,3,true):return false
 	if not _valid_buildings(s,int(hq)):return false
 	if not ResidentAdmission.valid_saved_population(s):return false
 	if not ResidentJobs.valid_saved_jobs(s):return false

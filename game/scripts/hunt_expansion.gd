@@ -76,11 +76,17 @@ static func encounter(n:int)->Dictionary:
 	if chapter==5:
 		limit=CH5_LIMIT[slot-1]
 		if not boss:schedule=[CH5_FIRST[slot-1],20,30]
-	return {"number":n,"chapter":chapter,"key":"ch%d-%02d"%[chapter,slot],"party":["han","uram","saebom"],"prey":roles,"forest_species":types,"prey_level":data[0],"enemy_skill":"chapter_special","lesson":"","rank":"finalboss" if slot==10 else ("midboss" if boss else "normal"),"seconds":150 if slot==10 else (120 if boss else 90),"base_meat":data[1],"dangerous":dangerous,"schedule":schedule,"charges":limit}
+	return {"number":n,"chapter":chapter,"key":"ch%d-%02d"%[chapter,slot],"party":["han","uram","saebom"],"prey":roles,"forest_species":types,"prey_level":data[0],"enemy_skill":"chapter_special","lesson":"","rank":"finalboss" if slot==10 else ("midboss" if boss else "normal"),"seconds":(100 if slot==10 else (80 if boss else 60)) if n<=50 else (150 if slot==10 else (120 if boss else 90)),"base_meat":data[1],"dangerous":dangerous,"schedule":schedule,"charges":limit}
 
 static func stats(n:int,i:int)->Dictionary:
 	var row:Array=DATA[n-11]
 	var hp:int=row[3][i]
+	const BOSS_HP_151:={35:18100,40:26576,45:35200,50:52800}
+	hp=BOSS_HP_151.get(n,hp)
+	# Keep the first spear encounter. Use a shared group budget to retain enemy HP ratios.
+	const CH5_HP_PERCENT:=[100,82,72,68,100,66,67,55,59,100]
+	if n>=41 and n<=50 and n%5!=0:
+		hp=maxi(1,roundi(hp*CH5_HP_PERCENT[n-41]/100.))
 	var atk:int=row[4][i]
 	# No extra multiplier for telegraphs without a dedicated damage value.
 	var special:int=row[5][i] if row[5] is Array else row[5] if row[5]>0 else (55 if row[2][i]=="juvenile" else atk)

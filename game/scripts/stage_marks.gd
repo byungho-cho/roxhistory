@@ -47,7 +47,10 @@ static func scope(c,centers:Array,data:Dictionary,chapter:int):
  var mid=M.effective(data,base+5)
  var last=M.effective(data,base+10)
  if mid==0 and last==0:return
+ if not Catalog.is_unlocked(6,data.get(Catalog.CLEARS_KEY,{})) and int(data.get("hunt_cleared",0))<5:return
+ if not data.get(Catalog.CLEARS_KEY,{}).get(Catalog.ALL_KEYS[base+4],false):return
  var y=roundf(centers[0].y)+31.
+ if not data.get(Catalog.CLEARS_KEY,{}).get(Catalog.ALL_KEYS[base+9],false):last=0
  var joined=last>0 and last==mid
  for section in 2:
   var rank=mid if section==0 else last

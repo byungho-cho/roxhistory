@@ -31,7 +31,7 @@ const LEGACY_KEYS := ["ch1-01", "ch1-02", "ch1-03", "ch1-04", "ch1-05", "ch1-10"
 # Chapter 1 prey progression in display order, independent of runtime route IDs.
 const PREY_LEVELS := [1, 1, 1, 1, 2, 2, 3, 3, 4, 4]
 const SQUAD_PREY_BASIC := 11
-const FIRST_STAGE_SECONDS := 90
+const FIRST_STAGE_SECONDS := 60
 const PREY_BASE_STATS := {
 	FLOWER: {"hp": 278, "attack": 3, "skill": 25},
 	STAG: {"hp": 334, "attack": 4, "skill": 33},
@@ -44,12 +44,12 @@ const ROWS := [
 	{"party": SOLO, "prey": [STAG], "enemy_skill": "none", "lesson": "han_ground_thrust", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 20},
 	{"party": [ALLY_HAN, ALLY_URAM], "opening_party": SOLO, "prey": [STAG, FLOWER], "enemy_skill": "none", "lesson": "uram_taunt", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 30, "story_join": [ALLY_URAM]},
 	{"party": TEAM, "opening_party": [ALLY_HAN, ALLY_URAM], "story_join": [ALLY_SAEBOM], "prey": [STAG, FLOWER, FLOWER], "enemy_skill": "none", "lesson": "saebom_dagger", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 40},
-	{"party": TEAM, "opening_party": TEAM, "prey": [JUVENILE], "enemy_skill": "juvenile_charge", "lesson": "uram_parry_only", "rank": "midboss", "seconds": 120, "base_meat": 30},
+	{"party": TEAM, "opening_party": TEAM, "prey": [JUVENILE], "enemy_skill": "juvenile_charge", "lesson": "uram_parry_only", "rank": "midboss", "seconds": 80, "base_meat": 30},
 	{"party": TEAM, "prey": [JUVENILE, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 40},
 	{"party": TEAM, "prey": [JUVENILE, FLOWER, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 50},
 	{"party": TEAM, "prey": [JUVENILE, STAG, FLOWER], "enemy_skill": "juvenile_charge", "lesson": "", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 60},
 	{"party": TEAM, "prey": [JUVENILE, STAG, STAG], "enemy_skill": "juvenile_charge", "lesson": "", "rank": "normal", "seconds": FIRST_STAGE_SECONDS, "base_meat": 70},
-	{"party": TEAM, "prey": [ADULT], "enemy_skill": "adult_successive_charge", "lesson": "", "rank": "finalboss", "seconds": 150, "base_meat": 90},
+	{"party": TEAM, "prey": [ADULT], "enemy_skill": "adult_successive_charge", "lesson": "", "rank": "finalboss", "seconds": 100, "base_meat": 90},
 ]
 
 
@@ -80,6 +80,14 @@ static func prey_stats(number: int, species: String, base_hp: int = -1, base_att
 	var stats:=_base_prey_stats(number,species,base_hp,base_attack,base_skill,base_power)
 	if number>10 or base_hp>=0 or base_attack>=0 or base_skill>=0 or base_power>=0:return stats
 	return Early.tune(number,stats)
+
+# Preserve tutorial HP through both joins and reduce only 1-4 free replay downtime.
+static func field_stats(number:int, species:String, replay:bool) -> Dictionary:
+	var stats:=prey_stats(number,species)
+	if number==4 and replay:
+		stats.hp=roundi(stats.hp*.74)
+		stats.power=roundi(stats.power*.74)
+	return stats
 
 static func _base_prey_stats(number:int,species:String,base_hp:int,base_attack:int,base_skill:int,base_power:int)->Dictionary:
 	if number in range(11,ALL_KEYS.size()+1):
@@ -126,10 +134,17 @@ static func scale_base_stat(base: int, percent: int) -> int:
 
 
 ## S40420 / 3600:313: score by the fraction of the battle limit remaining.
+static func star_threshold(limit:float,target:int)->float:
+	if target not in [2,3]:return limit
+	if limit==60.:return 25. if target==3 else 40.
+	if limit==80.:return 35. if target==3 else 55.
+	if limit==100.:return 45. if target==3 else 70.
+	return limit/float(target)
+
 static func victory_stars(elapsed: float, limit: float) -> int:
-	if limit <= 0.0 or elapsed >= limit:return 0
-	if elapsed <= limit / 3.0:return 3
-	if elapsed <= limit / 2.0:return 2
+	if limit<=0. or elapsed>=limit-0.000001:return 0
+	if elapsed<=star_threshold(limit,3)+0.000001:return 3
+	if elapsed<=star_threshold(limit,2)+0.000001:return 2
 	return 1
 
 

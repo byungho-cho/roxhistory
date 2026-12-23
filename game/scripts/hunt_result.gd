@@ -55,6 +55,10 @@ var result_audio: AudioStreamPlayer
 var sound_started := false
 var previous_stars:=0
 var saved_stars:=0
+var auto_rank:=0
+var assisted153:=false
+var meat_tier153:=0
+var show_source153:=false
 var rank_before:=0
 var rank_after:=0
 var story_number:=0
@@ -105,11 +109,11 @@ func update_summary():
 	if won:
 		record_broken=previous_stars>0 and stars>previous_stars and saved_stars==stars
 		var goal:=""
-		if not first_story_attempt and limit_sec>0 and story_number>1 and stars<3:
+		if not assisted153 and not first_story_attempt and limit_sec>0 and story_number>=1 and stars<3:
 			var target:=3 if stars==2 else 2
-			var cut:=clock-limit_sec/float(target)
+			var cut:=clock-HuntChapterOneCatalog.star_threshold(limit_sec,target)-.000001
 			if target==3 and fallen:
-				goal="별 3개 목표  ·  전원 생존%s"%("  /  %.2f초 이내"%[snappedf(limit_sec/3.,.01)] if cut>0 else "")
+				goal="별 3개 목표  ·  전원 생존%s"%("  /  %.2f초 이내"%[snappedf(HuntChapterOneCatalog.star_threshold(limit_sec,3),.01)] if cut>0 else "")
 			elif cut>0:
 				goal="별 %d개까지  %.2f초 단축"%[target,maxf(.01,snappedf(cut,.01))]
 		text=("전투 시간  "+time_text) if clock>=0 else "전투 완료"
@@ -124,6 +128,13 @@ func update_summary():
 		elif record_broken:hint="전투 시간  "+time_text
 		elif saved_stars>0:hint="이 전장 최고 기록   ·   별 %d개"%saved_stars
 		else:hint="전장 선택에서 기록을 확인하세요"
+		if assisted153:
+			var factor:String=preload("res://scripts/auto_mastery158.gd").PAYOUT_TEXT[clampi(meat_tier153,1,3)]
+			text="AUTO   ·   고기 %s   ·   %s"%[factor,time_text]
+			if not (reward.has("joined") or reward.get("discovery",false) or reward.get("show_closing",false)):
+				hint="별은 수동 전투에서만 기록됩니다"
+		elif show_source153 and stars==3 and not record_broken:
+			text="직접 3성   ·   "+time_text
 		progress_note.text=text
 	else:
 		var wiped:=not participants.is_empty() and participants.all(func(p):return p.dead)
@@ -137,6 +148,9 @@ func update_summary():
 		elif wiped and guard_log.size()<2 and not first_story_attempt:
 			hint="영웅의 레벨과 배치를 확인해 보세요"
 		elif hp_left in range(1,11):hint="거의 다 왔어요. 한 번 더 도전해 보세요"
+		if auto_rank>0:
+			text="자동사냥 실패"
+			hint="AUTO Lv.%d  ·  직접 승리하면 숙련도가 올라요"%auto_rank
 		title_group.get_node("DefeatMessage").text=text
 	write(title_group,hint,Rect2(0,379 if won else 207,432,28),17 if won else 15,Color("673812" if won else "b9d3e7"))
 	detail=title_group.get_child(-1)

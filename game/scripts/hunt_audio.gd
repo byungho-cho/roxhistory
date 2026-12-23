@@ -2,6 +2,10 @@ extends Node
 
 const SoundTimeline := preload("res://scripts/action_sound_timeline.gd")
 var basic_cycle:=0
+var calm:=false
+var assist_mix:=false
+var mix_clock:=0.
+var last_foley:=-10.
 const BASIC_PITCH:=[1.,.986,1.012,.995,1.007]
 var han_skill_sound:=SoundTimeline.new()
 var blade_finish:=SoundTimeline.new()
@@ -188,12 +192,17 @@ func cue(id: String, priority := 1) -> void:
 		han_attack.pitch_scale=BASIC_PITCH[basic_cycle] if basic else 1.
 		if id=="res070_han_second":basic_cycle=(basic_cycle+1)%BASIC_PITCH.size()
 		han_attack.volume_db = 0.0 if id == "res070_han_skill" else -9.0
+		if calm and basic:han_attack.volume_db-=(4.5 if assist_mix else 2.4)
 		han_attack.play()
 		return
 	if not streams.has(id):
 		if not id.begins_with("campaign_"):return
 		id = id.trim_prefix("campaign_")
 		if not streams.has(id):return
+	# Only the secondary impact layer is shared. Never thin warning or skill cues.
+	if assist_mix and id in ["deer_hit","boar_hit","campaign_han_hit","ally_hit"]:
+		if mix_clock>=last_foley and mix_clock-last_foley<.24:return
+		last_foley=mix_clock
 	var now := Time.get_ticks_msec()
 	var gap := 420 if id == "S22" else 0 if id.begins_with("campaign_") or id in DUEL_CONTACT_CUES or id in ["S15","S16","S18"] else 90
 	var cue_key: String = APPROVED.get(id,id)
@@ -221,6 +230,11 @@ func cue(id: String, priority := 1) -> void:
 	if FIST_GAIN.has(id):player.volume_db=linear_to_db(FIST_GAIN[id])
 	elif id in COMBAT_CUES or id in HUNT_PRESENTATION_CUES:
 		player.volume_db += linear_to_db(HUNT_GAIN)
+	if calm and (id.ends_with("_basic") or id in FIST_GAIN or id in ["campaign_bom_arc","campaign_bom_solo","campaign_bom_rise","S16","S22","ally_hit"]):
+		player.volume_db-=2.
+	if assist_mix:
+		if id in ["deer_hit","boar_hit","ally_hit","campaign_han_hit"]:player.volume_db-=6.
+		elif id.begins_with("campaign_bom_touch") or id in FIST_GAIN or id in ["campaign_uram_swing","campaign_uram_up","campaign_uram_weight","campaign_uram_breath","campaign_bom_arc","campaign_bom_solo","campaign_bom_rise"]:player.volume_db-=3.5
 	player.play()
 
 func sample_action(hero:String,move:String,age:float)->void:

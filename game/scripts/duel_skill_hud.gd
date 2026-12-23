@@ -219,9 +219,15 @@ class SkillInputButton extends Button:
 	var excluded_circles:Array[Vector3]=[]
 	var touch_origin:=Vector2.ZERO
 	var dragged:=false
+	var adaptive:=false
+	var lifted:=Vector2.ZERO
+	var lift_radius:=0.
+	func _drifted(at:Vector2)->bool:
+		return touch_origin.distance_squared_to(at)>(400. if adaptive else 144.)
 	func _has_point(at:Vector2)->bool:
 		for circle in excluded_circles:
 			if at.distance_squared_to(Vector2(circle.x,circle.y))<=circle.z*circle.z:return false
+		if adaptive and lift_radius>0. and at.distance_squared_to(lifted)<=lift_radius*lift_radius:return true
 		return at.distance_squared_to(circle_center)<=circle_radius*circle_radius if circle_radius>0.0 else Rect2(Vector2.ZERO,size).has_point(at) or hit_extension.has_point(at)
 	func _gui_input(event:InputEvent)->void:
 		if event is InputEventScreenTouch:
@@ -242,10 +248,10 @@ class SkillInputButton extends Button:
 				if not disabled and not dragged and _has_point(event.position):pressed.emit()
 			accept_event()
 		elif event is InputEventMouseMotion and finger==-3:
-			dragged=dragged or not _has_point(event.position) or touch_origin.distance_to(event.position)>12.
+			dragged=dragged or not _has_point(event.position) or _drifted(event.position)
 			accept_event()
 		elif event is InputEventScreenDrag and event.index==finger:
-			dragged=dragged or not _has_point(event.position) or touch_origin.distance_to(event.position)>12.
+			dragged=dragged or not _has_point(event.position) or _drifted(event.position)
 			accept_event()
 
 func _button(parent:Node,rect:Rect2,action:String)->Button:
@@ -433,7 +439,7 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 		var ultimate_edge:=ultimate_now and not ultimate_announced
 		if normal_edge and not context.get("paused",false):normal_pop_age=0.;normal_entries+=1
 		if ultimate_edge and not context.get("paused",false):ultimate_pop_age=0.;chain_entries+=1
-		if not muted and (normal_edge or ultimate_edge):ReadyAudio.submit(get_parent(),3 if ultimate_edge else 2)
+		if not muted and (normal_edge or ultimate_edge) and (not context.get("quiet_auto",false) or ultimate_edge):ReadyAudio.submit(get_parent(),3 if ultimate_edge else 2)
 	normal_announced=normal_now;ultimate_announced=ultimate_now;state_primed=true
 	normal_ready=ordinary;chain_ready=linked
 	badge.show();chain_button.visible=chain_allowed
@@ -495,6 +501,13 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 		chain_focus.present(ultimate_badge, portrait_button.get_rect(), context.chain_remaining, visual_delta)
 	else:
 		chain_focus.clear(ultimate_badge)
+	var big:=portrait_button as SkillInputButton
+	big.adaptive=context.get("precision",false)
+	(badge_button as SkillInputButton).adaptive=big.adaptive
+	big.lift_radius=0.
+	if focus and big.adaptive:
+		big.lifted=chain_focus.position-big.position
+		big.lift_radius=maxf(72.,chain_focus.radius*chain_focus.scale.x-6.)
 
 func notify_skill_started(action:String)->void:
 	if action=="chain":

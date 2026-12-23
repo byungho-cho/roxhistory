@@ -26,7 +26,62 @@ func confirm_link():
  ack.show()
  ack.queue_redraw()
 
+# A short receipt for accepted casts only. Do not announce success before contact.
+const ACTIONS={
+ "hangyeol":["검격","발도"],
+ "uram":["도발","방패"],
+ "saebom":["평타 강화","단검"],
+ "gahui":["빙결탄","아군 치유"],
+ "bau":["주술","광역 화염"]}
+const ACCENTS={"hangyeol":"99dcff","uram":"ffcd8d","saebom":"ffe28d","gahui":"9ef1de","bau":"ffb587"}
+var callout:Node2D
+var cast_at:=-1.
+var cast_center:Vector2
+var cast_r:=0.
+var word:=""
+var accent:Color
+var plate:StyleBoxFlat
+func clear_receipt():
+ cast_at=-1.
+ if is_instance_valid(callout):callout.hide()
+
+func receipt(hero:String,action:String,box:Rect2,now:float):
+ if not ACTIONS.has(hero):return
+ if not is_instance_valid(callout):
+  callout=Node2D.new()
+  callout.z_index=11
+  get_parent().add_child(callout)
+  callout.draw.connect(paint_receipt)
+  plate=badge.duplicate()
+ cast_center=box.get_center()
+ cast_r=box.size.x*.5
+ accent=Color(ACCENTS[hero])
+ word=ACTIONS[hero][int(action=="chain")]
+ plate.bg_color=Color("101e29f2")
+ plate.border_color=Color(accent,.84)
+ plate.set_corner_radius_all(13)
+ plate.set_border_width_all(2)
+ cast_at=now
+ ack_clock=now
+ callout.show()
+ callout.queue_redraw()
+
+func paint_receipt():
+ if cast_at<0.:return
+ var t:=ack_clock-cast_at
+ var h:=smoothstep(.0,.22,t)
+ var a:=1.-smoothstep(.5,.78,t)
+ var x:=clampf(cast_center.x,73.,173.)
+ var center:=Vector2(x,-9.-6.*h)
+ callout.modulate.a=a
+ if t<.22:callout.draw_arc(cast_center,cast_r+3.+11.*h,0.,TAU,54,Color(accent,.95*(1.-h)),5.-3.*h,true)
+ callout.draw_style_box(plate,Rect2(center-Vector2(68,21),Vector2(136,42)))
+ callout.draw_string(font,center+Vector2(-66,9),word,HORIZONTAL_ALIGNMENT_CENTER,132.,25,accent)
+
 func update_ack(now:float,cancel:bool):
+ if cast_at>=0.:
+  if cancel or now-cast_at>=.78 or now<cast_at or visible:clear_receipt()
+  else:callout.queue_redraw()
  ack_clock=now
  if ack_at<0.:return
  if cancel or now-ack_at>=.17 or now<ack_at:

@@ -109,7 +109,12 @@ func _end_prime(p):
  p.modulate.a=1.
  hide()
 
+var reprises:=0
+var reprise_gain:=0.
 func launch():
+ if b.soft_field():
+  reprises+=1
+  reprise_gain=-1.8 if reprises>1 else 0.
  tail=-1.
  modulate.a=1.
  f=0.
@@ -123,7 +128,7 @@ func launch():
    panel.hide()
  if b.hud_sound_enabled:
   audio.stream_paused=false
-  audio.volume_db=0.
+  audio.volume_db=reprise_gain
   audio.pitch_scale=clampf(b.hud_charge_rate*b._action_rate(b.units[slots[2]]),.1,4.)
   audio.play()
 
@@ -196,7 +201,7 @@ func frame(time):
  f=time
  if audio.playing or audio.stream_paused:
   audio.stream_paused=b.input_paused
-  audio.volume_db=0. if b.hud_sound_enabled else -80.
+  audio.volume_db=reprise_gain if b.hud_sound_enabled else -80.
   if not b.input_paused:
    audio.pitch_scale=clampf(b.hud_charge_rate*b.hud_clock_scale*b._action_rate(b.units[slots[2]]),.1,4.)
    if absf(audio.get_playback_position()-time/60.)>.11:audio.seek(time/60.)
@@ -240,7 +245,9 @@ func frame(time):
 func _draw():
  if not split:return
  var veil:=.64
- if b.soft_field():veil=.20 if b.boss_guard<1. else .14
+ if b.soft_field():
+  veil=.20 if b.boss_guard<1. else .14
+  if reprises>1:veil*=.62
  draw_rect(Rect2(-1100,-1100,3200,2800),Color(.012,.022,.049,veil*smoothstep(68.,88.,f)*(1.-smoothstep(158.,184.,f))))
 func trim():
  var fade=smoothstep(79.,93.,f)*(1.-smoothstep(155.,174.,f))

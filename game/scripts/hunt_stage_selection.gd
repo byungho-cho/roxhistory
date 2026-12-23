@@ -643,7 +643,7 @@ func update_prepare_button() -> void:
 	chapter_title.text = "초원"
 	prepare_button.disabled = not app.hunt_stage_is_unlocked(stage)
 	prepare_button.accessibility_name="다시 도전" if app.hunt_retry_visible(stage) else "전투 준비"
-	auto_hunt_button.disabled = prepare_button.disabled or not bool(app.chapter_one_story_completions().get(app._hunt_auto_stage_key(stage), false))
+	auto_hunt_button.disabled = not app.hunt_auto_available(stage)
 	for button in [prepare_button, auto_hunt_button]:
 		button.get_node("FooterPlate").queue_redraw()
 
@@ -809,7 +809,7 @@ func _locked_stage_feedback(tile: Control, prior_slot:=0) -> void:
 	if now-int(tile.get_meta("warning_at",-1000)) < 200: return
 	tile.set_meta("warning_at",now)
 	if prior_slot>0:app.toast("1-%d 승리 후 열려요." % prior_slot, 1.8)
-	elif tile==auto_hunt_button:app.toast("첫 승리 후 자동 전투를 사용할 수 있어요.",1.8)
+	elif tile==auto_hunt_button:app.toast("1-5 승리 후 열린 전장에서 자동사냥을 사용할 수 있어요.",1.8)
 	var origin: Vector2 = tile.get_meta("stone_origin",tile.position)
 	tile.set_meta("stone_origin",origin)
 	var previous: Tween = tile.get_meta("stone_shake") if tile.has_meta("stone_shake") else null

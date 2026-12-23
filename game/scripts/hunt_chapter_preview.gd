@@ -780,7 +780,7 @@ func _gui_input(event: InputEvent) -> void:
 		if chapter==5:
 			_prepare_six.call_deferred()
 		else:get_parent().app.prepare_selected_hunt()
-	elif _can_view_intro() and Rect2(-214,589,189,69).has_point(point) and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):
+	elif _can_view_intro() and Rect2(-214,589,189,69).has_point(point) and get_parent().app.hunt_auto_available(Catalog.route_id(chapter*10+selected)):
 		get_parent().app.open_hunt_power_settings()
 	elif point.y>400 and point.y<556:
 		for j in stones.size():
@@ -788,7 +788,7 @@ func _gui_input(event: InputEvent) -> void:
 				_choose(j+1)
 				return
 	elif Rect2(-214,589,189,69).has_point(point):
-		notice="첫 승리 후 자동 전투를 사용할 수 있어요."
+		notice="열린 전장에서 자동사냥을 시작할 수 있어요."
 		notice_time=NOTICE_SECONDS
 		queue_redraw()
 
@@ -947,7 +947,7 @@ func _draw() -> void:
 	if centers.size()==10:preload("res://scripts/stage_marks.gd").scope(self,centers,get_parent().app.model.state,chapter+1)
 	_shade(Vector2(-120,655),Vector2(213,26))
 	_shade(Vector2(104,655),Vector2(245,26))
-	var auto_ok:bool=_can_view_intro() and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false)
+	var auto_ok:bool=_can_view_intro() and get_parent().app.hunt_auto_available(Catalog.route_id(chapter*10+selected))
 	Luxe.button(self,Rect2(-214,589,189,69),false,auto_ok)
 	Luxe.button(self,Rect2(-4,589,219,69),true,_can_view_intro(),get_parent().app.hunt_retry_visible(Catalog.route_id(chapter*10+selected)))
 

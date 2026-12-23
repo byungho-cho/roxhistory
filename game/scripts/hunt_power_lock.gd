@@ -39,6 +39,7 @@ var _headings: Array[Label] = []
 var _mode_icons: Array[Button] = []
 var _detail: Control
 var _count_label: Label
+var _chance:Label
 var _daily_label: Label
 var _grain_label: Label
 var _minus: Button
@@ -180,7 +181,8 @@ func _build_settings() -> void:
 	_grain_label.name="HuntExpectedGrain"
 	_balance=_label(stats,"",Rect2(319,0,155,54),15,Field.SILVER)
 	_balance.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	_label(plate,"설정 후 전투 중에 절전 잠금을 누르면 시작해요.",Rect2(16,322,508,44),15,Field.SILVER,true)
+	_chance=_label(plate,"",Rect2(16,320,508,24),15,Gold,true)
+	_label(plate,"별 기록과 숙련도는 수동 전투에서만 올라요",Rect2(12,344,516,24),13,Field.SILVER,true)
 	_confirm_plate=_gradient_panel(plate,Rect2(24,373,492,51),PackedColorArray([Color("ffe4a1"),Color("e4ad51"),Color("bd8335")]),PackedFloat32Array([0,.64,1]),Color("ffe0a0"),10)
 	_confirm=_button(plate,"ConfirmHuntPowerLock",Rect2(24,373,492,51),_confirm_settings)
 	_confirm.add_theme_font_size_override("font_size",18)
@@ -230,6 +232,10 @@ func _change_count(change: int) -> void:
 
 
 func _refresh_settings() -> void:
+	var mastery=preload("res://scripts/auto_mastery158.gd")
+	var n:int=preload("res://scripts/hunt_chapter_one_catalog.gd").ALL_KEYS.find(stage_key)+1
+	var tier:int=mastery.effective(app.model.state,n)
+	_chance.text="일반 스킬 자동 사용" if not tier else "AUTO Lv.%d  ·  성공 %d%%  ·  고기 %s  ·  %d초"%[tier,mastery.odds(n,tier),mastery.PAYOUT_TEXT[tier],mastery.duration(n,tier)]
 	for i in _panels.size():
 		var active:=i==selected_mode
 		_panels[i].add_theme_stylebox_override("panel",Field.V.plate(Color("284365") if active else Color("142940"),Field.GOLD if active else Color("45617c"),10))
@@ -249,7 +255,7 @@ func _refresh_settings() -> void:
 	_minus.disabled=count==1
 	_plus.disabled=count>=mini(daily,mini(Automation.MAX_RUNS,available / Automation.ENTRY_GRAIN))
 	_confirm.disabled=shortage or count>daily
-	_confirm.text="오늘 횟수 소진" if daily<=0 else "남은 횟수 초과" if count>daily else "곡식 %d개 부족"%(required-available) if shortage else ("자동 진행" if selected_mode==0 else "자동 반복")+"  ·  %d회 설정"%count
+	_confirm.text="오늘 횟수 소진" if daily<=0 else "남은 횟수 초과" if count>daily else "곡식 %d개 부족"%(required-available) if shortage else ("자동 진행" if selected_mode==0 else "자동 반복")+("  ·  %d회 시작" if tier>0 else "  ·  %d회 설정")%count
 	_confirm_plate.modulate.a=.15 if _confirm.disabled else 1.
 	_confirm.accessibility_name=_confirm.text
 	_minus.queue_redraw()

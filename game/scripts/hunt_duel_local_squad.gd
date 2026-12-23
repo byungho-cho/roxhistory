@@ -13,7 +13,7 @@ var assist_due := ASSIST_INTERVAL
 var assist_slot := 0
 var assist_count := 0
 # Received damage under intact guard. One table per encounter, shared by all parties.
-const GUARD_TAKEN := {5:.72, 10:.59, 15:.30, 20:.34, 25:.24, 30:.24, 35:.21, 40:.23, 45:.28, 50:.31}
+const GUARD_TAKEN := {5:.72, 10:.59, 15:.30, 20:.34, 25:.24, 30:.24, 35:.60, 40:.55, 45:.60, 50:.55}
 const EarlyCurve = preload("res://scripts/hunt_early_curve.gd")
 var easy_boss := false
 var retry_charge := false
@@ -57,6 +57,9 @@ func _armor_multiplier() -> float:
 		if _exhausted(): value=maxf(value,boss_guard+.08)
 		if elapsed < partial_until: return value + (1.0-value)*EarlyCurve.WEAKEN
 		return value*.8 if elapsed < brace_until else value
+	if stone.is_empty() and int(story_encounter.number) in [35,40,45,50]:
+		if _exhausted():return minf(1.,boss_guard+.12)
+		return value*.80 if elapsed < brace_until else value
 	if _exhausted():
 		# Leave a narrow finish for a support party after the chief spends all three specials.
 		if story_encounter.number == 45: return .40
@@ -221,7 +224,7 @@ func _guide_link() -> void:
 		if not chain_window.active() and link_until < input_seconds:
 			var notice := "AUTO   일반 스킬 보조   ·   패링은 직접"
 			if _scheduled_boss():
-				notice = "AUTO Lv.%d   ·   길게 눌러 숙련도 보기" % mastery
+				notice = ("AUTO Lv.%d" % mastery) + "   ·   길게 눌러 숙련도 보기"
 			_signal_link(notice if auto_skills else "직접 조작", 2.6 if auto_skills else 1.0)
 	var message := link_notice if input_seconds < link_until else ""
 	var hot := false
@@ -418,7 +421,7 @@ func _free_hunt() -> bool:
 # The 1-5 lesson keeps its fixed party and first charge, but uses the same
 # counted ordinary casts as every other boss. No portrait taps from AUTO.
 func _uses_skill_assist() -> bool:
-	return _free_hunt() or _scheduled_boss()
+	return _free_hunt() or _scheduled_boss() or (stone.is_empty() and bool(story_encounter.get("free_replay",false)) and int(story_encounter.get("number",0)) in [1,2,3,4])
 
 var ordinary_gap:=6.
 var mastery := 0
@@ -681,7 +684,9 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	var members := party.duplicate()
 	if "han" in members: members[members.find("han")] = "hangyeol"
 	special_choice = LinkBook.new().choose(members)
-	if prey.size() == 1: boss_guard = float(GUARD_TAKEN.get(stage_number, 1.0))
+	if prey.size() == 1:
+		boss_guard = float(GUARD_TAKEN.get(stage_number, 1.0))
+		if not stone.is_empty() and stage_number==40:boss_guard=.23
 	if row.has("schedule"):next_charge=float(row.schedule[0])
 	easy_boss = prey.size()==1 and stage_number in EarlyCurve.BOSSES
 	if easy_boss:
@@ -1098,7 +1103,7 @@ func _add_skill_hud(i:int)->void:
 	hud.enable_duel_ready_feedback();hud.reset(HEROES[i],not story_encounter.is_empty())
 	if i == 1 and _story_uram_tank():
 		hud.badge_art.texture = HUD.ORDINARY.uram
-		hud.badge_button.accessibility_name = "2SP 도발 · 20초"
+		hud.badge_button.accessibility_name = "우람 2SP 도발 · %d초" % int(URAM_TAUNT_SECONDS)
 	if local_melee_polish:
 		hud.enable_portrait_damage_feedback()
 		hud.place_local_combat_hud(480.+128.*float(i-1))
@@ -1218,7 +1223,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 				u.max_hp=int(_campaign_ally_stats(i).hp)
 			else:
 				var n:=int(story_encounter.number)
-				var stats:=Stone.stats(stone,i-ally_slots) if Stone.modern(stone) else Stone.legacy_boss_wave(i-ally_slots) if not stone.is_empty() and n==40 else ChapterEnemyLevels.Expansion.stats(n,i-ally_slots) if n>10 else ChapterEnemyLevels.prey_stats(n,id)
+				var stats:=Stone.stats(stone,i-ally_slots) if Stone.modern(stone) else Stone.legacy_boss_wave(i-ally_slots) if not stone.is_empty() and n==40 else ChapterEnemyLevels.Expansion.stats(n,i-ally_slots) if n>10 else ChapterEnemyLevels.field_stats(n,id,story_encounter.get("free_replay",false))
 				if n>10:u.next+=.37*(i-ally_slots)
 				u.max_hp=int(stats.hp)
 				u.level=int(stats.level)
@@ -1587,6 +1592,7 @@ func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=fal
 		accepted=_cast(key,i,tutorial)
 	committing_skill=false
 	if not accepted:return
+	if not tutorial:_cast_feedback(i,key,automatic)
 	if not tutorial and not automatic and not within_step:lesson_cast.emit(i,key)
 	# Manual input precedes the battle tick. Update the buttons immediately,
 	# then present the squad once in that tick, like automatic requests.
@@ -3201,7 +3207,7 @@ func _check_battle_end() -> void:
 	var right:=_target(0)
 	ended=left<0 or right<0
 	if not story_encounter.is_empty():
-		if left < 0 or battle_elapsed() >= float(story_encounter.seconds):
+		if left < 0 or battle_elapsed() >= float(story_encounter.seconds) - (0.000001 if stone.is_empty() and int(story_encounter.number)<=50 else 0.):
 			story_outcome = "loss"
 			ended = true
 		elif right < 0:
@@ -4233,12 +4239,33 @@ func _campaign_cast_caster() -> Dictionary:
 
 # One visual envelope per fight. Never reset at a change of caster.
 var field_focus := 0.0
+var field_casts := 0
+var readout_slot := -1
+
+func _cast_feedback(i:int,key:String,automatic:bool)->void:
+	if not soft_field() or i>=huds.size():return
+	field_casts+=1
+	if automatic or effect_level>=2 or story_demo_active():return
+	var cue=huds[i].chain_focus
+	if key=="chain" and cue.visible and not cue.guarding and cue.link_step>0:return
+	if readout_slot>=0 and readout_slot<huds.size():huds[readout_slot].chain_focus.clear_receipt()
+	readout_slot=i
+	var button:Button=huds[i].portrait_button if key=="chain" else huds[i].badge_button
+	cue.receipt(str(units[i].id),key,button.get_rect(),input_seconds)
+
+
 
 func soft_field() -> bool:
 	return stone.is_empty() and _parry_feedback_enabled()
 
 func field_depth() -> float:
-	return .33 if boss_guard < 1.0 else .18
+	# Lower the ceiling progressively. Keep the manual guard and chain distinct.
+	var boss:=boss_guard<1.
+	var depth:=.33 if boss else .18
+	if not soft_field():return depth
+	var fatigue:=smoothstep(2.,7.,float(field_casts))
+	var floor_factor:=.80 if boss else .69
+	return depth*lerpf(1.,floor_factor,fatigue)*(.58 if auto_skills else 1.)
 
 func advance_field_light(seconds: float) -> void:
 	if not soft_field():return
@@ -4253,6 +4280,9 @@ func advance_field_light(seconds: float) -> void:
 		goal = 1.
 	elif not _campaign_cast_caster().is_empty():
 		goal = .43 if campaign_cast_move=="skill" else 1.
+		# An assisted 2SP cast is a normal beat. No fullscreen exposure change.
+		if auto_skills:goal=minf(goal,.25)
+		elif boss_guard>=1. and field_casts>1:goal*=.87
 	# Leave a short bridge between consecutive casts. Death releases immediately.
 	elif chain_window.active() and not ended and story_outcome.is_empty():
 		goal = field_focus
@@ -4696,6 +4726,8 @@ func _sync_skill_huds(dt:float)->void:
 			cue.link_step=chain_window.phase+1 if i==focus and chain_window.guard_confirmed else 0
 			cue.link_total=chain_window.order.size()
 			cue.update_ack(input_seconds,ended or effect_level==2 or u.hp<=0 or input_paused)
+			context["precision"]=true
+			context["quiet_auto"]=auto_skills
 		huds[i].sync(u.sp,u.hp,MAX_HP if story_encounter.is_empty() else u.max_hp,u.hp>0,_free_to_cast(i) and skill_allowed,dt,can_input,context)
 		if not skill_allowed:huds[i].badge.hide()
 

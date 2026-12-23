@@ -3219,6 +3219,8 @@ func _reset_hunt_progress(on_reset: Callable) -> void:
 	next["hunt_cleared"] = 0
 	next[HUNT_CHAPTER_ONE.CLEARS_KEY] = {}
 	next.erase(HUNT_CHAPTER_ONE.BEST_STARS_KEY)
+	next.erase(AUTO153.MANUAL_STARS)
+	next.erase(AUTO153.KEY)
 	next.erase(HUNT_CHAPTER_ONE.FIRST_BATTLE_STARTED_KEY)
 	next[HUNT_CHAPTER_ONE.INTRO_SEEN_KEY] = false
 	if not model.commit(next):
@@ -3316,9 +3318,17 @@ func hunt_power_input_covered() -> bool:
 	return hunt_auto.locked or (is_instance_valid(hunt_power_ui) and hunt_power_ui.configuring)
 
 
+const AUTO153=preload("res://scripts/auto_mastery158.gd")
+func hunt_auto_available(route:int)->bool:
+	var n:=chapter_one_story_number(route)
+	if not hunt_stage_is_unlocked(route) or n<1:return false
+	var cleared:=chapter_one_story_completions()
+	if n>50:return bool(cleared.get(_hunt_auto_stage_key(route),false))
+	return HUNT_CHAPTER_ONE.is_unlocked(6,cleared) and (n>=6 or bool(cleared.get(_hunt_auto_stage_key(route),false)))
+
 func open_hunt_power_settings() -> void:
 	var key := _hunt_auto_stage_key(hunt_stage)
-	if screen != "hunt_select" or modal or hunt_power_input_covered() or not bool(chapter_one_story_completions().get(key, false)):
+	if screen != "hunt_select" or modal or hunt_power_input_covered() or not hunt_auto_available(hunt_stage):
 		return
 	_ensure_hunt_power_ui()
 	hunt_power_ui.open_settings(key)
@@ -3328,7 +3338,7 @@ func begin_hunt_power_lock(mode: int, count: int) -> void:
 	if screen != "hunt_select" or not is_instance_valid(hunt_power_ui) or not hunt_power_ui.configuring:
 		return
 	var key := _hunt_auto_stage_key(hunt_stage)
-	if key != hunt_power_ui.stage_key or not bool(chapter_one_story_completions().get(key, false)):
+	if key != hunt_power_ui.stage_key or not hunt_auto_available(hunt_stage) or hunt_preparing or modal:
 		return
 	if mode not in [HUNT_AUTOMATION.Mode.ADVANCE, HUNT_AUTOMATION.Mode.REPEAT]:
 		return
@@ -3340,7 +3350,15 @@ func begin_hunt_power_lock(mode: int, count: int) -> void:
 	next["hunt_auto_settings"] = plans
 	if model.commit(next):
 		hunt_power_ui.close_settings()
-
+		if chapter_one_story_number(hunt_stage) in range(1,51):
+			var destination:=hunt_stage
+			await _prepare_hunt_stage(destination)
+			if screen!="hunt" or hunt_stage!=destination or not is_instance_valid(hunt) or hunt.running:return
+			hunt_auto.begin(mode,count)
+			hunt_auto.handled_battle=0
+			hunt_auto.pending_stage=destination
+			hunt_power_ui.show_lock()
+			_present_hunt_power_status()
 
 func lock_hunt_screen() -> void:
 	if not is_instance_valid(hunt) or not hunt.can_open_hunt_power_settings() or hunt_power_input_covered():
@@ -3349,7 +3367,7 @@ func lock_hunt_screen() -> void:
 	hunt.clear_hunt_power_input()
 	var plans: Dictionary = model.state.get("hunt_auto_settings", {})
 	var plan: Dictionary = plans.get(_hunt_auto_stage_key(hunt_stage), {})
-	if not plan.is_empty() and hunt_auto.remaining <= 0:
+	if hunt_auto_available(hunt_stage) and not plan.is_empty() and hunt_auto.remaining <= 0:
 		hunt_auto.begin(int(plan.get("mode", 0)), int(plan.get("count", 1)))
 	if hunt_auto.remaining > 0:
 		hunt.enable_hunt_power_auto()
@@ -3361,6 +3379,7 @@ func lock_hunt_screen() -> void:
 func unlock_hunt_power_lock() -> void:
 	if hunt_preparing and hunt_auto.pending_stage >= 0:
 		hunt_preparation_cancelled = true
+	if is_instance_valid(hunt):hunt.cancel_timed_auto()
 	hunt_auto.stop()
 	hunt_auto.locked = false
 	if is_instance_valid(hunt_power_ui):
@@ -3380,6 +3399,8 @@ func _present_hunt_power_status() -> void:
 	if hunt_preparing and hunt_auto.pending_stage >= 0:
 		story = chapter_one_story_number(hunt_auto.pending_stage)
 		phase = "사냥 준비 중"
+	if is_instance_valid(hunt) and hunt.running and hunt.auto_seconds>0 and hunt_auto.status.is_empty():
+		status="자동사냥 Lv.%d  ·  %d%%  ·  %d초"%[hunt.auto_rank,preload("res://scripts/auto_mastery158.gd").odds(story,hunt.auto_rank),ceili(maxf(0.,hunt.auto_seconds-hunt.auto_age))]
 	hunt_power_ui.present_status(status, HUNT_CHAPTER_ONE.Expansion.caption(story)+" "+phase)
 
 
@@ -3389,6 +3410,7 @@ func _hunt_auto_stage_key(stage_id: int) -> String:
 
 
 func _hunt_auto_is_uncleared_boss(target: int) -> bool:
+	if chapter_one_story_number(target) in range(1,51):return false
 	if hunt_auto.mode != HUNT_AUTOMATION.Mode.ADVANCE:
 		return false
 	var encounter := HUNT_CHAPTER_ONE.encounter(chapter_one_story_number(target))
@@ -3398,6 +3420,7 @@ func _hunt_auto_is_uncleared_boss(target: int) -> bool:
 func _hunt_auto_entry_issue(target: int) -> String:
 	if not hunt_stage_is_unlocked(target):
 		return "자동 입장 가능한 사냥터가 없습니다."
+	if chapter_one_story_number(target) in range(1,51) and not hunt_auto_available(target):return "1-5 승리 후 자동사냥이 열립니다."
 	if _hunt_auto_is_uncleared_boss(target):
 		return "첫 보스전은 직접 시작해 주세요."
 	return HUNT_AUTOMATION.admission_issue(model.state, _hunt_auto_stage_key(target))
@@ -3555,8 +3578,12 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 	var story := chapter_one_story_number(hunt_stage)
 	var next := model.state.duplicate(true)
 	var mastery_changed:=false
-	if battle != null and story in preload("res://scripts/auto_mastery158.gd").BOSSES and is_instance_valid(battle.chapter_story_battle) and not battle.chapter_record_entry:
-		mastery_changed=preload("res://scripts/auto_mastery158.gd").earn(next,story,stars,battle.chapter_story_battle.assist_count>0)
+	var mark_changed:=false
+	var helped:bool=battle != null and battle.used_auto153()
+	if battle != null and story in range(1,51) and not battle.chapter_record_entry:
+		mark_changed=AUTO153.mark(next,HUNT_CHAPTER_ONE.ALL_KEYS[story-1],stars,helped)
+		if story in AUTO153.BOSSES and is_instance_valid(battle.chapter_story_battle):
+			mastery_changed=AUTO153.earn(next,story,stars,helped)
 	var progress := false
 	var best_improved := false
 	var meat_awarded := 0
@@ -3581,7 +3608,7 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 		if battle != null and stars >= 1 and stars <= 3:
 			var stage_key: String = HUNT_CHAPTER_ONE.ALL_KEYS[story - 1]
 			var best: Dictionary = next.get(HUNT_CHAPTER_ONE.BEST_STARS_KEY, {})
-			if stars > int(best.get(stage_key, 0)):
+			if not helped and stars > int(best.get(stage_key, 0)):
 				best[stage_key] = stars
 				next[HUNT_CHAPTER_ONE.BEST_STARS_KEY] = best
 				best_improved = true
@@ -3589,9 +3616,10 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 			var multipliers := [1.0,1.5,2.0]
 			meat_awarded = model.credit_hunt_meat(next, roundi(base * multipliers[stars-1]))
 			var prize:String={5:"handaxe",10:"chopper"}.get(story,"")
-			if progress and story>10:prize=HUNT_CHAPTER_ONE.Expansion.PRIZES.get(story,"")
-			if prize!="" and CraftRules.grant(next,prize):relic=prize
-	if (progress or best_improved or mastery_changed or meat_awarded > 0 or relic!="") and not model.commit(next):
+			# A first AUTO clear can open the next stage, but keeps the one-time relic for manual play.
+			if story>10 and (progress or best_improved):prize=HUNT_CHAPTER_ONE.Expansion.PRIZES.get(story,"")
+			if not helped and prize!="" and CraftRules.grant(next,prize):relic=prize
+	if (progress or best_improved or mastery_changed or mark_changed or meat_awarded > 0 or relic!="") and not model.commit(next):
 		toast("사냥 결과를 저장하지 못했습니다.")
 		return {}
 	if battle != null:
