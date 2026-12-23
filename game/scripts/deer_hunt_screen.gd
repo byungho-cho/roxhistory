@@ -6051,6 +6051,11 @@ func show_result() -> void:
 	running = false
 	battle_settings_button.hide()
 	battle_countdown.hide()
+	# Commit once and leave the final battle frame visible for one render.
+	# A retry or exit must never receive this screen's pending presentation.
+	if is_processing() and not reward.get("show_closing",false):
+		await get_tree().process_frame
+		if not is_inside_tree() or is_queued_for_deletion() or app.hunt!=self:return
 	# The result is composed over the same ground node and camera crop.
 	canvas.hide()
 	for hunter in hunters: hunter.set_enabled(false)
