@@ -2,9 +2,11 @@ extends DemoButton
 
 const SCENERY:=preload("res://scripts/era_art.gdshader")
 const CTA:=preload("res://assets/ui/v0158/chapter-start-bg.png")
-const NAMES:=["선사시대","고조선","삼국과 가야"]
-const BLURBS:=["한강 가에 피어난 첫 불씨","청동에 새긴 나라의 시작","세 나라가 열어 갈 새로운 길"]
+const NAMES:=["선사시대","고조선","삼국과 가야","남북국","고려","조선","근현대"]
+const BLURBS:=["한강 가에 피어난 첫 불씨","청동에 새긴 나라의 시작","세 나라가 열어 갈 새로운 길","북녘의 발해와 남녘의 신라","청자에 비친 천 년의 빛","한양에서 펼친 새 세상","오늘로 이어지는 발자취"]
 const FILES:=["pre","bronze","citadel"]
+var cover161:Texture2D
+var action161:=""
 var wind:MeshInstance2D
 var life:Control
 var era:int
@@ -25,6 +27,7 @@ var panel:Control
 var art_rect:Rect2
 
 func artwork()->Texture2D:
+	if era>=3:return cover161
 	var path:String="res://era_art/"+FILES[era]+".png"
 	if ResourceLoader.exists(path) and FileAccess.file_exists(path+".import"):
 		return load(path)
@@ -36,11 +39,11 @@ func artwork()->Texture2D:
 func setup(app:Node,index:int,horizontal:bool)->void:
 	era=index
 	wide=horizontal
-	enabled_era=era==0
+	enabled_era=action161!=""
 	disabled=false
 	focus_mode=Control.FOCUS_NONE
 	hint_text=NAMES[index]+" 이야기 미리보기."
-	accessibility_name="%d막 %s %s, "%[index+1,NAMES[index],["1~4장","5~8장","9~16장"][index]]+("첫 마을 선택" if enabled_era else "잠김, 미리보기")
+	accessibility_name="%d막 %s %s, "%[index+1,NAMES[index],""]+(action161 if enabled_era else "잠김, 미리보기")
 	for state in ["normal","hover","pressed","disabled","focus","hover_pressed"]:
 		add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	panel=Control.new()
@@ -51,7 +54,7 @@ func setup(app:Node,index:int,horizontal:bool)->void:
 	panel.modulate.a=.0
 	panel.position.y=18
 	var intro:=panel.create_tween()
-	intro.tween_interval(.075*era)
+	intro.tween_interval(.06*(era%3))
 	intro.tween_property(panel,"position:y",0.,.42).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	intro.parallel().tween_property(panel,"modulate:a",1.,.32)
 	frame=StyleBoxFlat.new()
@@ -87,7 +90,7 @@ func setup(app:Node,index:int,horizontal:bool)->void:
 	trim.mouse_filter=MOUSE_FILTER_IGNORE
 	panel.add_child(trim)
 	trim.draw.connect(paint)
-	emblem=[Color("993509"),Color("1a4740"),Color("673138")][era]
+	emblem=[Color("993509"),Color("1a4740"),Color("673138"),Color("864925"),Color("235658"),Color("67202b"),Color("363465")][era]
 	var band:=size.x*.58 if wide else size.x
 	var margin:=size.x-band
 	var center:=margin+band*.5
@@ -110,7 +113,7 @@ func setup(app:Node,index:int,horizontal:bool)->void:
 	legend=stamp(BLURBS[era],Rect2(margin,title_y+36,band,23),note_px,FigmaArt.BODY,Color("ffe7bc") if enabled_era else Color("d8d8d1"))
 	if enabled_era:
 		app.picture(panel,CTA,cta_box).stretch_mode=TextureRect.STRETCH_SCALE
-		stamp("첫 마을 선택",cta_box,mini(23,int(band*.085)),FigmaArt.TITLE,Color("4e2205"),false)
+		stamp(action161,cta_box,mini(23,int(band*.085)),FigmaArt.TITLE,Color("4e2205"),false)
 	else:
 		lockline=Control.new()
 		lockline.mouse_filter=MOUSE_FILTER_IGNORE
@@ -143,6 +146,7 @@ func reveal(show:bool)->void:
 		t.tween_property(legend,"modulate:a",1.,.22).from(.42)
 
 func _process(delta:float)->void:
+	if not visible:return
 	super._process(delta)
 	clock_s+=delta
 	response+=delta
@@ -208,7 +212,7 @@ func paint()->void:
 			trim.draw_circle(c+45*d,1.8,ink,true,-1,true)
 	else:
 		var flame:=hearth()
-		for n in 10:
+		for n in (10 if era==0 else 0):
 			var phase:=fposmod(n*.618+clock_s*(.78+.092*(n%4)),1.)
 			var ember:=flame+Vector2(5*sin(6.*n+phase*7.)+11*sin(n*26.)*phase,-phase*(37.+n*2.4))
 			if rim.grow(-3).has_point(ember):

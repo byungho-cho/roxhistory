@@ -193,7 +193,7 @@ func upper():
    stamp(1149,585,"개국서약 · 맹세 다시 보기",WINE)
   else:
    txt("개국서약  ·  천손가호",1149,615,26,INK,strong)
-   txt("6-10에서 단군왕검 합류 후 개방",1149,656,22,OCH,font)
+   txt("우람·새봄·단군왕검 합류 후 개방",1149,656,22,OCH,font)
  else:
   knot()
   page_title("특수 합동기","삼혼일격")

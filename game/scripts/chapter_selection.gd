@@ -18,36 +18,13 @@ func open()->void:
 	size=Vector2(app.w,app.h)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	app.stage.add_child(self)
-	var safe:Vector2=app.safe
-	var room:=size-safe*2
-	var vertical:=room.x<room.y*.95
-	var gap:=clampf(room.x*.021,12,24)
-	var tile:=Vector2.ZERO
-	if vertical:
-		tile=Vector2(room.x-12,minf(235,(room.y-102)/3))
-	else:
-		tile.y=minf(room.y-86,490)
-		tile.x=minf((room.x-2*gap-16)/3.0,tile.y*.716)
-		tile.y=minf(tile.y,tile.x*1.60)
-	tile=tile.floor()
-	var spread:=Vector2(0,tile.y+gap) if vertical else Vector2(tile.x+gap,0)
-	var start:=((size-tile-2*spread)*.5+Vector2(0,31)).round()
-	title_y=roundf((safe.y+start.y)*.5-3)
-	heading=FigmaArt.text(self,"역사의 길을 따라",Rect2(0,title_y-22,size.x,48),33,FigmaArt.TITLE,Color("fff1cc"))
-	heading.add_theme_color_override("font_shadow_color",Color("0e100efa"))
-	heading.add_theme_constant_override("shadow_offset_y",3)
-	heading.add_theme_constant_override("outline_size",5)
-	heading.add_theme_color_override("font_outline_color",Color("231810ee"))
-	for i in 3:
-		var card:=CARD.new()
-		card.name="Chapter%d"%(i+1)
-		card.position=start+i*spread
-		card.size=tile
-		add_child(card)
-		card.setup(app,i,vertical)
-		cards.push_back(card)
-		if i==0:card.pressed.connect(begin)
-		else:card.pressed.connect(inspect_era.bind("",i))
+	var reel=preload("res://scripts/reel161.gd").new()
+	add_child(reel)
+	reel.build(app,size,0,0,func(i):
+		if i==0:begin()
+		else:inspect_era("",i))
+	cards=reel.cards
+	title_y=reel.header
 	app.back_button(func():app.show_screen("title"))
 	fireside=AudioStreamPlayer.new()
 	fireside.stream=app.audio.site_fire.stream
@@ -82,17 +59,23 @@ func _draw()->void:
 
 func inspect_era(_reason:String,index:int)->void:
 	if app.screen!="chapter":return
-	for c in cards:c.reveal(c==cards[index])
+	cards[index].reveal(true)
 	app.audio.cue("folio_shift")
 	app.show_era("atlas",index)
 
 func begin()->void:
 	if app.screen!="chapter" or app.modal:return
 	if not app.settings.get_value("era253","opening",false):
-		await app.show_clips(["prelude","humans"])
+		var intro=preload("res://scripts/era253.gd").new()
+		intro.sequence=["first_home"]
+		intro.open(app,"sequence",-1)
+		await intro.returned
+		if intro.failed:
+			app.toast("시대 소개를 재생하지 못했어요.")
+			return
 		app.settings.set_value("era253","opening",true)
 		app.settings.save(app.prefs_path)
-	var source:Vector2=cards[0].position+cards[0].hearth()
+	var source:Vector2=cards[0].get_global_transform()*cards[0].hearth()
 	app.show_screen("region")
 	if is_instance_valid(app.region_selection.opening):
 		preload("res://scripts/era_ember.gd").new().start(source,app.region_selection)

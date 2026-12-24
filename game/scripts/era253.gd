@@ -28,13 +28,44 @@ var gallery=false
 var film:VideoStreamPlayer
 var stem:AudioStreamPlayer
 var film_panel:Control
-var pause_button:Button
+const Transport=preload("res://scripts/atlas_transport.gd")
+var pause_button
+var skip_button
+var birds:AudioStreamPlayer
+func controls():
+	paused=false
+	pause_button=Transport.new()
+	skip_button=Transport.new()
+	film_panel.add_child(pause_button)
+	film_panel.add_child(skip_button)
+	pause_button.configure("Pause",func():
+		if not closed and not busy and is_instance_valid(film_panel):pause_movie())
+	skip_button.configure("Skip",func():
+		if not closed and not busy and is_instance_valid(film_panel):finish())
 var live=false
 var paused=false
 var site=""
 var loading=0.
 var closed=false
 var busy=false
+const V=preload("res://scripts/views161.gd")
+const INK=preload("res://scripts/ink161.gd")
+var paper
+var reel_pos=-1.
+var book_only=false
+var book_page=false
+var return_to_cards=false
+var failed=false
+var intent=false
+var opening_bronze=false
+var country_pick=false
+var country_index=-1
+signal country_selected(index:int)
+func preview_pick(index):
+	if not country_pick or index not in [0,1,2]:return
+	country_index=index
+	atlas(2)
+	country_selected.emit(index)
 var resume=false
 var portrait=false
 
@@ -56,9 +87,15 @@ func open(owner,mode:String,index:int):
 	choosing=mode in ["cards","intro"]
 	standalone=mode=="site"
 	resume=mode=="intro"
-	if mode=="sequence":
+	if mode=="country_test161" and app.test_mode:
+		country_pick=true
+		atlas(2)
+	elif mode=="sequence":
 		sequence_mode=true
 		play(4)
+	elif mode=="book":
+		book_only=true
+		library()
 	elif mode=="review":
 		review=true
 		atlas(0)
@@ -74,7 +111,7 @@ func open(owner,mode:String,index:int):
 func layout():
 	if is_instance_valid(film_panel):fit_movie()
 	if not is_instance_valid(page):return
-	var box=Vector2(720,1120) if portrait else Vector2(1280,720)
+	var box=Vector2(1280,720)
 	var safe=Vector2(app.safe)
 	var scale_factor=minf((root.size.x-2*safe.x)/box.x,(root.size.y-2*safe.y)/box.y)
 	page.scale=Vector2.ONE*scale_factor
@@ -117,7 +154,8 @@ func text_at(parent,value,area,px,ink=IVORY,brush=false,left=false):
 	return l
 
 func button(parent,id,caption,area,action,gold=false,px=24):
-	var b=Button.new()
+	var b=DemoButton.new()
+	b.set_meta("prompt_still",true)
 	b.name=id
 	b.accessibility_name=caption
 	b.position=area.position
@@ -147,7 +185,7 @@ func clear_page():
 	if is_instance_valid(page):
 		page.hide()
 		page.queue_free()
-	portrait=root.size.x<root.size.y
+	portrait=false
 	page=Control.new()
 	root.add_child(page)
 	page.size=Vector2(720,1120) if portrait else Vector2(1280,720)
@@ -160,56 +198,129 @@ func cards():
 		choosing=true
 	gallery=true
 	clear_page()
-	var w=page.size.x
+	archive=false
+	book_page=false
 	image(page,"base.webp",Rect2(Vector2.ZERO,page.size))
-	rect(page,Rect2(Vector2.ZERO,page.size),Color("051421ca"))
-	text_at(page,"역사의 길을 따라",Rect2(0,21,w,75),62,IVORY,true)
-	text_at(page,"4장 완료   ·   촌장집 Lv.5 완공" if choosing else "현생   ·   "+TITLES[current],Rect2(0,98,w,36),24,GOLD)
-	button(page,"Back","닫기",Rect2(w-124,26,102,56),close)
-	for i in 3:
-		var active=i==(1 if choosing else current)
-		var pos=Vector2(40,158+i*308) if portrait else Vector2(105+i*365,160 if active else 192)
-		var sz=Vector2(640,280) if portrait else Vector2(340,510 if active else 450)
-		var c=button(page,"Era"+str(i),"",Rect2(pos,sz),choose.bind(i),active)
-		var caption="고조선 개막" if choosing and i==1 else ("현재 전도 보기" if active else ("지난 이야기" if i==0 else "미리보기"))
-		c.accessibility_name=TITLES[i]+" "+SPANS[i]+" "+caption
-		var area=Rect2(6,6,255,268) if portrait else Rect2(6,6,328,sz.y-12)
-		var art=image(c,["pre.webp","bronze.webp","citadel.webp"][i],area)
-		art.modulate=Color.WHITE if active else Color(.78,.8,.84)
-		var x=265 if portrait else 6
-		var width=369 if portrait else 328
-		rect(c,Rect2(x,6 if portrait else sz.y-205,width,268 if portrait else 199),Color("071922ed"))
-		var label=["여정 완료","새 시대","미래  ·  잠금"][i] if choosing else ("현생" if active else ("전생" if i<current else "미래  ·  잠금"))
-		rect(c,Rect2(x+65,24,width-130,42),Color("954622ed") if active else Color("0b1f2cee"))
-		text_at(c,label+"  "+SPANS[i],Rect2(x,23,width,44),20,GOLD)
-		text_at(c,TITLES[i],Rect2(x,sz.y-202,width,76),54,IVORY,true)
-		text_at(c,["한강 가에 피어난 첫 불씨","마을을 넘어, 나라의 시대로","세 갈래의 길, 새로운 인연"][i],Rect2(x,sz.y-130,width,36),21)
-		rect(c,Rect2(x+20,sz.y-80,width-40,56),GOLD if active else Color("24414a"))
-		var cta=text_at(c,caption,Rect2(x,sz.y-80,width,56),25,Color("402109") if active else IVORY)
-		cta.add_theme_constant_override("outline_size",0)
-		if active and not app.reduced_ui_motion():
-			var tween=c.create_tween().set_loops()
-			tween.tween_property(art,"modulate",Color(1.11,1.07,1.),1.5)
-			tween.tween_property(art,"modulate",Color.WHITE,1.5)
-
-func choose(i):
-	if closed or is_instance_valid(film_panel):return
-	if choosing and i==1:
-		if not app.model.era_advance("intro"):
-			text_at(page,"저장하지 못했어요. 다시 선택해 주세요.",Rect2(0,page.size.y-44,page.size.x,40),20)
-			return
+	rect(page,Rect2(Vector2.ZERO,page.size),Color("051421ba"))
+	var reel=preload("res://scripts/reel161.gd").new()
+	page.add_child(reel)
+	var active=1 if choosing else current
+	reel.build(app,page.size,active,reel_pos if reel_pos>=0 else max(0,active-1),func(i):
+		reel_pos=reel.goal
+		return_to_cards=true
+		if i==1 and choosing and not Dawn.seen(app.model,"bronze_intro161"):
+			opening_bronze=true
+			story(3)
+		else:atlas(i),choosing)
+	text_at(page,"역사의 길을 따라",Rect2(313,reel.header-30,654,58),37)
+	button(page,"Back","닫기",Rect2(1131,29,110,50),close)
+const Founders=preload("res://scripts/founders162.gd")
+var founder_cache={}
+var focused162=false
+var layer162=""
+func pick162(j):
+	if intent or closed or layer162!="" or busy:return
+	if country_pick and j>0:preview_pick(j-1)
+	elif choosing and viewed==1 and j==0:
+		focused162=true
+		atlas(1)
+func preview162():
+	if country_pick and country_index in [0,1,2] and layer162=="" and not intent and not closed:
+		layer162="trio"
+		Founders.overlay(self,layer162,country_index+1)
+		return
+	if not focused162 or layer162!="" or intent or viewed!=1:return
+	layer162="cut"
+	Founders.overlay(self,layer162,0)
+func dismiss162():
+	if layer162 not in ["trio","cut","demo"]:return
+	layer162=""
+	atlas(viewed)
+func confirm162():
+	if layer162!="" or intent or closed:return
+	if country_pick and country_index in [0,1,2] and app.test_mode:
+		land165("demo",country_index+1)
+	elif focused162 and viewed==1 and choosing:confirm_country()
+func proceed162():
+	if layer162=="demo":dismiss162()
+	elif layer162=="joined":
+		layer162=""
 		begin_gate(true)
-	else:atlas(i)
+func confirm_country():
+	if busy or not focused162 or not choosing or intent or closed or viewed!=1 or not app.model.era_ready():return
+	var already_owned:=HeroGrowth.owns(app.model.state,"dangun")
+	intent=true
+	if not app.model.era_advance("intro"):
+		intent=false
+		app.toast("개막 기록을 저장하지 못했어요.")
+		return
+	land165("existing" if already_owned else "joined",0)
+# Move the map and the anchored landmark together. The outer safe-area layout stays independent.
+func land165(next:String,index:int):
+	if busy or closed:return
+	busy=true
+	layer162="travel"
+	var field=page.get_node("Court165")
+	var board=field.court
+	var source=board.pins[board.active]
+	var center=source[1]-Vector2(0,source[0][6]*board.PALACE_SCALE*.45)
+	var base=page.get_node("AtlasBase")
+	var shield=rect(page,Rect2(-3000,-3000,7280,6720),Color(0,0,0,0))
+	shield.mouse_filter=Control.MOUSE_FILTER_STOP
+	field.get_node("Return").hide()
+	field.sheet.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	field.sheet.process_mode=Node.PROCESS_MODE_DISABLED
+	var veil=TextureRect.new()
+	veil.texture=board.bloom
+	veil.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	veil.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	page.add_child(veil)
+	var step=func(t):
+		var w=smoothstep(.04,.96,t) if not board.low else 0.
+		var scale165=1.+1.37*w
+		var aim=center.lerp(Vector2(640,360),w)
+		var delta165=aim-center*scale165
+		board.position=delta165
+		board.scale=Vector2.ONE*scale165
+		base.position=delta165-Vector2(640,360)*scale165
+		base.scale=board.scale
+		field.sheet.modulate.a=1.-smoothstep(0.,.28,t)
+		board.depart=smoothstep(.04,.32,t)
+		board.queue_redraw()
+		var r=50.+w*w*545.
+		veil.position=aim-Vector2.ONE*r
+		veil.size=Vector2.ONE*r*2.
+		veil.modulate=Color(1.,.68,.22,0. if board.low else .30*pow(maxf(0.,sin(PI*t)),3.))
+		shield.color=Color(.02,.05,.08,smoothstep(.79,.995,t))
+	step.call(0.)
+	await page.create_tween().tween_method(step,0.,1.,.16 if board.low else .98).finished
+	if closed:return
+	field.hide()
+	base.hide()
+	veil.hide()
+	shield.hide()
+	layer162=next
+	busy=false
+	if next=="existing":
+		layer162=""
+		begin_gate(true)
+		return
+	Founders.overlay(self,next,index)
 
+
+func library():
+	book_page=true
+	V.archive(self)
 func read_chapter(n:int):
 	archive=true
+	book_page=false
 	app.dawn158.silence()
 	clear_page()
 	var w=page.size.x
 	var y=page.size.y*.5
 	image(page,"base.webp",Rect2(Vector2.ZERO,page.size))
 	rect(page,Rect2(Vector2.ZERO,page.size),Color("041821dc"))
-	button(page,"Return","전도로",Rect2(w-163,36,132,58),atlas.bind(0))
+	button(page,"Return","목록으로",Rect2(w-163,36,132,58),library)
 	text_at(page,"제1막 문명의 새벽   ·   제%d장"%n,Rect2(0,y-254,w,46),26,GOLD)
 	text_at(page,Dawn.TITLES[n-1],Rect2(0,y-196,w,85),64,IVORY,true)
 	text_at(page,Dawn.LOCATIONS[n-1]+"   /   관련 유물   "+Dawn.RELICS[n-1],Rect2(0,y-100,w,50),24)
@@ -226,78 +337,15 @@ func revisit(ids):
 	play(4)
 
 func atlas(i):
-	archive=false
-	app.dawn158.silence()
-	gallery=false
-	viewed=i
-	clear_page()
-	var w=page.size.x
-	var y=page.size.y-117
-	var map=Control.new()
-	page.add_child(map)
-	map.size=Vector2(1280,720)
-	if portrait:
-		map.position=Vector2(-368,66)
-		map.scale=Vector2.ONE*.88
-	image(map,"field.webp",Rect2(0,0,1280,720))
-	if i==1:image(map,"influence.png",Rect2(0,0,1280,720)).modulate.a=.64
-	if not portrait:
-		for n in 60:
-			rect(map,Rect2(n*10,0,10,720),Color(.015,.07,.10,.97*(1.-smoothstep(245.,600.,n*10.))))
-	rect(page,Rect2(0,y,w,117),Color("061d28f5"))
-	text_at(page,"海   해동여지도",Rect2(38,24,248,58),30,GOLD,false,true)
-	button(page,"List","시대 목록",Rect2(w-316,24,168,56),cards)
-	button(page,"Back","닫기",Rect2(w-136,24,106,56),back)
-	text_at(page,"현재 시대  ·  "+TITLES[current],Rect2(w-295,88,278,40),22)
-	var base=701 if portrait else 141
-	text_at(page,period(i)+"   /   "+SPANS[i],Rect2(44,base,355,34),23,GOLD,false,true)
-	text_at(page,"문명의 새벽" if i==0 else TITLES[i],Rect2(42,base+37,381,93),60,IVORY,true,true)
-	var copy=text_at(page,["강가와 바닷가에 남은\n첫 터전의 기억을 펼쳐 보세요.","마을과 마을이 하나로 모여\n한 나라의 역사를 엽니다.","삼국의 건국 이야기와\n가야의 발자취를 만납니다."][i],Rect2(44,base+136,368,92),24,IVORY,false,true)
-	var actions=Vector2(374,base+36) if portrait else Vector2(44,base+240)
-	if i==0:
-		copy.text="제1막   ·   선사시대"
-		copy.position.y=base+105
-		copy.size.y=36
-		for n in 4:
-			var line="%d장  %s   ·   %s"%[n+1,Dawn.TITLES[n],Dawn.LOCATIONS[n]]
-			button(page,"History"+str(n+1),line,Rect2(36,base+145+n*36,330 if portrait else 365,34),read_chapter.bind(n+1),false,16 if portrait else 18)
-		if not portrait:actions.y+=55
-		if review:
-			var strip=rect(page,Rect2(0 if portrait else 352,base-74 if portrait else y-55,w if portrait else w-352,48),Color('081923bc'))
-			var sub=text_at(page,"",Rect2(0 if portrait else 352,base-74 if portrait else y-55,w if portrait else w-352,48),19)
-			sub.hide()
-			strip.hide()
-			sub.visibility_changed.connect(func():strip.visible=sub.visible)
-			app.dawn158.review(sub)
-			review=false
-		for j in 3:
-			button(page,"Site"+str(j),NAMES[j]+"    이야기 보기",Rect2(actions+Vector2(0,j*54),Vector2(294,48)),play.bind(j))
-			var spot=[Vector2(786,403),Vector2(881,574),Vector2(790,438)][j]
-			rect(map,Rect2(spot-Vector2(6,6),Vector2(12,12)),GOLD)
-			var at=spot+Vector2(18,-48 if j==0 else (-64 if j==1 else 0))
-			button(map,"Pin"+str(j),NAMES[j],Rect2(at,Vector2(128,48)),play.bind(j),false,22)
-	elif i==1:
-		text_at(map,"고조선",Rect2(580,212,172,80),52,IVORY,true)
-		text_at(page,"세력 범위는 이해를 돕기 위한 개략도입니다.",Rect2(w-485,y-46,466,35),18)
-		if current==0 and app.screen=="play":
-			text_at(page,app.model.era_lock(),Rect2(44,base+320,520,40),19,GOLD,false,true)
-		if current==1:button(page,"Replay","개막 이야기 다시보기",Rect2(actions,Vector2(298,62)),begin_gate.bind(false),true)
-		else:button(page,"ToCards","시대 목록으로",Rect2(actions,Vector2(298,62)),cards,true)
-	else:
-		for item in [["고구려",678,260],["백제",768,502],["신라",896,475],["가야",845,554]]:
-			text_at(map,item[0],Rect2(item[1]-78,item[2]-33,156,66),45,IVORY,true)
-		button(page,"Now","현생으로 돌아가기" if not choosing else "시대 목록으로",Rect2(actions,Vector2(298,62)),cards if choosing else atlas.bind(current),true)
-	for j in 3:
-		button(page,"Time"+str(j),period(j)+"\n"+TITLES[j],Rect2(15+w*j/3.,y+17,w/3.-30,82),atlas.bind(j),i==j,22)
-
-func period(i):
-	if choosing:return ["여정 완료","개막 대기","미래"][i]
-	return "현생" if i==current else ("전생" if i<current else "미래")
+	book_page=false
+	V.show(self,i)
+	if not country_pick and not choosing and app.screen=="play" and not return_to_cards:
+		button(page,"Cards","시대 목록",Rect2(1037,616,190,57),cards,false,22)
 
 var movie_id=-1
 func begin_gate(fresh):
 	if is_instance_valid(film_panel):return
-	sequence=["gojoseon","title_gate"]
+	sequence=["title_gate"] if Dawn.seen(app.model,"bronze_intro161") else ["gojoseon","title_gate"]
 	play(4,fresh)
 
 func play(index,fresh=false):
@@ -305,7 +353,15 @@ func play(index,fresh=false):
 		begin_gate(fresh)
 		return
 	if closed or is_instance_valid(film_panel) or index<0 or index>4:return
+	failed=false
+	if index<3:
+		story(index)
+		return
 	live=fresh
+	if index==4 and not sequence.is_empty() and sequence.front()=="first_home":
+		sequence.pop_front()
+		story(4)
+		return
 	movie_id=index
 	app.dawn158.silence()
 	if is_instance_valid(page):
@@ -329,8 +385,7 @@ func play(index,fresh=false):
 		snd=file+".ogg"
 	if ResourceLoader.exists(snd):stem.stream=load(snd)
 	if ResourceLoader.exists(file+".ogv"):film.stream=load(file+".ogv")
-	pause_button=button(film_panel,"Pause","일시정지",Rect2(32,24,147,58),pause_movie)
-	button(film_panel,"Skip","건너뛰기",Rect2(0,24,156,58),finish)
+	controls()
 	fit_movie()
 	paused=false
 	loading=0.
@@ -338,19 +393,81 @@ func play(index,fresh=false):
 		film.finished.connect(finish.bind(true))
 		film.play()
 		if stem.stream:stem.play()
-	else:finish.call_deferred()
+	else:
+		failed=true
+		finish.call_deferred()
+
+func story(index):
+	failed=false
+	movie_id=index
+	app.dawn158.silence()
+	if is_instance_valid(page):
+		page.hide()
+		page.process_mode=Node.PROCESS_MODE_DISABLED
+	film_panel=ColorRect.new()
+	film_panel.color=Color("041822")
+	root.add_child(film_panel)
+	film_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	paper=INK.new()
+	stem=AudioStreamPlayer.new()
+	stem.bus=&"SFX"
+	film_panel.add_child(stem)
+	if index==3:
+		INK.backdrop(film_panel,1,3,root.size)
+		paper.build(film_panel,index)
+	elif not paper.create_spread(film_panel,index,app.reduced_ui_motion()):
+		paper.free()
+		paper=null
+		failed=true
+		finish.call_deferred()
+		return
+	controls()
+	loading=0.
+	fit_movie()
+	if index==4:
+		stem.stream=preload("res://assets/audio/d0004-approved/river-flow.wav")
+		stem.bus=&"Environment"
+		stem.volume_db=-24.
+		birds=AudioStreamPlayer.new()
+		birds.stream=preload("res://assets/audio/d0004-approved/bird-calls.wav")
+		birds.bus=&"Environment"
+		birds.volume_db=-15.
+		film_panel.add_child(birds)
+		birds.play()
+	else:
+		var file=Dawn.DIR+"gojoseon_mix.ogg" if index==3 else DIR+["01_jeongok","02_dongsam","03_amsa"][index]+"_sfx.ogg"
+		if not ResourceLoader.exists(file):
+			failed=true
+			finish.call_deferred()
+			return
+		stem.stream=load(file)
+	stem.play()
 
 func fit_movie():
 	var sz=root.size
+	var safe=Vector2(app.safe)
+	var bounds=Rect2(safe,sz-2.*safe)
+	if is_instance_valid(paper):
+		var fac=maxf(.01,minf(bounds.size.x/1280.,bounds.size.y/720.))
+		paper.scale=Vector2.ONE*fac
+		paper.position=(sz-paper.size*fac)*.5
+		var bg=paper.surface if paper.surface!=null else film_panel.get_child(1)
+		bg.size=sz
+		if paper.surface!=null:bg.material.set_shader_parameter("logical_size",sz/fac)
+		else:bg.material.set_shader_parameter("aspect",sz.aspect())
+		Transport.arrange(pause_button,skip_button,Rect2(paper.position,paper.size*fac),false)
+		return
+	if not is_instance_valid(film):return
 	film.size=Vector2(16,9)*minf(sz.x/16.,sz.y/9.)
 	film.position=(sz-film.size)*.5
-	film_panel.get_node("Skip").position.x=sz.x-190-app.safe.x
-	pause_button.position.x=32+app.safe.x
+	Transport.arrange(pause_button,skip_button,bounds.intersection(Rect2(film.position,film.size)),clip.begins_with("end"))
 
 func pause_movie():
 	paused=not paused
-	pause_button.text="계속 보기" if paused else "일시정지"
-	film.paused=paused
+	pause_button.set_paused(paused)
+	skip_button.set_paused(paused)
+	if is_instance_valid(film):film.paused=paused
+	if is_instance_valid(birds):birds.stream_paused=paused
 	stem.stream_paused=paused
 
 func _notification(what):
@@ -361,16 +478,33 @@ func _process(delta):
 	if closed or not is_instance_valid(film_panel):return
 	if not app.application_active and not paused:pause_movie()
 	if not paused:
+		if is_instance_valid(paper):
+			loading+=delta
+			if stem.playing and loading>.45 and absf(stem.get_playback_position()-loading)>.19:stem.seek(loading)
+			if movie_id==4:
+				var gain=smoothstep(0.,.65,loading)*(1.-smoothstep(7.35,8.4,loading))
+				stem.volume_db=-6.-28.*(1.-gain)
+				if is_instance_valid(birds):birds.volume_db=-13.-26.*(1.-gain)
+			paper.t=loading
+			paper.queue_redraw()
+			if loading>=paper.duration:finish(true)
+			return
 		if stem.playing and loading>.45 and absf(stem.get_playback_position()-film.stream_position)>.18:
 			stem.seek(film.stream_position)
 		loading+=delta
-		if loading>1.2 and (not film.is_playing() or (loading>4. and film.stream_position<=0.)):finish()
+		if loading>1.2 and (not film.is_playing() or (loading>4. and film.stream_position<=0.)):
+			failed=true
+			finish()
 
 func finish(natural=false):
 	if closed or busy or not is_instance_valid(film_panel):return
 	busy=true
 	stem.stop()
-	film.stop()
+	if is_instance_valid(birds):birds.stop()
+	birds=null
+	if is_instance_valid(film):film.stop()
+	film=null
+	paper=null
 	film_panel.hide()
 	film_panel.queue_free()
 	film_panel=null
@@ -381,7 +515,11 @@ func finish(natural=false):
 		busy=false
 		play(4,live)
 		return
-	if sequence_mode:
+	if opening_bronze:
+		opening_bronze=false
+		if not failed and not Dawn.mark(app.model,"bronze_intro161"):app.toast("소개 시청 기록을 저장하지 못했어요.")
+		atlas(1)
+	elif sequence_mode:
 		close()
 	elif live:
 		app.era_wave_requested=true
@@ -393,19 +531,34 @@ func finish(natural=false):
 			app.toast("저장하지 못했어요. 마을에서 다시 시도해 주세요.")
 		close()
 	elif standalone:
-		app.settings.set_value("era253",REGIONS[movie_id],true)
-		app.settings.save(app.prefs_path)
+		var key=REGIONS[movie_id]
+		var first=not app.settings.get_value("era253",key,false)
+		if not failed:
+			app.settings.set_value("era253",key,true)
+			if app.settings.save(app.prefs_path)!=OK:
+				app.settings.set_value("era253",key,false)
+				first=false
+			if first and is_instance_valid(app.region_selection):app.region_selection.tour.record(key)
 		close()
 	else:
+		if movie_id<3 and not failed and app.screen=="relic_codex" and not Dawn.seen(app.model,REGIONS[movie_id]):
+			if Dawn.mark(app.model,REGIONS[movie_id]) and book_page:library()
 		page.process_mode=Node.PROCESS_MODE_INHERIT
 		page.show()
 	busy=false
 
 func back():
+	if layer162=="joined":proceed162();return
+	if layer162!="":dismiss162();return
+	focused162=false
 	if is_instance_valid(film_panel):finish()
-	elif archive:atlas(0)
-	elif choosing and not gallery:cards()
-	elif not gallery and viewed!=current:atlas(current)
+	elif archive and not book_page:library()
+	elif book_page:
+		if book_only:close()
+		else:atlas(0)
+	elif gallery:close()
+	elif return_to_cards:cards()
+	elif app.screen=="chapter":close()
 	else:close()
 
 func close():

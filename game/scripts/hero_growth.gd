@@ -58,6 +58,10 @@ static func cap(state:Dictionary,id:String="")->int:
 	return 5*clampi(int(state.get("hunt_entered_chapter",1)),1,4)
 
 static func owns(state: Dictionary, id: String) -> bool:
+	# A founder can be owned before a playable combat kit is available.
+	if id=="dangun":
+		var retained:Variant=state.get(Story.RECRUITS_KEY,[])
+		return retained is Array and id in retained
 	var raw: Variant = state.get(Story.CLEARS_KEY, {})
 	var clears: Dictionary = raw if raw is Dictionary else {}
 	var actual := Story.replay_opening_party(clears, state.get(Story.RECRUITS_KEY, []))
@@ -72,7 +76,7 @@ static func read(state: Dictionary, id: String) -> Dictionary:
 static func valid_save(value: Variant) -> bool:
 	if not value is Dictionary: return false
 	for id in value:
-		if id not in HEROES or not value[id] is Dictionary: return false
+		if (id not in HEROES and id != "dangun") or not value[id] is Dictionary: return false
 		var hero: Dictionary = value[id]
 		if not BuildingRules.valid_number(hero.get("level"), 1, BuildingRules.MAX_RESOURCE, true): return false
 		if not BuildingRules.valid_number(hero.get("xp"), 0, BuildingRules.MAX_RESOURCE, true): return false
@@ -114,7 +118,7 @@ static func needed_at(level: int) -> int:
 	return XP_TO_NEXT[level - 1] if level > 0 and level < MAX_LEVEL else 0
 
 static func can_feed(state: Dictionary, id: String) -> bool:
-	return int(state.get("meat", 0)) > 0 and owns(state, id) and int(read(state, id).level) < cap(state,id)
+	return int(state.get("meat", 0)) > 0 and id in HEROES and owns(state, id) and int(read(state, id).level) < cap(state,id)
 
 ## Planned fast-repeat batch is based on the current level's full XP cost.
 static func fast_feed_cap(level: int) -> int:

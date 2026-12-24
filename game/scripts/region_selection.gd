@@ -45,6 +45,7 @@ var arm_delay:=0.0
 const ARM_TIME:=.48
 
 var opening:Node2D
+var tour
 var reveal_age:=0.0
 var kindle:=1.0
 var card_home:Vector2
@@ -174,6 +175,10 @@ func _ready() -> void:
 	if saved.get("arming",false):_guard_start()
 	if not atlas_map:app.audio.region_site=selected
 	for button in [back,guide,reset]:button.enable_art_feedback()
+	if not atlas_map:
+		tour=preload("res://scripts/tour161.gd").new()
+		add_child(tour)
+		tour.build(self,subtitle)
 	trace_state("ready")
 
 func update_markers() -> void:
@@ -331,7 +336,7 @@ func end_pointer(index:int,at:Vector2) -> void:
 		for key in REGIONS:
 			if markers.contains(key,at):
 				select_region(key)
-				if not atlas_map and not app.settings.get_value("era253",key,false):
+				if not atlas_map and is_instance_valid(tour) and tour.offer(key):
 					app.show_era("site",["jeongok","dongsam","amsa"].find(key))
 				break
 		# Empty map taps retain the selected card; only its explicit close dismisses it.

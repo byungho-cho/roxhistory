@@ -53,16 +53,31 @@ vec2 hinge(vec2 p,vec2 pivot,float a){
     float s=sin(a), c=cos(a);
     return pivot+mat2(vec2(c,s),vec2(-s,c))*(p-pivot);
 }
-// Cel outlines along the underside. Use the exposed riverbank as the plate behind the elbow.
-float underside(float x){
-    float a=mix(994.,976.,smoothstep(706.,753.,x));
-    a=mix(a,928.,clamp((x-753.)/49.,0.,1.));
-    a=mix(a,884.,clamp((x-802.)/45.,0.,1.));
-    a=mix(a,831.,clamp((x-847.)/38.,0.,1.));
-    a=mix(a,813.,clamp((x-885.)/9.,0.,1.));
-    a=mix(a,791.,clamp((x-894.)/105.,0.,1.));
-    a=mix(a,768.,clamp((x-999.)/44.,0.,1.));
-    return mix(a,743.,clamp((x-1043.)/34.,0.,1.));
+// Silhouette of the raised forearm, in original plate coordinates.
+float mask_arm(sampler2D tex, vec2 p){
+ vec3 src=texture(tex,p/vec2(1122.,1402.)).rgb;
+ // Background highlights are neutral or cool blue. Keep outline by geometric clipping.
+ float h=smoothstep(675.,681.,p.x)*(1.-smoothstep(1081.,1085.,p.x));
+ float top=878.-clamp((p.x-701.)*.89,0.,32.);
+ top=mix(top,755.,clamp((p.x-737.)/95.,0.,1.));
+ top=mix(top,718.,clamp((p.x-834.)/14.,0.,1.));
+ top=mix(top,695.,clamp((p.x-848.)/56.,0.,1.));
+ top=mix(top,662.,clamp((p.x-904.)/35.,0.,1.));
+ top=mix(top,665.,clamp((p.x-940.)/10.,0.,1.));
+ top=mix(top,680.,clamp((p.x-949.)/6.,0.,1.));
+ if(p.x>955.)top=718.+4.*smoothstep(955.,985.,p.x)-7.*smoothstep(985.,1040.,p.x)+10.*smoothstep(1042.,1069.,p.x);
+ if(p.x<701.)top=878.+.39*(p.x-701.);
+ float bot=996.-.19*abs(726.-p.x);
+ bot=mix(bot,926.,clamp((p.x-739.)/64.,0.,1.));
+ bot=mix(bot,848.,clamp((p.x-811.)/55.,0.,1.));
+ bot=mix(bot,813.,clamp((p.x-864.)/25.,0.,1.));
+ bot=mix(bot,803.,clamp((p.x-890.)/65.,0.,1.));
+ bot=mix(bot,795.,clamp((p.x-955.)/40.,0.,1.));
+ bot=mix(bot,765.,clamp((p.x-995.)/49.,0.,1.));
+ bot=mix(bot,747.,clamp((p.x-1045.)/32.,0.,1.));
+ float warm=smoothstep(-.02,.07,src.r-src.b);
+ float ink=1.-smoothstep(.15,.33,max(src.g,src.b));
+ return h*max(warm,ink)*smoothstep(top-6.,top-2.,p.y)*(1.-smoothstep(bot+2.,bot+6.,p.y));
 }
 
 void fragment(){
@@ -78,34 +93,24 @@ void fragment(){
 	vec3 col=texture(TEXTURE,p).rgb;
 	if(!still){
 		// Breathing lift, held still at the waist. Keep the entire face rigid.
-		float body=(1.-smoothstep(784.,1130.,xy.y))*(1.-smoothstep(562.,705.,xy.x));
-		body*=smoothstep(37.,129.,xy.y);
+		float body=(1.-smoothstep(784.,1130.,xy.y))*(1.-smoothstep(515.,625.,xy.x));
+		body*=smoothstep(207.,352.,xy.y)*smoothstep(-.015,.13,col.r-col.b);
 		sample_pos.y+=4.15*inhaling*body;
 		col=texture(TEXTURE,sample_pos/dims).rgb;
-		if(xy.x>669. && xy.y>574. && xy.y<1020.){
-			vec2 q=hinge(xy,vec2(709.,932.),.052*welcome+.009*inhaling);
-			q=hinge(q,vec2(857.,799.),.032*ease_bell(beat,.45,1.14,2.29)*smoothstep(823.,896.,q.x));
-			float under=underside(q.x)+12.*(1.-smoothstep(749.,787.,q.x));
-			// Do not stretch the water into the negative space above or below the hand.
-			float clearance=underside(xy.x)-xy.y;
-			float free_edge=1.-smoothstep(1080.,1092.,q.x);
-			float top=mix(799.,701.,smoothstep(774.,889.,q.x));
-			top=mix(top,656.,smoothstep(887.,938.,q.x));
-			top=mix(top,707.,smoothstep(982.,1010.,q.x));
-			free_edge*=smoothstep(top-28.,top-1.,q.y);
-
-			float inside=smoothstep(685.,747.,xy.x)*smoothstep(581.,642.,q.y);
-			float overlap=(1.-smoothstep(under+2.,under+8.,q.y))*free_edge;
-			vec2 plate=vec2(xy.x,xy.y+43.);
-			// Crossfade samples at the boundary, never interpolate remote UVs.
-			float back=smoothstep(-18.,-9.,clearance)*smoothstep(683.,749.,xy.x);
-			back*=1.-smoothstep(1082.,1099.,xy.x);
-			back*=1.-smoothstep(34.,49.,clearance);
-			vec3 water=texture(TEXTURE,plate/dims).rgb;
-			vec3 arm=texture(TEXTURE,q/dims).rgb;
-			vec3 bank=mix(col,water,back*smoothstep(.0,.017,.052*welcome+.009*inhaling));
-			col=mix(col,mix(bank,arm,overlap),inside);
-		}
+  if(xy.x>690. && xy.y>620. && xy.y<1002.){
+    float a=.027*welcome*smoothstep(690.,812.,xy.x);
+    vec2 q=hinge(xy,vec2(716.,962.),a);
+    float old=mask_arm(TEXTURE,xy);
+    float moved=mask_arm(TEXTURE,q);
+    vec3 bank=col;
+    if(old>.0 && moved<1.){
+      // Only reveal the strip behind the arm. Uncovered scenery stays in world coordinates.
+      vec2 uv_bg=xy+vec2(0.,16.);
+      if(mask_arm(TEXTURE,uv_bg)>.25)uv_bg.y+=20.;
+      bank=mix(col,texture(TEXTURE,uv_bg/dims).rgb,old);
+    }
+    col=mix(bank,texture(TEXTURE,q/dims).rgb,moved);
+  }
 	}
 	if(!still && xy.x>315. && xy.x<584. && xy.y>525. && xy.y<657.)col=wink(col,sample_pos,t);
 	vec2 sun=(p-vec2(.219,.08))*vec2(1.,1.25);

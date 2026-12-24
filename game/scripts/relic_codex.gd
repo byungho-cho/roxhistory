@@ -405,6 +405,9 @@ func _ready() -> void:
 	study_controls.add_child(book_navigation)
 	var close := QuestRewards.gold_button(app,study_controls,"HaedongStudyClose",STUDY_CLOSE_RECT,_leave_study)
 	QuestRewards.caption(app,close,"닫기",Rect2(Vector2.ZERO,STUDY_CLOSE_RECT.size),21,Color("4e321a"))
+	var shelf=QuestRewards.gold_button(app,study_controls,"Atlas161",Rect2(1244,879,226,47),func():
+		if current_book<0 and not animating:app.show_era("book"))
+	QuestRewards.caption(app,shelf,"해동여지도",Rect2(0,0,226,47),22,Color("4e321a"))
 	resized.connect(_fit)
 	_fit()
 
@@ -884,7 +887,7 @@ var skipped_ahead:=false
 func _play_record() -> void:
 	if animating or is_instance_valid(player) or not _can_play(): return
 	if chapter<4:
-		await app.show_clips(["prelude","humans","title1"] if chapter==0 else ["title"+str(chapter+1)])
+		await app.show_clips(["title"+str(chapter+1)])
 		if not is_inside_tree():return
 	var stream := load(CHAPTER_RECORD_PLAYBACK.video_path(chapter+1)) as VideoStream
 	if stream == null:
@@ -1007,6 +1010,9 @@ func sync_record_playback() -> void:
 	pause_mark.visible = not chapter_record.user_paused
 
 func _process(delta: float) -> void:
+	if is_instance_valid(study_controls) and study_controls.has_node("Atlas161"):
+		study_controls.get_node("Atlas161").visible=current_book<0 and not animating
+
 	if is_instance_valid(yeol_screen):
 		_tick_yeol(delta)
 		return
@@ -1284,10 +1290,11 @@ func browse(next:int,who:int=-1):
 var pending_oath := false
 var current_bond := "suhosamgyeol"
 
-# Recruitment and the first-clear reward must both be authoritative.
-# Chapter 6 has no production reward provider in the current campaign.
 func founding_available() -> bool:
-	return app.model.has_method("has_dangun_first_clear_reward") and app.model.call("has_dangun_first_clear_reward") == true
+	var state:Dictionary=app.model.state
+	for id in ["uram","saebom","dangun"]:
+		if not HeroGrowth.owns(state,id):return false
+	return true
 var yeol_screen: ColorRect
 var yeol_film: Node2D
 var yeol_audio: AudioStreamPlayer

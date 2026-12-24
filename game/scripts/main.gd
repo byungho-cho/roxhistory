@@ -3284,7 +3284,7 @@ func _reset_hunt_progress(on_reset: Callable) -> void:
 	var previous := hunt_recruitment_clears()
 	var retained: Variant = model.state.get("hunt_ch1_recruited", [])
 	var recruited: Array[String] = []
-	for id in ["gahui","bau"]:
+	for id in ["gahui","bau","dangun"]:
 		if retained is Array and id in retained:recruited.append(id)
 	for hero: String in [HUNT_CHAPTER_ONE.ALLY_URAM, HUNT_CHAPTER_ONE.ALLY_SAEBOM]:
 		var join_key := "ch1-03" if hero == HUNT_CHAPTER_ONE.ALLY_URAM else "ch1-04"

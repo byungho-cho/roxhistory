@@ -82,6 +82,17 @@ func era_advance(stage:String) -> bool:
 	if busy or not era_ready():return false
 	if not ((stage=="intro" and era_phase()=="cards") or (stage=="wave" and era_phase()=="intro")):return false
 	var next:=state.duplicate(true)
+	if stage=="intro":
+		# Ownership, site and the restart checkpoint must persist together.
+		var key:=HeroGrowth.Story.RECRUITS_KEY
+		var recruits:Variant=next.get(key,[])
+		if not recruits is Array:return false
+		if "dangun" not in recruits:recruits.append("dangun")
+		next[key]=recruits
+		var founders:Dictionary=next.get("founders162",{})
+		if not founders.has("gojoseon"):
+			founders["gojoseon"]={"site":"asadal","hero":"dangun","bond":"gaegukseoyak"}
+		next["founders162"]=founders
 	next.era253=stage
 	next.erase("era_deferred158")
 	return commit(next)

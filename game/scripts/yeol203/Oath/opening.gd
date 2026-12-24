@@ -72,7 +72,7 @@ func film():
  glow(sun,Vector2(76,76),Color(1.,.70,.18,.38+.12*sin(5*t)))
  var open=smoothstep(.12,.76,t)*(1.-smoothstep(3.4,3.83,t))
  if open>0.:
-  label(SER,"6-10 첫 승리   ·   단군왕검 합류",640,76,24,Color(CREAM,open),.5,true)
+  label(SER,"고조선   ·   단군왕검 합류",640,76,24,Color(CREAM,open),.5,true)
   var y=442.+15.*(1.-open)
   line(456,y-7.,560,Color(GOLD,open),5.)
   line(824,y-7.,720,Color(GOLD,open),5.)

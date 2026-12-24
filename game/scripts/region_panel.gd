@@ -101,8 +101,6 @@ func _ready() -> void:
 	FigmaArt.text(surface,"지역 자원",Rect2(33,363,110,69),25,FigmaArt.BODY,Color("6c4526"))
 	resources=Control.new();resources.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	resources.position=Vector2(148,365);resources.size=Vector2(256,70);content.add_child(resources)
-	if selector and not selector.atlas_map:
-		FigmaArt.button(surface,"gold",Rect2(10,12,164,54),"다시보기",func():app.show_era("site",["jeongok","dongsam","amsa"].find(current_key)),app)
 	start_button=FigmaArt.button(surface,"gold",Rect2(5,454,420,84),enter_text,_enter_home,app)
 	start_button.name="RegionStart";start_button.enable_art_feedback()
 	return_button=DemoButton.new();surface.add_child(return_button)

@@ -120,9 +120,14 @@ void fragment(){
 	vec2 focus=vec2(.5,.28);
 	if(wide){focus=vec2(.495,era==0?.385:.33);visible*=min(1.86,.55/visible.y);}
 	vec2 p=focus+(UV-(wide?vec2(.228,.47):focus))*visible/(1.+.042*inspect);
-	vec3 rgb=texture(TEXTURE,p).rgb;
+	if(era>=3){
+    p=(UV-vec2(.5,.32))*vec2(.987,.987*card_size.y/card_size.x)+vec2(.5,.46);
+    p.y=clamp(p.y,.009,.99);
+    p=(p+vec2(float((era-3)%2),floor(float(era-3)/2.)))*.5;
+ }
+ vec3 rgb=texture(TEXTURE,p).rgb;
 	float t=clock_s;
-	float saturation=era==0?1.04:.66+.26*inspect;
+	float saturation=era==0?1.04:.82+.16*inspect;
 	rgb=mix(vec3(dot(rgb,vec3(.286,.6,.114))),rgb,saturation);
 	if(era==0){
 		rgb=hearth(rgb,p,t);
@@ -132,19 +137,20 @@ void fragment(){
 		vec2 sun=(p-vec2(.128,.119))*vec2(1.,1.5);
 		rgb+=vec3(1.,.81,.4)*exp(-dot(sun,sun)*22.)*(.19+.09*cos(2.*t));
 	}else{
-		rgb*=.78+.18*inspect;
+		rgb*=.88+.10*inspect;
 		if(era==1){
 			rgb=bronze(rgb,p,t);
 			vec2 d=(p-vec2(.454,.325))*vec2(1.,1.5);
 			float glint=pow(.5+.5*cos(t*1.8-2.9),8.);
 			rgb+=vec3(1.,.83,.42)*(.19+.8*glint)*flare(d,59.);
 					}else{
-			rgb=sunset(rgb,p,t);
+			if(era==2)rgb=sunset(rgb,p,t);
 			float m=p.x+.38*p.y+.024*sin(t*.87);
 			rgb+=vec3(1.,.59,.28)*(1.-smoothstep(.06,.52,p.y))*(.11+.11*pow(.5+.5*cos(31.*m),4.));
 		}
 	}
 	vec3 base=era==0?vec3(.125,.059,.028):(era==1?vec3(.021,.096,.105):vec3(.103,.043,.073));
+	if(era==4)base=vec3(.032,.107,.119);if(era==5)base=vec3(.143,.053,.032);if(era==6)base=vec3(.042,.057,.127);
 	float shade=smoothstep(.435,.73,UV.y);
 	if(wide)shade=smoothstep(.285,.53,UV.x);
 	rgb*=1.-.27*smoothstep(.36,.55,abs(UV.x-.5));
