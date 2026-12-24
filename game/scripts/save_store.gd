@@ -41,6 +41,8 @@ func valid(s: Variant) -> bool:
 	if s.has("hut_style") and not BuildingRules.valid_number(s.hut_style,0,2,true):return false
 	var hq:Variant=s.get("chief_level",0 if s.get("hq_can_be_absent",false) else 1)
 	if not BuildingRules.valid_number(hq,0 if s.get("hq_can_be_absent",false) else 1,BuildingRules.max_level("chief"),true):return false
+	if s.has("dawn158_due") and s.dawn158_due not in ["end1","end2","end3","end4"]:return false
+	if s.has("dawn158") and not s.dawn158 is Dictionary:return false
 	if s.has("era253") and (hq<5 or s.era253 not in ["cards","intro","wave","done"]):return false
 	if s.has("dawn210_pending") and (hq!=5 or not s.dawn210_pending is bool):return false
 	if s.has("dawn210_title_due") and (hq!=5 or not s.dawn210_title_due is bool):return false

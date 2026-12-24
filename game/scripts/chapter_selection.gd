@@ -87,7 +87,11 @@ func inspect_era(_reason:String,index:int)->void:
 	app.show_era("atlas",index)
 
 func begin()->void:
-	if app.screen!="chapter":return
+	if app.screen!="chapter" or app.modal:return
+	if not app.settings.get_value("era253","opening",false):
+		await app.show_clips(["prelude","humans"])
+		app.settings.set_value("era253","opening",true)
+		app.settings.save(app.prefs_path)
 	var source:Vector2=cards[0].position+cards[0].hearth()
 	app.show_screen("region")
 	if is_instance_valid(app.region_selection.opening):

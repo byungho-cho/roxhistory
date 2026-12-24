@@ -281,7 +281,11 @@ func reduce_motion() -> bool:
 	var activity: Variant=Engine.get_singleton("AndroidRuntime").getActivity()
 	return settings_class!=null and activity!=null and float(settings_class.getFloat(activity.getContentResolver(),"animator_duration_scale",1.0))<=0.0
 
+var voice_requested158=false
 func _process(delta: float) -> void:
+	if not voice_requested158 and entry_finished and not app.modal and not has_node("ChapterPreview") and not app.hunt_preparing and app.chapter_one_story_number(app.hunt_stage)<=10:
+		voice_requested158=true
+		app.dawn158.select(1)
 	if is_instance_valid(hint):
 		if entry_finished and not info_hidden and app.application_active and not app.modal and not information_loading and not has_node("ChapterPreview") and is_instance_valid(enemy_info) and enemy_info.visible and app.chapter_one_story_number(app.hunt_stage)==1:
 			var info: Rect2 = get_global_transform().affine_inverse()*enemy_info.get_global_rect()
@@ -425,6 +429,7 @@ func draw_sparks() -> void:
 		sparks.draw_line(pos,pos+Vector2(-.55,1.9),Color(1.,.93,.48,.98*opacity),1.35,true)
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(app.era_view):return
 	if not is_visible_in_tree() or not app.application_active:return
 	if not app.modal and not has_node("ChapterPreview") and (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed:
 		wildlife.activity()
@@ -577,7 +582,8 @@ func draw_page() -> void:
 	title_line.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	title_line.alignment=BoxContainer.ALIGNMENT_CENTER
 	title_line.add_theme_constant_override("separation",14)
-	title_line.position=Vector2((DESIGN.x-540.)*.5,42)
+	title_line.position=Vector2((DESIGN.x-540.)*.5,28)
+	title(top_group,preload("res://scripts/dawn158.gd").PLACES[0],Rect2(DESIGN.x*.5-96,78,192,35),21,Color("f5e8ce"),SERIF)
 	title_line.size=Vector2(540,60)
 	top_group.add_child(title_line)
 	chapter_number.reparent(title_line)
@@ -589,7 +595,7 @@ func draw_page() -> void:
 	var divider:=ColorRect.new();divider.color=Color("d6bd80");divider.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	divider.position=Vector2((DESIGN.x-540.)*.5,114);divider.size=Vector2(540,1);top_group.add_child(divider)
 	chapter_arrow(-1,Rect2(650,57,36,36),"chapter-prev.png")
-	chapter_arrow(1,Rect2(986,57,36,36),"chapter-next.png")
+	chapter_arrow(1,Rect2(1004,49,36,36),"chapter-next.png")
 	var back := action(top_group,Rect2(30-margin.x,50,65,64),exit_selection)
 	back.name="HuntSelectionBack"
 	back.accessibility_name="마을로"
@@ -640,7 +646,8 @@ func update_prepare_button() -> void:
 	chapter_number.text="제1장"
 	_update_enemy_info()
 	var stage: int = app.hunt_stage
-	chapter_title.text = "초원"
+	chapter_title.text = preload("res://scripts/dawn158.gd").TITLES[0]
+	chapter_title.add_theme_font_size_override("font_size",25)
 	prepare_button.disabled = not app.hunt_stage_is_unlocked(stage)
 	prepare_button.accessibility_name="다시 도전" if app.hunt_retry_visible(stage) else "전투 준비"
 	auto_hunt_button.disabled = not app.hunt_auto_available(stage)

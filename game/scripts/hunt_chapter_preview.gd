@@ -68,6 +68,7 @@ func _offer_intro(index: int) -> void:
 	var app=get_parent().app
 	if not Film.offered(app.model.state, chapter+1) and not wins.get(Catalog.ALL_KEYS[chapter*10],false):
 		_play_entry()
+	elif index<=3:app.dawn158.select(index+1)
 
 func _locked(slot:int) -> void:
 	var n:=chapter*10+slot
@@ -83,7 +84,7 @@ signal rules_requested
 const DIR := "res://assets/ui/forest-selection-preview/"
 const UI := "res://assets/ui/d0097/"
 # Index 0 belongs to the playable meadow. The act list bounds navigation.
-const CHAPTERS := ["초원", "숲길", "반구대 물가", "바위산","강 건너 발자국","단군왕검"]
+const CHAPTERS = preload("res://scripts/dawn158.gd").TITLES
 const BACKGROUNDS := ["", "forest.webp", "Ch03-Bangudae.webp", "Ch04-RockyMountain.webp","Ch05.png","Ch06.png"]
 var chapter := 1
 var forest_unlocked := false
@@ -906,7 +907,8 @@ func _draw() -> void:
 			draw_circle(pos,17,Color("0c1a30cc"),true,-1,true)
 			draw_arc(pos,17,0.,TAU,48,Color("bcd5f0ca"),1.15,true)
 			draw_polyline(PackedVector2Array([pos+Vector2(-3*direction,-7),pos+Vector2(4*direction,0),pos+Vector2(-3*direction,7)]),Color("f1f6ff"),2.2,true)
-	_text("제%d장 %s"%[chapter+1,CHAPTERS[chapter]],0,53,24 if chapter==4 else 32,cream)
+	_text("제%d장 %s"%[chapter+1,CHAPTERS[chapter]],0,48,21 if chapter<=3 else 24,cream)
+	if chapter<=3:_text(preload("res://scripts/dawn158.gd").PLACES[chapter],0,74,16,cream)
 
 	draw_line(Vector2(-206,87),Vector2(206,87),Color("dbc679"),1)
 	stones.clear()
@@ -959,6 +961,9 @@ func _play_entry()->void:
 	if chapter>=5 or not _can_view_intro() or app.modal or app.hunt_preparing or has_node("ForestFilm"):return
 	replay.release_focus()
 	wildlife.activity()
+	if chapter<=3:
+		await app.show_clips(["title"+str(chapter+1)])
+		if not is_inside_tree():return
 	var film = Film.new()
 	film.name = "ForestFilm"
 	film.app = app

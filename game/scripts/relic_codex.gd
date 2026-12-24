@@ -34,7 +34,10 @@ func _unlocked(index: int) -> bool:
 	if index==4 and not app.hunt_stage_is_unlocked(141):return false
 	if overrides.has(index): return overrides[index]
 	if index==4:return app.model.state.get("river_intro_seen",false)
-	return index == 1 and Forest.watched(app.model.state) and app.forest_entry_unlocked()
+	if index in [1,2,3]:
+		var route=HuntChapterOneCatalog.route_id(index*10+1)
+		return app.hunt_stage_is_unlocked(route) and preload("res://scripts/forest_film.gd").offered(app.model.state,index+1)
+	return false
 
 func _hold_target(at: Vector2) -> int:
 	if current_book != 0 or selected >= 0: return -1
@@ -66,7 +69,7 @@ func _can_play() -> bool:
 	if chapter == 0: return _record_found(app.model.state)
 	return RECORD_PREVIEWS.has(chapter) and _unlocked(chapter)
 
-const RECORD_TITLE := "해 지기 전에"
+const RECORD_TITLE = preload("res://scripts/dawn158.gd").TITLES[0]
 const CHAPTER_ONE_RECORD_ID := "record_ch1_before_sunset"
 const FEATURED_RELIC_ID := "hand_axe"
 const PREFS := "codex"
@@ -540,6 +543,7 @@ func _header(title: String, subtitle: String) -> void:
 
 func _chapter_title(index: int) -> String:
 	if current_book == 0:
+		if index<4:return preload("res://scripts/dawn158.gd").TITLES[index]
 		if RECORD_PREVIEWS.has(index): return RECORD_PREVIEWS[index][0]
 	return CHAPTER_NAMES[index]
 
@@ -592,6 +596,7 @@ func _change_chapter(index: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(app.era_view):return
 	if is_instance_valid(player):
 		_handle_replay_seek_input(event)
 		return
@@ -862,6 +867,9 @@ func _records() -> void:
 var skipped_ahead:=false
 func _play_record() -> void:
 	if animating or is_instance_valid(player) or not _can_play(): return
+	if chapter<4:
+		await app.show_clips(["prelude","humans","title1"] if chapter==0 else ["title"+str(chapter+1)])
+		if not is_inside_tree():return
 	var stream := load(CHAPTER_RECORD_PLAYBACK.video_path(chapter+1)) as VideoStream
 	if stream == null:
 		app.toast("인트로를 불러오지 못했어요.")
@@ -1076,12 +1084,14 @@ func _confirm_record_skip() -> void:
 
 func _complete_record()->void:
 	var earned:bool=chapter == 0 and not skipped_ahead and chapter_record.ended
+	var forest_earned:bool=chapter==1 and not skipped_ahead and chapter_record.ended and app.forest_entry_unlocked() and not Forest.watched(app.model.state) and Forest.complete(app.model)
 	var card = app.show_record_credits(chapter+1)
 	await card.read_finished
 	_close_record(true)
 	card.reveal_destination()
 	await card.dismissed
 	if earned and is_inside_tree():app.replay_reward()
+	if forest_earned and is_inside_tree():app.show_craft_reward("forest")
 
 func _close_record(under_card := false) -> void:
 	if animating or not is_instance_valid(player): return

@@ -83,6 +83,7 @@ func era_advance(stage:String) -> bool:
 	if not ((stage=="intro" and era_phase()=="cards") or (stage=="wave" and era_phase()=="intro")):return false
 	var next:=state.duplicate(true)
 	next.era253=stage
+	next.erase("era_deferred158")
 	return commit(next)
 
 func chief_upgrade_cost() -> Dictionary:
@@ -349,8 +350,9 @@ func reset_debug_settings() -> Dictionary:
 		if state.has(key): flags[key] = state[key]
 	return flags
 
-func start_new(debug_settings := {}, skip_tutorial := false) -> bool:
+func start_new(debug_settings := {}, skip_tutorial := false, watched:Dictionary={}) -> bool:
 	var next:=DemoConfig.fresh()
+	if not watched.is_empty():next.dawn158=watched.duplicate(true)
 	for key in RESET_DEBUG_KEYS:
 		if debug_settings.has(key): next[key] = debug_settings[key]
 	next.guided_intro=not skip_tutorial

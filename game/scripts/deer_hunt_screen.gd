@@ -1461,7 +1461,7 @@ func _open_party_picker() -> void:
 	for i in prep_ally_indices:
 		var id: String = FORMATION_HERO_IDS[i]
 		if id in picker.eligible: picker.pending.append(id)
-	picker.chapter_title = "사냥 준비 - 01. 초원" if chapter_story_number<=10 else "사냥 준비 - "+ChapterOneCatalog.Expansion.caption(chapter_story_number)
+	picker.chapter_title = "사냥 준비 - 01. "+preload("res://scripts/dawn158.gd").TITLES[0] if chapter_story_number<=10 else "사냥 준비 - "+ChapterOneCatalog.Expansion.caption(chapter_story_number)
 	picker.canceled.connect(_close_party_picker)
 	picker.confirmed.connect(_confirm_party)
 	party_picker = picker
@@ -2409,6 +2409,7 @@ func handle_vs_skip(event: InputEvent) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(app.era_view):return
 	if is_instance_valid(chapter_closing):return
 	if event is InputEventScreenTouch and event.pressed or event is InputEventMouseButton and event.pressed:
 		if not _waiting_for_story_skill() and _integrated_hud_contains(event.position):return
@@ -2935,6 +2936,15 @@ func start_combat(automatic := false) -> void:
 			_refresh_quick_deploy()
 			return
 	if not _persist_hunt_formation(automatic):return
+	var preview158=preload("res://scripts/dawn158.gd").preview(chapter_story_number)
+	if stone_run.is_empty() and preview158!="" and not app.Dawn158.seen(app.model,preview158) and not app.model.state.get("hunt_ch1_completed",{}).get(ChapterOneCatalog.ALL_KEYS[chapter_story_number-1],false):
+		start_pending=true
+		await app.show_clips([preview158])
+		start_pending=false
+		if not is_inside_tree() or app.hunt!=self:return
+		if not app.Dawn158.mark(app.model,preview158):
+			app.toast("예고 기록 저장에 실패했어요. 다시 출전해 주세요.")
+			return
 	if is_instance_valid(prep_auto153):prep_auto153.hide()
 	if automatic and stone_run.is_empty() and chapter_story_number in range(1,51):_admit_auto()
 	# Android opens the Theora decoder on stream assignment. Do this before
@@ -4698,6 +4708,7 @@ func _handle_story_cutin_pointer(event:InputEvent)->bool:
 	return true
 
 func _process(delta: float) -> void:
+	if is_instance_valid(app.era_view):return
 	if not stone_run.is_empty() and not result_shown:
 		if is_instance_valid(ink66):
 			if is_instance_valid(location_caption):location_caption.visible=false
@@ -6157,6 +6168,11 @@ func show_result() -> void:
 	deer.hide()
 	deer.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	# Only a successful, durable first clear can request the film. Never re-enter the payout path.
+	if reward.has("end158"):
+		hunt_audio.update(false,true)
+		await app.recap158(reward.end158)
+		if not is_inside_tree() or app.hunt!=self:return
+		if reward.get("prize158","")!="":app.show_craft_reward(reward.prize158)
 	if reward.get("show_closing",false):
 		if app.hunt_auto.locked:app.unlock_hunt_power_lock()
 		hunt_audio.update(false,true)

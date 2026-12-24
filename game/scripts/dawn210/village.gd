@@ -181,7 +181,7 @@ func try_open(app,dt):
  if retry>0:
   retry-=dt
   return
- if m.busy or m.chief_level()!=5:return
+ if m.busy or (m.chief_level()!=5 and m.era_phase()!="wave"):return
  if m.era_phase()=="wave":
   var finished=m.state.duplicate(true)
   finished.era253="done"

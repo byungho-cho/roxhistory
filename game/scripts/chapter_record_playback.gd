@@ -7,8 +7,7 @@ static func video_path(chapter: int) -> String:
 	if chapter == 1: return HuntChapterOneCatalog.INTRO_VIDEO_PATH
 	return "res://assets/video/%s/chapter%d_visual.ogv" % [FOLDERS[chapter - 1], chapter]
 
-const TRACKS := ["voice", "sfx", "bgm"]
-const MUSIC := 2
+
 const DURATION := 134.0
 const HOLD_SECONDS := .35
 const AUDIO_CHECK_INTERVAL := .70
@@ -139,15 +138,13 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := f
 	title_ends = float(timeline.get("title_ends", 7.0))
 	caption = Caption.new()
 	video.add_child(caption)
-	for i in (1 if chapter==5 else TRACKS.size()):
-		var stem := AudioStreamPlayer.new()
-		stem.name = ["ChapterRecordVoice", "ChapterRecordSFX", "ChapterRecordBGM"][i]
-		stem.stream = load("res://assets/video/chapter-five/closing_mix.ogg") if finale else load("res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, "mix" if chapter==5 else TRACKS[i]])
-		stem.bus = &"BGM" if i == MUSIC else &"SFX"
-		if i == MUSIC:
-			stem.volume_db = linear_to_db(1.0 / (SoundSettings.BGM_REFERENCE_GAIN * SoundSettings.BGM_MIX))
-		video.add_child(stem)
-		stems.append(stem)
+	# The approved scene mix already contains speech, effects and music.
+	var stem := AudioStreamPlayer.new()
+	stem.name = "ChapterRecordVoice"
+	stem.stream = load("res://assets/video/chapter-five/closing_mix.ogg") if finale else load("res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, "mix" if chapter==5 else "voice"])
+	stem.bus = &"SFX"
+	video.add_child(stem)
+	stems.append(stem)
 	video.finished.connect(_on_video_finished)
 	pause_target = PauseTarget.new()
 	pause_target.name = "ChapterRecordVideoToggle"
@@ -334,7 +331,7 @@ func toggle_user_pause() -> void:
 static func chapter_timeline(number: int, closing: bool = false) -> Dictionary:
 	if number == 5:
 		return {"cues": [], "picture_duration": 32.25 if closing else 97.375, "title_ends": 8.42, "title_full_reveal": 4.55}
-	return JSON.parse_string(FileAccess.get_file_as_string("res://data/chapter%d_cues.json" % number))
+	return {"cues":[],"picture_duration":[81.416667,107.458333,121.916667,92.208333][number-1],"title_ends":0.,"title_full_reveal":0.}
 
 func duration() -> float:
 	var stream_duration := video.get_stream_length()

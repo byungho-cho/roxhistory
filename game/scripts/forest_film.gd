@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 func request_skip() -> void:
 	if closing or app.modal: return
 	playback.set_suspended(true)
-	app.story_prompt("film","%s 시청을 종료할까요?" % ["숲길", "반구대 물가", "바위산","강 건너 발자국"][chapter_number - 2], "사냥터의 ‘이야기 다시보기’에서 다시 볼 수 있어요.", [
+	app.story_prompt("film","%s 시청을 종료할까요?" % preload("res://scripts/dawn158.gd").TITLES[chapter_number-1], "사냥터의 ‘이야기 다시보기’에서 다시 볼 수 있어요.", [
 		{"text":"취소","action":app.close_modal},
 		{"text":"확인","action":finish.bind(false),"primary":true}
 	],false,true,false,Vector2(510,270))
@@ -87,4 +87,5 @@ func finish(completed: bool) -> void:
 		if awarded: app.show_craft_reward("forest")
 		elif chapter_number == 2 and app.forest_entry_unlocked() and not Record.watched(app.model.state):
 			app.show_error("시청 기록과 보상을 저장하지 못했습니다.")
+	if chapter_number<=4:app.dawn158.select(chapter_number)
 	queue_free()

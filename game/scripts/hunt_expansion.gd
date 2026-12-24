@@ -1,6 +1,6 @@
 extends RefCounted
 
-const TITLES = ["초원","숲길","반구대 물가","바위산","강 건너 발자국","단군왕검"]
+const TITLES = preload("res://scripts/dawn158.gd").TITLES
 const PRIZES = {15:"scraper",20:"burin",25:"pottery",30:"mill",35:"spindle",40:"needle"}
 const NAMES = {"Shield":"방패병","Captain":"도끼 대장","Chief":"부족장","Archer":"궁병","Spearman":"창병","Weasel":"족제비","RedFox":"붉은여우","juvenile":"어린 수퇘지","adult":"큰 멧돼지","Wolf":"회색 늑대","ForestFox":"숲여우","Lynx":"스라소니","Tiger":"백두산 호랑이","Marten":"담비","BlackBear":"반달가슴곰","BrownBear":"불곰"}
 const WINDOWS = {45:[14,15,19],50:[13,13,17],15:[20,26,35],20:[18,24,34],25:[20,26,36],30:[18,24,35],35:[20,26,36],40:[20,25,37]}

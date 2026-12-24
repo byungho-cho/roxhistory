@@ -186,7 +186,29 @@ var toast_label: Label
 var toast_time := 0.0
 var screen := ""
 var modal := false
+const Dawn158=preload("res://scripts/dawn158.gd")
+var dawn158=Dawn158.new()
 var era_view
+var intro_to_selection=false
+
+func show_clips(ids:Array):
+	if is_instance_valid(era_view) or ids.is_empty():return false
+	var screen158=preload("res://scripts/era253.gd").new()
+	screen158.sequence=ids.duplicate()
+	screen158.open(self,"sequence",-1)
+	await screen158.returned
+	return not screen158.clipped
+
+func recap158(n:int):
+	if is_instance_valid(era_view):return
+	await show_clips(Dawn158.endings(n))
+	if n==4:
+		var view=preload("res://scripts/era253.gd").new()
+		view.open(self,"review",0)
+		await view.returned
+	var key="end"+str(n)
+	if not Dawn158.mark(model,key):dawn158.pending=key
+
 var era_wave_requested=false
 var era_offered=false
 var era_button:Button
@@ -196,15 +218,19 @@ func show_era(mode:String,index:int=-1):
 	preload("res://scripts/era253.gd").new().open(self,mode,index)
 
 func tick_era():
+	if model.state.has("dawn158_due"):
+		if not modal and application_active and not world_map_open and not map_transition_active and not village_entry_active() and not tutorial.active() and not choosing_plot and dawn158.pending=="":
+			recap158(int(str(model.state.dawn158_due).right(1)))
+		return
 	var phase=model.era_phase()
 	if phase not in ["cards","intro"]:
 		if is_instance_valid(era_button):era_button.hide()
 		era_offered=false
 		return
-	var allowed=relocating_key.is_empty() and task=="" and gestures.moving_key.is_empty() and not (is_instance_valid(build_side) and build_side.visible) and not is_instance_valid(craft_menu) and application_active and not (modal or world_map_open or map_transition_active or choosing_plot or village_entry_active() or model.busy or is_instance_valid(intro_cloud) or is_instance_valid(gate)) and is_instance_valid(world.player)
+	var allowed=not tutorial.active() and relocating_key.is_empty() and task=="" and gestures.moving_key.is_empty() and not (is_instance_valid(build_side) and build_side.visible) and not is_instance_valid(craft_menu) and application_active and not (modal or world_map_open or map_transition_active or choosing_plot or village_entry_active() or model.busy or is_instance_valid(intro_cloud) or is_instance_valid(gate)) and is_instance_valid(world.player)
 	if is_instance_valid(era_button):era_button.visible=allowed
 	if not allowed:return
-	if model.era_ready() and not era_offered and not (is_instance_valid(building_menu) and building_menu.visible):
+	if model.era_ready() and not model.state.get("era_deferred158",false) and not era_offered and not (is_instance_valid(building_menu) and building_menu.visible):
 		era_offered=true
 		show_era(phase)
 		return
@@ -338,6 +364,7 @@ func has_pending_rewards()->bool:
 	return false
 
 func _ready() -> void:
+	add_child(dawn158)
 	install_patch_overlay()
 	AudioServer.set_bus_layout(preload("res://default_bus_layout.tres"))
 	if OS.has_feature("android"):Engine.max_fps=60
@@ -1261,7 +1288,7 @@ func claim_chapter_record_hold_hint() -> bool:
 func request_hunt_intro_skip() -> void:
 	if screen != "intro" or not hunt_intro_pending or intro_leaving or modal or not application_active:
 		return
-	story_prompt("intro","이야기를 건너뛸까요?", "첫 완주 보상은 만능 광석 20개예요.\n지금 건너뛰면 이번에는 받지 못해요.", [
+	story_prompt("intro",Dawn158.TITLES[0]+" 이야기를 건너뛸까요?", "첫 완주 보상은 만능 광석 20개예요.\n지금 건너뛰면 이번에는 받지 못해요.", [
 		{"text":"건너뛰기", "action":confirm_hunt_intro_skip},
 		{"text":"계속 보기", "action":close_modal, "primary":true},
 	], false, true, false, Vector2(510,270))
@@ -1273,7 +1300,7 @@ func confirm_hunt_intro_skip() -> void:
 	close_modal()
 
 func _warm_chapter_record_hunt() -> void:
-	if screen != "intro" or not hunt_intro_pending or intro_leaving or is_instance_valid(prepared_record_hunt):
+	if intro_to_selection or screen != "intro" or not hunt_intro_pending or intro_leaving or is_instance_valid(prepared_record_hunt):
 		return
 	prepared_record_hunt = load(HUNT_SCREEN_PATH).new()
 	prepared_record_hunt.prepare_during_record = true
@@ -1295,7 +1322,8 @@ func _save_hunt_intro(completed: bool) -> bool:
 	var next := model.state.duplicate(true)
 	next[HUNT_CHAPTER_ONE.INTRO_SEEN_KEY] = true
 	var award:=completed and CraftRules.grant(next,"video")
-	return model.commit(next) and award
+	if not model.commit(next):return false
+	return award
 
 func replay_reward()->void:
 	var next:=model.state.duplicate(true)
@@ -1318,7 +1346,7 @@ func _finish_chapter_record_hunt() -> void:
 	if screen != "intro" or intro_leaving or not hunt_intro_pending:
 		return
 	_warm_chapter_record_hunt()
-	prepared_record_hunt.finish_record_entry()
+	if not intro_to_selection:prepared_record_hunt.finish_record_entry()
 	intro_leaving = true
 	intro_preparing = false
 	var awarded := _save_hunt_intro(true)
@@ -1328,7 +1356,10 @@ func _finish_chapter_record_hunt() -> void:
 	hunt_record = null
 	intro_player = null
 	intro_stream = null
-	show_screen("hunt", false, true, false)
+	if intro_to_selection:
+		intro_to_selection=false
+		show_screen("hunt_select")
+	else:show_screen("hunt", false, true, false)
 	card.reveal_destination()
 	await card.dismissed
 	if awarded: show_craft_reward("video")
@@ -1356,7 +1387,8 @@ func leave_intro_under_cover(return_to_title := false) -> void:
 			prepared_record_hunt.get_parent().free()
 			prepared_record_hunt = null
 		_save_hunt_intro(false)
-		show_screen("hunt")
+		show_screen("hunt_select" if intro_to_selection else "hunt")
+		intro_to_selection=false
 		reveal_intro_destination()
 		return
 	if return_to_title:
@@ -1541,7 +1573,13 @@ func start_region_under_cover() -> void:
 func start_region() -> void:
 	if is_instance_valid(region_selection) and region_selection.selected!="amsa":
 		toast("현재 데모는 암사동에서 시작할 수 있습니다.");return
-	if model.start_new(settings.get_value("development","reset_debug_settings",{}),skip_tutorial):
+	var watched={}
+	for id in ["opening","jeongok","amsa","dongsam"]:
+		if settings.get_value("era253",id,false):watched[id]=true
+	if model.start_new(settings.get_value("development","reset_debug_settings",{}),skip_tutorial,watched):
+		if settings.has_section("era253"):
+			settings.erase_section("era253")
+			settings.save(prefs_path)
 		hunt_retry_route=-1
 		if is_instance_valid(world):
 			remove_child(world)
@@ -3079,6 +3117,12 @@ func open_hunt() -> void:
 	gestures.clear()
 	world.player.direction = Vector2.ZERO
 	restore_last_hunt_stage()
+	if chapter_one_story_number(hunt_stage)==1 and not model.state.get(HUNT_CHAPTER_ONE.INTRO_SEEN_KEY,true) and not model.state.get("hunt_ch1_completed",{}).get("ch1-01",false):
+		intro_to_selection=true
+		hunt_intro_pending=true
+		await show_clips(["title1"])
+		cover_intro(prepare_intro,true)
+		return
 	show_screen("hunt_select")
 
 func saved_hunt_stage() -> int:
@@ -3596,8 +3640,9 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: 
 	hunt_stage = selected_stage
 	hunt_prey_id = _hunt_lead_species(selected_stage)
 	toast_time = 0.0
-	if origin_screen == "hunt_select" and chapter_one_story_number(selected_stage) == 1 and not model.state.get(HUNT_CHAPTER_ONE.INTRO_SEEN_KEY, true):
+	if origin_screen == "hunt_select" and chapter_one_story_number(selected_stage) == 1 and not model.state.get(HUNT_CHAPTER_ONE.INTRO_SEEN_KEY, true) and not model.state.get("hunt_ch1_completed",{}).get("ch1-01",false):
 		hunt_intro_pending = true
+		await show_clips(["title1"])
 		cover_intro(prepare_intro, true)
 	else:
 		show_screen("hunt")
@@ -3662,16 +3707,22 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 			# A first AUTO clear can open the next stage, but keeps the one-time relic for manual play.
 			if story>10 and (progress or best_improved):prize=HUNT_CHAPTER_ONE.Expansion.PRIZES.get(story,"")
 			if not helped and prize!="" and CraftRules.grant(next,prize):relic=prize
+	if progress and battle!=null and story in [10,20,30,40] and not Dawn158.seen(model,"end"+str(story/10)):
+		next.dawn158_due="end"+str(story/10)
 	if (progress or best_improved or mastery_changed or mark_changed or meat_awarded > 0 or relic!="") and not model.commit(next):
 		toast("사냥 결과를 저장하지 못했습니다.")
 		return {}
 	if battle != null:
 		recorded_hunt_win_id = battle.get_instance_id()
-		if relic!="" and story<=10:show_craft_reward(relic)
+		if relic!="" and story<=10:
+			if not next.has("dawn158_due"):show_craft_reward(relic)
 		elif relic!="":toast("%s 획득"%CraftRules.LABEL[relic],3.)
 	var result:Dictionary={"meat":meat_awarded} if meat_awarded > 0 else {}
 	if joined!="" and battle!=null:result.joined=joined
 	if story==50 and progress and battle!=null:result.show_closing=true
+	if progress and story in [10,20,30,40] and battle!=null and next.has("dawn158_due"):
+		result.end158=story/10
+		if story==10:result.prize158=relic
 	if story==40 and progress and not model.state.get("bangudae_gate_seen",false):
 		result.discovery=true
 		gate_hint_pending=not model.state.get("bangudae_gate_open",false)

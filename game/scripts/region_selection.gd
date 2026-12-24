@@ -327,10 +327,10 @@ func end_pointer(index:int,at:Vector2) -> void:
 	if not fingers.has(index):return
 	var tap:bool=fingers[index].owned and not moved and not multi and at.distance_to(fingers[index].start)<=8
 	fingers.erase(index)
-	if tap:
+	if tap and fingers.is_empty():
 		for key in REGIONS:
 			if markers.contains(key,at):
-				inspect_site(key)
+				select_region(key)
 				if not atlas_map and not app.settings.get_value("era253",key,false):
 					app.show_era("site",["jeongok","dongsam","amsa"].find(key))
 				break

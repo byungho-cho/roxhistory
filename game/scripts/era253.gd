@@ -8,6 +8,15 @@ const NAMES=["전곡리","동삼동","암사동"]
 const BRUSH=preload("res://assets/fonts/NanumBrushScript-Regular.ttf")
 const GOLD=Color("ffda87")
 const IVORY=Color("fff1cc")
+const Dawn=preload("res://scripts/dawn158.gd")
+signal returned
+var previous_modal=false
+var sequence=[]
+var sequence_mode=false
+var clip=""
+var clipped=false
+var review=false
+var archive=false
 var app
 var root:Control
 var page:Control
@@ -33,7 +42,9 @@ func open(owner,mode:String,index:int):
 	app=owner
 	layer=110
 	name="Era253"
+	previous_modal=app.modal
 	app.era_view=self
+	app.dawn158.silence()
 	app.modal=true
 	app.sync_audio()
 	app.add_child(self)
@@ -45,10 +56,16 @@ func open(owner,mode:String,index:int):
 	choosing=mode in ["cards","intro"]
 	standalone=mode=="site"
 	resume=mode=="intro"
-	if standalone:
+	if mode=="sequence":
+		sequence_mode=true
+		play(4)
+	elif mode=="review":
+		review=true
+		atlas(0)
+	elif standalone:
 		play(index)
 	elif resume:
-		play(3,true)
+		begin_gate(true)
 	elif mode=="cards":
 		cards()
 	else:
@@ -138,6 +155,9 @@ func clear_page():
 	rect(page,Rect2(-4000,-4000,9000,9000),Color("051820"))
 
 func cards():
+	app.dawn158.silence()
+	if app.screen=="play" and app.model.era_phase()=="cards" and app.model.era_ready() and not review:
+		choosing=true
 	gallery=true
 	clear_page()
 	var w=page.size.x
@@ -178,10 +198,36 @@ func choose(i):
 		if not app.model.era_advance("intro"):
 			text_at(page,"저장하지 못했어요. 다시 선택해 주세요.",Rect2(0,page.size.y-44,page.size.x,40),20)
 			return
-		play(3,true)
+		begin_gate(true)
 	else:atlas(i)
 
+func read_chapter(n:int):
+	archive=true
+	app.dawn158.silence()
+	clear_page()
+	var w=page.size.x
+	var y=page.size.y*.5
+	image(page,"base.webp",Rect2(Vector2.ZERO,page.size))
+	rect(page,Rect2(Vector2.ZERO,page.size),Color("041821dc"))
+	button(page,"Return","전도로",Rect2(w-163,36,132,58),atlas.bind(0))
+	text_at(page,"제1막 문명의 새벽   ·   제%d장"%n,Rect2(0,y-254,w,46),26,GOLD)
+	text_at(page,Dawn.TITLES[n-1],Rect2(0,y-196,w,85),64,IVORY,true)
+	text_at(page,Dawn.LOCATIONS[n-1]+"   /   관련 유물   "+Dawn.RELICS[n-1],Rect2(0,y-100,w,50),24)
+	var wins=app.model.state.get("hunt_ch1_completed",{})
+	for k in 3:
+		var id=["mid","boss","end"][k]+str(n)
+		var unlocked=Dawn.seen(app.model,id) or wins.get("ch%d-%02d"%[n,5 if k==0 else 10],false)
+		var label=["중간 보스 예고","최종 보스 예고","맺음말"][k]
+		var b=button(page,id,label if unlocked else label+"  ·  잠김",Rect2(w*.5-220,y+k*76,440,62),revisit.bind(Dawn.endings(n) if k==2 else [id]),unlocked)
+		b.disabled=not unlocked
+
+func revisit(ids):
+	sequence=ids.duplicate()
+	play(4)
+
 func atlas(i):
+	archive=false
+	app.dawn158.silence()
 	gallery=false
 	viewed=i
 	clear_page()
@@ -205,20 +251,37 @@ func atlas(i):
 	text_at(page,"현재 시대  ·  "+TITLES[current],Rect2(w-295,88,278,40),22)
 	var base=701 if portrait else 141
 	text_at(page,period(i)+"   /   "+SPANS[i],Rect2(44,base,355,34),23,GOLD,false,true)
-	text_at(page,TITLES[i],Rect2(42,base+37,381,93),68,IVORY,true,true)
-	text_at(page,["강가와 바닷가에 남은\n첫 터전의 기억을 펼쳐 보세요.","마을과 마을이 하나로 모여\n한 나라의 역사를 엽니다.","삼국의 건국 이야기와\n가야의 발자취를 만납니다."][i],Rect2(44,base+136,368,92),24,IVORY,false,true)
+	text_at(page,"문명의 새벽" if i==0 else TITLES[i],Rect2(42,base+37,381,93),60,IVORY,true,true)
+	var copy=text_at(page,["강가와 바닷가에 남은\n첫 터전의 기억을 펼쳐 보세요.","마을과 마을이 하나로 모여\n한 나라의 역사를 엽니다.","삼국의 건국 이야기와\n가야의 발자취를 만납니다."][i],Rect2(44,base+136,368,92),24,IVORY,false,true)
 	var actions=Vector2(374,base+36) if portrait else Vector2(44,base+240)
 	if i==0:
+		copy.text="제1막   ·   선사시대"
+		copy.position.y=base+105
+		copy.size.y=36
+		for n in 4:
+			var line="%d장  %s   ·   %s"%[n+1,Dawn.TITLES[n],Dawn.LOCATIONS[n]]
+			button(page,"History"+str(n+1),line,Rect2(36,base+145+n*36,330 if portrait else 365,34),read_chapter.bind(n+1),false,16 if portrait else 18)
+		if not portrait:actions.y+=55
+		if review:
+			var strip=rect(page,Rect2(0 if portrait else 352,base-74 if portrait else y-55,w if portrait else w-352,48),Color('081923bc'))
+			var sub=text_at(page,"",Rect2(0 if portrait else 352,base-74 if portrait else y-55,w if portrait else w-352,48),19)
+			sub.hide()
+			strip.hide()
+			sub.visibility_changed.connect(func():strip.visible=sub.visible)
+			app.dawn158.review(sub)
+			review=false
 		for j in 3:
-			button(page,"Site"+str(j),NAMES[j]+"    이야기 보기",Rect2(actions+Vector2(0,j*65),Vector2(294,54)),play.bind(j))
+			button(page,"Site"+str(j),NAMES[j]+"    이야기 보기",Rect2(actions+Vector2(0,j*54),Vector2(294,48)),play.bind(j))
 			var spot=[Vector2(786,403),Vector2(881,574),Vector2(790,438)][j]
 			rect(map,Rect2(spot-Vector2(6,6),Vector2(12,12)),GOLD)
-			var at=spot+Vector2(18,-48 if j==0 else (-36 if j==1 else 0))
+			var at=spot+Vector2(18,-48 if j==0 else (-64 if j==1 else 0))
 			button(map,"Pin"+str(j),NAMES[j],Rect2(at,Vector2(128,48)),play.bind(j),false,22)
 	elif i==1:
 		text_at(map,"고조선",Rect2(580,212,172,80),52,IVORY,true)
 		text_at(page,"세력 범위는 이해를 돕기 위한 개략도입니다.",Rect2(w-485,y-46,466,35),18)
-		if current==1:button(page,"Replay","개막 이야기 다시보기",Rect2(actions,Vector2(298,62)),play.bind(3),true)
+		if current==0 and app.screen=="play":
+			text_at(page,app.model.era_lock(),Rect2(44,base+320,520,40),19,GOLD,false,true)
+		if current==1:button(page,"Replay","개막 이야기 다시보기",Rect2(actions,Vector2(298,62)),begin_gate.bind(false),true)
 		else:button(page,"ToCards","시대 목록으로",Rect2(actions,Vector2(298,62)),cards,true)
 	else:
 		for item in [["고구려",678,260],["백제",768,502],["신라",896,475],["가야",845,554]]:
@@ -232,10 +295,19 @@ func period(i):
 	return "현생" if i==current else ("전생" if i<current else "미래")
 
 var movie_id=-1
+func begin_gate(fresh):
+	if is_instance_valid(film_panel):return
+	sequence=["gojoseon","title_gate"]
+	play(4,fresh)
+
 func play(index,fresh=false):
-	if closed or is_instance_valid(film_panel) or index<0 or index>3:return
+	if index==3:
+		begin_gate(fresh)
+		return
+	if closed or is_instance_valid(film_panel) or index<0 or index>4:return
 	live=fresh
 	movie_id=index
+	app.dawn158.silence()
 	if is_instance_valid(page):
 		page.hide()
 		page.process_mode=Node.PROCESS_MODE_DISABLED
@@ -249,8 +321,12 @@ func play(index,fresh=false):
 	stem=AudioStreamPlayer.new()
 	stem.bus=&"SFX"
 	film_panel.add_child(stem)
-	var file=DIR+["01_jeongok","02_dongsam","03_amsa","gate"][index]
-	var snd=file+(".ogg" if index==3 else "_sfx.ogg")
+	clip=sequence.pop_front() if index==4 else ""
+	var file=Dawn.DIR+clip if index==4 else DIR+["01_jeongok","02_dongsam","03_amsa"][index]
+	var snd=file+("_mix.ogg" if index==4 else "_sfx.ogg")
+	if clip=="title_gate":
+		file=DIR+"gate"
+		snd=file+".ogg"
 	if ResourceLoader.exists(snd):stem.stream=load(snd)
 	if ResourceLoader.exists(file+".ogv"):film.stream=load(file+".ogv")
 	pause_button=button(film_panel,"Pause","일시정지",Rect2(32,24,147,58),pause_movie)
@@ -259,10 +335,10 @@ func play(index,fresh=false):
 	paused=false
 	loading=0.
 	if film.stream:
-		film.finished.connect(finish)
+		film.finished.connect(finish.bind(true))
 		film.play()
 		if stem.stream:stem.play()
-	else:finish()
+	else:finish.call_deferred()
 
 func fit_movie():
 	var sz=root.size
@@ -285,10 +361,12 @@ func _process(delta):
 	if closed or not is_instance_valid(film_panel):return
 	if not app.application_active and not paused:pause_movie()
 	if not paused:
+		if stem.playing and loading>.45 and absf(stem.get_playback_position()-film.stream_position)>.18:
+			stem.seek(film.stream_position)
 		loading+=delta
 		if loading>1.2 and (not film.is_playing() or (loading>4. and film.stream_position<=0.)):finish()
 
-func finish():
+func finish(natural=false):
 	if closed or busy or not is_instance_valid(film_panel):return
 	busy=true
 	stem.stop()
@@ -296,7 +374,16 @@ func finish():
 	film_panel.hide()
 	film_panel.queue_free()
 	film_panel=null
-	if live:
+	if not natural:
+		clipped=true
+		sequence.clear()
+	if not sequence.is_empty():
+		busy=false
+		play(4,live)
+		return
+	if sequence_mode:
+		close()
+	elif live:
 		app.era_wave_requested=true
 		if app.model.era_advance("wave"):
 			app.world.refresh()
@@ -316,6 +403,7 @@ func finish():
 
 func back():
 	if is_instance_valid(film_panel):finish()
+	elif archive:atlas(0)
 	elif choosing and not gallery:cards()
 	elif not gallery and viewed!=current:atlas(current)
 	else:close()
@@ -323,7 +411,13 @@ func back():
 func close():
 	if closed:return
 	closed=true
+	if choosing and app.model.era_phase()=="cards" and not app.model.state.get("era_deferred158",false):
+		var hold=app.model.state.duplicate(true)
+		hold.era_deferred158=true
+		if not app.model.commit(hold):app.toast("개막 대기를 저장하지 못했어요.")
 	app.era_view=null
-	app.modal=false
+	app.modal=previous_modal
+	app.dawn158.silence()
 	app.sync_audio()
 	queue_free()
+	returned.emit()
