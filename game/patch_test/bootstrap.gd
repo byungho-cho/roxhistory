@@ -4,10 +4,10 @@ const BASE_VERSION := "0.605.605"
 const BASE_COMMIT := "cdf805c4e76b34d046867ae280366221b66d822d"
 const RUNTIME := "godot-4.5.1-android-605"
 const RELEASE_ROOT := "https://github.com/byungho-cho/roxhistory/releases/download/android-patches-0.605.605/"
-const WINDOWS_BASE_VERSION := "0.554.557"
-const WINDOWS_BASE_COMMIT := "8945baa70bac3a32a160d100c0fac3330d148ebd"
-const WINDOWS_RUNTIME := "godot-4.5.1-windows-557"
-const WINDOWS_RELEASE_ROOT := "https://github.com/byungho-cho/roxhistory/releases/download/windows-patches-0.554.557/"
+const WINDOWS_BASE_VERSION := "0.605.608"
+const WINDOWS_BASE_COMMIT := "02dddd04f4d94242c34f30f2d8129cbb5d197f93"
+const WINDOWS_RUNTIME := "godot-4.5.1-windows-608"
+const WINDOWS_RELEASE_ROOT := "https://github.com/byungho-cho/roxhistory/releases/download/windows-patches-0.605.608/"
 
 var windows_channel := OS.has_feature("rox_windows_patch")
 var channel_base := WINDOWS_BASE_VERSION if windows_channel else BASE_VERSION
