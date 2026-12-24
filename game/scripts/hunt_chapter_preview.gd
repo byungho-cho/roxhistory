@@ -64,7 +64,7 @@ func _setup_replay() -> void:
 	add_child(replay)
 
 func _offer_intro(index: int) -> void:
-	if index>=5 or not is_inside_tree() or chapter != index or not _can_view_intro():return
+	if index>5 or not is_inside_tree() or chapter != index or not _can_view_intro():return
 	var app=get_parent().app
 	if not Film.offered(app.model.state, chapter+1) and not wins.get(Catalog.ALL_KEYS[chapter*10],false):
 		_play_entry()
@@ -662,7 +662,7 @@ func _show_chapter(index: int) -> void:
 		dismissed.emit()
 		return
 	if index < 0 or index >= CHAPTERS.size(): return
-	if index>=4 and not get_parent().app.hunt_stage_is_unlocked(141):
+	if index>=4 and not get_parent().app.hunt_stage_is_unlocked(141) and not (index==5 and get_parent().app.hunt_stage_is_unlocked(151)):
 		get_parent().app.toast(get_parent().app.model.era_lock())
 		return
 	chapter = index
@@ -704,7 +704,7 @@ func _show_chapter(index: int) -> void:
 	if current>chapter*10 and current<=chapter*10+10:selected=current-chapter*10
 	else:
 		while selected<mini(10,Catalog.ALL_KEYS.size()-chapter*10) and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):selected+=1
-	replay.visible=chapter<5 and _can_view_intro()
+	replay.visible=chapter<=5 and _can_view_intro()
 	if _can_view_intro():_choose(selected)
 	_refresh_info()
 	panel.set_reveal(opacity)
@@ -966,7 +966,7 @@ func _draw() -> void:
 
 func _play_entry()->void:
 	var app = get_parent().app
-	if chapter>=5 or not _can_view_intro() or app.modal or app.hunt_preparing or has_node("ForestFilm"):return
+	if chapter>5 or not _can_view_intro() or app.modal or app.hunt_preparing or has_node("ForestFilm"):return
 	replay.release_focus()
 	wildlife.activity()
 	if chapter<=3:

@@ -632,12 +632,6 @@ func offer_chapter_six()->void:
 
 func accept_chapter_six()->bool:
 	if not known() or not visible or app.modal or app.atlas.page!="chapter" or app.chapter_six_lock(true)!="":return false
-	if app.model.state.get("ch6_preview_accepted",false) or app.atlas.orders.integrated():return true
-	var next:Dictionary=app.model.state.duplicate(true)
-	next.ch6_preview_accepted=true
-	if not app.model.commit(next):
-		app.toast("저장하지 못했습니다. 다시 시도해 주세요.")
-		return false
 	return true
 
 # The frontier, roads and effects are behind map props. The tag remains the input target.

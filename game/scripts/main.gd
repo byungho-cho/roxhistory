@@ -3335,13 +3335,14 @@ func chapter_one_story_completions() -> Dictionary:
 	return HUNT_CHAPTER_ONE.completion_view(int(model.state.get("hunt_cleared", 0)), raw if raw is Dictionary else {})
 
 
-func chapter_six_lock(assuming_acceptance:=false)->String:
+func chapter_six_lock(_assuming_acceptance:=false)->String:
+	if chapter_one_story_completions().get("ch6-01",false) or int(model.state.get("hunt_entered_chapter",1))>=6:return ""
 	var missing:=PackedStringArray()
 	if not chapter_one_story_completions().get("ch5-10",false):missing.append("5-10 승리")
 	if model.chief_level()<5:missing.append("촌장집 Lv.5 완공")
 	if int(model.state.get("river_neighbor",0)) not in [1,2]:missing.append("이웃 마을 합류")
-	elif not assuming_acceptance and not model.state.get("river_integrated",false) and not model.state.get("ch6_preview_accepted",false):
-		missing.append("합류 마을 길게 눌러 확인")
+	elif not model.state.get("river_integrated",false) and not model.state.get("ch6_preview_accepted",false):
+		missing.append("강나루 마을 통합")
 	return "" if missing.is_empty() else "필요 조건  ·  "+" / ".join(missing)
 
 func hunt_stage_is_unlocked(stage_id: int) -> bool:
@@ -3349,14 +3350,14 @@ func hunt_stage_is_unlocked(stage_id: int) -> bool:
 		if model.state.has("era253"):return false
 		# Preserve previously entered chapter routes on legacy saves.
 		if int(model.state.get("hunt_entered_chapter",1))<5 and not model.state.get("hunt_ch1_completed",{}).get("ch5-01",false):return false
-	if stage_id==151 and not chapter_six_lock().is_empty():return false
+	if stage_id==151:return chapter_six_lock().is_empty()
 	return HUNT_CHAPTER_ONE.is_unlocked(HUNT_CHAPTER_ONE.story_number(stage_id), chapter_one_story_completions())
 
 func next_hunt_stage_id() -> int:
 	if screen != "hunt" or not is_instance_valid(hunt) or not hunt.result_shown or hunt.rules.outcome != "win":
 		return -1
 	var story := chapter_one_story_number(hunt_stage)
-	if story in [10,20,30,40]:return -1
+	if story in [10,20,30,40,50]:return -1
 	var next := HUNT_CHAPTER_ONE.route_id(story + 1) if story > 0 else -1
 	return next if next >= 0 and hunt_stage_is_unlocked(next) else -1
 

@@ -17,7 +17,13 @@ var closing := false
 func _ready() -> void:
 	color = Color.BLACK
 	z_index = 10
-	video.stream = load(Playback.video_path(chapter_number))
+	var source:=Playback.video_path(chapter_number)
+	if chapter_number!=6 or ResourceLoader.exists(source):
+		video.stream=load(source)
+	elif FileAccess.file_exists(source):
+		var movie:=VideoStreamTheora.new()
+		movie.file=source
+		video.stream=movie
 	if not video.stream:
 		app.toast("영상을 열지 못했어요.")
 		queue_free()
@@ -49,6 +55,9 @@ func toggle() -> void:
 
 func layout() -> void:
 	playback.layout_first(size,Vector2(1280,720),speaker)
+	if chapter_number==6:
+		speaker.position.x=maxf(0.,playback.skip.position.x+playback.skip.size.x-speaker.size.x-24.)
+		speaker.position.y=playback.skip.position.y+playback.skip.size.y+4.
 
 func _process(delta: float) -> void:
 	if closing or not playback: return
@@ -71,8 +80,9 @@ func finish(completed: bool) -> void:
 		var next:Dictionary=app.model.state.duplicate(true)
 		next[intro_key(chapter_number)]=true
 		if not app.model.commit(next):app.toast("시청 기록을 저장하지 못했어요.")
-	var card = app.show_record_credits(chapter_number) if completed else null
-	if completed: await card.read_finished
+	var show_card:=completed and chapter_number!=6
+	var card = app.show_record_credits(chapter_number) if show_card else null
+	if show_card: await card.read_finished
 	if app.modal: app.close_modal()
 	video.stop()
 	var preview := get_parent()
@@ -81,7 +91,7 @@ func finish(completed: bool) -> void:
 	hide()
 	name = "ForestFilmClosing"
 	app.sync_audio()
-	if completed:
+	if show_card:
 		card.reveal_destination()
 		await card.dismissed
 		if awarded: app.show_craft_reward("forest")

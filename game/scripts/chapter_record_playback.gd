@@ -4,10 +4,12 @@ const Caption := preload("res://scripts/chapter_record_caption.gd")
 const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
 const FOLDERS := ["chapter-one", "chapter-two", "chapter-three", "chapter-four", "chapter-five"]
 static func video_path(chapter: int) -> String:
+	if chapter == 6:return "res://intro168/chapter6_visual.ogv"
 	if chapter == 1: return HuntChapterOneCatalog.INTRO_VIDEO_PATH
 	return "res://assets/video/%s/chapter%d_visual.ogv" % [FOLDERS[chapter - 1], chapter]
 
 
+const SIX_MIX := "res://intro168/chapter6_mix.ogg"
 const DURATION := 134.0
 const HOLD_SECONDS := .35
 const AUDIO_CHECK_INTERVAL := .70
@@ -129,7 +131,7 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := f
 	video = video_player
 	motion_enabled = not app.reduced_ui_motion()
 	hint_claim = app.claim_chapter_record_hold_hint
-	assert(chapter in [1,2,3,4,5])
+	assert(chapter in [1,2,3,4,5,6])
 	var timeline := chapter_timeline(chapter, finale)
 	if finale:timeline["title_ends"]=0.
 	cues = timeline.cues
@@ -141,10 +143,14 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := f
 	# The approved scene mix already contains speech, effects and music.
 	var stem := AudioStreamPlayer.new()
 	stem.name = "ChapterRecordVoice"
-	stem.stream = load("res://assets/video/chapter-five/closing_mix.ogg") if finale else load("res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, "mix" if chapter==5 else "voice"])
+	if chapter==6:
+		if ResourceLoader.exists(SIX_MIX):stem.stream=load(SIX_MIX)
+		elif FileAccess.file_exists(SIX_MIX):stem.stream=AudioStreamOggVorbis.load_from_file(SIX_MIX)
+	else:
+		stem.stream=load("res://assets/video/chapter-five/closing_mix.ogg") if finale else load("res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, "mix" if chapter==5 else "voice"])
 	stem.bus = &"SFX"
 	video.add_child(stem)
-	stems.append(stem)
+	if stem.stream:stems.append(stem)
 	video.finished.connect(_on_video_finished)
 	pause_target = PauseTarget.new()
 	pause_target.name = "ChapterRecordVideoToggle"
@@ -329,6 +335,7 @@ func toggle_user_pause() -> void:
 
 
 static func chapter_timeline(number: int, closing: bool = false) -> Dictionary:
+	if number==6:return {"cues":[],"picture_duration":127.29166666666667,"title_ends":0.,"title_full_reveal":0.}
 	if number == 5:
 		return {"cues": [], "picture_duration": 32.25 if closing else 97.375, "title_ends": 8.42, "title_full_reveal": 4.55}
 	return {"cues":[],"picture_duration":[81.416667,107.458333,121.916667,92.208333][number-1],"title_ends":0.,"title_full_reveal":0.}

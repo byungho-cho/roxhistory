@@ -214,7 +214,6 @@ func cards():
 		else:atlas(i),choosing)
 	text_at(page,"역사의 길을 따라",Rect2(313,reel.header-30,654,58),37)
 	button(page,"Back","닫기",Rect2(1131,29,110,50),close)
-const Founders=preload("res://scripts/founders162.gd")
 var founder_cache={}
 var focused162=false
 var layer162=""
@@ -224,39 +223,21 @@ func pick162(j):
 	elif choosing and viewed==1 and j==0:
 		focused162=true
 		atlas(1)
-func preview162():
-	if country_pick and country_index in [0,1,2] and layer162=="" and not intent and not closed:
-		layer162="trio"
-		Founders.overlay(self,layer162,country_index+1)
-		return
-	if not focused162 or layer162!="" or intent or viewed!=1:return
-	layer162="cut"
-	Founders.overlay(self,layer162,0)
-func dismiss162():
-	if layer162 not in ["trio","cut","demo"]:return
-	layer162=""
-	atlas(viewed)
 func confirm162():
 	if layer162!="" or intent or closed:return
 	if country_pick and country_index in [0,1,2] and app.test_mode:
-		land165("demo",country_index+1)
+		land165(false)
 	elif focused162 and viewed==1 and choosing:confirm_country()
-func proceed162():
-	if layer162=="demo":dismiss162()
-	elif layer162=="joined":
-		layer162=""
-		begin_gate(true)
 func confirm_country():
 	if busy or not focused162 or not choosing or intent or closed or viewed!=1 or not app.model.era_ready():return
-	var already_owned:=HeroGrowth.owns(app.model.state,"dangun")
 	intent=true
 	if not app.model.era_advance("intro"):
 		intent=false
 		app.toast("개막 기록을 저장하지 못했어요.")
 		return
-	land165("existing" if already_owned else "joined",0)
+	land165(true)
 # Move the map and the anchored landmark together. The outer safe-area layout stays independent.
-func land165(next:String,index:int):
+func land165(start_era:bool):
 	if busy or closed:return
 	busy=true
 	layer162="travel"
@@ -299,13 +280,10 @@ func land165(next:String,index:int):
 	base.hide()
 	veil.hide()
 	shield.hide()
-	layer162=next
+	layer162=""
 	busy=false
-	if next=="existing":
-		layer162=""
-		begin_gate(true)
-		return
-	Founders.overlay(self,next,index)
+	if start_era:begin_gate(true)
+	else:atlas(viewed)
 
 
 func library():
@@ -548,8 +526,7 @@ func finish(natural=false):
 	busy=false
 
 func back():
-	if layer162=="joined":proceed162();return
-	if layer162!="":dismiss162();return
+	if layer162!="":return
 	focused162=false
 	if is_instance_valid(film_panel):finish()
 	elif archive and not book_page:library()

@@ -121,7 +121,9 @@ func update_summary():
 		if reward.get("discovery",false):
 			hint="숨은 길을 발견했습니다"
 		elif reward.has("joined"):hint=("가희" if reward.joined=="gahui" else "바우")+" 합류"
-		elif reward.get("show_closing",false):hint="제5장 완료"
+		elif reward.get("show_closing",false):
+			var remaining:String=app.chapter_six_lock()
+			hint="제6장 해금  ·  사냥터에서 이야기 보기" if remaining.is_empty() else remaining.replace("필요 조건","제6장")
 		elif rank_after>rank_before:hint="자동 전투 숙련도 상승   ·   Lv.%d"%rank_after
 		elif not goal.is_empty():hint=goal
 		elif progression_advanced:hint="다음 전장 해금" if app.next_hunt_stage_id()>=0 else "전장 첫 승리"

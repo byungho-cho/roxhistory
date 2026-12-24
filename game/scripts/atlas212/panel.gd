@@ -2049,7 +2049,7 @@ func chapter_card():
  if not chapter_art:chapter_art=load("res://assets/ui/forest-selection-preview/Ch06.png")
  var done=orders.integrated()
  var missing=app.chapter_six_lock(true)
- var early=not done and not app.model.state.get("ch6_preview_accepted",false)
+ var legacy=not done and missing.is_empty()
  var x=242
  var y=138
  box(x-4,y-4,804,452,Color("08131e"),Color("b08b57"),15,true)
@@ -2067,12 +2067,12 @@ func chapter_card():
   line(640+sign*57,y+79,640+sign*143,y+79,GOLD,1.1)
   jewel(640+sign*57,y+79,3,GOLD)
  tx("단군왕검",640,y+153,52,PAPER,2,1)
- var conditions=[app.chapter_one_story_completions().get("ch5-10",false),app.model.chief_level()>=5,orders.base_index()!=0]
+ var conditions=[app.chapter_one_story_completions().get("ch5-10",false),app.model.chief_level()>=5,done or legacy]
  for i in 3:
   var cx=403+i*237
   var good=conditions[i]
   var color=JADE if good else GOLD
-  var label=["5-10 승리","촌장집 Lv.5","이웃 합류"][i]
+  var label=["5-10 승리","촌장집 Lv.5","마을 통합" if not legacy else "기존 해금"][i]
   var px=cx-bold.get_string_size(label,0,-1,21).x*.5-14
   draw_circle(Vector2(px,y+229),10,color,false,1.5,true)
   if good:draw_polyline([Vector2(px-5,y+229),Vector2(px-1,y+233),Vector2(px+6,y+225)],color,2.,true)
@@ -2083,7 +2083,7 @@ func chapter_card():
   tx(missing,640,y+311,21,GOLD,1,1)
   button("fold","월드맵으로",506,y+347,268,63,false)
  else:
-  var tale="강나루를 지나, 한 나라의 기틀을 세울 때입니다." if done else ("강나루는 나중에 통합해도 됩니다. 먼저 제6장으로 갈까요?" if early else "강나루는 언제든 다시 찾아갈 수 있습니다.")
+  var tale="두 마을의 곡식이 한 배에 실렸습니다." if done else "기존에 열린 제6장으로 이어집니다."
   if app.chapter_one_story_completions().get("ch6-01",false):tale="6-1 전장을 다시 살펴볼 수 있습니다."
   tx(tale,640,y+310,21,PAPER,1,1)
   button("fold","월드맵에 머물기",365,y+347,249,63,false)
