@@ -30,7 +30,7 @@ var surface_level:=-1
 var surface_tile:=GradientTexture2D.new()
 
 func refresh_settlement(model:GameState)->void:
-	var level:=model.chief_level()
+	var level:=model.visual_chief_level()
 	var plots:=ResourcePlacement.plots_for(model) if level>1 else []
 	if level==surface_level and plots==surface_plots:return
 	surface_level=level

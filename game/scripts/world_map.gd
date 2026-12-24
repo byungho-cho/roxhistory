@@ -193,8 +193,17 @@ var snap_duration:=0.
 # Only the pinch hand-off between the two maps snaps. Regional pan/zoom,
 # site visits and scripted flights retain their own cameras.
 var neighbor_hold:=0.0
+var era_atlas_presented=false
 func _process(delta:float)->void:
-	if natural_only or not visible:return
+	if natural_only or not visible:
+		era_atlas_presented=false
+		return
+	if not country_ready():era_atlas_presented=false
+	elif not era_atlas_presented and app.world_map_open and not app.modal and not app.map_transition_active and app.application_active and fingers.is_empty() and not mouse_down and not route_active():
+		era_atlas_presented=true
+		clear_input()
+		app.show_era("atlas")
+	if is_instance_valid(app.era_view):return
 	if neighbor_hold>0. and (not app.application_active or app.modal):clear_input()
 	if known() and (mouse_down or fingers.size()==1) and not gesture_moved and not middle_down and zoom>=.76 and not route_active() and not app.modal and app.application_active and not app.map_transition_active and not app.atlas.blocking():
 		var joined:=int(app.model.state.river_neighbor)

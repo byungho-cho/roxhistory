@@ -5,7 +5,7 @@ extends RefCounted
 static func entries(app:Node)->Array[Dictionary]:
 	var logs:=PerformanceDiagnostics.log_summary()
 	var rows:Array[Dictionary]=[
-		{"id":"QuestPreview","title":"퀘스트 바 롱프레스 샘플","kind":"toggle",
+		{"id":"QuestPreview","title":"임무 표시줄 길게 눌러 미리보기","kind":"toggle",
 			"value":app.quest_preview_enabled,"read":func():return app.quest_preview_enabled,
 			"changed":app.set_quest_preview_enabled},
 		{"id":"PerformanceShortcut","title":"마을에 디버그 버튼 표시","kind":"toggle",
@@ -53,13 +53,33 @@ static func entries(app:Node)->Array[Dictionary]:
 
 static func open(app:Node)->void:
 	var scroll:ScrollContainer=app.show_modal("개발 설정","",[
-		{"text":"돌아가기","action":app.show_game_settings}],false,true,false,Vector2(920,430))
+		{"text":"돌아가기","action":app.show_game_settings}],false,true,false,Vector2(920,590))
 	preload("res://scripts/game_settings_menu.gd").detail_header(app,scroll,"DevelopmentBack")
 	scroll.name="DevelopmentSettingsScroll"
 	scroll.follow_focus=true
 	populate(app,scroll,entries(app))
+	var tabs:=HBoxContainer.new()
+	tabs.name="DevTabs"
+	tabs.add_theme_constant_override("separation",10)
+	scroll.get_parent().add_child(tabs)
+	scroll.get_parent().move_child(tabs,scroll.get_index())
+	for i in 3:
+		var tab:Button=app.button(tabs,["마을·건설","성능·진단","초기화"][i],show_tab.bind(scroll,tabs,i),false,"","debug_click")
+		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tab.custom_minimum_size=Vector2(140,48)
+		tab.add_theme_font_size_override("font_size",20)
+	show_tab(scroll,tabs,0)
 	var padding:=Control.new();padding.custom_minimum_size=Vector2(1,8)
 	scroll.get_node("SettingsList").add_child(padding)
+
+static func show_tab(scroll,tabs,index):
+	for tab in tabs.get_children():
+		SharedPopupArt.button_style(tab,"wood","gold" if tab.get_index()==index else "blue")
+	for row in scroll.get_node("SettingsList").get_children():
+		var key=str(row.name)
+		var group=1 if key.begins_with("Performance") else (2 if key.contains("Reset") else 0)
+		row.visible=index==group
+	scroll.scroll_vertical=0
 
 static func populate(app:Node,scroll:ScrollContainer,settings:Array[Dictionary])->void:
 	var list:=VBoxContainer.new()
@@ -69,6 +89,7 @@ static func populate(app:Node,scroll:ScrollContainer,settings:Array[Dictionary])
 	scroll.add_child(list)
 	for setting in settings:
 		var panel:=PanelContainer.new()
+		panel.custom_minimum_size.y=56
 		panel.name=setting.id+"Row"
 		var style:=StyleBoxFlat.new()
 		style.bg_color=Color("7c54241a")
@@ -81,14 +102,14 @@ static func populate(app:Node,scroll:ScrollContainer,settings:Array[Dictionary])
 		var row:=HBoxContainer.new()
 		row.add_theme_constant_override("separation",12)
 		panel.add_child(row)
-		var title:Label=app.label(row,setting.title,16)
+		var title:Label=app.label(row,setting.title,19)
 		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		if setting.kind=="toggle":
 			var toggle:=SettingsSwitch.new()
 			toggle.name=setting.id+"Toggle"
-			toggle.compact=true
+			toggle.compact=false
 			row.add_child(toggle)
 			toggle.show_state(setting.value)
 			toggle.pressed.connect(func():
@@ -100,9 +121,9 @@ static func populate(app:Node,scroll:ScrollContainer,settings:Array[Dictionary])
 		else:
 			var action:DemoButton=app.button(row,setting.button,setting.action,false,"","debug_click")
 			action.name=setting.id+"Button"
-			action.custom_minimum_size=Vector2(102,28)
+			action.custom_minimum_size=Vector2(130,48)
 			action.focus_mode=Control.FOCUS_ALL
 			action.disabled=setting.get("disabled",false)
-			action.add_theme_font_size_override("font_size",15)
+			action.add_theme_font_size_override("font_size",18)
 			var destructive: bool = setting.id in ["ResetHeroGrowth","ResetProgress","FullReset","PerformanceDelete"]
 			SharedPopupArt.button_style(action,"wood","red" if destructive else "gold")

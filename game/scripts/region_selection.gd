@@ -329,7 +329,11 @@ func end_pointer(index:int,at:Vector2) -> void:
 	fingers.erase(index)
 	if tap:
 		for key in REGIONS:
-			if markers.contains(key,at):inspect_site(key);break
+			if markers.contains(key,at):
+				inspect_site(key)
+				if not atlas_map and not app.settings.get_value("era253",key,false):
+					app.show_era("site",["jeongok","dongsam","amsa"].find(key))
+				break
 		# Empty map taps retain the selected card; only its explicit close dismisses it.
 	for id in fingers:fingers[id].start=fingers[id].at;fingers[id].pan=pan
 	if fingers.size()==2:
@@ -338,7 +342,7 @@ func end_pointer(index:int,at:Vector2) -> void:
 	if fingers.is_empty():trace_state("gesture_end")
 
 func _input(event:InputEvent) -> void:
-	if atlas_map or app.screen!="region" or is_instance_valid(app.intro_cloud):return
+	if atlas_map or app.screen!="region" or is_instance_valid(app.intro_cloud) or is_instance_valid(app.era_view):return
 	if is_instance_valid(opening) and ((event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed):
 		var hidden_card:=details.modulate.a<.65 and details.get_global_rect().grow(30*ui_factor).has_point(event.position)
 		_finish_opening()

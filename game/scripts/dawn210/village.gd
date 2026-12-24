@@ -30,7 +30,7 @@ func _ready():
  world=get_parent()
  m=world.model
  base_color=world.terrain_art.self_modulate
- waiting=m.state.get("dawn210_pending",false) or m.state.get("dawn210_title_due",false)
+ waiting=m.era_phase()=="wave" or m.state.get("dawn210_pending",false) or m.state.get("dawn210_title_due",false)
  land=Node2D.new()
  land.z_index=-15
  world.add_child(land)
@@ -182,6 +182,22 @@ func try_open(app,dt):
   retry-=dt
   return
  if m.busy or m.chief_level()!=5:return
+ if m.era_phase()=="wave":
+  var finished=m.state.duplicate(true)
+  finished.era253="done"
+  if not m.commit(finished):
+   retry=1.
+   return
+  waiting=false
+  if not app.era_wave_requested:
+   settle()
+   return
+  app.era_wave_requested=false
+  opening=preload("res://scripts/dawn210/opening.gd").new()
+  opening.prepare(app,self)
+  opening.wave_only=true
+  add_child(opening)
+  return
  var replay=not m.state.get("dawn210_pending",false)
  if replay and not m.state.get("dawn210_title_due",false):return
  var next=m.state.duplicate(true)

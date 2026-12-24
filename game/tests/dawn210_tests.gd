@@ -18,9 +18,18 @@ func _initialize():
  check(m.commit(s) and not m.finish_chief_upgrade(now+259.),"running")
  check(m.cancel_upgrade("chief") and m.state.wood==927 and m.state.stone==868 and not m.state.has("dawn210_pending"),"refund")
  check(m.commit(s) and m.finish_chief_upgrade(now+261.),"online completion")
- check(m.store.load_game().get("dawn210_pending",false) and not m.finish_chief_upgrade(now+262.),"exactly once")
+ check(m.store.load_game().get("era253","")=="cards" and not m.finish_chief_upgrade(now+262.),"exactly once")
+ check(m.visual_chief_level()==4 and not m.era_advance("intro"),"needs victory")
+ var ready=m.state.duplicate(true)
+ ready.hunt_ch1_completed={}
+ for key in preload("res://scripts/hunt_chapter_one_catalog.gd").ALL_KEYS.slice(0,40):ready.hunt_ch1_completed[key]=true
+ check(m.commit(ready) and m.era_ready(),"both conditions")
+ check(m.era_advance("intro") and not m.era_advance("intro") and m.visual_chief_level()==4,"choose once")
+ check(m.store.load_game().get("era253")=="intro","restore intro")
+ check(m.era_advance("wave") and not m.era_advance("wave") and m.visual_chief_level()==5,"wave once")
+ check(m.store.load_game().get("era253")=="wave" and m.state.wood==ready.wood and m.state.stone==ready.stone,"recover without charge")
  var done=m.state.duplicate(true)
- done.erase("dawn210_pending")
+ done.erase("era253")
  check(m.commit(done) and m.store.load_game().chief_level==5 and not m.store.load_game().has("dawn210_pending"),"legacy 5")
  check(not m.can_upgrade_chief() and not m.instant_upgrade("chief",6),"cap")
  done.chief_level=4;done.dawn210_pending=true

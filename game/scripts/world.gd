@@ -315,7 +315,7 @@ func refresh(force:=true) -> void:
 	var state:=model.state
 	var layout:=[model.chief_level(),model.building_position("chief"),model.homes(),
 		state.get("facilities",[]),state.get("outposts",[]),state.get("construction_jobs",[]),
-		state.get("node_positions",{})]
+		state.get("node_positions",{}),model.visual_chief_level()]
 	var rebuild:=force or layout!=_structures
 	if rebuild:refresh_chief()
 	if rebuild or _depletion!=state.depleted:
@@ -362,7 +362,7 @@ func _refresh_structures(saved_homes:Array)->void:
 	refresh_outposts()
 	refresh_facilities()
 	terrain_art.refresh_settlement(model)
-	if model.chief_level()>=5:
+	if model.visual_chief_level()>=5:
 		if not is_instance_valid(dawn):
 			dawn=preload("res://scripts/dawn210/village.gd").new()
 			add_child(dawn)
@@ -589,7 +589,7 @@ func refresh_facilities()->void:
 		var body:=get_node_or_null(node_name) as StaticBody2D
 		# A settled Gojoseon farm already has its final sprite. On relocation or a
 		# neighbouring build, don't decode the legacy plot just to replace it again.
-		var keep_plot:bool=kind=="farm" and body!=null and model.chief_level()>=5 \
+		var keep_plot:bool=kind=="farm" and body!=null and model.visual_chief_level()>=5 \
 			and is_instance_valid(dawn) and not dawn.waiting and not is_instance_valid(dawn.opening) \
 			and body.get_child(0).get_meta("building_visual_level",0)==level
 		var texture:Texture2D=body.get_child(0).texture if keep_plot else BuildingVisuals.texture(kind,level)
@@ -900,7 +900,7 @@ func resident_spawn_position(index:int,actor:TrialResident=null)->Vector2:
 # Lab only. Never mutate plots, elevations, path graph, camera, or save data.
 func update_ground_look()->void:
 	if not is_instance_valid(ground_nature) or not is_instance_valid(terrain_art):return
-	var advanced:=is_instance_valid(dawn) and model.chief_level()>=5
+	var advanced:=is_instance_valid(dawn) and model.visual_chief_level()>=5
 	var settled:bool=advanced and not dawn.waiting and not is_instance_valid(dawn.opening)
 	terrain_art.material=clay_material if clay_enabled else null
 	if "settlement" in terrain_art:terrain_art.get("settlement").visible=not clay_enabled

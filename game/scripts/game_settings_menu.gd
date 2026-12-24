@@ -10,8 +10,13 @@ static func open(app: Node) -> void:
 	if OS.is_debug_build() or app.test_mode or ProjectSettings.get_setting("roxhistory/development/settings_entry",false):
 		icon_button(app,ui.panel,BUG,"DevelopmentSettings",app.show_development_settings,"debug_click")
 		var dev:Control=ui.panel.get_node("DevelopmentSettings")
-		dev.position=Vector2(618,23)
-		dev.size=Vector2(48,48)
+		dev.position=Vector2(587,10)
+		dev.size=Vector2(72,72)
+		dev.accessibility_name="개발 설정"
+		var bug=dev.get_node("Icon")
+		bug.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		bug.size=Vector2(44,44)
+		bug.position=Vector2(14,14)
 		dev.modulate=Color("d3c29c")
 	var y:=104.
 	for item in [

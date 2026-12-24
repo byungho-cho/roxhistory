@@ -72,6 +72,7 @@ func _offer_intro(index: int) -> void:
 func _locked(slot:int) -> void:
 	var n:=chapter*10+slot
 	notice = "%d-%d 전장은 준비 중이에요." % [chapter+1,slot] if n>Catalog.ALL_KEYS.size() else "%d-%d 승리 후 열려요." % [chapter if slot==1 else chapter+1,10 if slot==1 else slot-1]
+	if n==41:notice=get_parent().app.model.era_lock()
 	if notice_time<NOTICE_SECONDS-.22:get_parent().app.audio.cue("upgrade_insufficient")
 	notice_time=NOTICE_SECONDS
 	queue_redraw()
@@ -660,7 +661,9 @@ func _show_chapter(index: int) -> void:
 		dismissed.emit()
 		return
 	if index < 0 or index >= CHAPTERS.size(): return
-	if index>=4 and not get_parent().app.hunt_stage_is_unlocked(141):return
+	if index>=4 and not get_parent().app.hunt_stage_is_unlocked(141):
+		get_parent().app.toast(get_parent().app.model.era_lock())
+		return
 	chapter = index
 	coat.hide()
 	wolf_cell.atlas=null
@@ -692,7 +695,7 @@ func _show_chapter(index: int) -> void:
 	progress_slot=0
 	for j in 10:
 		var n:=chapter*10+j+1
-		if n<=Catalog.ALL_KEYS.size() and Catalog.is_unlocked(n,wins) and not wins.get(Catalog.ALL_KEYS[n-1],false):
+		if n<=Catalog.ALL_KEYS.size() and get_parent().app.hunt_stage_is_unlocked(Catalog.route_id(n)) and not wins.get(Catalog.ALL_KEYS[n-1],false):
 			progress_slot=j+1
 			break
 	var current:int=get_parent().app.chapter_one_story_number(get_parent().app.hunt_stage)
@@ -898,7 +901,7 @@ func _draw() -> void:
 	_text("규칙",edge-80,56,18,cream)
 	_shade(Vector2(0,56),Vector2(515,109))
 	for direction in [-1,1]:
-		if direction<0 or chapter<3 or chapter==4 or (chapter==3 and get_parent().app.hunt_stage_is_unlocked(141)):
+		if direction<0 or chapter<3 or chapter==4 or (chapter==3 and get_parent().app.model.state.get("hunt_ch1_completed",{}).get("ch4-10",false)):
 			var pos:=Vector2(direction*160,53)
 			draw_circle(pos,17,Color("0c1a30cc"),true,-1,true)
 			draw_arc(pos,17,0.,TAU,48,Color("bcd5f0ca"),1.15,true)

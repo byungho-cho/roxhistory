@@ -186,6 +186,40 @@ var toast_label: Label
 var toast_time := 0.0
 var screen := ""
 var modal := false
+var era_view
+var era_wave_requested=false
+var era_offered=false
+var era_button:Button
+
+func show_era(mode:String,index:int=-1):
+	if modal or is_instance_valid(era_view):return
+	preload("res://scripts/era253.gd").new().open(self,mode,index)
+
+func tick_era():
+	var phase=model.era_phase()
+	if phase not in ["cards","intro"]:
+		if is_instance_valid(era_button):era_button.hide()
+		era_offered=false
+		return
+	var allowed=relocating_key.is_empty() and task=="" and gestures.moving_key.is_empty() and not (is_instance_valid(build_side) and build_side.visible) and not is_instance_valid(craft_menu) and application_active and not (modal or world_map_open or map_transition_active or choosing_plot or village_entry_active() or model.busy or is_instance_valid(intro_cloud) or is_instance_valid(gate)) and is_instance_valid(world.player)
+	if is_instance_valid(era_button):era_button.visible=allowed
+	if not allowed:return
+	if model.era_ready() and not era_offered and not (is_instance_valid(building_menu) and building_menu.visible):
+		era_offered=true
+		show_era(phase)
+		return
+	var hut=world.building_sprite("chief")
+	if not is_instance_valid(hut):return
+	if not is_instance_valid(era_button):
+		era_button=button(stage,"새 시대",func():
+			if model.era_ready():show_era(model.era_phase())
+			else:toast(model.era_lock()),true)
+		era_button.name="OpenEra"
+		era_button.size=Vector2(166,56)
+	era_button.text="고조선 개막" if model.era_ready() else "4-10 승리 필요"
+	var center=stage.get_global_transform_with_canvas().affine_inverse()*hut.get_global_transform_with_canvas().origin
+	era_button.position=center-Vector2(83,142)
+
 var task := ""
 const GATHER_SEARCH_RADIUS := 650.0
 var pending_action:Dictionary={}
@@ -2096,6 +2130,10 @@ func first_construction_locked()->bool:
 	return not model.state.get("tutorial_skipped",false) and model.chief_level()==0 and model.pending_construction_count("chief")==0 and FirstQuests.current(model.state) in [0,1]
 
 func _process(delta: float) -> void:
+	if is_instance_valid(era_view):return
+	if screen=="play" and is_instance_valid(world):
+		tick_era()
+		if is_instance_valid(era_view):return
 	if screen=="play" and is_instance_valid(world) and is_instance_valid(world.dawn):
 		if world.dawn.waiting:world.dawn.try_open(self,delta)
 		if is_instance_valid(world.dawn.opening):return
@@ -3018,7 +3056,7 @@ func sync_audio() -> void:
 		hunt_popup = is_instance_valid(hunt.exit_popup)
 	audio.configure(sound, application_active, screen == "play",
 		modal or hunt_popup, screen == "region", false, "" if closing_film or is_instance_valid(record_credits) else hunt_music, world_map_open)
-	if closing_film or is_instance_valid(record_credits) or forest_film or screen in ["intro","title"]:
+	if is_instance_valid(era_view) or closing_film or is_instance_valid(record_credits) or forest_film or screen in ["intro","title"]:
 		# Do not leave a title/region crossfade audible beneath the authored intro.
 		for player in audio.scene_music_players.values():player.stop()
 		audio.bgm.stop()
@@ -3267,6 +3305,10 @@ func chapter_six_lock(assuming_acceptance:=false)->String:
 	return "" if missing.is_empty() else "필요 조건  ·  "+" / ".join(missing)
 
 func hunt_stage_is_unlocked(stage_id: int) -> bool:
+	if stage_id>=141 and stage_id<=150 and model.era_phase()!="done":
+		if model.state.has("era253"):return false
+		# Preserve previously entered chapter routes on legacy saves.
+		if int(model.state.get("hunt_entered_chapter",1))<5 and not model.state.get("hunt_ch1_completed",{}).get("ch5-01",false):return false
 	if stage_id==151 and not chapter_six_lock().is_empty():return false
 	return HUNT_CHAPTER_ONE.is_unlocked(HUNT_CHAPTER_ONE.story_number(stage_id), chapter_one_story_completions())
 
@@ -3653,6 +3695,9 @@ func close_hunt() -> void:
 	show_screen("hunt_select")
 
 func go_back() -> void:
+	if is_instance_valid(era_view):
+		era_view.back()
+		return
 	if screen=="play" and is_instance_valid(atlas) and not modal and atlas.back():return
 	if world_map_open and not modal:
 		toggle_world_map()

@@ -117,7 +117,7 @@ func _ready()->void:
 	app.model.changed.connect(func(): needs_refresh=true)
 
 func art(k:String)->Texture2D:
-	return BuildingVisuals.texture(k,1,app.model.chief_level()>=5)
+	return BuildingVisuals.texture(k,1,app.model.visual_chief_level()>=5)
 
 func fit(c:Control,img:Texture2D,r:Rect2,col:=Color.WHITE)->void:
 	var n:=img.get_size()

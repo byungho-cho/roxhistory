@@ -2,7 +2,7 @@ extends DemoButton
 
 const SCENERY:=preload("res://scripts/era_art.gdshader")
 const CTA:=preload("res://assets/ui/v0158/chapter-start-bg.png")
-const NAMES:=["선사시대","고조선","삼국시대"]
+const NAMES:=["선사시대","고조선","삼국과 가야"]
 const BLURBS:=["한강 가에 피어난 첫 불씨","청동에 새긴 나라의 시작","세 나라가 열어 갈 새로운 길"]
 const FILES:=["pre","bronze","citadel"]
 var wind:MeshInstance2D
@@ -37,10 +37,10 @@ func setup(app:Node,index:int,horizontal:bool)->void:
 	era=index
 	wide=horizontal
 	enabled_era=era==0
-	disabled=not enabled_era
+	disabled=false
 	focus_mode=Control.FOCUS_NONE
-	hint_text=NAMES[index]+" 이야기는 준비 중입니다."
-	accessibility_name="%d장 %s, "%[index+1,NAMES[index]]+("첫 마을 선택" if enabled_era else "잠김, 준비 중")
+	hint_text=NAMES[index]+" 이야기 미리보기."
+	accessibility_name="%d막 %s %s, "%[index+1,NAMES[index],["1~4장","5~8장","9~16장"][index]]+("첫 마을 선택" if enabled_era else "잠김, 미리보기")
 	for state in ["normal","hover","pressed","disabled","focus","hover_pressed"]:
 		add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	panel=Control.new()
@@ -103,7 +103,7 @@ func setup(app:Node,index:int,horizontal:bool)->void:
 		head_px=23
 		note_px=14
 		title_y=13
-	stamp("%d장"%(index+1),Rect2(badge_x()-35,6,70,32),19,FigmaArt.BODY,Color("fff1c2"))
+	stamp("%d막"%(index+1),Rect2(badge_x()-35,6,70,32),19,FigmaArt.BODY,Color("fff1c2"))
 	var title:=stamp(NAMES[index],Rect2(margin,title_y,band,41),head_px,FigmaArt.TITLE,Color("ffe7ad") if enabled_era else Color("f1ede3"))
 	title.add_theme_constant_override("outline_size",4)
 	title.add_theme_color_override("font_outline_color",Color("130e0ab4"))
@@ -136,7 +136,7 @@ func stamp(value:String,rect:Rect2,px:int,font:Font,colour:Color,shadow:=true)->
 func reveal(show:bool)->void:
 	if enabled_era:return
 	response=0.0 if show else 10.0
-	legend.text=NAMES[era]+" 이야기는 준비 중입니다" if show else BLURBS[era]
+	legend.text=NAMES[era]+" 이야기 미리보기" if show else BLURBS[era]
 	legend.add_theme_color_override("font_color",Color("ffdf94") if show else Color("d8d8d1"))
 	if show:
 		var t=legend.create_tween()

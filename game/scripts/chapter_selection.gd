@@ -47,7 +47,7 @@ func open()->void:
 		card.setup(app,i,vertical)
 		cards.push_back(card)
 		if i==0:card.pressed.connect(begin)
-		else:card.unavailable.connect(inspect_era.bind(i))
+		else:card.pressed.connect(inspect_era.bind("",i))
 	app.back_button(func():app.show_screen("title"))
 	fireside=AudioStreamPlayer.new()
 	fireside.stream=app.audio.site_fire.stream
@@ -58,7 +58,7 @@ func open()->void:
 
 func _process(delta:float)->void:
 	age+=delta
-	if app.audio.enabled and app.application_active:
+	if app.audio.enabled and app.application_active and not is_instance_valid(app.era_view):
 		if not fireside.playing:fireside.play()
 		fireside.volume_db=lerpf(-55,-28,smoothstep(.05,.9,age))
 	elif fireside.playing:fireside.stop()
@@ -84,6 +84,7 @@ func inspect_era(_reason:String,index:int)->void:
 	if app.screen!="chapter":return
 	for c in cards:c.reveal(c==cards[index])
 	app.audio.cue("folio_shift")
+	app.show_era("atlas",index)
 
 func begin()->void:
 	if app.screen!="chapter":return

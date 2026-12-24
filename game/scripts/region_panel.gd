@@ -101,6 +101,8 @@ func _ready() -> void:
 	FigmaArt.text(surface,"지역 자원",Rect2(33,363,110,69),25,FigmaArt.BODY,Color("6c4526"))
 	resources=Control.new();resources.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	resources.position=Vector2(148,365);resources.size=Vector2(256,70);content.add_child(resources)
+	if selector and not selector.atlas_map:
+		FigmaArt.button(surface,"gold",Rect2(10,12,164,54),"다시보기",func():app.show_era("site",["jeongok","dongsam","amsa"].find(current_key)),app)
 	start_button=FigmaArt.button(surface,"gold",Rect2(5,454,420,84),enter_text,_enter_home,app)
 	start_button.name="RegionStart";start_button.enable_art_feedback()
 	return_button=DemoButton.new();surface.add_child(return_button)
@@ -142,7 +144,7 @@ func show_region(key:String) -> void:
 	current_key=key
 	content.modulate.a=1;content.position=Vector2.ZERO
 	var data:Dictionary=RegionCatalog.REGIONS[key]
-	title_label.text=data.name;era_label.text=data.era
+	title_label.text=data.name;era_label.text="고조선" if selector and selector.atlas_map and app.model.era_phase()=="done" else data.era
 	intro_label.text={"amsa":"한강 기슭에 나무를 모아\n우리 마을의 첫 움집을 지어 보세요.","jeongok":"강가에서 주운 돌을 다듬어\n사냥에 쓸 도구를 만들던 곳이에요.","dongsam":"바다에서 조개를 캐던 사람들의\n흔적이 조개더미로 남아 있어요."}[key]
 	if selector and selector.atlas_map and is_home(key):
 		intro_label.text="강나루까지 길이 열렸습니다.\n마을로 돌아가 정착지를 살펴보세요." if selector.atlas_map.known() else "우리 마을입니다.\n마을로 돌아가 정착지를 살펴보세요."

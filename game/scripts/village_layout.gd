@@ -97,7 +97,7 @@ func _draw()->void:
 	draw_multiline(_move_lines,Color(.94,.87,.55,.10),1,true)
 
 func rebuild_art()->void:
-	if model.chief_level()>=5 and not model.state.get("dawn210_pending",false):return
+	if model.visual_chief_level()>=5 and not model.state.get("dawn210_pending",false):return
 	var chief:=model.building_position("chief")
 	var signature:=str([model.fixed_plots(),model.chief_level(),chief,model.homes(),model.outposts(),model.facilities(),model.construction_jobs() if model.fixed_plots() else [],BrushRoadNetwork.enabled()])
 	if signature==layout_signature:return

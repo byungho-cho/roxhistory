@@ -174,7 +174,7 @@ func _draw()->void:
 	var level:=clampi(int(found.data.get("level",1)),1,4)
 	var layout:Dictionary=layout_data.levels[level-1]
 	# Only the cultivated diamond receives crops, never the rack behind it.
-	var width:=float([186,190,195,200,205][4 if model.chief_level()>=5 else level-1])
+	var width:=float([186,190,195,200,205][4 if model.visual_chief_level()>=5 else level-1])
 	var rect:=Rect2(-width*.5,-width*.29,width,width*.56)
 	hud_bounds=rect
 	var anchors:Array=layout.crop_anchors.duplicate();anchors.sort_custom(func(a,b):return a[1]<b[1])

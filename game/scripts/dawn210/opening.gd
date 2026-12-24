@@ -22,6 +22,7 @@ const TITLE_START=4.76
 const TITLE_SHOWN=8.37
 const TITLE_END=9.48
 var title_only=false
+var wave_only=false
 var save_retry=0.
 
 func prepare(owner,village,replay=false):
@@ -75,6 +76,7 @@ func _ready():
   cues.append([screen.hits[i]-.166,"plot-%02d"%(k%10+1),i,1./sqrt(count)])
  cues.append([4.77,"twilight",-1,1.])
  cues.append([5.,"go-jo-seon",-1,1.])
+ if wave_only:cues.resize(cues.size()-2)
  if title_only:
   town.settle()
   time=TITLE_START
@@ -83,9 +85,13 @@ func _ready():
  render()
 
 func _input(_event):
+ if wave_only and time>.28 and ((_event is InputEventScreenTouch or _event is InputEventMouseButton) and _event.pressed or _event.is_action_pressed("ui_cancel")):
+  restore()
+  queue_free()
  get_viewport().set_input_as_handled()
 
 func _process(dt):
+ if restored:return
  if app.screen!="play" or not is_instance_valid(town.world):
   restore()
   queue_free()
@@ -94,6 +100,7 @@ func _process(dt):
   if is_instance_valid(voice):voice.stream_paused=not app.application_active
  if not app.application_active:return
  time+=dt
+ if wave_only and time>=4.75 and time<9.48:time=9.48
  render()
  if not title_only and time>=TITLE_SHOWN and time>=save_retry and not town.m.busy and town.m.state.get("dawn210_title_due",false):
   save_retry=time+1.
@@ -119,7 +126,7 @@ func render():
  var tf=town.world.get_global_transform_with_canvas()
  screen.tf=screen.get_global_transform().affine_inverse()*tf
  screen.focus=screen.tf*home
- screen.at=time
+ screen.at=minf(time,4.74) if wave_only else time
  screen.tick()
  town.world.terrain_art.self_modulate=town.base_color.lerp(Color.WHITE if town.world.clay_enabled else Color(.56,.81,.95),smoothstep(1.28,4.36,time))
  animate_buildings()

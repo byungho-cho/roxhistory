@@ -69,7 +69,7 @@ func _ready() -> void:
 	fade.tween_property(glow_art,"modulate:a",1.0,.24)
 	fade.tween_property(glow_art,"modulate:a",.56,.66)
 	# Match the map's atlas UVs, material, separate contact shadow and Lv.4 crest.
-	var stage5:bool=app.model.chief_level()>=5
+	var stage5:bool=app.model.visual_chief_level()>=5
 	var preview:=building_art(art,kind,current+1,stage5,Rect2(37,39,210,144))
 	preview.name="UpgradeBuildingPreview"
 	if not app.reduced_ui_motion():

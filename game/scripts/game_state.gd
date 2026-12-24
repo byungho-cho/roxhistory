@@ -59,10 +59,37 @@ func outpost_position(index:int) -> Vector2:
 func chief_level() -> int:
 	return int(state.get("chief_level",0 if state.get("hq_can_be_absent",false) else 1))
 
+# Old saves without this field already used the automatic Lv.5 transition.
+func era_phase() -> String:
+	return str(state.get("era253", "done" if chief_level() >= 5 else "stone"))
+
+func visual_chief_level() -> int:
+	return mini(4,chief_level()) if era_phase() in ["cards","intro"] else chief_level()
+
+func era_ready() -> bool:
+	return chief_level() >= 5 and state.get("hunt_ch1_completed",{}).get("ch4-10",false)
+
+func era_lock() -> String:
+	if not state.get("hunt_ch1_completed",{}).get("ch4-10",false):return "4-10 승리 후 고조선으로 넘어갈 수 있어요."
+	if chief_level()<5:
+		if state.has("chief_upgrade") and state.chief_upgrade.to==5:
+			var sec:=ceili(chief_upgrade_remaining())
+			return "촌장집 Lv.5 완공까지 %02d:%02d:%02d" % [sec/3600,sec/60%60,sec%60]
+		return "촌장집 Lv.5를 완공해 주세요."
+	return "마을에서 고조선 개막을 선택해 주세요."
+
+func era_advance(stage:String) -> bool:
+	if busy or not era_ready():return false
+	if not ((stage=="intro" and era_phase()=="cards") or (stage=="wave" and era_phase()=="intro")):return false
+	var next:=state.duplicate(true)
+	next.era253=stage
+	return commit(next)
+
 func chief_upgrade_cost() -> Dictionary:
 	return building_cost("chief",chief_level()+1)
 
 func can_upgrade_chief() -> bool:
+	if era_phase() in ["cards","intro","wave"]:return false
 	if state.is_empty() or chief_level()<1 or chief_level()>=BuildingRules.max_level("chief") or state.has("chief_upgrade") or not builder_available():return false
 	var cost:=chief_upgrade_cost()
 	if cost.is_empty() or not dawn_capacity(cost):return false
@@ -123,7 +150,8 @@ func finish_chief_upgrade(now:float=-1.0) -> bool:
 	if not is_finite(now) or now<float(state.chief_upgrade.finishes_at):return false
 	busy=true
 	var next:=state.duplicate(true)
-	if chief_level()==4 and next.chief_upgrade.to==5:next.dawn210_pending=true
+	if chief_level()==4 and next.chief_upgrade.to==5:
+		next.era253="done" if int(state.get("hunt_entered_chapter",1))>=5 or state.get("hunt_ch1_completed",{}).get("ch5-01",false) else "cards"
 	next.chief_level=int(next.chief_upgrade.to)
 	next.erase("chief_upgrade")
 	prepare_resource_positions(next)
@@ -628,6 +656,7 @@ func building_requirement(kind:String,check_resources:bool=true)->String:
 	return ""
 
 func upgrade_requirement(key:String="chief",check_resources:bool=true)->String:
+	if key=="chief" and era_phase() in ["cards","intro","wave"]:return era_lock()
 	var found:=lookup_building(key)
 	if found.is_empty():return "건물을 찾을 수 없어요"
 	if found.kind in ["stone_store","wood_store"] and not BuildingRules.STORAGE_TIMING_CONFIRMED:return "저장 건물 공사 시간 확인 대기 중"
