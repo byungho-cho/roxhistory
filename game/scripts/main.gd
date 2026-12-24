@@ -1847,11 +1847,11 @@ func check_village_gate(delta:float)->void:
 			if not gate_hint_pending:return
 			gate_hint_pending=false
 			if model.pending_construction_count("shrine")>0:
-				toast("신당이 완공되면 반구대 돌문이 열립니다.")
+				toast("신당이 완공되면 반구대 던전에 입장할 수 있어요.")
 			elif model.chief_level()<BuildingRules.REQUIRED_HQ.shrine:
 				toast("반구대 돌문 · 신당 건설에 촌장집 Lv.4 필요")
 			else:
-				story_prompt("gate","반구대의 숨은 길","신당을 완공하면 반구대 돌문이 열립니다.",[{"text":"나중에","action":close_modal},{"text":"건설 메뉴","action":gate_construction,"primary":true}])
+				story_prompt("gate","반구대의 숨은 길","신당을 완공하면 반구대 던전에 입장할 수 있어요.",[{"text":"나중에","action":close_modal},{"text":"건설 메뉴","action":gate_construction,"primary":true}])
 			return
 		if not model.commit(model.state.duplicate(true)):
 			stage.set_meta("gate_checked",true)
@@ -1859,16 +1859,10 @@ func check_village_gate(delta:float)->void:
 		if modal:return
 	stage.set_meta("gate_checked",true)
 	gate_hint_pending=false
-	gestures.clear()
-	if is_instance_valid(joystick):joystick.clear()
-	world.player.direction=Vector2.ZERO
-	world.player.presentation_paused=true
-	modal=true
-	sync_audio()
-	gate=preload("res://scripts/bangudae_gate.gd").new()
-	gate.app=self
-	ui.add_child(gate)
-	gate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not model.state.get("bangudae_entry_notice160",false) and GameState.gate_ready(model.state):
+		var next=model.state.duplicate(true)
+		next.bangudae_entry_notice160=true
+		if model.commit(next):toast("반구대 던전 개방  ·  신당에서 입장하세요.",3.0)
 
 func gate_construction()->void:
 	close_modal()
@@ -2175,6 +2169,8 @@ func _process(delta: float) -> void:
 	if screen=="play" and is_instance_valid(world) and is_instance_valid(world.dawn):
 		if world.dawn.waiting:world.dawn.try_open(self,delta)
 		if is_instance_valid(world.dawn.opening):return
+		if model.state.get("hunt_last_stage",0)==141 and not model.state.get("river_intro_seen",false) and model.era_phase()=="done" and not stage.has_node("RiverGuide160") and is_instance_valid(action_row) and action_row.has_node("HuntButton") and hunt_stage_is_unlocked(141):
+			preload("res://scripts/river160.gd").new().setup(self,action_row.get_node("HuntButton"))
 	if screen=="play" and is_instance_valid(stage) and stage.has_node("FolioEntry"):
 		stage.get_node("FolioEntry").visible=stage.get_node("JournalButton").visible and not world_map_open and not map_transition_active
 	if windows_unfocused_since >= 0:

@@ -15,6 +15,18 @@ static func capacity(model:GameState,kind:String)->int:
 	return BuildingRules.storage(STORE_KINDS[kind],int(store.get("level",0)))
 static func room(model:GameState,kind:String)->int:
 	return maxi(0,capacity(model,kind)-int(model.state.get(kind,0)))
+# Only the first guided cut carries this marker. Quest rewards can already exceed capacity.
+static func crop_room(model:GameState,cycle:Dictionary)->int:
+	if cycle.get("first_sowing",false) and not model.state.get("tutorial_skipped",false):
+		return maxi(0,BuildingRules.MAX_RESOURCE-int(model.state.get("grain",0)))
+	return room(model,"grain")
+
+static func cargo_room(model:GameState,cargo:Dictionary)->int:
+	var kind:=str(cargo.get("kind",""))
+	if kind=="grain" and cargo.has("first_plot") and not model.state.get("tutorial_skipped",false):
+		return clampi(int(cargo.amount),0,maxi(0,BuildingRules.MAX_RESOURCE-int(model.state.get(kind,0))))
+	return room(model,kind)
+
 static func receive(model:GameState,next:Dictionary,kind:String,amount:int)->int:
 	# Only new gathering/delivery uses this. Existing balances and refunds are never clamped.
 	var accepted:=mini(maxi(0,capacity(model,kind)-int(next.get(kind,0))),maxi(0,amount))

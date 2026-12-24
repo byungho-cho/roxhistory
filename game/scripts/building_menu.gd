@@ -579,7 +579,14 @@ func _process(_delta:float)->void:
 	refresh()
 func open_stone()->void:
 	close()
-	preload("res://scripts/stone218/screen.gd").open(app)
+	if app.modal or is_instance_valid(app.gate):return
+	var state:Dictionary=app.model.state
+	var active:Dictionary=state.get("dungeon_run",{})
+	preload("res://scripts/bangudae_gate.gd").enter(app,"bangudae",GameState.gate_ready(state),_open_stone_rooms,not active.is_empty())
+
+func _open_stone_rooms()->void:
+	if app.screen=="play" and not app.modal:
+		preload("res://scripts/stone218/screen.gd").open(app)
 
 func upgrade()->void:
 	var key:=selected_key

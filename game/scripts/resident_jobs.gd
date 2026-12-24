@@ -132,7 +132,8 @@ func deposit(id:String)->bool:
 
 	var next:=model.state.duplicate(true)
 	var guided:bool=kind=="grain" and item.cargo.has("first_plot")
-	var delivered:=ResourceStorage.receive(model,next,kind,amount)
+	var delivered:=ResourceStorage.cargo_room(model,item.cargo) if guided else ResourceStorage.receive(model,next,kind,amount)
+	if guided:next[kind]=int(next.get(kind,0))+delivered
 	if delivered==0:return false
 	if delivered==amount:item.cargo={}
 	else:item.cargo.amount=amount-delivered

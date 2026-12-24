@@ -1189,6 +1189,8 @@ func advance_arrival(delta: float) -> void:
 		header.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
 		fit_layout()
 		if is_instance_valid(prep_auto153) and not app.hunt_auto.locked:prep_auto153.show()
+		if chapter_story_number == 6 and is_instance_valid(prep_auto153) and prep_auto153.visible and _pref153() and not app.model.state.get("hunt_ch1_completed",{}).get("ch1-06",false):
+			app.toast("AUTO 켜짐 · 고기는 받고, 별은 직접 조작할 때만 기록돼요.",3.5)
 		preparation_ready.emit()
 
 func entry_ease(progress: float) -> float:
@@ -1909,7 +1911,7 @@ func _toggle_prep153()->void:
 	if not arrival_finished or running or start_pending or combat_layout or app.modal or app.hunt_auto.locked:return
 	_save_pref153(not _pref153())
 	_refresh_prep153()
-	app.toast("AUTO 켜짐" if _pref153() else "직접 조작  ·  별 기록 도전",1.6)
+	app.toast("AUTO 켜짐  ·  고기만 획득" if _pref153() else "직접 조작  ·  별 기록 도전",1.6)
 
 func toggle_auto() -> void:
 	if is_instance_valid(auto_info) and auto_info.consumed(): return

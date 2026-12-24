@@ -54,7 +54,7 @@ func follow(guide:Control,app:Node,dt:float)->void:
 	elif cycle.phase!="prepare":return
 	if moment==0 and empty:moment=4
 	if moment==3 and empty:moment=6
-	if moment==3 and ResourceStorage.room(app.model,"grain")<=0:moment=7
+	if moment==3 and ResourceStorage.crop_room(app.model,cycle)<=0:moment=7
 	if paused:moment=5
 	if step!=moment:quiet=app.reduced_ui_motion()
 	var plot_node:=app.world.get_node_or_null("Facility_"+str(plot.data.uid)+"/TemporaryCropVisual") as FarmPlotVisual

@@ -839,6 +839,22 @@ func _preview_record() -> void:
 	_paper(hint,Rect2(900,523,492,45),22,SUB,CENTER)
 
 
+	var library=preload("res://scripts/bangudae_gate.gd")
+	var row:=0
+	for dungeon_id in library.ENTRIES:
+		var item:Dictionary=library.ENTRIES[dungeon_id]
+		if item.chapter!=chapter+1 or not library.seen(app.model.state,dungeon_id):continue
+		var button:=_hit(canvas,"DungeonReplay_"+dungeon_id,item.title+" 다시보기",Rect2(917,583+row*64,456,56),_replay_dungeon.bind(dungeon_id))
+		_surface(button,Rect2(0,0,456,56),"254444","122d32",Color("b88b4c"),12,2)
+		_glyph(button,"icon-play.svg",Rect2(18,12,32,32))
+		_paper(item.title,Rect2(66,4,280,48),25,IVORY,HORIZONTAL_ALIGNMENT_LEFT,button)
+		_paper("%d초"%int(item.length),Rect2(354,5,80,46),20,Color("f7d895"),RIGHT,button)
+		row+=1
+
+func _replay_dungeon(dungeon_id:String)->void:
+	if animating or is_instance_valid(player):return
+	preload("res://scripts/bangudae_gate.gd").replay(app,dungeon_id)
+
 func _records() -> void:
 	var state: Dictionary = app.model.state
 	var found := _record_found(state)

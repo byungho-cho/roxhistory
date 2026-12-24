@@ -420,7 +420,7 @@ func work_status()->String:
 	var item:=jobs.entry(resident_id)
 	if not item.cargo.is_empty():
 		var kind:=str(item.cargo.kind)
-		if ResourceStorage.room(jobs.model,kind)<=0:return "창고 가득"
+		if ResourceStorage.cargo_room(jobs.model,item.cargo)<=0:return "창고 가득"
 		if job_phase=="wait":return "전달 대기"
 		return ResourceStorage.delivery_name(jobs.model,kind)+" 운반 중"
 	if item.job in ["wood","stone"] and ResourceStorage.room(jobs.model,item.job)<=0:return "창고 가득"
@@ -440,7 +440,7 @@ func _job_tick(delta:float)->bool:
 		jobs.model.release_gather(resident_id)
 		job_kind=item.job;watch_point=Vector2.INF;job_route.clear();job_phase="idle";job_timer=0;farm_stand=Vector2.INF
 	var delivery_kind:=str(item.cargo.get("kind",job_kind))
-	if delivery_kind in ["wood","stone","grain"] and ResourceStorage.room(jobs.model,delivery_kind)<=0:
+	if delivery_kind in ["wood","stone","grain"] and ResourceStorage.cargo_room(jobs.model,item.cargo)<=0:
 		if not waiting_for_space or job_phase!="wait":_job_wait()
 		waiting_for_space=true
 		return true
@@ -645,7 +645,7 @@ func _station_tick(delta:float,item:Dictionary)->void:
 	if found.data.has("upgrade"):job_phase="wait";return
 	var cycle:=FarmProduction.entry(jobs.model,key)
 	sowing=cycle.phase=="prepare"
-	if cycle.phase not in ["ready","harvest"] or ResourceStorage.room(jobs.model,"grain")<=0:job_phase="farm_wait";return
+	if cycle.phase not in ["ready","harvest"] or ResourceStorage.crop_room(jobs.model,cycle)<=0:job_phase="farm_wait";return
 	if job_phase!="harvest":job_phase="harvest";job_timer=1.2
 	job_timer-=delta
 	if job_timer<=0:

@@ -185,6 +185,8 @@ func try_open(app,dt):
  if m.era_phase()=="wave":
   var finished=m.state.duplicate(true)
   finished.era253="done"
+  if not finished.get("river_intro_seen",false) and finished.get("hunt_ch1_completed",{}).get("ch4-10",false) and not finished.get("hunt_ch1_completed",{}).get("ch5-01",false) and int(finished.get("hunt_entered_chapter",1))<5:
+   finished.hunt_last_stage=preload("res://scripts/hunt_chapter_one_catalog.gd").route_id(41)
   if not m.commit(finished):
    retry=1.
    return

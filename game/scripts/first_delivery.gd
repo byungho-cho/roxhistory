@@ -151,7 +151,7 @@ func update_run(dt:float)->void:
 	elif load_item.has("first_plot"):
 		amount=int(load_item.amount)
 		batch=int(load_item.get("first_batch",amount))
-		var blocked:=ResourceStorage.room(app.model,"grain")<=0
+		var blocked:=ResourceStorage.cargo_room(app.model,load_item)<=0
 		var site:=ResourceStorage.destination(app.model,"grain",actor.position)
 		destination=actor.depot_home if actor.depot_home.is_finite() and ResourceStorage.destination_exists(app.model,"grain",actor.depot_home) else site
 		set_step("full" if blocked else ("moving" if destination.is_finite() else "missing"))
@@ -259,9 +259,7 @@ func _draw()->void:
 	else:art.fit(self,art.art("hut"),Rect2(15,13,78,74))
 	var label:="첫 수확   ·   "+("입고 완료" if complete else ("운반 중" if step=="moving" else "운반 대기"))
 	var h:="움집으로 곡식을 옮겨요"
-	var room:=ResourceStorage.room(app.model,"grain")
 	var msg:="도착하면 곡식 %d개가 쌓여요."%amount
-	if room<amount:msg="지금은 %d개만 저장할 수 있어요."%room
 	if complete:
 		h="곡식 %d개를 저장했어요"%deposited
 

@@ -8,7 +8,7 @@ static func farm(model:GameState,key:String,cycle:Dictionary,worker:String)->Str
 	if cycle.phase=="grow":return ""
 	if cycle.phase in ["ready","harvest"]:
 		if model.built_count()==0:return "움집 필요"
-		if ResourceStorage.room(model,"grain")<=0:return "곡식 창고 가득"
+		if ResourceStorage.crop_room(model,cycle)<=0:return "곡식 창고 가득"
 	if worker.is_empty():return "농부 필요"
 	return ""
 

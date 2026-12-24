@@ -613,12 +613,24 @@ var charge_rng := RandomNumberGenerator.new()
 
 var stag_practice := false
 
+func _reserve_practice_guard(i:int) -> bool:
+	return i == 1 and stag_practice and units[ally_slots].hp > 0 and _stag_lesson_pending()
+
+
+# First Saebom lesson only. Release the last HP on counter, impact or interruption.
+func _stag_lesson_pending() -> bool:
+	if story_join_slot != 2 or story_encounter.get("number",0) != 4 or units[1].hp <= 0:return false
+	if not stag_practice:return story_demo_active()
+	if charge_count == 0:return battle_elapsed() <= next_charge + 1.0
+	var stag:=units[ally_slots]
+	return stag.move == "skill" and stag.age < stag.contact and not chain_window.guard_confirmed
+
 func schedule_stag_practice() -> void:
 	if ended or story_join_slot != 2 or story_encounter.get("number",0) != 4 or units[ally_slots].hp <= 0 or stag_practice:return
 	stag_practice = true
 	story_encounter.charges = 1
 	for slot in ally_slots:
-		if units[slot].hp > 0: units[slot].sp = maxf(units[slot].sp, 2.17)
+		if units[slot].hp > 0: units[slot].sp = maxf(units[slot].sp, 2.4)
 	var stag:Dictionary = units[ally_slots]
 	var windup := float(stag.actor.preview.length("req046_skill_anticipation")) + .14
 	charge_interval = maxf(0., 4.45 - maxf(0., windup - URAM_GUARD_EARLIEST))
@@ -1553,6 +1565,7 @@ func _guard_contact(defender:Dictionary,attacker:int,blocked:bool)->void:
 
 func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=false)->void:
 	if committing_skill or i<0 or i>=ally_slots:return
+	if key=="skill" and _reserve_practice_guard(i):return
 	if automatic and _uses_skill_assist() and key != "skill": return
 	var u:=units[i]
 	var role:=StringName(u.id)
@@ -3658,6 +3671,9 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := fa
 	if j < ally_slots and target.has("grace_until"):
 		amount = Blessing.damage(target,elapsed,raw_damage,amount)
 	if not stone.is_empty() and j<ally_slots:amount=Stone.absorb(target,amount)
+	if j == ally_slots and amount >= hp_before and hp_before > 0 and _stag_lesson_pending():
+		amount = hp_before - 1
+		if amount == 0:return
 	target.hp=maxi(0,hp_before-amount)
 	if target.hp<hp_before and src>=0 and src<ally_slots and j>=ally_slots and stone.is_empty() and _parry_feedback_enabled():
 		if _armored_target(j):
@@ -4728,7 +4744,7 @@ func _sync_skill_huds(dt:float)->void:
 			cue.update_ack(input_seconds,ended or effect_level==2 or u.hp<=0 or input_paused)
 			context["precision"]=true
 			context["quiet_auto"]=auto_skills
-		huds[i].sync(u.sp,u.hp,MAX_HP if story_encounter.is_empty() else u.max_hp,u.hp>0,_free_to_cast(i) and skill_allowed,dt,can_input,context)
+		huds[i].sync(u.sp,u.hp,MAX_HP if story_encounter.is_empty() else u.max_hp,u.hp>0,_free_to_cast(i) and skill_allowed and not _reserve_practice_guard(i),dt,can_input,context)
 		if not skill_allowed:huds[i].badge.hide()
 
 func _draw_launch_dust()->void:
