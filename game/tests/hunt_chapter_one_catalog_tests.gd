@@ -27,26 +27,43 @@ func run() -> void:
 		var stage := CATALOG.encounter(i + 1)
 		check(stage.prey == expected[i] and stage.prey.size() <= 3, "roster %s" % stage.key)
 		check(stage.party == (["han"] if i < 2 else ["han", "uram"] if i == 2 else ["han", "uram", "saebom"]), "party %s" % stage.key)
-		check(stage.base_meat == meat[i] and stage.seconds == (120 if i == 4 else 150 if i == 9 else 90), "reward/time %s" % stage.key)
+		check(stage.base_meat == meat[i], "base meat %s" % stage.key)
+		check(stage.seconds == (80 if i == 4 else 100 if i == 9 else 60), "time limit %s" % stage.key)
 		best_meat += int(stage.base_meat) * 2
 	check(CATALOG.encounter(3).opening_party == ["han"] and CATALOG.encounter(3).story_join == ["uram"], "1-3 follows Han with Uram only")
 	check(CATALOG.encounter(4).opening_party == ["han", "uram"] and CATALOG.encounter(4).story_join == ["saebom"], "1-4 follows Han and Uram with Saebom")
 	check(best_meat == 880, "Figma base three-star total")
 	var levels := [1,1,1,1,2,2,3,3,4,4]
+	# 00252 (153): final first-visit values in roster order. HP, attack, special, power.
+	var final_stats := [
+		[[278,2,15,556]], # 1-1
+		[[334,2,20,891]], # 1-2
+		[[334,2,20,668],[278,2,15,556]], # 1-3
+		[[401,2,20,668],[278,2,15,556],[278,2,15,556]], # 1-4
+		[[1060,2,16,2120]], # 1-5
+		[[386,4,28,1286],[257,2,17,513]], # 1-6
+		[[336,4,30,1401],[281,2,18,421],[281,2,18,421]], # 1-7
+		[[336,4,30,1401],[337,2,24,674],[281,2,18,421]], # 1-8
+		[[365,4,33,1303],[365,2,26,730],[365,2,26,730]], # 1-9
+		[[2150,5,24,10750]], # 1-10
+	]
 	for i in range(levels.size()):
 		var row := CATALOG.encounter(i+1)
 		var level: int = levels[i]
 		check(row.prey_level == level, "configured enemy level %s" % row.key)
-		for kind: String in row.prey:
+		for slot in expected[i].size():
+			var kind: String = expected[i][slot]
 			var stats := CATALOG.prey_stats(i+1,kind)
-			var baseline: Array = {"forest":[278,3,25], "stag":[334,4,33], "juvenile":[1650,4,32] if i == 4 else [417,5,42], "adult":[3800,8,40]}[kind]
-			var growth := 1.0 if i in [4,9] else 1.0 + .10 * (level - 1)
-			var hp := roundi(baseline[0]*growth)
-			if kind == "stag" and i == 3: hp = 401
-			if kind == "juvenile" and i in [6,7,8]: hp = 434 if i == 8 else 400
-			var attack := 3 if kind == "stag" and i == 1 else 4 if kind == "stag" and i in [7,8] else roundi(baseline[1]*growth)
-			check(stats == {"level": level, "hp": hp, "attack": attack, "skill": roundi(baseline[2]*growth), "power": roundi(baseline[0]*baseline[1]*growth)}, "linear independent stats %s %s" % [row.key,kind])
-	check(CATALOG.prey_stats(5, CATALOG.JUVENILE).hp == 1650 and CATALOG.prey_stats(10, CATALOG.ADULT).hp == 3800, "boss HP matches the two stage targets")
+			var wanted: Array = final_stats[i][slot]
+			var actual := [stats.hp, stats.attack, stats.skill, stats.power]
+			check(stats.level == level and actual == wanted, "final stats %s %s #%d %s" % [row.key,kind,slot,actual])
+			var replay := CATALOG.field_stats(i+1,kind,true)
+			var retry_stats := stats.duplicate()
+			if i == 3:
+				retry_stats.hp = 297 if kind == "stag" else 206
+				retry_stats.power = 494 if kind == "stag" else 411
+			check(replay == retry_stats, "replay stats %s %s #%d" % [row.key,kind,slot])
+	check(CATALOG.prey_stats(5, CATALOG.JUVENILE).hp == 1060 and CATALOG.prey_stats(10, CATALOG.ADULT).hp == 2150, "boss HP matches the two stage targets")
 	check(CATALOG.prey_stats(10, "adult", 170, 11, 23, 1870) == {"level":4,"hp":221,"attack":14,"skill":30,"power":2431}, "final boss uses its custom baseline at Lv.4")
 	check(CATALOG.encounter(0).is_empty() and CATALOG.encounter(CATALOG.ALL_KEYS.size()+1).is_empty(), "invalid numbers aren't stages")
 	check(CATALOG.prey_stats_at_level(20)=={"level":20,"hp":290,"attack":9,"skill":67,"power":870} and CATALOG.prey_stats_at_level(0).level==1 and CATALOG.prey_stats_at_level(99).level==20,"linear range reaches Lv.20 and does not leak beyond it")
@@ -59,9 +76,13 @@ func run() -> void:
 	var han_skill := {1:93, 5:266, 10:811}
 	for level: int in han_skill:
 		check(HeroGrowth.stats_at("han", level).skill == han_skill[level], "Han 2SP at Lv.%d" % level)
-	check(CATALOG.victory_stars(20.0,60.0)==3 and CATALOG.victory_stars(20.001,60.0)==2, "three-star threshold is inclusive")
-	check(CATALOG.victory_stars(25.0,50.0)==2 and CATALOG.victory_stars(25.001,50.0)==1, "two-star threshold is inclusive")
-	check(CATALOG.victory_stars(89.999,90.0)==1 and CATALOG.victory_stars(90.0,90.0)==0, "timeout has no victory stars")
+	for thresholds in [[60,25,40],[80,35,55],[100,45,70]]:
+		var limit: int = thresholds[0]
+		var three: int = thresholds[1]
+		var two: int = thresholds[2]
+		check(CATALOG.victory_stars(three,limit)==3 and CATALOG.victory_stars(three+0.001,limit)==2, "three-star boundary %d" % limit)
+		check(CATALOG.victory_stars(two,limit)==2 and CATALOG.victory_stars(two+0.001,limit)==1, "two-star boundary %d" % limit)
+		check(CATALOG.victory_stars(limit-0.001,limit)==1 and CATALOG.victory_stars(limit,limit)==0, "timeout %d" % limit)
 	check(CATALOG.encounter(1).lesson == "han_manual_2sp" and CATALOG.encounter(1).first_clear_stars == 3, "shipped 1-1 override")
 	var demo := CATALOG.encounter(6)
 	check(demo.lesson.is_empty() and CATALOG.encounter(5).lesson == "uram_parry_only", "last lesson is 1-5")
