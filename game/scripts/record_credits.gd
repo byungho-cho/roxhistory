@@ -23,7 +23,7 @@ func open(owner_app: Node, chapter: int, finale := false) -> void:
 	layer = 120
 	name = "RecordCredits"
 	var prefix := "res://assets/video/credits/ch%02d_credits_" % chapter
-	back = load(prefix + "background.png")
+	back = load("res://assets/video/credits/ch04_credits_background.png") if chapter == 5 else load(prefix + "background.png")
 	if finale:
 		closing_art = load(prefix + "foreground.png")
 	else:
