@@ -630,7 +630,7 @@ func schedule_stag_practice() -> void:
 	stag_practice = true
 	story_encounter.charges = 1
 	for slot in ally_slots:
-		if units[slot].hp > 0: units[slot].sp = maxf(units[slot].sp, 2.4)
+		if units[slot].hp > 0: units[slot].sp = maxf(units[slot].sp, 2.17)
 	var stag:Dictionary = units[ally_slots]
 	var windup := float(stag.actor.preview.length("req046_skill_anticipation")) + .14
 	charge_interval = maxf(0., 4.45 - maxf(0., windup - URAM_GUARD_EARLIEST))
