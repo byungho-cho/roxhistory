@@ -16,10 +16,14 @@ static func show(a,i):
 	map.external_era=2 if a.country_pick else (1 if a.choosing and i==1 else -1)
 	map.browsing_changed.connect(func(index):a.viewed=index)
 	map.selection_changed.connect(a.atlas_selection)
+	map.opened_era=2 if a.country_pick else (1 if a.choosing else a.current)
 	map.start_at(i,i==0)
-	a.button(e,"Return","돌아가기",Rect2(982,25,155,54),a.back,false,22)
+	var back=FigmaArt.button(e,"back",Rect2(22,17,72,72),"",a.back,a.app)
+	back.name="Return"
+	back.accessibility_name="돌아가기"
+	back.enable_art_feedback()
 	if not a.country_pick:
-		a.button(e,"Records","도감",Rect2(849,25,115,54),a.library,false,22)
+		map.shortcut(e,true,a.library)
 	if a.review:
 		a.review=false
 		a.app.dawn158.review(a.text_at(e,"",Rect2(95,542,1090,62),25))

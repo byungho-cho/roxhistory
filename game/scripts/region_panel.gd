@@ -28,7 +28,8 @@ func set_shown(value:bool,animate:bool=true) -> void:
 	if reveal and reveal.is_valid():reveal.kill()
 	mouse_filter=Control.MOUSE_FILTER_STOP if value else Control.MOUSE_FILTER_IGNORE
 	start_button.clear();start_button.mouse_filter=mouse_filter
-	start_button.disabled=not value or not is_home(current_key)
+	start_button.disabled=not value or (selector!=null and selector.atlas_map!=null and not is_home(current_key))
+	return_button.clear()
 	return_button.disabled=not value
 	if not value:
 		start_button.release_focus()
@@ -66,12 +67,40 @@ func is_home(key:String)->bool:
 	return key==selector.home_key() if selector else RegionCatalog.REGIONS[key].playable
 
 func _enter_home()->void:
+	if not is_home(current_key):
+		app.toast("지금은 암사동에서 시작할 수 있어요.")
+		_return_home()
+		return
 	if selector and selector.atlas_map:selector.atlas_map.fly_to(selector.home_key())
 	else:app.request_first_village()
 
+# Preserve the atlas button's carved texture and edge alpha.
+static var silver_finish:ShaderMaterial
+static func _silver_face() -> ShaderMaterial:
+	if silver_finish==null:
+		var metal:=Shader.new()
+		metal.code="""
+shader_type canvas_item;
+varying vec2 face;
+varying vec4 tint;
+void vertex(){tint=COLOR;face=VERTEX/vec2(420.0,84.0);}
+void fragment(){
+	vec4 base=texture(TEXTURE,UV);
+	float tone=dot(base.rgb,vec3(0.45,0.46,0.09));
+	vec3 silver=mix(vec3(0.075,0.12,0.18),vec3(0.43,0.54,0.62),smoothstep(0.14,0.52,tone));
+	silver=mix(silver,vec3(0.84,0.915,0.96),smoothstep(0.49,0.81,tone));
+	silver=mix(silver,vec3(1.0,1.0,0.98),smoothstep(0.82,0.99,tone));
+	float bevel=smoothstep(0.45,0.72,tone);
+	float gleam=1.0-smoothstep(0.0,0.22,abs(face.x+face.y*0.115-0.33));
+	silver+=bevel*(gleam*0.07+0.05-0.105*face.y);
+	COLOR=vec4(silver,base.a)*tint;
+}"""
+		silver_finish=ShaderMaterial.new()
+		silver_finish.shader=metal
+	return silver_finish
+
 func _ready() -> void:
-	var home_name:String=RegionCatalog.REGIONS[selector.home_key()].name if selector else "암사동"
-	var enter_text:=home_name+" 입장" if selector and selector.atlas_map else "암사동에서 시작"
+	var enter_text:="들어가기" if selector and selector.atlas_map else "시작하기"
 	size=Vector2(430,544);mouse_filter=Control.MOUSE_FILTER_STOP
 	surface=Control.new();surface.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(surface)
 	content=Control.new();content.mouse_filter=Control.MOUSE_FILTER_IGNORE;surface.add_child(content)
@@ -98,21 +127,37 @@ func _ready() -> void:
 	for x in [50,299]:
 		FigmaArt.picture(surface,"57eed.svg",Rect2(x,272,81,9))
 	frame(surface,Rect2(30,355,370,86),Color("96531620"),Color("a06c3250"),13,2)
-	FigmaArt.text(surface,"지역 자원",Rect2(33,363,110,69),25,FigmaArt.BODY,Color("6c4526"))
+	FigmaArt.text(surface,"자원",Rect2(30,365,71,65),24,FigmaArt.BODY,Color("6c4526"))
 	resources=Control.new();resources.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	resources.position=Vector2(148,365);resources.size=Vector2(256,70);content.add_child(resources)
+	resources.position=Vector2(100,366);resources.size=Vector2(298,66);content.add_child(resources)
 	start_button=FigmaArt.button(surface,"gold",Rect2(5,454,420,84),enter_text,_enter_home,app)
 	start_button.name="RegionStart";start_button.enable_art_feedback()
-	return_button=DemoButton.new();surface.add_child(return_button)
-	return_button.name="ReturnToAmsa";return_button.accessibility_name="이 지역 둘러보기" if selector and selector.atlas_map else home_name+("로 돌아가기" if home_name=="전곡리" else "으로 돌아가기")
-	return_button.position=Vector2(10,455);return_button.size=Vector2(410,77)
-	for mode in ["normal","hover","pressed","disabled","focus"]:
-		return_button.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
-	frame(return_button,Rect2(0,0,410,77),Color("153337"),Color("d4a15f"),14,2)
-	frame(return_button,Rect2(5,5,400,64),Color("255055"),Color("58817b"),11,2)
-	FigmaArt.text(return_button,"이 지역 둘러보기" if selector and selector.atlas_map else home_name+("로 돌아가기" if home_name=="전곡리" else "으로 돌아가기"),Rect2(0,0,410,74),33,FigmaArt.BODY,Color("fff0c9"))
-	return_button.pressed.connect(_return_home)
+	return_button=FigmaArt.button(surface,"gold",Rect2(5,454,420,84),"둘러보기",_return_home,app)
+	return_button.name="ReturnToAmsa"
+	return_button.accessibility_name="둘러보기"
+	var face:=return_button.get_child(0) as TextureRect
+	face.material=_silver_face()
+	var caption:=return_button.get_child(1) as Label
+	caption.add_theme_color_override("font_color",Color("132b41"))
+	caption.add_theme_color_override("font_shadow_color",Color("ffffff99"))
+	caption.add_theme_constant_override("shadow_offset_x",0)
+	caption.add_theme_constant_override("shadow_offset_y",1)
 	return_button.enable_art_feedback()
+	if selector and not selector.atlas_map:
+		plate.hide()
+		state.hide()
+		var replay=DemoButton.new()
+		replay.name="ReplaySite"
+		replay.accessibility_name="다시 시청하기"
+		replay.flat=true
+		replay.position=Vector2(106,157)
+		replay.size=Vector2(218,58)
+		surface.add_child(replay)
+		frame(replay,Rect2(9,8,200,42),Color("203637"),Color("efbd71"),21)
+		FigmaArt.text(replay,"▶  다시 시청하기",Rect2(9,7,200,42),24,FigmaArt.BODY,Color("fff0ce"))
+		replay.enable_art_feedback()
+		replay.pressed.connect(func():
+			if shown and not selector.input_blocked():app.show_era("site",["jeongok","dongsam","amsa"].find(current_key)))
 	var close:=DemoButton.new();close.name="CloseRegionDetails";close.text="×";close.position=Vector2(354,-19);close.size=Vector2(80,80);close.set_meta("semantic_text","지역 상세 접기")
 	for mode in ["normal","hover","pressed","disabled","focus"]:close.add_theme_stylebox_override(mode,StyleBoxEmpty.new())
 	surface.add_child(close)
@@ -139,6 +184,8 @@ func show_region(key:String) -> void:
 		# Preserve the visible blend when a new selection interrupts the transition.
 		# Resetting this copy to opaque makes the outgoing image flash back in.
 		surface.add_child(ghost);surface.move_child(ghost,content.get_index())
+	start_button.clear()
+	return_button.clear()
 	current_key=key
 	content.modulate.a=1;content.position=Vector2.ZERO
 	var data:Dictionary=RegionCatalog.REGIONS[key]
@@ -146,7 +193,7 @@ func show_region(key:String) -> void:
 	intro_label.text={"amsa":"한강 기슭에 나무를 모아\n우리 마을의 첫 움집을 지어 보세요.","jeongok":"강가에서 주운 돌을 다듬어\n사냥에 쓸 도구를 만들던 곳이에요.","dongsam":"바다에서 조개를 캐던 사람들의\n흔적이 조개더미로 남아 있어요."}[key]
 	if selector and selector.atlas_map and is_home(key):
 		intro_label.text="강나루까지 길이 열렸습니다.\n마을로 돌아가 정착지를 살펴보세요." if selector.atlas_map.known() else "우리 마을입니다.\n마을로 돌아가 정착지를 살펴보세요."
-	state.text=("내 마을" if selector and selector.atlas_map else "시작 마을") if is_home(key) else "둘러보기"
+	state.text=("내 마을" if selector and selector.atlas_map else "시작 마을") if is_home(key) else "이웃 마을"
 	var style:=StyleBoxFlat.new()
 	style.bg_color=Color("6a370e") if is_home(key) else Color("254455")
 	style.border_color=Color("d9ab64");style.set_border_width_all(2);style.set_corner_radius_all(16)
@@ -156,13 +203,35 @@ func show_region(key:String) -> void:
 	var original:=symbol.texture.get_size()
 	symbol.size=original*minf(330/original.x,241/original.y)
 	symbol.position=Vector2((215 if key=="dongsam" else 196)-symbol.size.x*.5,171-symbol.size.y)
-	start_button.visible=is_home(key);start_button.disabled=not is_home(key)
-	return_button.visible=not is_home(key)
+	var stone=key=="jeongok"
+	var era_style=StyleBoxFlat.new()
+	era_style.bg_color=Color("efc39b" if stone else "d3debe")
+	era_style.border_color=Color("b77649" if stone else "84a58e")
+	era_style.set_border_width_all(1)
+	era_style.set_corner_radius_all(10)
+	era_label.position=Vector2(138,259)
+	era_label.size=Vector2(154,36)
+	era_label.add_theme_font_size_override("font_size",23)
+	era_label.add_theme_color_override("font_color",Color("773817" if stone else "145042"))
+	era_label.add_theme_stylebox_override("normal",era_style)
+	return_button.visible=selector!=null and selector.atlas_map!=null and not is_home(key)
+	start_button.visible=not return_button.visible
+	start_button.disabled=not shown or return_button.visible
 	for child in resources.get_children():resources.remove_child(child);child.queue_free()
 	for i in 4:
 		var item_key:String=["wood","stone","berries"][i] if i<3 else ("meat.png" if key=="jeongok" else data.food)
-		frame(resources,Rect2(i*62,5,56,56),Color("9a5b233a"),Color("ffefc58c"),28,2)
-		var item:=FigmaArt.picture(resources,item_key,Rect2(i*62+4,9,48,48))
+		var thumb=Rect2(i*46,10,43,43)
+		if i==3:
+			frame(resources,Rect2(143,0,150,64),Color("79401c"),Color("f5c36a"),17,2)
+			frame(resources,Rect2(147,4,142,56),Color("643315"),Color("ad692e"),14,1)
+			var food_name={"jeongok":"고기","dongsam":"조개","amsa":"도토리"}[key]
+			FigmaArt.text(resources,"대표",Rect2(202,5,81,21),17,FigmaArt.BODY,Color("ffd987"))
+			FigmaArt.text(resources,food_name,Rect2(202,23,81,35),25,FigmaArt.BODY,Color("fff4d5"))
+			thumb=Rect2(150,6,52,52)
+		else:
+			frame(resources,thumb.grow(1),Color("9a5b2335"),Color("ffefc5a0"),23,1)
+			thumb=thumb.grow(-2)
+		var item:=FigmaArt.picture(resources,item_key,thumb)
 		item.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		item.set_meta("resource_kind",item_key)
 		if i==3:

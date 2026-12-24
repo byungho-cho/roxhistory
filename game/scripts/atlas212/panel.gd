@@ -231,7 +231,7 @@ func sample_pinch():
  var extra=dist/boundary if outward else dist/(boundary*2.12)
  return_extra=clampf(extra,1.,DemoPlayer.MAX_ZOOM/return_scale)
  if not outward:
-  coast_zoom=clampf(dist/boundary,app.world_map.FAR/map_zoom,1.)
+  coast_zoom=clampf(dist/boundary,1./map_zoom,1.)
  if progress==goal and (goal==1. or goal==0.):blend(goal)
 
 func bridge_input(event):
@@ -316,7 +316,7 @@ func finish(to_map):
  camera.enabled=true
  camera.force_update_scroll()
  if to_map and coast_zoom<1.:
-  map.zoom=map_zoom*coast_zoom
+  map.zoom=maxf(1.,map_zoom*coast_zoom)
   map.center=map.pinch_origin-(held_center-map.size*.5)/map.zoom
   map.clamp_camera()
  if not to_map and return_extra>1.:
@@ -775,7 +775,7 @@ func act(k):
    open_page("")
    map.show_country()
   "fill":training_count=clampi(March.SIZE-orders.standby(),1,int(orders.rules.batch[mini(4,orders.level())-1]))
-  "region":map.fly_to("")
+  "region":map.regional_flight()
   "leave_visit":map.settle_visit(false)
   "fold","fold_cancel":open_page("")
   "zoom_out","zoom_home_button":app.toggle_world_map()
@@ -920,8 +920,8 @@ func _draw():
  if map:
   if state=="fight":return
   button("zoom_home_button","본마을",1060,foot,190,59,false)
+  button("atlas_far","전도 보기",30,foot,190,59,false)
   if app.world_map.known():
-   if state!="fight":button("atlas_far","한반도 전도",90,foot,208,59,false)
    if joining<=0. and enabled() and (orders.integrated() or state=="idle"):
     button("chapter_info","제6장  ·  단군왕검" if app.chapter_six_lock()=="" else "제6장 안내",799,foot,225,59,app.chapter_six_lock()=="",19)
    if orders.integrated() or not enabled():return
@@ -936,7 +936,7 @@ func _draw():
     var enough=orders.standby()>=March.SIZE
     if free and app.world_map.zoom<=1.05:
      info("훈련소에서 첫 보병 10명을 받으세요" if orders.level()>0 else "본마을에 훈련소를 먼저 지으세요")
-    button("train_button","훈련소",127,foot,186,59,not enough and orders.level()>0)
+    button("train_button","훈련소",284,foot,186,59,not enough and orders.level()>0)
     button("form","부대 편성",516,foot,248,59,enough)
    "ready":button("begin","교전 시작",510,foot,260,59)
    "won":
@@ -1123,7 +1123,10 @@ func explore_region(map):
  tx(data.era+"   ·   둘러보기",x+52,foot+37,17,GOLD)
  line(x+258,foot-20,x+258,foot+43,LINE)
  tx(data.intro,x+286,foot+4,21,PAPER)
- tx("대표 먹거리   "+food,x+286,foot+36,18,JADE)
+ tx("대표 먹거리",x+286,foot+36,18,JADE)
+ var icon=FigmaArt.texture("mussels" if coast else ("acorn" if map.visiting=="amsa" else "meat.png"))
+ draw_texture_rect(icon,Rect2(x+386,foot+11,33,33),false)
+ tx(food,x+427,foot+36,21,GOLD)
  button("leave_visit","전도로",1060,foot,190,59,false)
 
 

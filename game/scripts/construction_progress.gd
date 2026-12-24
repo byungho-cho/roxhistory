@@ -26,7 +26,11 @@ func _init(owner_app: Node, for_gathering:bool=false,for_upgrade:bool=false) -> 
 
 func _ready() -> void:
 	if not gathering:
-		ready_build_hud();return
+		ready_build_hud()
+		if is_instance_valid(cancel_button) and app.building_workflow.protected_build(construction_uid,upgrading):
+			cancel_button.disabled=true
+			cancel_holder.hide()
+		return
 	name="ChiefUpgradeProgress" if upgrading else ("GatheringTimeProgress" if gathering else "ConstructionTimeProgress")
 	z_index=24
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -85,7 +89,7 @@ func _ready() -> void:
 	if upgrading or not construction_uid.is_empty():
 		cancel_holder=Control.new();cancel_holder.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(cancel_holder)
 		cancel_button=HudButtons.create(cancel_holder,false,request_cancel,"CancelConstruction")
-		cancel_button.accessibility_name="공사 취소 · 재료 100% 반환"
+		cancel_button.accessibility_name="공사 취소 · 재료 90% 반환"
 	visible = false
 
 func _process(delta: float) -> void:
@@ -268,7 +272,7 @@ func upgrade_sprite()->Sprite2D:
 # Explicit ownership for the detached X hit target: it can lie outside the
 # scaled progress Control bounds and behind later full-screen GUI siblings.
 func _input(event:InputEvent)->void:
-	if reveal_left>0. or not is_instance_valid(cancel_button) or not is_visible_in_tree() or (app.modal and not app.camera_modal()) or not app.application_active:
+	if reveal_left>0. or not is_instance_valid(cancel_button) or not cancel_button.is_visible_in_tree() or not is_visible_in_tree() or (app.modal and not app.camera_modal()) or not app.application_active:
 		cancel_pointer=-2
 		return
 	var pointer:=-2
@@ -298,7 +302,7 @@ func paint_site128()->void:
 		var tip:=Vector2(33.+91.*site_progress,32.)
 		draw_line(Vector2(33,32),tip,Color("efbf68"),3.,true)
 		draw_circle(tip,1.75,Color("fff1ac"),true,-1,true)
-	draw_line(Vector2(130,10),Vector2(130,32),Color("85978984"),1.,true)
+	if cancel_holder.visible:draw_line(Vector2(130,10),Vector2(130,32),Color("85978984"),1.,true)
 func paint_x128()->void:
 	for y in [-1,1]:
 		cancel_button.art_feedback.draw_line(Vector2(15,22-7*y),Vector2(29,22+7*y),Color("ffe5b9"),2.6,true)
@@ -307,7 +311,7 @@ func show_site128(ratio:float,remaining:float)->void:
 	if not site_style:
 		get_node("IntegratedStone").hide()
 		fill.hide()
-		size=Vector2(169,42)
+		size=Vector2(169 if cancel_holder.visible else 136,42)
 		site_style=StyleBoxFlat.new()
 		site_style.bg_color=Color("132a2ceF")
 		site_style.border_color=Color("deb979")

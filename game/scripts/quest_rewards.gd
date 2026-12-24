@@ -65,7 +65,7 @@ static func install_entry(app:Node)->Label:
 		if not app.modal and not app.world_map_open and not app.map_transition_active:open(app),"")
 	button.z_index=35
 	entry_art(app,button,VillageHudArt.REWARD,"보상",1.0)
-	var badge:=Panel.new();badge.position=Vector2(53,0)*k;badge.size=Vector2.ONE*22*k
+	var badge:=Panel.new();badge.position=Vector2(43,6)*k;badge.size=Vector2.ONE*22*k
 	badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	badge.add_theme_stylebox_override("panel",VillageHudArt.panel(Color("c9511b"),11))
 	button.add_child(badge)

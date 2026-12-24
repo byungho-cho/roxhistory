@@ -79,7 +79,7 @@ func medallion(cx,cy,tex,dim,down):
  draw_arc(p,25,0,TAU,50,Color("705842"),1.2,true)
  img(tex,cx,cy,dim*(.94 if down else 1.))
 func button(k,s,x,y,w,h=56,primary=true,sz=21):
- var major=k in ["train_button","zoom_home_button","zoom_out"]
+ var major=k in ["train_button","zoom_home_button","zoom_out","atlas_far"]
  buttons[k]=Rect2(x-4,y-4,w+8,h+8)
  var down=pressed==k and not drag
  if major:
@@ -103,7 +103,7 @@ func button(k,s,x,y,w,h=56,primary=true,sz=21):
  var accent=Color("865020") if primary else Color("eec787")
  var px=x+w*.5
  if major:
-  var icon=SHIELD if k=="train_button" else (ATLAS if k=="zoom_out" else CHIEF)
+  var icon=SHIELD if k=="train_button" else (ATLAS if k in ["zoom_out","atlas_far"] else CHIEF)
   var cx=x+18
   var cy=y+h*.5
   medallion(cx,cy,icon,57 if icon==SHIELD else 49,down)

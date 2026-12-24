@@ -302,14 +302,37 @@ func update_constructions()->void:
 			var effect:=UpgradeConstructionEffect.new(app);effect.construction_uid=uid;app.world.add_child(effect)
 func request_cancel_construction(uid:String)->void:request_cancel(uid,false)
 func request_cancel_upgrade(key:String)->void:request_cancel(key,true)
+func protected_build(key:String,upgrade:bool)->bool:
+	return not upgrade and construction_job(key).get("kind","")=="chief" and app.model.chief_level()==0
+
 func request_cancel(key:String,upgrade:bool)->void:
+	if protected_build(key,upgrade):return
 	if app.camera_modal():app.close_modal()
 	if app.modal or not app.application_active or app.screen!="play" or app.world_map_open:return
 	var job := cancellation_job(key,upgrade)
 	if job.is_empty():return
 	cancellation_confirmation=cancellation_token(key,upgrade)
-	var content: ScrollContainer = app.show_modal("공사를 취소할까요?","",[],false,true,false,Vector2(560,340),false,false,"popup_open","m")
+	var label_name=building_name(str(job.get("kind",key.split(":")[0])))
+	var question=label_name+(" 업그레이드를 취소할까요?" if upgrade else " 공사를 취소할까요?")
+	var content: ScrollContainer = app.show_modal(question,"",[],false,true,false,Vector2(536,324),false,false,"popup_open","m")
 	cancellation_overlay=app.overlay
+	var heading_node=app.overlay.find_child("ModalTitle",true,false)
+	heading_node.set_meta("village_center",true)
+	heading_node.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	heading_node.add_theme_font_size_override("font_size",24)
+	heading_node.offset_left=42.
+	SharedPopupArt.update_header_title(heading_node)
+	var close_icon=app.overlay.find_child("ModalClose",true,false)
+	if close_icon:
+		for item in close_icon.get_children():
+			if item is CanvasItem:item.hide()
+		var disc=Control.new()
+		disc.size=Vector2(76,76)
+		disc.scale=Vector2.ONE*.59
+		disc.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		close_icon.add_child(disc)
+		disc.position=(close_icon.custom_minimum_size-disc.size*disc.scale)*.5
+		preload("res://scripts/story_medal.gd").attach(disc,false)
 	var layout := VBoxContainer.new()
 	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layout.add_theme_constant_override("separation",12)
@@ -317,16 +340,26 @@ func request_cancel(key:String,upgrade:bool)->void:
 	var intro := RichTextLabel.new()
 	intro.bbcode_enabled = true
 	intro.fit_content = true
-	intro.text = "사용한 재료는 [color=#a52b22][b]90%[/b][/color] 돌려드려요"
+	intro.text = "[center]사용한 재료의 [color=#a52b22][b]90%[/b][/color]를 돌려드려요.[/center]"
 	intro.add_theme_color_override("default_color",Color("493220"))
 	layout.add_child(intro)
 	var table := GridContainer.new()
 	table.columns = 3
 	table.add_theme_constant_override("h_separation",16)
 	table.add_theme_constant_override("v_separation",8)
-	layout.add_child(table)
+	var inset=PanelContainer.new()
+	var tone=StyleBoxFlat.new()
+	tone.set_corner_radius_all(9)
+	tone.bg_color=Color("90532113")
+	tone.set_border_width_all(1)
+	tone.border_color=Color("965c2244")
+	tone.set_content_margin_all(10)
+	inset.add_theme_stylebox_override("panel",tone)
+	layout.add_child(inset)
+	inset.add_child(table)
 	for index in 3:
-		var heading: Label = app.label(table,["재료","사용한 재료","돌려받는 재료"][index],15,Color("175789") if index==2 else Color("493220"))
+		var heading: Label = app.label(table,["재료","사용량","돌려받는 양"][index],15,Color("125951") if index==2 else Color("493220"))
+		if index:heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		heading.add_theme_font_override("font",FigmaArt.BODY)
 	var returned := BuildingRules.cancellation_refund(job.cost)
@@ -336,10 +369,17 @@ func request_cancel(key:String,upgrade:bool)->void:
 		var icon: TextureRect = app.picture(kind,DemoArt.icon(material),Rect2(0,0,26,26))
 		icon.custom_minimum_size = Vector2(26,26)
 		app.label(kind,"목재" if material=="wood" else "석재",16,Color("493220"))
-		app.label(table,"%d개"%int(job.cost[material]),16,Color("493220"))
-		var amount: Label = app.label(table,"%d개"%int(returned[material]),16,Color("175789"))
+		app.label(table,"%d개"%int(job.cost[material]),16,Color("493220")).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		var amount: Label = app.label(table,"%d개"%int(returned[material]),16,Color("125951"))
+		var highlight=StyleBoxFlat.new()
+		highlight.bg_color=Color("14776b15")
+		highlight.set_corner_radius_all(5)
+		highlight.content_margin_right=6
+		amount.add_theme_stylebox_override("normal",highlight)
+		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		amount.add_theme_font_override("font",FigmaArt.BODY)
 	var actions := app.overlay.find_child("ModalActions",true,false) as HBoxContainer
+	actions.alignment=BoxContainer.ALIGNMENT_CENTER
 	actions.get_parent().show()
 	cancel_action(actions,"공사 계속",app.close_modal,false)
 	cancel_action(actions,"공사 취소",confirm_cancel.bind(key,upgrade),true)
@@ -347,7 +387,7 @@ func request_cancel(key:String,upgrade:bool)->void:
 func cancel_action(parent: Control, title: String, callback: Callable, ruby: bool) -> void:
 	var control: Button = app.button(parent,title,callback)
 	control.custom_minimum_size = Vector2(176,44)
-	SharedPopupArt.button_style(control,"stone","red" if ruby else "silver")
+	SharedPopupArt.button_style(control,"stone","red" if ruby else "gold")
 
 func cancellation_job(key: String, upgrade: bool) -> Dictionary:
 	if not upgrade: return construction_job(key)
@@ -363,6 +403,7 @@ func close_completed_cancellation(key: String, upgrade: bool) -> void:
 		app.close_modal()
 
 func confirm_cancel(key:String,upgrade:bool)->bool:
+	if protected_build(key,upgrade):return false
 	var token:=cancellation_token(key,upgrade)
 	if not app.modal or not app.application_active or cancellation_confirmation!=token or not is_instance_valid(cancellation_overlay) or app.overlay!=cancellation_overlay:return false
 	var job := cancellation_job(key,upgrade)

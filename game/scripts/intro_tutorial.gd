@@ -107,6 +107,7 @@ func _process(delta: float) -> void:
 	if is_instance_valid(app.world) and is_instance_valid(app.world.feedback):
 		app.world.feedback.story_details=focused and not reduced
 	track_fx(delta)
+	sync_hint_depth()
 	follow_trip(delta)
 	tick_village(delta)
 	home_path(delta)
@@ -234,7 +235,6 @@ func tap(at: Vector2) -> void:
 		if app.build_preview.cost_display.confirm_button.get_global_rect().has_point(at):
 			press_mark(at)
 			app.confirm_build_preview()
-		elif app.build_preview.cost_display.cancel_button.get_global_rect().has_point(at):app.cancel_build_preview()
 		else:reminder = .7
 	elif plot.is_finite() and world_at.distance_to(plot) < 65:
 		if app.world.placement_requirement("chief",plot).is_empty():
@@ -278,7 +278,13 @@ var jewel:=StyleBoxFlat.new()
 var under:=StyleBoxFlat.new()
 var gild:=StyleBoxFlat.new()
 
+var guide_hand=Node2D.new()
+var ground_hint:Node2D
 func _ready()->void:
+	guide_hand.name="ConfirmPointer"
+	guide_hand.z_index=3
+	add_child(guide_hand)
+	guide_hand.draw.connect(draw_front_hand)
 	prompt_box.set_border_width_all(1)
 	prompt_box.set_corner_radius_all(12)
 	prompt_box.shadow_size=4
@@ -501,6 +507,56 @@ func finish_fx(p:Vector2,k:float,r:float)->void:
 		var q:=p+Vector2(cos(angle)*r*(.52+.54*t),sin(angle)*r*.36-(38.+float(i%4)*24.)*t)
 		glint(q,2.+float(i%4)*1.35,sin(t*PI))
 
+func guiding()->bool:
+	return active() and not app.modal and app.application_active and app.task!="gather" and app.navigation.action.is_empty() and shade.visible and not FirstQuests.intro_reward_ready(app.model.state,FirstQuests.current(app.model.state)) and app.model.pending_construction_count("chief")==0
+
+func sync_hint_depth():
+	guide_hand.visible=focus_key=="confirm" and guiding()
+	if guide_hand.visible:guide_hand.queue_redraw()
+	if focus_key=="" and not is_instance_valid(ground_hint):return
+	var target=app.world.art_nodes.get(target_id) if guiding() and focus_key==target_id and not target_id.is_empty() else null
+	if is_instance_valid(ground_hint) and (not is_instance_valid(target) or ground_hint.get_parent()!=target.get_child(0)):
+		ground_hint.hide()
+		ground_hint.queue_free()
+		ground_hint=null
+	if not is_instance_valid(target):return
+	if not is_instance_valid(ground_hint):
+		ground_hint=Node2D.new()
+		ground_hint.name="GatherGroundRing"
+		ground_hint.show_behind_parent=true
+		target.get_child(0).add_child(ground_hint)
+		ground_hint.draw.connect(draw_ground_hint)
+	ground_hint.queue_redraw()
+
+func draw_ground_hint():
+	if not guiding() or not is_instance_valid(ground_hint):return
+	var info=next_hint(FirstQuests.current(app.model.state))
+	if not info.has("foot") or info.key!=target_id:return
+	var t=maxf(0.,focus_time-.04)
+	var a=1. if reduced else smoothstep(0.,.27,t)
+	var u=fposmod(t,1.64)/1.64
+	var xf=Transform2D(0.,Vector2(1.,.43),0.,info.foot)
+	ground_hint.draw_set_transform_matrix(ground_hint.get_global_transform_with_canvas().affine_inverse()*xf)
+	for i in (1 if reduced else 2):
+		var r=info.radius*(1.+i*.46*smoothstep(.2,.94,u))
+		var k=a*(.94 if i==0 else .66*sin(PI*u))
+		for width in [13.,7.,3.]:
+			ground_hint.draw_arc(Vector2.ZERO,r,0,TAU,80,Color(1.,.69,.11,.17*k),width,true)
+		ground_hint.draw_arc(Vector2.ZERO,r,0,TAU,80,Color(1.,.94,.59,k),2.,true)
+
+func draw_front_hand():
+	if focus_key!="confirm" or not guiding():return
+	var info=next_hint(FirstQuests.current(app.model.state))
+	if info.get("key","")!="confirm":return
+	var b=app.build_preview.cost_display.confirm_button
+	var rect=b.get_global_rect()
+	var side=1. if rect.end.x<app.w-76 else -1.
+	var k=0. if reduced else 4.*(1.+sin(focus_time*4.))
+	var tip=rect.get_center()+Vector2(side,-1.)*(rect.size.x*.28+k)
+	var length=minf(85.,tip.y-3.)
+	guide_hand.draw_set_transform(tip,0.,Vector2(side,1.))
+	guide_hand.draw_texture_rect(HAND,Rect2(-HAND_TIP*length,Vector2.ONE*length),false)
+
 func draw_prompt(step:int)->void:
 	var hint:=next_hint(step)
 	if hint.is_empty() or hint.key!=focus_key:return
@@ -519,14 +575,16 @@ func draw_prompt(step:int)->void:
 	if reduced:drop=.25
 	var pulse:=smoothstep(.22,.33,wave)*(1.-smoothstep(.33,.96,wave))
 	var oval:=.43 if ground else 1.
-	ripple(base,r,show*(.72+.22*pulse),oval)
+	var behind=step<2 and ground
+	if not behind:ripple(base,r,show*(.72+.22*pulse),oval)
 	if not reduced:
-		ripple(base,r*(1.+.52*smoothstep(.25,.93,wave)),show*pulse*(.72+.28*cue),oval)
+		if not behind:ripple(base,r*(1.+.52*smoothstep(.25,.93,wave)),show*pulse*(.72+.28*cue),oval)
 		for j in 7:
 			var f:=fposmod(t*.64+j*.37,1.)
 			var rot:=j*2.4+.26*t
 			glint(base+Vector2(cos(rot)*r,sin(rot)*r*oval-32.*f),2.5+2.*float(j%2),show*sin(PI*f))
-		if cue>0:ripple(base,r*(1.05+.42*wave),show*cue*(1.-wave),oval)
+		if cue>0 and not behind:ripple(base,r*(1.05+.42*wave),show*cue*(1.-wave),oval)
+	if focus_key=="confirm":return
 	var side:=1. if p.x<app.w-100. else -1.
 	var tip:=p+Vector2(side*(4.+drop*9.),-3.-(13.+cue*6.)*drop)
 	if not reduced:tip+=Vector2(side*27.,-26.)*pow(1.-show,2.)
@@ -940,7 +998,7 @@ func draw_arrival()->void:
 		var f:=.55 if quiet else fposmod(guest_clock*.67,1.)
 		ripple(q,36.,.89,.44)
 		if not quiet:ripple(q,36.+20.*f,.8*(1.-f),.44)
-		var pt:Vector2=app.family.bubble.get_global_rect().end-Vector2(3,14)
+		var pt:Vector2=app.family.bubble.get_global_rect().get_center()+Vector2(76 if app.family.invitation.visible else 92,-5)
 		draw_texture_rect(HAND,Rect2(pt-HAND_TIP*55.+Vector2(0,-5.*sin(PI*f)),Vector2.ONE*55.),false)
 
 # A quiet invitation after the welcome. No state change or input capture.

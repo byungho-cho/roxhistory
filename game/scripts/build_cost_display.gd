@@ -97,6 +97,7 @@ func close_after_commit(center:Vector2)->void:
 	for child in resource_groups:
 		ink.add_child(child.duplicate(0))
 	for button in [cancel_button,confirm_button]:
+		if not button.visible:continue
 		var art:=button.art_feedback.duplicate(0) as Control
 		art.position+=button.position
 		ink.add_child(art)

@@ -88,7 +88,7 @@ func zoom_at(at:Vector2,value:float)->void:
 			value=maxf(1.74,zoom)
 	if pinch_site==app.model.state.region:value=minf(value,1.)
 	var from_far:=zoom<1.
-	if not from_far and value<1.:regional_origin=center
+	if not from_far:value=maxf(value,1.)
 	var anchor:=center+(at-size*.5)/zoom
 	zoom=clampf(value,1.0 if natural_only or app.atlas.selecting() else FAR,2.85)
 	center=regional_origin if from_far and zoom>=1. else anchor-(at-size*.5)/zoom
@@ -233,6 +233,7 @@ func _process(delta:float)->void:
 const RELIEF=preload("res://assets/figma-latest/94b86.png")
 var overview:RegionSelection
 var framing:=RegionCamera.new()
+var vignette:Node2D
 var visiting:=""
 var visit_depth:=0.
 const VISIT_IN_TIME:=.70
@@ -244,8 +245,10 @@ var initial_depth:=0.
 var initial_zoom:=1.
 var pinch_origin:=Vector2.ZERO
 
+var saved_local=Vector3(0.,0.,1.)
 func show_country()->void:
-	if route_active() or app.atlas.blocking():return
+	if route_active() or app.atlas.blocking() or zoom<1.:return
+	saved_local=Vector3(center.x,center.y,zoom)
 	clear_input()
 	route=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	route.tween_method(set_atlas_log_zoom,log(zoom),log(FAR),.76 if not app.reduced_ui_motion() else .01)
@@ -255,7 +258,19 @@ func record_site(i:int)->void:
 	app.atlas.open_page("landmark")
 
 func regional_flight()->void:
-	fly_to("")
+	if route_active() or app.atlas.blocking():return
+	clear_input()
+	regional_origin=Vector2(saved_local.x,saved_local.y)
+	route=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	route.tween_method(restore_regional,log(zoom),log(saved_local.z),.54 if not app.reduced_ui_motion() else .01)
+func restore_regional(v:float):
+	regional_origin=Vector2(saved_local.x,saved_local.y)
+	if v<0.:set_atlas_log_zoom(v)
+	else:
+		zoom=exp(v)
+		center=regional_origin
+		clamp_camera()
+		queue_redraw()
 
 func locality()->Vector2:
 	return RegionCatalog.REGIONS[app.model.state.region].point
@@ -297,6 +312,10 @@ func route_active()->bool:
 
 func set_depth(v:float)->void:
 	visit_depth=v
+	if not vignette and visit_opacity()>0.001:
+		vignette=preload("res://scripts/visit_life.gd").new()
+		add_child(vignette)
+	if vignette:vignette.sync()
 	update_overview()
 	queue_redraw()
 
@@ -356,32 +375,30 @@ func visit_opacity()->float:
 func draw_visit()->void:
 	var alpha:=visit_opacity()
 	if alpha<=0.:return
-	var tex:=RegionMarkers.miniature(visiting)
+
 	var pos:=size*.5
 	var k:=minf(size.x/960.,size.y/540.)
 	var coastal:=visiting=="dongsam"
 	if coastal:
 		visit_prop(GROVE,pos+Vector2(-292,-65)*k,92*k,alpha)
 		visit_prop(OVAL,pos+Vector2(-214,-32)*k,105*k,alpha)
-		visit_prop(GROVE,pos+Vector2(180,-104)*k,54*k,alpha)
-		visit_prop(ROUND,pos+Vector2(213,-47)*k,94*k,alpha)
-		visit_prop(STONES,pos+Vector2(227,4)*k,76*k,alpha)
+		visit_prop(GROVE,pos+Vector2(181,-94)*k,54*k,alpha)
+		visit_prop(ROUND,pos+Vector2(235,-68)*k,94*k,alpha)
+		visit_prop(STONES,pos+Vector2(230,-20)*k,76*k,alpha)
 	else:
 		visit_prop(GROVE,pos+Vector2(223,-69)*k,83*k,alpha)
 		visit_prop(STONES,pos+Vector2(166,-63)*k,95*k,alpha)
 		visit_prop(STONES,pos+Vector2(225,-51)*k,60*k,alpha)
-		visit_prop(PINE,pos+Vector2(-266,-18)*k,121*k,alpha)
+		visit_prop(PINE,pos+Vector2(-294,-33)*k,121*k,alpha)
 		visit_prop(LODGE,pos+Vector2(-203,2)*k,102*k,alpha)
-		visit_prop(OVAL,pos+Vector2(197,69)*k,114*k,alpha)
-	var dim:=tex.get_size()*(44.+k*(333. if coastal else 246.))/tex.get_width()
-	draw_texture_rect(tex,Rect2(pos-dim*.5,dim),false,Color(1,1,1,alpha))
+		visit_prop(OVAL,pos+Vector2(205,34)*k,114*k,alpha)
 	visit_prop(STONES,pos+Vector2(-184,77)*k,54*k,alpha)
 	visit_prop(ROUND if coastal else LODGE,pos+Vector2(-257,90 if coastal else 117)*k,126*k,alpha)
 	visit_prop(GROVE,pos+Vector2(-358,103 if coastal else 154)*k,128*k,alpha)
 	if not coastal:
-		visit_prop(PINE,pos+Vector2(258,122)*k,107*k,alpha)
-		visit_prop(STONES,pos+Vector2(250,134)*k,66*k,alpha)
-		visit_prop(LOGS,pos+Vector2(-149,119)*k,54*k,alpha)
+		visit_prop(PINE,pos+Vector2(311,96)*k,107*k,alpha)
+		visit_prop(STONES,pos+Vector2(304,103)*k,66*k,alpha)
+		visit_prop(LOGS,pos+Vector2(-131,119)*k,54*k,alpha)
 
 
 const LAND = preload("res://scripts/atlas212/land.png")
@@ -394,6 +411,7 @@ func activate(value:bool)->void:
 	if route_active():route.kill()
 	visiting=""
 	visit_depth=0.
+	if vignette:vignette.sync()
 	visible=value
 	if is_instance_valid(overview):
 		overview.hide()
@@ -452,6 +470,7 @@ func clamp_camera()->void:
 		if t>=1.:regional_origin=Vector2.ZERO
 		return
 	var cap:Vector2=(span()-size/zoom).max(Vector2.ZERO)*.5
+	if not natural_only:cap=cap.max(size*.075)
 	center=center.clamp(-cap,cap)
 
 func location(i:int)->Vector2:

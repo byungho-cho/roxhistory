@@ -103,6 +103,7 @@ func _ready() -> void:
 	markers.external_era=0
 	markers.blocked=input_blocked
 	var current=int(atlas_map!=null and app.model.era_phase()=="done")
+	markers.opened_era=current
 	markers.start_at(saved.get("era263",current),current==0)
 	if saved.has("camera263"):markers.set_camera(saved.camera263)
 	ui_root=Control.new()
@@ -111,20 +112,10 @@ func _ready() -> void:
 	ui_root.position=origin
 	ui_root.scale=Vector2.ONE*ui_factor
 	add_child(ui_root)
-	var back=FigmaArt.button(ui_root,"back",Rect2(1076,19,72,72),"",atlas_map.regional_flight if atlas_map else app.go_back,app)
+	var back=FigmaArt.button(ui_root,"back",Rect2(22,17,72,72),"",atlas_map.regional_flight if atlas_map else app.go_back,app)
 	back.name="RegionBack"
 	back.accessibility_name="뒤로가기"
 	back.enable_art_feedback()
-	var guide=DemoButton.new()
-	guide.name="RegionHelp"
-	guide.position=Vector2(992,19)
-	guide.size=Vector2(72,72)
-	guide.accessibility_name="게임 안내"
-	for style in ["normal","hover","pressed","disabled","focus"]:guide.add_theme_stylebox_override(style,StyleBoxEmpty.new())
-	ui_root.add_child(guide)
-	preload("res://scripts/story_medal.gd").attach(guide,false,true)
-	guide.pressed.connect(app.show_about)
-	guide.enable_art_feedback()
 	details=RegionPanel.new(app)
 	details.selector=self
 	ui_root.add_child(details)
@@ -140,7 +131,8 @@ func _ready() -> void:
 	details.show_region(selected)
 	food=details.food
 	details.set_shown(false,false)
-	reopen=FigmaArt.button(ui_root,"gold",Rect2(778,27,190,54),REGIONS[home_key()].name+" 보기",focus_home,app)
+	reopen=FigmaArt.button(ui_root,"gold",Rect2(957,27,190,54),REGIONS[home_key()].name+" 보기",focus_home,app)
+	for t in reopen.find_children("*","Label",true,false):t.add_theme_font_size_override("font_size",23)
 	reopen.name="ReopenAmsa"
 	reopen.enable_art_feedback()
 	reopen.visible=markers.era==0
@@ -154,10 +146,8 @@ func _ready() -> void:
 		elif REGIONS.has(key):offer_story(key))
 	if atlas_map:
 		markers.zoom_in_site.connect(atlas_map.fly_to)
-		var library=FigmaArt.button(ui_root,"gold",Rect2(636,27,132,54),"도감",func():app.show_era("book"),app)
-		library.name="Records"
-		var eras=FigmaArt.button(ui_root,"gold",Rect2(465,27,161,54),"시대 목록",func():app.show_era("gallery"),app)
-		eras.name="Cards"
+		Atlas.shortcut(ui_root,true,func():app.show_era("book"))
+		Atlas.shortcut(ui_root,false,func():app.show_era("gallery"))
 		markers.repeat_site.connect(func(key):
 			if key=="asadal" and app.model.era_phase()=="done":atlas_map.regional_flight())
 	else:
@@ -182,7 +172,7 @@ func show_card(key:String,animate:bool):
 	details.position.x=100 if markers.panel_x<0 else 915
 	details.show_region(key)
 	food=details.food
-	details.set_shown(true,animate and not markers.reduced_motion)
+	if not details.shown:details.set_shown(true,animate and not markers.reduced_motion)
 	if arm_delay>0:_guard_start()
 
 func offer_story(key:String):
@@ -220,7 +210,7 @@ func home_key()->String:
 func focus_home()->void:
 	select_region(home_key())
 	_guard_start()
-	markers.smooth_to(Atlas.HOME)
+	markers.focus_selected()
 
 func depart()->void:
 	_finish_opening()

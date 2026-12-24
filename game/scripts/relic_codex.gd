@@ -887,7 +887,7 @@ var skipped_ahead:=false
 func _play_record() -> void:
 	if animating or is_instance_valid(player) or not _can_play(): return
 	if chapter<4:
-		await app.show_clips(["title"+str(chapter+1)])
+		await app.show_clips(["title1","humans"] if chapter==0 else ["title"+str(chapter+1)])
 		if not is_inside_tree():return
 	var stream := load(CHAPTER_RECORD_PLAYBACK.video_path(chapter+1)) as VideoStream
 	if stream == null:

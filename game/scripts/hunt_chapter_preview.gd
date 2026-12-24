@@ -70,13 +70,8 @@ func _offer_intro(index: int) -> void:
 		_play_entry()
 	elif index<=3:app.dawn158.select(index+1)
 
-func _locked(slot:int) -> void:
-	var n:=chapter*10+slot
-	notice = "%d-%d 전장은 준비 중이에요." % [chapter+1,slot] if n>Catalog.ALL_KEYS.size() else "%d-%d 승리 후 열려요." % [chapter if slot==1 else chapter+1,10 if slot==1 else slot-1]
-	if n==41:notice=get_parent().app.model.era_lock()
-	if notice_time<NOTICE_SECONDS-.22:get_parent().app.audio.cue("upgrade_insufficient")
-	notice_time=NOTICE_SECONDS
-	queue_redraw()
+func _locked(_slot:int) -> void:
+	return
 
 signal dismissed
 signal rules_requested
@@ -557,7 +552,7 @@ const WOLF_EYES := {
 }
 var wolf: Array[Texture2D] = []
 const INFO := preload(DIR+"information.webp")
-const FONT := preload("res://assets/ui/hunt-selection-01-final/NotoSerifKR-Black.ttf")
+const FONT := preload("res://assets/fonts/DoHyeon-Regular.ttf")
 # Center of each airborne sprite relative to the hill, sampled from the Blender camera.
 const STONES := ["next_01","locked_02","locked_03","locked_04","boss_mid_05","locked_06","locked_07","locked_08","locked_09","boss_final_10"]
 const LAND := 71.0/30.0
@@ -662,9 +657,7 @@ func _show_chapter(index: int) -> void:
 		dismissed.emit()
 		return
 	if index < 0 or index >= CHAPTERS.size(): return
-	if index>=4 and not get_parent().app.hunt_stage_is_unlocked(141) and not (index==5 and get_parent().app.hunt_stage_is_unlocked(151)):
-		get_parent().app.toast(get_parent().app.model.era_lock())
-		return
+	if index>=BACKGROUNDS.size() or not ResourceLoader.exists(DIR+BACKGROUNDS[index]):return
 	chapter = index
 	coat.hide()
 	wolf_cell.atlas=null
@@ -705,7 +698,7 @@ func _show_chapter(index: int) -> void:
 	else:
 		while selected<mini(10,Catalog.ALL_KEYS.size()-chapter*10) and wins.get(Catalog.ALL_KEYS[chapter*10+selected-1],false):selected+=1
 	replay.visible=chapter<=5 and _can_view_intro()
-	if _can_view_intro():_choose(selected)
+	if _can_view_intro():get_parent().app.warm_hunt_resources(Catalog.route_id(chapter*10+selected))
 	_refresh_info()
 	panel.set_reveal(opacity)
 	_layout_panel()
@@ -751,22 +744,26 @@ func _gui_input(event: InputEvent) -> void:
 	if not mouse and not event is InputEventScreenTouch: return
 	accept_event()
 	if not event.pressed or event.device == InputEvent.DEVICE_ID_EMULATION: return
-	if has_node("ForestFilm") or get_parent().app.modal or get_parent().app.hunt_preparing:return
+	if is_instance_valid(get_parent().app.era_view) or has_node("ForestFilm") or get_parent().app.modal or get_parent().app.hunt_preparing:return
 	wildlife.activity()
+	var point: Vector2 = (event.position-size*.5)/_scale()+Vector2(0,360)
+	var edge := minf(950,size.x*.5/_scale())
+	if Rect2(-214,589,189,69).has_point(point) and (not _can_view_intro() or not get_parent().app.hunt_auto_available(Catalog.route_id(chapter*10+selected))):return
+	if Rect2(-4,589,219,69).has_point(point) and not _can_view_intro():return
+	for j in stones.size():
+		if stones[j].has_point(point) and not get_parent().app.hunt_stage_is_unlocked(Catalog.route_id(chapter*10+j+1)):return
 	if boss and elapsed < BOSS_LAND:
 		elapsed=BOSS_LAND
 		wildlife.skip(elapsed)
 		boss.clock=63
 		boss.queue_redraw()
-		return
+		if point.y>=105 and (point.y<=400 or point.y>658):return
 	if chapter<4 and not boss and elapsed < LAND:
 		elapsed = LAND
 		wildlife.skip(elapsed)
 		frame = 54
 		queue_redraw()
-		return
-	var point: Vector2 = (event.position-size*.5)/_scale()+Vector2(0,360)
-	var edge := minf(950,size.x*.5/_scale())
+		if point.y>=105 and (point.y<=400 or point.y>658):return
 	if _eye(edge).has_point(point):
 		info_hidden = not info_hidden
 		panel.visible=not info_hidden
@@ -781,20 +778,19 @@ func _gui_input(event: InputEvent) -> void:
 		elif absf(point.x-160)<36:
 			_show_chapter(chapter+1)
 	elif _can_view_intro() and Rect2(-4,589,219,69).has_point(point):
+		if not get_parent().app.hunt_stage_is_unlocked(Catalog.route_id(chapter*10+selected)):return
+		_choose(selected)
 		if chapter==5:
 			_prepare_six.call_deferred()
 		else:get_parent().app.prepare_selected_hunt()
 	elif _can_view_intro() and Rect2(-214,589,189,69).has_point(point) and get_parent().app.hunt_auto_available(Catalog.route_id(chapter*10+selected)):
+		_choose(selected)
 		get_parent().app.open_hunt_power_settings()
 	elif point.y>400 and point.y<556:
 		for j in stones.size():
 			if stones[j].has_point(point):
 				_choose(j+1)
 				return
-	elif Rect2(-214,589,189,69).has_point(point):
-		notice="열린 전장에서 자동사냥을 시작할 수 있어요."
-		notice_time=NOTICE_SECONDS
-		queue_redraw()
 
 func _status() -> String:
 	if chapter==5:return get_parent().app.chapter_six_lock()
@@ -910,7 +906,7 @@ func _draw() -> void:
 	_text("규칙",edge-80,56,18,cream)
 	_shade(Vector2(0,56),Vector2(515,109))
 	for direction in [-1,1]:
-		if direction<0 or chapter<3 or chapter==4 or (chapter==3 and get_parent().app.model.state.get("hunt_ch1_completed",{}).get("ch4-10",false)):
+		if direction<0 or (chapter+1<mini(CHAPTERS.size(),BACKGROUNDS.size()) and ResourceLoader.exists(DIR+BACKGROUNDS[chapter+1])):
 			var pos:=Vector2(direction*160,53)
 			draw_circle(pos,17,Color("0c1a30cc"),true,-1,true)
 			draw_arc(pos,17,0.,TAU,48,Color("bcd5f0ca"),1.15,true)
@@ -953,7 +949,7 @@ func _draw() -> void:
 		if chosen:
 			draw_texture_rect(sparrow,Rect2(cx-20,rect.position.y-18,35,25),false)
 		elif not available:
-			draw_texture_rect(Luxe.lock_icon(),Rect2(cx-8,rect.position.y-10,16,18),false)
+			draw_texture_rect(Luxe.lock_icon(),Rect2(cx-11,rect.position.y-14,22,22),false)
 		preload("res://scripts/stage_marks.gd").paint(self,Vector2(cx,534),get_parent().app.model.state,chapter*10+j+1)
 	var centers=[]
 	for tile in stones:centers.append(Vector2(tile.get_center().x,534))

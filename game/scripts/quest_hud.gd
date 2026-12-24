@@ -10,7 +10,7 @@ const HEADER := 46.0
 const CHEVRON_UP := preload("res://assets/ui/d0039/chevron-expanded.svg")
 const CHEVRON_DOWN := preload("res://assets/ui/d0039/chevron-collapsed.svg")
 
-var glass:=preload("res://scripts/village_hud_glass.gd").new()
+var glass:=preload("res://scripts/village_hud_glass.gd").new(true)
 var app: Node
 var title: Label
 var emblem: TextureRect

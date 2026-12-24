@@ -150,6 +150,19 @@ func add_card(kind: String) -> void:
 	name_label.name = "MenuLabel"
 	var cost := layer(composition)
 	cost.name = "Cost"
+	preload("res://scripts/workshop_skin.gd").pane(cost,Rect2(10,147,142,37),Color.TRANSPARENT,Color.TRANSPARENT,10,0)
+	var rule=ColorRect.new()
+	rule.color=Color("93592666")
+	rule.position=Vector2(31,146)
+	rule.size=Vector2(100,1)
+	rule.mouse_filter=MOUSE_FILTER_IGNORE
+	composition.add_child(rule)
+	var middle=ColorRect.new()
+	middle.color=Color("97642c66")
+	middle.position=Vector2(80,155)
+	middle.size=Vector2(1,21)
+	middle.mouse_filter=MOUSE_FILTER_IGNORE
+	cost.add_child(middle)
 	var values: Dictionary = app.model.building_cost(kind,1)
 	for i in 2:
 		var resource := ["wood","stone"][i] as String
@@ -161,9 +174,9 @@ func add_card(kind: String) -> void:
 		value.name="Required"
 	var restriction := layer(composition)
 	restriction.name = "Restriction"
-	var lock: TextureRect = app.picture(restriction,IntegratedMenuArt.lock_icon(),Rect2(8,158,15,17))
+	var lock: TextureRect = app.picture(restriction,preload("res://atlas263/silver264.png"),Rect2(8,155,17,18))
 	lock.name = "Locked"
-	var caption := FigmaArt.text(restriction,"",Rect2(26,151,130,34),12,FigmaArt.BODY,INK,false)
+	var caption := FigmaArt.text(restriction,"",Rect2(28,148,130,34),12,FigmaArt.BODY,INK,false)
 	caption.name = "Reason"
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.enable_art_feedback()
@@ -243,10 +256,11 @@ func refresh() -> void:
 				var missing:=maxi(0,required-int(app.model.state.get(id,0)))
 				if int(cell.get_meta("short",-1))==missing:continue
 				cell.set_meta("short",missing)
-				cell.add_theme_stylebox_override("panel",preload("res://scripts/village_ui.gd").plate(Color("8c3220") if missing else Color("482f1ee7"),Color("ffb27e") if missing else Color("ba8c53"),9))
+				cell.add_theme_stylebox_override("panel",preload("res://scripts/village_ui.gd").plate(Color("a42e1515") if missing else Color.TRANSPARENT,Color("a42e1560") if missing else Color.TRANSPARENT,9))
+				value.add_theme_color_override("font_color",Color("9e2518" if missing else "502e17"))
 				var note:Label=cell.get_node_or_null("Missing")
 				if not note:
-					note=FigmaArt.text(cell,"",Rect2(0,18,69,19),12,FigmaArt.BODY,Color("ffe9b5"))
+					note=FigmaArt.text(cell,"",Rect2(0,18,69,19),12,FigmaArt.BODY,Color("882114"))
 					note.name="Missing"
 				value.size.y=21 if missing else 38
 				value.add_theme_font_size_override("font_size",15 if missing else 17)
@@ -256,7 +270,7 @@ func refresh() -> void:
 		var restriction: Control = card.art_feedback.get_node("Composition/Restriction")
 		restriction.visible = not reason.is_empty()
 		restriction.get_node("Locked").visible = locked
-		restriction.get_node("Reason").text = reason
+		restriction.get_node("Reason").text = reason.replace("농장 1개를 먼저 지어 주세요","농장 1개 건설 후").replace("에서 해금"," 달성 후").replace("주민 움집 1개를 먼저 지어 주세요","움집 1개 건설 후").replace("를 먼저 지어 주세요"," 건설 후").replace("을 먼저 지어 주세요"," 건설 후")
 	for i in FILTERS.size():
 		var id: String = FILTERS[i]
 		var button: DemoButton = filters[id]

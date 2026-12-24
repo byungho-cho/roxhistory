@@ -1342,6 +1342,57 @@ func show_craft_reward(id:String)->void:
 	overlay.z_index=4020
 	overlay.set_meta("craft_reward",popup)
 
+func _bridge_to_meadow() -> void:
+	if intro_playback_failed or Dawn158.seen(model,"select1"):return
+	var scene=TextureRect.new()
+	scene.name="MeadowEpilogue"
+	scene.texture=preload("res://assets/ui/ch01-hill/selection.png")
+	scene.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	scene.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	scene.z_index=4000
+	stage.add_child(scene)
+	scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var wash=ColorRect.new()
+	wash.color=Color("0716244a")
+	scene.add_child(wash)
+	wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var line=Label.new()
+	line.text=Dawn158.VOICES[0][2].replace(". ",".\n")
+	line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	line.add_theme_font_override("font",FigmaArt.BODY)
+	line.add_theme_font_size_override("font_size",clampi(roundi(w/38.),20,38))
+	line.add_theme_color_override("font_color",Color("fff4d9"))
+	line.add_theme_constant_override("outline_size",6)
+	line.add_theme_color_override("font_outline_color",Color("122334b0"))
+	scene.add_child(line)
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var voice=AudioStreamPlayer.new()
+	voice.stream=preload("res://assets/dawn158/d158_02.ogg")
+	voice.bus=&"SFX"
+	voice.volume_db=Dawn158.VOICES[0][1]
+	scene.add_child(voice)
+	scene.modulate.a=0.
+	var skip=DemoButton.new()
+	skip.flat=true
+	skip.accessibility_name="건너뛰기"
+	skip.text="»"
+	skip.add_theme_color_override("font_color",Color("fff3d6"))
+	skip.add_theme_font_size_override("font_size",38)
+	skip.position=Vector2(w-110,25)
+	skip.size=Vector2(80,62)
+	scene.add_child(skip)
+	skip.pressed.connect(voice.stop)
+	voice.play()
+	var t=0.
+	while is_instance_valid(scene) and scene.is_inside_tree() and screen=="intro" and voice.playing:
+		voice.stream_paused=not application_active
+		if application_active:
+			t+=get_process_delta_time()
+			scene.modulate.a=1. if reduced_ui_motion() else smoothstep(0.,.33,t)
+		await get_tree().process_frame
+	if is_instance_valid(scene):scene.queue_free()
+
 func _finish_chapter_record_hunt() -> void:
 	if screen != "intro" or intro_leaving or not hunt_intro_pending:
 		return
@@ -1350,6 +1401,7 @@ func _finish_chapter_record_hunt() -> void:
 	intro_leaving = true
 	intro_preparing = false
 	var awarded := _save_hunt_intro(true)
+	await _bridge_to_meadow()
 	var card = show_record_credits(1)
 	await card.read_finished
 	hunt_intro_pending = false
@@ -1812,7 +1864,6 @@ void fragment() {
 	for state in ["normal","hover","pressed","focus"]:settings_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	quest_reward_count=QuestRewards.install_entry(self)
 	tutorial.sync_controls()
-	stage.add_child(VillageRewardBoard.new(self))
 	stage.add_child(BuildingUpgradeSigns.new(self))
 	# GUI hit testing visits later siblings first; the menu only blocks through its buttons.
 	stage.add_child(building_menu)
@@ -2330,7 +2381,7 @@ func gather_action(selected_id:String="") -> bool:
 	return true
 
 func construction_menu()->void:
-	if build_side.transition:return
+	if build_side.transition or first_chief_placement():return
 	if modal or gestures.blocked or first_construction_locked():return
 	if is_instance_valid(building_menu):building_menu.close()
 	cancel_build_preview()
@@ -2361,7 +2412,11 @@ func start_first_chief_placement()->void:
 	var at:Vector2=world.get_global_transform_with_canvas().affine_inverse()*center
 	build_preview.select_position(at,build_kind)
 
+func first_chief_placement()->bool:
+	return screen=="play" and choosing_plot and build_kind=="chief" and model.chief_level()==0 and model.pending_construction_count("chief")==0 and is_instance_valid(build_preview) and build_preview.moving_key.is_empty()
+
 func cancel_build_preview()->void:
+	if first_chief_placement():return
 	if choosing_plot and is_instance_valid(world) and task!="build":world.clear_site()
 	choosing_plot=false
 	if is_instance_valid(build_preview):build_preview.clear()
@@ -3116,7 +3171,7 @@ func open_hunt() -> void:
 	if chapter_one_story_number(hunt_stage)==1 and not model.state.get(HUNT_CHAPTER_ONE.INTRO_SEEN_KEY,true) and not model.state.get("hunt_ch1_completed",{}).get("ch1-01",false):
 		intro_to_selection=true
 		hunt_intro_pending=true
-		await show_clips(["title1"])
+		await show_clips(["title1","humans"])
 		cover_intro(prepare_intro,true)
 		return
 	show_screen("hunt_select")
@@ -3639,7 +3694,7 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: 
 	toast_time = 0.0
 	if origin_screen == "hunt_select" and chapter_one_story_number(selected_stage) == 1 and not model.state.get(HUNT_CHAPTER_ONE.INTRO_SEEN_KEY, true) and not model.state.get("hunt_ch1_completed",{}).get("ch1-01",false):
 		hunt_intro_pending = true
-		await show_clips(["title1"])
+		await show_clips(["title1","humans"])
 		cover_intro(prepare_intro, true)
 	else:
 		show_screen("hunt")
@@ -3743,6 +3798,7 @@ func close_hunt() -> void:
 	show_screen("hunt_select")
 
 func go_back() -> void:
+	if not modal and first_chief_placement():return
 	if is_instance_valid(era_view):
 		era_view.back()
 		return

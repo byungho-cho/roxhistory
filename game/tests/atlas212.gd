@@ -172,13 +172,17 @@ func run():
   ck(app.world_map_open and not app.map_transition_active,"open "+str(i))
   if i==0:
    pinch(map,middle,220,15)
+   ck(is_equal_approx(map.zoom,1.) and not map.country_ready(),"local minimum")
+   hud.act("atlas_far")
+   for tick in 36:await process_frame
    ck(is_equal_approx(map.zoom,map.FAR) and Rect2(Vector2.ZERO,map.size).has_point(map.pin(0)),"peninsula")
    await snap("peninsula")
-   map.overview.ui_root.get_node("RegionHelp").pressed.emit()
+   map.overview.ui_root.get_node("Records").pressed.emit()
    await process_frame
-   ck(app.modal and app.overlay.has_node("VillageSettings"),"guide over map")
-   app.close_modal()
-   ck(map.overview.visible and not app.modal,"return from guide")
+   ck(app.modal and is_instance_valid(app.era_view) and app.era_view.book_only,"records over map")
+   app.era_view.back()
+   await process_frame
+   ck(map.overview.visible and not app.modal,"return from records")
    var original=app.model.state.region
    for site in ["jeongok","dongsam"]:
     var pt=map.site_box(site).get_center()
@@ -186,7 +190,8 @@ func run():
     touch(root,0,pt,true)
     touch(root,0,pt,false)
     ck(map.overview.selected==site and map.overview.details.title_label.text==RegionCatalog.REGIONS[site].name and map.visiting=="","select "+site)
-    await process_frame
+    for tick in 26:await process_frame
+    pt=map.site_box(site).get_center()
     if site=="jeongok":
      touch(root,0,pt,true)
      touch(root,0,pt,false)
@@ -203,15 +208,17 @@ func run():
    ck(not app.map_transition_active,"neighbor")
    map.zoom_at(map.pin(1),1.)
   if i==2 or i==4:
-   map.zoom_at(middle,map.FAR)
+   hud.act("atlas_far")
+   for tick in 36:await process_frame
    var dest=map.site_box(app.model.state.region).get_center()
    await snap("atlas_home"+str(i))
    if i==2:pinch(root,dest,40,97)
    else:
     for tap in 2:
+     dest=map.site_box(app.model.state.region).get_center()
      touch(root,0,dest,true)
      touch(root,0,dest,false)
-     await process_frame
+     for tick in 26:await process_frame
    for tick in 76:await process_frame
   elif i%2==0:hud.act("zoom_home_button")
   else:pinch(map,map.pin(0),42,145)

@@ -20,7 +20,7 @@ const SNORT_START := BREATH_START + 12
 const FLIGHT_TIME := LAND_FRAME / ENTRY_FPS
 const TOUCHDOWN := ENTRY_DELAY + FLIGHT_TIME
 const ENTRY_END := ENTRY_DELAY + REST_FRAME / ENTRY_FPS
-const SERIF := preload(FINAL_ART + "NotoSerifKR-Black.ttf")
+const SERIF := preload("res://assets/fonts/DoHyeon-Regular.ttf")
 const AUTO_HUNT_FONT := preload(FINAL_ART + "auto-hunt-NotoSerifKR-Black.ttf")
 const CAMP_SHADER := preload("res://assets/ui/ch01-hill/fire.gdshader")
 const PANEL_SCALE := 1.04
@@ -253,20 +253,8 @@ func _ready() -> void:
 		hint=preload("res://scripts/hunt_field_hint.gd").new()
 		hint.quiet=static_motion
 		add_child(hint)
-		boss_tag=Label.new()
-		boss_tag.text="1장 보스"
-		boss_tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		boss_tag.add_theme_font_override("font",FigmaArt.NOTO)
-		boss_tag.add_theme_font_size_override("font_size",16)
-		boss_tag.add_theme_color_override("font_color",Color("ffedba"))
-		boss_tag.add_theme_color_override("font_outline_color",Color("301d0a"))
-		boss_tag.add_theme_constant_override("outline_size",5)
-		boss_tag.size=Vector2(116,26)
-		boss_tag.mouse_filter=MOUSE_FILTER_IGNORE
-		boss_tag.hide()
-		add_child(boss_tag)
+		if is_instance_valid(enemy_info):enemy_info.modulate.a=0.
 
-var boss_tag: Label
 var hint: Control
 func mark_entry_presented() -> void:
 	entry_presented=true
@@ -281,11 +269,7 @@ func reduce_motion() -> bool:
 	var activity: Variant=Engine.get_singleton("AndroidRuntime").getActivity()
 	return settings_class!=null and activity!=null and float(settings_class.getFloat(activity.getContentResolver(),"animator_duration_scale",1.0))<=0.0
 
-var voice_requested158=false
 func _process(delta: float) -> void:
-	if not voice_requested158 and entry_finished and not app.modal and not has_node("ChapterPreview") and not app.hunt_preparing and app.chapter_one_story_number(app.hunt_stage)<=10:
-		voice_requested158=true
-		app.dawn158.select(1)
 	if is_instance_valid(hint):
 		if entry_finished and not info_hidden and app.application_active and not app.modal and not information_loading and not has_node("ChapterPreview") and is_instance_valid(enemy_info) and enemy_info.visible and app.chapter_one_story_number(app.hunt_stage)==1:
 			var info: Rect2 = get_global_transform().affine_inverse()*enemy_info.get_global_rect()
@@ -293,9 +277,7 @@ func _process(delta: float) -> void:
 			var at:=Vector2((size.x-354.)*.5,maxf(67.,info.end.y-170.))
 			hint.present_step("route","첫 사냥   ·   1-1 초원","꽃사슴 발견! "+prepare_button.accessibility_name+"를 눌러 주세요" if not app.hunt_retry_visible(app.hunt_stage) else "‘다시 도전’을 눌러 준비해 주세요",prepare_button.accessibility_name,at,button_rect,prepare_button.is_pressed())
 		else:hint.hide()
-		if is_instance_valid(enemy_info):enemy_info.modulate.a=0. if hint.visible else 1.
-		boss_tag.visible = hint.visible
-		boss_tag.position = Vector2(shadow.position.x+shadow.size.x*.5-58,boar.position.y-21)
+		if is_instance_valid(enemy_info):enemy_info.modulate.a=0. if hint.visible or (not entry_finished and app.chapter_one_story_number(app.hunt_stage)==1) else 1.
 	if app.application_active:
 		next_shine_age+=delta
 		if is_instance_valid(progress_vein) and progress_vein.visible:
@@ -433,6 +415,13 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not app.application_active:return
 	if not app.modal and not has_node("ChapterPreview") and (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed:
 		wildlife.activity()
+	if app.modal or app.hunt_preparing or has_node("ChapterPreview") or event.device==InputEvent.DEVICE_ID_EMULATION:return
+	if not entry_finished and (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed:
+		# Let the actual control own press and release, including unavailable tiles.
+		for b in page.find_children("*","BaseButton",true,false):
+			if b.is_visible_in_tree() and b.get_global_rect().has_point(event.position):
+				if not b.disabled:finish_entry(true)
+				return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if event.pressed and not entry_finished and get_global_rect().has_point(event.position):
 			skip_mouse=true
@@ -524,7 +513,7 @@ func update_groups() -> void:
 	var extra:=page.position/page.scale
 	top_group.position.y=-extra.y
 	footer.position.y=extra.y
-	page.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_ENABLED if entry_finished else Control.MOUSE_BEHAVIOR_DISABLED
+	page.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_ENABLED
 	if is_instance_valid(enemy_info):enemy_info.position=information_position()
 
 func layer(parent: Control) -> Control:
@@ -572,7 +561,7 @@ func draw_page() -> void:
 	top_group=layer(page)
 	footer=layer(page)
 	# Stable centered title: no cloud, no moving sibling when previous is absent.
-	chapter_number=title(top_group,"제1장",Rect2(690,48,118,54),26,Color("f5e8ce"),SERIF)
+	chapter_number=title(top_group,"제1장",Rect2(690,48,118,54),25,Color("f5e8ce"),SERIF)
 	chapter_title = title(top_group,"",Rect2(808,44,182,60),35,Color("f5e8ce"),SERIF)
 	chapter_title.name = "HuntStageTitle"
 	var shade206:TextureRect=preload("res://scripts/workshop_skin.gd").haze(top_group,Rect2(DESIGN.x*.5-285,1,570,145),Color("0d2b4f89"))
@@ -587,7 +576,7 @@ func draw_page() -> void:
 	title_line.size=Vector2(540,60)
 	top_group.add_child(title_line)
 	chapter_number.reparent(title_line)
-	chapter_number.add_theme_color_override("font_shadow_color",Color("06162dea"))
+	chapter_number.add_theme_color_override("font_shadow_color",Color(.07,.13,.22,.72))
 	chapter_number.add_theme_constant_override("shadow_offset_y",2)
 	chapter_title.reparent(title_line)
 	chapter_title.add_theme_color_override("font_shadow_color",Color(.07,.13,.22,.72))
@@ -667,11 +656,11 @@ func _mount_plate(btn:DemoButton,prep:bool)->void:
 
 func chapter_arrow(direction: int, rect: Rect2, asset: String) -> void:
 	if direction < 0: return
-	var button := action(top_group,rect.grow(10),open_chapter_preview)
+	var button := action(top_group,rect.grow(16),open_chapter_preview)
 	button.name="NextChapter"
 	button.accessibility_name="다음 장 미리보기"
 	button.focus_mode=Control.FOCUS_NONE
-	art(button,asset,Rect2(Vector2(10,10),rect.size))
+	art(button,asset,Rect2(Vector2(16,16),rect.size))
 
 func open_chapter_preview() -> void:
 	if app.modal or not entry_finished or has_node("ChapterPreview"): return
@@ -773,9 +762,9 @@ func add_stage(slot: int) -> void:
 		mark.draw.connect(preload("res://scripts/stage_marks.gd").paint.bind(mark,Vector2.ZERO,app.model.state,slot+1))
 	if unlocked: stage_appearances[stage_id] = appearance
 	if not unlocked:
-		var lock_size := 23. if boss else 22. if midboss else 21.
+		var lock_size := 29. if boss else 28. if midboss else 27.
 		var lock_art := ""
-		var lock_origin := Vector2(stone.get_center().x-lock_size*.5,stone.position.y-13.)-tile.position
+		var lock_origin := Vector2(stone.get_center().x-lock_size*.5,stone.position.y-17.)-tile.position
 		app.picture(tile,Luxe.lock_icon(),Rect2(lock_origin,Vector2.ONE*lock_size)).name="StageLockedIcon"
 
 
@@ -811,12 +800,10 @@ func _place_sparrow(animate:bool)->void:
 	sparrow_flight.tween_property(sparrow,"position",(sparrow.position+goal)*.5-Vector2(0,24),.12)
 	sparrow_flight.tween_property(sparrow,"position",goal,.16)
 
-func _locked_stage_feedback(tile: Control, prior_slot:=0) -> void:
+func _locked_stage_feedback(tile: Control, _prior_slot:=0) -> void:
 	var now := Time.get_ticks_msec()
 	if now-int(tile.get_meta("warning_at",-1000)) < 200: return
 	tile.set_meta("warning_at",now)
-	if prior_slot>0:app.toast("1-%d 승리 후 열려요." % prior_slot, 1.8)
-	elif tile==auto_hunt_button:app.toast("1-5 승리 후 열린 전장에서 자동사냥을 사용할 수 있어요.",1.8)
 	var origin: Vector2 = tile.get_meta("stone_origin",tile.position)
 	tile.set_meta("stone_origin",origin)
 	var previous: Tween = tile.get_meta("stone_shake") if tile.has_meta("stone_shake") else null

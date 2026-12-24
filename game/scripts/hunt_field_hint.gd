@@ -95,7 +95,7 @@ func cue()->void:
 
 func _draw()->void:
 	var enter:=0. if quiet or steady else 1.-smoothstep(.0,.29,pulse)
-	cue()
+	if kind!="route":cue()
 	draw_set_transform(Vector2(0,5*enter),0,Vector2.ONE)
 	surface(Rect2(Vector2.ZERO,size),1.,highlight)
 	if kind=="route":

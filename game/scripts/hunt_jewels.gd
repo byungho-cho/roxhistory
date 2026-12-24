@@ -39,8 +39,7 @@ static func nameplate(enabled:bool)->Texture2D:
 	return atlas[key]
 
 static func lock_icon()->Texture2D:
-	if atlas.has("lock"):return atlas["lock"]
-	return raster("lock",32,36,gradient("metal","fffadc e4c595 b69266"),'<path d="M7 17V11A9 9 0 0 1 25 11V17" stroke="#231c1b" stroke-width="7" fill="none"/><path d="M7 17V11A9 9 0 0 1 25 11V17" stroke="#f4d9a7" stroke-width="3" fill="none"/><rect x="2" y="14" width="28" height="20" rx="4" fill="url(#metal)" stroke="#281d18" stroke-width="2.5"/><circle cx="16" cy="22" r="3.6" fill="#33241a"/><path d="M16 22V29" stroke="#33241a" stroke-width="4"/>')
+	return preload("res://atlas263/silver264.png")
 
 static func plate(prep:bool,available:bool)->Texture2D:
 	var key:="plate_%d_%d"%[int(prep),int(available)]

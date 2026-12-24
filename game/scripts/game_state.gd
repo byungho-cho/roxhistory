@@ -812,6 +812,7 @@ func cancel_construction(uid:String)->bool:
 	var jobs:=construction_jobs()
 	for i in jobs.size():
 		if str(jobs[i].uid)!=uid:continue
+		if jobs[i].kind=="chief" and chief_level()==0:return false
 		if Time.get_unix_time_from_system()>=float(jobs[i].finishes_at):
 			finish_constructions();return false
 		var next:=state.duplicate(true)

@@ -212,8 +212,16 @@ func cards():
 			opening_bronze=true
 			story(3)
 		else:atlas(i),choosing)
-	text_at(page,"역사의 길을 따라",Rect2(313,reel.header-30,654,58),37)
-	button(page,"Back","닫기",Rect2(1131,29,110,50),close)
+	var exit=DemoButton.new()
+	exit.name="Back"
+	exit.accessibility_name="닫기"
+	exit.flat=true
+	exit.position=Vector2(page.size.x-app.safe.x-92,maxf(app.safe.y,reel.header-38))
+	exit.size=Vector2(76,76)
+	page.add_child(exit)
+	preload("res://scripts/story_medal.gd").attach(exit,false)
+	exit.enable_art_feedback()
+	exit.pressed.connect(close)
 var founder_cache={}
 var focused162=false
 var layer162=""
@@ -512,7 +520,7 @@ func finish(natural=false):
 	elif standalone:
 		var key=REGIONS[movie_id]
 		var first=not app.settings.get_value("era253",key,false)
-		if not failed:
+		if not failed and first:
 			app.settings.set_value("era253",key,true)
 			if app.settings.save(app.prefs_path)!=OK:
 				app.settings.set_value("era253",key,false)

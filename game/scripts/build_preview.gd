@@ -249,6 +249,16 @@ func update_overlay_layout()->void:
 	elif tutorial:
 		cost_display.position=ConstructionHudArt.place_group(app,Vector2(x-extent.x*.5,bottom if below else high),extent).round()
 	cost_display.orient(below)
+	if app.first_chief_placement():
+		cost_display.set_meta("chief_arc",true)
+		cost_display.resource_groups[0].position.x=20.*ConstructionHudArt.UNIT
+		cost_display.resource_groups[1].position.x=32.*ConstructionHudArt.UNIT
+		cost_display.confirm_button.position.x=150.*ConstructionHudArt.UNIT
+	else:
+		cost_display.confirm_button.position.x=172.*ConstructionHudArt.UNIT
+		if cost_display.has_meta("chief_arc"):
+			for group in cost_display.resource_groups:group.position.x=0.
+			cost_display.remove_meta("chief_arc")
 	cost_display.visible=not drag_new
 	if tutorial:
 		note.hide()
@@ -293,6 +303,8 @@ func update_overlay_layout()->void:
 	show_note(msg,Vector2(x,label_y))
 
 func refresh_cost() -> void:
+	cost_display.cancel_button.visible=not app.first_chief_placement()
+	cost_display.cancel_button.disabled=not cost_display.cancel_button.visible
 	cost_display.update_cost(app.model.building_cost(kind,1),{"wood":app.model.state.wood,"stone":app.model.state.stone})
 
 var blocked_edges:Array[Vector2]=[]

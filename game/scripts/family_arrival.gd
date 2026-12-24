@@ -163,7 +163,7 @@ func _process(delta:float)->void:
 		if not viewport.intersects(bounds):continue
 		party_bounds=party_bounds.merge(bounds) if party_bounds.has_area() else bounds
 	var anchor:=Vector2(party_bounds.get_center().x,party_bounds.position.y)
-	bubble.position=anchor-Vector2(bubble.size.x*.5,ORIGINAL_HEIGHT+5)
+	bubble.position=anchor-Vector2(bubble.size.x*.5,(54 if first else ORIGINAL_HEIGHT+5))
 	# Keep the whole portrait and paper above the toolbar, even after a pan.
 	var bottom:float = app.h-46.0
 	if is_instance_valid(app.action_row) and app.action_row.visible:
@@ -173,6 +173,11 @@ func _process(delta:float)->void:
 	bubble.visible=party_bounds.has_area() and viewport.intersects(bubble.get_global_rect())
 	if talking and app.task!="family":talking=false;progress.hide()
 	bubble.set_meta("semantic_text",headline.text)
+	if first:
+		var tail=roundf(clampf(anchor.x-bubble.position.x,37,bubble.size.x-37))
+		if tail!=invitation.get_meta("tail",0.):
+			invitation.set_meta("tail",tail)
+			invitation.queue_redraw()
 	if first and invitation.size!=bubble.size:
 		invitation.size=bubble.size
 		invitation.queue_redraw()
@@ -195,20 +200,25 @@ func _exit_tree()->void:
 
 func draw_invitation()->void:
 	var c:=invitation
-	var frame:=StyleBoxFlat.new()
-	frame.set_corner_radius_all(16)
-	frame.set_border_width_all(2)
-	frame.bg_color=Color("0a2d32")
-	frame.border_color=Color("f7ce7c")
-	frame.shadow_size=5
-	frame.shadow_color=Color("130a06a6")
-	c.draw_style_box(frame,Rect2(0,0,c.size.x,42))
-	var center:=Vector2(c.size.x*.5,41.)
-	c.draw_colored_polygon(PackedVector2Array([center-Vector2(9,0),center+Vector2(9,0),center+Vector2(0,10)]),frame.border_color)
-	c.draw_string(FigmaArt.TITLE,Vector2(0,28),"주민 맞이하기",HORIZONTAL_ALIGNMENT_CENTER,c.size.x,19,Color("fff0cd"))
-	for side in [-1.,1.]:
-		var p:=Vector2(c.size.x*.5+side*69,21)
-		c.draw_colored_polygon(PackedVector2Array([p-Vector2(4,0),p-Vector2(0,6),p+Vector2(4,0),p+Vector2(0,6)]),frame.border_color)
+	var frame=StyleBoxFlat.new()
+	frame.set_corner_radius_all(19)
+	frame.set_border_width_all(1)
+	frame.bg_color=Color("102d30")
+	frame.border_color=Color("f3c677")
+	frame.shadow_size=3
+	frame.shadow_color=Color("29160877")
+	var w=minf(167.,c.size.x)
+	var left=(c.size.x-w)*.5
+	c.draw_style_box(frame,Rect2(left,0,w,40))
+	for i in 15:
+		var inset=19.-sqrt(361.-pow(17.-i,2.))
+		c.draw_line(Vector2(left+inset,i+2),Vector2(left+w-inset,i+2),Color(.48,.81,.72,.22*(1.-i/15.)),1.)
+	var x=clampf(c.get_meta("tail",c.size.x*.5),left+23,left+w-23)
+	var tri=PackedVector2Array([Vector2(x-9,39),Vector2(x,48),Vector2(x+9,39)])
+	c.draw_colored_polygon(tri,frame.bg_color)
+	c.draw_line(Vector2(x-8,39),Vector2(x+8,39),frame.bg_color,2.)
+	c.draw_polyline(tri,frame.border_color,1.4,true)
+	c.draw_string(FigmaArt.TITLE,Vector2(0,27),"주민 맞이하기",HORIZONTAL_ALIGNMENT_CENTER,c.size.x,18,Color("fff0cd"))
 
 var wave_age:=-1.
 var performance:Texture2D

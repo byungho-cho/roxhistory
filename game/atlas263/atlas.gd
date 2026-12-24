@@ -5,6 +5,24 @@ signal selection_changed(index: int, site_id: String)
 const Data = preload("res://atlas263/data.gd")
 const INFO = Data.MAP
 const BODY = preload("res://assets/fonts/DoHyeon-Regular.ttf")
+const CODEX_NEW = preload("res://assets/ui/s40800-relic-codex/badge-new.png")
+const SILVER=preload("res://atlas263/silver264.png")
+const GOLD=preload("res://atlas263/gold264.png")
+var opened_era=0
+static func shortcut(host:Control,book:bool,cb:Callable):
+	var b=TextureButton.new()
+	b.name="Records" if book else "Cards"
+	b.accessibility_name="해동여지도" if book else "목록"
+	b.texture_normal=preload("res://atlas263/records264.png") if book else preload("res://atlas263/list264.png")
+	b.ignore_texture_size=true
+	b.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	b.position=Vector2(1130 if book else 16,601)
+	b.size=Vector2(133,108)
+	b.pressed.connect(cb)
+	b.button_down.connect(func():b.modulate=Color(.8,.8,.8))
+	b.button_up.connect(func():b.modulate=Color.WHITE)
+	host.add_child(b)
+var unread_sites := {}
 const SIZE = Vector2(1280,720)
 const EXTENT = Vector2(1672,941)
 const WIDE = Vector3(836,470.5,1)
@@ -39,7 +57,17 @@ var origin := HOME
 var distance := 1.0
 var glide: Tween
 
+var relief
+var ship
+const SHIFT=.94
+
 func _ready():
+	relief=preload("res://atlas263/relief267.gd").new()
+	add_child(relief)
+	ship=preload("res://atlas263/vessel267.gd").new()
+	add_child(ship)
+	relief.sync()
+
 	clip_contents=true
 	accent.gradient=Gradient.new()
 	accent.gradient.colors=PackedColorArray([Color("efad404d"), Color("8b3a0600")])
@@ -49,8 +77,12 @@ func _ready():
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	set_process(false)
-	resized.connect(queue_redraw)
+	resized.connect(refresh_map)
 	visibility_changed.connect(cancel_input)
+
+func refresh_map():
+	if relief:relief.sync()
+	queue_redraw()
 
 func start_at(index:int, close_view:bool=false):
 	cancel_input()
@@ -64,7 +96,7 @@ func start_at(index:int, close_view:bool=false):
 	closing=1.0
 	opening=1.0
 	hits.clear()
-	queue_redraw()
+	refresh_map()
 
 static func project_x(x:float)->float:
 	var i=0 if x<800 else (1 if x<1270 else 2)
@@ -77,7 +109,7 @@ func set_camera(c:Vector3):
 	var z=clampf(c.z,1.0,2.65)
 	var h=EXTENT*0.5/z
 	camera=Vector3(clampf(c.x,h.x,EXTENT.x-h.x),clampf(c.y,h.y,EXTENT.y-h.y),z)
-	queue_redraw()
+	refresh_map()
 
 func smooth_to(c:Vector3):
 	if glide: glide.kill()
@@ -85,7 +117,13 @@ func smooth_to(c:Vector3):
 		set_camera(c)
 		return
 	glide=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	glide.tween_method(set_camera,camera,c,0.32)
+	var start_cam=camera
+	move_from=last_card_pos
+	set_camera(c)
+	move_to=plan_cards(era)
+	set_camera(start_cam)
+	move_ratio=0.
+	glide.tween_method(slide_cards.bind(start_cam,c),0.,1.,.32)
 
 func dismiss():
 	if selected<0: return
@@ -99,6 +137,7 @@ func dismiss():
 	queue_redraw()
 
 func browse(index:int):
+	if glide:glide.kill()
 	var next=clampi(index,0,6)
 	pan_strip=0.0
 	if next==era:
@@ -106,7 +145,8 @@ func browse(index:int):
 		return
 	cancel_input()
 	dismiss()
-	previous=era
+	previous=era if fade>=.5 else previous
+	last_card_pos=[]
 	era=next
 	fade=1.0 if reduced_motion else 0.0
 	hits.clear()
@@ -117,24 +157,34 @@ func browse(index:int):
 func select_site(i:int):
 	if i<0 or i>=INFO.sites[era].size(): return
 	if i==selected:
+		focus_selected()
 		repeat_site.emit(INFO.ids[era][i])
 		return
-	dismiss()
+	var swap=selected>=0
 	selected=i
-	panel_x=0.0
-	for row in INFO.sites[era]:
-		var anchor=point(row[2],row[3])
-		if (anchor.x+row[4]>855 and anchor.y+row[5]>157) or (anchor.x>927 and anchor.y>243):
-			panel_x=-827.0
-	opening=1.0 if reduced_motion else 0.0
+	old_panel=""
+	closing=1.
+	if not swap:panel_x=0.
+	opening=1.0 if reduced_motion or swap else 0.0
 	selection_changed.emit(era,INFO.ids[era][i])
+	focus_selected()
+	set_process(true)
+	queue_redraw()
+
+func focus_selected():
+	if selected<0:return
+	var row=INFO.sites[era][selected]
+	var z=maxf(2.35,camera.z)
+	var aim=Vector2(499,338)
+	var ctr=Vector2(project_x(row[2]),row[3])+(SIZE*.5-aim)*EXTENT/SIZE/z
+	smooth_to(Vector3(ctr.x,ctr.y,z))
 	set_process(true)
 	queue_redraw()
 
 func _process(dt):
 	if selected>=0 and not reduced_motion: pulse=fmod(pulse+dt*.65,1.)
-	fade=minf(1.0,fade+dt/0.43)
-	strip=lerpf(previous,era,smoothstep(0.0,0.32,fade*0.43))
+	fade=minf(1.0,fade+dt/SHIFT)
+	strip=lerpf(previous,era,smoothstep(0.0,0.37,fade*SHIFT))
 	closing=minf(1.0,closing+dt/0.19)
 	opening=minf(1.0,opening+dt/0.26)
 	if closing>=1.0: old_panel=""
@@ -144,62 +194,133 @@ func _process(dt):
 			if key.begins_with("area") and key!="area"+str(era): textures.erase(key)
 	if minf(fade,minf(opening,closing))>=1.0:
 		set_process(selected>=0 and not reduced_motion)
-	queue_redraw()
+	refresh_map()
 
 func tex(key:String)->Texture2D:
 	if not textures.has(key): textures[key]=load(Data.ART[key])
 	return textures[key]
 
-func draw_layer(key:String,alpha:float):
-	if alpha<=0.001: return
-	var img=tex(key)
-	for j in 3:
-		var x=INFO.raw[j]
-		var width=INFO.raw[j+1]-x
-		var a=point(x,0)
-		var b=point(x+width,EXTENT.y)
-		draw_texture_rect_region(img,Rect2(a,b-a),Rect2(x,0,width,EXTENT.y),Color(Color.WHITE,alpha))
-
 func label(t:String,p:Vector2,px:int,col:Color,center:bool=true):
 	var at=p+Vector2(-BODY.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*0.5 if center else 0.0,px*0.32)
-	draw_string_outline(BODY,at,t,HORIZONTAL_ALIGNMENT_LEFT,-1,px,4,Color("281709d0"))
+	draw_string_outline(BODY,at,t,HORIZONTAL_ALIGNMENT_LEFT,-1,px,4,Color(Color("281709"),.815*col.a))
 	draw_string(BODY,at,t,HORIZONTAL_ALIGNMENT_LEFT,-1,px,col)
 
 func diamond(p:Vector2,r:float,c:Color):
 	draw_colored_polygon(PackedVector2Array([p+Vector2.LEFT*r,p+Vector2.UP*r,p+Vector2.RIGHT*r,p+Vector2.DOWN*r]),c)
 
-func draw_pins(index:int,alpha:float,live:bool):
+func in_map(p:Vector2)->bool:
+	if not Rect2(109,82,1112,494).has_point(p):return false
+	return selected<0 or p.x<896
+
+func direction_mark(c:Vector2,dir:Vector2,k:float,alpha:float,live:bool,j:int):
+	# Off-map sites stay selectable via their own frame, never via a line through other settlements.
+	var p=c+Vector2(59,-46)*k
+	var ink=Color(Color("fff0bb"),alpha)
+	draw_circle(p+Vector2(0,2),17,Color(0,0,0,.38*alpha),true,-1,true)
+	draw_circle(p,16,Color(Color("efc777"),alpha),true,-1,true)
+	draw_circle(p,14,Color(Color("102e3b"),alpha),true,-1,true)
+	var side=dir.orthogonal()
+	draw_colored_polygon(PackedVector2Array([p+dir*10,p-dir*7+side*7,p-dir*4,p-dir*7-side*7]),ink)
+	if live:hits.append([Rect2(p-Vector2(22,22),Vector2(44,44)),"pin"+str(j)])
+
+func plan_cards(index:int):
 	var used=[]
-	for j in INFO.sites[index].size():
+	var pins=[]
+	for row in INFO.sites[index]:pins.append(point(row[2],row[3]))
+	var right=812 if selected>=0 else 1170
+	for j in pins.size():
 		var row=INFO.sites[index][j]
-		var p=point(row[2],row[3])
-		var c=(p+Vector2(row[4],row[5])).clamp(Vector2(140,154),Vector2(1180,541))
-		var inside=Rect2(105,69,1125,538).has_point(p)
-		if not inside: c=(p+Vector2(146 if p.x<640 else -146,0)).clamp(Vector2(176,176),Vector2(1140,511))
-		for u in used:
-			if absf(c.x-u.x)<155 and absf(c.y-u.y)<127:
-				c.x=clampf(u.x+(176 if u.x<600 else -176),145,1180)
-				if absf(c.x-u.x)<155: c.y=u.y+(-140 if u.y>310 else 140)
-		used.append(c)
-		var anchor=p.clamp(Vector2(109,69),Vector2(1229,606))
-		if live: cards[INFO.ids[index][j]]=Rect2(c-Vector2(76,55),Vector2(152,128))
+		var p:Vector2=pins[j]
+		var inside=in_map(p)
+		var target=(p+Vector2(row[4],row[5])) if inside else p.clamp(Vector2(191,170),Vector2(right-10,506))
+		# Keep the offscreen Balhae card clear of the temple when focusing Silla.
+		if index==3 and selected==1 and j==0 and not inside:
+			target.x-=86.
+		var c=target.clamp(Vector2(179,166),Vector2(right,514))
+		var best=c
+		var cost=INF
+		for dx in [0,180,-180,360,-360]:
+			for dy in [0,-162,162,324,-324]:
+				var test=(c+Vector2(dx,dy)).clamp(Vector2(179,166),Vector2(right,514))
+				var dist=test.distance_to(c)
+				if not inside:
+					if p.y>=576 or p.y<82:dist+=2.*absf(test.y-c.y)
+					else:dist+=2.*absf(test.x-c.x)
+				for u in used:
+					if absf(test.x-u.x)<174 and absf(test.y-u.y)<155:dist+=2000.
+				for other in pins:
+					if not in_map(other):continue
+					if absf(test.x-other.x)<103 and absf(test.y-other.y)<93:dist+=550.
+				if dist<cost:
+					best=test
+					cost=dist
+		used.append(best)
+	return used
+
+var move_from=[]
+var move_to=[]
+var move_ratio=1.
+var last_card_pos=[]
+var cached_layout=[]
+var cached_cam=Vector3.ZERO
+var cached_index=-1
+var cached_selection=-1
+
+func slide_cards(u:float,start_cam:Vector3,end_cam:Vector3):
+	move_ratio=u
+	set_camera(start_cam.lerp(end_cam,u))
+
+func draw_pins(index:int,alpha:float,live:bool):
+	var pins=[]
+	for row in INFO.sites[index]:pins.append(point(row[2],row[3]))
+	var used=[]
+	if live and glide and glide.is_running() and move_ratio<1. and move_from.size()==pins.size() and move_to.size()==pins.size():
+		for j in pins.size():used.append(move_from[j].lerp(move_to[j],move_ratio))
+	elif live and camera==cached_cam and index==cached_index and selected==cached_selection:
+		used=cached_layout
+	else:
+		used=plan_cards(index)
+		if live:
+			cached_cam=camera
+			cached_index=index
+			cached_selection=selected
+			cached_layout=used
+	if live:last_card_pos=used
+	# All leaders sit underneath the cards. Stop short of the frame and keep the terminal dot round.
+	for j in pins.size():
+		var p:Vector2=pins[j]
+		if not in_map(p):continue
+		var c:Vector2=used[j]
 		var hot=live and selected==j
-		var ink=Color(Color("ffe180" if hot else "fff0c8"),alpha)
-		var line=PackedVector2Array([anchor,c+Vector2(clampf((anchor.x-c.x)*0.66,-86,86),0),c])
-		draw_polyline(line,Color(0.08,0.1,0.11,0.8*alpha),5,true)
+		var ink=Color(Color("ffe28a" if hot else "fff1d0"),alpha)
+		var dx=p.x-c.x
+		var dy=p.y-c.y
+		var edge=Vector2(signf(dx)*68,0) if absf(dx)*.71>=absf(dy) else Vector2(0,signf(dy)*48)
+		var bend=c+edge*1.33
+		var line=PackedVector2Array([p,c]) if p.distance_to(c)<122. else PackedVector2Array([p,bend,c+edge])
+		draw_polyline(line,Color(.08,.09,.08,.84*alpha),5,true)
 		draw_polyline(line,ink,2,true)
-		if inside:
-			if hot and not reduced_motion: draw_arc(p,12+17*pulse,0,TAU,40,Color(ink,alpha*(1.-pulse)),2,true)
-			draw_circle(p,10,ink,true,-1,true)
-			draw_circle(p,8,Color(0.06,0.1,0.16,alpha),true,-1,true)
-			draw_circle(p,5,ink,true,-1,true)
-			if live: hits.append([Rect2(p-Vector2(22,22),Vector2(44,44)),"pin"+str(j)])
-		else:
-			var dir=(p-anchor).normalized()
-			draw_colored_polygon(PackedVector2Array([anchor+dir*8,anchor-dir*6+dir.orthogonal()*6,anchor-dir*6-dir.orthogonal()*6]),ink)
-		var scale_k=1.07 if hot else 0.94
+		if hot and not reduced_motion:draw_arc(p,12+14*pulse,0,TAU,40,Color(ink,alpha*(1.-pulse)),2,true)
+		draw_circle(p,10,ink,true,-1,true)
+		draw_circle(p,8,Color(.06,.1,.16,alpha),true,-1,true)
+		draw_circle(p,5,ink,true,-1,true)
+		if live:hits.append([Rect2(p-Vector2(22,22),Vector2(44,44)),"pin"+str(j)])
+	for j in pins.size():
+		var row=INFO.sites[index][j]
+		var p:Vector2=pins[j]
+		var c:Vector2=used[j]
+		var hot=live and selected==j
+		var scale_k=1.07 if hot else .94
+		var bounds=Rect2(c-Vector2(76,55),Vector2(152,128))
 		draw_texture_rect(tex("pin"+str(row[1])+("1" if hot else "0")),Rect2(c-Vector2(95,76)*scale_k,Vector2(190,162)*scale_k),false,Color(Color.WHITE,alpha))
-		if live: hits.append([Rect2(c-Vector2(76,55),Vector2(152,128)),"pin"+str(j)])
+		if index==0 and unread_sites.has(INFO.ids[0][j]):
+			var badge_pos=(c-Vector2(64,43)*scale_k).round()
+			draw_texture_rect(CODEX_NEW,Rect2(badge_pos,Vector2(53,23)),false,Color(Color.WHITE,alpha))
+		if live:
+			cards[INFO.ids[index][j]]=bounds
+			hits.append([bounds,"pin"+str(j)])
+		if not in_map(p):direction_mark(c,(p-c).normalized(),scale_k,alpha,live,j)
+
 
 func draw_panel(key:String,x:float,a:float):
 	draw_texture(tex(key),Vector2(913+x+(1.0-a)*(38 if x==0 else -38),189+(1.0-a)*8),Color(Color.WHITE,a))
@@ -207,18 +328,25 @@ func draw_panel(key:String,x:float,a:float):
 func draw_ribbon():
 	var pos=clampf(strip-pan_strip/157.0,0.0,6.0)
 	var offset=640-clampf(strip,2,4)*157+pan_strip*0.84
-	draw_line(Vector2(179,629),Vector2(1101,629),Color("d7bb86aa"),1.5,true)
+	draw_line(Vector2(179,629),Vector2(1101,629),Color("d7bb8690"),1.5,true)
 	for i in 7:
 		var x=offset+i*157
-		if x<220 or x>1060: continue
+		if x<246 or x>1034: continue
 		var k=clampf(1-absf(pos-i),0,1)
 		if k>0:
 			var poly=PackedVector2Array([Vector2(x-75,641),Vector2(x-65,632),Vector2(x+65,632),Vector2(x+75,641),Vector2(x+65,684),Vector2(x,694),Vector2(x-65,684),Vector2(x-75,641)])
-			draw_colored_polygon(poly,Color(Color("773610"),k))
+			var fill=PackedColorArray()
+			for v in poly:fill.append(Color(Color("b56c24" if v.y<650 else "56260d"),k))
+			draw_polygon(poly,fill)
 			draw_texture_rect(accent,Rect2(x-83,615,166,92),false,Color(Color.WHITE,k))
 			draw_polyline(poly,Color(Color("f6c284"),k),2,true)
-		diamond(Vector2(x,629),6+k*5,Color("402815"))
-		diamond(Vector2(x,629),4+k*4,Color("ffd376"))
+		if i>opened_era:
+			draw_circle(Vector2(x,629),12,Color("2e261c"))
+			draw_texture_rect(GOLD if k>.5 else SILVER,Rect2(x-14,615,28,28),false)
+		else:
+			diamond(Vector2(x,629),6+k*5,Color("402815"))
+			diamond(Vector2(x,629),4+k*4,Color("ffd376"))
+			if k>.95 and not reduced_motion:diamond(Vector2(x,629),7,Color(1,1,.9,.85*sin(PI*fade)))
 		label(INFO.eras[i],Vector2(x,660),roundi(22+k*3),Color("ffdf91" if k>0.5 else "eee8d8"))
 		hits.append([Rect2(x-77,603,154,107),"era"+str(i)])
 	for d in [-1,1]:
@@ -231,26 +359,33 @@ func _draw():
 	cards.clear()
 	hits.clear()
 	draw_set_transform(Vector2.ZERO,0,size/SIZE)
-	draw_layer("terrain",1.0)
-	draw_rect(Rect2(Vector2.ZERO,SIZE),Color("0c282610"))
 	var f=smoothstep(0.0,1.0,fade)
 	for pair in [[previous,1-f],[era,f]]:
 		var idx=pair[0]
-		if idx>0: draw_layer("area"+str(idx),pair[1]*INFO.opacity[idx])
 		if idx==2 and pair[1]>0.01:
 			var p=point(INFO.gaya[0],INFO.gaya[1])
 			if Rect2(30,50,1170,530).has_point(p): label("가야",p,23,Color(Color("fff4e2"),pair[1]))
-	if f<0.52: draw_pins(previous,1.0-f/0.52,false)
-	if f>0.28: draw_pins(era,(f-0.28)/0.72,true)
+	if fade<.38:draw_pins(previous,1.-smoothstep(0.,.38,fade),false)
+	if fade>.29:draw_pins(era,smoothstep(.29,.72,fade),true)
+	ship.sync()
 	draw_texture(tex("decor"),Vector2.ZERO)
-	label(INFO.eras[era],Vector2(305,51),29,Color("fff8e4"),false)
-	for j in 3: hits.append([Rect2(22,379+j*71,68,66),["plus","minus","home"][j]])
+	var title_a=1.-smoothstep(0.,.20,fade) if fade<.20 else smoothstep(.20,.5,fade)
+	if previous==era:title_a=1.
+	label(INFO.eras[previous if fade<.20 else era],Vector2(640,50),30,Color(Color("fff2cb"),title_a))
+	var locked=[camera.z>=2.6499,camera.z<=1.0001,camera.is_equal_approx(WIDE)]
+	for j in 3:
+		if locked[j]:draw_circle(Vector2(56,412+j*71),29,Color("102638aa"),true,-1,true)
+		hits.append([Rect2(22,379+j*71,68,66),"block" if locked[j] else ["plus","minus","home"][j]])
 	if not old_panel.is_empty(): draw_panel(old_panel,old_x,1-smoothstep(0,1,closing))
 	if selected>=0 and era!=external_era:
 		draw_panel("panel"+str(INFO.sites[era][selected][1]),panel_x,smoothstep(0,1,opening))
 		hits.append([Rect2(934+panel_x,230,305,349),"block"])
 		hits.append([Rect2(1180+panel_x,250,62,64),"close"])
-		hits.append([Rect2(938+panel_x,513,298,60),"focus"])
+		if opening>.85:
+			if era>opened_era:
+				draw_texture_rect(SILVER,Rect2(989+panel_x,521,34,34),false)
+				draw_string(BODY,Vector2(1032+panel_x,546),"시대 개막 전",HORIZONTAL_ALIGNMENT_CENTER,133,24,Color("553b29"))
+			else:diamond(Vector2(1087+panel_x,538),7,Color("97582d"))
 	draw_ribbon()
 
 func artifact_rect(key:String)->Rect2:
@@ -272,10 +407,6 @@ func activate(op:String):
 	elif op=="prev": browse(era-1)
 	elif op=="home": smooth_to(WIDE)
 	elif op in ["plus","minus"]: smooth_to(Vector3(camera.x,camera.y,camera.z*pow(1.27,1 if op=="plus" else -1)))
-	elif op=="focus" and selected>=0:
-		var row=INFO.sites[era][selected]
-		dismiss()
-		smooth_to(Vector3(project_x(row[2]),row[3],2.45))
 	elif op=="" or op=="close": dismiss()
 
 func zoom_at(c:Vector3,base:Vector2,p:Vector2,ratio:float):
@@ -302,7 +433,7 @@ func cancel_input():
 
 func press(id:int,p:Vector2):
 	if active_inputs.size()>=2: return
-	if glide: glide.kill()
+	if glide and hit(p)!="block": glide.kill()
 	active_inputs[id]=p
 	origin=camera
 	if active_inputs.size()==2:
