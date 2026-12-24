@@ -89,17 +89,20 @@ func touch(node,id,p,down):
  e.index=id
  e.position=p
  e.pressed=down
- node._input(e)
+ if node==root:root.push_input(e,true)
+ else:node._input(e)
 func pinch(node,center,initial,final):
  touch(node,0,center-Vector2(initial,0),true)
  touch(node,1,center+Vector2(initial,0),true)
  var drag=InputEventScreenDrag.new()
  drag.index=1
  drag.position=center+Vector2(final,0)
- node._input(drag)
+ if node==root:root.push_input(drag,true)
+ else:node._input(drag)
  drag.index=0
  drag.position=center-Vector2(final,0)
- node._input(drag)
+ if node==root:root.push_input(drag,true)
+ else:node._input(drag)
  touch(node,0,center-Vector2(final,0),false)
  touch(node,1,center+Vector2(final,0),false)
 func run():
@@ -180,13 +183,14 @@ func run():
    for site in ["jeongok","dongsam"]:
     var pt=map.site_box(site).get_center()
     ck(map.site_at(pt)==site and map.site_at(map.site_point(site))==site,"site "+site)
-    touch(map,0,pt,true)
-    touch(map,0,pt,false)
+    touch(root,0,pt,true)
+    touch(root,0,pt,false)
     ck(map.overview.selected==site and map.overview.details.title_label.text==RegionCatalog.REGIONS[site].name and map.visiting=="","select "+site)
+    await process_frame
     if site=="jeongok":
-     touch(map,0,pt,true)
-     touch(map,0,pt,false)
-    else:pinch(map,pt,45,125)
+     touch(root,0,pt,true)
+     touch(root,0,pt,false)
+    else:pinch(root,pt,45,125)
     for tick in 56:await process_frame
     ck(map.visiting==site and map.visit_depth==1. and app.model.state.region==original,"read only "+site)
     if site=="jeongok":pinch(map,middle,144,34)
@@ -201,8 +205,13 @@ func run():
   if i==2 or i==4:
    map.zoom_at(middle,map.FAR)
    var dest=map.site_box(app.model.state.region).get_center()
-   if i==2:pinch(map,dest,40,97)
-   else:map.enter_village(dest)
+   await snap("atlas_home"+str(i))
+   if i==2:pinch(root,dest,40,97)
+   else:
+    for tap in 2:
+     touch(root,0,dest,true)
+     touch(root,0,dest,false)
+     await process_frame
    for tick in 76:await process_frame
   elif i%2==0:hud.act("zoom_home_button")
   else:pinch(map,map.pin(0),42,145)

@@ -11,7 +11,7 @@ func build(owner_region,label):
 	mouse_filter=MOUSE_FILTER_IGNORE
 	guided=not region.app.skip_tutorial
 	hint=label
-	hint.hide()
+	if hint:hint.hide()
 	z_index=16
 func offer(key):
 	return guided and not region.app.settings.get_value("era253",key,false)
@@ -27,13 +27,13 @@ func _process(dt):
 	badge=maxf(0.,badge-dt)
 	if guided:queue_redraw()
 func _draw():
-	if not guided:return
+	if not guided or region.markers.era!=0:return
 	var missing=0
 	for k in ["jeongok","amsa","dongsam"]:
 		if not offer(k):continue
 		missing+=1
 		var r=region.marker_rect(k)
-		if not r.intersects(Rect2(Vector2.ZERO,size)):continue
+		if not r.has_area() or not r.intersects(Rect2(Vector2.ZERO,size)):continue
 		var phase=fposmod(t*.58+missing*.1,1.)
 		var st=StyleBoxFlat.new()
 		st.set_corner_radius_all(18)
@@ -51,7 +51,7 @@ func _draw():
 	var w=len+(82 if badge>0 else 48)
 	var a=smoothstep(0.,.32,badge) if badge>0 else 1.
 	var x=clampf(size.x*.43-w*.5,12,size.x-w-12)
-	var y=size.y-region.app.safe.y-78.
+	var y=region.origin.y+region.ui_factor*94.
 	var box=StyleBoxFlat.new()
 	box.set_corner_radius_all(24)
 	box.set_border_width_all(2)

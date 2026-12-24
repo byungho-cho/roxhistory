@@ -108,7 +108,7 @@ func _input(event:InputEvent)->void:
 		app.atlas.bridge_input(event)
 		return
 	if not app.application_active or app.modal or app.map_transition_active or (not natural_only and app.atlas.blocking() and not app.atlas.selecting()):return
-	if route_active():return
+	if route_active() or (country_ready() and fingers.is_empty() and not mouse_down and not middle_down):return
 	if visiting!="" and event is InputEventMouseButton:
 		if event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_DOWN:settle_visit(false)
 		return
@@ -193,16 +193,9 @@ var snap_duration:=0.
 # Only the pinch hand-off between the two maps snaps. Regional pan/zoom,
 # site visits and scripted flights retain their own cameras.
 var neighbor_hold:=0.0
-var era_atlas_presented=false
 func _process(delta:float)->void:
-	if natural_only or not visible:
-		era_atlas_presented=false
-		return
-	if not country_ready():era_atlas_presented=false
-	elif not era_atlas_presented and app.world_map_open and not app.modal and not app.map_transition_active and app.application_active and fingers.is_empty() and not mouse_down and not route_active():
-		era_atlas_presented=true
-		clear_input()
-		app.show_era("atlas")
+	# RegionSelection owns the overview, including era browsing.
+	if natural_only or not visible:return
 	if is_instance_valid(app.era_view):return
 	if neighbor_hold>0. and (not app.application_active or app.modal):clear_input()
 	if known() and (mouse_down or fingers.size()==1) and not gesture_moved and not middle_down and zoom>=.76 and not route_active() and not app.modal and app.application_active and not app.map_transition_active and not app.atlas.blocking():
@@ -278,15 +271,14 @@ func update_overview()->void:
 	var opacity:float=(1.-smoothstep(FAR,COUNTRY_EDGE,zoom))*(1.-smoothstep(0.,.14,visit_depth))
 	overview.visible=visible and opacity>0. and not app.map_transition_active
 	# The map surface occludes the regional HUD, even during a held pinch.
-	overview.ui_root.modulate.a=opacity
-	overview.markers.modulate.a=opacity
+	overview.modulate.a=opacity
 	overview.process_mode=Node.PROCESS_MODE_INHERIT if country_ready() else Node.PROCESS_MODE_DISABLED
 
 func site_point(key:String)->Vector2:
-	return pin(0)+(Vector2(RegionCatalog.REGIONS[key].point)-locality())*framing.factor*zoom/FAR
+	return site_box(key).get_center() if country_ready() else pin(0)
 
 func site_box(key:String)->Rect2:
-	return overview.markers.frame_rect(key)
+	return overview.marker_rect(key)
 
 func between_maps()->bool:
 	return zoom>FAR and zoom<1. and visiting==""
@@ -297,7 +289,7 @@ func country_ready()->bool:
 func site_at(at:Vector2)->String:
 	if not country_ready():return ""
 	for key in RegionCatalog.REGIONS:
-		if overview.markers.contains(key,at):return key
+		if site_box(key).has_point(at):return key
 	return ""
 
 func route_active()->bool:

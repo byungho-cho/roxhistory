@@ -71,14 +71,14 @@ func populate():
  var alt=host.country_pick
  chosen=(host.country_index+1 if host.country_index>=0 else -1) if alt else (0 if host.focused162 else -1)
  name="Court165"
- Royal.back(host,self)
- court=Royal.put(host,self,2 if alt else 1,chosen-1 if alt else chosen,true)
+ court=host.page.get_node("AtlasBase")
  if chosen<0:
   set_process(false)
   return
  var r=ROWS[chosen]
  sheet=box(self,Rect2(863,142,388,436),BASE[chosen],"dfbd7a",19)
  sheet.name="HeroSheet"
+ if court.panel_x<0:sheet.position.x=32
  sheet.clip_contents=true
  sheet.draw.connect(decorate)
  var cover=pic(sheet,preload("res://assets/era253/citadel.webp") if alt else OATH,Rect2(4,4,380,274))
@@ -100,7 +100,7 @@ func populate():
   banner.region=bounds
   banner.filter_clip=true
   standard_flag=pic(sheet,banner,Rect2(Vector2(22,17),bounds.size))
-  standard_flag.material=Royal.standard(chosen,true,not court.low)
+  standard_flag.material=Royal.standard(chosen,true,not court.reduced_motion)
  else:
   pic(sheet,SEAL,Rect2(31,27,53,53))
  title165(r[0]+"  ·  "+r[1],Rect2(26,90,210,32),20,GOLD,false,true)
@@ -113,10 +113,10 @@ func populate():
  pic(enter,preload("res://assets/ui/v0158/chapter-start-bg.png"),Rect2(0,0,346,73)).stretch_mode=TextureRect.STRETCH_SCALE
  FigmaArt.text(enter,enter.accessibility_name,Rect2(0,0,346,73),26,FigmaArt.BODY,Color("4c2206"))
  enter.enable_art_feedback()
- if not court.low:
+ if not court.reduced_motion:
   sheet.modulate.a=0
   create_tween().tween_property(sheet,"modulate:a",1.,.18)
- set_process(alt and not court.low)
+ set_process(alt and not court.reduced_motion)
 
 
 func _process(dt):

@@ -1,12 +1,5 @@
 extends RefCounted
 const INK=preload("res://scripts/ink161.gd")
-const NAMES=["선사시대","고조선","삼국과 가야","남북국","고려","조선","근현대"]
-const FOCUS=[
- [["전곡리",607,380],["암사동",610,442],["동삼동",773,565]],
- [["고조선",523,279]],
- [["고구려",633,239],["백제",630,473],["신라",765,483],["가야",693,583]],
- [["발해",726,149],["신라",650,462]],
- [["고려",630,427]],[["조선",626,381]],[["근현대",645,475]]]
 static func show(a,i):
 	a.app.dawn158.silence()
 	a.gallery=false
@@ -14,48 +7,22 @@ static func show(a,i):
 	a.viewed=i
 	a.clear_page()
 	var e=a.page
-	var scene=INK.backdrop(e,i,0,e.size)
-	scene.name="AtlasBase"
-	scene.position=Vector2(-640,-360)
-	scene.size=Vector2(2560,1440)
-	scene.material.set_shader_parameter("scene_mode",2)
-	var map=INK.new()
-	map.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	map.size=e.size
-	map.mode=2
-	map.period=i
+	var map=preload("res://atlas263/atlas.gd").new()
+	map.name="AtlasBase"
 	e.add_child(map)
-
-	var selectable=a.choosing and i==1
-	map.visible=false
-	if selectable or (i==2 and a.country_pick):
-		preload("res://scripts/founders162.gd").field(a)
-		return
-	var royal=preload("res://scripts/royal_map.gd")
-	royal.back(a,e)
-	if i>0:
-		royal.put(a,e,i)
-		return
-	if i==0 and a.app.screen!="chapter":
-		a.text_at(e,"선사시대",Rect2(452,29,376,62),49,a.IVORY,true)
-	for j in FOCUS[i].size():
-		var key=FOCUS[i][j]
-		var p=Vector2(key[1],key[2])
-		if i==0 and a.app.screen!="chapter":
-			a.button(e,"Pin"+str(j),key[0],Rect2(p.x-61,p.y-24,122,46),a.play.bind(j),false,21)
-		else:
-			var label=a.text_at(e,key[0],Rect2(p.x-137,p.y-43,274,83),39 if key[0]=="가야" else (52 if FOCUS[i].size()>1 else 65),a.IVORY,true)
-			label.add_theme_color_override("font_outline_color",Color("172423cc"))
-			label.add_theme_constant_override("outline_size",7)
-	if i==0 and a.app.screen!="chapter":
-		a.button(e,"Records","해동여지도",Rect2(1015,38,209,56),a.library)
+	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	map.reduced_motion=a.app.reduced_ui_motion()
+	map.blocked=func():return a.closed or a.busy or a.layer162!="" or is_instance_valid(a.film_panel)
+	map.external_era=2 if a.country_pick else (1 if a.choosing and i==1 else -1)
+	map.browsing_changed.connect(func(index):a.viewed=index)
+	map.selection_changed.connect(a.atlas_selection)
+	map.start_at(i,i==0)
+	a.button(e,"Return","돌아가기",Rect2(982,25,155,54),a.back,false,22)
+	if not a.country_pick:
+		a.button(e,"Records","도감",Rect2(849,25,115,54),a.library,false,22)
 	if a.review:
 		a.review=false
-		var sub=a.text_at(e,"",Rect2(95,610,1090,72),25)
-		a.app.dawn158.review(sub)
-	if map.visible:
-		var tween=map.create_tween().set_loops()
-		tween.tween_method(func(v):map.t=v;map.queue_redraw(),0.,TAU/3.,2.1)
+		a.app.dawn158.review(a.text_at(e,"",Rect2(95,542,1090,62),25))
 static func archive(a):
 	a.archive=true
 	a.gallery=false

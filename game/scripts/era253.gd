@@ -64,7 +64,7 @@ signal country_selected(index:int)
 func preview_pick(index):
 	if not country_pick or index not in [0,1,2]:return
 	country_index=index
-	atlas(2)
+	preload("res://scripts/founders162.gd").field(self)
 	country_selected.emit(index)
 var resume=false
 var portrait=false
@@ -103,7 +103,7 @@ func open(owner,mode:String,index:int):
 		play(index)
 	elif resume:
 		begin_gate(true)
-	elif mode=="cards":
+	elif mode in ["cards","gallery"]:
 		cards()
 	else:
 		atlas(index if index>=0 else current)
@@ -217,12 +217,32 @@ func cards():
 var founder_cache={}
 var focused162=false
 var layer162=""
+func atlas_selection(index,key):
+	var old=page.get_node_or_null("Court165")
+	if old:
+		old.name="ClosingCourt"
+		old.process_mode=Node.PROCESS_MODE_DISABLED
+		for control in old.find_children("*","Control",true,false):
+			control.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		if app.reduced_ui_motion():old.queue_free()
+		else:
+			var tween=old.create_tween()
+			tween.tween_property(old,"modulate:a",0.,.19)
+			tween.tween_callback(old.queue_free)
+	focused162=false
+	country_index=-1
+	if key=="" or index!=page.get_node("AtlasBase").external_era:return
+	if index==1 and key=="asadal":pick162(0)
+	elif index==2 and country_pick and app.test_mode:
+		var j=["goguryeo","baekje","silla"].find(key)
+		if j>=0:pick162(j+1)
+
 func pick162(j):
 	if intent or closed or layer162!="" or busy:return
 	if country_pick and j>0:preview_pick(j-1)
 	elif choosing and viewed==1 and j==0:
 		focused162=true
-		atlas(1)
+		preload("res://scripts/founders162.gd").field(self)
 func confirm162():
 	if layer162!="" or intent or closed:return
 	if country_pick and country_index in [0,1,2] and app.test_mode:
@@ -243,42 +263,21 @@ func land165(start_era:bool):
 	layer162="travel"
 	var field=page.get_node("Court165")
 	var board=field.court
-	var source=board.pins[board.active]
-	var center=source[1]-Vector2(0,source[0][6]*board.PALACE_SCALE*.45)
-	var base=page.get_node("AtlasBase")
+	var row=board.INFO.sites[board.era][board.selected]
 	var shield=rect(page,Rect2(-3000,-3000,7280,6720),Color(0,0,0,0))
 	shield.mouse_filter=Control.MOUSE_FILTER_STOP
-	field.get_node("Return").hide()
-	field.sheet.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	field.sheet.process_mode=Node.PROCESS_MODE_DISABLED
-	var veil=TextureRect.new()
-	veil.texture=board.bloom
-	veil.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	veil.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	page.add_child(veil)
+	var from=board.camera
+	var dest=Vector3(board.project_x(row[2]),row[3],2.65)
 	var step=func(t):
-		var w=smoothstep(.04,.96,t) if not board.low else 0.
-		var scale165=1.+1.37*w
-		var aim=center.lerp(Vector2(640,360),w)
-		var delta165=aim-center*scale165
-		board.position=delta165
-		board.scale=Vector2.ONE*scale165
-		base.position=delta165-Vector2(640,360)*scale165
-		base.scale=board.scale
+		var w=smoothstep(.04,.96,t) if not board.reduced_motion else 0.
+		board.set_camera(from.lerp(dest,w))
 		field.sheet.modulate.a=1.-smoothstep(0.,.28,t)
-		board.depart=smoothstep(.04,.32,t)
-		board.queue_redraw()
-		var r=50.+w*w*545.
-		veil.position=aim-Vector2.ONE*r
-		veil.size=Vector2.ONE*r*2.
-		veil.modulate=Color(1.,.68,.22,0. if board.low else .30*pow(maxf(0.,sin(PI*t)),3.))
 		shield.color=Color(.02,.05,.08,smoothstep(.79,.995,t))
 	step.call(0.)
-	await page.create_tween().tween_method(step,0.,1.,.16 if board.low else .98).finished
+	await page.create_tween().tween_method(step,0.,1.,.16 if board.reduced_motion else .98).finished
 	if closed:return
 	field.hide()
-	base.hide()
-	veil.hide()
+	board.hide()
 	shield.hide()
 	layer162=""
 	busy=false
@@ -316,9 +315,11 @@ func revisit(ids):
 
 func atlas(i):
 	book_page=false
+	focused162=false
+	country_index=-1
 	V.show(self,i)
 	if not country_pick and not choosing and app.screen=="play" and not return_to_cards:
-		button(page,"Cards","시대 목록",Rect2(1037,616,190,57),cards,false,22)
+		button(page,"Cards","시대 목록",Rect2(666,25,165,54),cards,false,22)
 
 var movie_id=-1
 func begin_gate(fresh):
@@ -532,7 +533,7 @@ func back():
 	elif archive and not book_page:library()
 	elif book_page:
 		if book_only:close()
-		else:atlas(0)
+		else:atlas(viewed)
 	elif gallery:close()
 	elif return_to_cards:cards()
 	elif app.screen=="chapter":close()
