@@ -480,7 +480,7 @@ func _play_entry()->void:
 	if chapter>5 or not _can_view_intro() or app.modal or app.hunt_preparing or has_node("ForestFilm"):return
 	replay.release_focus()
 	wildlife.activity()
-	if chapter<=3:
+	if chapter in [2,3]:
 		await app.show_clips(["title"+str(chapter+1)])
 		if not is_inside_tree():return
 	var film = Film.new()

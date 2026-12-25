@@ -886,7 +886,7 @@ func _records() -> void:
 var skipped_ahead:=false
 func _play_record() -> void:
 	if animating or is_instance_valid(player) or not _can_play(): return
-	if 0 < chapter and chapter < 4:
+	if chapter in [2,3]:
 		await app.show_clips(["title"+str(chapter+1)])
 		if not is_inside_tree():return
 	var stream := load(CHAPTER_RECORD_PLAYBACK.video_path(chapter+1)) as VideoStream
@@ -1107,11 +1107,15 @@ func _confirm_record_skip() -> void:
 func _complete_record()->void:
 	var earned:bool=chapter == 0 and not skipped_ahead and chapter_record.ended
 	var forest_earned:bool=chapter==1 and not skipped_ahead and chapter_record.ended and app.forest_entry_unlocked() and not Forest.watched(app.model.state) and Forest.complete(app.model)
-	var card = app.show_record_credits(chapter+1)
-	await card.read_finished
-	_close_record(true)
-	card.reveal_destination()
-	await card.dismissed
+	# Chapter 2 already ends on the approved source card.
+	if chapter == 1:
+		_close_record(true)
+	else:
+		var card = app.show_record_credits(chapter+1)
+		await card.read_finished
+		_close_record(true)
+		card.reveal_destination()
+		await card.dismissed
 	if earned and is_inside_tree():app.replay_reward()
 	if forest_earned and is_inside_tree():app.show_craft_reward("forest")
 

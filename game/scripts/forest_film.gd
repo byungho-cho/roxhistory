@@ -80,7 +80,7 @@ func finish(completed: bool) -> void:
 		var next:Dictionary=app.model.state.duplicate(true)
 		next[intro_key(chapter_number)]=true
 		if not app.model.commit(next):app.toast("시청 기록을 저장하지 못했어요.")
-	var show_card:=completed and chapter_number!=6
+	var show_card:=completed and chapter_number not in [2,6] # Chapter 2 includes the credits.
 	var card = app.show_record_credits(chapter_number) if show_card else null
 	if show_card: await card.read_finished
 	if app.modal: app.close_modal()
@@ -94,6 +94,7 @@ func finish(completed: bool) -> void:
 	if show_card:
 		card.reveal_destination()
 		await card.dismissed
+	if completed and chapter_number==2:
 		if awarded: app.show_craft_reward("forest")
 		elif chapter_number == 2 and app.forest_entry_unlocked() and not Record.watched(app.model.state):
 			app.show_error("시청 기록과 보상을 저장하지 못했습니다.")
