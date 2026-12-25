@@ -23,7 +23,7 @@ var fade:Tween
 var pending=""
 
 static func preview(story:int)->String:
-	if story<=20 or story>40 or story%5!=0:return ""
+	if story<=30 or story>40 or story%5!=0:return ""
 	return ("boss" if story%10==0 else "mid")+str(ceili(story/10.))
 
 static func endings(n:int)->Array:

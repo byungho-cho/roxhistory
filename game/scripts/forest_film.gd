@@ -80,7 +80,7 @@ func finish(completed: bool) -> void:
 		var next:Dictionary=app.model.state.duplicate(true)
 		next[intro_key(chapter_number)]=true
 		if not app.model.commit(next):app.toast("시청 기록을 저장하지 못했어요.")
-	var show_card:=completed and chapter_number not in [2,6] # Chapter 2 includes the credits.
+	var show_card:=completed and chapter_number not in [2,3,6] # Embedded credits.
 	var card = app.show_record_credits(chapter_number) if show_card else null
 	if show_card: await card.read_finished
 	if app.modal: app.close_modal()

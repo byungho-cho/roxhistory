@@ -318,11 +318,11 @@ func read_chapter(n:int):
 	text_at(page,Dawn.LOCATIONS[n-1]+"   /   관련 유물   "+Dawn.RELICS[n-1],Rect2(0,y-100,w,50),24)
 	var wins=app.model.state.get("hunt_ch1_completed",{})
 	for k in 3:
-		if n<=2 and k<2:continue
+		if n<=3 and k<2:continue
 		var id=["mid","boss","end"][k]+str(n)
 		var unlocked=Dawn.seen(app.model,id) or wins.get("ch%d-%02d"%[n,5 if k==0 else 10],false)
 		var label=["중간 보스 예고","최종 보스 예고","맺음말"][k]
-		var b=button(page,id,label if unlocked else label+"  ·  잠김",Rect2(w*.5-220,y+(0 if n<=2 else k)*76,440,62),revisit.bind(Dawn.endings(n) if k==2 else [id]),unlocked)
+		var b=button(page,id,label if unlocked else label+"  ·  잠김",Rect2(w*.5-220,y+(0 if n<=3 else k)*76,440,62),revisit.bind(Dawn.endings(n) if k==2 else [id]),unlocked)
 		b.disabled=not unlocked
 
 func revisit(ids):

@@ -1,7 +1,7 @@
 extends Control
 
 const VIDEO := "res://assets/video/chapter-two/chapter2_visual.ogv"
-const LENGTH := 107.458333
+const LENGTH := 111.875
 const ROOT := "res://assets/video/chapter-two/"
 const KEY := "forest_record_completed"
 

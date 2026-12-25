@@ -1456,8 +1456,6 @@ func _finish_chapter_record_hunt() -> void:
 	intro_preparing = false
 	var awarded := _save_hunt_intro(true)
 	await _bridge_to_meadow()
-	var card = show_record_credits(1)
-	await card.read_finished
 	hunt_intro_pending = false
 	hunt_record = null
 	intro_player = null
@@ -1466,8 +1464,6 @@ func _finish_chapter_record_hunt() -> void:
 		intro_to_selection=false
 		show_screen("hunt_select")
 	else:show_screen("hunt", false, true, false)
-	card.reveal_destination()
-	await card.dismissed
 	if awarded: show_craft_reward("video")
 	intro_leaving = false
 
