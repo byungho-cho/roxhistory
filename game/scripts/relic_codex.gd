@@ -886,9 +886,6 @@ func _records() -> void:
 var skipped_ahead:=false
 func _play_record() -> void:
 	if animating or is_instance_valid(player) or not _can_play(): return
-	if chapter == 3:
-		await app.show_clips(["title"+str(chapter+1)])
-		if not is_inside_tree():return
 	var stream := load(CHAPTER_RECORD_PLAYBACK.video_path(chapter+1)) as VideoStream
 	if stream == null:
 		app.toast("인트로를 불러오지 못했어요.")
@@ -1107,8 +1104,8 @@ func _confirm_record_skip() -> void:
 func _complete_record()->void:
 	var earned:bool=chapter == 0 and not skipped_ahead and chapter_record.ended
 	var forest_earned:bool=chapter==1 and not skipped_ahead and chapter_record.ended and app.forest_entry_unlocked() and not Forest.watched(app.model.state) and Forest.complete(app.model)
-	# The first three films already include their source cards.
-	if chapter in [0,1,2]:
+	# The first four films already include their source cards.
+	if chapter in [0,1,2,3]:
 		_close_record(true)
 	else:
 		var card = app.show_record_credits(chapter+1)

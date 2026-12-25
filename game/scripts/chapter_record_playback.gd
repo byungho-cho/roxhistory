@@ -338,7 +338,7 @@ static func chapter_timeline(number: int, closing: bool = false) -> Dictionary:
 	if number==6:return {"cues":[],"picture_duration":127.29166666666667,"title_ends":0.,"title_full_reveal":0.}
 	if number == 5:
 		return {"cues": [], "picture_duration": 32.25 if closing else 97.375, "title_ends": 8.42, "title_full_reveal": 4.55}
-	return {"cues":[],"picture_duration":[146.666667,111.875,126.166667,92.208333][number-1],"title_ends":0.,"title_full_reveal":0.}
+	return {"cues":[],"picture_duration":[146.666667,111.875,126.166667,96.75][number-1],"title_ends":0.,"title_full_reveal":0.}
 
 func duration() -> float:
 	var stream_duration := video.get_stream_length()

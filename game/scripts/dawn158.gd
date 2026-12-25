@@ -22,9 +22,9 @@ var started=false
 var fade:Tween
 var pending=""
 
-static func preview(story:int)->String:
-	if story<=30 or story>40 or story%5!=0:return ""
-	return ("boss" if story%10==0 else "mid")+str(ceili(story/10.))
+static func preview(_story:int)->String:
+	# Chapters 1-4 no longer play standalone boss previews.
+	return ""
 
 static func endings(n:int)->Array:
 	return ["gate","end4"] if n==4 else ["end"+str(n)]
