@@ -9,17 +9,15 @@ const PREPARE_ORIGINAL_Y := 769.0
 const PREPARE_VISIBLE_HEIGHT := 92.0
 const MEADOW := Vector2(2000,720)
 const FINAL_FIELD := preload("res://assets/ui/ch01-hill/selection.png")
-const BOAR := preload("res://assets/ui/ch01-hill/landing.png")
-const CELL := Vector2(360,300)
-const ENTRY_DELAY := .26
-const ENTRY_FPS := 30.0
-const LAND_FRAME := 20
-const REST_FRAME := 31
-const BREATH_START := REST_FRAME + 1
-const SNORT_START := BREATH_START + 12
-const FLIGHT_TIME := LAND_FRAME / ENTRY_FPS
-const TOUCHDOWN := ENTRY_DELAY + FLIGHT_TIME
-const ENTRY_END := ENTRY_DELAY + REST_FRAME / ENTRY_FPS
+const PAGES := [preload("res://boar270/page0.webp"),preload("res://boar270/page1.webp"),preload("res://boar270/page2.webp"),preload("res://boar270/page3.webp")]
+const HQ := preload("res://boar270/Rest.png")
+const CELL:=Vector2(384,352)
+const SOLE:=[336,320,297,287,279,272,267,264,262,260,258,258,259,281,309]
+const TOUCHDOWN:=15./24.
+const INTRO_DURATION:=75./24.
+const ENTRY_END:=.26+31./30.
+var actor=preload("res://boar271/meadow_boar.gd").new()
+const Header=preload("res://boar271/chapter_header.gd")
 const SERIF := preload("res://assets/fonts/DoHyeon-Regular.ttf")
 const AUTO_HUNT_FONT := preload(FINAL_ART + "auto-hunt-NotoSerifKR-Black.ttf")
 const CAMP_SHADER := preload("res://assets/ui/ch01-hill/fire.gdshader")
@@ -30,7 +28,7 @@ const LANDSCAPE := preload("res://assets/ui/ch01-hill/breeze.gdshader")
 const STONE_GAP := 27.
 const STONE_BASE := 697.
 const STONE_WIDTHS := [108.,108.,108.,108.,121.,108.,108.,108.,108.,129.]
-const IDLE_EXTRA := preload("res://assets/ui/ch01-hill/idle.png")
+
 
 func stone_rect(slot:int)->Rect2:
 	var x:=(DESIGN.x-float(STONE_WIDTHS.reduce(func(total,width):return total+width))-(STONE_WIDTHS.size()-1)*STONE_GAP)*.5
@@ -103,8 +101,6 @@ var app: Node
 var page: Control
 var top_group: Control
 var footer: Control
-var chapter_title: Label
-var chapter_number: Label
 var stage_appearances: Dictionary[int, StageAppearance] = {}
 var prepare_button: DemoButton
 var auto_hunt_button: DemoButton
@@ -220,13 +216,13 @@ func _ready() -> void:
 	shadow.stretch_mode=TextureRect.STRETCH_SCALE
 	boar=app.picture(self,null,Rect2())
 	boar.stretch_mode=TextureRect.STRETCH_SCALE
-	boar_frame.atlas=BOAR
+	boar_frame.atlas=PAGES[0]
+	boar.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	boar_frame.filter_clip=true
 	boar.texture=boar_frame
 	breath_layer=layer(self)
-	breath_layer.draw.connect(draw_breath)
-	boar.material=ShaderMaterial.new()
-	boar.material.shader=preload("res://assets/ui/forest-selection-preview/coat.gdshader")
+	add_child(actor)
+	breath_layer.draw.connect(actor.paint.bind(breath_layer))
 	add_child(wildlife)
 	wildlife.configure(1)
 	skip_hint=title(self,"스킵",Rect2(),23)
@@ -234,8 +230,10 @@ func _ready() -> void:
 	skip_hint.add_theme_color_override("font_outline_color",Color("432e1c"))
 	skip_hint.add_theme_constant_override("outline_size",4)
 	static_motion=reduce_motion()
-	if app.chapter_one_story_number(app.hunt_stage)>10:skip_entrance=true
+	if app.chapter_one_story_number(app.hunt_stage)>10 or app.has_meta(&"meadow_boar_272"):skip_entrance=true
+	if app.chapter_one_story_number(app.hunt_stage)<=10:app.set_meta(&"meadow_boar_272",true)
 	if static_motion or skip_entrance:
+		actor.quiet()
 		entry_finished = true
 		elapsed = ENTRY_END
 		wildlife.skip(ENTRY_END)
@@ -291,12 +289,15 @@ func _process(delta: float) -> void:
 			var shade:=button.get_node("ContactShadow") as TextureRect
 			var pressed:bool=not button.disabled and (button.is_pressed() or button.finger>=0)
 			shade.scale=shade.scale.lerp(Vector2(.90,.54) if pressed else Vector2.ONE,1.-exp(-delta*35.))
-	wildlife.pause(not app.application_active)
+	actor.player.stream_paused=not app.application_active or app.modal
+	wildlife.pause(not app.application_active or app.modal)
 	if not app.application_active:return
 	if static_motion:
 		idle_elapsed+=delta
 		wildlife.advance(ENTRY_END+idle_elapsed)
 		return
+	if app.modal:return
+	if entry_presented or entry_finished:actor.advance(delta)
 	camp_age+=delta
 	camp_material.set_shader_parameter("age",camp_age)
 	sparks.queue_redraw()
@@ -320,7 +321,9 @@ func finish_entry(skipped := false) -> void:
 	elapsed=ENTRY_END
 	paint_uniform("arrival",0.)
 	breath_layer.queue_redraw()
-	if skipped:wildlife.skip(ENTRY_END)
+	if skipped:
+		actor.quiet()
+		wildlife.skip(ENTRY_END)
 	skip_hint.hide()
 	layout_boar()
 	update_groups()
@@ -358,13 +361,13 @@ func boss_anchor(cover:float)->Vector2:
 
 func draw_flock()->void:
 	# Cross above the horizon below the title, gliding between wing beats.
-	var t:=fposmod(camp_age-1.85,18.)
+	var t:float=actor.birds
 	if t>6.8:return
 	var sky:=size.y
 	for i in 3:
-		var f:=(t-.33*i)/6.
+		var f:=(t-.15*i)/4.6
 		if f<=0. or f>=1.:continue
-		var center:=Vector2(size.x*lerpf(.245,.763,f),sky*(.237-.049*sin(f*PI)+.012*sin(f*TAU+i)+i*.005))
+		var center:=Vector2(size.x*lerpf(.79,.145,f),sky*(.31-.17*sqrt(f)-.032*sin(f*PI)+.013*sin(f*TAU+i)+i*.007))
 		var wing:=sin(t*14.2+i*1.3)*smoothstep(-.4,.42,cos(t*3.5+i))*.55+.32
 		var span:=sky*(.0115-.0016*i)
 		var color:=Color(.15,.235,.29,.72*smoothstep(0.,.13,f)*(1.-smoothstep(.82,1.,f)))
@@ -416,98 +419,26 @@ func _input(event: InputEvent) -> void:
 	if not app.modal and not has_node("ChapterPreview") and (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed:
 		wildlife.activity()
 	if app.modal or app.hunt_preparing or has_node("ChapterPreview") or event.device==InputEvent.DEVICE_ID_EMULATION:return
-	if not entry_finished and (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed:
-		# Let the actual control own press and release, including unavailable tiles.
-		for b in page.find_children("*","BaseButton",true,false):
-			if b.is_visible_in_tree() and b.get_global_rect().has_point(event.position):
-				if not b.disabled:finish_entry(true)
-				return
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-		if event.pressed and not entry_finished and get_global_rect().has_point(event.position):
-			skip_mouse=true
-			finish_entry(true)
-			get_viewport().set_input_as_handled()
-		elif not event.pressed and skip_mouse:
-			skip_mouse=false
-			get_viewport().set_input_as_handled()
-	elif event is InputEventScreenTouch:
-		if event.pressed and not entry_finished and get_global_rect().has_point(event.position):
-			skip_touch=event.index
-			finish_entry(true)
-			get_viewport().set_input_as_handled()
-		elif not event.pressed and event.index==skip_touch:
-			skip_touch=-1
-			get_viewport().set_input_as_handled()
+	if not (event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT)):return
+	var id:int=event.index if event is InputEventScreenTouch else -1
+	if not event.pressed and actor.consumed.erase(id):
+		get_viewport().set_input_as_handled()
+		return
+	if event.pressed and (not entry_finished or actor.mode=="entry"):
+		actor.consumed[id]=true
+		if not entry_finished:finish_entry(true)
+		else:
+			actor.quiet()
+			layout_boar()
+		get_viewport().set_input_as_handled()
+		return
+	if actor.hit(event):get_viewport().set_input_as_handled()
 
 func layout_boar() -> void:
-	# The plateau spans x=1210..1610 on the original painting.
 	var cover:=maxf(size.x/MEADOW.x,size.y/MEADOW.y)
 	var base:=boss_anchor(cover)
 	var unit:=minf(cover*.89,size.x/1280.)
-	var phase:=clampf((elapsed-ENTRY_DELAY)/FLIGHT_TIME,0.,1.)
-	if not entry_finished:
-		paint_uniform("arrival",1.-smoothstep(0.,ENTRY_END,elapsed))
-	var previous_frame:=frame_index
-	var idx:=clampi(roundi((elapsed-ENTRY_DELAY)*ENTRY_FPS),0,REST_FRAME)
-	var puff:=snort_time()
-	if entry_finished and not static_motion:
-		# 20 snort frames, then four slow breathing cycles before the next snort.
-		idx=SNORT_START+int(puff*25.) if puff<.8 else BREATH_START+int(fposmod(puff-.8,2.3)*12./2.3)
-		if idle_elapsed<.02:idx=REST_FRAME
-		var idle_cycle:=fposmod(idle_elapsed-.02,30.)
-		var glance:=idle_cycle if idle_cycle<1.4 else idle_cycle-15.1
-		var scrape:=idle_cycle-6.4 if idle_cycle<20. else idle_cycle-24.
-		if glance>=0. and glance<1.4:idx=64+int(glance/1.4*16.)
-		elif scrape>=0. and scrape<1.15:idx=80+int(scrape/1.15*16.)
-	if idx!=frame_index:
-		frame_index=idx
-		boar.material.set_shader_parameter("rows",4. if idx>=64 else 8.)
-		boar_frame.atlas=IDLE_EXTRA if idx>=64 else BOAR
-		boar_frame.region=Rect2(Vector2(idx%8,floori((idx%64)/8.))*CELL,CELL)
-	# Approach at a steady pace, then brake during the last quarter of the leap.
-	var remaining:=1.-phase
-	var travel:=remaining*remaining/.5 if remaining<.25 else remaining-.125
-	var stride:=(size.x+135.*unit-base.x)*travel/.875
-	var rise:=4.*phase*(1.-phase)*39.*unit
-	boar.size=CELL*unit
-	boar.position=base+Vector2(stride,-rise)-Vector2(180,250)*unit
-	var contact:=smoothstep(.46,1.,phase)
-	shadow.size=Vector2(278,51)*unit*lerpf(.72,1.,contact)
-	shadow.position=base+Vector2(stride,0)-shadow.size*.5
-	shadow.modulate.a=contact*.96
-	if idx>=SNORT_START or previous_frame>=SNORT_START or (elapsed>=TOUCHDOWN and previous_frame<=REST_FRAME and idx!=previous_frame):
-		breath_layer.queue_redraw()
-
-func snort_time() -> float:
-	return fposmod(idle_elapsed-1.85,10.)
-
-func draw_impact() -> void:
-	var unit:=boar.size.x/CELL.x
-	for i in 18:
-		var rear:=i>=11
-		var t:=clampf((elapsed-TOUCHDOWN-(.092 if rear else 0.))/(.25 if rear else .36),0.,1.)
-		if t<=0. or t>=1.:continue
-		var origin:=Vector2(279,242) if rear else Vector2(159,252)
-		var drift:=Vector2(cos(i*7.3)*(34.+i)*t,-sin(t*PI)*(6.+i*.57))
-		var at:=boar.position+(origin+drift)*unit
-		if i%3==0:
-			breath_layer.draw_line(at,at+Vector2(4.,sin(i+t*TAU)*4.)*unit,Color(.47,.53,.08,.86*(1.-t)),1.3*unit,true)
-		else:
-			for k in 3:
-				breath_layer.draw_circle(at,(4.+t*11.+k*3.)*unit,Color(1.,.82,.53,.095*sin(PI*t)))
-
-func draw_breath() -> void:
-	if static_motion:return
-	if not entry_finished:
-		draw_impact()
-		return
-	var t:=snort_time()-.28
-	if t<0. or t>.48:return
-	var u:=boar.size.x/CELL.x
-	for i in 6:
-		var f:=clampf((t-.024*i)/.34,0.,1.)
-		var at:=boar.position+Vector2(72.-54.*f,184.-f*(17.+i*4.))*u
-		breath_layer.draw_circle(at,(4.+10.*f)*u,Color(1.,.95,.78,.18*sin(f*PI)),true,-1.,true)
+	actor.layout(base,unit)
 
 func update_groups() -> void:
 	var extra:=page.position/page.scale
@@ -532,6 +463,8 @@ func draw_page() -> void:
 	backdrop.texture=FINAL_FIELD
 	var art_scale:=maxf(size.x/MEADOW.x,size.y/MEADOW.y)
 	backdrop.size=MEADOW*art_scale
+	backdrop.pivot_offset=backdrop.size*.5
+	backdrop.scale=Vector2.ONE*(1.+7./backdrop.size.y)
 	paint_uniform("plane_height",backdrop.size.y)
 	backdrop.position=(size-backdrop.size)*.5
 	backdrop.position.x+=minf(0.,size.x*.5-546.*art_scale)
@@ -560,31 +493,16 @@ func draw_page() -> void:
 	art(page,"fog-bottom-left.png",Rect2(Vector2(left,bottom),fog_size))
 	top_group=layer(page)
 	footer=layer(page)
-	# Stable centered title: no cloud, no moving sibling when previous is absent.
-	chapter_number=title(top_group,"제1장",Rect2(690,48,118,54),25,Color("f5e8ce"),SERIF)
-	chapter_title = title(top_group,"",Rect2(808,44,182,60),35,Color("f5e8ce"),SERIF)
-	chapter_title.name = "HuntStageTitle"
-	var shade206:TextureRect=preload("res://scripts/workshop_skin.gd").haze(top_group,Rect2(DESIGN.x*.5-285,1,570,145),Color("0d2b4f89"))
-	shade206.name="ChapterContrast"
-	var title_line:=HBoxContainer.new()
-	title_line.name="CenteredChapterTitle"
-	title_line.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	title_line.alignment=BoxContainer.ALIGNMENT_CENTER
-	title_line.add_theme_constant_override("separation",14)
-	title_line.position=Vector2((DESIGN.x-540.)*.5,28)
-	title(top_group,preload("res://scripts/dawn158.gd").PLACES[0],Rect2(DESIGN.x*.5-96,78,192,35),21,Color("f5e8ce"),SERIF)
-	title_line.size=Vector2(540,60)
-	top_group.add_child(title_line)
-	chapter_number.reparent(title_line)
-	chapter_number.add_theme_color_override("font_shadow_color",Color(.07,.13,.22,.72))
-	chapter_number.add_theme_constant_override("shadow_offset_y",2)
-	chapter_title.reparent(title_line)
-	chapter_title.add_theme_color_override("font_shadow_color",Color(.07,.13,.22,.72))
-	chapter_title.add_theme_constant_override("shadow_offset_y",2)
-	var divider:=ColorRect.new();divider.color=Color("d6bd80");divider.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	divider.position=Vector2((DESIGN.x-540.)*.5,114);divider.size=Vector2(540,1);top_group.add_child(divider)
-	chapter_arrow(-1,Rect2(650,57,36,36),"chapter-prev.png")
-	chapter_arrow(1,Rect2(1004,49,36,36),"chapter-next.png")
+	var hk:=minf(size.y/720.,size.x/954.)/unit
+	var mid:=Vector2(DESIGN.x*.5,53.*hk)
+	var haze:TextureRect=preload("res://scripts/workshop_skin.gd").haze(top_group,Rect2(mid-Vector2(246.,47.)*hk,Vector2(492.,94.)*hk),Color("0d2b4fa1"))
+	haze.name="ChapterContrast"
+	var strip:=layer(top_group)
+	strip.name="HuntStageTitle"
+	strip.position=mid-Vector2(222.,46.)*hk
+	strip.size=Vector2(444.,92.)*hk
+	strip.draw.connect(Header.paint.bind(strip,strip.size*.5,0,true,hk))
+	chapter_arrow(1,Rect2(mid+Vector2(140.,-20.)*hk,Vector2(40.,40.)*hk),"chapter-next.png")
 	var back := action(top_group,Rect2(30-margin.x,50,65,64),exit_selection)
 	back.name="HuntSelectionBack"
 	back.accessibility_name="마을로"
@@ -632,11 +550,8 @@ func draw_page() -> void:
 		set_process(false)
 
 func update_prepare_button() -> void:
-	chapter_number.text="제1장"
 	_update_enemy_info()
 	var stage: int = app.hunt_stage
-	chapter_title.text = preload("res://scripts/dawn158.gd").TITLES[0]
-	chapter_title.add_theme_font_size_override("font_size",25)
 	prepare_button.disabled = not app.hunt_stage_is_unlocked(stage)
 	prepare_button.accessibility_name="다시 도전" if app.hunt_retry_visible(stage) else "전투 준비"
 	auto_hunt_button.disabled = not app.hunt_auto_available(stage)
@@ -654,16 +569,17 @@ func _mount_plate(btn:DemoButton,prep:bool)->void:
 	btn.button_down.connect(func():layer.position.y=2.)
 	btn.button_up.connect(func():layer.position.y=0.)
 
-func chapter_arrow(direction: int, rect: Rect2, asset: String) -> void:
+func chapter_arrow(direction: int, rect: Rect2, _asset: String) -> void:
 	if direction < 0: return
 	var button := action(top_group,rect.grow(16),open_chapter_preview)
 	button.name="NextChapter"
 	button.accessibility_name="다음 장 미리보기"
 	button.focus_mode=Control.FOCUS_NONE
-	art(button,asset,Rect2(Vector2(16,16),rect.size))
+	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 
 func open_chapter_preview() -> void:
 	if app.modal or not entry_finished or has_node("ChapterPreview"): return
+	actor.quiet()
 	var preview = load("res://scripts/hunt_chapter_preview.gd").new()
 	preview.name = "ChapterPreview"
 	preview.forest_unlocked = app.forest_entry_unlocked()
@@ -773,6 +689,9 @@ func choose(stage_id: int) -> void:
 	if not entry_finished or upcoming == null or not app.hunt_stage_is_unlocked(stage_id): return
 	var previous: StageAppearance = stage_appearances.get(int(app.hunt_stage))
 	var changed := stage_id != int(app.hunt_stage)
+	if changed and not has_node("ChapterPreview"):
+		if HUNT_CHAPTER_ONE.story_number(stage_id)==10:actor.react(true)
+		else:actor.stand_down()
 	app.hunt_stage=stage_id
 	if previous != null: previous.show_selection(false, false)
 	upcoming.show_selection(true, not static_motion)

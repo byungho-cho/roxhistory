@@ -41,13 +41,6 @@ func configure(index:int)->void:
 	presence=1.
 	first_call=true
 	add_clip("ambient",true)
-	add_clip("arrival")
-	if chapter==1:
-		add_clip("snort")
-		add_clip("scrape")
-	else:
-		add_clip("roar")
-		if chapter==2:add_clip("answer")
 	_route_ambient()
 	players.ambient.play()
 
@@ -77,7 +70,7 @@ func pause(value:bool)->void:
 		p.stream_paused=value
 
 func skip(pos:float)->void:
-	players.arrival.stop()
+	if players.has("arrival"):players.arrival.stop()
 	last=pos
 	activity()
 
@@ -86,7 +79,6 @@ func crossed(pos:float,start:float,period:=10.)->bool:
 	return start+floorf((pos-start)/period)*period>last
 
 func advance(pos:float)->void:
-	if last<0.:players.arrival.play()
 	if birds:
 		# Bird calls are baked into the 12.3 s loop. Preserve water and wind.
 		var cycle:=floori(pos/10.)-quiet_cycle
@@ -94,13 +86,4 @@ func advance(pos:float)->void:
 		var audible:=cycle in ACTIVE_CYCLES
 		presence=move_toward(presence,1. if audible else 0.,dt*.68)
 		birds.cutoff_hz=540.*pow(20000./540.,presence)
-	var start:float=[0.,3.,6.,5.,3.6][chapter]
-	if crossed(pos,start) and floori((pos-start)/10.)-quiet_cycle in ACTIVE_CYCLES:
-		if chapter==1:players.snort.play()
-		else:players.roar.play()
-	if chapter==1 and (crossed(pos,8.,30.) or crossed(pos,25.6,30.)) and floori(pos/10.)-quiet_cycle in ACTIVE_CYCLES:
-		players.scrape.play()
-	if chapter==2 and crossed(pos,9.) and floori((pos-9.)/10.)-quiet_cycle in ACTIVE_CYCLES:
-		if first_call or random.randf()<.35:players.answer.play()
-		first_call=false
 	last=pos
