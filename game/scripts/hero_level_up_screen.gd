@@ -484,6 +484,9 @@ func make_header() -> void:
 	app.picture(back_button, BACK, Rect2(0, 0, 74, 74))
 	screen_title = text_at(board, "영웅 레벨업", Rect2(153, 55, 333, 66), 46, Color("ffe2a7"), HORIZONTAL_ALIGNMENT_LEFT, true)
 
+	screen_title.add_theme_color_override("font_outline_color",Color("1c2229cc"))
+	screen_title.add_theme_constant_override("outline_size",5)
+
 func make_bag_button() -> void:
 	bag_button = action(board, Rect2(), "HeroBagButton", app.inventory_summary)
 	bag_button.accessibility_name = "가방"
@@ -556,7 +559,8 @@ func hero_footline(viewport: Rect2) -> Vector2:
 func fit_celebration() -> void:
 	if not is_instance_valid(celebration_caption) or not celebration_caption.visible: return
 	var feet := hero_footline(valley_viewport)
-	if is_instance_valid(active_foreground): feet.x += active_foreground.position.x
+	if gallery and gallery.current>=0: feet = gallery.actor.position
+	elif is_instance_valid(active_foreground): feet.x += active_foreground.position.x
 	var unit := valley_viewport.size.y / MOTION_SIZE.y
 	# The firework starts above the character's crown, not at the spiral tip.
 	var offset := Vector2(0.0, -DISPLAY_BODY_HEIGHT-48.0)
@@ -680,7 +684,7 @@ func refresh() -> void:
 	var state: Dictionary = app.model.state
 	for i in roster.size():
 		var unlocked := HeroGrowth.owns(state, HeroGrowth.HEROES[i])
-		var active := i == selected
+		var active:bool = i == selected and gallery.current<0
 		var emblem=roster[i].get_node_or_null("Ascended")
 		if emblem:emblem.visible=unlocked and HeroGrowth.has_breakthrough(state,HeroGrowth.HEROES[i])
 		var card := roster[i]
@@ -813,7 +817,9 @@ func cycle(direction: int, fixed_forest := false) -> void:
 	choose(navigable[posmod(current + direction, navigable.size())], direction, fixed_forest)
 
 func choose(index: int, direction := 0, fixed_forest := false) -> void:
-	if index == selected or index not in navigable: return
+	if index not in navigable: return
+	gallery.leave_motion()
+	if index == selected: return
 	if swipe_follow_hero and valley_anim and valley_anim.is_running():return
 	app.audio.cue("hero_shift")
 	if swipe_follow_hero:
@@ -964,6 +970,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if handle_roster_touch(event): return
 		if event.canceled:
+			if gallery.actor_pointer == event.index: gallery.actor_pointer = -99
 			if transition_tap_pointer == event.index: clear_transition_tap()
 			if held == event.index: stop_hold()
 			if swipe == event.index:
@@ -1046,6 +1053,9 @@ func flush_transition_tap() -> void:
 	activate_hero_motion()
 
 func pointer(index: int, point: Vector2, pressed: bool) -> void:
+	if gallery.current>=0:
+		if gallery.motion_pointer(index,point,pressed):get_viewport().set_input_as_handled()
+		return
 	if capture_transition_hero_tap(index, point, pressed):
 		get_viewport().set_input_as_handled()
 		return
@@ -1208,6 +1218,10 @@ func hero_video_can_play() -> bool:
 
 func _process(delta: float) -> void:
 	var can_play := hero_motion_can_play()
+	if gallery.current>=0:
+		gallery.actor.pause_playback(not can_play)
+		if not can_play:gallery.actor_pointer=-99
+		return
 	gear.follow(hero_video,can_play)
 	touch_voice.stream_paused=not can_play
 	if is_instance_valid(hero_video):
@@ -1233,6 +1247,9 @@ func _notification(what: int) -> void:
 			if what==NOTIFICATION_EXIT_TREE:touch_voice.stop()
 			else:touch_voice.stream_paused=true
 		if is_instance_valid(gear):gear.suspend()
+		if is_instance_valid(gallery) and is_instance_valid(gallery.actor):
+			gallery.actor_pointer=-99
+			gallery.actor.pause_playback(true)
 		reset_swipe()
 		roster_touch = NONE
 		roster_dragging = false
@@ -1240,47 +1257,52 @@ func _notification(what: int) -> void:
 		stop_hold()
 		if is_instance_valid(hero_video): hero_video.paused = true
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
-		if is_instance_valid(hero_video): hero_video.paused = false
+		if is_instance_valid(hero_video) and (not gallery or gallery.current<0): hero_video.paused = false
 
 func stop_hold() -> void:
 	held = NONE
 	hold_seconds = 0.0
 
 func feed(amount: int = 1) -> void:
+	if gallery.current>=0:return
 	var result: Dictionary = app.model.feed_hero(HeroGrowth.HEROES[selected], amount)
 	if result.is_empty():
 		stop_hold()
 		return
 	if result.after.level > result.before.level:
-		app.audio.cue("hero_rise")
-		cancel_celebration()
 		var id: String = HeroGrowth.HEROES[selected]
 		var from := HeroGrowth.equipped(app.model.state,id,result.before.level)
 		var to := HeroGrowth.equipped(app.model.state,id,result.after.level)
-		celebration_text.text = "Lv. %d 달성!" % int(result.after.level)
 		var counter_stat := id == "uram"
-		celebration_stats.text = ("체력 %+d · 공격 %+d · 반격 %+d" if counter_stat else "체력 %+d · 공격 %+d · 스킬 %+d") % [to.hp - from.hp, to.attack - from.attack, (to.chain - from.chain) if counter_stat else (to.skill - from.skill)]
-		celebration_effect = LEVEL_UP_AURA.new(Vector2.ZERO, result.after.level, Callable(), true)
-		celebration_effect.name = "HeroGroundGoldAura"
-		celebration_effect.z_index = 0
-		board.add_child(celebration_effect)
-		board.move_child(celebration_effect, celebration_caption.get_index())
-		celebration_text.modulate.a = 0.0
-		celebration_stats.modulate.a = 0.0
-		celebration_stats.position.y = 35.0
-		celebration_caption.show()
-		rise_celebration(0.0)
-		fit_celebration()
-		var burst_delay: float = LEVEL_UP_AURA.HERO_BURST_AT
-		celebration = create_tween().set_parallel(true)
-		celebration.tween_callback(func(): celebration_text.modulate.a = 0.26).set_delay(burst_delay)
-		celebration.tween_property(celebration_text, "modulate:a", 1.0, 0.13).set_delay(burst_delay)
-		celebration.tween_method(rise_celebration, 0.0, 48.0, 1.95).set_delay(burst_delay).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		celebration.tween_property(celebration_text, "modulate:a", 0.0, 0.42).set_delay(burst_delay + 1.58)
-		celebration.tween_property(celebration_stats, "modulate:a", 1.0, 0.15).set_delay(burst_delay + 0.24)
-		celebration.tween_property(celebration_stats, "position:y", -13.0, 1.76).set_delay(burst_delay + 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		celebration.tween_property(celebration_stats, "modulate:a", 0.0, 0.40).set_delay(burst_delay + 1.60)
-		celebration.chain().tween_callback(celebration_caption.hide)
+		var changes:String = ("체력 %+d · 공격 %+d · 반격 %+d" if counter_stat else "체력 %+d · 공격 %+d · 스킬 %+d") % [to.hp - from.hp, to.attack - from.attack, (to.chain - from.chain) if counter_stat else (to.skill - from.skill)]
+		play_level_rise(int(result.after.level),changes)
+
+func play_level_rise(level:int,changes:String) -> void:
+	app.audio.cue("hero_rise")
+	cancel_celebration()
+	celebration_text.text = "Lv. %d 달성!" % level
+	celebration_stats.text = changes
+	celebration_effect = LEVEL_UP_AURA.new(Vector2.ZERO, level, Callable(), true)
+	celebration_effect.name = "HeroGroundGoldAura"
+	celebration_effect.z_index = 0
+	board.add_child(celebration_effect)
+	board.move_child(celebration_effect, celebration_caption.get_index())
+	celebration_text.modulate.a = 0.0
+	celebration_stats.modulate.a = 0.0
+	celebration_stats.position.y = 35.0
+	celebration_caption.show()
+	rise_celebration(0.0)
+	fit_celebration()
+	var burst_delay: float = LEVEL_UP_AURA.HERO_BURST_AT
+	celebration = create_tween().set_parallel(true)
+	celebration.tween_callback(func(): celebration_text.modulate.a = 0.26).set_delay(burst_delay)
+	celebration.tween_property(celebration_text, "modulate:a", 1.0, 0.13).set_delay(burst_delay)
+	celebration.tween_method(rise_celebration, 0.0, 48.0, 1.95).set_delay(burst_delay).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	celebration.tween_property(celebration_text, "modulate:a", 0.0, 0.42).set_delay(burst_delay + 1.58)
+	celebration.tween_property(celebration_stats, "modulate:a", 1.0, 0.15).set_delay(burst_delay + 0.24)
+	celebration.tween_property(celebration_stats, "position:y", -13.0, 1.76).set_delay(burst_delay + 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	celebration.tween_property(celebration_stats, "modulate:a", 0.0, 0.40).set_delay(burst_delay + 1.60)
+	celebration.chain().tween_callback(celebration_caption.hide)
 
 func cancel_celebration() -> void:
 	if celebration: celebration.kill()

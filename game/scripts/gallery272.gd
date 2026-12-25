@@ -41,6 +41,7 @@ func build(screen):
  for i in 4:box(foot,Rect2(35+16*(i%2),29+16*floori(i/2.),12,12),gold,gold,0,2)
  layout()
 func layout():
+ fit_motion()
  if sheet:fit_sheet()
  for c in cards:c.position.y=772+ui.skills.position.y
  if chosen>=0:show_info(chosen)
@@ -83,6 +84,9 @@ func choose(i):
  for j in 2:skin(cards[j],j)
  show_info(i)
 func sync():
+ if current>=0:
+  sync_motion()
+  return
  if prior!=ui.selected:chosen=-1
  prior=ui.selected
  labels=[["일섬","일격"],["도발","진각"],["금학의 축복","단검 투척"],["물화살 연타","생명의 샘"],["낙인 불기둥","화염 문양"]][prior]
@@ -153,6 +157,7 @@ func draw_trim(c,w,h,ax):
  c.draw_polyline(PackedVector2Array([Vector2(ax-16,h-1),Vector2(ax,h+13),Vector2(ax+16,h-1)]),gold,2.5,true)
  c.draw_polyline(PackedVector2Array([Vector2(239,118),Vector2(249,127),Vector2(239,136)]),gold,4,true)
 func take(e):
+ if current>=0:return false
  var mouse=e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT
  if not (mouse or e is InputEventScreenTouch) or e.device==InputEvent.DEVICE_ID_EMULATION:return false
  var hit=-1
@@ -221,7 +226,12 @@ func decorate(b,k,side):
  box(b,Rect2(0,0,side,side),Color("152735"),rim,2,13)
  ui.add_gradient(b,Rect2(3,3,side-6,side-6),ui.make_ramp([Color("2b3037"),Color("745138") if rare else Color("295261")],[0.,1.]),10.)
  var file=ROOT+RARE[k][1]+"Face.res" if rare else ""
- if not rare or ResourceLoader.exists(file):
+ if rare and Motion.PROFILES.has(RARE[k][1]):
+  var pic=ui.app.picture(b,Motion.face(RARE[k][1]),Rect2(4,3,side-8,side-34))
+  pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+  pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  pic.self_modulate=Color(.76,.81,.86,.89) if locked else Color.WHITE
+ elif not rare or ResourceLoader.exists(file):
   var pic=ui.app.picture(b,load(file) if rare else ui.ROSTER_PORTRAITS[m],Rect2(6,3,side-12,side-12))
   pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
   pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -231,7 +241,9 @@ func decorate(b,k,side):
  box(b,Rect2(3,side-30,side-6,27),Color("0d1e28ef"),Color.TRANSPARENT,0,7)
  text(b,title,0,side-31,side,28,17 if title.length()>4 else 19,ivory)
  if locked:
-  var lock=ui.app.picture(b,ui.SILVER_LOCK,Rect2(side-22,5,17,21))
+  var disc=box(b,Rect2(side-34,4,30,32),Color("0a1927eb"),Color("b0c6d0"),1,10)
+  disc.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  var lock=ui.app.picture(disc,ui.SILVER_LOCK,Rect2(5,3,20,25))
   lock.mouse_filter=Control.MOUSE_FILTER_IGNORE
 func dismiss():
  if sheet:
@@ -285,6 +297,9 @@ func list_all():
   decorate(c,-j-1,132)
  closer()
 func show_art(k):
+ if Motion.PROFILES.has(RARE[k][1]):
+  show_motion(k)
+  return
  begin()
  var row=RARE[k]
  var era=row[2]
@@ -304,3 +319,125 @@ func show_art(k):
  text(sheet,ERA[era]+"   ·   레어   ·   "+("보유" if k==0 and bonus_owned() else "미리보기"),582,787,506,36,22,gold)
  text(sheet,row[0],582,819,506,61,37,ivory)
  closer()
+
+# Rare heroes are display-only until the roster has real recruitment and growth data.
+const Motion=preload("res://rare289/actor.gd")
+var actor
+var landscape
+var selection
+var nation
+var diamond
+var current=-1
+var reset_visible=false
+var actor_pointer=-99
+var actor_down=Vector2.ZERO
+
+func show_motion(k):
+ if current==k:
+  actor.act()
+  return
+ ui.stop_hold()
+ ui.reset_swipe()
+ ui.cancel_celebration()
+ ui.touch_voice.stop()
+ ui.auto_voice_pending=false
+ ui.gear.cancel()
+ dismiss()
+ chosen=-1
+ show_info(-1)
+ if not landscape:
+  landscape=ui.app.picture(ui.world_view,null,Rect2())
+  landscape.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  nation=text(ui.growth_panel,"",28,89,224,29,19,gold,0)
+  diamond=text(ui.growth_panel,"◆",277,27,60,42,25,gold)
+  selection=box(rare_layer,Rect2(0,0,102,102),Color.TRANSPARENT,Color("fff2af"),4,12)
+  selection.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ if actor:
+  ui.world_view.remove_child(actor)
+  actor.queue_free()
+ actor_pointer=-99
+ if current<0:reset_visible=ui.debug_growth_reset.visible
+ ui.debug_growth_reset.hide()
+ current=k
+ actor=Motion.new()
+ ui.world_view.add_child(actor)
+ actor.configure(RARE[k][1])
+ landscape.texture=load(ROOT+"scene%d.res"%RARE[k][2])
+ for c in [nation,diamond,selection,landscape]:c.show()
+ selection.position=added[k].position
+ ui.active_scene.hide()
+ if is_instance_valid(ui.hero_video):ui.hero_video.paused=true
+ fit_motion()
+ ui.refresh()
+
+func fit_motion():
+ if current<0:return
+ var rect=ui.valley_viewport
+ var dim=landscape.texture.get_size()
+ landscape.size=dim*maxf(rect.size.x/dim.x,rect.size.y/dim.y)
+ landscape.position=rect.position+(rect.size-landscape.size)*Vector2(actor.profile[3],.5)
+
+func leave_motion():
+ if current<0:return
+ current=-1
+ actor_pointer=-99
+ ui.world_view.remove_child(actor)
+ actor.queue_free()
+ actor=null
+ for c in [nation,diamond,selection,landscape]:c.hide()
+ ui.active_scene.show()
+ ui.previous.show()
+ ui.forward.show()
+ ui.role_art.show()
+ ui.debug_growth_reset.visible=reset_visible
+ ui.refresh()
+ ui.show_nav_hints()
+
+func sync_motion():
+ ui.previous.hide()
+ ui.forward.hide()
+ ui.role_art.hide()
+ ui.hero_name.text=RARE[current][0]
+ ui.role_name.text="레어"
+ nation.text=actor.profile[2]
+ ui.level_text.text="Lv. —"
+ ui.xp_text.text="— XP"
+ ui.remaining_text.hide()
+ ui.xp_fill.hide()
+ for i in 3:
+  ui.growth_stat_names[i].text=["체력","공격","스킬"][i]
+  ui.before_text[i].text="—"
+  ui.after_text[i].text="—"
+ ui.meat_icon.show()
+ ui.meat_text.text="보유 %d"%int(ui.app.model.state.get("meat",0))
+ ui.growth_hint.text="영입 후에 성장할 수 있어요"
+ ui.upgrade.disabled=true
+ ui.status_plate.show()
+ ui.upgrade.get_node("ApprovedCTA").hide()
+ ui.cta_label.text="미영입"
+ ui.upgrade.accessibility_name="미영입"
+ ui.cta_label.add_theme_color_override("font_color",Color("e3e9e5"))
+ ui.chain_lock.hide()
+ labels=["일반 스킬","궁극기"]
+ for i in 2:
+  ui.skill_art[i].texture=null
+  var c=cards[i]
+  skin(c,i)
+  var col=Color("8fc6d67a" if i==0 else "efc77e7a")
+  for r in [12,17]:
+   var d=box(c,Rect2(66-r,44-r,2*r,2*r),Color.TRANSPARENT,col,1,4)
+   d.pivot_offset=d.size*.5
+   d.rotation=PI*.25
+  box(c,Rect2(63,41,6,6),col,col,1,3)
+
+func motion_pointer(index,point,pressed):
+ if pressed:
+  if actor_pointer==-99 and not ui.growth_panel.get_global_rect().has_point(point) and ui.is_swipe_origin(point) and ui.is_hero_action_point(point):
+   actor_pointer=index
+   actor_down=point
+   return true
+ elif actor_pointer==index:
+  actor_pointer=-99
+  if point.distance_to(actor_down)<ui.SWIPE_SLOP*ui.board.scale.x:actor.act()
+  return true
+ return false

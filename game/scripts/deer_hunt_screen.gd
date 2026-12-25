@@ -1908,7 +1908,7 @@ func used_auto153()->bool:
 	return auto_admitted or rules.auto_enabled or (is_instance_valid(chapter_story_battle) and AutoMastery.is_assisted(chapter_story_battle))
 
 func _pref153()->bool:
-	return bool(app.settings.get_value("app","hunt_auto_enabled_153",true))
+	return bool(app.settings.get_value("app","hunt_auto_enabled_153",false))
 
 func _save_pref153(value:bool)->void:
 	var before:=_pref153()
