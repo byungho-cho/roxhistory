@@ -52,11 +52,18 @@ func drag_feedback(delta:float)->void:
 			if activity!=null and activity.checkCallingOrSelfPermission("android.permission.VIBRATE")==0:
 				Input.vibrate_handheld(18,.32)
 
+func warn_shortage()->void:
+	if cost_display.shortage==Vector2i.ZERO:return
+	if not app.reduced_ui_motion():cost_display.flash_shortage()
+	app.build_warning()
+
 func on_unavailable(reason:String)->void:
 	if not placement_active:return
 	if reason_now.is_empty() and cost_display.shortage!=Vector2i.ZERO:
-		cost_display.flash_shortage()
-	elif not note.visible:app.toast(reason)
+		warn_shortage()
+	else:
+		app.build_warning()
+		if not note.visible:app.toast(reason)
 
 
 func init_guide()->void:
@@ -264,12 +271,6 @@ func update_overlay_layout()->void:
 		note.hide()
 		return
 	var msg:=short_reason(reason_now)
-	if not drag_new and msg.is_empty() and cost_display.shortage!=Vector2i.ZERO:
-		var need:=cost_display.shortage
-		var parts:=PackedStringArray()
-		if need.x>0:parts.append("목재 %d"%need.x)
-		if need.y>0:parts.append("석재 %d"%need.y)
-		msg=" · ".join(parts)+" 부족"
 	if msg.is_empty():
 		note.hide()
 		return

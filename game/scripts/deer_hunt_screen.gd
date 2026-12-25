@@ -1344,7 +1344,7 @@ func build_match_header(parent: Control, in_battle: bool) -> TextureRect:
 	if not use_common_meadow:ReadinessArt.sky(parent)
 	var ally := prep_image(parent,_latest_power_portrait(selected_hunter),Rect2(643,4,105,105),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 	ally.name = "HuntBattleAllyPortrait" if in_battle else "HuntAllyReadinessPortrait"
-	var enemy_art := preload(PREP_02E_DIR+"deer-portrait.png") if not Stone.modern(stone_run) and _presented_prey_species()==ChapterOneCatalog.FLOWER else _portrait_for_prey()
+	var enemy_art := preload(PREP_02E_DIR+"deer-portrait.png") if chapter_story_number<=10 and not Stone.modern(stone_run) and _presented_prey_species()==ChapterOneCatalog.FLOWER else _portrait_for_prey()
 	var enemy := prep_image(parent,enemy_art,Rect2(963,4,120,104),TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 	enemy.name = "HuntBattleEnemyPortrait" if in_battle else "HuntEnemyReadinessPortrait"
 	var vs := prep_image(parent,preload(PREP_02E_DIR+"vs-stone.png"),Rect2(784,15,136,145))
@@ -1549,9 +1549,14 @@ func _portrait_for_prey() -> Texture2D:
 	if chapter_story_number>10:
 		var kind:String=chapter_story_encounter.forest_species[0]
 		if kind=="forest":return APPROVED_DEER
+		if kind in ["Weasel","RedFox","ForestFox","Marten","BlackBear","BrownBear","Wolf","Tiger","Lynx"]:
+			return load("res://assets/ui/wildlife198/"+kind+".png")
 		if kind not in ["adult","juvenile"]:return load("res://assets/ui/chapters541/"+kind+".png")
-	# Use the head only; the empty stage-shield below the approved art is not a portrait.
-	return crop(APPROVED_BOAR,Rect2(274,55,690,437)) if _presented_prey_is_boar() else APPROVED_DEER
+	match _presented_prey_species():
+		ChapterOneCatalog.JUVENILE:return preload("res://assets/ui/hunt-stage-information/final/young_boar.png")
+		ChapterOneCatalog.ADULT:return preload("res://assets/ui/hunt-stage-information/final/boss_boar.png")
+	return APPROVED_DEER
+
 
 func _preparation_power_ratings() -> Array[int]:
 	var prey_power := rules.deer_max_hp*RULES.COUNTER_DAMAGE
@@ -1559,6 +1564,16 @@ func _preparation_power_ratings() -> Array[int]:
 		prey_power=0
 		for data in Stone.wave_data(stone_run):prey_power+=int(data[1])+10*int(data[2])
 		return [rules.hunter_hp*int(RULES.SKILLS.thrust.damage),prey_power]
+	if chapter_story_number in range(1,51) and stone_run.is_empty():
+		var allies:=0
+		for i in prep_ally_indices:
+			if i>=0 and i<story_party_stats.size():allies+=ChapterOneCatalog.Early.rating(story_party_stats[i])
+		var row:=ChapterOneCatalog.encounter(chapter_story_number)
+		prey_power=0
+		for j in row.prey.size():
+			var stats:=ChapterOneCatalog.Expansion.stats(chapter_story_number,j) if chapter_story_number>10 else ChapterOneCatalog.field_stats(chapter_story_number,row.prey[j],chapter_story_encounter.get("free_replay",false))
+			prey_power+=ChapterOneCatalog.Early.rating(stats)
+		return [allies,prey_power]
 	if chapter_story_number > 0:
 		prey_power = 0
 		for species: String in ChapterOneCatalog.encounter(chapter_story_number).get("forest_species",ChapterOneCatalog.encounter(chapter_story_number).prey):
@@ -2912,6 +2927,10 @@ func request_direct_replay(party: Array,cells: Array) -> void:
 		shield.queue_free()
 		return
 	preparation.hide()
+	# Wait for a live 3D viewport before exposing the replay.
+	for frame in 2:
+		await get_tree().process_frame
+		if not is_inside_tree() or app.hunt!=self:return
 	var t:=shield.create_tween()
 	t.tween_property(shield,"modulate:a",0.,.18 if not app.reduced_ui_motion() else .01)
 	t.tween_callback(shield.queue_free)
@@ -3008,6 +3027,7 @@ func start_combat(automatic := false) -> void:
 		hunters[0].display.material = null
 		deer.display.material = null
 	transition_elapsed = 0.0
+	placement_grid.hide()
 	# Clear deployment labels synchronously, before a battle backend creates HP bars.
 	for tag in prep_tags: tag.hide()
 	for tag in chapter_prep_foe_tags: tag.hide()
@@ -3016,6 +3036,11 @@ func start_combat(automatic := false) -> void:
 		prep_sound_button.hide()
 		prep_camera_button.hide()
 		_begin_stone_opening()
+		if direct_replay:
+			# Commit once behind the cover. Suppress domino, impact and VS from setup.
+			stone_opening.boxes.hide()
+			stone_opening.age=StoneOpening.IMPACT
+			_step_stone_opening(StoneOpening.END-StoneOpening.IMPACT+.001)
 		return
 	if keep_prepared_combat_frame:
 		preparation_exit_tween=create_tween().set_parallel(true)
@@ -4613,7 +4638,9 @@ static func _hunt_cutin_art(path: String) -> Texture2D:
 	return clean
 
 func _make_story_cutin(slot: int) -> void:
-	var character_art := _hunt_cutin_art("res://assets/ui/village-guidance/hunt-uram-approved-front.png" if slot==1 else "res://assets/ui/village-guidance/hunt-saebom-approved-front.png")
+	var character_art:=AtlasTexture.new()
+	character_art.atlas=preload("res://assets/ui/hero-level-up/casual-00122/uram-idle-start.png") if slot==1 else preload("res://assets/ui/hero-level-up/casual-00122/saebom-idle-start.png")
+	character_art.region=Rect2(305,276,410,610) if slot==1 else Rect2(330,276,270,610)
 	story_cutin=CharacterGuide.new(app,"우람" if slot==1 else "새봄","한결아, 내가 앞을 막을게!" if slot==1 else "한결아, 우람아! 뒤는 내가 맡을게!",character_art)
 	story_cutin.z_index=2000
 	story_cutin.hide()
@@ -4635,12 +4662,27 @@ func _make_story_cutin(slot: int) -> void:
 	frame.add_child(ink)
 	story_cutin.text_labels[0].add_theme_color_override("font_color",ink.GOLD)
 	story_cutin.text_labels[1].add_theme_color_override("font_color",ink.PAPER)
-	if slot == 1:
-		story_cutin.set_process(false)
-		story_cutin.attach_timed_motion(preload("res://assets/ui/village-guidance/hunt-uram-entrance.ogv"))
-	elif slot == 2:
-		story_cutin.attach_timed_motion(preload("res://assets/ui/village-guidance/hunt-saebom-entrance.ogv"))
-		story_cutin.timed_motion.name = "SaebomJoinMotion"
+	var matte:=ShaderMaterial.new()
+	matte.shader=Shader.new()
+	matte.shader.code="""shader_type canvas_item;
+uniform bool shield;
+void fragment(){
+	vec2 p=UV*960.;
+	vec3 rgb=COLOR.rgb;
+	float edge=length((p-vec2(441.,682.))/vec2(112.,177.));
+	if((shield && edge>1. && p.x<570. && p.y>510. && p.y<863.) || (!shield && p.x<425. && p.y>590. && p.y<779.)){
+		float key=smoothstep(.88,.98,rgb.r)*(1.-smoothstep(.10,.19,rgb.b))*smoothstep(.28,.4,rgb.g);
+		COLOR.a*=1.-key;
+	}
+}"""
+	matte.set_shader_parameter("shield",slot==1)
+	story_cutin.character.material=matte
+	var bounds:Rect2=story_cutin.art_rect
+	var anchor:=Vector2(bounds.get_center().x,bounds.end.y)
+	bounds.size*=1.27 if slot==1 else .91
+	bounds.position=anchor-Vector2(bounds.size.x*.5,bounds.size.y)
+	story_cutin.art_rect=bounds
+	story_cutin.character.size=bounds.size
 
 func _update_story_cutin() -> void:
 	if not is_instance_valid(story_cutin):return
@@ -4656,6 +4698,8 @@ func _update_story_cutin() -> void:
 	if entering and hunt_audio.enabled:join_voice.play()
 	if story_cutin.visible:
 		story_cutin.present_timed(chapter_story_battle.story_entry_fraction(), chapter_story_battle.STORY_CUTIN_SECONDS)
+		if not app.reduced_ui_motion():
+			story_cutin.character.position.y-=2.*sin(chapter_story_battle.story_entry_fraction()*TAU)
 	else: story_cutin.stop_timed_motion()
 
 func _waiting_for_story_skill()->bool:
@@ -6254,7 +6298,7 @@ func _exit_tree()->void:
 func _vs_hunter_portrait(index:int)->Texture2D:
 	return hunter_portrait(index)
 func _vs_prey_portrait()->Texture2D:
-	if Stone.modern(stone_run) or _presented_prey_is_boar():return _portrait_for_prey()
+	if chapter_story_number>10 or Stone.modern(stone_run) or _presented_prey_is_boar():return _portrait_for_prey()
 	var source:=load(ReadinessArt.ART+"vs/Deer-Bust-Extended.png") as Texture2D
 	var used:=source.get_image().get_used_rect()
 	var rect:=Rect2(used)

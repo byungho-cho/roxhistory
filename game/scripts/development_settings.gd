@@ -5,6 +5,9 @@ extends RefCounted
 static func entries(app:Node)->Array[Dictionary]:
 	var logs:=PerformanceDiagnostics.log_summary()
 	var rows:Array[Dictionary]=[
+		{"id":"ReviewAllMenus","title":"메뉴 모두 오픈 · 이번 실행만","kind":"toggle",
+			"value":app.review_all_menus,"read":func():return app.review_all_menus,
+			"changed":app.toggle_review_menus},
 		{"id":"QuestPreview","title":"임무 표시줄 길게 눌러 미리보기","kind":"toggle",
 			"value":app.quest_preview_enabled,"read":func():return app.quest_preview_enabled,
 			"changed":app.set_quest_preview_enabled},

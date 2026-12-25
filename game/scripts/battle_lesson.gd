@@ -33,7 +33,11 @@ var target
 
 static func eligible(h)->bool:
  var n:int=h.chapter_story_number
- if n<2 or n>5 or not h.chapter_story_encounter.get("first_visit",false):return false
+ if n==4:return false
+ if n==6:
+  if not 2 in h.prep_ally_indices or h.chapter_story_encounter.get("free_replay",false):return false
+  n=4
+ elif n<2 or n>5 or not h.chapter_story_encounter.get("first_visit",false):return false
  var state:Dictionary=h.app.model.state
  return not state.get("tutorial_skipped",false) and not state.get(BOOK,{}).get(str(n),false)
 
@@ -41,7 +45,7 @@ func _init(h):
  super()
  name="BattleLesson"
  field=h
- number=h.chapter_story_number
+ number=4 if h.chapter_story_number==6 else h.chapter_story_number
  cost=2 if number in [3,4] else 3
  slot=[0,0,0,1,2,1][number]
  face=FACES[WHO[number]]
@@ -102,6 +106,7 @@ func _process(dt:float):
   battle=field.chapter_story_battle
   battle.lesson_cast.connect(accepted)
  if not permitted():return
+ if number==4 and (battle.chain_window.active() or battle._pending_uram_skill()>=battle.ally_slots or battle.next_charge-battle.battle_elapsed()<3. or battle.auto_skills):return
  if slot>=battle.huds.size() or slot>=battle.units.size():return
  var u:Dictionary=battle.units[slot]
  if u.id!=WHO[number] or u.hp<=0 or u.get("story_dormant",false):return
@@ -133,7 +138,7 @@ func _process(dt:float):
   show_card("charge",[TITLES[number],tips[number][0],tips[number][1]],false,float(u.sp))
  else:
   if cost==3 and hud.ultimate_badge.ready_age<.475:return
-  var tips=[[],[],["빛나는 궁극기를 눌러요","궁극기"],["이제 도발을 눌러요","도발"],["이제 축복을 눌러요","축복"]]
+  var tips=[[],[],["빛나는 궁극기를 눌러요","궁극기"],["이제 도발을 눌러요","도발"],["축복으로 평타를 강화해요","축복"]]
   show_card("ready",[TITLES[number],tips[number][0],tips[number][1]],true)
 
 func guard(dt:float,u:Dictionary):

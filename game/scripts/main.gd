@@ -866,6 +866,7 @@ func title_screen() -> void:
 	opening_skip_arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	fit_opening_skip()
 	opening_skip.show()
+	warm_first_guide()
 
 
 func style_start_prompt(start: DemoButton) -> void:
@@ -906,6 +907,7 @@ func reveal_opening_title() -> void:
 
 func finish_opening() -> void:
 	if opening_finished or screen != "title": return
+
 	opening_finished = true
 	opening_seen_finished = true
 	opening_brush_seen = true
@@ -971,6 +973,7 @@ func restore_launch_settings() -> void:
 
 
 func advance_opening(delta: float) -> void:
+	poll_first_guide()
 	var updates := get_node("/root/PatchBootstrap/Overlay")
 	if launch_settings_open and not modal: restore_launch_settings()
 	if application_active: check_title_update()
@@ -1055,17 +1058,39 @@ func show_mounted_patch_notes() -> void:
 		if receipt.save(receipt_path) != OK: push_warning("Unable to save patch note receipt.")
 	,CONNECT_ONE_SHOT)
 
+const FIRST_GUIDE_ART := "res://tutorial_art/first-light.png"
+var first_guide_art: Texture2D
+var guide_art_pending := false
+
+func warm_first_guide() -> void:
+	if model.state.is_empty() and not test_mode and not tutorial_choice_made and not guide_art_pending and not first_guide_art:
+		if ResourceLoader.exists(FIRST_GUIDE_ART) and FileAccess.file_exists(FIRST_GUIDE_ART+".import"):
+			guide_art_pending = ResourceLoader.load_threaded_request(FIRST_GUIDE_ART,"Texture2D")==OK
+
+func poll_first_guide() -> void:
+	if not guide_art_pending:return
+	var status := ResourceLoader.load_threaded_get_status(FIRST_GUIDE_ART)
+	if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return
+	guide_art_pending=false
+	if status!=ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		first_guide_art=ResourceLoader.load_threaded_get(FIRST_GUIDE_ART) as Texture2D
+
 func show_tutorial_choice() -> void:
 	if tutorial_choice_made or not model.state.is_empty() or modal or screen!="title": return
 	preload("res://scripts/first_guide.gd").prepare_audio(audio)
-	var placeholder := show_modal("","",[],false,true,false,Vector2.ZERO,false,true,"first_light")
-	var panel := placeholder.get_parent().get_parent()
-	overlay.remove_child(panel)
-	panel.queue_free()
+	_open_modal_layer(close_modal,false,true,"","")
 	overlay.get_node("ModalBackdrop").dismiss = Callable()
 	var guide:=preload("res://scripts/first_guide.gd").new()
 	overlay.add_child(guide)
 	guide.setup(self)
+
+	first_guide_art=null
+	# Do not start the welcome sound during the initial texture upload.
+	var revision := popup_sound_revision
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(guide) and guide.is_visible_in_tree() and modal and application_active and revision==popup_sound_revision and not tutorial_choice_made:
+
+		audio.cue("first_light")
 
 
 func choose_tutorial(skip: bool) -> void:
@@ -1809,6 +1834,7 @@ void fragment() {
 		var callback:Callable=toggle_craft_menu if caption=="제작" else open_relic_codex if caption=="도감" else open_hunt if caption=="사냥" else construction_menu if caption=="건설" else inventory_summary if caption=="가방" else open_hero_level_up
 		var b:=button(action_row,caption,callback,false,data[1],"");b.custom_minimum_size=Vector2(action_width,72)
 		b.set_meta("permanent_action",true)
+		b.set_meta("chapter_menu",caption)
 		b.set_meta("auxiliary_action",caption!="건설")
 		if caption=="사냥":b.name="HuntButton"
 		if caption=="영웅":b.name="HeroLevelUpButton"
@@ -1839,8 +1865,10 @@ void fragment() {
 			badge.add_theme_stylebox_override("panel",tag)
 			visual.add_child(badge)
 			badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-			badge.offset_left = -31
-			badge.offset_bottom = 15
+			badge.offset_left = -39
+			badge.offset_right = -8
+			badge.offset_top = 5
+			badge.offset_bottom = 20
 			var text := label(badge,"NEW",9,Color("fff0cf"))
 			text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -2128,12 +2156,46 @@ func toggle_menu()->void:
 	apply_menu_state(true)
 	audio.cue("action_click")
 
+var review_all_menus:=false
+var last_menu_stage:=-1
+var hero_invite_seen:=false
+
+func toggle_review_menus(value:bool)->void:
+	review_all_menus=value
+	if screen=="play":
+		tutorial.sync_controls()
+		menu_expanded=true
+		apply_menu_state()
+
+func menu_stage()->int:
+	if review_all_menus:return 7
+	var state:Dictionary=model.state
+	if state.get("tutorial_skipped",false) or not state.get("guided_intro",false):return 6
+	var clear:Dictionary=state.get("hunt_ch1_completed",{})
+	if clear.get("ch1-10",false) or int(state.get("hunt_cleared",0))>=10:return 6
+	if clear.get("ch1-05",false) or state.get("hunt_ch1_intro_hand_axe",false):return 5
+	if clear.get("ch1-03",false) or HeroGrowth.owns(state,"uram"):return 4
+	if state.get("hunt_ch1_intro_seen",false) or not clear.is_empty():return 3
+	if model.chief_level()<1:return 1
+	if FirstQuests.current(state)!=-1 or state.get("farm_cycles",{}).is_empty():return 2
+	for plot in state.farm_cycles.values():
+		if plot.get("first_sowing",false):return 2
+	for job in state.get("resident_jobs",{}).values():
+		if job.get("cargo",{}).has("first_plot"):return 2
+	return 3
+
+const MENU_AT:={"건설":1,"가방":2,"사냥":3,"영웅":4,"도감":5,"제작":6}
 func apply_menu_state(animated:bool=false)->void:
 	if animated or (is_instance_valid(build_side) and build_side.visible):close_craft_menu()
 	if not is_instance_valid(action_row):return
 	if menu_tween:menu_tween.kill()
 	var k:=VillageHudArt.factor(self)*1.3
+	last_menu_stage=menu_stage()
 	var action_count:=VILLAGE_ACTIONS.size()
+	var visible_count:=0
+	for entry in action_row.get_children():
+		if MENU_AT.get(entry.get_meta("chapter_menu",""),8)<=last_menu_stage:visible_count+=1
+	var cursor:=action_count-visible_count
 	var stride:=VillageHudArt.MENU_STEP*k
 	var width:=stride*(action_count-1)+138.*k
 	action_row.size=Vector2(width,103*k)
@@ -2149,14 +2211,23 @@ func apply_menu_state(animated:bool=false)->void:
 		var child:Control=action_row.get_child(i)
 		var visual:Control=child.get_node("ActionVisual")
 		var shown:bool=menu_expanded and (not child.get_meta("auxiliary_action",false) or not construction_open)
-		if is_instance_valid(tutorial) and tutorial.focused:
-			shown=child==build_button and tutorial.build_only
-		var target:=Vector2(stride*i,0) if shown else Vector2(stride*(action_count-1),0)
+		var unlocked:bool=MENU_AT.get(child.get_meta("chapter_menu",""),8)<=last_menu_stage
+		shown=shown and unlocked
+		if is_instance_valid(tutorial) and tutorial.focused and not review_all_menus:
+			shown=child==build_button
+		var target:=Vector2(stride*cursor,0) if shown else Vector2(stride*(action_count-1),0)
+		if unlocked:cursor+=1
+		if shown and is_instance_valid(tutorial) and tutorial.focused and not tutorial.build_only and not review_all_menus:
+			child.visible=true
+			child.position=target
+			child.modulate.a=.54
+			child.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			continue
 		child.custom_minimum_size=Vector2.ZERO
 		child.size=Vector2(82,103)*k
 		visual.scale=Vector2.ONE*k;visual.pivot_offset=Vector2.ZERO
 		child.mouse_filter=Control.MOUSE_FILTER_STOP if shown else Control.MOUSE_FILTER_IGNORE
-		if animated and not construction_open:
+		if animated and not construction_open and unlocked:
 			# Retarget from the current position on every tap; no overshoot or scale pop.
 			if shown and not child.visible:child.position=Vector2(stride*(action_count-1),0)
 			child.show()
@@ -2252,7 +2323,16 @@ func _process(delta: float) -> void:
 		if model.state.get("hunt_last_stage",0)==141 and not model.state.get("river_intro_seen",false) and model.era_phase()=="done" and not stage.has_node("RiverGuide160") and is_instance_valid(action_row) and action_row.has_node("HuntButton") and hunt_stage_is_unlocked(141):
 			preload("res://scripts/river160.gd").new().setup(self,action_row.get_node("HuntButton"))
 	if screen=="play" and is_instance_valid(stage) and stage.has_node("FolioEntry"):
-		stage.get_node("FolioEntry").visible=stage.get_node("JournalButton").visible and not world_map_open and not map_transition_active
+		if is_instance_valid(action_row) and not menu_animating and last_menu_stage!=menu_stage():
+			apply_menu_state()
+		if last_menu_stage==4 and not hero_invite_seen and not modal and not world_map_open and not map_transition_active and not village_entry_active() and menu_expanded and not choosing_plot and is_instance_valid(action_row):
+			var grow:=action_row.get_node_or_null("HeroLevelUpButton") as Control
+			if is_instance_valid(grow) and grow.is_visible_in_tree() and not settings.get_value("guide","hero_menu",false):
+				hero_invite_seen=true
+				settings.set_value("guide","hero_menu",true)
+				settings.save(prefs_path)
+				toast("영웅에서 우람을 성장시켜 보세요")
+		stage.get_node("FolioEntry").visible=(review_all_menus or last_menu_stage>=6) and stage.get_node("JournalButton").visible and not world_map_open and not map_transition_active
 	if windows_unfocused_since >= 0:
 		update_windows_idle(Time.get_ticks_msec())
 	performance_diagnostics.tick(self,delta)
@@ -2455,8 +2535,13 @@ func cancel_build_preview()->void:
 		if layout: layout.set_move_grid(false)
 
 func show_build_shortage()->void:
-	build_preview.cost_display.flash_shortage()
-	toast(ResourceStorage.shortage_hint(model,build_preview.cost_display.last_cost))
+	build_preview.warn_shortage()
+
+var warn_after:=0
+func build_warning()->void:
+	if Time.get_ticks_msec()<warn_after:return
+	warn_after=Time.get_ticks_msec()+300
+	audio.cue("prompt_warn")
 
 func confirm_build_preview()->void:
 	if not is_instance_valid(build_preview) or not build_preview.active() or not application_active or modal:return
@@ -2985,7 +3070,7 @@ func _open_modal_layer(dismiss: Callable, compact: bool, preserve_work: bool, op
 	sync_audio()
 	popup_sound_revision += 1
 	if story_kind.is_empty():
-		audio.cue(opening_cue)
+		if not opening_cue.is_empty():audio.cue(opening_cue)
 	else:
 		audio.cue("prompt_warn" if story_kind in ["intro","new","save"] else "prompt_page" if story_kind in ["museum","record"] else "prompt_open")
 	overlay = Control.new();overlay.z_index=50
@@ -3200,7 +3285,6 @@ func open_hunt() -> void:
 	if chapter_one_story_number(hunt_stage)==1 and not model.state.get(HUNT_CHAPTER_ONE.INTRO_SEEN_KEY,true) and not model.state.get("hunt_ch1_completed",{}).get("ch1-01",false):
 		intro_to_selection=true
 		hunt_intro_pending=true
-		await show_clips(["title1","humans"])
 		cover_intro(prepare_intro,true)
 		return
 	show_screen("hunt_select")
@@ -3723,7 +3807,6 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: 
 	toast_time = 0.0
 	if origin_screen == "hunt_select" and chapter_one_story_number(selected_stage) == 1 and not model.state.get(HUNT_CHAPTER_ONE.INTRO_SEEN_KEY, true) and not model.state.get("hunt_ch1_completed",{}).get("ch1-01",false):
 		hunt_intro_pending = true
-		await show_clips(["title1","humans"])
 		cover_intro(prepare_intro, true)
 	else:
 		show_screen("hunt")
@@ -4074,6 +4157,10 @@ func _notification(what: int) -> void:
 	if test_mode and what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_IN]: return
 	if OS.has_feature("windows") and what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_IN]:
 		windows_focus_changed(what == NOTIFICATION_APPLICATION_FOCUS_IN,Time.get_ticks_msec())
+		# LaunchEntry can lose focus before Main takes ownership of the title.
+		if screen=="title" and not opening_finished:
+			application_active=what==NOTIFICATION_APPLICATION_FOCUS_IN
+			if not application_active and is_instance_valid(opening):opening.paused=true
 		return
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if is_instance_valid(world) and is_instance_valid(world.dawn) and is_instance_valid(world.dawn.opening):return

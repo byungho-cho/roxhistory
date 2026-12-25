@@ -16,6 +16,18 @@ var roar:=8.
 var voices:Array[AudioStreamPlayer]=[]
 var mist:=GradientTexture2D.new()
 var contacts:=[false,false,false]
+var body:=Rect2()
+var gleam:=0.
+func tap(at:Vector2)->bool:
+	if not body.has_point(at) or mode=="entry":return false
+	var local:Vector2=(at-body.position)/body.size
+	if ((local-Vector2(.50,.55))/Vector2(.51,.50)).length_squared()>1.:return false
+	gleam=.16
+	if mode=="idle":
+		repeat_in=0.
+		step(.001)
+	return true
+
 func _ready():
 	for i in 2:
 		var p:=AudioStreamPlayer.new()
@@ -59,6 +71,8 @@ func settle():
 	mode="idle"
 	frame=120 if bear else 132
 	time=0.
+	body=Rect2()
+	gleam=0.
 	repeat_in=10.
 	puff=9.
 	roar=9.
@@ -73,6 +87,7 @@ func sound(k:int,db:float):
 	sound_played.emit(k,db)
 
 func step(dt:float):
+	gleam=maxf(0.,gleam-dt)
 	if still or pages.is_empty():return
 	time+=dt
 	repeat_in-=dt
@@ -187,6 +202,7 @@ func paint(c:Control,edge:float):
 	var breath:=(2.75 if bear else 2.05)*body_scale*sin(TAU*time/(2.95 if bear else 2.48)) if mode=="idle" and not still else 0.
 	var offset:=Vector2(float(data[5])-240.,float(data[6])-387.)*u
 	var box:=Rect2(a+offset+Vector2(0,lift-breath),rect.size*u+Vector2(0,breath))
-	c.draw_texture_rect_region(pages[data[0]],box,rect)
+	body=box
+	c.draw_texture_rect_region(pages[data[0]],box,rect,Color.WHITE.lerp(Color(1.32,1.19,1.09),gleam/.16))
 	dust(c,base+Vector2(-21,-1)*body_scale,puff,(1. if bear else .84)*sqrt(body_scale))
 	if bear:dust(c,base+Vector2(-56,-1)*body_scale,down,1.08*sqrt(body_scale))

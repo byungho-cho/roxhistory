@@ -303,7 +303,8 @@ func _process(delta: float) -> void:
 	sparks.queue_redraw()
 	paint_uniform("age",camp_age)
 	pollen.queue_redraw()
-	boar.self_modulate=Color.WHITE*(.98+.02*cos(camp_age*.28+1.2))
+	if not actor.touch_flash or not actor.touch_flash.is_running():
+		boar.self_modulate=Color.WHITE*(.98+.02*cos(camp_age*.28+1.2))
 	boar.self_modulate.a=1.
 	if entry_finished:
 		idle_elapsed+=delta

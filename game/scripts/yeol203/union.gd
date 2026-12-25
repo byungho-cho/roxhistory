@@ -136,6 +136,9 @@ func make_panes():
  var folder="res://scripts/yeol203/Oath/" if blessing else "res://scripts/yeol203/Trinity/"
  panels=load(folder+"portrait_cutin.gd").new()
  ink=load(folder+"ink.gd").new()
+ if not blessing:
+  panels.scale=Vector2(.70,.70)
+  panels.position=Vector2(144,70)
  add_child(panels)
  if front!=null:front.move_to_front()
 
@@ -180,7 +183,7 @@ func settle(dt:float):
  if close_title:
   # Keep the final seal legible even when the attack kills during the second glyph.
   span=.80
-  f=lerpf(finish_from,maxf(138.,finish_from),smoothstep(0.,.21,tail))
+  f=lerpf(finish_from,maxf(138. if blessing else 160.,finish_from),smoothstep(0.,.21,tail))
   if tail<=.24:
    panels.sample(f)
    queue_redraw()
@@ -250,10 +253,10 @@ func _draw():
   if reprises>1:veil*=.62
  draw_rect(Rect2(-1100,-1100,3200,2800),Color(.012,.022,.049,veil*smoothstep(68.,88.,f)*(1.-smoothstep(158.,184.,f))))
 func trim():
- var fade=smoothstep(79.,93.,f)*(1.-smoothstep(155.,174.,f))
+ var fade=smoothstep(116.,121.,f)*(1.-smoothstep(163.,179.,f))
  if split and fade>0.:
-  flare(Vector2(480,398),Vector2(370,103),Color("060b14"),.94*fade)
-  ink.paint(front,1,Vector2(480.,376.),.594,(f-89.)/60.,.126,fade)
+  flare(Vector2(480,317),Vector2(275,71),Color("060b14"),.94*fade)
+  ink.paint(front,1,Vector2(480.,309.),.5346,(f-119.)/60.,.126,fade)
  if f<173.:return
  for idx in 3:
   var c=Color("54dfcb") if blessing and idx==2 else COLORS[idx]

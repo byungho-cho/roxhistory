@@ -32,6 +32,7 @@ const Transport=preload("res://scripts/atlas_transport.gd")
 var pause_button
 var skip_button
 var birds:AudioStreamPlayer
+var card_voice:AudioStreamPlayer
 func controls():
 	paused=false
 	pause_button=Transport.new()
@@ -317,10 +318,11 @@ func read_chapter(n:int):
 	text_at(page,Dawn.LOCATIONS[n-1]+"   /   관련 유물   "+Dawn.RELICS[n-1],Rect2(0,y-100,w,50),24)
 	var wins=app.model.state.get("hunt_ch1_completed",{})
 	for k in 3:
+		if n==1 and k<2:continue
 		var id=["mid","boss","end"][k]+str(n)
 		var unlocked=Dawn.seen(app.model,id) or wins.get("ch%d-%02d"%[n,5 if k==0 else 10],false)
 		var label=["중간 보스 예고","최종 보스 예고","맺음말"][k]
-		var b=button(page,id,label if unlocked else label+"  ·  잠김",Rect2(w*.5-220,y+k*76,440,62),revisit.bind(Dawn.endings(n) if k==2 else [id]),unlocked)
+		var b=button(page,id,label if unlocked else label+"  ·  잠김",Rect2(w*.5-220,y+(0 if n==1 else k)*76,440,62),revisit.bind(Dawn.endings(n) if k==2 else [id]),unlocked)
 		b.disabled=not unlocked
 
 func revisit(ids):
@@ -427,6 +429,11 @@ func story(index):
 		birds.volume_db=-15.
 		film_panel.add_child(birds)
 		birds.play()
+		card_voice=AudioStreamPlayer.new()
+		card_voice.bus=&"SFX"
+		card_voice.stream=preload("res://assets/dawn158/first_home_voice.ogg")
+		film_panel.add_child(card_voice)
+		card_voice.play()
 	else:
 		var file=Dawn.DIR+"gojoseon_mix.ogg" if index==3 else DIR+["01_jeongok","02_dongsam","03_amsa"][index]+"_sfx.ogg"
 		if not ResourceLoader.exists(file):
@@ -461,6 +468,7 @@ func pause_movie():
 	skip_button.set_paused(paused)
 	if is_instance_valid(film):film.paused=paused
 	if is_instance_valid(birds):birds.stream_paused=paused
+	if is_instance_valid(card_voice):card_voice.stream_paused=paused
 	stem.stream_paused=paused
 
 func _notification(what):
@@ -475,6 +483,8 @@ func _process(delta):
 			loading+=delta
 			if stem.playing and loading>.45 and absf(stem.get_playback_position()-loading)>.19:stem.seek(loading)
 			if movie_id==4:
+				if is_instance_valid(card_voice) and card_voice.playing and absf(card_voice.get_playback_position()-loading)>.19:
+					card_voice.seek(loading)
 				var gain=smoothstep(0.,.65,loading)*(1.-smoothstep(7.35,8.4,loading))
 				stem.volume_db=-6.-28.*(1.-gain)
 				if is_instance_valid(birds):birds.volume_db=-13.-26.*(1.-gain)
@@ -495,6 +505,8 @@ func finish(natural=false):
 	stem.stop()
 	if is_instance_valid(birds):birds.stop()
 	birds=null
+	if is_instance_valid(card_voice):card_voice.stop()
+	card_voice=null
 	if is_instance_valid(film):film.stop()
 	film=null
 	paper=null

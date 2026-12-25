@@ -9,7 +9,8 @@ const TITLE_ART := [preload("res://assets/ui/result-title-00122/defeat-title.svg
 const BRUSH_ART := [preload("res://assets/ui/result-title-00122/defeat-brush.svg"),preload("res://assets/ui/result-title-00122/victory-brush.svg")]
 const TITLE_RECTS := [Rect2(780,283,335,167),Rect2(785,270,310,174)]
 const BRUSH_RECTS := [Rect2(735,413,446,67),Rect2(735,415,445,61)]
-const RESULT_SERIF := preload("res://assets/fonts/NotoSerifKR-Result-Bold.ttf")
+const RESULT_FONT := FigmaArt.NOTO
+const RESULT_SERIF := RESULT_FONT # Existing ceremony renderer API.
 const ACTOR_MOTION_SECONDS := 97.0 / 24.0
 const VICTORY_INITIAL_SECONDS := ACTOR_MOTION_SECONDS
 const DEFEAT_INITIAL_SECONDS := ACTOR_MOTION_SECONDS
@@ -159,11 +160,11 @@ func update_summary():
 	detail.name="ResultHint"
 	detail.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	if won:
-		detail.add_theme_color_override("font_shadow_color",Color("fff9da",.92))
+		detail.add_theme_color_override("font_shadow_color",Color("fff9da",.40))
 		detail.add_theme_constant_override("shadow_offset_x",0)
 		detail.add_theme_constant_override("shadow_offset_y",1)
-		detail.add_theme_color_override("font_outline_color",Color("fff9dc",.65))
-		detail.add_theme_constant_override("outline_size",2)
+		detail.add_theme_color_override("font_outline_color",Color("fff9dc",.26))
+		detail.add_theme_constant_override("outline_size",1)
 	accent=AudioStreamPlayer.new()
 	accent.bus=&"SFX"
 	accent.stream=preload("res://scripts/result191/record18.res") if record_broken else (preload("res://scripts/result191/award18.res") if won else preload("res://scripts/result191/resolve18.res"))
@@ -287,7 +288,7 @@ func build_actions() -> void:
 		map_link.custom_minimum_size=Vector2.ZERO
 		map_link.size=Vector2(144,45)
 		map_link.add_theme_font_size_override("font_size",16)
-		map_link.add_theme_font_override("font",RESULT_SERIF)
+		map_link.add_theme_font_override("font",RESULT_FONT)
 		for state in ["normal","hover","pressed","focus","disabled"]:map_link.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		for state in ["font_color","font_hover_color","font_pressed_color"]:map_link.add_theme_color_override(state,Color("fff0cd"))
 		map_link.add_theme_constant_override("outline_size",3)
@@ -390,7 +391,7 @@ func build_rewards() -> void:
 	if reward.get("discovery",false):message="숨은 길을 발견했습니다"
 	progress_note = app.label(title_group,message,18,Color("f1daaf"))
 	progress_note.name="ResultProgressNotice"
-	progress_note.add_theme_font_override("font",RESULT_SERIF)
+	progress_note.add_theme_font_override("font",RESULT_FONT)
 	progress_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	progress_note.position=Vector2(0,292)
 	progress_note.size=Vector2(432,32)
@@ -567,7 +568,7 @@ func _process(delta: float) -> void:
 
 func write(parent: Control, value: String, rect: Rect2, font_size: int, color: Color) -> void:
 	var label: Label = app.label(parent,value,font_size,color)
-	label.add_theme_font_override("font",RESULT_SERIF)
+	label.add_theme_font_override("font",preload("res://scripts/hunt_guide_ink.gd").typeface(600 if font_size<=17 else 750))
 	label.position = rect.position
 	label.size = rect.size
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -608,8 +609,8 @@ func result_button(parent: Control, value: String, x: float, primary: bool, call
 	button.position = Vector2(x,427)
 	button.custom_minimum_size = Vector2.ZERO
 	button.size = Vector2(CTA_WIDTH,40)
-	button.add_theme_font_override("font",RESULT_SERIF)
-	button.add_theme_font_size_override("font_size",22)
+	button.add_theme_font_override("font",preload("res://scripts/hunt_guide_ink.gd").typeface(750))
+	button.add_theme_font_size_override("font_size",21)
 	button.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	for state in ["normal","hover","pressed","focus"]:
 		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())

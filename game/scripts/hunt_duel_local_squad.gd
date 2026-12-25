@@ -633,7 +633,7 @@ func schedule_stag_practice() -> void:
 		if units[slot].hp > 0: units[slot].sp = maxf(units[slot].sp, 2.17)
 	var stag:Dictionary = units[ally_slots]
 	var windup := float(stag.actor.preview.length("req046_skill_anticipation")) + .14
-	charge_interval = maxf(0., 4.45 - maxf(0., windup - URAM_GUARD_EARLIEST))
+	charge_interval = maxf(0., 5.95 - maxf(0., windup - URAM_GUARD_EARLIEST))
 	stag.next = elapsed + charge_interval
 	next_charge = battle_elapsed() + charge_interval
 
@@ -1602,7 +1602,15 @@ func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=fal
 				guard_source_slot=source
 				if source<ally_slots:chain_window.fail_guard(step.generation)
 	else:
+		var trio:bool=tutorial and i==0 and key=="chain" and story_demo_active() and story_demo.allow_next_chain and story_demo.number==4 and special_choice.get("id")=="suhosamgyeol"
+		defer_finisher_audio=trio
 		accepted=_cast(key,i,tutorial)
+		if accepted and trio:
+			_lock_parry_finisher(u,true)
+			u.single_finisher=true
+			u.contact=float(special_choice.contact)/special_choice.rate
+			if not _begin_special(u):story_contact_audio.emit("han_finish196",3)
+		defer_finisher_audio=false
 	committing_skill=false
 	if not accepted:return
 	if not tutorial:_cast_feedback(i,key,automatic)
@@ -1874,6 +1882,9 @@ func _advance_uram_spirit_parry() -> void:
 	_apply_uram_story_counter(int(cast.source))
 
 func _target(i:int)->int:
+	if i>=0 and i<ally_slots and team_focus.slot>=0:
+		var order:int=team_focus.melee_order(self,i)
+		if order>=0:return order
 	if team_focus.slot>=0 and i>=0 and i<ally_slots and units[i].hp>0 and team_focus.accepts(self,i,units[i].focus_role):
 		return team_focus.slot
 	return _default_target(i)
@@ -2196,6 +2207,68 @@ func _approach(i:int,target:Vector2,dt:float)->void:
 		if diff.length_squared()<34.0*34.0 and diff.length_squared()>.0001:
 			intended=units[j].feet+diff.normalized()*34.0
 	u.feet=intended
+
+# Only search after a blocked approach. Sample short arcs around allies and
+# take each waypoint at normal walk speed, with the usual collision checks.
+func _flank_path(i:int,t:int)->Array:
+	var start:Vector2=units[i].feet
+	var goal:Vector2=units[t].feet
+	var gap:=_campaign_standoff()
+	var todo:=[Vector2i.ZERO]
+	var parent:={Vector2i.ZERO:Vector2i.ZERO}
+	var best:=Vector2i.ZERO
+	var score:=start.distance_to(goal)
+	var cursor:=0
+	while cursor<todo.size() and cursor<500 and score>gap+7.:
+		var cell:Vector2i=todo[cursor]
+		cursor+=1
+		for d in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN,Vector2i(-1,-1),Vector2i(-1,1),Vector2i(1,-1),Vector2i(1,1)]:
+			var n:Vector2i=cell+d
+			if parent.has(n):continue
+			var at:=start+Vector2(n)*9.
+			if at.y<86. or at.y>397. or at.x<50. or at.x>910.:continue
+			var side:=1. if i>=ally_slots else -1.
+			if (at-LANE_CENTER).dot(FORWARD)*side<minf((start-LANE_CENTER).dot(FORWARD)*side,gap*.22):continue
+			var clear:=true
+			for k in units.size():
+				if k==i or units[k].hp<=0:continue
+				var dist:=AGGRO_CLEARANCE if (k<ally_slots)==(i<ally_slots) else gap
+				if at.distance_to(units[k].feet)<minf(dist,start.distance_to(units[k].feet))+.15:
+					clear=false
+					break
+			if not clear:continue
+			parent[n]=cell
+			todo.append(n)
+			var distance:=at.distance_to(goal)
+			if distance<score:
+				score=distance
+				best=n
+	var path:=[]
+	while best!=Vector2i.ZERO:
+		path.push_front(start+Vector2(best)*9.)
+		best=parent[best]
+	return path
+
+func _flank_step(i:int,t:int,dt:float)->bool:
+	var u:Dictionary=units[i]
+	if u.get("route_target",-1)!=t or elapsed>float(u.get("walking_at",-1.))+.15:
+		u.flank=[]
+		u.route_target=t
+		u.check_at=elapsed+.32
+		u.was_at=u.feet
+	u.walking_at=elapsed
+	if elapsed>=u.check_at and u.flank.is_empty():
+		if u.was_at.distance_to(u.feet)<9.:
+			u.flank=_flank_path(i,t)
+		u.check_at=elapsed+.45
+		u.was_at=u.feet
+	if u.flank.is_empty():return false
+	var delta:Vector2=u.flank[0]-u.feet
+	var old:Vector2=u.feet
+	_campaign_step(i,delta.normalized(),minf(campaign_walk_speed*dt,delta.length()))
+	if u.feet.distance_to(u.flank[0])<.1:u.flank.pop_front()
+	elif u.feet.distance_to(u.flank[0])>=delta.length()-.001 or old==u.feet:u.flank.clear()
+	return true
 
 func _campaign_step(index: int, heading: Vector2, step: float) -> void:
 	if step <= 0.0:
@@ -3143,7 +3216,7 @@ func _step_inner(dt:float)->void:
 			arrival_pending = ours.distance_to(theirs) > _gap(i) + 8.
 		# A preferred lane is a movement goal, not an attack prerequisite.
 		# A deer stopped by another body may already be in valid melee reach.
-		if arrival_pending and not story_encounter.is_empty() and (i<=1 or (i >= ally_slots and u.id in ["forest","stag"] and not taunt_walk)):
+		if arrival_pending and not story_encounter.is_empty() and (i<=1 or (i >= ally_slots and u.id in ["forest","stag"])):
 			var reach:=_gap(i)+8.0 # Same as the normal basic resolver below.
 			if ours.distance_squared_to(theirs)<=reach*reach:
 				arrival_pending=false
@@ -3155,7 +3228,8 @@ func _step_inner(dt:float)->void:
 				if u.move not in ["walk","run"]:han_approach.reset()
 				gait="run" if Hunt.HanApproach.blend(ours.distance_to(theirs)-_gap(i),campaign_walk_speed)>.5 else "walk"
 			if u.move!=gait:_play(u,gait)
-			if formation_aggro or (taunt_walk and units.size()==ally_slots+3):_approach_enemy_slot(i,target,dt)
+			if not story_encounter.is_empty() and (i>=ally_slots or i==0) and _flank_step(i,target,dt):pass
+			elif formation_aggro or (taunt_walk and units.size()==ally_slots+3):_approach_enemy_slot(i,target,dt)
 			else:_approach(i,theirs,dt)
 			# Keep .517 contact reach even when a preferred slot is blocked.
 			if ordinary_enemy and u.id == "adult" and story_encounter.get("number", 0) == 10 and elapsed >= u.next:
@@ -4730,6 +4804,7 @@ func _sync_skill_huds(dt:float)->void:
 		huds[i].chain_allowed=chain_allowed
 		# A temporarily locked button retains its charge and completed absorption animation.
 		var can_input:=chain_allowed and (_free_to_cast(i) or demonstrated)
+		if demonstrated and not story_demo.waiting_for_input():can_input=false
 		if not demonstrated and chain_window.active() and chain_window.order.has(StringName(u.id)):
 			can_input=can_input and i==focus
 		var context:={"chain_focus":i==focus,"chain_remaining":chain_window.deadline-input_seconds if chain_window.active() else -1.0,"charge_rate":hud_charge_rate*hud_clock_scale,"paused":input_paused,"sound_enabled":hud_sound_enabled,
@@ -4835,7 +4910,7 @@ func _paint_bars()->void:
 		if i == ally_slots and boss_guard < 1. and not ended:
 			_paint_guard(at)
 		if _shows_charge_clock(i, u):
-			if retry_meter!=null:retry_meter.clock_face(bars_paint,at+Vector2(27.6,14))
+			if retry_meter!=null and not stag_practice:retry_meter.clock_face(bars_paint,at+Vector2(27.6,14))
 			else:_paint_charge_clock(at + Vector2(0,12))
 	if retry_meter!=null:retry_meter.paint()
 

@@ -310,6 +310,13 @@ func _gui_input(event: InputEvent) -> void:
 	if Rect2(-4,589,219,69).has_point(point) and not _can_view_intro():return
 	for j in stones.size():
 		if stones[j].has_point(point) and not get_parent().app.hunt_stage_is_unlocked(Catalog.route_id(chapter*10+j+1)):return
+	if chapter in [1,2,3] and point.y>=105 and point.y<485 and not (panel.visible and panel.get_global_rect().has_point(get_global_mouse_position() if mouse else get_global_transform()*event.position)):
+		var on_stone:=false
+		for stone in stones:
+			if stone.has_point(point):on_stone=true
+		if not on_stone and (animal.tap(point) if chapter==1 else hill.tap(point)):
+			queue_redraw()
+			return
 	if _eye(edge).has_point(point):
 		info_hidden = not info_hidden
 		panel.visible=not info_hidden

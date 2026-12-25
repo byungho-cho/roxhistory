@@ -172,7 +172,7 @@ func dawn():
 	lettering("문명의 새벽",Vector2(278,201),24,SERIF,gold)
 	lettering("선사시대",Vector2(72,352),138,BRUSH,ink,false,2)
 	stroke(Vector2(91,377),381,smoothstep(.84,1.68,t),Color("eeb75c",alpha),1.2)
-	if t>1.46:sentence("해가 뜨면 길을 나서던 사람들이","",Vector2(92,469),44,smoothstep(1.46,2.13,t)*alpha,0.)
+	if t>1.46:sentence("해가 뜨면 길을 나서던 사람들이,","",Vector2(92,469),44,smoothstep(1.46,2.13,t)*alpha,0.)
 	if t>3.89:sentence("어느 아침, 짐을 풀었습니다.","짐을 풀었습니다",Vector2(92,532),44,smoothstep(3.89,4.56,t)*alpha,smoothstep(4.46,5.18,t))
 	if not reduced:
 		for i in 33:

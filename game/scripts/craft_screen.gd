@@ -372,6 +372,10 @@ func draw_reward():
 	art("relic-"+reward if relic else "ore-"+color,Rect2(384,284,155,149))
 	txt(Rules.LABEL[reward] if relic else Rules.LABEL[color]+" 광석  ×%d"%result.get(color,20),Rect2(564,293,345,62),30,GOLD if color=="orange" else BLUE,false)
 	txt(("돌을 깨뜨려 날을 만든 도구" if relic else "가방에 넣었어요") if message=="" or not result.is_empty() else "저장 실패 · 다시 시도해 주세요",Rect2(564,361,355,47),19,MUTED,false)
+	if relic and app.menu_stage()<6:
+		button("도감 보기",Rect2(352,485,279,54),codex)
+		button("계속",Rect2(646,485,282,54),back,true,"button-primary")
+		return
 	if relic:
 		button("도감 보기",Rect2(352,485,186,54),codex)
 		button("바로 분해",Rect2(547,485,186,54),execute.bind({reward:1}),true,"quick-dismantle-button")

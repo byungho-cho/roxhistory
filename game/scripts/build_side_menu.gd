@@ -186,6 +186,7 @@ func max_scroll() -> float:
 	return maxf(0.0,content.size.x-clip.size.x)
 
 func layout_scroll() -> void:
+	if is_instance_valid(message):message.hide()
 	scroll_offset = clampf(scroll_offset,0,max_scroll())
 	content.position.x = clip.size.x-content.size.x if max_scroll()==0.0 else -scroll_offset
 
@@ -256,17 +257,8 @@ func refresh() -> void:
 				var missing:=maxi(0,required-int(app.model.state.get(id,0)))
 				if int(cell.get_meta("short",-1))==missing:continue
 				cell.set_meta("short",missing)
-				cell.add_theme_stylebox_override("panel",preload("res://scripts/village_ui.gd").plate(Color("a42e1515") if missing else Color.TRANSPARENT,Color("a42e1560") if missing else Color.TRANSPARENT,9))
-				value.add_theme_color_override("font_color",Color("9e2518" if missing else "502e17"))
-				var note:Label=cell.get_node_or_null("Missing")
-				if not note:
-					note=FigmaArt.text(cell,"",Rect2(0,18,69,19),12,FigmaArt.BODY,Color("882114"))
-					note.name="Missing"
-				value.size.y=21 if missing else 38
-				value.add_theme_font_size_override("font_size",15 if missing else 17)
-				cell.get_child(0).position.y=1 if missing else 7
-				cell.get_child(0).size=Vector2.ONE*(19 if missing else 24)
-				note.text="%d 부족"%missing if missing else ""
+				cell.add_theme_stylebox_override("panel",preload("res://scripts/village_ui.gd").plate(Color.TRANSPARENT,Color.TRANSPARENT,9))
+				value.add_theme_color_override("font_color",Color("a42016" if missing else "502e17"))
 		var restriction: Control = card.art_feedback.get_node("Composition/Restriction")
 		restriction.visible = not reason.is_empty()
 		restriction.get_node("Locked").visible = locked
@@ -291,6 +283,7 @@ func refresh() -> void:
 	layout_scroll()
 
 func on_visibility() -> void:
+	feedback_id+=1
 	cancel_pointer()
 	if app.screen == "play" and is_visible_in_tree() == visible:
 		app.popup_sound_revision += 1
@@ -431,7 +424,10 @@ func _process(_delta:float) -> void:
 		scroll_offset=max_scroll()-right_offset
 		layout_scroll()
 
+var feedback_id:=0
 func select_kind(kind:String) -> void:
+	feedback_id+=1
+	var request:=feedback_id
 	cancel_pointer()
 	var reason: String = app.building_workflow.build_block_reason(kind,false)
 	if not reason.is_empty():
@@ -439,11 +435,37 @@ func select_kind(kind:String) -> void:
 			app.toast(reason)
 			return
 		if notice and notice.is_valid():notice.kill()
+		app.build_warning()
 		message.text=reason
+		message.add_theme_color_override("font_color",Color("941d0d"))
+		message.add_theme_color_override("font_outline_color",Color("ffe7bd"))
+		message.add_theme_constant_override("outline_size",5)
+		var center:Vector2=get_global_transform().affine_inverse()*entries[kind].get_global_rect().get_center()
+		message.size=Vector2(minf(size.x,300.),38.)
+		message.position=Vector2(clampf(center.x-message.size.x*.5,0.,size.x-message.size.x),paper_rect.position.y+6.)
 		message.show()
 		notice=create_tween()
-		notice.tween_callback(message.hide).set_delay(2.4)
+		notice.tween_callback(message.hide).set_delay(1.5)
 		return
+	if visible and entries.has(kind):
+		var costs:Dictionary=app.model.building_cost(kind,1)
+		var shortfall:=false
+		for id in ["wood","stone"]:
+			if int(costs.get(id,0))<=int(app.model.state.get(id,0)):continue
+			shortfall=true
+			var value:Label=entries[kind].art_feedback.get_node("Composition/Cost/"+id+"/Required")
+			if not app.reduced_ui_motion() and not value.has_meta("shake"):
+				value.set_meta("shake",true)
+				var effect:=value.create_tween()
+				effect.tween_method(func(t:float):value.position.x=27.+sin(TAU*2.*t)*4.*(1.-t),0.,1.,.25)
+				effect.tween_callback(func():value.position.x=27.;value.remove_meta("shake"))
+		if shortfall:
+			app.build_warning()
+			if not app.reduced_ui_motion():
+				var start_offset:=scroll_offset
+				await get_tree().create_timer(.23).timeout
+				if not is_inside_tree() or request!=feedback_id or not visible or not app.application_active or app.modal or start_offset!=scroll_offset:return
+				if not app.building_workflow.build_block_reason(kind,false).is_empty():return
 	app.cancel_build_preview()
 	app.build_kind=kind
 	hide()

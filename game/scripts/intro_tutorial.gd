@@ -30,7 +30,7 @@ func _notification(what: int) -> void:
 				guide.free()
 
 func active() -> bool:
-	return app.screen == "play" and not app.village_entry_active() and app.model.state.get("guided_intro", false) and FirstQuests.current(app.model.state) in [0, 1, 2]
+	return not app.review_all_menus and app.screen == "play" and not app.village_entry_active() and app.model.state.get("guided_intro", false) and FirstQuests.current(app.model.state) in [0, 1, 2]
 
 # Keep tutorial controls local to this HUD. Never change the player's saved menu state.
 var focused:=false
@@ -40,7 +40,7 @@ var normal_quest_y:=0.
 
 func sync_controls()->void:
 	if app.screen!="play" or not is_instance_valid(app.chrome) or app.world_map_open:return
-	var guided:bool=app.model.state.get("guided_intro",false) and not app.model.state.get("tutorial_skipped",false)
+	var guided:bool=not app.review_all_menus and app.model.state.get("guided_intro",false) and not app.model.state.get("tutorial_skipped",false)
 	if not guided and not focused:return
 	var idx:int=FirstQuests.current(app.model.state)
 	var receiving:bool=not app.chrome.story_receipts.is_empty()
@@ -69,7 +69,9 @@ func sync_controls()->void:
 				c.hide()
 		for c in app.chrome.refill_targets.values():c.hide()
 	app.apply_menu_state(false)
-	app.action_row.visible=not focused or build_only
+	app.action_row.show()
+	app.build_button.modulate.a=.54 if focused and not build_only else 1.
+	app.build_button.mouse_filter=Control.MOUSE_FILTER_IGNORE if focused and not build_only else Control.MOUSE_FILTER_STOP
 	if focused:
 		if build_only and not app.reduced_ui_motion():
 			app.build_button.modulate.a=0.

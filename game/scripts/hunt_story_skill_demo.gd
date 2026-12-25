@@ -97,7 +97,7 @@ func begin(stage:int,slot:int):
  caption.add_theme_color_override('font_color',Color("fff2d8"))
  ink.add_child(caption)
 
-func is_ready_slot(slot:int)->bool:return active and slot==target and waiting_for_input()
+func is_ready_slot(slot:int)->bool:return active and slot==target and phase in ['ready','windup','await_input','press']
 func accepts_request(slot:int)->bool:return active and phase=='press' and target==slot
 func advances(slot:int)->bool:
  if phase in ['windup','press'] and number==4 and target==1:return slot==attacker
@@ -123,7 +123,7 @@ func _cursor():
  cursor.radius=rect.size.x*.5
  var ink:=cursor.box
  ink.position=Vector2(-ink.size.x*.5,-rect.size.y*.5-ink.size.y-29.).round()
- battle.huds[target].ultimate_badge.hide()
+ battle.huds[target].ultimate_badge.show()
  cursor.queue_redraw()
 
 func waiting_for_input()->bool:
@@ -139,6 +139,9 @@ func confirm_target(slot:int):
  if waiting_for_input() and target==slot:_press()
 
 func _await_target():
+ var badge=battle.huds[target].ultimate_badge
+ badge.was_ready=true
+ badge.ready_age=.62
  phase='await_input';age=0.;cursor.pulse=0.
  caption.text="지금 터치!"
  battle._sync_skill_huds(0.)
@@ -190,7 +193,7 @@ func _finish():
  _event('finished')
 
 const SETTLE_SECONDS := .65
-const READY_SECONDS := .45
+const READY_SECONDS := .62
 
 func reading()->bool:
  return waiting_for_input() or phase in ['settle','han_advance']

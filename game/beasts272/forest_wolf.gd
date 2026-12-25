@@ -12,6 +12,18 @@ var song:=6.
 var reduced:=false
 var frame:=154
 var blocked:={}
+var body:=Rect2()
+var gleam:=0.
+func tap(at:Vector2)->bool:
+	if not body.has_point(at) or mode=="entry":return false
+	var local:Vector2=(at-body.position)/body.size
+	if ((local-Vector2(.435,.59))/Vector2(.34,.405)).length_squared()>1.:return false
+	gleam=.16
+	if mode=="idle":
+		next_call=0.
+		advance(.001)
+	return true
+
 func _ready():
 	voice.bus=&"SFX"
 	add_child(voice)
@@ -30,6 +42,8 @@ func reset(first:=false,still:=false):
 	reduced=still
 	mode="entry" if first and not still else "idle"
 	phase=0.
+	body=Rect2()
+	gleam=0.
 	next_call=10.
 	impact=5.
 	song=6.
@@ -42,6 +56,7 @@ func emit_fx(id:int):
 	sound_played.emit(0 if id==0 else 3,voice.volume_db)
 
 func advance(dt:float):
+	gleam=maxf(0.,gleam-dt)
 	if reduced:return
 	var prev:=phase
 	phase+=dt
@@ -105,7 +120,8 @@ func paint(c:Control,edge:float):
 			c.draw_texture_rect(c.shadow,Rect2(base+p-Vector2(21,5),Vector2(42,10)),false,Color(1,1,1,.94))
 	var rise:=sin(phase*TAU/2.65)*2.4 if mode=="idle" and not reduced else 0.
 	var dest:=Rect2(anchor-Vector2(198.*u,266.5*u+rise),Vector2(500.*u,280.*u+rise))
-	c.draw_texture_rect_region(PAGES[col/28],dest,Rect2(col%4*500,(col%28)/4*280,500,280))
+	body=dest
+	c.draw_texture_rect_region(PAGES[col/28],dest,Rect2(col%4*500,(col%28)/4*280,500,280),Color.WHITE.lerp(Color(1.32,1.19,1.09),gleam/.16))
 	if impact<.59:
 		for s in [-1,1]:
 			for i in 15:

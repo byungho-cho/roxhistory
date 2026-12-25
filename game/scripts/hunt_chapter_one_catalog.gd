@@ -86,7 +86,7 @@ static func field_stats(number:int, species:String, replay:bool) -> Dictionary:
 	var stats:=prey_stats(number,species)
 	if number==4 and replay:
 		stats.hp=roundi(stats.hp*.74)
-		stats.power=roundi(stats.power*.74)
+		stats.power=Early.rating(stats)
 	return stats
 
 static func _base_prey_stats(number:int,species:String,base_hp:int,base_attack:int,base_skill:int,base_power:int)->Dictionary:

@@ -201,6 +201,7 @@ var repeats_in := REPEAT_SECONDS
 var hold_seconds := 0.0
 var bold := FontVariation.new()
 
+var gallery
 func _ready() -> void:
 	name = "HeroLevelUp"
 	touch_voice.name = "HeroTouchVoice"
@@ -226,6 +227,8 @@ func _ready() -> void:
 	make_growth()
 	make_hero_details()
 	make_roster()
+	gallery=preload("res://scripts/gallery272.gd").new()
+	gallery.build(self)
 	app.model.changed.connect(refresh)
 	resized.connect(fit)
 	fit()
@@ -243,7 +246,7 @@ func fit() -> void:
 	var viewport := Rect2(bleed, size / factor)
 	growth_panel.position = Vector2(viewport.position.x+maxf(57.,safe.x/factor),viewport.get_center().y-PANEL_HEIGHT*.5)
 	roster_frame.position=Vector2(viewport.end.x-maxf(48.,safe.x/factor)-ROSTER_WIDTH,growth_panel.position.y)
-	roster_scroll.position=roster_frame.position+Vector2(26,30)
+	roster_scroll.position=roster_frame.position+Vector2(26,55)
 
 	active_background.position = viewport.position
 	active_background.size = viewport.size
@@ -251,6 +254,7 @@ func fit() -> void:
 	fit_valley()
 	skills.position.y = viewport.end.y - DESIGN.y - maxf(0.0, safe.y / factor - 48.0)
 	hero_details.position.y = skills.position.y
+	if gallery:gallery.layout()
 	debug_growth_reset.position.y = 849.0 + skills.position.y
 	var hud_margin := Vector2(maxf(48.0 * factor, safe.x), maxf(48.0 * factor, safe.y))
 	back_button.position = (hud_margin - board.position) / factor
@@ -523,10 +527,12 @@ func make_growth() -> void:
 	growth_hint=text_at(growth_panel,"",Rect2(14,377,335,36),20,Color("dbe9e7"),HORIZONTAL_ALIGNMENT_CENTER)
 	app.picture(upgrade,preload(FINAL_ART+"cta-levelup-gold.png"),Rect2(Vector2.ZERO,upgrade.size)).name="ApprovedCTA"
 	status_plate=panel_at(upgrade,Rect2(Vector2.ZERO,upgrade.size),Color("172930e5"),Color("899995"),2,11)
+	add_gradient(status_plate,Rect2(3,3,305,62),make_ramp([Color("476272"),Color("213847"),Color("132833")],[0.,.28,1.]),9.)
+	panel_at(status_plate,Rect2(6,6,299,56),Color.TRANSPARENT,Color("c2d9e542"),1,7)
 	cta_label=text_at(upgrade,"",Rect2(Vector2.ZERO,upgrade.size),30,CREAM,HORIZONTAL_ALIGNMENT_CENTER,true)
 	upgrade.focus_mode=Control.FOCUS_NONE
 	debug_growth_reset=action(board,Rect2(48,849,122,44),"HeroGrowthResetShortcut",app.confirm_hero_growth_reset.bind(app.close_modal))
-	panel_at(debug_growth_reset,Rect2(0,0,122,44),Color("294651d9"),Color("a0b8b080"),1,10)
+	panel_at(debug_growth_reset,Rect2(0,0,122,44),Color("1c3340ec"),Color("ccb079"),2,12)
 	text_at(debug_growth_reset,"초기화",Rect2(0,0,122,44),20,CREAM,HORIZONTAL_ALIGNMENT_CENTER,true)
 
 
@@ -631,10 +637,10 @@ func make_roster() -> void:
 	place(board,roster_frame,Rect2(ROSTER_X,210.5,280,520));roster_frame.name="HeroRosterFrame"
 	roster_scroll=ScrollContainer.new();roster_scroll.name="HeroRoster";roster_scroll.clip_contents=true
 	roster_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;roster_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	place(board,roster_scroll,Rect2(ROSTER_X+26,240.5,228,364))
+	place(board,roster_scroll,Rect2(ROSTER_X+26,265.5,228,348))
 	roster_content=Control.new();roster_content.mouse_filter=Control.MOUSE_FILTER_IGNORE;roster_content.custom_minimum_size=Vector2(228,364);roster_scroll.add_child(roster_content)
-	var foot:=panel_at(roster_frame,Rect2(18,413,244,86),Color("152c36"),Color("677974"),1,11)
-	roster_count=text_at(foot,"",Rect2(0,0,244,86),24,Color("f3d899"),HORIZONTAL_ALIGNMENT_CENTER,true)
+	var foot:=action(roster_frame,Rect2(18,413,244,86),"AllHeroes",func():gallery.list_all())
+	roster_count=text_at(roster_frame,"",Rect2(10,10,260,46),23,Color("f3d899"),HORIZONTAL_ALIGNMENT_CENTER,true)
 	roster_divider=panel_at(roster_content,Rect2(0,228,228,2),Color("9bb4b082"))
 	for i in DATA.size():
 		var card:=action(roster_content,Rect2(0,0,102,102),"HeroCard"+str(i),choose.bind(i))
@@ -660,14 +666,15 @@ func layout_roster()->void:
 		if HeroGrowth.owns(app.model.state,HeroGrowth.HEROES[i]):owned.append(i)
 		else:locked.append(i)
 	var owned_end:=ceili(owned.size()/2.)*110.-8. if not owned.is_empty() else 0.
-	roster_divider.visible=not owned.is_empty() and not locked.is_empty();roster_divider.position.y=owned_end+16.
+	roster_divider.visible=not owned.is_empty() and not locked.is_empty();roster_divider.position.y=owned_end+11.
 	var bottom:=0.
 	for group in [owned,locked]:
-		var top:=owned_end+28. if group==locked and not owned.is_empty() else 0.
+		var top:=owned_end+22. if group==locked and not owned.is_empty() else 0.
 		for j in group.size():
 			roster[group[j]].position=Vector2((j%2)*126.,top+floori(j/2.)*110.)
 			bottom=maxf(bottom,roster[group[j]].position.y+102.)
-	roster_content.custom_minimum_size=Vector2(228,maxf(364.,bottom))
+	gallery.rare_layer.position.y=bottom+25.
+	roster_content.custom_minimum_size=Vector2(228,bottom+25.+gallery.rows()*110.)
 
 func refresh() -> void:
 	var state: Dictionary = app.model.state
@@ -730,7 +737,7 @@ func refresh() -> void:
 	var owned_count:=0
 	for key in HeroGrowth.HEROES:
 		if HeroGrowth.owns(state,key):owned_count+=1
-	roster_count.text="보유 영웅   %d / %d"%[owned_count,HeroGrowth.HEROES.size()]
+	roster_count.text="보유 영웅   %d / %d"%[owned_count+gallery.bonus_owned(),HeroGrowth.HEROES.size()+gallery.RARE.size()]
 
 	var hero: Array = DATA[selected]
 	hero_name.text = hero[0]
@@ -779,6 +786,8 @@ func refresh() -> void:
 		growth_hint.text="반구대에서 비기를 모으세요"
 		cta_label.text="비기 부족"
 		upgrade.accessibility_name=cta_label.text
+
+	gallery.sync()
 
 func style_chain_skill(available: bool) -> void:
 	skill_back[1].add_theme_stylebox_override("panel",style(Color.TRANSPARENT,Color.TRANSPARENT,0,14))
@@ -944,6 +953,14 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not app.application_active or app.modal:
 		clear_transition_tap()
 		return
+	if gallery and gallery.sheet:
+		if event.is_action_pressed("ui_cancel"):
+			gallery.dismiss()
+			get_viewport().set_input_as_handled()
+		return
+	if gallery and gallery.take(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		if handle_roster_touch(event): return
 		if event.canceled:
@@ -978,6 +995,7 @@ func handle_roster_touch(event: InputEventScreenTouch) -> bool:
 		roster_dragging = false
 		if consumed:
 			for card in roster: card.clear()
+			for card in gallery.added:card.clear()
 			get_viewport().set_input_as_handled()
 		return consumed
 	return false
@@ -1182,7 +1200,7 @@ func reset_swipe() -> void:
 	clear_swipe_hint()
 
 func hero_motion_can_play() -> bool:
-	return app.application_active and is_visible_in_tree() and not app.modal
+	return (not gallery or not gallery.sheet) and app.application_active and is_visible_in_tree() and not app.modal
 
 func hero_video_can_play() -> bool:
 	return hero_motion_can_play() and (not auto_voice_pending or active_foreground.modulate.a > .03)

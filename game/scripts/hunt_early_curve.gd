@@ -14,7 +14,32 @@ const BRACE := 2.
 const PARTIAL := 5.
 const WEAKEN := .60
 
-static func tune(n:int, raw:Dictionary)->Dictionary:
+# Relative UI score only. Same inputs for each fighter, including equipment.
+static func rating(stats:Dictionary)->int:
+	return int(stats.get("hp",0))+10*int(stats.get("attack",0))+int(stats.get("skill",0))
+
+# Final HP adjustments after chapter-specific safety caps. No changes to the
+# first five lessons, percentage-based AUTO, timing, rewards or boss guard.
+const EXTRA := [
+	0,0,0,0,0, 4,4,3,2,3,
+	0,2,2,2,3, 3,3,2,2,3,
+	16,5,3,2,3, 3,3,2,2,2,
+	16,5,3,2,2, 3,3,2,2,2,
+	4,3,2,2,2, 2,2,3,3,2
+]
+
+static func tune(n:int,raw:Dictionary)->Dictionary:
+	var result:=_curve(n,raw)
+	if result.is_empty() or n<1 or n>EXTRA.size():return result
+	result=result.duplicate()
+	result.hp=roundi(float(result.hp)*(100+EXTRA[n-1])/100.)
+	if n==11:
+		result.hp=460
+		result.attack+=1
+	result.power=rating(result)
+	return result
+
+static func _curve(n:int, raw:Dictionary)->Dictionary:
 	if n<1 or n>30 or raw.is_empty(): return raw
 	var chapter:=floori((n-1)/10.)
 	var stats:=raw.duplicate()

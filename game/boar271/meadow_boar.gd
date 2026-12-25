@@ -23,6 +23,7 @@ var last_idx:=-1
 var camera_delta:=0.
 var consumed:={}
 var repeat_in:=10.
+var touch_flash:Tween
 var pressed_id:=-99
 
 func _ready():
@@ -97,7 +98,11 @@ func hit(event:InputEvent)->bool:
 			if button.is_visible_in_tree() and button.get_global_rect().has_point(event.position):return false
 	if is_instance_valid(h.enemy_info) and h.enemy_info.is_visible_in_tree() and h.enemy_info.get_global_rect().has_point(event.position):return false
 	pressed_id=id
-	react(false)
+	if touch_flash and touch_flash.is_valid():touch_flash.kill()
+	h.boar.self_modulate=Color(1.32,1.19,1.09)
+	touch_flash=h.boar.create_tween()
+	touch_flash.tween_property(h.boar,"self_modulate",Color.WHITE,.16)
+	if mode in ["idle","dip"]:react(true)
 	return true
 
 func stand_down():

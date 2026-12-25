@@ -315,7 +315,7 @@ func build_roster() -> void:
 		var level := int(HeroGrowth.read(app.model.state, id).level) if is_owned else 1
 		var stats := HeroGrowth.equipped(app.model.state, id, level)
 		# Match the current preparation screen's combat power calculation.
-		var values := [int(stats.hp) * int(HeroGrowth.Duel.SKILLS.thrust.damage), int(stats.hp), int(stats.attack)]
+		var values := [preload("res://scripts/hunt_early_curve.gd").rating(stats), int(stats.hp), int(stats.attack)]
 		for col in values.size():
 			var value := label(row, str(values[col]), Rect2(246+col*43,22,43,29), 15, STAT_COLORS[col], roster_bold)
 			value.name = "HuntPartyStat%d" % col
