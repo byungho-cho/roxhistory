@@ -46,7 +46,6 @@ var panel_x := 0.0
 var closing := 1.0
 var opening := 1.0
 var strip := 0.0
-var pan_strip := 0.0
 var hits := []
 var textures := {}
 var active_inputs := {}
@@ -59,7 +58,59 @@ var glide: Tween
 
 var relief
 var ship
-const SHIFT=.94
+var shown_era:=0
+var landing:=false
+var start_strip:=0.
+var drag_strip:=0.
+var elapsed:=0.
+var duration:=0.
+var preview_alpha:=1.
+var hold_time:=0.
+var pad:=Vector2.ZERO
+var bleed:=Vector2.ZERO
+var extra:=Vector2.ZERO
+var fit:=1.
+signal preview_changed(amount:float)
+
+# Rendering fills the viewport. Cards stay in logical units around its center.
+static func inset_for(view:Vector2)->Vector2:
+	var safe=preload("res://scripts/runtime_viewport_layout.gd").startup_controls_rect(view)
+	var margin=safe.position.max(view-safe.end).min(view*.18)
+	return margin.max(Vector2(14,9))
+
+func fit_view(view:Vector2,unit:float,inset:Vector2):
+	if unit<=0. or view.x<96. or view.y<96.:return
+	cancel_input()
+	size=view/unit
+	pad=(size-SIZE)*.5
+	bleed=(inset/unit).min(pad.max(Vector2.ZERO))
+	extra=(pad-bleed).max(Vector2.ZERO)
+	fit=maxf((size.x+3.)/SIZE.x,(size.y+3.)/SIZE.y)
+	cached_index=-1
+	last_card_pos.clear()
+	set_camera(camera)
+
+func pixels(z:float)->Vector2:
+	return SIZE/EXTENT*(fit+maxf(1.,fit*.72)*(z-1.))
+
+func place_buttons(host:Control):
+	for item in host.get_children():
+		if item.name in ["Return","RegionBack"]:item.position=Vector2(22,17)-extra
+		if item.name=="Records":item.position=Vector2(1130,601)+extra
+		if item.name=="Cards":item.position=Vector2(16-extra.x,601+extra.y)
+		if item.name=="ReopenAmsa":item.position=Vector2(957,27)+Vector2(extra.x,-extra.y)
+
+func _border():
+	# Stretch only plain stretches of the gradient between the painted controls.
+	var art=tex("decor")
+	var sx=[0.,10.,398.,886.,1272.,1280.]
+	var sy=[0.,8.,153.,325.,708.,720.]
+	var dx=[-pad.x-1.,10.-extra.x,398.-extra.x,886.+extra.x,1272.+extra.x,1280.+pad.x+1.]
+	var dy=[-pad.y-1.,8.-extra.y,153.-extra.y,325.+extra.y,708.+extra.y,720.+pad.y+1.]
+	for y in 5:
+		for x in 5:
+			draw_texture_rect_region(art,Rect2(dx[x],dy[y],dx[x+1]-dx[x],dy[y+1]-dy[y]),Rect2(sx[x],sy[y],sx[x+1]-sx[x],sy[y+1]-sy[y]))
+
 
 func _ready():
 	relief=preload("res://atlas263/relief267.gd").new()
@@ -88,7 +139,9 @@ func start_at(index:int, close_view:bool=false):
 	cancel_input()
 	era=clampi(index,0,6)
 	previous=era
+	shown_era=era
 	strip=era
+	landing=false
 	camera=HOME if close_view else WIDE
 	selected=-1
 	old_panel=""
@@ -103,11 +156,11 @@ static func project_x(x:float)->float:
 	return remap(x,INFO.raw[i],INFO.raw[i+1],INFO.screen[i],INFO.screen[i+1])
 
 func point(x:float,y:float)->Vector2:
-	return (Vector2(project_x(x),y)-Vector2(camera.x,camera.y))/EXTENT*SIZE*camera.z+SIZE*0.5
+	return (Vector2(project_x(x),y)-Vector2(camera.x,camera.y))*pixels(camera.z)+SIZE*0.5
 
 func set_camera(c:Vector3):
 	var z=clampf(c.z,1.0,2.65)
-	var h=EXTENT*0.5/z
+	var h=size*.5/pixels(z)
 	camera=Vector3(clampf(c.x,h.x,EXTENT.x-h.x),clampf(c.y,h.y,EXTENT.y-h.y),z)
 	refresh_map()
 
@@ -136,23 +189,37 @@ func dismiss():
 	set_process(true)
 	queue_redraw()
 
+func present(value:float):
+	strip=clampf(value,0.,6.)
+	previous=floori(strip)
+	shown_era=ceili(strip)
+	fade=strip-previous if previous!=shown_era else 1.
+	var alpha=1.-smoothstep(0.,.46,absf(strip-era))
+	if alpha!=preview_alpha:
+		preview_alpha=alpha
+		preview_changed.emit(alpha)
+	refresh_map()
+
+func settle_strip():
+	start_strip=strip
+	elapsed=0.
+	duration=clampf(absf(strip-era)*.32,.10,.48)
+	landing=not reduced_motion and not is_equal_approx(strip,float(era))
+	if not landing:present(era)
+	set_process(true)
+
 func browse(index:int):
 	if glide:glide.kill()
 	var next=clampi(index,0,6)
-	pan_strip=0.0
-	if next==era:
-		queue_redraw()
-		return
-	cancel_input()
-	dismiss()
-	previous=era if fade>=.5 else previous
-	last_card_pos=[]
-	era=next
-	fade=1.0 if reduced_motion else 0.0
-	hits.clear()
-	browsing_changed.emit(era)
-	set_process(true)
-	queue_redraw()
+	if next!=era:
+		var fading=preview_alpha<.99
+		dismiss()
+		if fading:old_panel=""
+		last_card_pos.clear()
+		era=next
+		hits.clear()
+		browsing_changed.emit(era)
+	settle_strip()
 
 func select_site(i:int):
 	if i<0 or i>=INFO.sites[era].size(): return
@@ -176,23 +243,33 @@ func focus_selected():
 	var row=INFO.sites[era][selected]
 	var z=maxf(2.35,camera.z)
 	var aim=Vector2(499,338)
-	var ctr=Vector2(project_x(row[2]),row[3])+(SIZE*.5-aim)*EXTENT/SIZE/z
+	var ctr=Vector2(project_x(row[2]),row[3])+(SIZE*.5-aim)/pixels(z)
 	smooth_to(Vector3(ctr.x,ctr.y,z))
 	set_process(true)
 	queue_redraw()
 
 func _process(dt):
 	if selected>=0 and not reduced_motion: pulse=fmod(pulse+dt*.65,1.)
-	fade=minf(1.0,fade+dt/SHIFT)
-	strip=lerpf(previous,era,smoothstep(0.0,0.37,fade*SHIFT))
+	if not active_inputs.is_empty() and blocked.is_valid() and blocked.call():
+		cancel_input()
+	if gesture in ["tap","zoom"] and action in ["plus","minus"]:
+		hold_time+=dt
+		if hold_time>=.31:
+			gesture="zoom"
+			var z=clampf(camera.z*exp((.87 if action=="plus" else -.87)*minf(dt,.05)),1.,2.65)
+			if z!=camera.z:set_camera(Vector3(camera.x,camera.y,z))
+			if z>=2.65 or z<=1.:gesture="hold"
+	if landing:
+		elapsed+=dt
+		var q=clampf(elapsed/duration,0.,1.)
+		landing=q<1.
+		present(lerpf(start_strip,era,1.-pow(1.-q,3.)) if landing else float(era))
 	closing=minf(1.0,closing+dt/0.19)
 	opening=minf(1.0,opening+dt/0.26)
-	if closing>=1.0: old_panel=""
-	if minf(fade,minf(opening,closing))>=1.0 and previous!=era:
-		previous=era
+	if closing>=1.0:old_panel=""
+	if not landing and gesture=="" and minf(opening,closing)>=1.0:
 		for key in textures.keys():
-			if key.begins_with("area") and key!="area"+str(era): textures.erase(key)
-	if minf(fade,minf(opening,closing))>=1.0:
+			if key.begins_with("area") and key!="area"+str(era):textures.erase(key)
 		set_process(selected>=0 and not reduced_motion)
 	refresh_map()
 
@@ -326,8 +403,8 @@ func draw_panel(key:String,x:float,a:float):
 	draw_texture(tex(key),Vector2(913+x+(1.0-a)*(38 if x==0 else -38),189+(1.0-a)*8),Color(Color.WHITE,a))
 
 func draw_ribbon():
-	var pos=clampf(strip-pan_strip/157.0,0.0,6.0)
-	var offset=640-clampf(strip,2,4)*157+pan_strip*0.84
+	var pos=strip
+	var offset=640-clampf(strip,2,4)*157
 	draw_line(Vector2(179,629),Vector2(1101,629),Color("d7bb8690"),1.5,true)
 	for i in 7:
 		var x=offset+i*157
@@ -348,52 +425,54 @@ func draw_ribbon():
 			diamond(Vector2(x,629),4+k*4,Color("ffd376"))
 			if k>.95 and not reduced_motion:diamond(Vector2(x,629),7,Color(1,1,.9,.85*sin(PI*fade)))
 		label(INFO.eras[i],Vector2(x,660),roundi(22+k*3),Color("ffdf91" if k>0.5 else "eee8d8"))
-		hits.append([Rect2(x-77,603,154,107),"era"+str(i)])
+		hits.append([Rect2(x-77,603+extra.y,154,107),"era"+str(i)])
 	for d in [-1,1]:
 		var x=640+d*452
 		var opacity=0.24 if era+d<0 or era+d>6 else 1.0
 		draw_polyline(PackedVector2Array([Vector2(x-d*7,644),Vector2(x+d*3,654),Vector2(x-d*7,664)]),Color(Color("ffe6af"),opacity),3,true)
-		hits.append([Rect2(x-30,620,60,72),"prev" if d<0 else "next"])
+		hits.append([Rect2(x-30,620+extra.y,60,72),"prev" if d<0 else "next"])
 
 func _draw():
 	cards.clear()
 	hits.clear()
-	draw_set_transform(Vector2.ZERO,0,size/SIZE)
+	draw_set_transform(pad)
 	var f=smoothstep(0.0,1.0,fade)
-	for pair in [[previous,1-f],[era,f]]:
+	for pair in [[previous,1-f],[shown_era,f]]:
 		var idx=pair[0]
 		if idx==2 and pair[1]>0.01:
 			var p=point(INFO.gaya[0],INFO.gaya[1])
 			if Rect2(30,50,1170,530).has_point(p): label("가야",p,23,Color(Color("fff4e2"),pair[1]))
-	if fade<.38:draw_pins(previous,1.-smoothstep(0.,.38,fade),false)
-	if fade>.29:draw_pins(era,smoothstep(.29,.72,fade),true)
+	var front=previous if fade<.5 else shown_era
+	var visibility=1. if previous==shown_era else smoothstep(.0,.44,absf(fade-.5))
+	if visibility>.001:draw_pins(front,visibility,front==era)
 	ship.sync()
-	draw_texture(tex("decor"),Vector2.ZERO)
-	var title_a=1.-smoothstep(0.,.20,fade) if fade<.20 else smoothstep(.20,.5,fade)
-	if previous==era:title_a=1.
-	label(INFO.eras[previous if fade<.20 else era],Vector2(640,50),30,Color(Color("fff2cb"),title_a))
+	_border()
+	label(INFO.eras[front],Vector2(640,50-extra.y),30,Color(Color("fff2cb"),maxf(.32,visibility)))
+
 	var locked=[camera.z>=2.6499,camera.z<=1.0001,camera.is_equal_approx(WIDE)]
 	for j in 3:
-		if locked[j]:draw_circle(Vector2(56,412+j*71),29,Color("102638aa"),true,-1,true)
-		hits.append([Rect2(22,379+j*71,68,66),"block" if locked[j] else ["plus","minus","home"][j]])
+		if locked[j]:draw_circle(Vector2(56-extra.x,412+extra.y+j*71),29,Color("102638aa"),true,-1,true)
+		hits.append([Rect2(22-extra.x,379+extra.y+j*71,68,66),"block" if locked[j] else ["plus","minus","home"][j]])
 	if not old_panel.is_empty(): draw_panel(old_panel,old_x,1-smoothstep(0,1,closing))
-	if selected>=0 and era!=external_era:
-		draw_panel("panel"+str(INFO.sites[era][selected][1]),panel_x,smoothstep(0,1,opening))
+	if selected>=0 and era!=external_era and preview_alpha>.01:
+		draw_set_transform(pad,0,Vector2.ONE)
+		draw_panel("panel"+str(INFO.sites[era][selected][1]),panel_x,preview_alpha*smoothstep(0,1,opening))
 		hits.append([Rect2(934+panel_x,230,305,349),"block"])
 		hits.append([Rect2(1180+panel_x,250,62,64),"close"])
-		if opening>.85:
+		if opening>.85 and preview_alpha>.85:
 			if era>opened_era:
 				draw_texture_rect(SILVER,Rect2(989+panel_x,521,34,34),false)
 				draw_string(BODY,Vector2(1032+panel_x,546),"시대 개막 전",HORIZONTAL_ALIGNMENT_CENTER,133,24,Color("553b29"))
 			else:diamond(Vector2(1087+panel_x,538),7,Color("97582d"))
+	draw_set_transform(pad+Vector2(0,extra.y))
 	draw_ribbon()
 
 func artifact_rect(key:String)->Rect2:
-	if cards.has(key):return get_global_transform()*cards[key]
+	if cards.has(key):return get_global_transform()*Rect2(cards[key].position+pad,cards[key].size)
 	if era!=0 or not INFO.ids[0].has(key):return Rect2()
 	var row=INFO.sites[0][INFO.ids[0].find(key)]
 	var c=(point(row[2],row[3])+Vector2(row[4],row[5])).clamp(Vector2(140,154),Vector2(1180,541))
-	return get_global_transform()*Rect2(c-Vector2(76,55),Vector2(152,128))
+	return get_global_transform()*Rect2(pad+c-Vector2(76,55),Vector2(152,128))
 
 func hit(p:Vector2)->String:
 	for j in range(hits.size()-1,-1,-1):
@@ -421,18 +500,25 @@ func zoom_at(c:Vector3,base:Vector2,p:Vector2,ratio:float):
 		zoom_in_site.emit(key)
 		return
 	var z=clampf(c.z*ratio,1.0,2.65)
-	var now=Vector2(c.x,c.y)+((base-SIZE*0.5)/c.z-(p-SIZE*0.5)/z)*EXTENT/SIZE
+	var now=Vector2(c.x,c.y)+((base-SIZE*0.5)/pixels(c.z)-(p-SIZE*0.5)/pixels(z))
 	set_camera(Vector3(now.x,now.y,z))
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and not active_inputs.is_empty():cancel_input()
 
 func cancel_input():
 	active_inputs.clear()
 	gesture=""
-	pan_strip=0
+	hold_time=0.
+	action=""
+	landing=false
+	if strip!=era:present(era)
 	if glide: glide.kill()
 	queue_redraw()
 
 func press(id:int,p:Vector2):
 	if active_inputs.size()>=2: return
+	hold_time=0.
 	if glide and hit(p)!="block": glide.kill()
 	active_inputs[id]=p
 	origin=camera
@@ -440,11 +526,12 @@ func press(id:int,p:Vector2):
 		var pair=active_inputs.values()
 		start=(pair[0]+pair[1])*0.5
 		distance=maxf(1.0,pair[0].distance_to(pair[1]))
-		pan_strip=0
+		if gesture=="slide":settle_strip()
 		gesture="pinch"
 	else:
 		start=p
 		action=hit(p)
+		if action in ["plus","minus"]:set_process(true)
 		gesture="tap"
 
 func move(id:int,p:Vector2):
@@ -454,11 +541,15 @@ func move(id:int,p:Vector2):
 		var pair=active_inputs.values()
 		zoom_at(origin,start,(pair[0]+pair[1])*0.5,pair[0].distance_to(pair[1])/distance)
 		return
+	if gesture in ["tap","zoom"] and action in ["plus","minus"]:
+		if hit(p)!=action:gesture="hold"
+		return
 	if gesture=="tap" and start.distance_to(p)>7:
-		gesture="slide" if start.y>=596 else ("hold" if action=="block" else "pan")
+		gesture="slide" if start.y>=596+extra.y else ("hold" if action=="block" else "pan")
+		drag_strip=strip
 	if gesture=="slide":
-		pan_strip=clampf(p.x-start.x,-345,345)
-		queue_redraw()
+		landing=false
+		present(drag_strip+(start.x-p.x)/157.)
 	elif gesture=="pan": zoom_at(origin,start,p,1.0)
 
 func release(id:int,p:Vector2):
@@ -469,8 +560,8 @@ func release(id:int,p:Vector2):
 	if finished=="tap" and p.distance_to(start)<=12: activate(action)
 	if finished=="slide":
 		var dx=p.x-start.x
-		pan_strip=0.0
-		if absf(dx)>30: browse(era-signi(roundi(dx))*maxi(1,roundi(absf(dx)/157)))
+		if absf(dx)>30:browse(era-signi(roundi(dx))*maxi(1,roundi(absf(dx)/157)))
+		else:settle_strip()
 		queue_redraw()
 
 func _gui_input(event:InputEvent):
@@ -480,9 +571,14 @@ func _gui_input(event:InputEvent):
 	if event.device==InputEvent.DEVICE_ID_EMULATION: return
 	if not (event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag): return
 	if size.x<=0 or size.y<=0: return
-	var p=event.position*SIZE/size
+	var p=event.position-pad
 	if event is InputEventScreenTouch:
-		if event.canceled: cancel_input()
+		if event.canceled:
+			if gesture=="slide":
+				active_inputs.clear()
+				gesture=""
+				settle_strip()
+			else:cancel_input()
 		elif event.pressed: press(event.index,p)
 		else: release(event.index,p)
 	elif event is InputEventScreenDrag: move(event.index,p)

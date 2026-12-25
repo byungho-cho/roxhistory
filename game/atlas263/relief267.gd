@@ -27,11 +27,11 @@ func sync():
   screen=atlas.size
   queue_redraw()
  var src=atlas.previous
- var dest=atlas.era
+ var dest=atlas.shown_era
  if dest!=dest_era or src!=origin_era:
   dest_era=dest
   origin_era=src
-  start_grade=current_grade if src!=dest else dest/6.
+  start_grade=src/6.
   var a=atlas.tex("area"+str(src)) if src>0 else TERRAIN
   var b=atlas.tex("area"+str(dest)) if dest>0 else TERRAIN
   dye.set_shader_parameter("old_lands",a)
@@ -46,7 +46,7 @@ func sync():
   dye.set_shader_parameter("blend",f)
 
 func _draw():
- draw_set_transform(Vector2.ZERO,0,atlas.size/atlas.SIZE)
+ draw_set_transform(atlas.pad)
  var cuts=DATA.MAP.raw
  for i in 3:
   var a=atlas.point(cuts[i],0)

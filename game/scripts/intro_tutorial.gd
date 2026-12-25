@@ -47,6 +47,12 @@ func sync_controls()->void:
 	var focus:bool=guided and (idx in [0,1,2] or (focused and receiving))
 	var build:bool=focus and idx==2 and not app.modal and not app.choosing_plot and app.model.pending_construction_count("chief")==0 and app.model.chief_level()==0
 	if build and receiving and app.chrome.story_receipts.back().time<.74:build=false
+	if focus:
+		# Other HUD owners can restore their entries after this tutorial starts.
+		for entry in [app.stage.get_node_or_null("JournalButton"),app.stage.get_node_or_null("FolioEntry"),app.stage.get_node_or_null("RecenterCamera"),app.map_toggle]:
+			if is_instance_valid(entry) and entry.visible:
+				if not restore_controls.has(entry):restore_controls.append(entry)
+				entry.hide()
 	if focus==focused and build==build_only:return
 	var was_focused:=focused
 	focused=focus
@@ -57,7 +63,7 @@ func sync_controls()->void:
 		app.quest_hud.arrow.hide()
 		app.chrome.guide_only=true
 		app.chrome.queue_redraw()
-		for c in [app.stage.get_node_or_null("JournalButton"),app.stage.get_node_or_null("RecenterCamera"),app.stage.get_node_or_null("LabEntry"),app.stage.get_node_or_null("SettingsButton"),app.map_toggle,app.debug_shortcut]:
+		for c in [app.stage.get_node_or_null("LabEntry"),app.debug_shortcut]:
 			if is_instance_valid(c) and c.visible:
 				restore_controls.append(c)
 				c.hide()
@@ -290,6 +296,8 @@ func _ready()->void:
 	prompt_box.shadow_size=4
 	shade=ColorRect.new()
 	shade.show_behind_parent=true
+	shade.z_as_relative=false
+	shade.z_index=29
 	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	shade.material=ShaderMaterial.new()
 	shade.material.shader=preload("res://scripts/guide_focus.gdshader")

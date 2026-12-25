@@ -10,7 +10,7 @@ static func show(a,i):
 	var map=preload("res://atlas263/atlas.gd").new()
 	map.name="AtlasBase"
 	e.add_child(map)
-	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	map.size=map.SIZE
 	map.reduced_motion=a.app.reduced_ui_motion()
 	map.blocked=func():return a.closed or a.busy or a.layer162!="" or is_instance_valid(a.film_panel)
 	map.external_era=2 if a.country_pick else (1 if a.choosing and i==1 else -1)
@@ -24,6 +24,10 @@ static func show(a,i):
 	back.enable_art_feedback()
 	if not a.country_pick:
 		map.shortcut(e,true,a.library)
+	map.preview_changed.connect(func(opacity):
+		var court=e.get_node_or_null("Court165")
+		if court:court.modulate.a=opacity)
+	a.layout()
 	if a.review:
 		a.review=false
 		a.app.dawn158.review(a.text_at(e,"",Rect2(95,542,1090,62),25))

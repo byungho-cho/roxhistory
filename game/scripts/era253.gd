@@ -109,13 +109,19 @@ func open(owner,mode:String,index:int):
 		atlas(index if index>=0 else current)
 
 func layout():
+	if root.size.x<96. or root.size.y<96.:return
 	if is_instance_valid(film_panel):fit_movie()
 	if not is_instance_valid(page):return
 	var box=Vector2(1280,720)
-	var safe=Vector2(app.safe)
+	var field=page.get_node_or_null("AtlasBase")
+	var safe=preload("res://atlas263/atlas.gd").inset_for(root.size) if field else Vector2(app.safe).min(root.size*.18)
 	var scale_factor=minf((root.size.x-2*safe.x)/box.x,(root.size.y-2*safe.y)/box.y)
 	page.scale=Vector2.ONE*scale_factor
 	page.position=(root.size-box*scale_factor)*.5
+	if field:
+		field.position=-page.position/scale_factor
+		field.fit_view(root.size,scale_factor,safe)
+		field.place_buttons(page)
 
 func rect(parent,area:Rect2,c:Color):
 	var p=ColorRect.new()

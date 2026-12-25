@@ -417,6 +417,17 @@ func queue_layout() -> void:
 	call_deferred("relayout")
 
 func relayout() -> void:
+	var view:=get_viewport().get_visible_rect().size
+	if view.x<96. or view.y<96.:
+		rebuilding=false
+		return
+	if screen=="region" and is_instance_valid(region_selection):
+		update_window_layout()
+		refresh_viewport_metrics()
+		region_selection.cancel_input()
+		region_selection.refit()
+		rebuilding=false
+		return
 	if screen in ["hunt","intro","title"]:
 		if screen == "title":
 			update_window_layout()
@@ -430,6 +441,10 @@ func relayout() -> void:
 		if screen == "hero_level_up" and is_instance_valid(hero_level_up): hero_level_up.fit()
 		rebuilding=false
 		return
+	var overview_state:Dictionary={}
+	if screen=="play" and world_map_open and is_instance_valid(world_map) and world_map.country_ready():
+		overview_state=world_map.overview.snapshot()
+		overview_state["pin"]=world_map.overview.markers.selected
 	var history_version: String = overlay.get_meta("update_history_version","") if is_instance_valid(overlay) else ""
 	var history_scroll := 0
 	var history_after_update := false
@@ -447,6 +462,20 @@ func relayout() -> void:
 		close_modal(guide_pages.is_empty())
 	cancel_task()
 	show_screen(screen)
+	if not overview_state.is_empty() and screen=="play" and not world_map_open:
+		switch_map_scene()
+		atlas.local_visibility(true)
+		world_map.zoom=world_map.FAR
+		world_map.update_overview()
+		var map=world_map.overview.markers
+		map.start_at(overview_state.era263)
+		if overview_state.pin>=0:
+			var owner=world_map.overview
+			owner.suppress_story=true
+			map.select_site(overview_state.pin)
+			owner.suppress_story=false
+			map.cancel_input()
+		map.set_camera(overview_state.camera263)
 	if not guide_pages.is_empty():
 		show_character_guide(guide_pages[0].title,guide_pages[0].body,Callable(),false,guide_pages[0].get("village_step",-2))
 		overlay.pages.assign(guide_pages.slice(1))

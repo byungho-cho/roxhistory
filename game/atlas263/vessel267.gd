@@ -56,9 +56,9 @@ func location(idx):
 
 func sync():
  var pct=atlas.fade
- var idx=atlas.previous if pct<.46 else atlas.era
- strength=(1.-smoothstep(0.,.46,pct)) if pct<.46 else smoothstep(.4,.94,pct)
- if atlas.previous==atlas.era:strength=1.
+ var idx=atlas.previous if pct<.5 else atlas.shown_era
+ strength=(1.-smoothstep(0.,.46,pct)) if pct<.5 else smoothstep(.5,.94,pct)
+ if atlas.previous==atlas.shown_era:strength=1.
  current=idx
  watercraft=BERTH.has(current)
  var station=location(current)
@@ -69,8 +69,10 @@ func sync():
   dim=BOXES[current].size*diameter/BOXES[current].size.x
  else:
   dim=MONUMENT[current].size*HEIGHT[current]*LAND_SCALE*k/MONUMENT[current].size.y
- scale=atlas.size/atlas.SIZE
- position=projected*scale
+ if current in [4,6]:
+  var site=atlas.INFO.sites[current][0]
+  projected=atlas.point(site[2],site[3])+Vector2(dim.x*.5+15.,3.)
+ position=projected+atlas.pad
  var bound=Rect2(projected-Vector2(dim.x*.5,dim.y*(DRAFT[current] if watercraft else .93)),dim)
  var visible_area=Rect2(87,86,1127,510)
  var edge=minf(minf(bound.position.x-visible_area.position.x,bound.position.y-visible_area.position.y),minf(visible_area.end.x-bound.end.x,visible_area.end.y-bound.end.y))

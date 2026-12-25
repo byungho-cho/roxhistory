@@ -211,9 +211,8 @@ func reveal_standard_hud(fraction:float)->void:
 func resource_rail_rect() -> Rect2:
 	var k:=VillageHudArt.factor(app)
 	var edge:=VillageHudArt.inset(app)
-	# Clear the settings button before the utility counters appear.
-	var slide:=0. if guide_only else minf(1.,hud_reveal/.68)
-	return Rect2(Vector2(app.w-edge.x-lerpf(632.,720.,slide)*k,edge.y+4.77*k),RESOURCE_RAIL_SIZE*k)
+	# Reserve the settings slot even during guided gathering.
+	return Rect2(Vector2(app.w-edge.x-720.*k,edge.y+4.77*k),RESOURCE_RAIL_SIZE*k)
 
 func slot(kind: String) -> Rect2:
 	var index := RESOURCE_KEYS.find(kind)

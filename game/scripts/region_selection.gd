@@ -85,13 +85,12 @@ func _init(owner_app:Node,snapshot_state:Dictionary={}) -> void:
 	app=owner_app;saved=snapshot_state;name="RegionSelection"
 
 func _ready() -> void:
-	size=Vector2(app.w,app.h);mouse_filter=Control.MOUSE_FILTER_IGNORE;clip_contents=true
-	var safe=Vector2(app.safe)
-	ui_factor=minf((size.x-2*safe.x)/1280.,(size.y-2*safe.y)/720.)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);mouse_filter=Control.MOUSE_FILTER_IGNORE;clip_contents=true
+	ui_factor=maxf(.01,minf(size.x/1280.,size.y/720.))
 	origin=(size-Atlas.SIZE*ui_factor)*.5
 	var bg=ColorRect.new()
 	bg.color=Color("051820")
-	bg.size=size
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter=MOUSE_FILTER_IGNORE
 	add_child(bg)
 	markers=Atlas.new()
@@ -156,6 +155,23 @@ func _ready() -> void:
 		add_child(tour)
 		tour.build(self,null)
 	if saved.get("arming",false):_guard_start()
+	markers.preview_changed.connect(func(a):
+		if details.shown:details.modulate.a=a)
+	resized.connect(refit)
+	refit()
+
+func refit():
+	if size.x<96. or size.y<96. or not is_instance_valid(ui_root):return
+	var safe=Atlas.inset_for(size)
+	ui_factor=minf((size.x-2.*safe.x)/1280.,(size.y-2.*safe.y)/720.)
+	origin=(size-Atlas.SIZE*ui_factor)*.5
+	markers.position=Vector2.ZERO
+	markers.scale=Vector2.ONE*ui_factor
+	markers.fit_view(size,ui_factor,safe)
+	ui_root.position=origin
+	ui_root.scale=Vector2.ONE*ui_factor
+	markers.place_buttons(ui_root)
+
 
 func input_blocked()->bool:
 	if app.modal or not app.application_active or is_instance_valid(app.intro_cloud) or is_instance_valid(app.era_view):return true
@@ -167,6 +183,7 @@ func map_point(key:String)->Vector2:return marker_rect(key).get_center()
 
 func show_card(key:String,animate:bool):
 	selected=key
+	details.modulate.a=1.
 	panel_visible=true
 	reopen.hide()
 	details.position.x=100 if markers.panel_x<0 else 915

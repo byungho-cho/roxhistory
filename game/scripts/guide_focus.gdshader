@@ -8,7 +8,7 @@ uniform float clock;
 void fragment(){
 	vec2 p=UV*dimensions;
 	float d=length((p-focus)/spread);
-	float mask=smoothstep(.88,2.18,d)*smoothstep(90.,165.,p.y);
+	float mask=smoothstep(.88,2.18,d);
 	float rim=exp(-4.0*(d-.74)*(d-.74));
 	float warm=(.12+.016*sin(clock*4.2))*rim;
 	float a=.32*mask;
