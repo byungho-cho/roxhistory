@@ -196,7 +196,7 @@ func render(title: String, description: String, note: String, current: String, n
 		var info: Variant = controller.get("candidate")
 		if info is Dictionary:
 			notes_version = str(info.get("version",""))
-	notes_button.visible = not PATCH_NOTES.rows(notes_version).is_empty()
+	notes_button.visible = not PATCH_NOTES.rows(notes_version).is_empty() or not _offered_notes(notes_version).is_empty()
 	var status_only:=next.is_empty() and not downloading
 	var gap:=0.0 if status_only else 50.0
 	body.position.y=72.0
@@ -213,11 +213,19 @@ func render(title: String, description: String, note: String, current: String, n
 	set_action(close_button,secondary_art,secondary,x,180 if both else single_width)
 	set_action(update_button,primary_art,primary,x+192 if both else x,180 if both else single_width)
 
+func _offered_notes(version: String) -> Array:
+	if version.is_empty() or not PATCH_NOTES.rows(version).is_empty():return []
+	var controller := get_parent().get_parent()
+	if not "candidate" in controller:return []
+	var offer: Dictionary = controller.candidate
+	if offer.get("version") != version or not offer.get("notes") is Array:return []
+	return offer.notes.filter(func(line):return line is String and not line.strip_edges().is_empty())
+
 func show_notes(version := "") -> void:
 	var selected_version := version if not version.is_empty() else notes_version
 	if PATCH_NOTES.recent_versions(selected_version).is_empty() or is_instance_valid(notes_panel):
 		return
-	notes_panel = preload("res://patch_test/patch_history.gd").new(selected_version,close_notes)
+	notes_panel = preload("res://patch_test/patch_history.gd").new(selected_version,close_notes,_offered_notes(selected_version))
 	get_parent().get_parent().add_child(notes_panel)
 
 func close_notes() -> void:

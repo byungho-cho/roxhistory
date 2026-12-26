@@ -88,6 +88,17 @@ $name = "Roxhistory_${base}_to_${version}.pck"
 $pack = Join-Path $directory $name
 $payloadPath = Join-Path $directory "manifest-$version.json"
 $payload = [ordered]@{ base=$base; base_commit=$baseCommit; runtime=$runtime; version=$version; commit=$commit }
+if (!$InitializeChannel -and !$Windows -and !$LegacyAndroid379 -and !$LegacyAndroid433) {
+    # One literal string per note, as in patch_notes.gd. Include them in the signed offer.
+    $catalog = Get-Content -Raw -Encoding UTF8 (Join-Path $GameRepo 'game/patch_test/patch_notes.gd')
+    $pattern = '(?ms)^\s*"' + [regex]::Escape($version) + '"\s*:\s*\[((?:[^"\]]|"(?:\\.|[^"\\])*")*)\]'
+    $entry = [regex]::Match($catalog, $pattern)
+    $lines = @([regex]::Matches($entry.Groups[1].Value, '"(?:\\.|[^"\\])*"') | ForEach-Object {
+        $_.Value | ConvertFrom-Json
+    } | Where-Object { ![string]::IsNullOrWhiteSpace($_) })
+    if (!$lines.Count) { throw "Missing update notes for $version in game/patch_test/patch_notes.gd" }
+    $payload.notes = $lines
+}
 if ($InitializeChannel) {
     $payload.patch_available = $false
     if ($base -in @('0.313.313','0.315.315','0.339.339') -and !$BaselinePinManifest) { throw 'Provide the exact native APK reference pin to initialize this baseline.' }
@@ -211,6 +222,7 @@ try {
 $index = Join-Path $directory 'latest.json'
 @{ payload=[Convert]::ToBase64String([IO.File]::ReadAllBytes($payloadPath)); signature=$signature } |
     ConvertTo-Json -Compress | Set-Content -LiteralPath $index -Encoding utf8NoBOM
+if ((Get-Item -LiteralPath $index).Length -gt 8192) { throw 'Signed update index exceeds the client limit of 8192 bytes.' }
 Write-Output "Patch $version ($size bytes), source $commit"
 
 if (-not $Publish) { return }

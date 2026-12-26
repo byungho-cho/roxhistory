@@ -14,7 +14,10 @@ var paper: Control
 var margins: MarginContainer
 var scroll: ScrollContainer
 
-func _init(current_version: String, close: Callable) -> void:
+var offered: Array
+
+func _init(current_version: String, close: Callable, preview: Array = []) -> void:
+	offered = preview
 	version = current_version
 	dismiss = close
 
@@ -57,6 +60,9 @@ func _ready() -> void:
 	bold.base_font = FigmaArt.NOTO
 	bold.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):580.0}
 	var versions := NOTES.recent_versions(version)
+	if not offered.is_empty() and not versions.has(version):
+		versions.push_front(version)
+		versions = versions.slice(0,20)
 	for item in versions:
 		var section := VBoxContainer.new()
 		section.add_theme_constant_override("separation",4)
@@ -93,7 +99,7 @@ func _ready() -> void:
 		var bullets := VBoxContainer.new()
 		bullets.add_theme_constant_override("separation",3)
 		indent.add_child(bullets)
-		for line: String in NOTES.rows(item):
+		for line: String in (offered if item == version and not offered.is_empty() else NOTES.rows(item)):
 			var bullet := text_label("• "+line,17,bold)
 			bullet.add_theme_constant_override("line_spacing",1)
 			bullets.add_child(bullet)
