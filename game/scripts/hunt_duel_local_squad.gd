@@ -2082,7 +2082,7 @@ func _begin(i:int,key:String,target:int)->void:
 				story_contact_audio.emit("campaign_bom_skill",2)
 			elif key=="chain" and not bool(u.get("story_arrival_rally",false)):
 				story_contact_audio.emit("campaign_bom_chain",3)
-	u.next = elapsed + (dur+0.40 if i == 0 and key == "attack" and story_han_view != null else FrontlineActions.recurring_attack_period(dur))
+	u.next = elapsed + (dur+HanBasicClock.BASIC_RECOVERY if i == 0 and key == "attack" and story_han_view != null else FrontlineActions.recurring_attack_period(dur))
 	if key=="attack" and (i==2 or (i==ally_slots and story_encounter.get("party",[])==["saebom"] and units.size()==4)):u.next=elapsed+float(u.actor.duration)+(.40 if i==2 else .44)
 	if i==1 and key=="attack" and uram_res072!=null: u.next=elapsed+float(u.actor.duration)+.40
 	if i>=ally_slots and key=="attack" and charge_count==0 and not stag_practice and _scheduled_charge_stage() and _story_enemy_can_use_skill(u):

@@ -2,6 +2,7 @@ extends RefCounted
 
 const ATTACK_LENGTH := 1.63
 const FIRST_CONTACT := .333
+const BASIC_RECOVERY := .40
 const ActionTempo := preload("res://scripts/combat_action_tempo.gd")
 
 static func attack_rate() -> float:

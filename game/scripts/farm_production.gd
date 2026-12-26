@@ -3,8 +3,8 @@ extends RefCounted
 ## Active simulation time only. No offline catch-up or implicit transport policy.
 const PREPARATION:=60.0
 const GROWTH:=600.0
-const FIRST_PREP:=6.0
-const FIRST_GROW:=18.0
+const FIRST_PREP:=FirstQuests.GUIDED_SECONDS
+const FIRST_GROW:=FirstQuests.GUIDED_SECONDS
 static func pace(cycle:Dictionary)->float:
 	if not cycle.get("first_sowing",false):return 1.0
 	return PREPARATION/FIRST_PREP if cycle.phase=="prepare" else GROWTH/FIRST_GROW

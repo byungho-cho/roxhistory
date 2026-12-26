@@ -546,12 +546,16 @@ func tutorial_reward_effect(kind: String, at: Vector2) -> void:
 	if kind != "grain": app.audio.cue("reward_confirm")
 	resource_burst("tokens" if kind == "grain" else kind,PackedVector2Array([at]),true,0,true,true)
 
-func quest_reward_effect(origins: PackedVector2Array,total: int,preview: bool) -> void:
-	if total <= 0: return
+func quest_reward_effect(origins: PackedVector2Array,amounts: Array,preview: bool) -> void:
 	if origins.is_empty():
 		app.audio.cue("reward_grain")
 		return
-	resource_burst("tokens",origins,false,0 if preview else total,true,true)
+	var sounded:=false
+	for i in 3:
+		if amounts[i]<=0:continue
+		var kind:String=["wood","stone","tokens"][i]
+		resource_burst(kind,origins.slice(0,3),false,amounts[i] if kind=="tokens" and not preview else 0,true,not sounded)
+		sounded=true
 
 func resource_burst(kind: String, origins: PackedVector2Array, world_space: bool, delayed_credit: int, reward := false, reward_sound := false) -> void:
 	if origins.is_empty(): return

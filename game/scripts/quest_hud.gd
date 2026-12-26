@@ -33,6 +33,9 @@ var sample_ids: Array[int] = []
 var hold_cancelled := false
 var hold_fired := false
 var path_visible:=false
+const Guide:=FirstQuests.Guide
+var village_step:=-1
+var track_index:=-1
 var next_line:Label
 var path_tick:=0.
 var current := -2
@@ -140,8 +143,17 @@ func refresh(immediate := false) -> void:
 	if busy: return
 	ids.reverse()
 	var guide:bool=not app.review_all_menus and not sample_active() and FirstQuests.on_path(app.model.state)
-	var visible_ids := ids.slice(0,0 if guide else 3)
-	if current != active or shown_ids != visible_ids or path_visible!=guide:
+	var post:=Guide.active(app.model.state) and active<0 and not sample_active()
+	var step:=Guide.current(app.model.state) if post else -1
+	var focus:=step
+	if post:
+		for index in ids:
+			if index>=Guide.START:focus=index
+	var visible_ids := ids.slice(0,0 if guide or focus>=0 else 3)
+	if current != active or shown_ids != visible_ids or path_visible!=guide or village_step!=step or track_index!=focus:
+		village_step=step
+		track_index=focus
+		summary_progress=-1.
 		path_visible=guide
 		path_tick=0.
 		var old_height := body_target
@@ -158,7 +170,7 @@ func refresh(immediate := false) -> void:
 func draw_body() -> void:
 	app.clear_children(body)
 	rows.clear()
-	title.text = FirstQuests.TITLES[current] if current>=0 else "첫 여정 완료"
+	title.text = FirstQuests.TITLES[current] if current>=0 else ("마을 성장 완료" if Guide.active(app.model.state) else "첫 여정 완료")
 	if current in [0,1,2] and app.model.state.get("guided_intro",false):
 		title.text = "%d/3   %s" % [current+1,title.text]
 	emblem.texture = DemoArt.play_icon("scroll")
@@ -174,7 +186,29 @@ func draw_body() -> void:
 	skin.corner_radius_top_right = 0
 	skin.border_width_top = 0
 	var y := 7.0
-	if path_visible:
+	if track_index>=Guide.START:
+		var index:=track_index
+		var ready:bool=index in pending()
+		var step:Dictionary=Guide.STEPS[index-Guide.START]
+		title.text=step.title
+		emblem.texture=QuestRewards.objective_icon(index)
+		instruction=caption(detail,"목표 달성  ·  보상을 받으세요" if ready else step.goal,Rect2(15,3,width-28,25),15,Color("ffdf90") if ready else Color("fff9df"))
+		var follow:=village_step if ready else index+1
+		while follow>=Guide.START and follow<Guide.START+Guide.STEPS.size() and Guide.STEPS[follow-Guide.START].id in app.model.state.get(Guide.DONE,[]):follow+=1
+		var upcoming:String="다음  ·  "+FirstQuests.title(follow) if follow>=Guide.START and follow<Guide.START+Guide.STEPS.size() else "마을 성장  ·  마지막 목표"
+		caption(detail,upcoming,Rect2(15,29,width-30,21),13,Color("c1d3ce"))
+		QuestRewards.reward_strip(app,detail,index,Rect2(14,51,190,37),15)
+		var button:=QuestRewards.art_button(app,detail,"GuideAction",Rect2(207,50,94,39),claim.bind(index) if ready else app.track_village_guide.bind(index),"")
+		button.text="보상 받기" if ready else "바로가기"
+		button.accessibility_name=button.text
+		button.add_theme_font_override("font",VillageHudArt.font())
+		button.add_theme_font_size_override("font_size",15)
+		for state in ["normal","hover","pressed"]:
+			var color:=Color("efbd6d") if ready else Color("244a4c")
+			button.add_theme_stylebox_override(state,Skin201.plate(color.darkened(.2) if state=="pressed" else color,Color("ffdb97") if ready else Color("b39d71"),8,1))
+			button.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("38200d") if ready else Color("ffeac0"))
+		y=96.
+	elif path_visible:
 		instruction=caption(detail,"",Rect2(16,5,width-32,26),16,Color("fff9d2"))
 		next_line=caption(detail,"",Rect2(16,34,width-32,22),13,Color("cbdad6"))
 		next_line.name="NextQuestPreview"
@@ -208,14 +242,11 @@ func draw_body() -> void:
 			row.name = "PendingQuest%d"%index
 			rows[index] = row
 			app.picture(row,QuestRewards.objective_icon(index),Rect2(5,4,28,28))
-			var row_title := caption(row,FirstQuests.TITLES[index],Rect2(38,0,width-130,ROW_HEIGHT-3),12)
+			var row_title := caption(row,FirstQuests.title(index),Rect2(38,0,width-193,ROW_HEIGHT-3),12)
 			row_title.clip_text=true
-			var award := QuestRewards.art_button(app,row,"Award",Rect2(row.size.x-59,0,59,row.size.y),claim.bind(index),"")
-			award.set_meta("semantic_text",FirstQuests.TITLES[index]+" 보상 받기")
-			app.picture(award,VillageHudArt.SINGLE_CORN,Rect2(0,4,26,26))
-
-			var amount := caption(award,"+"+str(FirstQuests.MANUAL_AMOUNT),Rect2(24,0,33,ROW_HEIGHT-3),12,Color("ffdb93"))
-			amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			var award := QuestRewards.art_button(app,row,"Award",Rect2(row.size.x-136,0,136,row.size.y),claim.bind(index),"")
+			award.set_meta("semantic_text",FirstQuests.title(index)+" 보상 받기")
+			QuestRewards.reward_strip(app,award,index,Rect2(0,0,136,row.size.y),11)
 			y += ROW_HEIGHT
 	body_target = y+4 if y>7 else 0.0
 	detail.get_node("Paper").size.y = body_target
@@ -263,6 +294,8 @@ func claim(index: int) -> void:
 		for id in shown_ids:
 			if id not in matching:continue
 			origins.append(rows[id].get_node("Award").get_global_rect().get_center())
+	if index==track_index and index>=Guide.START and detail.has_node("GuideAction"):
+		origins.append(detail.get_node("GuideAction").get_global_rect().get_center())
 	if origins.is_empty():origins.append(badge.get_global_rect().get_center())
 	busy = true
 	var preview := sample_active()
@@ -271,7 +304,7 @@ func claim(index: int) -> void:
 		busy=false
 		return
 	update_badge()
-	app.chrome.quest_reward_effect(origins,matching.size()*FirstQuests.MANUAL_AMOUNT,preview)
+	app.chrome.quest_reward_effect(origins,FirstQuests.Guide.total(matching),preview)
 	var instant: bool = app.reduced_ui_motion()
 	for id in matching:
 		if not rows.has(id):continue
@@ -306,7 +339,7 @@ func finish_claim() -> void:
 var summary_progress:=-1.0
 func sync_summary()->void:
 	if not is_instance_valid(app.chrome) or app.map_transition_active:return
-	var guided:bool=path_visible or app.chrome.fixed_resources() or (is_instance_valid(app.tutorial) and app.tutorial.active())
+	var guided:bool=track_index>=0 or path_visible or app.chrome.fixed_resources() or (is_instance_valid(app.tutorial) and app.tutorial.active())
 	var amount:float=1. if guided or reward_sample or busy else app.chrome.detail_amount()
 	if summary_progress==amount:return
 	if not app.chrome.guide_only and app.chrome.hud_reveal>=1.:

@@ -1394,57 +1394,6 @@ func show_craft_reward(id:String)->void:
 	overlay.z_index=4020
 	overlay.set_meta("craft_reward",popup)
 
-func _bridge_to_meadow() -> void:
-	if intro_playback_failed or Dawn158.seen(model,"select1"):return
-	var scene=TextureRect.new()
-	scene.name="MeadowEpilogue"
-	scene.texture=preload("res://assets/ui/ch01-hill/selection.png")
-	scene.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	scene.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	scene.z_index=4000
-	stage.add_child(scene)
-	scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var wash=ColorRect.new()
-	wash.color=Color("0716244a")
-	scene.add_child(wash)
-	wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var line=Label.new()
-	line.text=Dawn158.VOICES[0][2].replace(". ",".\n")
-	line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	line.add_theme_font_override("font",FigmaArt.BODY)
-	line.add_theme_font_size_override("font_size",clampi(roundi(w/38.),20,38))
-	line.add_theme_color_override("font_color",Color("fff4d9"))
-	line.add_theme_constant_override("outline_size",6)
-	line.add_theme_color_override("font_outline_color",Color("122334b0"))
-	scene.add_child(line)
-	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var voice=AudioStreamPlayer.new()
-	voice.stream=preload("res://assets/dawn158/d158_02.ogg")
-	voice.bus=&"SFX"
-	voice.volume_db=Dawn158.VOICES[0][1]
-	scene.add_child(voice)
-	scene.modulate.a=0.
-	var skip=DemoButton.new()
-	skip.flat=true
-	skip.accessibility_name="건너뛰기"
-	skip.text="»"
-	skip.add_theme_color_override("font_color",Color("fff3d6"))
-	skip.add_theme_font_size_override("font_size",38)
-	skip.position=Vector2(w-110,25)
-	skip.size=Vector2(80,62)
-	scene.add_child(skip)
-	skip.pressed.connect(voice.stop)
-	voice.play()
-	var t=0.
-	while is_instance_valid(scene) and scene.is_inside_tree() and screen=="intro" and voice.playing:
-		voice.stream_paused=not application_active
-		if application_active:
-			t+=get_process_delta_time()
-			scene.modulate.a=1. if reduced_ui_motion() else smoothstep(0.,.33,t)
-		await get_tree().process_frame
-	if is_instance_valid(scene):scene.queue_free()
-
 func _finish_chapter_record_hunt() -> void:
 	if screen != "intro" or intro_leaving or not hunt_intro_pending:
 		return
@@ -1453,7 +1402,6 @@ func _finish_chapter_record_hunt() -> void:
 	intro_leaving = true
 	intro_preparing = false
 	var awarded := _save_hunt_intro(true)
-	await _bridge_to_meadow()
 	hunt_intro_pending = false
 	hunt_record = null
 	intro_player = null
@@ -2869,6 +2817,41 @@ func guide_current_quest() -> void:
 	var point:=world.objectives.focus_point()
 	var screen_point: Vector2=world.get_global_transform_with_canvas()*point
 	if not Rect2(Vector2(80,90),Vector2(w-160,h-190)).has_point(screen_point): world.player.guide_to(point+Vector2(0,-35))
+
+func track_village_guide(index:int)->void:
+	if screen!="play" or modal or world_map_open or map_transition_active or choosing_plot or not application_active:return
+	if index<FirstQuests.Guide.START or FirstQuests.display(model.state)!=index:return
+	var kind:String=FirstQuests.Guide.STEPS[index-FirstQuests.Guide.START].kind
+	if kind=="hunt":
+		open_hunt()
+		return
+	if kind=="hero":
+		open_hero_level_up()
+		return
+	if kind=="chief":
+		var at:Vector2=world.get_global_transform_with_canvas()*model.building_position("chief")
+		if not building_menu.show_at(at):world.player.guide_to(model.building_position("chief"))
+		return
+	if kind in ["wood","stone","outpost"]:
+		kind=ResourceStorage.STORE_KINDS.get(kind,kind)
+		for b in (model.outposts() if kind=="outpost" else model.facilities()):
+			if kind=="outpost" or b.kind==kind:
+				resident_panel.show_building(kind+":"+str(b.uid))
+				return
+	for job in model.construction_jobs():
+		if job.kind==kind:
+			world.player.guide_to(DemoConfig.point(job.position))
+			return
+	if not build_side.visible:construction_menu()
+	if not build_side.visible:return
+	build_side.set_filter("")
+	var card:Control=build_side.entries[kind]
+	build_side.scroll_offset=card.get_rect().get_center().x*build_side.content.scale.x-build_side.clip.size.x*.5
+	build_side.layout_scroll()
+	if not reduced_ui_motion():
+		var flash:=card.create_tween().set_loops(2)
+		flash.tween_property(card,"modulate",Color(1.35,1.23,.86),.21)
+		flash.tween_property(card,"modulate",Color.WHITE,.25)
 
 func quest_details() -> void:
 	QuestScreen.new(self).open()

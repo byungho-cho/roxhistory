@@ -3901,7 +3901,9 @@ func _queue_first_hunt_han() -> void:
 	var clip: float = hunters[0].clip_duration("basic")
 	if _uses_approved_han_hunt():
 		var span := _approved_han_basic_span()
+		# Match the squad cadence. Only delay the next basic, never a paid skill.
 		first_hunt_han_ready = manual_combat_clock + span
+		if _solo_r7(): first_hunt_han_ready += HanBasicClock.BASIC_RECOVERY
 		rules.action_lock = span
 	else:
 		first_hunt_han_ready = manual_combat_clock + ManualHunt.recurring_attack_period(clip)
@@ -4316,7 +4318,7 @@ func play_pose(id: String) -> void:
 		if id == ManualHunt.HAN_SPEAR_2 and _uses_forest_duel_spacing():
 			rules.action_lock = maxf(rules.action_lock, HanModel.DUEL_COMBO_RECOVERY.length)
 		if id == ManualHunt.HAN_SPEAR_3 and first_hunt_chain_aura == null:
-			first_hunt_chain_frames = HanSkillImpact.load_chain(192)
+			first_hunt_chain_frames = HanSkillImpact.load_chain()
 			first_hunt_chain_aura = HanRisingAura.new()
 			var dome := HanGround.new()
 			if dome.prepare():
@@ -5050,6 +5052,8 @@ func _advance_hunt_frame(delta: float, final_step := true) -> void:
 			impact_pending = false
 			hunt_audio.cue("S20",2)
 		if not move.is_empty():play_pose(move)
+		if independent and pose == "auto_thrust" and not impact_pending and rules.action_lock <= 0.0 and _solo_r7():
+			pose = ""
 		_execute_reserved_followup()
 		if independent:_queue_first_hunt_han()
 		_execute_uram_field_reserve()

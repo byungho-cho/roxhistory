@@ -268,6 +268,7 @@ func reduce_motion() -> bool:
 	return settings_class!=null and activity!=null and float(settings_class.getFloat(activity.getContentResolver(),"animator_duration_scale",1.0))<=0.0
 
 func _process(delta: float) -> void:
+	if not entry_finished:skip_hint.visible = not app.modal
 	if is_instance_valid(hint):
 		if entry_finished and not info_hidden and app.application_active and not app.modal and not information_loading and not has_node("ChapterPreview") and is_instance_valid(enemy_info) and enemy_info.visible and app.chapter_one_story_number(app.hunt_stage)==1:
 			var info: Rect2 = get_global_transform().affine_inverse()*enemy_info.get_global_rect()
@@ -479,7 +480,7 @@ func draw_page() -> void:
 	information_stone=null
 	page=layer(self)
 	var unit := minf(size.x/DESIGN.x,size.y/DESIGN.y)
-	skip_hint.visible=not entry_finished
+	skip_hint.visible=not entry_finished and not app.modal
 	skip_hint.position=Vector2(size.x-maxf(20.0,app.safe.x)-60.0,size.y-maxf(20.0,app.safe.y)-31.0)
 	skip_hint.size=Vector2(60,31)
 	move_child(skip_hint,-1)

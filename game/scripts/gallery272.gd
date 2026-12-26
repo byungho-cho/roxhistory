@@ -668,6 +668,7 @@ var landscape
 var selection
 var nation
 var diamond
+var founder_level=0
 var current=-1
 var reset_visible=false
 var actor_pointer=-99
@@ -700,6 +701,7 @@ func show_motion(k):
  if current<0:reset_visible=ui.debug_growth_reset.visible
  ui.debug_growth_reset.hide()
  current=k
+ founder_level=int(HeroGrowth.read(ui.app.model.state,"dangun").level) if k==0 else 0
  actor=Motion.new()
  ui.world_view.add_child(actor)
  actor.configure(HISTORICAL[k][1])
@@ -738,10 +740,15 @@ func sync_motion():
  ui.previous.hide()
  ui.forward.hide()
  ui.role_art.hide()
+ var founder_owned=current==0 and bonus_owned()==1
+ if founder_owned:
+  var level=int(HeroGrowth.read(ui.app.model.state,"dangun").level)
+  if level>founder_level:actor.act()
+  founder_level=level
  ui.hero_name.text=HISTORICAL[current][0]
  ui.role_name.text=tier(current)
  nation.text=actor.profile[2]
- ui.level_text.text="Lv. —"
+ ui.level_text.text=("Lv. %d"%founder_level) if founder_owned else "Lv. —"
  ui.xp_text.text="— XP"
  ui.remaining_text.hide()
  ui.xp_fill.hide()
@@ -751,12 +758,12 @@ func sync_motion():
   ui.after_text[i].text="—"
  ui.meat_icon.show()
  ui.meat_text.text="보유 %d"%int(ui.app.model.state.get("meat",0))
- ui.growth_hint.text="영입 후에 성장할 수 있어요"
+ ui.growth_hint.text="인물을 누르면 연출을 볼 수 있어요" if founder_owned else "영입 후에 성장할 수 있어요"
  ui.upgrade.disabled=true
  ui.status_plate.show()
  ui.upgrade.get_node("ApprovedCTA").hide()
- ui.cta_label.text="미영입"
- ui.upgrade.accessibility_name="미영입"
+ ui.cta_label.text="보유 중" if founder_owned else "미영입"
+ ui.upgrade.accessibility_name=ui.cta_label.text
  ui.cta_label.add_theme_color_override("font_color",Color("e3e9e5"))
  ui.chain_lock.hide()
  labels=["일반 스킬","궁극기"]

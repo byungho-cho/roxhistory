@@ -4,6 +4,7 @@ extends Node2D
 const ROOT="res://rare289/"
 const MAT=preload("res://shaders/packed_alpha_cutin.gdshader")
 const PROFILES={
+ "Dangun":[261,"Dangun","고조선",0.5,Vector2(835,723),0.795,Vector2(480,880)],
  "Jumong":[278,"Jumong","고구려",0.43,Vector2(835,723),0.795,Vector2(445,870)],
  "Onjo":[278,"Onjo","백제",0.72,Vector2(835,723),0.795,Vector2(465,870)],
  "Hyeokgeose":[280,"Hyeokgeose","신라",0.5,Vector2(835,723),0.795,Vector2(458,870)],
@@ -33,6 +34,7 @@ var key:String
 var fx
 var behind
 static func face(id):
+ if id=="Dangun":return load("res://folio295/Dangun.res")
  return load(ROOT+PROFILES[id][1]+"_face.res")
 
 func configure(id):
@@ -63,12 +65,19 @@ func configure(id):
   poster.size=v.size
   poster.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
   poster.mouse_filter=v.mouse_filter
-  poster.material=mat
-  poster.texture=load(path+".res")
+  if id=="Dangun":
+   poster.texture=preload("res://rare289/Dangun_idle-start.png")
+  else:
+   poster.material=mat
+   poster.texture=load(path+".res")
   poster.hide()
   add_child(poster)
   posters.append(poster)
  slots[1].finished.connect(play_slot.bind(0))
+ if id=="Dangun":
+  slots[1].add_child(preload("res://rare289/dangun_light.gd").new())
+  play_slot(0)
+  return
  var effect=load(ROOT+"glow"+group+".gd")
  var track=load(ROOT+"track"+group+".gd").AG[stem]
  fx=effect.new()

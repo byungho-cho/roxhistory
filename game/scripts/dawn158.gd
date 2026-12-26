@@ -70,7 +70,8 @@ func silence(soft=false):
 func select(chapter):
 	if index==chapter-1:return
 	silence(true)
-	if chapter not in range(1,5):return
+	# Chapter 1 goes straight to its first-view reward. Keep later voice indices intact.
+	if chapter not in range(2,5):return
 	var id="select"+str(chapter)
 	if seen(app.model,id) or pending==id or app.model.state.get("hunt_ch1_completed",{}).get("ch%d-01"%chapter,false):return
 	index=chapter-1

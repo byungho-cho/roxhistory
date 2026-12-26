@@ -2,9 +2,9 @@ extends ColorRect
 
 # One entry per dungeon, not per room. Unlock/attempt policy stays with its owner.
 const ENTRIES := {
-	"bangudae":{"video":"res://assets/video/bangudae/gate_open.ogv",
-	"sound":"res://assets/video/bangudae/gate_open_sfx.ogg",
-	"seen":"bangudae_gate_seen","length":8.0,"chapter":4,"title":"반구대 돌문 개방"}
+	"bangudae":{"video":"res://assets/video/bangudae/gate.ogv",
+	"sound":"res://assets/video/bangudae/gate_mix.ogg",
+	"seen":"bangudae_intro306_seen","length":81.375,"chapter":4,"title":"반구대 돌문 개방"}
 }
 var spec:Dictionary
 var replay_only:=false
@@ -52,7 +52,9 @@ var mix := AudioStreamPlayer.new()
 var closing := false
 var stalled := 0.
 var previous := 0.
-var elapsed := 0.
+var bar=preload("res://scripts/story_bar303.gd").new()
+var held:=false
+var guarded_until:=0
 
 func _ready():
 	name="BangudaeGate"
@@ -66,14 +68,9 @@ func _ready():
 	add_child(movie)
 	add_child(mix)
 	resized.connect(fit)
-	var button:=QuestRewards.art_button(app,self,"GateSkip",Rect2(0,0,145,54),skip,"")
-	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	button.position=size-Vector2(173,74)
-	button.text="건너뛰기"
-	button.add_theme_font_override("font",FigmaArt.BODY)
-	button.add_theme_font_size_override("font_size",21)
-	for state in ["normal","hover","pressed","focus"]:
-		button.add_theme_stylebox_override(state,VillageHudArt.panel(Color("171411bb"),12))
+	bar.setup(self,app.reduced_ui_motion(),skip,replay_only)
+	bar.seek_to.connect(seek)
+	guarded_until=Time.get_ticks_msec()+300
 	fit()
 	begin.call_deferred()
 
@@ -81,7 +78,7 @@ func fit():
 	var extent:=Vector2(16,9)*minf(size.x/16.,size.y/9.)
 	movie.size=extent
 	movie.position=(size-extent)*.5
-	if has_node("GateSkip"):$GateSkip.position=size-Vector2(173,74)
+	if bar.is_inside_tree():bar.fit(Rect2(movie.position,extent))
 
 func begin():
 	if closing or not is_inside_tree():return
@@ -100,13 +97,41 @@ func begin():
 	if not movie.is_playing():finish(false)
 
 func ended():
-	finish(previous>spec.length-.5 or elapsed>spec.length-.25)
+	if closing or held:return
+	if previous>=spec.length-.5:hold()
+	else:finish(false)
+
+func hold():
+	held=true
+	guarded_until=Time.get_ticks_msec()+350
+	mix.stop()
+	if movie.is_playing():
+		if movie.stream_position<spec.length-.12:movie.stream_position=spec.length-.08
+		movie.paused=true
+	bar.update_time(1.,0.)
 
 func skip():
-	if app.application_active and not is_instance_valid(app.overlay):finish(true)
+	if closing or not movie.stream or Time.get_ticks_msec()<guarded_until:return
+	if not app.application_active or is_instance_valid(app.overlay):return
+	if held:finish(true)
+	else:hold()
+
+func seek(value:float):
+	if closing or not replay_only or not movie.stream or not app.application_active or is_instance_valid(app.overlay):return
+	if value>=.999:
+		hold()
+		return
+	held=false
+	previous=clampf(value,0.,1.)*spec.length
+	stalled=0.
+	if not movie.is_playing():movie.play()
+	movie.paused=false
+	movie.stream_position=previous
+	mix.play(previous)
+	bar.update_time(value,0.)
 
 func _process(dt):
-	if closing or not movie.stream:return
+	if closing or held or not movie.stream:return
 	var suspended=not app.application_active or is_instance_valid(app.overlay)
 	movie.paused=suspended
 	mix.stream_paused=suspended or movie.stream_position<=0.
@@ -117,10 +142,13 @@ func _process(dt):
 	if pos>0. and pos<spec.length-.06:
 		if not mix.playing:mix.play(pos)
 		elif absf(mix.get_playback_position()-pos)>.085:mix.seek(pos)
-	elapsed+=dt
+	if pos>=spec.length-.042:
+		hold()
+		return
+	bar.update_time(pos/spec.length,dt)
 	stalled=stalled+dt if is_equal_approx(previous,movie.stream_position) else 0.
 	previous=movie.stream_position
-	if stalled>2. or elapsed>spec.length+2.:finish(false)
+	if stalled>3.:finish(false)
 
 func finish(success):
 	if closing:return
@@ -135,6 +163,7 @@ func finish(success):
 	if same and success and not replay_only:
 		var next=app.model.state.duplicate(true)
 		next[spec.seen]=true
+		next.bangudae_gate_seen=true
 		if not app.model.commit(next):app.toast("영상 기록을 저장하지 못했습니다.")
 	elif same and not success:
 		app.toast("영상을 재생하지 못했습니다.")

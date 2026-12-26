@@ -275,6 +275,7 @@ func _init(save_store: SaveStore, defer_completion: bool = false) -> void:
 	migrate_resource_positions()
 	migrate_economy()
 	ResidentJobs.clear_unavailable_gatherers(state)
+	FirstQuests.Guide.remember(state)
 	if not state.is_empty() and not state.has("quests_done"):commit(state.duplicate(true))
 	ensure_respawn_timers()
 	if not defer_completion:finish_loaded_jobs()
@@ -424,16 +425,14 @@ func claim_quest_reward(index:int)->bool:
 		FirstQuests.grant_intro(next,index)
 		return commit(next)
 	if index not in FirstQuests.pending(state):return false
-	next.quests_claimed.append(FirstQuests.IDS[index])
-	next.grain=int(next.get("grain",0))+FirstQuests.MANUAL_AMOUNT
+	FirstQuests.Guide.grant(next,[index],FirstQuests.IDS)
 	return commit(next)
 
 func claim_all_quest_rewards()->bool:
 	var pending:=FirstQuests.pending(state)
 	if busy or pending.is_empty():return false
 	var next:=state.duplicate(true)
-	for index in pending:next.quests_claimed.append(FirstQuests.IDS[index])
-	next.grain=int(next.get("grain",0))+pending.size()*FirstQuests.MANUAL_AMOUNT
+	FirstQuests.Guide.grant(next,pending,FirstQuests.IDS)
 	return commit(next)
 
 func mark_quest_guide(index:int)->bool:
@@ -691,7 +690,7 @@ func building_cost(kind:String,target:int=1)->Dictionary:
 
 func building_duration(target:int,kind := "")->float:
 	if debug_fast_build:return BuildingRules.DEVELOPMENT_DURATION
-	if kind=="chief" and target==2 and chief_level()==1 and FirstQuests.on_path(state) and FirstQuests.current(state)==5:return 12.
+	if kind=="chief" and target==2 and chief_level()==1 and FirstQuests.on_path(state) and FirstQuests.current(state)==5:return FirstQuests.GUIDED_SECONDS
 	return BuildingRules.duration(target,kind)
 
 func facilities()->Array:

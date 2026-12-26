@@ -15,10 +15,19 @@ const OBJECTIVES := [
 ]
 const INTRO_KINDS := ["wood","stone","grain"]
 const INTRO_AMOUNT := 100
+const GUIDED_SECONDS := 10.0
 const INTRO_GUIDES := ["목재를 채집하세요","석재를 채집하세요","촌장집을 지어주세요"]
 const INTRO_SUCCESSES := ["목재 채집 성공!","석재 채집 성공!","촌장집 건설 완료!"]
 const INTRO_RESOURCES := ["목재","석재","곡식"]
-const MANUAL_AMOUNT := 50
+const Guide:=preload("res://scripts/village_guide305.gd")
+
+static func title(i:int)->String:
+	return TITLES[i] if i<Guide.START else Guide.STEPS[i-Guide.START].title
+
+static func display(s:Dictionary)->int:
+	var step:=current(s)
+	return step if step>=0 else Guide.current(s)
+
 
 static func reconcile(next:Dictionary, legacy:bool)->void:
 	var done:Array=next.get("quests_done",[])
@@ -44,6 +53,7 @@ static func reconcile(next:Dictionary, legacy:bool)->void:
 		if job.job=="farmer" and not str(job.get("building","")).is_empty():mark(done,"first_farmer");break
 	next.quests_done=done
 	next.quests_claimed=claimed
+	Guide.remember(next)
 	if legacy or next.get("tutorial_skipped",false):
 		for i in INTRO_KINDS.size():
 			if IDS[i] in done and IDS[i] not in claimed:grant_intro(next,i)
@@ -69,9 +79,11 @@ static func pending(state:Dictionary)->Array[int]:
 	var result:Array[int]=[]
 	for i in range(INTRO_KINDS.size(),IDS.size()):
 		if IDS[i] in state.get("quests_done",[]) and IDS[i] not in state.get("quests_claimed",[]):result.append(i)
+	result.append_array(Guide.pending(state))
 	return result
 
 static func valid(state:Dictionary)->bool:
+	if not Guide.valid(state):return false
 	for field in ["quests_done","quests_claimed","quests_guides"]:
 		var list:Variant=state.get(field,[])
 		if not list is Array or list.size()>IDS.size():return false

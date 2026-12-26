@@ -17,12 +17,10 @@ static func load_skill() -> Array[Texture2D]:
 		frames.append(frame)
 	return frames
 
-static func load_chain(asset_size: int) -> Array[Texture2D]:
+static func load_chain() -> Array[Texture2D]:
 	var frames: Array[Texture2D] = []
 	for index in CHAIN_FRAME_COUNT:
-		var standard := "res://assets/effects/d0071-chain/han_chain_impact_%02d.png" % index
-		var compact := "res://assets/effects/duel-3sp-authored/hangyeol/192/han_chain_impact_%02d.png" % index
-		var path := compact if asset_size == 192 and ResourceLoader.exists(compact) else standard
+		var path := "res://assets/effects/duel-3sp-authored/hangyeol/192/han_chain_impact_%02d.png" % index
 		var frame := load(path) as Texture2D if ResourceLoader.exists(path) else null
 		if not frame:
 			push_warning("Missing Han 3 SP effect frame: " + path)

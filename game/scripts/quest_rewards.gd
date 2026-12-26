@@ -124,7 +124,29 @@ static func gold_button(app:Node,parent:Control,id:String,rect:Rect2,action:Call
 	sliced_art(button,preload("res://assets/ui/d0026/common-gold-default.svg"),Rect2(Vector2.ZERO,rect.size),8)
 	return button
 
+static func reward_strip(app:Node,parent:Control,index:int,rect:Rect2,px:int)->void:
+	var amounts:=FirstQuests.Guide.reward(index)
+	var span:float=rect.size.x/float(3-amounts.count(0))
+	var x:=rect.position.x
+	for i in 3:
+		if amounts[i]==0:continue
+		var kind:String=FirstQuests.INTRO_KINDS[i]
+		var d:=minf(rect.size.y,px*1.6)
+		var icon=VillageHudArt.SINGLE_CORN if kind=="grain" else DemoArt.icon(kind)
+		app.picture(parent,icon,Rect2(x,rect.get_center().y-d*.5,d,d))
+		var value:=caption(app,parent,"+%d"%amounts[i],Rect2(x+d+2,rect.position.y,span-d-2,rect.size.y),px,Color("ffe6b4"))
+		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+		value.add_theme_font_override("font",VillageHudArt.font())
+		value.accessibility_name="%s +%d"%[FirstQuests.INTRO_RESOURCES[i],amounts[i]]
+		x+=span
+
 static func objective_icon(index:int) -> Texture2D:
+	if index>=FirstQuests.Guide.START:
+		var kind:String=FirstQuests.Guide.STEPS[index-FirstQuests.Guide.START].kind
+		if kind=="hunt":return DemoArt.icon("meat")
+		if kind=="hero":return VillageHudArt.REWARD
+		if kind in ["wood","stone"]:return DemoArt.icon(kind)
+		return BuildingVisuals.texture(kind,1)
 	match index:
 		0: return DemoArt.icon("wood")
 		1: return DemoArt.icon("stone")
@@ -160,7 +182,7 @@ static func open(app:Node)->void:
 	var cards:=VBoxContainer.new();cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	cards.add_theme_constant_override("separation",0);scroll.add_child(cards)
 	rule(panel,Rect2(30,extent+116,810,1.5)).color=Color("e5bf7066")
-	var hint:=caption(app,panel,"곡식을 눌러 개별 보상을 받으세요.",Rect2(40,extent+133,445,60),20,Skin201.MUTED)
+	var hint:=caption(app,panel,"저장 한도를 넘어도 보상을 모두 받아요.",Rect2(40,extent+133,445,60),20,Skin201.MUTED)
 	hint.name="ClaimHint"
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT;hint.add_theme_font_override("font",VillageHudArt.font())
 	var claim_all:=art_button(app,panel,"ClaimAllQuestRewards",Rect2(528,extent+134,306,60),func():
@@ -201,7 +223,8 @@ static func receive(app: Node, cards: VBoxContainer, source: DemoButton, index :
 	if preview != bool(source.get_meta("sample_context",false)):
 		fill_cards(app,cards)
 		return
-	var qty := pending(app).size() if index < 0 else 1
+	var indices:Array=pending(app) if index<0 else [index]
+	var qty:=indices.size()
 	var at := source.get_global_rect().get_center()
 	var scroll := cards.get_parent() as ScrollContainer
 	var offset := scroll.scroll_vertical
@@ -214,7 +237,7 @@ static func receive(app: Node, cards: VBoxContainer, source: DemoButton, index :
 				origins.append(reward.get_global_rect().get_center())
 		while origins.size() < qty: origins.append(at+Vector2((origins.size()%3-1)*12,0))
 	if not take(app,index): return
-	app.chrome.quest_reward_effect(origins,qty*FirstQuests.MANUAL_AMOUNT,preview)
+	app.chrome.quest_reward_effect(origins,FirstQuests.Guide.total(indices),preview)
 	fill_cards(app,cards)
 	scroll.set_deferred("scroll_vertical",offset)
 
@@ -242,7 +265,7 @@ static func fill_cards(app:Node, cards:VBoxContainer) -> void:
 		background.offset_top=4; background.offset_bottom=-4
 		background.add_theme_stylebox_override("panel",Skin201.plate(Skin201.TILE,Skin201.LINE,11));card.add_child(background)
 		app.picture(card,objective_icon(index),Rect2(18,12,76,70))
-		var title := caption(app,card,FirstQuests.TITLES[index],Rect2(116,0,468,94),25,Color("f5ebd1"))
+		var title := caption(app,card,FirstQuests.title(index),Rect2(116,0,232,94),23,Color("f5ebd1"))
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		title.add_theme_font_override("font",VillageHudArt.font())
 		var claim := art_button(app,card,"ClaimQuest%d"%index,Rect2(0,6,112,67),func():
@@ -256,11 +279,11 @@ static func fill_cards(app:Node, cards:VBoxContainer) -> void:
 		for state in ["normal","hover","pressed"]:
 			claim.add_theme_stylebox_override(state,Skin201.plate(Color("1a2621") if state=="normal" else Color("39483b"),Color("dfae5d"),10,2))
 		claim.set_meta("sample_context",in_sample(app))
-		claim.set_meta("semantic_text",FirstQuests.TITLES[index]+" 보상 받기")
+		claim.set_meta("semantic_text",FirstQuests.title(index)+" 보상 받기")
 
-		var grain:TextureRect=app.picture(claim,VillageHudArt.SINGLE_CORN,Rect2(14,5,52,52))
-		if not app.reduced_ui_motion():Skin201.seat(grain)
+		reward_strip(app,card,index,Rect2(327,16,288,62),22)
+
 		claim.draw.connect(func():
 			Skin201.gleam(claim,Vector2(16,15),4.,Color("ffe5a9"))
-			Skin201.gleam(claim,Vector2(62,46),3.,Color("ffc16e")))
-		caption(app,claim,"+"+str(FirstQuests.MANUAL_AMOUNT),Rect2(64,0,74,62),25,Color("f5ebd1")).add_theme_font_override("font",VillageHudArt.font())
+			Skin201.gleam(claim,Vector2(131,46),3.,Color("ffc16e")))
+		caption(app,claim,"받기",Rect2(0,0,152,62),25,Color("f5ebd1")).add_theme_font_override("font",VillageHudArt.font())
