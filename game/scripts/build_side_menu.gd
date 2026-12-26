@@ -232,9 +232,8 @@ func refresh() -> void:
 		card.position = Vector2(end_padding+visible_kinds.find(kind)*TILE_SIZE.x,0)
 		var art: Control = card.art_feedback.get_node("Composition/Artwork")
 		var icon:TextureRect=art.get_node("BuildingArt")
-		var dawn:bool=app.model.visual_chief_level()>=5
-		icon.texture=BuildingVisuals.texture(kind,1,dawn)
-		var rect:=BuildingVisuals.display_rect(kind,1,230,dawn)
+		icon.texture=app.world.site_texture(kind)
+		var rect:Rect2=app.world.site_rect(kind)
 		var factor:=minf(112.0/rect.size.x,74.0/maxf(1.0,-rect.position.y))
 		factor=minf(factor,30.0/maxf(1.0,rect.end.y))
 		icon.size=rect.size*factor

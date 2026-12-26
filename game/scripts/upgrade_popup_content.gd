@@ -362,6 +362,8 @@ func building_art(parent:Control,category:String,target:int,dawn:bool,box:Rect2)
 	var sprite:=Sprite2D.new()
 	anchor.add_child(sprite)
 	BuildingVisuals.apply(sprite,category,target,230.,dawn)
+	if not dawn and is_instance_valid(app.world) and app.world.local_buildings():
+		app.world.regional313.local_art(sprite,category,target,230.)
 	var bounds:=sprite.get_rect()
 	if bounds.has_area():
 		sprite.scale=Vector2.ONE*minf(box.size.x/bounds.size.x,box.size.y/bounds.size.y)

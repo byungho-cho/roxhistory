@@ -386,6 +386,7 @@ func reset_debug_settings() -> Dictionary:
 	var flags := {}
 	for key in RESET_DEBUG_KEYS:
 		if state.has(key): flags[key] = state[key]
+	flags["notification_preferences"]=state.get("notification_preferences",{}).duplicate()
 	return flags
 
 func start_new(debug_settings := {}, skip_tutorial := false, watched:Dictionary={}, ask_in_village:=false, origin:String="amsa") -> bool:
@@ -398,6 +399,12 @@ func start_new(debug_settings := {}, skip_tutorial := false, watched:Dictionary=
 	if not watched.is_empty():next.dawn158=watched.duplicate(true)
 	for key in RESET_DEBUG_KEYS:
 		if debug_settings.has(key): next[key] = debug_settings[key]
+	var notifications:Variant=debug_settings.get("notification_preferences",{})
+	if notifications is Dictionary:
+		for event in VillageNotifications.EVENTS:
+			if notifications.get(event) is bool:
+				if not next.has("notification_preferences"):next.notification_preferences={}
+				next.notification_preferences[event]=notifications[event]
 	next.guided_intro=not skip_tutorial
 	if ask_in_village:next.tutorial_choice_pending=true
 	if skip_tutorial: next.tutorial_skipped=true

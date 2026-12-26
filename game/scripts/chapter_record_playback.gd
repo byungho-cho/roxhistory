@@ -30,7 +30,7 @@ const AUDIO_DRIFT_LIMIT := .13
 const FIRST_FOOTER_HEIGHT := 76.0
 const FIRST_SKIP_WIDTH := 176.0
 const FIRST_FAST_WIDTH := 152.0
-const FIRST_CONTROL_MARGIN := 46.0
+const FIRST_CONTROL_MARGIN := StoryBar.SKIP_MARGIN
 const SPEAKER_LEFT := 48.0
 const FIRST_MAX_CROP_PER_EDGE := .06
 const FIRST_CONTROL_SHADE := """
@@ -199,20 +199,7 @@ static func texture_ink_bounds(icon:TextureRect)->Rect2:
 	return Rect2(icon.position+ink.position*factor,ink.size*factor)
 
 static func button_text_ink_bounds(button:Button,font:Font,px:int)->Rect2:
-	var width:=font.get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
-	var start:=Vector2(button.size.x-width,(button.size.y-font.get_height(px))*.5+font.get_ascent(px))
-	var box:=Rect2()
-	var has_ink:=false
-	var cursor:=0.0
-	for character in button.text:
-		var rid:RID=font.get_rids()[0]
-		var ts:=TextServerManager.get_primary_interface()
-		var index:int=ts.font_get_glyph_index(rid,px,character.unicode_at(0),0)
-		ts.font_render_glyph(rid,Vector2i(px,0),index)
-		var glyph:=Rect2(start+Vector2(cursor,0)+ts.font_get_glyph_offset(rid,Vector2i(px,0),index),ts.font_get_glyph_size(rid,Vector2i(px,0),index))
-		if glyph.has_area():box=glyph if not has_ink else box.merge(glyph);has_ink=true
-		cursor+=font.get_char_size(character.unicode_at(0),px).x
-	return box if has_ink else Rect2(start-Vector2(0,font.get_ascent(px)),Vector2(width,font.get_height(px)))
+	return StoryBar.button_text_ink_bounds(button,font,px)
 
 func _refit_first(source_size:Vector2,speaker:Control):
 	if is_instance_valid(speaker):layout_first(bar303.get_parent_control().size,source_size,speaker)
@@ -280,6 +267,7 @@ func set_scrubbing(active: bool) -> void:
 func seek_replay(seconds: float) -> void:
 	if hold_at_end and not suspended and not ended and not is_instance_valid(first_control_shade):
 		held309=false
+		if is_instance_valid(skip):skip.show()
 		if not video.is_playing():video.play()
 	if ended or suspended or not video.is_playing():
 		return
@@ -527,6 +515,8 @@ func _hold309() -> void:
 	if held309 or ended:return
 	fast.clear_hold()
 	held309=true
+	if is_instance_valid(skip):skip.hide()
+	hint.hide()
 	next_after=Time.get_ticks_msec()+300
 	if video.is_playing() and video.stream_position<picture_duration-.08:
 		video.stream_position=picture_duration-.06
@@ -541,6 +531,7 @@ func _on_video_finished() -> void:
 	if ended:
 		return
 	ended = true
+	if is_instance_valid(skip):skip.hide()
 	fast.clear_hold()
 	fast.enabled = false
 	_stop_audio()

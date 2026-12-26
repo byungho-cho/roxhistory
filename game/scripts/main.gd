@@ -167,17 +167,11 @@ var early_video_layer: Node
 var opening_external := false
 var early_resume_finished := false
 var early_resume_position := 0.0
-const FilmTap = preload("res://scripts/film_tap.gd")
-var opening_reveal: FilmTap
-var opening_user_paused := false
-var intro_user_paused := false
-const FilmBar=preload("res://scripts/story_bar303.gd")
-var opening_bar:FilmBar
-var intro_bar:FilmBar
-var intro_tap:FilmTap
-var opening_prompt:=false
-var intro_prompt:=false
-
+var opening_reveal: DemoButton
+var opening_skip: DemoButton
+var opening_skip_content: HBoxContainer
+var opening_skip_label: Label
+var opening_skip_arrow: TextureRect
 var opening_finished := false
 var opening_stall := 0.0
 var opening_position := 0.0
@@ -305,7 +299,6 @@ var region_selection: RegionSelection
 var region_snapshot := {}
 var navigation: AutoTravel
 var action_row: Control
-var quest_expanded:=true
 var quest_preview_enabled := false
 var demolition_key:=""
 var relocating_key:=""
@@ -339,19 +332,12 @@ func refresh_town_audio(delta:float)->void:
 func camera_modal()->bool:
 	return modal and is_instance_valid(overlay) and overlay.name=="CompactUpgradeOverlay"
 
-func toggle_quest()->void:
-	if is_instance_valid(quest_hud) and quest_hud.summary_progress==0. and is_instance_valid(chrome):
-		quest_expanded=true
-		chrome.toggle_resources()
-	else:
-		quest_expanded=not quest_expanded
-		if is_instance_valid(quest_hud):quest_hud.fold()
-	audio.cue("quest_click")
-
 var popup_sound_revision := 0
 var quest_reward_count:Label
+var journal_count:Label
 
 func update_quest()->void:
+	QuestRewards.refresh_journal(self)
 	if is_instance_valid(quest_hud):quest_hud.refresh()
 	if is_instance_valid(quest_reward_count):
 		var pending:=FirstQuests.pending(model.state).size()
@@ -838,18 +824,39 @@ func title_screen() -> void:
 		opening.stream_position = maxf(OPENING_UPDATE_GATE, launch_opening_position)
 	early_opening=null
 	launch_opening_position = 0.0
-	opening_reveal = FilmTap.new()
+	opening_reveal = DemoButton.new()
 	opening_reveal.name = "OpeningReveal"
+	opening_reveal.accessibility_name = "제목 글자 모두 표시"
+	opening_reveal.focus_mode = Control.FOCUS_NONE
+	opening_reveal.set_process(false)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		opening_reveal.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	stage.add_child(opening_reveal)
-	opening_reveal.show_play = opening_user_paused
-	opening_reveal.pressed.connect(toggle_opening_pause)
+	opening_reveal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	opening_reveal.pressed.connect(reveal_opening_title)
 	opening_reveal.hide()
-	opening_bar=FilmBar.new()
-	opening_bar.setup(stage,reduced_ui_motion(),next_opening)
-	opening_bar.refit_requested.connect(fit_opening_skip)
-	opening_bar.speed_changed.connect(func(speed):opening.speed_scale=speed)
-	opening_bar.add_skip(finish_opening,freeze_title,"다음 실행 때 다시 볼 수 있습니다.")
+	opening_skip = DemoButton.new()
+	opening_skip.name = "OpeningSkip"
+	opening_skip.accessibility_name = "스킵"
+	opening_skip.focus_mode = Control.FOCUS_NONE
+	for state in ["normal","hover","pressed","focus"]:
+		opening_skip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	opening_skip.pressed.connect(finish_opening)
+	stage.add_child(opening_skip)
+	var skip_center := CenterContainer.new()
+	skip_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	opening_skip.add_child(skip_center)
+	skip_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	opening_skip_content = HBoxContainer.new()
+	opening_skip_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skip_center.add_child(opening_skip_content)
+	opening_skip_label = FigmaArt.text(opening_skip_content, "스킵", Rect2(), 33, FigmaArt.BODY, Color("fff1d2"))
+	opening_skip_label.add_theme_constant_override("outline_size", 3)
+	opening_skip_label.add_theme_color_override("font_outline_color", Color("21170c"))
+	opening_skip_arrow = picture(opening_skip_content, preload("res://assets/ui/village-guidance/guide-next.svg"), Rect2())
+	opening_skip_arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	fit_opening_skip()
+	opening_skip.show()
 	warm_first_guide()
 
 
@@ -869,45 +876,24 @@ func style_start_prompt(start: DemoButton) -> void:
 	start.add_theme_color_override("font_outline_color",Color("49321e"));start.add_theme_constant_override("outline_size",3)
 
 func fit_opening_skip() -> void:
-	if not is_instance_valid(opening_bar):return
-	opening_bar.fit(FilmBar.screen_bounds(Vector2(w,h)))
-	opening_reveal.reserve_footer(opening_bar)
+	if not is_instance_valid(opening_skip): return
+	var bounds := ViewportLayout.startup_controls_rect(Vector2(w,h))
+	var ratio := minf(bounds.size.x / 1280.0, bounds.size.y / 720.0)
+	opening_skip_label.add_theme_font_size_override("font_size", maxi(21, roundi(33.0 * ratio)))
+	opening_skip_content.add_theme_constant_override("separation", maxi(6, roundi(9.0 * ratio)))
+	opening_skip_arrow.custom_minimum_size = Vector2.ONE * maxf(18.0, roundf(28.0 * ratio))
+	opening_skip.size = Vector2(141, 93) * ratio
+	opening_skip.position = bounds.end - Vector2(opening_skip.size.x + 18.*ratio, opening_skip.size.y*.5 + 48.0*ratio)
 
-func freeze_title(active:bool):
-	opening_prompt=active
-	opening.paused=active or opening_user_paused or not application_active or modal
 
-func next_opening():
-	if opening_prompt or opening_finished or not application_active or modal:return
-	var at:=FilmBar.next_cut([4.,7.25,14.,19.,22.5,27.,32.],opening.stream_position)
-	if at<0.:finish_opening()
-	else:opening.stream_position=at
-
-func freeze_intro(active:bool):
-	intro_prompt=active
-	sync_intro_player_pause()
-	sync_intro_music()
-
-func next_intro_section():
-	if intro_prompt or intro_leaving or not application_active or modal:return
-	var at:=FilmBar.next_cut([2.5,7.,13.,18.25,20.5,27.],intro_player.stream_position)
-	if at<0.:finish_intro()
-	else:
-		intro_player.stream_position=at
-		sync_intro_music(true)
-
-func intro_rate(rate:float):
-	intro_player.speed_scale=rate
-	if is_instance_valid(intro_audio):
-		for player in intro_audio.players:player.pitch_scale=rate
-
-func toggle_opening_pause() -> void:
-	if screen!="title" or opening_finished or modal or not application_active or not opening.is_playing():return
-	opening_user_paused=not opening_user_paused
-	opening_bar.cancel_hold()
-	opening_reveal.show_play=opening_user_paused
-	opening.paused=opening_user_paused
-	opening_stall=0.
+func reveal_opening_title() -> void:
+	if (screen != "title" or opening_finished or modal or not application_active
+			or not opening.is_playing() or opening.paused or opening.stream_position >= OPENING_TITLE_COMPLETE):
+		return
+	# The calligraphy is part of the video. Resume from the complete title, before the paper burns away.
+	opening.stream_position = OPENING_TITLE_COMPLETE
+	opening_stall = 0.0
+	opening_reveal.hide()
 
 
 func finish_opening() -> void:
@@ -915,17 +901,13 @@ func finish_opening() -> void:
 
 	opening_finished = true
 	opening_seen_finished = true
-	opening_user_paused = false
 	opening_brush_seen = true
 	if is_instance_valid(opening_poster): opening_poster.texture = preload("res://assets/ui/haedongrok-launch/opening-complete.png")
 	if is_instance_valid(opening):
 		opening.stop()
 		opening.hide()
 	if is_instance_valid(opening_reveal): opening_reveal.hide()
-	if is_instance_valid(opening_bar):
-		opening_bar.cancel_hold()
-		opening_bar.hide()
-		opening_bar.skip_button.hide()
+	if is_instance_valid(opening_skip): opening_skip.hide()
 
 
 func opening_resume_position() -> float:
@@ -997,18 +979,15 @@ func advance_opening(delta: float) -> void:
 	if not updating and is_instance_valid(updates.launch_view): updates.launch_view.hide()
 	var waiting: bool = opening_brush_seen and (pending or updating)
 	if not opening_finished and is_instance_valid(opening):
-		opening.paused = opening_prompt or opening_user_paused or not application_active or modal or waiting
+		opening.paused = not application_active or modal or waiting
 		opening.visible = not updating and not waiting
 		if opening_external:opening_poster.visible=not opening.visible
 		if waiting:
 			opening_poster.texture = preload("res://assets/ui/haedongrok-launch/opening-complete.png")
 			if opening.stream_position > OPENING_UPDATE_GATE: opening.stream_position = OPENING_UPDATE_GATE
 			opening_stall = 0.0
-		opening_bar.visible=application_active and not modal and not waiting and not updating
-		opening_bar.skip_button.visible=opening_bar.visible
-		if not opening_bar.visible:opening_bar.cancel_hold()
-		opening_bar.update_time(opening.stream_position/36.375,delta)
-		opening_reveal.visible = application_active and not modal and not waiting and not updating
+		opening_skip.visible = application_active and not modal and not updating
+		opening_reveal.visible = not opening.paused and opening.stream_position < OPENING_TITLE_COMPLETE
 		if not opening.paused:
 			if not opening.is_playing():
 				opening.play()
@@ -1278,22 +1257,21 @@ func intro_screen() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	intro_user_paused=false
-	intro_prompt=false
-	intro_bar=null
 	if not hunt_intro_pending:
-		var tap=FilmTap.new()
-		stage.add_child(tap)
-		intro_tap=tap
-		tap.name="IntroToggle"
-		tap.offset_bottom=-120.
-		tap.pressed.connect(func():
-			if not application_active or modal or screen!="intro" or intro_leaving or intro_preparing or intro_playback_failed:return
-			intro_bar.cancel_hold()
-			intro_user_paused=not intro_user_paused
-			tap.show_play=intro_user_paused
-			sync_intro_player_pause()
-			sync_intro_music(true))
+		# A real GUI hit target behind the existing controls handles touch/mouse
+		# once on release. The transition cover then captures subsequent input.
+		var background_skip:=DemoButton.new()
+		background_skip.name="IntroBackgroundSkip"
+		background_skip.focus_mode=Control.FOCUS_NONE
+		background_skip.set_process(false)
+		for state in ["normal","hover","pressed","focus"]:
+			background_skip.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		stage.add_child(background_skip)
+		background_skip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		background_skip.pressed.connect(func():
+			if not application_active or screen!="intro" or intro_leaving:return
+			background_skip.disabled=true
+			finish_intro())
 	intro_player = VideoStreamPlayer.new()
 	intro_player.stream = intro_stream
 	intro_player.expand = true
@@ -1302,7 +1280,6 @@ func intro_screen() -> void:
 	intro_player.bus = &"SFX"
 	intro_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(intro_player)
-	if not hunt_intro_pending:stage.move_child(intro_tap,-1)
 	stage.resized.connect(fit_intro_video)
 	intro_sound = button(stage,"",toggle_sound)
 	intro_sound.name = "IntroSound"
@@ -1326,9 +1303,8 @@ func intro_screen() -> void:
 		intro_music_choice=button(stage,"음원 %d"%(intro_track_index()+1),cycle_intro_music)
 		style_start_prompt(intro_music_choice)
 		intro_music_choice.name="IntroMusicChoice"
-		intro_music_choice.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		intro_music_choice.position=Vector2(140,25)
-		intro_music_choice.size=Vector2(110,55)
+		intro_music_choice.anchor_left=1.0;intro_music_choice.anchor_right=1.0
+		intro_music_choice.offset_left=-130;intro_music_choice.offset_right=-22
 		intro_music_choice.alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	if hunt_intro_pending:
 		intro_sound.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
@@ -1341,16 +1317,11 @@ func intro_screen() -> void:
 		hunt_record.add_first_view_overlay(stage)
 		hunt_record.completed.connect(_finish_chapter_record_hunt)
 	else:
-		intro_bar=FilmBar.new()
-		intro_bar.setup(stage,reduced_ui_motion(),next_intro_section)
-		intro_bar.refit_requested.connect(fit_intro_video)
-		intro_bar.speed_changed.connect(intro_rate)
-		intro_bar.add_skip(finish_intro,freeze_intro,"도입 영상을 마치고 게임을 시작합니다.")
-		intro_player.loop=false
-		intro_player.finished.connect(finish_intro)
-		intro_sound.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-		intro_sound.position=Vector2(42,28)
-		intro_sound.size=Vector2(56,56)
+		var skip := button(stage, "화면을 터치하여 시작", finish_intro)
+		style_start_prompt(skip)
+		skip.offset_left = -116
+		skip.offset_right = 116
+		skip.name = "SkipIntro"
 	intro_position = -1.0
 	intro_stall = 0.0
 	var texture := intro_player.get_video_texture()
@@ -1370,8 +1341,7 @@ func sync_intro_player_pause() -> void:
 	if hunt_intro_pending and hunt_record != null:
 		hunt_record.set_suspended(blocked)
 	else:
-		intro_player.paused = blocked or intro_user_paused or intro_prompt
-		if blocked and is_instance_valid(intro_bar):intro_bar.cancel_hold()
+		intro_player.paused = blocked
 
 
 func fail_intro_playback() -> void:
@@ -1402,9 +1372,6 @@ func fit_intro_video() -> void:
 	var frame:=preload("res://scripts/story_bar303.gd").picture_rect(available,source_size)
 	intro_player.size=frame.size
 	intro_player.position=frame.position
-	if is_instance_valid(intro_bar):
-		intro_bar.fit(FilmBar.screen_bounds(available))
-		intro_tap.reserve_footer(intro_bar)
 
 func claim_chapter_record_hold_hint() -> bool:
 	if bool(settings.get_value("chapter_record", "hold_hint_seen", false)):
@@ -1667,18 +1634,7 @@ func discard_prepared_intro_world() -> void:
 	prepared_intro_world = null
 
 func full_reset() -> void:
-	hunt_retry_route=-1
-	tutorial_choice_made=false
-	skip_tutorial=false
-	if preparing_intro_world:await intro_world_prepared
-	if not model.store.erase_progress():show_error(model.store.message);return
-	settings.clear()
-	if settings.save(prefs_path)!=OK:show_error("설정 초기화를 저장하지 못했습니다.");return
-	discard_prepared_intro_world()
-	model.state.clear();cancel_task()
-	if village_alerts:village_alerts.sync()
-	if is_instance_valid(world):remove_child(world);world.queue_free();world=null
-	close_modal();show_screen("title")
+	await reset_journey(true)
 
 func region_screen() -> void:
 	region_selection=RegionSelection.new(self,region_snapshot)
@@ -2406,8 +2362,6 @@ func _process(delta: float) -> void:
 	_tick_background_hunt_warm(delta)
 	if is_instance_valid(hunt_loading):hunt_loading.sample(hunt_preloader.progress(),delta,application_active)
 	if screen=="intro":
-		if is_instance_valid(intro_bar) and is_instance_valid(intro_player):
-			intro_bar.update_time(intro_player.stream_position/30.25,delta)
 		if hunt_record != null:
 			if application_active and not modal and not intro_preparing and not intro_leaving and not intro_player.paused and intro_player.stream_position >= RECORD_HUNT_WARM_AT:
 				if is_instance_valid(prepared_record_hunt):
@@ -3170,22 +3124,46 @@ func _reset_hero_growth(return_action: Callable) -> void:
 	toast("캐릭터 레벨과 경험치를 초기화했습니다.")
 
 func confirm_progress_reset()->void:
-	preload("res://scripts/village_details.gd").confirm(self,"진행 초기화","진행 기록과 자원이 모두 지워져요.\n삭제한 기록은 복구할 수 없어요.","소리 설정과 디버그 설정은 유지돼요.","진행 초기화",show_development_settings,reset_progress)
+	preload("res://scripts/village_details.gd").confirm(self,"진행 초기화","진행 기록과 자원이 모두 지워져요.\n삭제한 기록은 복구할 수 없어요.","게임 설정과 디버그 설정은 유지돼요.","진행 초기화",show_development_settings,reset_progress)
 
 func reset_progress()->void:
+	await reset_journey(false)
+
+func reset_journey(full:bool)->void:
+	if preparing_intro_world:await intro_world_prepared
+	# Save the live switches before erasing progress, including the empty-title retry case.
+	var original:=settings.encode_to_text()
+	if not model.state.is_empty():
+		settings.set_value("development","reset_debug_settings",model.reset_debug_settings())
+	if settings.has_section("journal"):settings.erase_section("journal")
+	if full:
+		for section in ["era253","guide","chapter_record","codex"]:
+			if settings.has_section(section):settings.erase_section(section)
+		if settings.has_section_key("app","welcomed"):settings.erase_section_key("app","welcomed")
+	if settings.save(prefs_path)!=OK:
+		settings.clear()
+		settings.parse(original)
+		show_error("기존 설정을 저장하지 못해 초기화를 중단했어요.")
+		return
+	if not model.store.erase_progress():
+		settings.clear()
+		settings.parse(original)
+		if settings.save(prefs_path)!=OK:show_error("초기화 전 설정을 복구하지 못했어요.")
+		else:show_error(model.store.message)
+		return
 	hunt_retry_route=-1
 	tutorial_choice_made=false
 	skip_tutorial=false
-	if not model.state.is_empty(): settings.set_value("development","reset_debug_settings",model.reset_debug_settings())
-	if settings.save(prefs_path)!=OK:show_error("디버그 설정을 저장하지 못했습니다.");return
-	if not model.store.erase_progress():show_error(model.store.message);return
-	cancel_task();model.state.clear()
+	if full:hero_invite_seen=false
+	discard_prepared_intro_world()
+	cancel_task()
+	model.state.clear()
 	if village_alerts:village_alerts.sync()
 	if is_instance_valid(world):remove_child(world);world.queue_free();world=null
 	close_modal();show_screen("title")
 
 func confirm_development_reset()->void:
-	preload("res://scripts/village_details.gd").confirm(self,"게임 전체 초기화","진행 기록과 자원, 소리 설정을 모두 삭제해요.\n삭제한 데이터는 복구할 수 없어요.","초기화하면 첫 실행 안내로 돌아가요.","완전 초기화",show_development_settings,full_reset)
+	preload("res://scripts/village_details.gd").confirm(self,"게임 전체 초기화","진행 기록과 자원, 시청·안내 기록을 지워요.\n삭제한 기록은 복구할 수 없어요.","게임 설정과 디버그 설정은 유지돼요.","완전 초기화",show_development_settings,full_reset)
 
 func show_sound_settings(return_action := Callable()) -> void:
 	SoundSettings.open(self, return_action)

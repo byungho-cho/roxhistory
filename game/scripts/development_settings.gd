@@ -43,9 +43,9 @@ static func entries(app:Node)->Array[Dictionary]:
 			"changed":func(enabled:bool):app.model.set_debug_resource_refill(enabled)},
 		{ "id":"ResetHeroGrowth", "title":"캐릭터 레벨 초기화", "kind":"action",
 			"button":"초기화","action":app.confirm_hero_growth_reset,"disabled":app.model.state.is_empty()},
-		{"id":"ResetProgress","title":"진행 초기화 · 소리 설정 유지","kind":"action",
+		{"id":"ResetProgress","title":"진행 초기화 · 설정 유지","kind":"action",
 			"button":"초기화","action":app.confirm_progress_reset},
-		{"id":"FullReset","title":"완전 초기화","kind":"action",
+		{"id":"FullReset","title":"완전 초기화 · 설정 유지","kind":"action",
 			"button":"초기화","action":app.confirm_development_reset}
 	]
 

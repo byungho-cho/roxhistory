@@ -61,15 +61,58 @@ static func install_entry(app:Node)->Label:
 	app.picture(summon,preload("res://assets/ui/folio181/menu-upper.png"),Rect2((Vector2(41-upper.x*.5,13)-pivot*.10)*k,upper*k*1.10))
 	caption(app,summon,"영웅 소환",Rect2(Vector2(9.5,69)*k,Vector2(62,20)*k),roundi(11*k),CREAM)
 	entry_art(app,journal,VillageHudArt.MISSION,"임무",1.0)
+	app.journal_count=number_badge(app,journal,k)
+	refresh_journal(app)
 	var button:=art_button(app,app.stage,"QuestRewardEntry",Rect2(at+Vector2(VillageHudArt.MENU_STEP*k,0),Vector2(82,103)*k),func():
 		if not app.modal and not app.world_map_open and not app.map_transition_active:open(app),"")
 	button.z_index=35
 	entry_art(app,button,VillageHudArt.REWARD,"보상",1.0)
+	return number_badge(app,button,k)
+
+static func number_badge(app:Node,button:Control,k:float)->Label:
 	var badge:=Panel.new();badge.position=Vector2(43,6)*k;badge.size=Vector2.ONE*22*k
 	badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	badge.add_theme_stylebox_override("panel",VillageHudArt.panel(Color("c9511b"),11))
 	button.add_child(badge)
 	return caption(app,badge,"",Rect2(Vector2.ZERO,badge.size),roundi(14*k),Color.WHITE)
+
+static func optional_ready(s:Dictionary)->bool:
+	return s.get("hunt_ch1_completed",{}).get("ch4-10",false) and "shrine" in s.get(FirstQuests.Guide.DONE,[])
+
+static func open_ids(s:Dictionary)->Array[String]:
+	var ids:Array[String]=[]
+	if s.is_empty():return ids
+	var i:=FirstQuests.display(s)
+	if i>=0 and i<FirstQuests.Guide.START and not FirstQuests.intro_reward_ready(s,i):
+		ids.append(FirstQuests.IDS[i])
+	if FirstQuests.Guide.active(s):
+		for j in FirstQuests.Guide.STEPS.size():
+			var row:Dictionary=FirstQuests.Guide.STEPS[j]
+			if row.id in s.get(FirstQuests.Guide.DONE,[]):continue
+			if i==FirstQuests.Guide.START+j or (row.get("optional",false) and optional_ready(s)):ids.append(row.id)
+	return ids
+
+static func refresh_journal(app:Node)->void:
+	if not is_instance_valid(app.journal_count):return
+	var state:Dictionary=app.model.state
+	var seen:Array=app.settings.get_value("journal","seen",[]) if app.settings.get_value("journal","run","")==state.get("notification_run","legacy") else []
+	var n:=0
+	for key in open_ids(state):
+		if key not in seen:n+=1
+	app.journal_count.text=str(n)
+	app.journal_count.get_parent().visible=n>0
+
+static func mark_journal_seen(app:Node)->void:
+	var run:String=app.model.state.get("notification_run","legacy")
+	var seen:Array=app.settings.get_value("journal","seen",[]).duplicate() if app.settings.get_value("journal","run","")==run else []
+	var before:=seen.size()
+	for key in open_ids(app.model.state):
+		if key not in seen:seen.append(key)
+	if before==seen.size():return
+	app.settings.set_value("journal","run",run)
+	app.settings.set_value("journal","seen",seen)
+	if app.settings.save(app.prefs_path)!=OK:push_warning("새 임무 확인 상태를 저장하지 못했어요.")
+	refresh_journal(app)
 
 static func entry_art(app:Node,button:DemoButton,icon:Texture2D,title:String,_visible_height:float,_icon_scale:float=1.0)->void:
 	var k:=VillageHudArt.factor(app)*1.3
@@ -140,7 +183,14 @@ static func reward_strip(app:Node,parent:Control,index:int,rect:Rect2,px:int)->v
 		value.accessibility_name="%s +%d"%[FirstQuests.INTRO_RESOURCES[i],amounts[i]]
 		x+=span
 
-static func objective_icon(index:int) -> Texture2D:
+static func objective_icon(index:int,app:Node=null) -> Texture2D:
+	if is_instance_valid(app) and is_instance_valid(app.world) and app.world.local_buildings():
+		if index in [2,5]:return app.world.site_texture("chief",2 if index==5 else 1)
+		if index==3:return app.world.site_texture("hut")
+		if index==6:return app.world.site_texture("farm")
+		if index>=FirstQuests.Guide.START and index not in [30,31]:
+			var site_kind:String=FirstQuests.Guide.STEPS[index-FirstQuests.Guide.START].kind
+			if site_kind in BuildingRules.KINDS:return app.world.site_texture(site_kind)
 	if index>=FirstQuests.Guide.START:
 		var kind:String=FirstQuests.Guide.STEPS[index-FirstQuests.Guide.START].kind
 		if index in [30,31]:return BuildingVisuals.texture("chief",5,true)
@@ -265,7 +315,7 @@ static func fill_cards(app:Node, cards:VBoxContainer) -> void:
 		background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		background.offset_top=4; background.offset_bottom=-4
 		background.add_theme_stylebox_override("panel",Skin201.plate(Skin201.TILE,Skin201.LINE,11));card.add_child(background)
-		app.picture(card,objective_icon(index),Rect2(18,12,76,70))
+		app.picture(card,objective_icon(index,app),Rect2(18,12,76,70))
 		var title := caption(app,card,FirstQuests.title(index),Rect2(116,0,232,94),23,Color("f5ebd1"))
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		title.add_theme_font_override("font",VillageHudArt.font())

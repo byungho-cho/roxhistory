@@ -5,6 +5,7 @@ const Layout=preload("res://scripts/runtime_viewport_layout.gd")
 const MIN_BOTTOM_PX := 60.0
 const MARK_RADIUS := 4.2
 const CAPTION_GAP := 48.0
+const SKIP_MARGIN := 46.0
 const LINE_Y := 30.0
 
 static func screen_bounds(view:Vector2)->Rect2:
@@ -59,7 +60,10 @@ func fit(bounds:Rect2):
 	if is_instance_valid(skip_button):
 		skip_button.scale=scale
 		skip_button.size=Vector2(160,72)
-		skip_button.position=Vector2(bounds.end.x-192.*factor,caption_line.y-36.*factor)
+		var ink:=button_text_ink_bounds(skip_button,skip_button.get_theme_font("font"),skip_button.get_theme_font_size("font_size"))
+		var safe:=bounds.grow(-SKIP_MARGIN*factor)
+		skip_button.position=Vector2(safe.end.x-ink.end.x*factor,safe.position.y-ink.position.y*factor)
+		caption_line=Vector2(safe.position.x,safe.position.y+ink.size.y*.5*factor)
 	size=Vector2(bounds.size.x/factor-180.,60.)
 	# Include the diamond on scaled canvases.
 	var pixels_per_unit:float = get_global_transform_with_canvas().y.length() / factor if is_inside_tree() else 1.0
@@ -206,6 +210,22 @@ const ENDINGS={
  1:[6.5,14.5],2:[5.5,10.5,23.,29.5,34.],3:[4.5,11.75,17.,31.],4:[8.,13.75,20.5,26.75,33.25,41.75],
  5:[7.75,14.25,19.75,24.,28.75],6:[10.,17.5,35.],7:[12.958,20.708,35.292],8:[12.458,20.792,28.167,41.792]}
 
+static func button_text_ink_bounds(button:Button,font:Font,px:int)->Rect2:
+	var width:=font.get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	var start:=Vector2(button.size.x-width,(button.size.y-font.get_height(px))*.5+font.get_ascent(px))
+	var box:=Rect2()
+	var has_ink:=false
+	var cursor:=0.0
+	for character in button.text:
+		var rid:RID=font.get_rids()[0]
+		var ts:=TextServerManager.get_primary_interface()
+		var index:int=ts.font_get_glyph_index(rid,px,character.unicode_at(0),0)
+		ts.font_render_glyph(rid,Vector2i(px,0),index)
+		var glyph:=Rect2(start+Vector2(cursor,0)+ts.font_get_glyph_offset(rid,Vector2i(px,0),index),ts.font_get_glyph_size(rid,Vector2i(px,0),index))
+		if glyph.has_area():box=glyph if not has_ink else box.merge(glyph);has_ink=true
+		cursor+=font.get_char_size(character.unicode_at(0),px).x
+	return box if has_ink else Rect2(start-Vector2(0,font.get_ascent(px)),Vector2(width,font.get_height(px)))
+
 func add_skip(close:Callable,freeze:Callable,detail:String):
 	closing_action=close
 	freeze_action=freeze
@@ -214,6 +234,9 @@ func add_skip(close:Callable,freeze:Callable,detail:String):
 	skip_button.name="StorySkip"
 	skip_button.text="건너뛰기"
 	skip_button.flat=true
+	skip_button.alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		skip_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	skip_button.focus_mode=Control.FOCUS_NONE
 	skip_button.add_theme_font_size_override("font_size",26)
 	skip_button.add_theme_color_override("font_color",Color("fff3d5"))

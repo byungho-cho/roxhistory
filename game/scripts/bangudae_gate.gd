@@ -121,7 +121,9 @@ func ended():
 
 func hold():
 	tap.show_play=false
+	bar.cancel_hold()
 	held=true
+	bar.skip_button.hide()
 	guarded_until=Time.get_ticks_msec()+350
 	mix.stop()
 	if movie.is_playing():
@@ -152,6 +154,7 @@ func jump(value):
 		hold()
 		return
 	held=false
+	bar.skip_button.show()
 	previous=clampf(value,0.,1.)*spec.length
 	stalled=0.
 	if not movie.is_playing():movie.play()

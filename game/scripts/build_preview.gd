@@ -143,7 +143,7 @@ func select_position(at:Vector2,building_kind:String="",key:String="")->void:
 	elif ghost.sprite.get_meta("building_visual_kind","") != kind or ghost.sprite.get_meta("building_visual_level",0) != level:
 		if BuildingVisuals.texture(kind,level)==null:return
 		ghost.sprite.material=null
-		BuildingVisuals.apply(ghost.sprite,kind,level,340 if kind=="chief" else 230)
+		app.world.apply_site(ghost.sprite,kind,level)
 		ghost.sprite.position.y-=ghost.depth_visual.position.y
 	if key.is_empty():age=0
 	site_id=-1;placement_position=at;position=at;placement_active=true;show();refresh_validity();queue_redraw()

@@ -117,7 +117,7 @@ func _ready()->void:
 	app.model.changed.connect(func(): needs_refresh=true)
 
 func art(k:String)->Texture2D:
-	return BuildingVisuals.texture(k,1,app.model.visual_chief_level()>=5)
+	return app.world.site_texture(k)
 
 func fit(c:Control,img:Texture2D,r:Rect2,col:=Color.WHITE)->void:
 	var n:=img.get_size()
@@ -227,7 +227,7 @@ func paint_detail()->void:
 	var c:=detail
 	var k:=selected
 	if not prices.has(k):return
-	if k!="hut":
+	if k!="hut" or app.world.local_buildings():
 		panel(c,Rect2(0,0,280,420),Color("092224"),EDGE,12,1)
 		var tint:Color=Color("fcbd68") if k in ["farm","hearth","wood_store"] else Color("84ccbf")
 		for j in 16:c.draw_circle(Vector2(140,112),108.-j*5,Color(tint,.038),true,-1,true)
@@ -281,7 +281,7 @@ func refresh()->void:
 			card.position=Vector2(5.+140.*(j%4),5.+160.*floorf(j/4.))
 			visible_kinds.append(k)
 	if not visible_kinds.is_empty() and selected not in visible_kinds:selected=visible_kinds[0]
-	picture.visible=not visible_kinds.is_empty() and selected=="hut"
+	picture.visible=not visible_kinds.is_empty() and selected=="hut" and not app.world.local_buildings()
 	action.visible=not visible_kinds.is_empty() and reasons[selected].is_empty()
 	action.accessibility_name=BuildingWorkflow.building_name(selected)+" 터 고르기"
 	detail.visible=not visible_kinds.is_empty()

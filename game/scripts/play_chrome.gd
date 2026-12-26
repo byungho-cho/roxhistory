@@ -651,7 +651,7 @@ func draw_profile()->void:
 	if not is_instance_valid(app.world) or app.model.state.is_empty():return
 	var font:=VillageHudArt.font()
 	var k:=VillageHudArt.factor(app)
-	var amount:=detail_amount()
+	var amount:=1.
 	var at:=VillageHudArt.inset(app)-Vector2(0,(1.-hud_reveal)*88.*k)
 	var height:=lerpf(45.,76.,amount)
 	for layer in [profile,profile_blur]:layer.place(at+Vector2(0,3)*k,Vector2(312,height),k)

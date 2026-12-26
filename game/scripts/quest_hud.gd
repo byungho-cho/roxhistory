@@ -7,15 +7,10 @@ const INK := Color("e3ebe7")
 const PAPER := Color("284039a3")
 const CREAM := Color("fff5dc")
 const HEADER := 46.0
-const CHEVRON_UP := preload("res://assets/ui/d0039/chevron-expanded.svg")
-const CHEVRON_DOWN := preload("res://assets/ui/d0039/chevron-collapsed.svg")
-
 var glass:=preload("res://scripts/village_hud_glass.gd").new(true)
 var app: Node
 var title: Label
 var emblem: TextureRect
-var arrow: TextureRect
-var toggle: DemoButton
 var badge: DemoButton
 var body: Control
 var detail: Control
@@ -83,24 +78,19 @@ func _ready() -> void:
 	title.clip_text=true
 	title.add_theme_color_override("font_outline_color",Color("101b20"))
 	title.add_theme_constant_override("outline_size",2)
-	toggle = QuestRewards.art_button(app,self,"QuestToggle",Rect2(width-50,0,50,HEADER),app.toggle_quest,"")
-	toggle.z_index=3
-	toggle.set_meta("semantic_text","퀘스트 상세 펼침·접힘")
-	arrow = app.picture(toggle,CHEVRON_UP,Rect2(18,17,15,10))
-	arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	badge = QuestRewards.art_button(app,self,"QuestPendingBadge",Rect2(width-137,12,82,23),func(): claim(-1),"")
+	badge = QuestRewards.art_button(app,self,"QuestPendingBadge",Rect2(width-101,12,82,23),func(): claim(-1),"")
 	badge.z_index=4
 	var all_skin:=VillageHudArt.panel(Color("edc37e"),7)
 	badge.add_theme_stylebox_override("normal",all_skin)
 	badge.add_theme_stylebox_override("pressed",all_skin)
 	badge.pivot_offset = Vector2(10,17)
-	test_tag = caption(self,"테스트",Rect2(width-85,0,33,HEADER),11,Color("ffd487"))
+	test_tag = caption(self,"테스트",Rect2(width-143,0,33,HEADER),11,Color("ffd487"))
 	test_tag.z_index = 3
 	test_tag.hide()
 	var number := caption(badge,"",Rect2(0,0,82,23),12,Color("342b17"))
 	number.name="Count"
 	number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	for item in [glass,title,emblem,arrow]:item.self_modulate.a=.90
+	for item in [glass,title,emblem]:item.self_modulate.a=.90
 	badge.modulate.a=.90
 	body.modulate.a=.90
 	refresh(true)
@@ -133,7 +123,7 @@ func update_badge() -> void:
 	var count := pending().size()
 	badge.visible = count > 0
 	badge.get_node("Count").text = "모두 받기 %d"%count
-	title.size.x=width-(190 if count>0 else 100)
+	title.size.x=width-(156 if count>0 else 64)-(42 if sample_active() else 0)
 	title.add_theme_font_size_override("font_size",15 if count>0 and title.text.length()>8 else 17 if count>0 else 18)
 	badge.set_meta("semantic_text","미수령 보상 %d건 모두 받기"%count)
 
@@ -194,7 +184,7 @@ func draw_body() -> void:
 		var ready:bool=index in pending()
 		var step:Dictionary=Guide.STEPS[index-Guide.START]
 		title.text=step.title
-		emblem.texture=QuestRewards.objective_icon(index)
+		emblem.texture=QuestRewards.objective_icon(index,app)
 		instruction=caption(detail,"목표 달성  ·  보상을 받으세요" if ready else route_info.get("text",step.goal),Rect2(15,3,width-28,25),15,Color("ffdf90") if ready else Color("fff9df"))
 		var follow:=village_step if ready else index+1
 		while follow>=Guide.START and follow<Guide.START+Guide.STEPS.size() and (Guide.optional(follow) or Guide.STEPS[follow-Guide.START].id in app.model.state.get(Guide.DONE,[])):follow+=1
@@ -253,7 +243,7 @@ func draw_body() -> void:
 			var row := paint(detail,Rect2(15,y,width-30,ROW_HEIGHT-3),Color("fff2d410"),Color("f0ce793d"),7)
 			row.name = "PendingQuest%d"%index
 			rows[index] = row
-			app.picture(row,QuestRewards.objective_icon(index),Rect2(5,4,28,28))
+			app.picture(row,QuestRewards.objective_icon(index,app),Rect2(5,4,28,28))
 			var row_title := caption(row,FirstQuests.title(index),Rect2(38,0,width-193,ROW_HEIGHT-3),12)
 			row_title.clip_text=true
 			var award := QuestRewards.art_button(app,row,"Award",Rect2(row.size.x-136,0,136,row.size.y),claim.bind(index),"")
@@ -262,7 +252,6 @@ func draw_body() -> void:
 			y += ROW_HEIGHT
 	body_target = y+4 if y>7 else 0.0
 	detail.get_node("Paper").size.y = body_target
-	update_toggle()
 
 func set_body_height(value: float) -> void:
 	body_height = maxf(0.0,value)
@@ -284,14 +273,6 @@ func animate_height(target: float, spring: bool) -> void:
 		motion.tween_method(set_body_height,target+3.0,target,.09).set_trans(Tween.TRANS_SINE)
 	else:
 		motion.tween_method(set_body_height,body_height,target,.23).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-
-func update_toggle() -> void:
-	toggle.visible = body_target > 0.0
-	arrow.texture = CHEVRON_UP if expanded() else CHEVRON_DOWN
-
-func fold() -> void:
-	update_toggle()
-	animate_height(body_target if expanded() else 0.0,true)
 
 func claim(index: int) -> void:
 	if busy or app.modal or app.world_map_open or not app.application_active or not is_instance_valid(app.chrome):
@@ -351,8 +332,7 @@ func finish_claim() -> void:
 var summary_progress:=-1.0
 func sync_summary()->void:
 	if not is_instance_valid(app.chrome) or app.map_transition_active:return
-	var guided:bool=track_index>=0 or path_visible or app.chrome.fixed_resources() or (is_instance_valid(app.tutorial) and app.tutorial.active())
-	var amount:float=1. if guided or reward_sample or busy else app.chrome.detail_amount()
+	var amount:=1.
 	if summary_progress==amount:return
 	if not app.chrome.guide_only and app.chrome.hud_reveal>=1.:
 		position.y=VillageHudArt.inset(app).y+lerpf(61.,92.,amount)*scale.y
@@ -360,8 +340,7 @@ func sync_summary()->void:
 	title.add_theme_color_override("font_color",Color("fff5dc").lerp(Color("f4ce88"),amount))
 	if not busy:
 		if motion and motion.is_valid():motion.kill()
-		set_body_height(body_target*amount if app.quest_expanded else 0.)
-	update_toggle()
+		set_body_height(body_target)
 
 func _process(delta: float) -> void:
 	sync_summary()
@@ -396,7 +375,7 @@ func sample_active() -> bool:
 	return reward_sample
 
 func expanded() -> bool:
-	return bool(app.quest_expanded) and summary_progress!=0.
+	return true
 
 func show_sample() -> void:
 	var choices: Array[int] = [3,4,5,6,7]
@@ -419,8 +398,6 @@ func _input(event: InputEvent) -> void:
 		var id: int = event.index if event is InputEventScreenTouch else -1
 		if not event.pressed and id == hold_id:
 			hold_id = -2
-			if not hold_cancelled and not hold_fired and toggle.visible and toggle.get_global_rect().has_point(event.position):
-				app.toggle_quest()
 			get_viewport().set_input_as_handled()
 		elif event.pressed and hold_id == -2 and app.quest_preview_enabled and not busy and not app.modal and not app.world_map_open and app.application_active and is_visible_in_tree():
 			var header := Rect2(global_position,Vector2(width,HEADER)*scale)

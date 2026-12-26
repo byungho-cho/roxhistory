@@ -790,6 +790,9 @@ func art(key:String)->Texture2D:
   cache[key]=load(ROOT+key+".png")
  return cache[key]
 
+# Match visible area of harvest trees to Amsa. Order follows ORIGINS, then shared.
+const HARVEST_TREE_SCALE := [1.054, 1.0, 1.098, 1.0]
+const HARVEST_TREE_ZOOM := 1.10
 func resources(w):
  var trees=art("trees")
  var halfsize=trees.get_width()*.5
@@ -808,7 +811,7 @@ func resources(w):
   region.filter_clip=true
   icon.texture=region
   icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-  icon.scale=Vector2.ONE*span/region.get_width()
+  icon.scale=Vector2.ONE*span/region.get_width()*HARVEST_TREE_SCALE[tree_id]*HARVEST_TREE_ZOOM
   icon.flip_h=key.ends_with("2") or key.ends_with("5")
   icon.position.y=-region.get_height()*.48*icon.scale.y
 
@@ -880,21 +883,7 @@ func buildings(w):
  var level=mini(4,m.visual_chief_level())
  if level>0 and level<=4:
   var s=w.get_node("ExistingHut").sprite
-  if s.has_node("OxCrest"):s.get_node("OxCrest").hide()
-  var rc=frames[id].regions_xywh[level-1]
-  var tex=AtlasTexture.new()
-  tex.atlas=art(frames[id].id+"-chief")
-  tex.region=Rect2(rc[0],rc[1],rc[2],rc[3]);tex.filter_clip=true
-  var old=s.texture.get_size()
-  var k=old.x/tex.get_width()
-  var off=s.offset
-  s.texture=tex
-  s.offset=(off+Vector2(0.,old.y-tex.get_height()*k))/k
-  s.scale=Vector2.ONE*k
-  s.material=null
-
-  s.set_meta("origin313",id)
-  reset_ground(s,k)
+  local_art(s,"chief",level)
  for key in OwnedBuildingUpgrades.keys(m):
   var obj=m.lookup_building(key)
   var kind="hut" if obj.collection=="homes" else obj.kind
@@ -907,27 +896,45 @@ func reset_ground(s,factor):
  if shadow:
   shadow.position=Vector2(-256,-104)/factor
   shadow.scale=Vector2.ONE*2./factor
-func local_art(node,kind,tier):
- var w=BuildingVisuals.display_size(kind,tier,230.)
- var rect=BuildingVisuals.display_rect(kind,tier,230.)
- var tex=BuildingVisuals.texture(kind,tier)
- var factor=1.
- if id!=1:
-  var rc=data310[kind][tier-1+(4 if id==2 else 0)]
-  var atlas=AtlasTexture.new()
-  atlas.atlas=art(kind)
-  atlas.region=Rect2(rc[0],rc[1],rc[2],rc[3])
-  atlas.filter_clip=true
-  assert(rc[4]<4 and rc[5]>10000)
-  tex=atlas
-  factor=w.x/tex.get_width()
- var size=tex.get_size()*factor
- var bottom=rect.end.y
+# Keep one atlas crop per settlement, building and tier. Amsa is the original set.
+var cuts:Dictionary={}
+func region_texture(kind:String,tier:int)->Texture2D:
+ kind=BuildingRules.canonical(kind)
+ if id==1 or tier<1 or tier>4 or (kind!="chief" and not data310.has(kind)):
+  return BuildingVisuals.texture(kind,tier)
+ var key=kind+str(tier)
+ if cuts.has(key):return cuts[key]
+ var chief=kind=="chief"
+ var rc=frames[id].regions_xywh[tier-1] if chief else data310[kind][tier-1+(4 if id==2 else 0)]
+ var atlas=AtlasTexture.new()
+ atlas.atlas=art(frames[id].id+"-chief" if chief else kind)
+ atlas.region=Rect2(rc[0],rc[1],rc[2],rc[3])
+ atlas.filter_clip=true
+ cuts[key]=atlas
+ return atlas
+
+func region_rect(kind:String,tier:int,width:float)->Rect2:
+ var rect=BuildingVisuals.display_rect(kind,tier,width)
+ var tex=region_texture(kind,tier)
+ if id==1 or not tex or not rect.has_area():return rect
+ var size=tex.get_size()*(rect.size.x/tex.get_width())
+ var left=rect.position.x if kind=="chief" else VillageLayout.offset_for(kind).x-size.x*.5
+ return Rect2(Vector2(left,rect.end.y-size.y),size)
+
+func local_art(node:Sprite2D,kind:String,tier:int,width:float=0.)->void:
+ if id==1 or tier<1 or tier>4:return
+ kind=BuildingRules.canonical(kind)
+ if kind!="chief" and not data310.has(kind):return
+ if width<=0.:width=340. if kind=="chief" else 230.
+ var tex=region_texture(kind,tier)
+ var rect=region_rect(kind,tier,width)
+ var factor=rect.size.x/tex.get_width()
+ if node.has_node("OxCrest"):node.get_node("OxCrest").hide()
  node.texture=tex
  node.centered=false
- node.offset=Vector2(-size.x*.5,bottom-size.y)/factor
+ node.offset=(rect.position-VillageLayout.offset_for(kind))/factor
  node.scale=Vector2.ONE*factor
- node.material=BuildingVisuals.surface97(BuildingVisuals.art_index(kind,tier)) if id==1 else null
+ node.material=null
  node.set_meta("building_visual_level",tier)
  node.set_meta("origin313",id)
  reset_ground(node,factor)

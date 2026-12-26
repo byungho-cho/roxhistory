@@ -40,7 +40,7 @@ void fragment(){
 }"""
 var app: Node
 var panel: Panel
-var list: ScrollContainer
+var list: QuestScroll
 var entries: Array[DemoButton] = []
 var details: Control
 var summary: Control
@@ -49,6 +49,83 @@ var snapshot := []
 var art_shader: Shader
 var busy := false
 var prevent_tap_until:=0
+
+# This journal owns touch drags only. Mouse wheel and scrollbar stay native.
+class QuestScroll extends DevelopmentSettingsScroll:
+	var speed:=0.
+	var last_y:=0.
+	var sample_ms:=0
+	var travel:=0.
+	var quiet:=false
+	var stopping:=false
+	func halt()->void:
+		speed=0.
+		set_process(false)
+	func reset_top()->void:
+		halt()
+		cancel_row_touches(self)
+		finger=-1
+		dragging=false
+		stopping=false
+		scroll_vertical=0
+	func _input(event:InputEvent)->void:
+		if not is_visible_in_tree():
+			halt()
+			finger=-1
+			return
+		if event is InputEventMouseButton or event is InputEventPanGesture:
+			halt()
+			return
+		if event is InputEventScreenTouch:
+			if event.pressed and finger==-1:
+				stopping=absf(speed)>70.
+				halt()
+				if not get_global_rect().has_point(event.position):return
+				finger=event.index
+				origin=event.position
+				origin_scroll=scroll_vertical
+				dragging=false
+				last_y=origin.y
+				sample_ms=Time.get_ticks_msec()
+				if stopping:get_viewport().set_input_as_handled()
+			elif not event.pressed and event.index==finger:
+				finger=-1
+				if dragging or stopping or event.canceled:
+					cancel_row_touches(self)
+					get_viewport().set_input_as_handled()
+				if dragging and not quiet and not event.canceled and Time.get_ticks_msec()-sample_ms<95 and absf(speed)>65.:
+					travel=scroll_vertical
+					set_process(true)
+				else:halt()
+				dragging=false
+				stopping=false
+		elif event is InputEventScreenDrag and finger==event.index:
+			var scale_y:=maxf(.01,get_global_transform_with_canvas().y.length())
+			if not dragging and absf(event.position.y-origin.y)>9.*scale_y:
+				dragging=true
+				cancel_row_touches(self)
+			if not dragging:return
+			var now:=Time.get_ticks_msec()
+			var dt:=maxf(.004,(now-sample_ms)*.001)
+			var v:=clampf((last_y-event.position.y)/scale_y/dt,-3600.,3600.)
+			speed=lerpf(speed,v,1.-exp(-dt*32.)) if signf(speed)==signf(v) else v
+			sample_ms=now
+			last_y=event.position.y
+			scroll_vertical=origin_scroll+roundi((origin.y-last_y)/scale_y)
+			get_viewport().set_input_as_handled()
+	func _ready()->void:
+		halt()
+	func _process(dt:float)->void:
+		if finger!=-1 or not is_visible_in_tree() or quiet:
+			halt()
+			return
+		var bar:=get_v_scroll_bar()
+		var end:=maxf(0.,bar.max_value-bar.page)
+		var decay:=exp(-6.4*dt)
+		travel=clampf(travel+speed*(1.-decay)/6.4,0.,end)
+		speed*=decay
+		scroll_vertical=roundi(travel)
+		if absf(speed)<12. or travel<=0. or travel>=end:halt()
 
 class Motes extends Node2D:
 	var t:=0.
@@ -109,17 +186,30 @@ func _state(i:int)->String:
 		var key:String=Guide.STEPS[i-Guide.START].id
 		if key in s.get(Guide.PAID,[]):return "paid"
 		if key in s.get(Guide.DONE,[]):return "pending"
-		return "now" if FirstQuests.display(s)==i or Guide.optional(i) else "locked"
+		return "now" if FirstQuests.display(s)==i or (Guide.optional(i) and QuestRewards.optional_ready(s)) else "locked"
 	var id:String=FirstQuests.IDS[i]
 	if id in s.get("quests_claimed",[]):return "paid"
 	if id in s.get("quests_done",[]):return "pending"
 	return "now" if FirstQuests.current(s)==i else "locked"
 
-func _first()->int:
+# Keep stable quest IDs in entries, and reorder only the visual children.
+func ordered_ids()->Array[int]:
+	var buckets:=[[],[],[],[],[]]
 	var current:=FirstQuests.display(app.model.state)
-	if current>=0:return current
-	var due:=FirstQuests.pending(app.model.state)
-	return due[0] if not due.is_empty() else entries.size()-1
+	for i in entries.size():
+		var status:=_state(i)
+		var rank:=0 if i==current else (1 if status=="pending" else (2 if status=="now" else (3 if status=="locked" else 4)))
+		buckets[rank].append(i)
+	var order:Array[int]=[]
+	for bucket in buckets:order.append_array(bucket)
+	return order
+
+func _first()->int:
+	return entries.size()-1 if _finished() else ordered_ids()[0]
+
+func focus_selected()->void:
+	list.reset_top()
+	list.scroll_vertical=STEP*entries[selected].get_index()
 
 func open()->void:
 	var room:=Vector2(app.w,app.h)-Vector2(app.safe)*2.-Vector2(48,48)
@@ -135,7 +225,8 @@ func open()->void:
 	summary=_group(panel,Rect2(416,15,694,66))
 	_rule(panel,Rect2(34,93,1092,1.5))
 	_rule(panel,Rect2(406,116,1,468))
-	list=DevelopmentSettingsScroll.new()
+	list=QuestScroll.new()
+	list.quiet=app.reduced_ui_motion()
 	list.name="QuestList"
 	list.position=Vector2(32,118)
 	list.size=Vector2(357,STEP*5-10)
@@ -167,7 +258,8 @@ func open()->void:
 	art_shader.code=BANNER
 	selected=_first()
 	_refresh()
-	list.set_deferred("scroll_vertical",STEP*clampi(selected-2,0,maxi(0,entries.size()-5)))
+	list.set_deferred("scroll_vertical",STEP*entries[selected].get_index())
+	QuestRewards.mark_journal_seen(app)
 	app.model.changed.connect(_changed)
 	panel.tree_exiting.connect(_detach)
 
@@ -183,6 +275,17 @@ func _changed()->void:
 
 func _refresh()->void:
 	snapshot=[app.model.state.get("quests_done",[]),app.model.state.get("quests_claimed",[]),app.model.state.get(Guide.DONE,[]),app.model.state.get(Guide.PAID,[]),_context()].duplicate(true)
+	var order:=ordered_ids()
+	var parent:=entries[0].get_parent()
+	var changed:=false
+	for place in order.size():
+		var row:=entries[order[place]]
+		if row.get_index()!=place:
+			parent.move_child(row,place)
+			changed=true
+	if changed:
+		selected=_first()
+		focus_selected()
 	app.clear_children(summary)
 	var done:=0
 	var unpaid:=0
@@ -197,7 +300,7 @@ func _refresh()->void:
 		if st=="locked" and i>=Guide.START:status="예정"
 		if Guide.optional(i):status="선택  ·  "+("반구대 방문" if st=="now" else status)
 		row.accessibility_name=title+" · "+status
-		var icon:TextureRect=app.picture(row,QuestRewards.objective_icon(i),Rect2(14,12,65,64))
+		var icon:TextureRect=app.picture(row,QuestRewards.objective_icon(i,app),Rect2(14,12,65,64))
 		if st=="locked":icon.modulate=Color("b9c8c7b0")
 		_label(row,title,Rect2(93,9,208,36),22,Color("a4bab4") if st=="locked" else Color("fff2d9"))
 		_label(row,status,Rect2(94,46,198,29),18,Color("abcec0") if st=="paid" else Village.GOLD if st=="pending" or st=="now" else Color("9baba8"))
@@ -279,13 +382,15 @@ func _banner()->void:
 	mat.set_shader_parameter("finished",1. if _finished() and selected==entries.size()-1 else 0.)
 	mat.set_shader_parameter("motion",0. if app.reduced_ui_motion() else 1.)
 	if selected==27:
-		app.picture(holder,BuildingVisuals.texture("wood_store",4),Rect2(444,24,143,135))
-		app.picture(holder,BuildingVisuals.texture("stone_store",4),Rect2(541,69,145,130))
-	elif selected>=Guide.START and selected!=28:app.picture(holder,QuestRewards.objective_icon(selected),Rect2(493,22,181,177))
-	if selected==6:app.picture(holder,QuestRewards.objective_icon(6),Rect2(462,25,215,188))
+		app.picture(holder,app.world.site_texture("wood_store",4) if is_instance_valid(app.world) and app.world.local_buildings() else BuildingVisuals.texture("wood_store",4),Rect2(444,24,143,135))
+		app.picture(holder,app.world.site_texture("stone_store",4) if is_instance_valid(app.world) and app.world.local_buildings() else BuildingVisuals.texture("stone_store",4),Rect2(541,69,145,130))
+	elif selected>=Guide.START and selected!=28:app.picture(holder,QuestRewards.objective_icon(selected,app),Rect2(493,22,181,177))
+	if selected in [2,3,5] and is_instance_valid(app.world) and app.world.local_buildings():
+		app.picture(holder,QuestRewards.objective_icon(selected,app),Rect2(493,22,181,177))
+	if selected==6:app.picture(holder,QuestRewards.objective_icon(6,app),Rect2(462,25,215,188))
 	if selected==0:app.picture(holder,preload("res://assets/environment/tree-v018.png"),Rect2(409,-57,306,292))
 	if selected==1:app.picture(holder,preload("res://assets/environment/rock-v018.png"),Rect2(477,90,175,128))
-	if selected==4:app.picture(holder,QuestRewards.objective_icon(4),Rect2(437,4,236,253))
+	if selected==4:app.picture(holder,QuestRewards.objective_icon(4,app),Rect2(437,4,236,253))
 	if selected==7:app.picture(holder,preload("res://village_story/pathfinder.png"),Rect2(414,5,286,306))
 	if not app.reduced_ui_motion():
 		var dust:=Motes.new()
@@ -381,7 +486,7 @@ func _act()->void:
 			if FirstQuests.on_path(app.model.state):app.guide_current_quest()
 		else:
 			_select(_first())
-			list.scroll_vertical=STEP*clampi(selected-2,0,maxi(0,entries.size()-5))
+			focus_selected()
 	elif st=="now":
 		if selected>=Guide.START:
 			app.close_modal()
@@ -403,9 +508,10 @@ func _act()->void:
 		if QuestRewards.take(app,selected):
 			app.chrome.quest_reward_effect(PackedVector2Array([origin]),FirstQuests.Guide.reward(selected),false)
 			prevent_tap_until=Time.get_ticks_msec()+480
-			if _finished():selected=entries.size()-1
+			selected=_first()
 			_refresh()
-			if _finished():list.scroll_vertical=STEP*maxi(0,entries.size()-5)
+			focus_selected()
+			QuestRewards.mark_journal_seen(app)
 			if not app.reduced_ui_motion():
 				details.modulate.a=.65
 				details.create_tween().tween_property(details,"modulate:a",1.,.22)

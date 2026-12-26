@@ -61,7 +61,6 @@ func sync_controls()->void:
 	if focused and not was_focused:
 		normal_quest_y=app.quest_hud.position.y
 		app.quest_hud.position.y=VillageHudArt.inset(app).y+3.
-		app.quest_hud.arrow.hide()
 		app.chrome.guide_only=true
 		app.chrome.queue_redraw()
 		for c in [app.stage.get_node_or_null("LabEntry"),app.debug_shortcut]:
@@ -81,7 +80,6 @@ func sync_controls()->void:
 	app.chrome.guide_only=false
 	app.chrome.layout_refill_targets()
 	app.chrome.queue_redraw()
-	app.quest_hud.arrow.show()
 	var motion:bool=not app.reduced_ui_motion()
 	var reveal:Tween
 	if motion:
@@ -174,9 +172,9 @@ func _process(delta: float) -> void:
 	if is_instance_valid(app.world) and is_instance_valid(app.world.feedback):
 		app.world.feedback.story_details=focused and not reduced
 	track_fx(delta)
+	tick_village(delta)
 	sync_hint_depth()
 	follow_trip(delta)
-	tick_village(delta)
 	home_path(delta)
 	update_dawn()
 	age += delta
@@ -587,7 +585,7 @@ func guiding()->bool:
 	return active() and not app.modal and app.application_active and app.task!="gather" and app.navigation.action.is_empty() and shade.visible and not FirstQuests.intro_reward_ready(app.model.state,FirstQuests.current(app.model.state)) and app.model.pending_construction_count("chief")==0
 
 func sync_hint_depth():
-	guide_hand.visible=focus_key=="confirm" and guiding()
+	guide_hand.visible=(focus_key=="confirm" and guiding()) or not hut_target().is_empty()
 	if guide_hand.visible:guide_hand.queue_redraw()
 	if focus_key=="" and not is_instance_valid(ground_hint):return
 	var target=app.world.art_nodes.get(target_id) if guiding() and focus_key==target_id and not target_id.is_empty() else null
@@ -621,6 +619,18 @@ func draw_ground_hint():
 		ground_hint.draw_arc(Vector2.ZERO,r,0,TAU,80,Color(1.,.94,.59,k),2.,true)
 
 func draw_front_hand():
+	var tip_info:=hut_target()
+	if not tip_info.is_empty():
+		var area:Rect2=tip_info.box
+		var quiet:bool=app.reduced_ui_motion()
+		var side_h:=1. if area.end.x<app.w-78 else -1.
+		var bob:=0. if quiet else 3.*sin(4.*age)
+		var p:=area.get_center()+Vector2(side_h*(area.size.x*.35+bob),-area.size.y*.31-bob)
+		var width:=minf(66.,p.y-6.)
+		if width>24.:
+			guide_hand.draw_set_transform(p,0.,Vector2(side_h,1.))
+			guide_hand.draw_texture_rect(HAND,Rect2(-HAND_TIP*width,Vector2.ONE*width),false)
+		return
 	if focus_key!="confirm" or not guiding():return
 	var info=next_hint(FirstQuests.current(app.model.state))
 	if info.get("key","")!="confirm":return
@@ -731,8 +741,6 @@ func _draw()->void:
 
 # Handover remains optional. It never owns input, quest state or rewards.
 var exit_clock:=-1.
-var card_clock:=-1.
-var offered:=false
 var exit_badge:=StyleBoxFlat.new()
 var prompt_box:=StyleBoxFlat.new()
 var next_ready:=false
@@ -753,10 +761,8 @@ func frame_settlement()->void:
 	saved_zoom=-1.
 
 func begin_village()->void:
-	if FirstQuests.current(app.model.state)!=3 or app.model.chief_level()<1:return
+	if not guiding_hut():return
 	exit_clock=0.
-	card_clock=-1.
-	offered=false
 	var chief:Vector2=app.world.get_global_transform_with_canvas()*app.model.building_position("chief")
 	if app.reduced_ui_motion():
 		chief=Vector2(app.w,app.h)*.5+(app.model.building_position("chief")-app.world.player.camera_center)*app.world.player.camera.zoom
@@ -792,21 +798,48 @@ func begin_village()->void:
 		tween.tween_property(art,"position:y",y,.44).set_trans(Tween.TRANS_BACK).set_delay(delay)
 		tween.tween_property(art,"modulate:a",1.,.25).set_delay(delay)
 
+# A hint only. The menu, free placement, construction and reward handlers keep input.
+func guiding_hut()->bool:
+	return app.screen=="play" and not app.review_all_menus and FirstQuests.on_path(app.model.state) and FirstQuests.current(app.model.state)==3 and not focused and app.model.chief_level()>0 and app.model.pending_construction_count("hut")==0
+
+func hut_target()->Dictionary:
+	if exit_clock<2.36 or not next_ready or not guiding_hut() or app.modal or app.world_map_open or not app.application_active or app.village_entry_active() or app.menu_animating or not app.task.is_empty() or not app.navigation.action.is_empty():return {}
+	var button:Control
+	var step:String
+	if app.first_book.visible:
+		var book=app.first_book
+		if not book.entries.hut.visible:
+			button=book.filters[""]
+			step="all"
+		elif book.selected!="hut":
+			button=book.entries.hut
+			step="hut"
+		else:
+			button=book.action
+			step="site"
+	elif app.choosing_plot:
+		if app.build_kind!="hut" or not app.build_preview.active() or not app.build_preview.cost_display.visible:return {}
+		button=app.build_preview.cost_display.confirm_button
+		step="confirm"
+	elif app.build_side.visible:return {}
+	else:
+		button=app.build_button if app.menu_expanded else app.menu_toggle
+		step="build" if app.menu_expanded else "expand"
+	if not is_instance_valid(button) or not button.is_visible_in_tree() or (button is BaseButton and button.disabled):return {}
+	return {"step":step,"box":button.get_global_rect()}
+
 func tick_village(dt:float)->void:
-	if exit_clock<0. or not app.application_active:return
-	if app.screen!="play" or app.modal or app.world_map_open or FirstQuests.current(app.model.state)!=3:
+	if not guiding_hut():
 		exit_clock=-1.
+		next_ready=false
 		return
+	if not app.application_active or app.modal or app.world_map_open or app.village_entry_active():return
+	# Restore the next action after re-entry without replaying the settlement reward.
+	if exit_clock<0.:exit_clock=3.
 	exit_clock+=dt
-	if app.choosing_plot or app.model.pending_construction_count("hut")>0:
-		exit_clock=-1.
-		return
-	if (app.build_side.visible or app.first_book.visible):
-		offered=true
-		card_clock=maxf(card_clock,0.)+dt
-	elif offered or exit_clock>10.:
-		exit_clock=-1.
-	if card_clock>6.:exit_clock=-1.
+	var cost:Dictionary=app.model.building_cost("hut",1)
+	next_ready=app.model.builder_available() and app.model.state.wood>=cost.wood and app.model.state.stone>=cost.stone
+	if app.choosing_plot or app.build_side.visible or app.first_book.visible:exit_clock=maxf(exit_clock,3.)
 
 func draw_village()->void:
 	if exit_clock<0. or not app.application_active or app.modal or app.screen!="play" or app.world_map_open:return
@@ -814,13 +847,13 @@ func draw_village()->void:
 	var t:=exit_clock
 	if (app.build_side.visible or app.first_book.visible):return
 	if t<2.75:crest(t,quiet)
-	if t>2.36 and next_ready and app.build_button.is_visible_in_tree() and not app.build_button.disabled:
-		var box:Rect2=app.build_button.get_global_rect()
-		var a:=smoothstep(2.36,2.70,t)*(1.-smoothstep(7.,7.4,t))
+	var step:String=hut_target().get("step","")
+	if step in ["build","expand"]:
+		var box:Rect2=app.build_button.get_global_rect() if step=="build" else app.menu_toggle.get_global_rect()
+		var a:=smoothstep(2.36,2.70,t)
 		var pos:=box.get_center()-Vector2(4.,0.)
-		if not quiet:
-			ripple(pos+Vector2(0,-3),box.size.x*.54,a*(.67+.24*sin(4.*t)),1.)
-		whisper(Vector2(pos.x,box.position.y-23.),"움집 짓기",a,quiet)
+		if not quiet:ripple(pos+Vector2(0,-3),box.size.x*.54,a*(.67+.24*sin(4.*t)),1.)
+		whisper(Vector2(pos.x,box.position.y-23.),"움집 짓기" if step=="build" else "메뉴 펼치기",a,quiet)
 
 func whisper(at:Vector2,message:String,a:float,quiet:bool)->void:
 	if a<=.005:return
@@ -1024,7 +1057,7 @@ func home_path(dt:float)->void:
 			var current_job:Dictionary=app.building_workflow.construction_job(str(home_job.uid))
 			if not current_job.is_empty():home_job=current_job
 	if home_hint.is_finite():
-		if not app.choosing_plot or app.build_kind!="hut" or app.build_preview.active():home_hint=Vector2.INF
+		if not app.choosing_plot or app.build_kind!="hut" or app.build_preview.active() or not guiding_hut():home_hint=Vector2.INF
 		else:home_clock+=dt
 	if home_glow>=0.:
 		home_glow+=dt
@@ -1043,7 +1076,7 @@ func draw_arrival()->void:
 	if app.screen!="play" or app.modal or not app.application_active or app.world_map_open or not is_instance_valid(app.world) or not app.model.state.get("guided_intro",false) or (app.build_side.visible or app.first_book.visible):return
 	var tf:Transform2D=app.world.get_global_transform_with_canvas()
 	var quiet:bool=app.reduced_ui_motion()
-	if home_hint.is_finite() and app.choosing_plot and not app.build_preview.active():
+	if home_hint.is_finite() and app.choosing_plot and not app.build_preview.active() and guiding_hut():
 		var q:=tf*home_hint
 		var a:=1. if quiet else smoothstep(.83,1.16,home_clock)
 		if a<=.01 or q.y<124. or q.y>app.h-109. or q.x<85. or q.x>app.w-85.:return
@@ -1054,8 +1087,8 @@ func draw_arrival()->void:
 		draw_set_transform(Vector2.ZERO)
 		ripple(q,65.,a,.48)
 		if not quiet:ripple(q,65.+29.*phase,a*(1.-phase),.48)
-		var shadow_rect:=BuildingVisuals.display_rect("hut",1,230.)
-		draw_texture_rect(BuildingVisuals.texture("hut",1),tf*Rect2(home_hint+shadow_rect.position,shadow_rect.size),false,Color(1.1,1.12,.98,.5*a))
+		var shadow_rect:Rect2=app.world.site_rect("hut")
+		draw_texture_rect(app.world.site_texture("hut"),tf*Rect2(home_hint+shadow_rect.position,shadow_rect.size),false,Color(1.1,1.12,.98,.5*a))
 		whisper(q-Vector2(0,110),"추천 터",a,true)
 		var tip:=q+Vector2(0,-2.-6.*sin(phase*PI))
 		draw_texture_rect(HAND,Rect2(tip-HAND_TIP*70.,Vector2.ONE*70.),false,Color(1,1,1,a))
@@ -1304,8 +1337,8 @@ func draw_farm_step()->void:
 			if q.x<72. or q.x>app.w-72. or q.y>app.h-94. or q.y<124.:return
 			var k:=a*(1. if farm_quiet else smoothstep(.48,.84,t))
 			ripple(q,62.+4.*wave,k,.46)
-			var slot:=BuildingVisuals.display_rect("farm",1,230.)
-			draw_texture_rect(BuildingVisuals.texture("farm",1),tf*Rect2(field_site+slot.position,slot.size),false,Color(1.,1.,.95,.62*k))
+			var slot:Rect2=app.world.site_rect("farm")
+			draw_texture_rect(app.world.site_texture("farm"),tf*Rect2(field_site+slot.position,slot.size),false,Color(1.,1.,.95,.62*k))
 			if clear_field_label(at):whisper(at,"추천 터",k,true)
 			draw_texture_rect(HAND,Rect2(q-HAND_TIP*68.-Vector2(0,6.*wave),Vector2.ONE*68.),false,Color(1,1,1,k))
 		"ready","built","person","done":

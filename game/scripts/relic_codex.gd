@@ -991,6 +991,7 @@ func _enter_player(stream: VideoStream) -> void:
 	playback_time = _text(canvas,"0:00 / " + _timestamp(_record_seconds()),Rect2(701,866,270,48),24,MUTED,false,CENTER)
 	skipped_ahead=false
 	chapter_record = CHAPTER_RECORD_PLAYBACK.new(player, app, chapter+1)
+	chapter_record.skip=close
 	chapter_record.add_fast_forward(canvas, app, Rect2(1308, 862, 152, 55), 25.0)
 	chapter_record.completed.connect(_complete_record)
 	_fit()

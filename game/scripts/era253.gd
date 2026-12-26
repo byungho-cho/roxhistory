@@ -555,6 +555,7 @@ func hold303():
 	if held303 or not bar303:return
 	bar303.cancel_hold()
 	held303=true
+	bar303.skip_button.hide()
 	tap303.show_play=false
 	guard303=Time.get_ticks_msec()+300
 	loading=total303
@@ -578,6 +579,7 @@ func jump303(value):
 		hold303()
 		return
 	held303=false
+	bar303.skip_button.show()
 	loading=value*total303
 	if is_instance_valid(paper):
 		paper.t=loading

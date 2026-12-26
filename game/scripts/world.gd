@@ -635,6 +635,21 @@ func remove_stale_buildings(prefix:String,wanted:Array[String])->void:
 		if str(child.name).begins_with(prefix) and not str(child.name) in wanted:
 			remove_child(child);child.queue_free()
 
+func local_buildings()->bool:
+	return regional313!=null and regional313.id!=1 and model.visual_chief_level()<5
+
+func site_texture(kind:String,level:int=1)->Texture2D:
+	if local_buildings():return regional313.region_texture(kind,level)
+	return BuildingVisuals.texture(kind,level,model.visual_chief_level()>=5)
+
+func site_rect(kind:String,level:int=1,width:float=230.)->Rect2:
+	if local_buildings():return regional313.region_rect(kind,level,width)
+	return BuildingVisuals.display_rect(kind,level,width,model.visual_chief_level()>=5)
+
+func apply_site(sprite:Sprite2D,kind:String,level:int=1)->void:
+	BuildingVisuals.apply(sprite,kind,level,340 if kind=="chief" else 230)
+	if local_buildings():regional313.local_art(sprite,kind,level)
+
 func building_sprite(key:String)->Sprite2D:
 	if key=="chief":return get_node("ExistingHut").sprite if model.chief_level()>0 else null
 	var found:=model.lookup_building(key)
