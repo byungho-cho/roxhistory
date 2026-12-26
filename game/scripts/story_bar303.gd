@@ -58,7 +58,8 @@ func fit(bounds:Rect2):
 		skip_button.position=Vector2(bounds.end.x-192.*factor,caption_line.y-36.*factor)
 	size=Vector2(bounds.size.x/factor-180.,60.)
 	# Include the diamond on scaled canvases.
-	var pixels_per_unit:float = get_screen_transform().y.length() / factor if is_inside_tree() else 1.0
+	var pixels_per_unit:float = get_global_transform_with_canvas().y.length() / factor if is_inside_tree() else 1.0
+	if is_inside_tree():pixels_per_unit *= get_window().size.y / maxf(1.,get_viewport_rect().size.y)
 	var inset:float = MIN_BOTTOM_PX/maxf(.01,pixels_per_unit)+MARK_RADIUS*factor
 	position=Vector2(bounds.position.x+64.*factor,bounds.end.y-inset-LINE_Y*factor)
 	if next_button:
