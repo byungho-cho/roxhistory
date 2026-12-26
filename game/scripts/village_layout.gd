@@ -35,7 +35,7 @@ static func check_plot(m:GameState,kind:String,at:Vector2,ignore:String)->String
 	var shape:=corners(kind,at)
 	for p in shape:
 		if not limit.has_point(p) or not ground_ok(p):return "마을 경계 안에 배치해 주세요"
-	if not Geometry2D.intersect_polygons(shape,PackedVector2Array(DemoWorld.RIVER_POLYGON)).is_empty():return "물 위에 지을 수 없어요"
+	if not Geometry2D.intersect_polygons(shape,VillageBounds.shoreline(DemoWorld.RIVER_POLYGON)).is_empty():return "물 위에 지을 수 없어요"
 	return spacing_error(m,kind,at,ignore)
 
 static func spacing_error(m:GameState,kind:String,at:Vector2,ignore:String)->String:
@@ -199,7 +199,7 @@ func rebuild_lots(chief:Vector2)->void:
 	if bake_id>=0:return
 	baking=Paths.new()
 	baking.bounds=VillageBounds.rect_for_level(model.chief_level()).grow(-16)
-	baking.water=PackedVector2Array(DemoWorld.RIVER_POLYGON)
+	baking.water=VillageBounds.shoreline(DemoWorld.RIVER_POLYGON)
 	baking.reserved=reservations(model)
 	if get_parent() is DemoWorld:
 		for resource in get_parent().resource_layout_view():

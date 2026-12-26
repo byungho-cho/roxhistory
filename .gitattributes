@@ -12,5 +12,5 @@ design/assets/animals-3d/**/*.glb filter=lfs diff=lfs merge=lfs -text
 design/assets/residents-3d/**/*.glb filter=lfs diff=lfs merge=lfs -text
 # Delivered Chapter One timing preserves the approved ZIP's line endings.
 game/data/chapter1_cues.json text eol=lf
-
 game/assets/video/chapter-three/chapter3_visual.ogv filter=lfs diff=lfs merge=lfs -text
+game/assets/video/chapter-five/chapter5_visual.ogv filter=lfs diff=lfs merge=lfs -text

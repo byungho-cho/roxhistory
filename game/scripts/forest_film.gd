@@ -55,9 +55,6 @@ func toggle() -> void:
 
 func layout() -> void:
 	playback.layout_first(size,Vector2(1280,720),speaker)
-	if chapter_number==6:
-		speaker.position.x=maxf(0.,playback.skip.position.x+playback.skip.size.x-speaker.size.x-24.)
-		speaker.position.y=playback.skip.position.y+playback.skip.size.y+4.
 
 func _process(delta: float) -> void:
 	if closing or not playback: return
@@ -80,9 +77,6 @@ func finish(completed: bool) -> void:
 		var next:Dictionary=app.model.state.duplicate(true)
 		next[intro_key(chapter_number)]=true
 		if not app.model.commit(next):app.toast("시청 기록을 저장하지 못했어요.")
-	var show_card:=completed and chapter_number not in [2,3,4,6] # Embedded credits.
-	var card = app.show_record_credits(chapter_number) if show_card else null
-	if show_card: await card.read_finished
 	if app.modal: app.close_modal()
 	video.stop()
 	var preview := get_parent()
@@ -91,9 +85,6 @@ func finish(completed: bool) -> void:
 	hide()
 	name = "ForestFilmClosing"
 	app.sync_audio()
-	if show_card:
-		card.reveal_destination()
-		await card.dismissed
 	if completed and chapter_number==2:
 		if awarded: app.show_craft_reward("forest")
 		elif chapter_number == 2 and app.forest_entry_unlocked() and not Record.watched(app.model.state):

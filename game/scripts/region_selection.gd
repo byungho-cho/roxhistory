@@ -183,6 +183,8 @@ func map_point(key:String)->Vector2:return marker_rect(key).get_center()
 
 func show_card(key:String,animate:bool):
 	selected=key
+	if not atlas_map:
+		for label in reopen.find_children("*","Label",true,false):label.text=REGIONS[key].name+" 보기"
 	details.modulate.a=1.
 	panel_visible=true
 	reopen.hide()
@@ -222,7 +224,7 @@ func collapse_card()->void:
 	app.audio.cue("popup_close")
 
 func home_key()->String:
-	return app.model.state.region if atlas_map else "amsa"
+	return app.model.state.region if atlas_map else selected
 
 func focus_home()->void:
 	select_region(home_key())
@@ -232,7 +234,8 @@ func focus_home()->void:
 func depart()->void:
 	_finish_opening()
 	cancel_input()
-	markers.smooth_to(Vector3(Atlas.project_x(1003),554,2.65))
+	var row=Atlas.INFO.sites[0][Atlas.INFO.ids[0].find(selected)]
+	markers.smooth_to(Vector3(Atlas.project_x(row[2]),row[3],2.65))
 	create_tween().tween_property(ui_root,"modulate:a",0.,.29)
 
 func snapshot()->Dictionary:

@@ -105,3 +105,25 @@ func _pose_approved(state: String, fraction: float) -> void:
 	position = (anchors[tile] - APPROVED_FLOOR * render_scale * 2.) * unit
 	region_rect = Rect2(frame.x, frame.y, frame.z, frame.w)
 	shown_state = state
+	regional_clothing(state)
+
+var village_material:ShaderMaterial
+var region_index:=-1
+var work_id:=-1
+func regional_clothing(state:String)->void:
+	var area:=VillageBounds.village_origin
+	if area!=0 and area!=2:
+		if village_material!=null:material=null
+		return
+	if village_material==null:
+		village_material=ShaderMaterial.new()
+		village_material.shader=preload("res://scripts/cloth312.gdshader")
+	if region_index!=area:
+		village_material.set_shader_parameter("coast",area==2)
+		region_index=area
+	var task:=2 if state in ["carry_grain","carry_stone"] else (1 if state in ["stone","wood"] else 0)
+	if task!=work_id:
+		village_material.set_shader_parameter("task",task)
+		work_id=task
+	village_material.set_shader_parameter("floor_y",-position.y/scale.y)
+	if material!=village_material:material=village_material

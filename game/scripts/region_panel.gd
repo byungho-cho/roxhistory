@@ -64,11 +64,10 @@ func frame(parent:Control,area:Rect2,fill:Color,trim:Color,radius:int,border:int
 	return plate_node
 
 func is_home(key:String)->bool:
-	return key==selector.home_key() if selector else RegionCatalog.REGIONS[key].playable
+	return key==selector.home_key() if selector and selector.atlas_map else RegionCatalog.REGIONS.get(key,{}).get("playable",false)
 
 func _enter_home()->void:
 	if not is_home(current_key):
-		app.toast("지금은 암사동에서 시작할 수 있어요.")
 		_return_home()
 		return
 	if selector and selector.atlas_map:selector.atlas_map.fly_to(selector.home_key())

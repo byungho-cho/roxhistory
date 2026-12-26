@@ -8,7 +8,7 @@ const HUT:=preload("res://assets/ui/s40000/build-hut-icon-v001.png")
 const DEER:=preload("res://assets/ui/hunting-combat/png/common/deer-approved.png")
 const GOLD:=Color("ecc279")
 const CREAM:=Color("fff2cf")
-const STEPS:=["첫 터전 고르기","재료를 모아 마을 짓기","한결과 첫 사냥 나서기"]
+const STEPS:=["첫 주민 맞이하기","재료를 모아 마을 짓기","한결과 첫 사냥 나서기"]
 
 class ChoiceKey extends DemoButton:
 	func _gui_input(event:InputEvent)->void:
@@ -24,7 +24,6 @@ static func prepare_audio(sfx:DemoSoundscape)->void:
 		var path:String="res://tutorial_art/"+id+".wav"
 		sfx.streams[id]=load(path) if ResourceLoader.exists(path) and FileAccess.file_exists(path+".import") else AudioStreamWAV.load_from_file(path)
 
-var river:AudioStreamPlayer
 
 var chosen:ChoiceKey
 var ripple:Control
@@ -40,7 +39,6 @@ var life:Control
 var light:ShaderMaterial
 var steps:Array[Control]=[]
 var shine:ShaderMaterial
-var landscape:TextureRect
 var pending_refit:=false
 var built_for:=Vector2.ZERO
 var cx:float
@@ -55,18 +53,8 @@ func setup(host:Node)->void:
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	calm=app.settings.get_value("app","reduce_motion",false)
-	river=AudioStreamPlayer.new()
-	river.stream=app.audio.river.stream
-	river.bus=&"Environment"
-	river.volume_db=-60
-	add_child(river)
-	if app.audio.enabled:river.play()
-	tree_exiting.connect(stop_river)
 	resized.connect(schedule_refit)
 	build()
-
-func stop_river()->void:
-	if is_instance_valid(river):river.stop()
 
 func schedule_refit()->void:
 	if pending_refit:return
@@ -78,7 +66,6 @@ func refit()->void:
 	if not is_inside_tree() or get_parent()!=app.overlay:return
 	if get_viewport_rect().size.is_equal_approx(built_for):return
 	for n in get_children():
-		if n==river:continue
 		remove_child(n)
 		n.queue_free()
 	steps.clear()
@@ -95,10 +82,6 @@ func build()->void:
 	portrait=room.x<room.y*.94
 	var area:=Vector2(460,820) if portrait else Vector2(752,410)
 	final_scale=minf(1.08,minf((room.x-16.)/area.x,(room.y-16.)/area.y))
-	landscape=app.picture(self,ATLAS,Rect2(Vector2.ZERO,whole))
-	landscape.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	landscape.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	landscape.material=land_shader(false)
 	book=Control.new()
 	book.name="Welcome"
 	book.size=area
@@ -248,14 +231,11 @@ func draw_ripple()->void:
 		ripple.draw_circle(p,2.,Color(1.,.95,.72,k),true,-1,true)
 
 func _process(delta:float)->void:
-	river.stream_paused=not app.application_active or not app.audio.enabled
 	if not app.application_active:return
 	age+=minf(.09,delta)
 	if elapsed>=0.:
 		elapsed+=delta
 		ripple.queue_redraw()
-	var gain:=smoothstep(.0,.65,age)*(1.-smoothstep(.0,.33,elapsed))
-	river.volume_db=linear_to_db(maxf(.0001,gain)) - 22.
 	if calm:return
 	if age<1.65:
 		for row in steps:row.queue_redraw()

@@ -44,6 +44,7 @@ static func backdrop(parent,period,scene_mode,box):
 	return t
 var site=0
 var t=0.
+var caption_baseline:=612.0
 var duration=12.
 var plates
 var life
@@ -90,8 +91,8 @@ func create_spread(parent,index:int,low:bool):
 	site=index
 	reduced=low
 	if index<3:
-		plates=art("sites.png")
-		life=art("Illustration.png")
+		plates=art(["jeongok-river.png","dongsam-sea.png","amsa-river.png"][index])
+		life=art(["jeongok-axe.png","dongsam-shell.png","amsa-pottery.png"][index])
 		item=art(["jeongok-dogam.png","dongsam-replica.png","amsa-replica.png"][site])
 		duration=[17.,17.,12.][site]
 	else:
@@ -106,8 +107,8 @@ func create_spread(parent,index:int,low:bool):
 	mat.shader=preload("res://scripts/atlas_spread.gdshader")
 	mat.set_shader_parameter("opening",index==4)
 	if index<3:
-		mat.set_shader_parameter("village",plates)
-		mat.set_shader_parameter("people",life)
+		mat.set_shader_parameter("landscape_art",plates)
+		mat.set_shader_parameter("life_art",life)
 		mat.set_shader_parameter("terrain",SITE)
 		mat.set_shader_parameter("area",float(index))
 	surface.material=mat
@@ -273,4 +274,4 @@ func _draw():
 		var fade=smoothstep(0.,.17,t-cue[0])*(1. if last else 1.-smoothstep(cue[1]-.13,cue[1],t))
 		for i in lines.size():
 			var x=640.-BRUSH.get_string_size(lines[i],0,-1,43).x*.5
-			sentence(lines[i],cue[3],Vector2(x,558+54*i),43,fade,smoothstep(.24,.75,t-cue[0]))
+			sentence(lines[i],cue[3],Vector2(x,caption_baseline-54.*(lines.size()-1-i)),43,fade,smoothstep(.24,.75,t-cue[0]))

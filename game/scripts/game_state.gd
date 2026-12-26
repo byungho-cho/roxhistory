@@ -95,9 +95,13 @@ func era_advance(stage:String) -> bool:
 func chief_upgrade_cost() -> Dictionary:
 	return building_cost("chief",chief_level()+1)
 
+func chief_needs_chapter_four() -> bool:
+	return chief_level()==4 and not state.get("hunt_ch1_completed",{}).get("ch4-10",false)
+
 func can_upgrade_chief() -> bool:
 	if era_phase() in ["cards","intro","wave"]:return false
 	if state.is_empty() or chief_level()<1 or chief_level()>=BuildingRules.max_level("chief") or state.has("chief_upgrade") or not builder_available():return false
+	if chief_needs_chapter_four():return false
 	var cost:=chief_upgrade_cost()
 	if cost.is_empty() or not dawn_capacity(cost):return false
 	return state.wood>=cost.wood and state.stone>=cost.stone
@@ -270,6 +274,7 @@ func respawn(id:String, at:Vector2, now:float=-1.0) -> bool:
 func _init(save_store: SaveStore, defer_completion: bool = false) -> void:
 	store = save_store
 	state = store.load_game()
+	fit_origin313()
 	migrate_village()
 	migrate_resources()
 	migrate_resource_positions()
@@ -279,6 +284,30 @@ func _init(save_store: SaveStore, defer_completion: bool = false) -> void:
 	if not state.is_empty() and not state.has("quests_done"):commit(state.duplicate(true))
 	ensure_respawn_timers()
 	if not defer_completion:finish_loaded_jobs()
+
+# For older saves, scale the new water and its collision together. Never move a plot.
+func fit_origin313()->void:
+	VillageBounds.use_origin(state.get("region",""))
+	if state.is_empty():return
+	var lots:Array[PackedVector2Array]=[]
+	var ids:=OwnedBuildingUpgrades.keys(self)
+	if chief_level()>0:ids.append("chief")
+	for key in ids:
+		var obj:=lookup_building(key)
+		if not obj.is_empty():lots.append(VillageLayout.corners(obj.kind,obj.position))
+	for job in construction_jobs():
+		lots.append(VillageLayout.corners(job.kind,DemoConfig.point(job.position)))
+	for ratio in [1.0,.8,.6,.4,.3]:
+		VillageBounds.water_scale=ratio
+		var shore:=VillageBounds.shoreline(DemoWorld.RIVER_POLYGON)
+		var safe:=true
+		for lot in lots:
+			if not Geometry2D.intersect_polygons(lot,shore).is_empty():
+				safe=false
+				break
+		if safe:return
+	# Very old plots can occupy even the centre. Keep the original reservation.
+	VillageBounds.water_scale=-1.0
 
 func finish_loaded_jobs()->void:
 	finish_constructions()
@@ -359,21 +388,38 @@ func reset_debug_settings() -> Dictionary:
 		if state.has(key): flags[key] = state[key]
 	return flags
 
-func start_new(debug_settings := {}, skip_tutorial := false, watched:Dictionary={}) -> bool:
+func start_new(debug_settings := {}, skip_tutorial := false, watched:Dictionary={}, ask_in_village:=false, origin:String="amsa") -> bool:
+	if not RegionCatalog.REGIONS.get(origin,{}).get("playable",false):return false
+	var old_origin:=VillageBounds.village_origin
+	var old_scale:=VillageBounds.water_scale
+	VillageBounds.use_origin(origin)
 	var next:=DemoConfig.fresh()
+	next.region=origin
 	if not watched.is_empty():next.dawn158=watched.duplicate(true)
 	for key in RESET_DEBUG_KEYS:
 		if debug_settings.has(key): next[key] = debug_settings[key]
 	next.guided_intro=not skip_tutorial
+	if ask_in_village:next.tutorial_choice_pending=true
 	if skip_tutorial: next.tutorial_skipped=true
 	next.notification_run="%s-%s"%[Time.get_unix_time_from_system(),Time.get_ticks_usec()]
 	prepare_resource_positions(next)
 	var ok:=commit(next,true)
+	if not ok:
+		VillageBounds.village_origin=old_origin
+		VillageBounds.water_scale=old_scale
 	if ok:
 		gather_claims.clear()
 		construction_busy=false
 		busy=false
 	return ok
+
+func resolve_tutorial_choice(skip:bool)->bool:
+	if not state.get("tutorial_choice_pending",false):return false
+	var next:=state.duplicate(true)
+	next.erase("tutorial_choice_pending")
+	next.guided_intro=not skip
+	if skip:next.tutorial_skipped=true
+	return commit(next)
 
 func save_position(pos: Vector2) -> bool:
 	if state.is_empty():
@@ -665,6 +711,7 @@ func building_requirement(kind:String,check_resources:bool=true)->String:
 	return ""
 
 func upgrade_requirement(key:String="chief",check_resources:bool=true)->String:
+	if key=="chief" and chief_needs_chapter_four():return "4-10 승리 후 촌장집 Lv.5 승급 가능"
 	if key=="chief" and era_phase() in ["cards","intro","wave"]:return era_lock()
 	var found:=lookup_building(key)
 	if found.is_empty():return "건물을 찾을 수 없어요"
@@ -736,6 +783,11 @@ func placement_requirement(kind:String,position:Vector2,ignore_key:String="")->S
 		var moving:=lookup_building(ignore_key)
 		if not moving.is_empty() and moving.data.has("upgrade"):return "공사를 완료하거나 취소한 후 이동할 수 있어요"
 	if fixed_plots():return VillageLayout.check_plot(self,kind,position,ignore_key)
+	if VillageBounds.village_origin >= 0 and position.is_finite():
+		var footprint := VillageLayout.corners(kind,position)
+		for corner in footprint:
+			if not VillageBounds.rect_for_level(chief_level()).grow(-24).has_point(corner):return "마을 경계 안에 배치해 주세요"
+		if not Geometry2D.intersect_polygons(footprint,VillageBounds.shoreline(DemoWorld.RIVER_POLYGON)).is_empty():return "물 위에 지을 수 없어요"
 	if position.is_finite():
 		var gap:=VillageLayout.spacing_error(self,kind,position,ignore_key)
 		if not gap.is_empty():return gap

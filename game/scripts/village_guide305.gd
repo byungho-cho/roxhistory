@@ -164,6 +164,7 @@ static func facility(m,kind:String,upgrade:=true)->Dictionary:
 	if kind=="hut" and key!="" and to>4:return target("people","주민 배정 확인하기")
 	if kind=="hut" and key=="" and m.chief_level()>0 and m.built_count()>=m.home_limit():return facility(m,"chief")
 	if m.chief_level()<BuildingRules.minimum_chief(kind,to):return facility(m,"chief")
+	if kind=="chief" and to==5 and not m.state.has("chief_upgrade") and m.chief_needs_chapter_four():return target("hunt","4-10 승리 후 촌장집을 확장하세요")
 	var price:Dictionary=m.building_cost(kind,to)
 	for need in ResourceStorage.expansion_needs(m,price):
 		if not need.ok:return facility(m,need.kind)

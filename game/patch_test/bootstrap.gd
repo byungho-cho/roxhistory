@@ -1,9 +1,9 @@
 extends Control
 
-const BASE_VERSION := "0.626.626"
-const BASE_COMMIT := "acca319af321026f074a64f2ac6930eb4061beeb"
-const RUNTIME := "godot-4.5.1-android-626"
-const RELEASE_ROOT := "https://github.com/byungho-cho/roxhistory/releases/download/android-patches-0.626.626/"
+const BASE_VERSION := "0.629.629"
+const BASE_COMMIT := "b461db4494b4aabbfcf27253c015bf82f9c37357"
+const RUNTIME := "godot-4.5.1-android-629"
+const RELEASE_ROOT := "https://github.com/byungho-cho/roxhistory/releases/download/android-patches-0.629.629/"
 const WINDOWS_BASE_VERSION := "0.554.557"
 const WINDOWS_BASE_COMMIT := "8945baa70bac3a32a160d100c0fac3330d148ebd"
 const WINDOWS_RUNTIME := "godot-4.5.1-windows-557"

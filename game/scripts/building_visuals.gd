@@ -116,6 +116,12 @@ static func ground98(sprite:Sprite2D,id:int)->void:
 static func apply(sprite:Sprite2D,kind:String,level:int=1,ground_width:float=230.0,dawn:bool=false, era:String="")->void:
 	var rect:=display_rect(kind,level,ground_width,dawn,era)
 	if not rect.has_area():return
+	if sprite.has_meta("origin313"):
+		sprite.remove_meta("origin313")
+		var contact:=sprite.get_node_or_null("GroundContact98") as Sprite2D
+		if contact:
+			contact.position=Vector2(-256,-104)
+			contact.scale=Vector2(2,2)
 	sprite.texture=texture(kind,level,dawn,era)
 	var id:=art_index(kind,level,dawn,era)
 	if sprite.material==null or (sprite.material is ShaderMaterial and sprite.material.shader==preload("res://shaders/earth_contact92.gdshader")):

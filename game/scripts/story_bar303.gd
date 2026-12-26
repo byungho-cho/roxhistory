@@ -1,5 +1,25 @@
 extends Control
 
+const Layout=preload("res://scripts/runtime_viewport_layout.gd")
+# All dimensions are in the 1280 x 720 design space. Keep the entire 84-high hit box on screen.
+const LINE_INSET := 48.0
+const CAPTION_GAP := 48.0
+const LINE_Y := 30.0
+
+static func screen_bounds(view:Vector2)->Rect2:
+	return Layout.startup_controls_rect(view)
+
+static func picture_rect(view:Vector2,source:=Vector2(1280,720),centered:=false)->Rect2:
+	var bounds:=screen_bounds(view)
+	var extent:=source*minf(bounds.size.x/source.x,bounds.size.y/source.y)
+	if centered:
+		return Rect2(bounds.get_center()-extent*.5,extent)
+	# The subtitles and sources are part of the movie. Keep their original distance from its bottom edge.
+	return Rect2(Vector2(bounds.get_center().x-extent.x*.5,bounds.end.y-extent.y),extent)
+
+func caption_bottom()->float:
+	return position.y+(LINE_Y-CAPTION_GAP)*scale.y
+
 const GUIDE=preload("res://assets/ui/village-guidance/guide-next.svg")
 const GOLD=Color("ffda87")
 var fraction:=0.
@@ -33,7 +53,7 @@ func fit(bounds:Rect2):
 	var factor=minf(bounds.size.x/1280.,bounds.size.y/720.)
 	scale=Vector2.ONE*factor
 	size=Vector2(bounds.size.x/factor-180.,60.)
-	position=Vector2(bounds.position.x+64.*factor,bounds.end.y-94.*factor)
+	position=Vector2(bounds.position.x+64.*factor,bounds.end.y-(LINE_INSET+LINE_Y)*factor)
 	if next_button:
 		next_button.position=Vector2(size.x+2,-12)
 		next_button.size=Vector2(96,84)
@@ -60,7 +80,7 @@ func _gui_input(event):
 		queue_redraw()
 
 func _draw():
-	var a=Vector2(0,30)
+	var a=Vector2(0,LINE_Y)
 	var b=a+Vector2(size.x*fraction,0)
 	draw_line(a,a+Vector2(size.x,0),Color("e4c48268"),1.3,true)
 	draw_line(a,b,GOLD,2.,true)

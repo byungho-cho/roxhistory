@@ -149,7 +149,7 @@ func safe_ground(point:Vector2)->bool:
 	if not VillageBounds.WORLD_RECT.grow(-100).has_point(point):return false
 	# Northern wildlife must remain below the title/resources and above the river.
 	if not VillageLayout.ground_ok(point):return false
-	if Geometry2D.is_point_in_polygon(point,PackedVector2Array(DemoWorld.RIVER_POLYGON)):return false
+	if Geometry2D.is_point_in_polygon(point,VillageBounds.shoreline(DemoWorld.RIVER_POLYGON)):return false
 	var world:DemoWorld=get_parent()
 	if world.player and point.distance_to(world.player.position)<65:return false
 	if species=="bear" and not bear_ground_clear(world,point):return false

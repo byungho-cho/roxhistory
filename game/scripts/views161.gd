@@ -66,4 +66,4 @@ static func archive(a):
 	var x=151 if bronze else 318
 	a.button(e,"Origin","첫 터를 찾아서",Rect2(x,631,302,52),a.revisit.bind(["first_home"]),false,20)
 	a.button(e,"Humans","인류의 등장",Rect2(x+338,631,302,52),a.revisit.bind(["origin303"]),false,20)
-	if bronze:a.button(e,"BronzeReplay","고조선의 여명",Rect2(x+676,631,302,52),a.story.bind(3),false,20)
+	if bronze:a.button(e,"BronzeReplay","고조선의 여명",Rect2(x+676,631,302,52),a.revisit.bind(["gojoseon"]),false,20)

@@ -49,12 +49,13 @@ func controls():
 	held303=false
 	line303=-1
 	guard303=Time.get_ticks_msec()+240
-	if (is_instance_valid(paper) and movie_id!=3) or (not is_instance_valid(paper) and clip in ["origin303","end1","end2","end3","end4"]):
+	if (is_instance_valid(paper) and movie_id!=3) or (not is_instance_valid(paper) and clip in ["gojoseon","origin303","end1","end2","end3","end4"]):
 		if is_instance_valid(paper):total303=paper.duration
 		elif clip=="origin303":total303=Opening303.chapter_timeline(1).picture_duration
-		else:total303=[14.5,34.,31.,41.75][int(clip.right(1))-1]
+		elif clip=="gojoseon":total303=50.
+		else:total303=[21.,40.5,38.,48.75][int(clip.right(1))-1]
 		bar303=Bar303.new()
-		bar303.setup(film_panel,app.reduced_ui_motion(),advance303,archive and not sequence_mode and not standalone)
+		bar303.setup(film_panel,app.reduced_ui_motion(),advance303,archive and not live and not sequence_mode and not standalone)
 		bar303.seek_to.connect(seek303)
 		return
 	pause_button=Transport.new()
@@ -80,7 +81,6 @@ var book_page=false
 var return_to_cards=false
 var failed=false
 var intent=false
-var opening_bronze=false
 var country_pick=false
 var country_index=-1
 signal country_selected(index:int)
@@ -237,10 +237,7 @@ func cards():
 	reel.build(app,page.size,active,reel_pos if reel_pos>=0 else max(0,active-1),func(i):
 		reel_pos=reel.goal
 		return_to_cards=true
-		if i==1 and choosing and not Dawn.seen(app.model,"bronze_intro161"):
-			opening_bronze=true
-			story(3)
-		else:atlas(i),choosing)
+		atlas(i),choosing)
 	var exit=DemoButton.new()
 	exit.name="Back"
 	exit.accessibility_name="닫기"
@@ -346,6 +343,7 @@ func read_chapter(n:int):
 	b.disabled=not unlocked
 
 func revisit(ids):
+	archive=true
 	sequence=ids.duplicate()
 	play(4)
 
@@ -360,7 +358,7 @@ func atlas(i):
 var movie_id=-1
 func begin_gate(fresh):
 	if is_instance_valid(film_panel):return
-	sequence=["title_gate"] if Dawn.seen(app.model,"bronze_intro161") else ["gojoseon","title_gate"]
+	sequence=["gojoseon"]
 	play(4,fresh)
 
 func play(index,fresh=false):
@@ -398,9 +396,6 @@ func play(index,fresh=false):
 	if clip=="origin303":
 		file=Opening303.video_path(1)
 		snd=Opening303.chapter_mix_path(1)
-	elif clip=="title_gate":
-		file=DIR+"gate.ogv"
-		snd=DIR+"gate.ogg"
 	if ResourceLoader.exists(snd):stem.stream=load(snd)
 	if ResourceLoader.exists(file):film.stream=load(file)
 	controls()
@@ -417,6 +412,9 @@ func play(index,fresh=false):
 		finish.call_deferred()
 
 func story(index):
+	if index==3:
+		begin_gate(false)
+		return
 	failed=false
 	movie_id=index
 	app.dawn158.silence()
@@ -458,7 +456,7 @@ func story(index):
 		card_voice.stream=CARD_LINES[0]
 		film_panel.add_child(card_voice)
 	else:
-		var file=Dawn.DIR+"gojoseon_mix.ogg" if index==3 else DIR+["01_jeongok","02_dongsam","03_amsa"][index]+"_sfx.ogg"
+		var file=DIR+["01_jeongok","02_dongsam","03_amsa"][index]+"_sfx.ogg"
 		if not ResourceLoader.exists(file):
 			failed=true
 			finish.call_deferred()
@@ -468,8 +466,7 @@ func story(index):
 
 func fit_movie():
 	var sz=root.size
-	var safe=Vector2(app.safe)
-	var bounds=Rect2(safe,sz-2.*safe)
+	var bounds=Bar303.screen_bounds(sz)
 	if is_instance_valid(paper):
 		var fac=maxf(.01,minf(bounds.size.x/1280.,bounds.size.y/720.))
 		paper.scale=Vector2.ONE*fac
@@ -478,13 +475,17 @@ func fit_movie():
 		bg.size=sz
 		if paper.surface!=null:bg.material.set_shader_parameter("logical_size",sz/fac)
 		else:bg.material.set_shader_parameter("aspect",sz.aspect())
-		if bar303:bar303.fit(Rect2(paper.position,paper.size*fac))
+		if bar303:
+			bar303.fit(bounds)
+			paper.caption_baseline=(bar303.caption_bottom()-paper.position.y)/fac
+			paper.queue_redraw()
 		else:Transport.arrange(pause_button,skip_button,Rect2(paper.position,paper.size*fac),false)
 		return
 	if not is_instance_valid(film):return
-	film.size=Vector2(16,9)*minf(sz.x/16.,sz.y/9.)
-	film.position=(sz-film.size)*.5
-	if bar303:bar303.fit(bounds.intersection(Rect2(film.position,film.size)))
+	var frame=Bar303.picture_rect(sz,Vector2(1280,720),clip in ["origin303","end1","end2","end3","end4"])
+	film.size=frame.size
+	film.position=frame.position
+	if bar303:bar303.fit(bounds)
 	else:Transport.arrange(pause_button,skip_button,bounds.intersection(Rect2(film.position,film.size)),clip.begins_with("end"))
 
 func sync_card303():
@@ -521,7 +522,7 @@ func hold303():
 	bar303.update_time(1.,0.)
 
 func seek303(value):
-	if not bar303 or not archive or paused or not app.application_active:return
+	if not bar303 or not archive or live or sequence_mode or standalone or paused or not app.application_active:return
 	if value>=1.:
 		hold303()
 		return
@@ -615,11 +616,7 @@ func finish(natural=false):
 		busy=false
 		play(4,live)
 		return
-	if opening_bronze:
-		opening_bronze=false
-		if not failed and not Dawn.mark(app.model,"bronze_intro161"):app.toast("소개 시청 기록을 저장하지 못했어요.")
-		atlas(1)
-	elif sequence_mode:
+	if sequence_mode:
 		close()
 	elif live:
 		app.era_wave_requested=true

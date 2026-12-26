@@ -52,7 +52,8 @@ var mix := AudioStreamPlayer.new()
 var closing := false
 var stalled := 0.
 var previous := 0.
-var bar=preload("res://scripts/story_bar303.gd").new()
+const StoryBar=preload("res://scripts/story_bar303.gd")
+var bar=StoryBar.new()
 var held:=false
 var guarded_until:=0
 
@@ -75,10 +76,10 @@ func _ready():
 	begin.call_deferred()
 
 func fit():
-	var extent:=Vector2(16,9)*minf(size.x/16.,size.y/9.)
-	movie.size=extent
-	movie.position=(size-extent)*.5
-	if bar.is_inside_tree():bar.fit(Rect2(movie.position,extent))
+	var frame:=StoryBar.picture_rect(size)
+	movie.size=frame.size
+	movie.position=frame.position
+	if bar.is_inside_tree():bar.fit(StoryBar.screen_bounds(size))
 
 func begin():
 	if closing or not is_inside_tree():return

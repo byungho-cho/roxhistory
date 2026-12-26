@@ -7,6 +7,7 @@ var app
 var video := VideoStreamPlayer.new()
 var playback: Playback
 var speaker: DemoButton
+var creation_note:Label
 var done := false
 var last_position := -1.
 var stalled := 0.
@@ -39,6 +40,11 @@ func start() -> void:
 	playback.add_skip_control(self,app,finish.bind(false),Vector2(176,76))
 	playback.add_fast_forward(self,app,Rect2(0,0,152,76),0.,true)
 	playback.add_first_view_overlay(self)
+	creation_note=app.label(self,"곰 부족과 사슴 부족의 전투와 통합은 게임을 위해 창작한 이야기입니다.",24,Color("fff3d6"))
+	creation_note.add_theme_color_override("font_outline_color",Color("191511"))
+	creation_note.add_theme_constant_override("outline_size",6)
+	creation_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	creation_note.hide()
 	playback.completed.connect(finish.bind(true))
 	resized.connect(layout)
 	layout()
@@ -47,14 +53,9 @@ func start() -> void:
 
 func layout() -> void:
 	playback.layout_first(size,Vector2(1280,720),speaker)
-	# The authored title and disclaimer occupy the upper corners.
-	video.size = Vector2(1280,720)*minf(size.x/1280.,size.y/720.)
-	video.position = (size-video.size)*.5
-	if speaker.position.y+speaker.size.y > video.position.y:
-		speaker.position.y = maxf(speaker.position.y,video.position.y+video.size.y*.105)
-	if playback.skip.position.y+playback.skip.size.y > video.position.y:
-		playback.skip.position.x = minf(playback.skip.position.x,video.position.x+video.size.x*.70-playback.skip.size.x)
-	playback.first_control_shade.hide()
+	creation_note.scale=Vector2.ONE*(video.size.x/1280.)
+	creation_note.size=Vector2(1280,44)
+	creation_note.position=Vector2(video.position.x,playback.bar303.caption_bottom()-creation_note.size.y*creation_note.scale.y)
 
 func toggle() -> void:
 	app.toggle_sound()
@@ -64,7 +65,8 @@ func _process(delta: float) -> void:
 	if done or not playback:return
 	playback.set_suspended(app.modal or not app.application_active)
 	playback.tick(delta)
-	if playback.suspended or playback.user_paused or done:return
+	if not done:creation_note.visible=playback.held309
+	if playback.suspended or playback.user_paused or playback.held309 or done:return
 	stalled = stalled + delta if last_position == video.stream_position else 0.
 	last_position = video.stream_position
 	if not video.is_playing() or stalled > 3.:finish(false)
@@ -76,11 +78,6 @@ func finish(completed: bool) -> void:
 		playback.set_suspended(true)
 		playback._stop_audio()
 	video.stop()
-	if completed:
-		var card = app.show_record_credits(5,true)
-		await card.read_finished
-		card.reveal_destination()
-
 	hide()
 	return_to_result.emit()
 	queue_free()

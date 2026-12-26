@@ -73,8 +73,11 @@ func attempt(path):
    film.playback.set_suspended(true)
    ck(film.video.paused and film.playback.stems[0].stream_paused,"background")
    film.playback.set_suspended(false)
-   film.playback.skip.pressed.emit()
-   film.finish(true)
+   await create_timer(.35).timeout
+   film.playback._release_fast(true)
+   ck(film.playback.held309 and not film.playback.stems[0].playing and h.power_result==null,"skip holds final frame")
+   await create_timer(.35).timeout
+   film.playback._release_fast(true)
   elif path=="interrupt":film.video.stop()
   else:
    var captured=false
@@ -83,11 +86,14 @@ func attempt(path):
     if i==180:await snap("map")
     if i==620:await snap("march")
     if i==1810:await snap("victory")
-    if not captured and is_instance_valid(app.record_credits):
+    if film.playback.held309:
      captured=true
-     await snap("sources")
-    if is_instance_valid(h.power_result):break
-   ck(captured,"normal end credits")
+     ck(not is_instance_valid(app.record_credits) and h.power_result==null,"creative closing without extra credits")
+     await snap("final")
+     await create_timer(.35).timeout
+     film.playback._release_fast(true)
+     break
+   ck(captured,"natural end held")
    for i in 60:await process_frame
  for i in 5:await process_frame
  ck(not is_instance_valid(app.record_credits) and not is_instance_valid(h.chapter_closing),"cleared")

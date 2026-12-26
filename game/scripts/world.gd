@@ -52,10 +52,12 @@ var boundary_resource_hold := -1
 const SHORE = [Vector2(0,340),Vector2(170,285),Vector2(280,220),Vector2(370,130),Vector2(280,60)]
 const RIVER_POLYGON = [Vector2(0,155),Vector2(145,120),Vector2(260,70),Vector2(280,60),Vector2(370,130),Vector2(280,220),Vector2(170,285),Vector2(0,340)]
 
+var regional313
 func _init(game: GameState) -> void:
 	model = game
 
 func _ready() -> void:
+	model.fit_origin313()
 	y_sort_enabled = true
 	reward_roof_bounds=AssetCatalog.texture("BLD-HUT-L1").get_image().get_used_rect()
 	reward_pouch=AtlasTexture.new();reward_pouch.atlas=preload("res://assets/ui/seed-pouch-reference-v001.png");reward_pouch.region=Rect2(796,211,196,177);reward_pouch.filter_clip=true
@@ -93,7 +95,7 @@ func _ready() -> void:
 
 	water = Polygon2D.new()
 	water.name = "LivingWater"
-	water.polygon = PackedVector2Array(RIVER_POLYGON)
+	water.polygon = VillageBounds.shoreline(RIVER_POLYGON)
 	water.texture = terrain
 	var coordinates := PackedVector2Array()
 	var original_scale := Vector2(4800,2700)/terrain.get_size()
@@ -107,7 +109,7 @@ func _ready() -> void:
 	# Ground-only review has no river art; retain the old reserved shoreline physics.
 	# Physics/playable boundaries remain unchanged until terrain review is approved.
 	water.hide()
-	polygon_body(PackedVector2Array(RIVER_POLYGON))
+	polygon_body(VillageBounds.shoreline(RIVER_POLYGON))
 	boundary_root=Node2D.new();boundary_root.name="UnlockedBoundary";add_child(boundary_root)
 	boundary_fog=Node2D.new()
 	boundary_fog.name="VillageBoundaryFog"
@@ -176,6 +178,9 @@ func _ready() -> void:
 	model.changed.connect(reward_markers.queue_redraw)
 	add_child(WorldAmbient.new(self))
 	add_child(ResourceRegrowth.new(self))
+	if VillageBounds.village_origin>=0:
+		regional313=preload("res://scripts/land313.gd").new(VillageBounds.village_origin)
+		regional313.paint(self)
 	model.changed.connect(refresh.bind(false))
 	refresh()
 	if not spread_startup:
@@ -362,6 +367,7 @@ func _refresh_structures(saved_homes:Array)->void:
 	refresh_outposts()
 	refresh_facilities()
 	terrain_art.refresh_settlement(model)
+	if regional313 and (model.visual_chief_level()<5 or model.era_phase()=="wave" or (is_instance_valid(dawn) and (dawn.waiting or is_instance_valid(dawn.opening)))):regional313.buildings(self)
 	if model.visual_chief_level()>=5:
 		if not is_instance_valid(dawn):
 			dawn=preload("res://scripts/dawn210/village.gd").new()
@@ -767,6 +773,10 @@ func refresh_chief()->void:
 	body.get_child(0).set_deferred("disabled",not exists)
 
 func refresh_resources()->void:
+	_refresh_resource_art()
+	if regional313:regional313.resources(self)
+
+func _refresh_resource_art()->void:
 	var active:Array[String]=[]
 	var reveal_index:=0
 	for n in model.nodes():

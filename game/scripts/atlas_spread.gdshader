@@ -1,8 +1,8 @@
 shader_type canvas_item;
 render_mode unshaded;
 uniform sampler2D terrain:source_color, filter_linear;
-uniform sampler2D village:source_color,filter_linear;
-uniform sampler2D people:source_color,filter_linear;
+uniform sampler2D landscape_art:source_color,filter_linear_mipmap,repeat_disable;
+uniform sampler2D life_art:source_color,filter_linear_mipmap,repeat_disable;
 uniform float progress=0.;
 uniform float exhibit=0.;
 uniform float change=0.;
@@ -10,6 +10,14 @@ uniform float area=0.;
 uniform bool opening=false;
 uniform vec2 logical_size=vec2(1280.,720.);
 float grain(vec2 xy){return fract(52.982*fract(dot(floor(xy),vec2(.06711,.005837))));}
+// Fill the screen from a single painting per shot. Use mip levels of that same
+// painting for the soft overlay, preserving the face and hands in the focal area.
+vec3 full_art(sampler2D sheet,vec2 uv,float blur){
+ vec2 ratio=logical_size/vec2(textureSize(sheet,0));
+ vec2 span=ratio/max(ratio.x,ratio.y);
+ vec2 pos=uv*span+(1.-span)*vec2(.24,area==1.?.10:.30);
+ return textureLod(sheet,pos,blur*4.4).rgb;
+}
 void fragment(){
  vec2 p=(UV-.5)*logical_size+vec2(640.,360.);
  vec2 v=p/vec2(1280.,720.);
@@ -34,18 +42,18 @@ void fragment(){
    vec3 sea=mix(vec3(.026,.071,.136),vec3(.14,.26,.36),smoothstep(.16,.65,h));
    vec3 relief=mix(sea,rock,coast)+vec3(.23,.17,.072)*4.*coast*(1.-coast);
    float edge=(1.-smoothstep(.30,.51,abs(chart.y-.50)))*smoothstep(.31,.8,v.x);
-   c=mix(c,relief,edge*.97);
-   c=mix(c,vec3(.016,.045,.082),exhibit*.91);
-   float scenic_width=1110.+max(62.,.5*(logical_size.x-1280.)+8.);
-   vec2 q=(p-vec2(-max(62.,.5*(logical_size.x-1280.)+8.),-6.))/vec2(scenic_width,scenic_width*.552);
-   vec2 f=clamp(q,vec2(.001),vec2(.999));
-   vec3 a=texture(village,(vec2(0.,540.*area+2.)+f*vec2(970.,535.))/vec2(textureSize(village,0))).rgb;
-   vec3 b=texture(people,(vec2(0.,557.*area+7.)+f*vec2(940.,542.))/vec2(textureSize(people,0))).rgb;
-   float x=p.x+70.*abs(q.y-.4)+21.*sin(q.y*6.4)+5.*sin(q.y*31.)+g*5.;
-   float w=smoothstep(.0,.043,q.x)*(1.-smoothstep(549.,905.+62.*exhibit,x))*(1.-smoothstep(.62,1.,q.y))*smoothstep(-.025,.025,q.y+.01);
-   c=mix(c,mix(a,b,change),w);
-   c=mix(c,vec3(.013,.031,.056),.34*(1.-smoothstep(-.04,.21,v.y))*(1.-smoothstep(.22,.71,v.x)));
-   c=mix(c,vec3(.012,.034,.06),.72*smoothstep(.53,.89,v.y));
+   float side=smoothstep(.40,.76,v.x);
+   float base=1.-smoothstep(20.,280.,(1.-UV.y)*logical_size.y);
+   float blur=max(side,base*.88);
+   vec3 scene;
+   if(change<=0.)scene=full_art(landscape_art,UV,blur);
+   else if(change>=1.)scene=full_art(life_art,UV,blur);
+   else scene=mix(full_art(landscape_art,UV,blur),full_art(life_art,UV,blur),change);
+   vec3 ink=vec3(.019,.052,.082);
+   scene=mix(scene,ink,side*.76);
+   float mask=smoothstep(.49,.69,v.x)*edge*(1.-exhibit);
+   c=mix(scene,relief,mask*.93);
+   c=mix(c,ink,base*.90);
    c+=vec3(.09,.08,.056)*exhibit*exp(-length((p-vec2(1046.,280.))/vec2(178.,221.)));
  }
  c+=vec3((g-.5)*.014);

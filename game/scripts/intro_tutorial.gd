@@ -158,6 +158,7 @@ func draw_menu_reveal()->void:
 		glint(p,fade*(3.+i%3),.94*fade)
 
 func _process(delta: float) -> void:
+	if app.model.state.get("tutorial_choice_pending",false):return
 	tick_menu_reveal(delta)
 	tick_field(delta)
 	if not crop_note.is_inside_tree():add_child(crop_note)

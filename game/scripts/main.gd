@@ -891,7 +891,7 @@ func fit_opening_skip() -> void:
 	opening_skip_content.add_theme_constant_override("separation", maxi(6, roundi(9.0 * ratio)))
 	opening_skip_arrow.custom_minimum_size = Vector2.ONE * maxf(18.0, roundf(28.0 * ratio))
 	opening_skip.size = Vector2(141, 93) * ratio
-	opening_skip.position = bounds.end - (opening_skip.size + Vector2(18, 10) * ratio)
+	opening_skip.position = bounds.end - Vector2(opening_skip.size.x + 18.*ratio, opening_skip.size.y*.5 + preload("res://scripts/story_bar303.gd").LINE_INSET*ratio)
 
 
 func reveal_opening_title() -> void:
@@ -1075,7 +1075,7 @@ func poll_first_guide() -> void:
 		first_guide_art=ResourceLoader.load_threaded_get(FIRST_GUIDE_ART) as Texture2D
 
 func show_tutorial_choice() -> void:
-	if tutorial_choice_made or not model.state.is_empty() or modal or screen!="title": return
+	if not model.state.get("tutorial_choice_pending",false) or modal or screen!="play" or not application_active:return
 	preload("res://scripts/first_guide.gd").prepare_audio(audio)
 	_open_modal_layer(close_modal,false,true,"","")
 	overlay.get_node("ModalBackdrop").dismiss = Callable()
@@ -1093,30 +1093,20 @@ func show_tutorial_choice() -> void:
 
 
 func choose_tutorial(skip: bool) -> void:
-	if tutorial_choice_made: return
-	tutorial_choice_made = true
-	skip_tutorial = skip
-	if is_instance_valid(overlay) and overlay.has_node("FirstGuide"):
-		# The popup stays underneath the cloud cover until chapter_menu removes it.
-		overlay.remove_meta("fade_modal")
-		overlay.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
-		audio.cue("skip_step" if skip else "first_step")
-		modal = false
-		start_or_continue()
-		if not is_instance_valid(intro_cloud):close_modal()
+	if tutorial_choice_made or not modal or screen!="play":return
+	if not model.resolve_tutorial_choice(skip):
+		toast("선택을 저장하지 못했어요. 다시 눌러 주세요.")
 		return
+	tutorial_choice_made=true
+	audio.cue("skip_step" if skip else "first_step")
 	close_modal()
-	start_or_continue()
+	update_hud()
 
 func start_or_continue() -> void:
 	if title_wait_for_start: return
 	if screen != "title" or not application_active or not opening_finished or modal or is_instance_valid(intro_cloud): return
 	var updates := get_node("/root/PatchBootstrap/Overlay")
 	if updates.popup.visible or not title_initial_update_done or title_update_in_flight: return
-	if not test_mode:
-		if model.state.is_empty() and not tutorial_choice_made:
-			show_tutorial_choice()
-			return
 	if not model.state.is_empty() and not is_instance_valid(world):
 		if not is_instance_valid(prepared_intro_world): return
 		adopt_prepared_world()
@@ -1271,7 +1261,7 @@ func reveal_intro_destination(on_revealed: Callable = Callable()) -> void:
 
 func intro_screen() -> void:
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("141710")
+	backdrop.color = Color.BLACK if hunt_intro_pending else Color("141710")
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1387,8 +1377,9 @@ func fit_intro_video() -> void:
 	if hunt_intro_pending and hunt_record != null:
 		hunt_record.layout_first(available, source_size, intro_sound)
 		return
-	intro_player.size = source_size * minf(available.x/source_size.x,available.y/source_size.y)
-	intro_player.position = (available-intro_player.size)*0.5
+	var frame:=preload("res://scripts/story_bar303.gd").picture_rect(available,source_size)
+	intro_player.size=frame.size
+	intro_player.position=frame.position
 
 func claim_chapter_record_hold_hint() -> bool:
 	if bool(settings.get_value("chapter_record", "hold_hint_seen", false)):
@@ -1670,9 +1661,9 @@ func region_screen() -> void:
 
 func request_first_village() -> void:
 	if is_instance_valid(region_selection) and region_selection.arm_delay>0:return
-	if screen!="region" or is_instance_valid(intro_cloud) or not application_active:return
-	if is_instance_valid(region_selection) and region_selection.selected!="amsa":
-		toast("현재 데모는 암사동에서 시작할 수 있습니다.");return
+	if screen!="region" or first_village_loading or is_instance_valid(intro_cloud) or not application_active:return
+	if not is_instance_valid(region_selection) or not model.state.is_empty():return
+	if not RegionCatalog.REGIONS.get(region_selection.selected,{}).get("playable",false):return
 	first_village_loading = true
 	region_selection.depart()
 	cover_intro(start_region_under_cover,true)
@@ -1685,12 +1676,12 @@ func start_region_under_cover() -> void:
 	reveal_intro_destination()
 
 func start_region() -> void:
-	if is_instance_valid(region_selection) and region_selection.selected!="amsa":
-		toast("현재 데모는 암사동에서 시작할 수 있습니다.");return
+	if not is_instance_valid(region_selection) or not model.state.is_empty():return
+	if not RegionCatalog.REGIONS.get(region_selection.selected,{}).get("playable",false):return
 	var watched={}
 	for id in ["opening","jeongok","amsa","dongsam"]:
 		if settings.get_value("era253",id,false):watched[id]=true
-	if model.start_new(settings.get_value("development","reset_debug_settings",{}),skip_tutorial,watched):
+	if model.start_new(settings.get_value("development","reset_debug_settings",{}),skip_tutorial,watched,not test_mode,region_selection.selected):
 		if settings.has_section("era253"):
 			settings.erase_section("era253")
 			settings.save(prefs_path)
@@ -2418,6 +2409,9 @@ func _process(delta: float) -> void:
 	if is_instance_valid(danger_move_bubble) and is_instance_valid(world):
 		position_danger_move_bubble()
 	if screen != "play" or world_map_open or map_transition_active or is_instance_valid(intro_cloud) or village_entry_active() or not is_instance_valid(world):
+		return
+	if model.state.get("tutorial_choice_pending",false):
+		show_tutorial_choice()
 		return
 	show_mounted_patch_notes()
 	show_pending_quest_guide()

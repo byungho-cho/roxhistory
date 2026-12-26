@@ -1,16 +1,18 @@
 extends RefCounted
 
+const StoryBar := preload("res://scripts/story_bar303.gd")
 const Caption := preload("res://scripts/chapter_record_caption.gd")
-const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
 const FOLDERS := ["chapter-one", "chapter-two", "chapter-three", "chapter-four", "chapter-five"]
-static func video_path(chapter: int) -> String:
-	if chapter == 6:return "res://intro168/chapter6_visual.ogv"
+static func video_path(chapter: int, closing:=false) -> String:
+	if chapter == 6:return "res://intro168/chapter6_closing_visual.ogv" if closing else "res://intro168/chapter6_visual.ogv"
+	if chapter == 5 and closing:return "res://assets/video/chapter-five/closing_visual.ogv"
 	if chapter == 1: return HuntChapterOneCatalog.INTRO_VIDEO_PATH
 	return "res://assets/video/%s/chapter%d_visual.ogv" % [FOLDERS[chapter - 1], chapter]
 
 
-static func chapter_mix_path(chapter: int) -> String:
-	if chapter == 6:return SIX_MIX
+static func chapter_mix_path(chapter: int, closing:=false) -> String:
+	if chapter == 6:return "res://intro168/chapter6_closing_mix.ogg" if closing else SIX_MIX
+	if chapter == 5 and closing:return "res://assets/video/chapter-five/closing_mix.ogg"
 	return "res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, "mix" if chapter==5 else "voice"]
 
 const SIX_MIX := "res://intro168/chapter6_mix.ogg"
@@ -43,7 +45,9 @@ var hint: Label
 var hint_claim: Callable
 var hint_time := 0.0
 var motion_enabled: bool
-var hd303:=false
+var hold_at_end:=false
+var held309:=false
+var next_after:=0
 var bar303:Control
 var visual_age := 0.0
 var pressed_time := 0.0
@@ -135,7 +139,8 @@ var picture_duration := DURATION
 
 func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := false) -> void:
 	video = video_player
-	hd303=chapter<=4 and not finale
+	hold_at_end=chapter>=5
+	next_after=Time.get_ticks_msec()+240
 	motion_enabled = not app.reduced_ui_motion()
 	hint_claim = app.claim_chapter_record_hold_hint
 	assert(chapter in [1,2,3,4,5,6])
@@ -150,15 +155,13 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := f
 	# The approved scene mix already contains speech, effects and music.
 	var stem := AudioStreamPlayer.new()
 	stem.name = "ChapterRecordVoice"
-	if chapter==6:
-		if ResourceLoader.exists(SIX_MIX):stem.stream=load(SIX_MIX)
-		elif FileAccess.file_exists(SIX_MIX):stem.stream=AudioStreamOggVorbis.load_from_file(SIX_MIX)
-	else:
-		stem.stream=load("res://assets/video/chapter-five/closing_mix.ogg") if finale else load(chapter_mix_path(chapter))
+	var mix:=chapter_mix_path(chapter,finale)
+	if ResourceLoader.exists(mix):stem.stream=load(mix)
+	elif FileAccess.file_exists(mix):stem.stream=AudioStreamOggVorbis.load_from_file(mix)
 	stem.bus = &"SFX"
 	video.add_child(stem)
 	if stem.stream:stems.append(stem)
-	video.finished.connect(_on_video_finished)
+	video.finished.connect(_natural_end)
 	pause_target = PauseTarget.new()
 	pause_target.name = "ChapterRecordVideoToggle"
 	pause_target.accessibility_name = "일시정지"
@@ -176,6 +179,7 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := f
 func add_skip_control(parent: Control, app: Node, skip_action: Callable, button_size: Vector2) -> void:
 	skip = app.button(parent, "건너뛰기", skip_action)
 	skip.name = "ChapterRecordSkip"
+	if hold_at_end:skip.hide()
 	skip.custom_minimum_size = Vector2.ZERO
 	skip.size = button_size
 	skip.set_process(false)
@@ -191,7 +195,7 @@ func add_skip_control(parent: Control, app: Node, skip_action: Callable, button_
 func add_fast_forward(parent: Control, app: Node, right: Rect2, edge_inset := -1.0, align_bottom := false) -> void:
 	fast = HoldArea.new()
 	fast.name = "ChapterRecordFastForward"
-	fast.accessibility_name = "길게 눌러 2배속"
+	fast.accessibility_name = "마지막 장면 또는 다음 화면" if hold_at_end else "길게 눌러 2배속"
 	fast.mouse_filter = Control.MOUSE_FILTER_STOP
 	parent.add_child(fast)
 	fast.position = right.position
@@ -208,15 +212,14 @@ func add_fast_forward(parent: Control, app: Node, right: Rect2, edge_inset := -1
 	if align_bottom:
 		icon_position.y = right.size.y - icon_size.y
 	app.picture(fast.arrows, GUIDE_FORWARD, Rect2(icon_position, icon_size))
-	if hd303:
-		bar303=preload("res://scripts/story_bar303.gd").new()
-		bar303.setup(parent,not motion_enabled)
-		fast.arrows.get_child(0).hide()
-		if edge_inset>=0.:
-			bar303.position=Vector2(212,820)
-			bar303.size=Vector2(1148,60)
-			fast.position=Vector2(1362,822)
-			fast.size=Vector2(98,60)
+	bar303=StoryBar.new()
+	bar303.setup(parent,not motion_enabled)
+	fast.arrows.get_child(0).hide()
+	if edge_inset>=0.:
+		bar303.position=Vector2(212,820)
+		bar303.size=Vector2(1148,60)
+		fast.position=Vector2(1362,822)
+		fast.size=Vector2(98,60)
 	fast.arrows.modulate.a = .76
 	fast.released.connect(_release_fast)
 	hint = app.label(parent, "길게 눌러 2배속", 16, Color("ecd09b"))
@@ -270,11 +273,12 @@ static func button_text_ink_bounds(button:Button,font:Font,px:int)->Rect2:
 func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) -> void:
 	if view_size.x <= 0.0 or view_size.y <= 0.0:
 		return
-	video.size = fitted_picture_size(view_size, source_size)
-	video.position = (view_size - video.size) * .5
-	var picture := Rect2(video.position, video.size).intersection(Rect2(Vector2.ZERO, view_size))
-	var screen_safe := ViewportLayout.startup_controls_rect(view_size)
-	var design_scale:=minf(view_size.x/1280.0,view_size.y/720.0)
+	var screen_safe := StoryBar.screen_bounds(view_size)
+	var picture := StoryBar.picture_rect(view_size,source_size,true)
+	video.size=picture.size
+	video.position=picture.position
+	var design_scale:=minf(screen_safe.size.x/1280.0,screen_safe.size.y/720.0)
+	if hold_at_end:first_control_shade.hide()
 	var controls := screen_safe.grow(-FIRST_CONTROL_MARGIN*design_scale)
 	var speaker_icon := speaker.get_meta("speaker_icon") as TextureRect
 	# Align the stone to the full screen, keeping the top aligned with Skip.
@@ -285,7 +289,7 @@ func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) ->
 	skip.position = Vector2(controls.end.x-ink.end.x,controls.position.y-ink.position.y)
 	fast.position = controls.end - texture_ink_bounds(fast.arrows.get_child(0)).end
 	if bar303:
-		bar303.fit(picture.intersection(screen_safe))
+		bar303.fit(screen_safe)
 		fast.size=Vector2(102,78)*bar303.scale
 		fast.position=bar303.position+Vector2(bar303.size.x,-9)*bar303.scale
 	hint.position = Vector2(controls.end.x - hint.size.x, fast.position.y - hint.size.y * .35)
@@ -295,7 +299,7 @@ func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) ->
 	var shade_height := minf(picture.size.y, FIRST_FOOTER_HEIGHT + 60.0)
 	first_control_shade.position = Vector2(picture.position.x, picture.end.y - shade_height)
 	first_control_shade.size = Vector2(picture.size.x, shade_height)
-	caption.layout_on_screen(caption_bounds, caption_bounds.end.y - FIRST_CONTROL_MARGIN, 0.0)
+	caption.layout_on_screen(caption_bounds, bar303.caption_bottom() if bar303 else caption_bounds.end.y - FIRST_CONTROL_MARGIN, 0.0)
 
 
 static func fitted_picture_size(bounds: Vector2, source: Vector2) -> Vector2:
@@ -324,6 +328,9 @@ func set_scrubbing(active: bool) -> void:
 
 
 func seek_replay(seconds: float) -> void:
+	if hold_at_end and not suspended and not ended and not is_instance_valid(first_control_shade):
+		held309=false
+		if not video.is_playing():video.play()
 	if ended or suspended or not video.is_playing():
 		return
 	# Theora only accepts positions before the end of the stream.
@@ -355,9 +362,9 @@ func toggle_user_pause() -> void:
 
 
 static func chapter_timeline(number: int, closing: bool = false) -> Dictionary:
-	if number==6:return {"cues":[],"picture_duration":127.29166666666667,"title_ends":0.,"title_full_reveal":0.}
+	if number==6:return {"cues":[],"picture_duration":42.5 if closing else 80.75,"title_ends":0.,"title_full_reveal":0.}
 	if number == 5:
-		return {"cues": [], "picture_duration": 32.25 if closing else 97.375, "title_ends": 8.42, "title_full_reveal": 4.55}
+		return {"cues": [], "picture_duration": 32.25 if closing else 109.5, "title_ends": 0., "title_full_reveal": 0.}
 	return {"cues":[],"picture_duration":[146.666667,111.875,126.166667,96.75][number-1],"title_ends":0.,"title_full_reveal":0.}
 
 func duration() -> float:
@@ -368,6 +375,13 @@ func duration() -> float:
 
 
 func tick(delta: float, presentable := true) -> void:
+	if hold_at_end and not ended and not suspended and not scrubbing and video.is_playing() and video.stream_position>=picture_duration-.042:
+		_hold309()
+	if held309:
+		fast.enabled=presentable and not suspended and not scrubbing and not ended
+		pause_target.disabled=true
+		bar303.update_time(1.,delta if fast.enabled else 0.)
+		return
 	if bar303:bar303.update_time(video.stream_position/duration(),delta if not suspended else 0.)
 	var available := not suspended and not scrubbing and not ended and video.is_playing()
 	pause_target.disabled = not (presentable and available)
@@ -377,11 +391,11 @@ func tick(delta: float, presentable := true) -> void:
 		_update_caption(maxf(0.0, video.stream_position))
 	_update_first_forward()
 	if not playing:
-		if fast.enabled and fast.pointer != HoldArea.NONE:
+		if not hold_at_end and fast.enabled and fast.pointer != HoldArea.NONE:
 			pressed_time += delta
 		return
 	var seconds := maxf(0.0, video.stream_position)
-	if fast.enabled:
+	if fast.enabled and not hold_at_end:
 		_animate_controls(delta)
 	_sync_audio(seconds)
 
@@ -474,6 +488,11 @@ func _release_fast(tap: bool) -> void:
 
 
 func _tap_forward() -> void:
+	if hold_at_end:
+		if Time.get_ticks_msec()<next_after:return
+		if held309:_on_video_finished()
+		else:_hold309()
+		return
 	var seconds := video.stream_position
 	if seconds < title_ends:
 		if seconds < title_full_reveal:
@@ -544,7 +563,7 @@ func _set_speed(rate: float) -> void:
 
 
 func _sync_player() -> void:
-	var externally_paused := suspended or scrubbing or user_paused or ended
+	var externally_paused := suspended or scrubbing or user_paused or ended or held309
 	video.paused = externally_paused
 	if (suspended or scrubbing or ended) and is_instance_valid(fast):
 		fast.enabled = false
@@ -584,7 +603,24 @@ func _stop_audio() -> void:
 	last_audio_check = -1.0
 
 
+func _natural_end()->void:
+	if hold_at_end:_hold309()
+	else:_on_video_finished()
+
+func _hold309() -> void:
+	if held309 or ended:return
+	held309=true
+	next_after=Time.get_ticks_msec()+300
+	if video.is_playing() and video.stream_position<picture_duration-.08:
+		video.stream_position=picture_duration-.06
+	_stop_audio()
+	_sync_player()
+	if bar303:bar303.update_time(1.,0.)
+
 func _on_video_finished() -> void:
+	if hold_at_end and not held309:
+		_hold309()
+		return
 	if ended:
 		return
 	ended = true
