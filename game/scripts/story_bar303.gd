@@ -2,7 +2,9 @@ extends Control
 
 const Layout=preload("res://scripts/runtime_viewport_layout.gd")
 # All dimensions are in the 1280 x 720 design space. Keep the entire 84-high hit box on screen.
-const LINE_INSET := 48.0
+const LINE_INSET := 56.0
+const MIN_BOTTOM_PX := 48.0
+const MARK_RADIUS := 4.2
 const CAPTION_GAP := 48.0
 const LINE_Y := 30.0
 
@@ -10,7 +12,8 @@ static func screen_bounds(view:Vector2)->Rect2:
 	return Layout.startup_controls_rect(view)
 
 static func picture_rect(view:Vector2,source:=Vector2(1280,720),centered:=false)->Rect2:
-	var bounds:=screen_bounds(view)
+	# Only controls need to avoid the camera cutout.
+	var bounds:=Layout.content_rect(view)
 	var extent:=source*minf(bounds.size.x/source.x,bounds.size.y/source.y)
 	if centered:
 		return Rect2(bounds.get_center()-extent*.5,extent)
@@ -53,7 +56,10 @@ func fit(bounds:Rect2):
 	var factor=minf(bounds.size.x/1280.,bounds.size.y/720.)
 	scale=Vector2.ONE*factor
 	size=Vector2(bounds.size.x/factor-180.,60.)
-	position=Vector2(bounds.position.x+64.*factor,bounds.end.y-(LINE_INSET+LINE_Y)*factor)
+	# Include the diamond and one pixel for rounding on scaled canvases.
+	var pixels_per_unit:float = get_screen_transform().y.length() / factor if is_inside_tree() else 1.0
+	var inset := maxf(LINE_INSET*factor, (MIN_BOTTOM_PX+1.0)/maxf(.01,pixels_per_unit)+MARK_RADIUS*factor)
+	position=Vector2(bounds.position.x+64.*factor,bounds.end.y-inset-LINE_Y*factor)
 	if next_button:
 		next_button.position=Vector2(size.x+2,-12)
 		next_button.size=Vector2(96,84)
@@ -84,7 +90,7 @@ func _draw():
 	var b=a+Vector2(size.x*fraction,0)
 	draw_line(a,a+Vector2(size.x,0),Color("e4c48268"),1.3,true)
 	draw_line(a,b,GOLD,2.,true)
-	draw_colored_polygon(PackedVector2Array([b+Vector2.LEFT*4.2,b+Vector2.UP*4.2,b+Vector2.RIGHT*4.2,b+Vector2.DOWN*4.2]),GOLD)
+	draw_colored_polygon(PackedVector2Array([b+Vector2.LEFT*MARK_RADIUS,b+Vector2.UP*MARK_RADIUS,b+Vector2.RIGHT*MARK_RADIUS,b+Vector2.DOWN*MARK_RADIUS]),GOLD)
 	var fade=clampf((.80-age)/.18,0.,1.)
 	var offset=0. if reduced else -3.+3.*smoothstep(0.,.62,age)*smoothstep(0.,1.,fade)
 	for i in 2:
