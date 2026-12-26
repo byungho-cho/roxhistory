@@ -4,18 +4,25 @@ const StoryBar := preload("res://scripts/story_bar303.gd")
 const Caption := preload("res://scripts/chapter_record_caption.gd")
 const FOLDERS := ["chapter-one", "chapter-two", "chapter-three", "chapter-four", "chapter-five"]
 static func video_path(chapter: int, closing:=false) -> String:
-	if chapter == 6:return "res://intro168/chapter6_closing_visual.ogv" if closing else "res://intro168/chapter6_visual.ogv"
+	if chapter < 1 or chapter > 8:return ""
+	if chapter >= 6:return "res://intro168/chapter%d%s_visual.ogv" % [chapter, "_closing" if closing else ""]
 	if chapter == 5 and closing:return "res://assets/video/chapter-five/closing_visual.ogv"
 	if chapter == 1: return HuntChapterOneCatalog.INTRO_VIDEO_PATH
 	return "res://assets/video/%s/chapter%d_visual.ogv" % [FOLDERS[chapter - 1], chapter]
 
 
 static func chapter_mix_path(chapter: int, closing:=false) -> String:
-	if chapter == 6:return "res://intro168/chapter6_closing_mix.ogg" if closing else SIX_MIX
+	if chapter < 1 or chapter > 8:return ""
+	if chapter >= 6:return "res://intro168/chapter%d%s_mix.ogg" % [chapter, "_closing" if closing else ""]
 	if chapter == 5 and closing:return "res://assets/video/chapter-five/closing_mix.ogg"
 	return "res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, "mix" if chapter==5 else "voice"]
 
-const SIX_MIX := "res://intro168/chapter6_mix.ogg"
+# Opening and closing durations in seconds, from the 24 fps masters.
+const INTRO168_TIMES := {
+	6: [80.75, 42.5],
+	7: [1519.0 / 24, 1015.0 / 24],
+	8: [1252.0 / 24, 1171.0 / 24],
+}
 const DURATION := 134.0
 const HOLD_SECONDS := .35
 const AUDIO_CHECK_INTERVAL := .70
@@ -143,7 +150,7 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := f
 	next_after=Time.get_ticks_msec()+240
 	motion_enabled = not app.reduced_ui_motion()
 	hint_claim = app.claim_chapter_record_hold_hint
-	assert(chapter in [1,2,3,4,5,6])
+	assert(chapter in [1,2,3,4,5] or INTRO168_TIMES.has(chapter))
 	var timeline := chapter_timeline(chapter, finale)
 	if finale:timeline["title_ends"]=0.
 	cues = timeline.cues
@@ -362,7 +369,7 @@ func toggle_user_pause() -> void:
 
 
 static func chapter_timeline(number: int, closing: bool = false) -> Dictionary:
-	if number==6:return {"cues":[],"picture_duration":42.5 if closing else 80.75,"title_ends":0.,"title_full_reveal":0.}
+	if INTRO168_TIMES.has(number):return {"cues":[],"picture_duration":INTRO168_TIMES[number][int(closing)],"title_ends":0.,"title_full_reveal":0.}
 	if number == 5:
 		return {"cues": [], "picture_duration": 32.25 if closing else 109.5, "title_ends": 0., "title_full_reveal": 0.}
 	return {"cues":[],"picture_duration":[146.666667,111.875,126.166667,96.75][number-1],"title_ends":0.,"title_full_reveal":0.}
