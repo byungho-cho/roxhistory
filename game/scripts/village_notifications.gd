@@ -53,3 +53,21 @@ static func add_schedule(result:Dictionary,state:Dictionary,event:String,id:Stri
 	var notice:=message(event,kind)
 	notice.at=roundi(due*1000)
 	result[key(state,event,id)]=notice
+
+# Only restore a location in the same save. Never trigger admission, payment or a new job.
+static func destination(model:GameState,receipt:String)->String:
+	for event in EVENTS:
+		var prefix:=key(model.state,event,"")
+		if not receipt.begins_with(prefix):continue
+		if not setting(model.state,event):return ""
+		if schedule(model).has(receipt):return "pending"
+		var id:=receipt.trim_prefix(prefix)
+		if event=="arrival":return "visitors" if model.family_available() else ""
+		if event=="construction" and id=="construction-1" and model.chief_level()>0 and model.state.has("chief_position"):return "chief"
+		if event=="upgrade" and id=="chief:%s"%model.chief_level():return "chief"
+		for owned in OwnedBuildingUpgrades.keys(model):
+			var item:=model.lookup_building(owned)
+			var uid:String=str(item.data.get("uid",item.index))
+			if event=="construction" and uid==id:return owned
+			if event=="upgrade" and id=="%s:%s:%s"%[item.collection,uid,item.data.get("level",1)]:return owned
+	return ""

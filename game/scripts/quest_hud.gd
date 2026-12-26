@@ -36,6 +36,7 @@ var path_visible:=false
 const Guide:=FirstQuests.Guide
 var village_step:=-1
 var track_index:=-1
+var route_info:Dictionary={}
 var next_line:Label
 var path_tick:=0.
 var current := -2
@@ -150,7 +151,9 @@ func refresh(immediate := false) -> void:
 		for index in ids:
 			if index>=Guide.START:focus=index
 	var visible_ids := ids.slice(0,0 if guide or focus>=0 else 3)
-	if current != active or shown_ids != visible_ids or path_visible!=guide or village_step!=step or track_index!=focus:
+	var info:=Guide.route(app.model,focus) if focus>=Guide.START and focus not in ids else {}
+	if info!=route_info or current != active or shown_ids != visible_ids or path_visible!=guide or village_step!=step or track_index!=focus:
+		route_info=info
 		village_step=step
 		track_index=focus
 		summary_progress=-1.
@@ -192,14 +195,23 @@ func draw_body() -> void:
 		var step:Dictionary=Guide.STEPS[index-Guide.START]
 		title.text=step.title
 		emblem.texture=QuestRewards.objective_icon(index)
-		instruction=caption(detail,"목표 달성  ·  보상을 받으세요" if ready else step.goal,Rect2(15,3,width-28,25),15,Color("ffdf90") if ready else Color("fff9df"))
+		instruction=caption(detail,"목표 달성  ·  보상을 받으세요" if ready else route_info.get("text",step.goal),Rect2(15,3,width-28,25),15,Color("ffdf90") if ready else Color("fff9df"))
 		var follow:=village_step if ready else index+1
-		while follow>=Guide.START and follow<Guide.START+Guide.STEPS.size() and Guide.STEPS[follow-Guide.START].id in app.model.state.get(Guide.DONE,[]):follow+=1
+		while follow>=Guide.START and follow<Guide.START+Guide.STEPS.size() and (Guide.optional(follow) or Guide.STEPS[follow-Guide.START].id in app.model.state.get(Guide.DONE,[])):follow+=1
 		var upcoming:String="다음  ·  "+FirstQuests.title(follow) if follow>=Guide.START and follow<Guide.START+Guide.STEPS.size() else "마을 성장  ·  마지막 목표"
-		caption(detail,upcoming,Rect2(15,29,width-30,21),13,Color("c1d3ce"))
+		if route_info.get("extra","")!="":upcoming=route_info.extra
+		if route_info.get("waiting",false):
+			var hunt:=QuestRewards.art_button(app,detail,"DuringWork",Rect2(12,26,143,24),app.guide_hunt,"ui")
+			hunt.text="사냥 다녀오기  ›"
+			hunt.add_theme_font_override("font",VillageHudArt.font())
+			hunt.add_theme_font_size_override("font_size",14)
+			hunt.add_theme_color_override("font_color",Color("ffdc92"))
+			for style in ["normal","hover","focus","pressed"]:hunt.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+			if route_info.get("extra","")!="":caption(detail,upcoming.replace("    ·    "," · "),Rect2(154,27,155,22),12,Color("c1d3ce"))
+		else:caption(detail,upcoming,Rect2(15,29,width-30,21),13,Color("c1d3ce"))
 		QuestRewards.reward_strip(app,detail,index,Rect2(14,51,190,37),15)
 		var button:=QuestRewards.art_button(app,detail,"GuideAction",Rect2(207,50,94,39),claim.bind(index) if ready else app.track_village_guide.bind(index),"")
-		button.text="보상 받기" if ready else "바로가기"
+		button.text="보상 받기" if ready else "현장 보기" if route_info.get("waiting",false) else "바로가기"
 		button.accessibility_name=button.text
 		button.add_theme_font_override("font",VillageHudArt.font())
 		button.add_theme_font_size_override("font_size",15)

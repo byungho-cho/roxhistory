@@ -52,6 +52,12 @@ func run():
 	ck(cache.held.has(app.HUNT_SCREEN_PATH),"explicit preparation still works after optional warm-up is suppressed")
 	app.show_screen("title");await process_frame
 	ck(cache.held.is_empty() and cache.wanted.is_empty(),"leaving the gameplay session releases the hunt pins")
+	# Finish outstanding title callbacks before tearing down their scene.
+	await create_timer(0.02).timeout
+	for frame in 50:
+		if process_frame.get_connections().is_empty():break
+		await create_timer(0.02).timeout
+	ck(process_frame.get_connections().is_empty(),"pending frame callbacks have drained before teardown")
 	app.queue_free();await process_frame;await process_frame
 	print("WARM466 RESULT ",checks," checks ",failures," failures")
 	quit(int(failures>0))

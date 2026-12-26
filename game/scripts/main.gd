@@ -383,6 +383,7 @@ func _ready() -> void:
 		save_directory = "user://formation-review/session"
 	model = GameState.new(SaveStore.new(save_directory),true)
 	if not test_mode:village_alerts=AndroidVillageNotifications.new(model)
+	model.notification_requested.connect(_guide_completion)
 	model.finish_loaded_jobs()
 	model.changed.connect(update_hud)
 	model.failed.connect(show_error)
@@ -2317,12 +2318,46 @@ func claim_intro_reward(index:int)->void:
 func first_construction_locked()->bool:
 	return not model.state.get("tutorial_skipped",false) and model.chief_level()==0 and model.pending_construction_count("chief")==0 and FirstQuests.current(model.state) in [0,1]
 
+var notice_poll307:=true
+var notice_focus307:=""
+var notice_text307:=""
+
+func _guide_completion(event:String,payload:Dictionary)->void:
+	if event not in ["construction","upgrade"] or FirstQuests.on_path(model.state):return
+	notice_text307=VillageNotifications.message(event,payload.kind).body
+
+func _guide_notice()->void:
+	if notice_poll307 and village_alerts:
+		notice_poll307=false
+		var id:=village_alerts.take_opened()
+		if not id.is_empty():notice_focus307=id
+	if notice_focus307=="" and notice_text307=="":return
+	if not is_instance_valid(build_side) or not is_instance_valid(building_menu):return
+	if not application_active or modal or world_map_open or choosing_plot or map_transition_active or village_entry_active() or not is_instance_valid(tutorial) or tutorial.active() or is_instance_valid(gate) or model.busy or task!="" or build_side.visible or building_menu.visible or model.era_phase() in ["cards","intro","wave"]:return
+	if notice_focus307!="":
+		var resolved:=VillageNotifications.destination(model,notice_focus307)
+		if resolved=="pending":return
+		notice_focus307=""
+		if resolved!="":
+			notice_text307=""
+			if resolved=="visitors":family.focus_visitors()
+			else:building_menu.show_key(resolved,true)
+			return
+	if notice_text307!="" and toast_time<=0.:
+		toast(notice_text307)
+		notice_text307=""
+
 func _process(delta: float) -> void:
+	if guide_art_pending and screen != "title":
+		poll_first_guide()
+		if not guide_art_pending:
+			first_guide_art = null
 	if quit_in_progress:return
 	if is_instance_valid(era_view):return
 	if screen=="play" and is_instance_valid(world):
 		tick_era()
 		if is_instance_valid(era_view):return
+		if application_active and ((notice_poll307 and village_alerts!=null) or notice_focus307!="" or notice_text307!=""):_guide_notice()
 	if screen=="play" and is_instance_valid(world) and is_instance_valid(world.dawn):
 		if world.dawn.waiting:world.dawn.try_open(self,delta)
 		if is_instance_valid(world.dawn.opening):return
@@ -2885,28 +2920,42 @@ func guide_current_quest() -> void:
 
 func track_village_guide(index:int)->void:
 	if screen!="play" or modal or world_map_open or map_transition_active or choosing_plot or not application_active:return
-	if index<FirstQuests.Guide.START or FirstQuests.display(model.state)!=index:return
-	var kind:String=FirstQuests.Guide.STEPS[index-FirstQuests.Guide.START].kind
-	if kind=="hunt":
-		open_hunt()
-		return
-	if kind=="hero":
-		open_hero_level_up()
-		return
-	if kind=="chief":
-		var at:Vector2=world.get_global_transform_with_canvas()*model.building_position("chief")
-		if not building_menu.show_at(at):world.player.guide_to(model.building_position("chief"))
-		return
-	if kind in ["wood","stone","outpost"]:
-		kind=ResourceStorage.STORE_KINDS.get(kind,kind)
-		for b in (model.outposts() if kind=="outpost" else model.facilities()):
-			if kind=="outpost" or b.kind==kind:
-				resident_panel.show_building(kind+":"+str(b.uid))
-				return
-	for job in model.construction_jobs():
-		if job.kind==kind:
-			world.player.guide_to(DemoConfig.point(job.position))
-			return
+	var guide=FirstQuests.Guide
+	if index<guide.START or index>=guide.START+guide.STEPS.size():return
+	if not guide.active(model.state) or guide.STEPS[index-guide.START].id in model.state.get(guide.DONE,[]):return
+	guide_action(guide.route(model,index))
+
+func guide_store(kind:String)->void:
+	var guide=FirstQuests.Guide
+	var where:=FirstQuests.Guide.site(model,kind)
+	guide_action(guide.target("site","",where) if where!="" else guide.facility(model,kind))
+
+func guide_action(go:Dictionary)->void:
+	if screen!="play" or modal or world_map_open or map_transition_active or choosing_plot or not application_active:return
+	var kind:String=go.key
+	if building_menu.visible:building_menu.close()
+	if build_side.visible:build_side.hide()
+	match go.action:
+		"hunt":guide_hunt()
+		"hero":open_hero_level_up()
+		"people":resident_panel.show_summary()
+		"assign":resident_panel.show_building(kind)
+		"visit":family.focus_visitors()
+		"era":
+			if model.era_ready() and model.era_phase() in ["cards","intro"]:show_era(model.era_phase())
+		"site":building_menu.show_key(kind,true)
+		"job":
+			for job in model.construction_jobs():
+				if job.uid==kind:world.player.guide_to(DemoConfig.point(job.position));return
+		"gather":
+			var nearest:=Vector2.INF
+			for node in world.resource_layout_view():
+				if node.kind!=kind or world.exhausted(node):continue
+				var spot:=DemoConfig.point(node.position)
+				if world.player.position.distance_squared_to(spot)<world.player.position.distance_squared_to(nearest):nearest=spot
+			if nearest.is_finite():world.player.guide_to(nearest)
+			else:toast("채집할 자원이 다시 생기면 모을 수 있어요.")
+	if go.action!="build":return
 	if not build_side.visible:construction_menu()
 	if not build_side.visible:return
 	build_side.set_filter("")
@@ -3360,7 +3409,15 @@ func display_error(message: String) -> void:
 	cancel_task()
 	story_prompt("save","저장 확인",message+"\n저장 공간을 확인한 뒤 다시 시도해 주세요.",[{"text":"확인","action":close_modal}])
 
-func open_hunt() -> void:
+func guide_hunt()->void:
+	var cleared:Dictionary=model.state.get("hunt_ch1_completed",{})
+	for i in range(1,41):
+		if not cleared.get(HUNT_CHAPTER_ONE.ALL_KEYS[i-1],false):
+			open_hunt(HUNT_CHAPTER_ONE.route_id(i))
+			return
+	open_hunt()
+
+func open_hunt(guide_stage:int=-1) -> void:
 	if menu_stage()<MENU_AT["사냥"]:return
 	if hunt_preparing or screen!="play" or modal or world_map_open or map_transition_active or village_entry_active() or tutorial.active():
 		return
@@ -3368,6 +3425,9 @@ func open_hunt() -> void:
 	gestures.clear()
 	world.player.direction = Vector2.ZERO
 	restore_last_hunt_stage()
+	if guide_stage>0 and hunt_stage_is_unlocked(guide_stage):
+		hunt_stage=guide_stage
+		hunt_prey_id=_hunt_lead_species(guide_stage)
 	if chapter_one_story_number(hunt_stage)==1 and not model.state.get(HUNT_CHAPTER_ONE.INTRO_SEEN_KEY,true) and not model.state.get("hunt_ch1_completed",{}).get("ch1-01",false):
 		intro_to_selection=true
 		hunt_intro_pending=true
@@ -4247,6 +4307,11 @@ func _quit_after_windows_cleanup() -> void:
 	tree.create_timer(0.15).timeout.connect(tree.quit)
 	queue_free()
 
+static func _finish_detached_load(loader:RefCounted, tree:SceneTree) -> void:
+	loader.pump()
+	if not loader.in_flight.is_empty():
+		tree.process_frame.connect(_finish_detached_load.bind(loader,tree),CONNECT_ONE_SHOT)
+
 func _exit_tree() -> void:
 	if story_copy != null:
 		story_copy.wait_to_finish()
@@ -4258,8 +4323,16 @@ func _exit_tree() -> void:
 	performance_diagnostics.shutdown()
 	# Scene replacement and test teardown can bypass the normal quit path.
 	if hunt_preloader != null:
-		hunt_preloader.finish_pending()
-		map_preloader.finish_pending()
+		for loader in [hunt_preloader,map_preloader]:
+			loader.begin_shutdown()
+			if not loader.in_flight.is_empty():
+				# Do not join a worker while deleting nodes. Retain only the loader until its tokens drain.
+				get_tree().process_frame.connect(_finish_detached_load.bind(loader,get_tree()),CONNECT_ONE_SHOT)
+	# The title can close before the first guide artwork is polled.
+	if guide_art_pending:
+		guide_art_pending = false
+		if ResourceLoader.load_threaded_get_status(FIRST_GUIDE_ART) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(FIRST_GUIDE_ART)
 	for path in intro_preload_paths:
 		ResourceLoader.load_threaded_get(path)
 	intro_preload_paths.clear()
@@ -4311,6 +4384,7 @@ func _notification(what: int) -> void:
 			if not was_demolition:model.save_position(world.player.position)
 	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		application_active = true
+		notice_poll307=true
 		if screen=="title":call_deferred("check_title_update")
 		if intro_cloud_tween and intro_cloud_tween.is_valid():intro_cloud_tween.play()
 		sync_intro_player_pause()

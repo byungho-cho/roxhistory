@@ -3,6 +3,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application>
+        <activity android:name="com.roxhistory.notifications.VillageAlarm$NoticeEntry"
+            android:theme="@android:style/Theme.NoDisplay" android:exported="false"
+            android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity="" />
         <receiver android:name="com.roxhistory.notifications.VillageAlarm" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

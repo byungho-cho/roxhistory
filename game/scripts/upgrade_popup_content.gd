@@ -94,7 +94,7 @@ func _ready() -> void:
 	var detail := ""
 	match kind:
 		"chief":
-			if current==4:detail="고조선 시대 개막"
+			if current==4:detail="고조선 개막  ·  4-10 승리 필요" if not app.model.state.get("hunt_ch1_completed",{}).get("ch4-10",false) else "고조선 개막  ·  4-10 승리 완료"
 			elif current>=5:detail="일반 건물 승급 상한  Lv.%d → Lv.%d"%[current,current+1]
 			elif current < DemoConfig.MAX_RESIDENT_HOMES:
 				detail = "건설 가능 움집"
@@ -158,6 +158,24 @@ func _ready() -> void:
 				var pitch:=minf(142.,320./unlocks.size())
 				building_art(group,unlocks[i],1,current+1>=5,Rect2(14+i*pitch,y+26,40,38))
 				Skin201.label_on(group,BuildingWorkflow.building_name(unlocks[i]),Rect2(61+i*pitch,y+26,pitch-47,38),15,Skin201.IVORY)
+	if kind=="chief" and current==4 and not ResourceStorage.capacity_hint(app.model,costs).is_empty():
+		var top:=185
+		for need in ResourceStorage.expansion_needs(app.model,costs):
+			var row:=Button.new()
+			row.name="Prerequisite_"+need.kind
+			row.position=Vector2(304,top)
+			row.size=Vector2(348,40)
+			row.text="%s    Lv.%d / %d      %s"%[need.name,need.level,need.target,"완료" if need.ok else "바로가기  ›"]
+			row.disabled=need.ok
+			row.tooltip_text="확장 조건을 충족했어요." if need.ok else "%s Lv.%d까지 확장해 주세요."%[need.name,need.target]
+			row.add_theme_font_override("font",VillageHudArt.font())
+			row.add_theme_font_size_override("font_size",17)
+			for style in ["normal","hover","pressed","disabled","focus"]:
+				row.add_theme_stylebox_override(style,Skin201.plate(Color("213c39") if need.ok else Color("503922") if style=="normal" else Color("79522e"),Color("56897a") if need.ok else Color("d9a358"),8,1))
+				row.add_theme_color_override("font_color" if style=="normal" else "font_"+style+"_color",Color("a8e4be") if need.ok else Color("ffe5aa"))
+			row.pressed.connect(_guide_store.bind(need.kind))
+			art.add_child(row)
+			top+=45
 	var cost_row := HBoxContainer.new()
 	cost_row.position = Vector2(0,238)
 	cost_row.size = Vector2(284,32)
@@ -186,6 +204,11 @@ func _ready() -> void:
 	refresh_cost_ink()
 	app.model.changed.connect(refresh_cost_ink)
 	fit()
+
+func _guide_store(kind:String)->void:
+	var host=app
+	host.close_modal()
+	host.call_deferred("guide_store",kind)
 
 func add_shortage_art(item: Control, amount: Label, resource: String) -> void:
 	var badge := Label.new()
@@ -217,16 +240,17 @@ func resource_deficit(resource: String) -> int:
 
 func refresh_cost_ink() -> void:
 	if submission_pending or not can_process(): return
+	var prereq:=kind=="chief" and current==4 and not ResourceStorage.capacity_hint(app.model,costs).is_empty()
 	for resource: String in shortage_items:
 		var amount: Label = shortage_items[resource]
 		var missing := resource_deficit(resource)
 		var required := int(costs.get(resource,0))
 		amount.text = "%d/%d"%[required-missing,required] if required>0 else "0"
-		amount.add_theme_color_override("font_color",SHORTAGE_INK if missing>0 else COST_INK)
+		amount.add_theme_color_override("font_color",SHORTAGE_INK if missing>0 and not prereq else COST_INK)
 		var badge: Label = shortage_labels[resource]
 		var limited:=required>ResourceStorage.capacity(app.model,resource)
 		badge.text = "한도 부족" if limited else ("%d 부족"%missing if missing>0 else "")
-		badge.visible = limited or missing>0
+		badge.visible = (limited or missing>0) and not prereq
 		amount.add_theme_font_size_override("font_size",12 if amount.text.length()>10 else 16)
 	var lacks:=not ResourceStorage.capacity_hint(app.model,costs).is_empty() or resource_deficit("wood")>0 or resource_deficit("stone")>0
 	for b in footer_buttons:
@@ -306,6 +330,8 @@ func fit() -> void:
 	footer_rule.size.x = anchor.x
 	if effects_box:
 		effects_box.size.x = anchor.x-effects_box.position.x
+		for item in art.get_children():
+			if str(item.name).begins_with("Prerequisite_"):item.size.x=effects_box.size.x
 		if effects_divider: effects_divider.size.x = effects_box.size.x-28
 		if capacity_label: capacity_label.position.x = effects_box.size.x-capacity_label.size.x-14
 

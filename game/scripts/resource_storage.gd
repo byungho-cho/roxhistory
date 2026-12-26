@@ -11,6 +11,7 @@ static func capacity(model:GameState,kind:String)->int:
 		for farm in model.facilities():
 			if farm.kind=="farm":total+=BuildingRules.storage("farm",int(farm.get("level",1)))
 		return total
+	if not STORE_KINDS.has(kind):return 0
 	var store:=building(model,kind)
 	return BuildingRules.storage(STORE_KINDS[kind],int(store.get("level",0)))
 static func room(model:GameState,kind:String)->int:
@@ -48,14 +49,23 @@ static func delivery_name(model:GameState,kind:String)->String:
 	if building(model,kind).is_empty():return "촌장집"
 	return "제재소" if kind=="wood" else "채석장"
 
+static func expansion_needs(model:GameState,cost:Dictionary)->Array[Dictionary]:
+	var rows:Array[Dictionary]=[]
+	for material in STORE_KINDS:
+		var price:=int(cost.get(material,0))
+		var kind:String=STORE_KINDS[material]
+		if price<=BuildingRules.storage(kind,0):continue
+		var target:=1
+		while target<BuildingRules.max_level(kind) and BuildingRules.storage(kind,target)<price:target+=1
+		var level:=int(building(model,material).get("level",0))
+		rows.append({"kind":kind,"name":"제재소" if material=="wood" else "채석장","level":level,"target":target,"ok":capacity(model,material)>=price})
+	return rows
+
 static func capacity_hint(model:GameState,cost:Dictionary)->String:
 	var issues:=PackedStringArray()
-	for kind in STORE_KINDS:
-		var limit:=capacity(model,kind)
-		var price:=int(cost.get(kind,0))
-		if price>limit:
-			issues.append("%s 확장 필요 %d/%d"%["제재소" if kind=="wood" else "채석장",limit,price])
-	return " · ".join(issues)
+	for row in expansion_needs(model,cost):
+		if not row.ok:issues.append("%s Lv.%d"%[row.name,row.target])
+	return " · ".join(issues)+" 필요" if not issues.is_empty() else ""
 
 static func shortage_hint(model:GameState,cost:Dictionary)->String:
 	var limits:=capacity_hint(model,cost)

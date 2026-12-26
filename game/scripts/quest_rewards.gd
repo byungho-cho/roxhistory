@@ -134,7 +134,7 @@ static func reward_strip(app:Node,parent:Control,index:int,rect:Rect2,px:int)->v
 		var d:=minf(rect.size.y,px*1.6)
 		var icon=VillageHudArt.SINGLE_CORN if kind=="grain" else DemoArt.icon(kind)
 		app.picture(parent,icon,Rect2(x,rect.get_center().y-d*.5,d,d))
-		var value:=caption(app,parent,"+%d"%amounts[i],Rect2(x+d+2,rect.position.y,span-d-2,rect.size.y),px,Color("ffe6b4"))
+		var value:=caption(app,parent,"+%d"%amounts[i],Rect2(x+d+2,rect.position.y,span-d-2,rect.size.y),13 if amounts[i]>=100 and span<70 else px,Color("ffe6b4"))
 		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 		value.add_theme_font_override("font",VillageHudArt.font())
 		value.accessibility_name="%s +%d"%[FirstQuests.INTRO_RESOURCES[i],amounts[i]]
@@ -143,6 +143,7 @@ static func reward_strip(app:Node,parent:Control,index:int,rect:Rect2,px:int)->v
 static func objective_icon(index:int) -> Texture2D:
 	if index>=FirstQuests.Guide.START:
 		var kind:String=FirstQuests.Guide.STEPS[index-FirstQuests.Guide.START].kind
+		if index in [30,31]:return BuildingVisuals.texture("chief",5,true)
 		if kind=="hunt":return DemoArt.icon("meat")
 		if kind=="hero":return VillageHudArt.REWARD
 		if kind in ["wood","stone"]:return DemoArt.icon(kind)

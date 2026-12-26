@@ -217,8 +217,9 @@ public final class VillageAlarm extends BroadcastReceiver {
         if (!notifications.areNotificationsEnabled()) return;
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(context, CHANNEL) : new Notification.Builder(context);
-        Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-        if (launch != null) builder.setContentIntent(PendingIntent.getActivity(context, 0, launch, FLAGS));
+        Intent tap = new Intent(context, NoticeEntry.class)
+                .setData(new Uri.Builder().scheme("rox-village").authority("notice").appendPath(id).build());
+        builder.setContentIntent(PendingIntent.getActivity(context, 0, tap, FLAGS));
         int icon = context.getResources().getIdentifier("ic_village_notice", "drawable", context.getPackageName());
         builder.setSmallIcon(icon != 0 ? icon : android.R.drawable.ic_dialog_info).setContentTitle(title)
                 .setContentText(body).setAutoCancel(true);
@@ -227,6 +228,21 @@ public final class VillageAlarm extends BroadcastReceiver {
             settings.edit().putLong(receipt, System.currentTimeMillis()).commit();
         } catch (SecurityException ignored) {
             // OS permission can change between the permission check and posting.
+        }
+    }
+
+    public static final class NoticeEntry extends Activity {
+        @Override protected void onCreate(Bundle state) {
+            super.onCreate(state);
+            Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
+            Uri data = getIntent().getData();
+            if (launch != null && data != null) {
+                String id = data.getLastPathSegment();
+                if (id != null) prefs(this).edit().putString("opened307", id).apply();
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(launch);
+            }
+            finish();
         }
     }
 

@@ -191,7 +191,8 @@ func _exists(path: String) -> bool:
 func _request(path: String) -> Error:
 	# The skeleton scene imports an animation library. Let Godot
 	# join that dependency graph on exit, not a blocking custom worker.
-	if path.ends_with(".gd") or path==HAN_DRIVER:
+	# Own speculative script work until the pool has finished, even on early exit.
+	if (path.ends_with(".gd") and not background) or path==HAN_DRIVER:
 		return ResourceLoader.load_threaded_request(path)
 	var job := AssetJob.new()
 	job.task = WorkerThreadPool.add_task(job.read.bind(path))

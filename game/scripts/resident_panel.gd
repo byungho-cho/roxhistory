@@ -155,6 +155,9 @@ func update_delivery_label(line:Label)->void:
 	if line.has_meta("role"):
 		var job:String=line.get_meta("role")
 		var msg:=Notice.work(app.model,job,line.get_meta("building"))
+		if msg=="" and line.get_meta("vacant",false):
+			msg="이웃 맞이하기" if app.model.family_available() and app.model.resident_count()+app.model.family_visitor_count()<=app.model.resident_capacity() else "업무 변경 가능" if line.get_meta("no_free",false) else "주민 배정 가능"
+		if msg=="" and line.get_meta("locked",false):msg="시설 준비 중"
 		line.text=msg if not msg.is_empty() else {"wood":"목재 채집","stone":"석재 채집","farmer":"곡식 생산","guard":"마을 경비"}[job]
 		line.add_theme_color_override("font_color",Skin201.MUTED if msg.is_empty() else Skin201.GOLD)
 		return
@@ -218,7 +221,10 @@ func open_assignment_panel(key := "") -> void:
 	count.custom_minimum_size=Vector2(182,32)
 	count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	count.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	count.add_theme_stylebox_override("normal",Skin201.plate(Skin201.TILE,Color("9b8153"),9))
+	var rim:=Skin201.plate(Skin201.TILE,Color("9b8153"),9)
+	rim.content_margin_left=12
+	rim.content_margin_right=12
+	count.add_theme_stylebox_override("normal",rim)
 	count.autowrap_mode=TextServer.AUTOWRAP_OFF
 	spacer.custom_minimum_size.x=3
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -244,6 +250,10 @@ func refresh_assignment_panel() -> void:
 	var free:=waiting(jobs)
 	var total:=ids.size()
 	assignment_count.text="배정 %d/%d    ·    대기 %d명"%[assigned.size() if scoped else total-free.size(),limit if scoped else total,free.size()]
+	if not scoped:
+		var room:int=app.model.resident_capacity()-total
+		assignment_count.text+="   ·   빈자리 %d명"%room
+		if app.model.family_available():assignment_count.text+="   ·   방문 %d명"%app.model.family_visitor_count()+(" (움집 확장)" if room<app.model.family_visitor_count() else "")
 	var visible_jobs: Array = [scoped_job] if scoped else ["wood","stone","farmer","guard"]
 	var animated:bool=not app.reduced_ui_motion()
 	for job: String in visible_jobs:
@@ -279,6 +289,9 @@ func refresh_assignment_panel() -> void:
 			Skin201.label_on(identity,"%d/%d"%[active.size(),capacity],Rect2(124,10,40,26),14,Skin201.GOLD,true)
 		var job_info:=Skin201.label_on(identity,"",Rect2(63,38,104,23),12,Skin201.MUTED)
 		job_info.set_meta("role",job)
+		job_info.set_meta("vacant",capacity>0 and active.is_empty())
+		job_info.set_meta("locked",capacity==0)
+		job_info.set_meta("no_free",free.is_empty())
 		var info_key:=key
 		if job=="farmer" and not scoped and capacity==1:
 			info_key=vacant[0] if active.is_empty() else str(jobs.entry(active[0]).get("building",""))

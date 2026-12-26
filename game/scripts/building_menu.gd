@@ -239,9 +239,20 @@ func show_at(screen_point:Vector2)->bool:
 	var at:Vector2=app.world.get_global_transform_with_canvas().affine_inverse()*screen_point
 	var key:=hit_key(at)
 	if inspect_farm_strip(screen_point,key):return true
-	if key.is_empty():return false
+	return show_key(key)
+
+func show_key(key:String,center:=false)->bool:
+	if app.modal or app.world_map_open or not app.application_active or key.is_empty():return false
+	if center and app.model.lookup_building(key).is_empty():return false
 	app.cancel_build_preview();app.build_side.hide();app.navigation.cancel()
 	if not framing_active:saved_camera_offset=app.world.player.camera.offset;framing_active=true
+	if center:
+		var player=app.world.player
+		player.cancel_camera_guide()
+		var camera:Camera2D=player.camera
+		var origin:=camera.get_screen_center_position()-camera.offset
+		camera.offset=player.limit_camera_offset(app.model.building_position(key)-origin,origin)
+		camera.force_update_scroll()
 	selected_key=key;state_dirty=true;layout_bounds=Rect2();action_side=0.;info_side=0.
 	get_parent().move_child(self,get_parent().get_child_count()-1) # GUI hit order also precedes resident bubbles.
 	focus_left=6.0 if focus_farmer() else 0.
@@ -424,10 +435,11 @@ func refresh_info(owned:Dictionary)->void:
 	for n in tip_costs.values():n.get_parent().hide()
 	if reason.is_empty():
 		var cost:Dictionary=app.model.building_cost(kind,level+1)
+		if kind=="chief" and level==4:reason=ResourceStorage.capacity_hint(app.model,cost)
 		var missing:=PackedStringArray()
 		for resource in ["wood","stone"]:
 			var amount:=int(cost.get(resource,0))-int(app.model.state.get(resource,0))
-			if amount>0:
+			if amount>0 and reason.is_empty():
 				missing.append(resource)
 				tip_costs[resource].text=str(amount)
 				tip_costs[resource].get_parent().show()

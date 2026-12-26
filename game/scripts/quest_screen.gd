@@ -109,7 +109,7 @@ func _state(i:int)->String:
 		var key:String=Guide.STEPS[i-Guide.START].id
 		if key in s.get(Guide.PAID,[]):return "paid"
 		if key in s.get(Guide.DONE,[]):return "pending"
-		return "now" if FirstQuests.display(s)==i else "locked"
+		return "now" if FirstQuests.display(s)==i or Guide.optional(i) else "locked"
 	var id:String=FirstQuests.IDS[i]
 	if id in s.get("quests_claimed",[]):return "paid"
 	if id in s.get("quests_done",[]):return "pending"
@@ -174,12 +174,15 @@ func open()->void:
 func _detach()->void:
 	if app.model.changed.is_connected(_changed):app.model.changed.disconnect(_changed)
 
+func _context()->Dictionary:
+	return Guide.route(app.model,selected) if selected>=Guide.START and _state(selected) in ["now","locked"] else {}
+
 func _changed()->void:
 	if busy or not is_instance_valid(panel) or not panel.is_inside_tree():return
-	if snapshot!=[app.model.state.get("quests_done",[]),app.model.state.get("quests_claimed",[]),app.model.state.get(Guide.DONE,[]),app.model.state.get(Guide.PAID,[])]:_refresh()
+	if snapshot!=[app.model.state.get("quests_done",[]),app.model.state.get("quests_claimed",[]),app.model.state.get(Guide.DONE,[]),app.model.state.get(Guide.PAID,[]),_context()]:_refresh()
 
 func _refresh()->void:
-	snapshot=[app.model.state.get("quests_done",[]),app.model.state.get("quests_claimed",[]),app.model.state.get(Guide.DONE,[]),app.model.state.get(Guide.PAID,[])].duplicate(true)
+	snapshot=[app.model.state.get("quests_done",[]),app.model.state.get("quests_claimed",[]),app.model.state.get(Guide.DONE,[]),app.model.state.get(Guide.PAID,[]),_context()].duplicate(true)
 	app.clear_children(summary)
 	var done:=0
 	var unpaid:=0
@@ -192,6 +195,7 @@ func _refresh()->void:
 		var title:String=FirstQuests.title(i)
 		var status:String={"paid":"수령 완료","now":"진행 중","pending":"보상 받기","locked":"잠김"}[st]
 		if st=="locked" and i>=Guide.START:status="예정"
+		if Guide.optional(i):status="선택  ·  "+("반구대 방문" if st=="now" else status)
 		row.accessibility_name=title+" · "+status
 		var icon:TextureRect=app.picture(row,QuestRewards.objective_icon(i),Rect2(14,12,65,64))
 		if st=="locked":icon.modulate=Color("b9c8c7b0")
@@ -208,7 +212,7 @@ func _refresh()->void:
 			row.add_child(mark)
 		_paint_row(i)
 	if _finished():
-		_label(summary,"보상 수령 완료" if FirstQuests.on_path(app.model.state) else "모두 완료",Rect2(144,9,132,48),20,Village.GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+		_label(summary,"보상 수령 완료" if FirstQuests.on_path(app.model.state) else ("주요 완료" if done<entries.size() else "모두 완료"),Rect2(144,9,132,48),20,Village.GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
 	elif unpaid>0:
 		app.picture(summary,VillageHudArt.REWARD,Rect2(117,11,42,44))
 		_label(summary,"받을 보상  %d"%unpaid,Rect2(167,9,145,48),20,Village.GOLD)
@@ -248,7 +252,10 @@ func _banner()->void:
 	holder.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
 	holder.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	details.add_child(holder)
-	var tex:Texture2D=load(SCENES[selected] if selected<Guide.START else SCENES[6] if Guide.STEPS[selected-Guide.START].kind=="hunt" else SCENES[2])
+	var scene:String=SCENES[selected] if selected<Guide.START else SCENES[6] if Guide.STEPS[selected-Guide.START].kind=="hunt" else SCENES[2]
+	if selected in [28,29]:scene=SCENES[1]
+	if selected in [30,31]:scene="res://era_art/bronze.png"
+	var tex:Texture2D=load(scene)
 	var pic:TextureRect=app.picture(holder,tex,Rect2(Vector2.ZERO,holder.size))
 	pic.stretch_mode=TextureRect.STRETCH_SCALE
 	var mat:=ShaderMaterial.new()
@@ -271,7 +278,10 @@ func _banner()->void:
 	mat.set_shader_parameter("crop",crop)
 	mat.set_shader_parameter("finished",1. if _finished() and selected==entries.size()-1 else 0.)
 	mat.set_shader_parameter("motion",0. if app.reduced_ui_motion() else 1.)
-	if selected>=Guide.START:app.picture(holder,QuestRewards.objective_icon(selected),Rect2(493,22,181,177))
+	if selected==27:
+		app.picture(holder,BuildingVisuals.texture("wood_store",4),Rect2(444,24,143,135))
+		app.picture(holder,BuildingVisuals.texture("stone_store",4),Rect2(541,69,145,130))
+	elif selected>=Guide.START and selected!=28:app.picture(holder,QuestRewards.objective_icon(selected),Rect2(493,22,181,177))
 	if selected==6:app.picture(holder,QuestRewards.objective_icon(6),Rect2(462,25,215,188))
 	if selected==0:app.picture(holder,preload("res://assets/environment/tree-v018.png"),Rect2(409,-57,306,292))
 	if selected==1:app.picture(holder,preload("res://assets/environment/rock-v018.png"),Rect2(477,90,175,128))
@@ -288,10 +298,10 @@ func _banner()->void:
 	details.add_child(frame)
 	var finale:=_finished() and selected==entries.size()-1
 	var road:=finale and FirstQuests.on_path(app.model.state)
-	_label(details,("마을  %02d"%(selected-Guide.START+1)) if selected>=Guide.START else "이야기  %02d"%(selected+1),Rect2(32,28,142,36),21,Village.GOLD)
+	_label(details,(("선택" if Guide.optional(selected) else "마을")+"  %02d"%(selected+1)) if selected>=Guide.START else "이야기  %02d"%(selected+1),Rect2(32,28,142,36),21,Village.GOLD)
 	_rule(details,Rect2(154,47,69,1),Color("e4bc7688"))
 	_label(details,("첫 사냥 준비" if FirstQuests.hunt_ready(app.model.state) else "첫 수확") if road else ("마을 성장 완료" if selected>=Guide.START else "첫 여정 완료") if finale else FirstQuests.title(selected),Rect2(30,66,530,66),42,Color("ffde93") if finale else Color("fff4d6"))
-	var line:=_label(details,("마을의 사냥 메뉴에서 초원으로 떠나세요." if FirstQuests.hunt_ready(app.model.state) else "첫 곡식이 마을에 들어오면 사냥이 열려요.") if road else (Guide.STEPS[selected-Guide.START].goal if not finale else "신당까지 마을의 기틀을 다졌어요.") if selected>=Guide.START else "여덟 가지 임무로 마을의 기틀을 다졌어요." if finale else FirstQuests.OBJECTIVES[selected],Rect2(32,142,620,43),23,Color("ffffff"))
+	var line:=_label(details,("마을의 사냥 메뉴에서 초원으로 떠나세요." if FirstQuests.hunt_ready(app.model.state) else "첫 곡식이 마을에 들어오면 사냥이 열려요.") if road else (Guide.STEPS[selected-Guide.START].goal if not finale else "고조선의 새 아침을 맞이했어요.") if selected>=Guide.START else "여덟 가지 임무로 마을의 기틀을 다졌어요." if finale else FirstQuests.OBJECTIVES[selected],Rect2(32,142,620,43),23,Color("ffffff"))
 	line.add_theme_color_override("font_shadow_color",Color("101b19"))
 	line.add_theme_constant_override("shadow_offset_y",2)
 	line.add_theme_constant_override("shadow_offset_x",1)
@@ -318,14 +328,19 @@ func _detail()->void:
 		var req:=maxi(0,FirstQuests.display(app.model.state))
 		help="먼저 ‘%s’ 임무를 완료하세요."%FirstQuests.title(req)
 	if paid and _finished() and selected==entries.size()-1:
-		help="모든 가이드 퀘스트 보상을 받았어요." if selected>=Guide.START else "농부 배정까지 모든 임무의 보상을 받았어요."
+		help="주요 임무의 보상을 모두 받았어요." if selected>=Guide.START else "농부 배정까지 모든 임무의 보상을 받았어요."
+	if (st=="now" or locked) and selected>=Guide.START:
+		var go:=Guide.route(app.model,selected)
+		help=go.text if go.extra=="" else go.extra+"  →  "+go.text
+		if Guide.optional(selected):left="선택"
+		if go.action=="hero":help="사냥에서 얻은 고기로 영웅을 성장시키세요."
 	var badge:=Panel.new()
 	badge.position=Vector2(2,270)
 	badge.size=Vector2(106,46)
 	badge.add_theme_stylebox_override("panel",Village.plate(Color("263f3b"),Color("627969"),22))
 	details.add_child(badge)
 	_label(badge,left,Rect2(0,0,106,46),20,Color("b9ead0") if paid or ready else Village.IVORY,HORIZONTAL_ALIGNMENT_CENTER)
-	_label(details,help,Rect2(128,263,575,60),22,Village.MUTED)
+	_label(details,help,Rect2(128,263,575,60),18 if help.length()>29 else 22,Village.MUTED)
 	_rule(details,Rect2(0,359,700,1.5))
 	_label(details,"임무 보상",Rect2(3,386,120,68),22,Village.MUTED)
 	QuestRewards.reward_strip(app,details,selected,Rect2(119,385,315,68),23)
@@ -336,7 +351,8 @@ func _detail()->void:
 	action.text={"locked":"잠김","now":"임무 추적","pending":"보상 받기","paid":"수령 완료"}[st]
 	if locked and selected>=Guide.START:
 		action.disabled=false
-		action.text="현재 임무 보기"
+		action.text="바로가기"
+	if st=="now" and selected>=Guide.START:action.text="바로가기"
 	if selected==7 and st=="now" and _farm_key()!="":action.text="농장으로 가기"
 	if paid and _finished() and selected==entries.size()-1:
 		action.disabled=false
@@ -355,7 +371,11 @@ func _farm_key()->String:
 func _act()->void:
 	if busy or Time.get_ticks_msec()<prevent_tap_until or not is_instance_valid(app.overlay) or not app.overlay.is_ancestor_of(panel):return
 	var st:=_state(selected)
-	if st=="paid" or (st=="locked" and selected>=Guide.START):
+	if st=="locked" and selected>=Guide.START:
+		app.close_modal()
+		app.track_village_guide(selected)
+		return
+	if st=="paid":
 		if _finished():
 			app.close_modal()
 			if FirstQuests.on_path(app.model.state):app.guide_current_quest()

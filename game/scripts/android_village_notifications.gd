@@ -47,3 +47,11 @@ func completed(event: String,payload: Dictionary) -> void:
 	if bridge == null or activity == null:return
 	var notice := VillageNotifications.message(event,payload.get("kind",""))
 	bridge.completed(activity,VillageNotifications.key(model.state,event,payload.id),notice.title,notice.body)
+
+func take_opened()->String:
+	if activity==null or bridge==null or not notifications_enabled:return ""
+	var prefs=activity.getSharedPreferences("roxhistory_village_alarms",0)
+	if prefs==null:return ""
+	var id:String=prefs.getString("opened307","")
+	if id!="":prefs.edit().remove("opened307").apply()
+	return id
