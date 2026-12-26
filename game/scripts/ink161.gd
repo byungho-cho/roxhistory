@@ -83,7 +83,7 @@ const SERIF=preload("res://assets/ui/s40800-relic-codex/ChosunGs.ttf")
 const YELLOW=Color("ffdc54")
 var scene_art
 var surface
-var duration_title=8.4
+var duration_title=18.
 var reduced=false
 var intro_bird
 func create_spread(parent,index:int,low:bool):
@@ -163,17 +163,18 @@ func sentence(line:String,key:String,p:Vector2,sz:int,alpha:float,phase:float):
 	stroke(start+Vector2(-3,11),span,phase,Color("ffca39",alpha),.83)
 
 func dawn():
-	var alpha=smoothstep(.24,1.13,t)*(1.-smoothstep(7.44,8.3,t))
-	var ink=Color(CREAM,alpha)
+	var alpha=smoothstep(.24,1.13,t)
 	var gold=Color(GOLD,alpha)
-	lettering("제 1 막",Vector2(91,201),24,SERIF,gold)
-	draw_line(Vector2(195,192),Vector2(252,192),Color(gold,alpha*.74),1.6,true)
-	diamond(Vector2(259,192),4,gold)
-	lettering("문명의 새벽",Vector2(278,201),24,SERIF,gold)
-	lettering("선사시대",Vector2(72,352),138,BRUSH,ink,false,2)
-	stroke(Vector2(91,377),381,smoothstep(.84,1.68,t),Color("eeb75c",alpha),1.2)
-	if t>1.46:sentence("해가 뜨면 길을 나서던 사람들이,","",Vector2(92,469),44,smoothstep(1.46,2.13,t)*alpha,0.)
-	if t>3.89:sentence("어느 아침, 짐을 풀었습니다.","짐을 풀었습니다",Vector2(92,532),44,smoothstep(3.89,4.56,t)*alpha,smoothstep(4.46,5.18,t))
+	lettering("제 1 막",Vector2(103,103),24,SERIF,gold)
+	draw_line(Vector2(202,94),Vector2(256,94),gold,1.6,true)
+	diamond(Vector2(264,94),4,gold)
+	lettering("문명의 새벽",Vector2(282,103),24,SERIF,gold)
+	lettering("선사시대",Vector2(90,210),126,BRUSH,Color(CREAM,alpha),false,2)
+	stroke(Vector2(109,226),365,smoothstep(.84,1.68,t),Color("eeb75c",alpha),1.2)
+	var lines=["선사시대 사람들은 사냥감을 찾아","이곳저곳 떠돌며 살아갔어요.","아주 오~랜 세월이 흘러, 마침내","한곳에 터를 잡고 살아가는 법을 배우며,","마을을 이루기 시작했지요."]
+	for i in lines.size():
+		var start=[3.1,5.4,8.9,11.2,13.7][i]
+		if t>start:sentence(lines[i],["사냥감","","","","마을"][i],Vector2(98,[310,360,436,486,536][i]),43,smoothstep(start,start+.44,t),smoothstep(7.8 if i==0 else 15.3,8.5 if i==0 else 16.1,t))
 	if not reduced:
 		for i in 33:
 			var a=i*13.25
@@ -190,7 +191,8 @@ func dawn():
 func cartography(fade):
 	if fade<.01:return
 	var place=RegionCatalog.REGIONS[["jeongok","dongsam","amsa"][site]]
-	var P=Vector2(649,101)+place.point*.51
+	var anchor=Vector2(1240,90)
+	var P=anchor+(Vector2(649,101)+place.point*.51-anchor)*1.15
 	var a=Vector2(59,44) if site!=1 else Vector2(-58,-43)
 	var Q=P+a
 	var L=Q+Vector2(104 if site!=1 else -104,0)
@@ -262,19 +264,13 @@ func _draw():
 	surface.material.set_shader_parameter("exhibit",reveal)
 	cartography(1.-smoothstep(0.,.46,reveal))
 	collection(smoothstep(.45,1.,reveal))
-	lettering("해동여지도",Vector2(61,79),29,SERIF,GOLD,false,1)
-	draw_line(Vector2(221,68),Vector2(271,68),Color("edc27eb3"),1.4,true)
-	diamond(Vector2(275,68),3.6,GOLD)
-	lettering("유적 재현도" if change<.5 else "생활상 재현",Vector2(290,76),20,FigmaArt.BODY,Color(CREAM,abs(1.-2.*change)))
-	lettering("구석기 시대" if site==0 else "신석기 시대",Vector2(64,537),23,SERIF,GOLD)
-	lettering(TITLES[site],Vector2(54,632),86,BRUSH,CREAM,false,2)
+	var title=TITLES[site]
+	lettering(title,Vector2(1210-BRUSH.get_string_size(title,0,-1,53).x,68),53,BRUSH,CREAM,false,1)
 	for cue in CUES[site]:
-		if t<cue[0] or t>=cue[1] or cue==CUES[site][0]:continue
+		var last=cue==CUES[site].back()
+		if t<cue[0] or (not last and t>=cue[1]) or cue==CUES[site][0]:continue
 		var lines=cue[2].split("\n")
-		var fade=smoothstep(0.,.17,t-cue[0])*(1.-smoothstep(cue[1]-.13,cue[1],t))
+		var fade=smoothstep(0.,.17,t-cue[0])*(1. if last else 1.-smoothstep(cue[1]-.13,cue[1],t))
 		for i in lines.size():
-			sentence(lines[i],cue[3],Vector2(546,578+58*i),43,fade,smoothstep(.24,.75,t-cue[0]))
-	draw_line(Vector2(64,676),Vector2(1216,676),Color("e4c4824d"),1.3)
-	var end=Vector2(64+1152*clampf(t/duration,0,1),676)
-	draw_line(Vector2(64,676),end,GOLD,2.)
-	diamond(end,4.2,GOLD)
+			var x=640.-BRUSH.get_string_size(lines[i],0,-1,43).x*.5
+			sentence(lines[i],cue[3],Vector2(x,558+54*i),43,fade,smoothstep(.24,.75,t-cue[0]))

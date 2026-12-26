@@ -202,10 +202,6 @@ func show_clips(ids:Array):
 func recap158(n:int):
 	if is_instance_valid(era_view):return
 	await show_clips(Dawn158.endings(n))
-	if n==4:
-		var view=preload("res://scripts/era253.gd").new()
-		view.open(self,"review",0)
-		await view.returned
 	var key="end"+str(n)
 	if not Dawn158.mark(model,key):dawn158.pending=key
 

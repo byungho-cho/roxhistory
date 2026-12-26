@@ -25,7 +25,8 @@ void fragment(){
    c=mix(c,vec3(.016,.06,.089),(.76-.23*v.y)*(1.-smoothstep(.04,.61,v.x)));
    c*=1.-.45*smoothstep(.74,1.07,v.y);
  }else{
-   vec2 chart=(p-vec2(649.,101.))/vec2(816.,459.);
+   vec2 anchor=vec2(1240.,90.);
+   vec2 chart=(anchor+(p-anchor)/1.15-vec2(649.,101.))/vec2(816.,459.);
    vec3 land=texture(terrain,clamp(chart,vec2(0.),vec2(.999))).rgb;
    float h=dot(land,vec3(.356,.532,.112));
    float coast=smoothstep(-.145,.047,land.r-land.b);
@@ -43,8 +44,8 @@ void fragment(){
    float x=p.x+70.*abs(q.y-.4)+21.*sin(q.y*6.4)+5.*sin(q.y*31.)+g*5.;
    float w=smoothstep(.0,.043,q.x)*(1.-smoothstep(549.,905.+62.*exhibit,x))*(1.-smoothstep(.62,1.,q.y))*smoothstep(-.025,.025,q.y+.01);
    c=mix(c,mix(a,b,change),w);
-   c=mix(c,vec3(.013,.031,.056),.83*(1.-smoothstep(-.04,.21,v.y))*(1.-smoothstep(.22,.71,v.x)));
-   c=mix(c,vec3(.012,.034,.06),.83*smoothstep(.53,.89,v.y));
+   c=mix(c,vec3(.013,.031,.056),.34*(1.-smoothstep(-.04,.21,v.y))*(1.-smoothstep(.22,.71,v.x)));
+   c=mix(c,vec3(.012,.034,.06),.72*smoothstep(.53,.89,v.y));
    c+=vec3(.09,.08,.056)*exhibit*exp(-length((p-vec2(1046.,280.))/vec2(178.,221.)));
  }
  c+=vec3((g-.5)*.014);

@@ -27,7 +27,7 @@ static func preview(_story:int)->String:
 	return ""
 
 static func endings(n:int)->Array:
-	return ["gate","end4"] if n==4 else ["end"+str(n)]
+	return ["end"+str(n)]
 
 static func seen(model,id)->bool:
 	return model.state.get(KEY,{}).get(id,false)==true

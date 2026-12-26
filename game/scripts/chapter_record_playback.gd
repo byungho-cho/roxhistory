@@ -39,6 +39,8 @@ var hint: Label
 var hint_claim: Callable
 var hint_time := 0.0
 var motion_enabled: bool
+var hd303:=false
+var bar303:Control
 var visual_age := 0.0
 var pressed_time := 0.0
 var suspended := false
@@ -129,6 +131,7 @@ var picture_duration := DURATION
 
 func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := false) -> void:
 	video = video_player
+	hd303=chapter<=4 and not finale
 	motion_enabled = not app.reduced_ui_motion()
 	hint_claim = app.claim_chapter_record_hold_hint
 	assert(chapter in [1,2,3,4,5,6])
@@ -201,6 +204,15 @@ func add_fast_forward(parent: Control, app: Node, right: Rect2, edge_inset := -1
 	if align_bottom:
 		icon_position.y = right.size.y - icon_size.y
 	app.picture(fast.arrows, GUIDE_FORWARD, Rect2(icon_position, icon_size))
+	if hd303:
+		bar303=preload("res://scripts/story_bar303.gd").new()
+		bar303.setup(parent,not motion_enabled)
+		fast.arrows.get_child(0).hide()
+		if edge_inset>=0.:
+			bar303.position=Vector2(212,820)
+			bar303.size=Vector2(1148,60)
+			fast.position=Vector2(1362,822)
+			fast.size=Vector2(98,60)
 	fast.arrows.modulate.a = .76
 	fast.released.connect(_release_fast)
 	hint = app.label(parent, "길게 눌러 2배속", 16, Color("ecd09b"))
@@ -268,6 +280,10 @@ func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) ->
 	var ink:=button_text_ink_bounds(skip,font,font_size)
 	skip.position = Vector2(controls.end.x-ink.end.x,controls.position.y-ink.position.y)
 	fast.position = controls.end - texture_ink_bounds(fast.arrows.get_child(0)).end
+	if bar303:
+		bar303.fit(picture.intersection(screen_safe))
+		fast.size=Vector2(102,78)*bar303.scale
+		fast.position=bar303.position+Vector2(bar303.size.x,-9)*bar303.scale
 	hint.position = Vector2(controls.end.x - hint.size.x, fast.position.y - hint.size.y * .35)
 	var caption_bounds := picture.intersection(screen_safe)
 	if not caption_bounds.has_area():
@@ -348,6 +364,7 @@ func duration() -> float:
 
 
 func tick(delta: float, presentable := true) -> void:
+	if bar303:bar303.update_time(video.stream_position/duration(),delta if not suspended else 0.)
 	var available := not suspended and not scrubbing and not ended and video.is_playing()
 	pause_target.disabled = not (presentable and available)
 	var playing := available and not user_paused

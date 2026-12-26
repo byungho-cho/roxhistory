@@ -975,15 +975,16 @@ func _enter_player(stream: VideoStream) -> void:
 		reveal.tween_callback(poster.hide)
 		if chapter == 0: _mark_read(CHAPTER_ONE_RECORD_ID)
 		elif chapter == 1 and Forest.watched(app.model.state) and app.forest_entry_unlocked(): _mark_read(FOREST_ID), CONNECT_ONE_SHOT)
-	_surface(canvas,Rect2(212,850,1248,5),"705637","705637",Color.TRANSPARENT,2)
+	if chapter>=4:_surface(canvas,Rect2(212,850,1248,5),"705637","705637",Color.TRANSPARENT,2)
 	playback_bar = _line(canvas,Rect2(212,850,0,5),GOLD)
+	if chapter<4:playback_bar.hide()
 	seek_area = Control.new()
 	seek_area.name = "RelicReplaySeek"
 	seek_area.accessibility_name = "재생 위치 이동"
 	seek_area.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	seek_area.mouse_filter = Control.MOUSE_FILTER_STOP
 	seek_area.position = Vector2(VIDEO_FRAME.position.x, 814)
-	seek_area.size = Vector2(VIDEO_FRAME.size.x, 48)
+	seek_area.size = Vector2(1148 if chapter<4 else VIDEO_FRAME.size.x, 48)
 	canvas.add_child(seek_area)
 	replay_pause = _hit(canvas,"RelicReplayToggle","일시 정지 또는 재생",Rect2(212,867,43,46),_toggle_playback)
 	playback_icon = _image(replay_pause,"player-play.svg",Rect2(5,11,29,29))
@@ -1028,6 +1029,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
 	var duration := chapter_record.duration()
 	var position := duration * seek_fraction if seek_pointer != NO_POINTER else clampf(player.stream_position, 0.0, duration)
+	if chapter_record.bar303:chapter_record.bar303.update_time(position/duration,0.)
 	playback_bar.size.x = VIDEO_FRAME.size.x * (position / duration)
 	playback_time.text = _timestamp(int(position)) + " / " + _timestamp(roundi(duration))
 
