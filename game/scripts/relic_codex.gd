@@ -1299,15 +1299,29 @@ var yeol_age := 0.0
 var yeol_bar
 var yeol_tap
 func _next_yeol():
-	var target := preload("res://scripts/story_bar303.gd").next_cut([2.,4.,6.] if is_sejong else [3.,6.,9.],yeol_age)
-	if target<0. or (not is_sejong and target>=yeol_film.END):
+	var end:float=8. if is_sejong else yeol_film.END
+	yeol_tap.show_play=false
+	if yeol_bar.pending_cut<0.:
+		var target := preload("res://scripts/story_bar303.gd").next_cut([2.,4.,6.] if is_sejong else [3.,6.,9.],yeol_age)
+		yeol_bar.pending_cut=target if target>=0. and target<end else end
+		yeol_age=maxf(yeol_age,yeol_bar.pending_cut-.55)
+		yeol_audio.stream_paused=true
+		yeol_bar.update_time(yeol_age/end,0.)
+		if is_sejong:yeol_film.frame(yeol_age)
+		else:
+			yeol_film.t=yeol_age
+			yeol_film.queue_redraw()
+		if yeol_bar.pending_cut==end:yeol_bar.skip_button.hide()
+		return
+	yeol_age=yeol_bar.pending_cut
+	yeol_bar.pending_cut=-1.
+	if yeol_age>=end:
 		_finish_yeol(true)
 		return
-	yeol_age=target
-	yeol_audio.seek(target)
+	yeol_audio.play(yeol_age)
 
 func _pause_yeol(active):
-	yeol_audio.stream_paused=active or yeol_tap.show_play or not app.application_active or app.modal
+	yeol_audio.stream_paused=active or yeol_bar.pending_cut>=0. or yeol_tap.show_play or not app.application_active or app.modal
 
 var is_sejong := false
 var old_music_db := 0.0
@@ -1339,10 +1353,11 @@ func play_yeol(sejong: bool, founding := false) -> void:
 	yeol_screen.add_child(yeol_film)
 	yeol_tap=preload("res://scripts/film_tap.gd").new()
 	yeol_screen.add_child(yeol_tap)
-	yeol_tap.pressed.connect(func():yeol_tap.show_play=not yeol_tap.show_play)
+	yeol_tap.pressed.connect(func():
+		if yeol_bar.pending_cut<0.:yeol_tap.show_play=not yeol_tap.show_play)
 	yeol_bar=preload("res://scripts/story_bar303.gd").new()
 	yeol_bar.setup(yeol_screen,app.reduced_ui_motion(),_next_yeol)
-	yeol_bar.add_skip(_finish_yeol.bind(true),_pause_yeol,"해동열전에서 다시 볼 수 있습니다.")
+	yeol_bar.add_skip(app,_finish_yeol.bind(true),_pause_yeol,"해동열전에서 다시 볼 수 있습니다.")
 	yeol_bar.speed_changed.connect(func(rate):yeol_audio.pitch_scale=rate)
 	yeol_audio = AudioStreamPlayer.new()
 	yeol_audio.bus = &"SFX"

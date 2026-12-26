@@ -59,7 +59,7 @@ var guarded_until:=0
 
 var tap=preload("res://scripts/film_tap.gd").new()
 func toggle_movie():
-	if closing or held or bar.pointer!=-1 or not app.application_active or is_instance_valid(app.overlay):return
+	if closing or held or bar.pending_cut>=0. or bar.pointer!=-1 or not app.application_active or is_instance_valid(app.overlay):return
 	bar.cancel_hold()
 	tap.show_play=not tap.show_play
 	movie.paused=tap.show_play
@@ -85,7 +85,7 @@ func _ready():
 	bar.speed_changed.connect(func(rate):
 		movie.speed_scale=rate
 		mix.pitch_scale=rate)
-	bar.add_skip(finish.bind(true),freeze,"해동도감에서 다시 볼 수 있습니다.")
+	bar.add_skip(app,finish.bind(true),freeze,"해동도감에서 다시 볼 수 있습니다.")
 	guarded_until=Time.get_ticks_msec()+300
 	fit()
 	begin.call_deferred()
@@ -134,22 +134,33 @@ func hold():
 var confirming=false
 func freeze(active):
 	confirming=active
-	movie.paused=held or active or tap.show_play
+	movie.paused=held or active or tap.show_play or bar.pending_cut>=0.
 	mix.stream_paused=movie.paused
 
 func skip():
 	if closing or not movie.stream or Time.get_ticks_msec()<guarded_until:return
 	if not app.application_active or is_instance_valid(app.overlay):return
 	if held:finish(true);return
+	guarded_until=Time.get_ticks_msec()+200
+	if bar.pending_cut>=0.:
+		if bar.pending_cut>=spec.length:finish(true)
+		else:jump(bar.pending_cut/spec.length)
+		return
 	var at=StoryBar.next_cut([9.5,15.25,22.25,31.,38.75,44.5,53.25,59.75,66.25],movie.stream_position)
-	if at<0.:hold()
-	else:jump(at/spec.length)
+	bar.pending_cut=spec.length if at<0. else at
+	tap.show_play=false
+	movie.paused=true
+	mix.stream_paused=true
+	movie.stream_position=StoryBar.read_frame(movie.stream_position,bar.pending_cut)
+	bar.update_time(movie.stream_position/spec.length,0.)
+	if at<0.:bar.skip_button.hide()
 
 func seek(value:float):
 	if closing or not replay_only or not movie.stream or not app.application_active or is_instance_valid(app.overlay):return
 	jump(value)
 
 func jump(value):
+	bar.pending_cut=-1.
 	if value>=.999:
 		hold()
 		return
@@ -166,7 +177,7 @@ func jump(value):
 
 func _process(dt):
 	if closing or held or not movie.stream:return
-	var suspended=confirming or tap.show_play or not app.application_active or is_instance_valid(app.overlay)
+	var suspended=confirming or bar.pending_cut>=0. or tap.show_play or not app.application_active or is_instance_valid(app.overlay)
 	movie.paused=suspended
 	mix.stream_paused=suspended or movie.stream_position<=0.
 	if suspended:return

@@ -16,6 +16,7 @@ const CONTEXT = {
  "river_union":["지역 지도  ·  강나루",RIVER,HOME],
  "neighbor":["지역 지도  ·  강나루","res://assets/ui/forest-selection-preview/Ch05.png",HOME],
  "gate":["마을  ·  신당 건설",RIVER,HOME],
+ "cinema":["해동록  ·  이야기",RIVER,WILD],
  "intro":["첫 사냥  ·  이야기","res://assets/ui/forest-selection-preview/forest.webp",WILD],
  "film":["사냥터  ·  장 이야기",RIVER,WILD],
  "museum":["도감  ·  소장품 정보",STUDY,BOOK],
@@ -126,7 +127,7 @@ func decorate(id:String,extent:Vector2,heading:String,callback:Callable=Callable
  }
 """
  mat.set_shader_parameter("restful",reduced(self))
- mat.set_shader_parameter("motif",2 if id in ["record","museum"] else 1 if id in ["intro","film"] else 0)
+ mat.set_shader_parameter("motif",2 if id in ["record","museum"] else 1 if id in ["intro","film","cinema"] else 0)
  panorama.material=mat
  add_child(panorama)
  if id in ["museum","record"]:
@@ -199,7 +200,7 @@ func style_action(b:Button,alternate:bool,warning:=false)->void:
  b.add_theme_font_size_override("font_size",18)
  b.add_theme_font_override("font",font(800))
 
-func open(app,id:String,heading:String,message:String,actions:Array,dismiss:Callable)->ScrollContainer:
+func open(app,id:String,heading:String,message:String,actions:Array,dismiss:Callable,local_layer:Control=null)->ScrollContainer:
  var detail:=""
  match id:
   "intro":
@@ -222,10 +223,11 @@ func open(app,id:String,heading:String,message:String,actions:Array,dismiss:Call
  var extended:=not detail.is_empty() or id in ["save","six_unlock"]
  var width:=560.
  var height:=294. if extended else 250.
- app.overlay.set_meta("prompt_card",true)
- app.overlay.add_child(self)
+ var container:Control=local_layer if local_layer else app.overlay
+ container.set_meta("prompt_card",true)
+ container.add_child(self)
  decorate(id,Vector2(width,height),heading,dismiss)
- var shade:=app.overlay.get_node("ModalBackdrop") as ColorRect
+ var shade:=container.get_node("ModalBackdrop") as ColorRect
  shade.color=Color("040a12aa")
  var reader:=ScrollContainer.new()
  reader.name="ModalBody"
@@ -257,12 +259,11 @@ func open(app,id:String,heading:String,message:String,actions:Array,dismiss:Call
   var label_text:String=a.text
   if i==1:
    label_text={"record":"건너뛰기","film":"시청 종료","neighbor":"합류하기","exit":"게임 종료"}.get(id,label_text)
-  var b:Button=app.button(bar,label_text,commit_action.bind(app,a.action,i==1 and id!="exit"),false,"","")
+  var b:Button=app.button(bar,label_text,commit_action.bind(app,a.action,i==1 and id!="exit",container),false,"","")
   b.name="Action%d"%i
   b.disabled=a.get("disabled",false)
   b.custom_minimum_size=Vector2(241,52)
   style_action(b,i==0 and actions.size()>1,id=="new" and i==1)
- var container:Control=app.overlay
  container.resized.connect(fit.bind(container,app))
  fit(container,app)
  introduce(self)
@@ -341,8 +342,8 @@ static func feedback(b:Button,strong:bool)->void:
  b.button_down.connect(press)
  if b is DemoButton:b.prompt_contact.connect(press)
 
-func commit_action(host,action:Callable,confirm:bool)->void:
+func commit_action(host,action:Callable,confirm:bool,layer:Control)->void:
  if confirm:
-  host.overlay.set_meta("prompt_answered",true)
+  layer.set_meta("prompt_answered",true)
   host.audio.cue("prompt_yes")
  action.call()

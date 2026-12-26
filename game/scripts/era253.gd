@@ -46,6 +46,7 @@ var rate303=1.
 var prompt303=false
 func freeze303(active):
 	prompt303=active
+	if bar303 and bar303.pending_cut>=0.:return
 	if active and not paused:
 		pause_movie()
 		tap303.show_play=false
@@ -60,7 +61,7 @@ func change_speed303(speed):
 var tap303
 func tap_movie():
 	if closed or busy or held303 or not app.application_active or auto_paused303:return
-	if bar303 and bar303.pointer!=-1:return
+	if bar303 and (bar303.pointer!=-1 or bar303.pending_cut>=0.):return
 	pause_movie()
 
 
@@ -87,7 +88,7 @@ func controls():
 		bar303.refit_requested.connect(fit_movie)
 		bar303.seek_to.connect(seek303)
 		bar303.speed_changed.connect(change_speed303)
-		bar303.add_skip(finish.bind(false),freeze303,"해동도감에서 다시 볼 수 있습니다." if movie_id==4 else "해동여지도에서 다시 볼 수 있습니다.")
+		bar303.add_skip(app,finish.bind(false),freeze303,"해동도감에서 다시 볼 수 있습니다." if movie_id==4 else "해동여지도에서 다시 볼 수 있습니다.")
 		return
 	pause_button=Transport.new()
 	skip_button=Transport.new()
@@ -546,10 +547,33 @@ func advance303():
 	elif clip=="gojoseon":points=[1.,7.125,13.,17.875,24.875,31.292,35.958,41.125,44.792]
 	elif clip=="origin303":points=Bar303.OPENINGS[1]
 	elif clip.begins_with("end"):points=Bar303.ENDINGS[int(clip.right(1))]
-	var at=Bar303.next_cut(points,loading if is_instance_valid(paper) else film.stream_position)
+	var pos:float=loading if is_instance_valid(paper) else film.stream_position
 	guard303=Time.get_ticks_msec()+200
-	if at<0.:hold303()
-	else:jump303(at/total303)
+	if bar303.pending_cut>=0.:
+		var next:float=bar303.pending_cut
+		if next>=total303:finish(true)
+		else:jump303(next/total303)
+		return
+	var cut=Bar303.next_cut(points,pos)
+	bar303.pending_cut=total303 if cut<0. else cut
+	var complete:float=-1.
+	if is_instance_valid(paper) and movie_id<3:
+		for cue in INK.CUES[movie_id]:
+			if cue[0]<bar303.pending_cut:
+				complete=cue[1]-.22
+	paused=true
+	tap303.show_play=false
+	loading=Bar303.read_frame(pos,bar303.pending_cut,complete)
+	for audio in [stem,birds,card_voice]:
+		if is_instance_valid(audio):audio.stream_paused=true
+	if is_instance_valid(paper):
+		paper.t=loading
+		paper.queue_redraw()
+	else:
+		film.paused=true
+		film.stream_position=loading
+	bar303.update_time(loading/total303,0.)
+	if cut<0.:bar303.skip_button.hide()
 
 func hold303():
 	if held303 or not bar303:return
@@ -571,10 +595,15 @@ func hold303():
 	bar303.update_time(1.,0.)
 
 func seek303(value):
-	if not bar303 or not archive or live or sequence_mode or standalone or paused or not app.application_active:return
+	if not bar303 or not archive or live or sequence_mode or standalone or (paused and bar303.pending_cut<0.) or not app.application_active:return
 	jump303(value)
 
 func jump303(value):
+	if bar303.pending_cut>=0.:
+		bar303.pending_cut=-1.
+		paused=false
+		for audio in [stem,birds,card_voice]:
+			if is_instance_valid(audio):audio.stream_paused=false
 	if value>=1.:
 		hold303()
 		return
@@ -706,7 +735,8 @@ func back():
 	if layer162!="":return
 	focused162=false
 	if is_instance_valid(film_panel) and bar303:
-		if prompt303:bar303.answer(false)
+		if held303 or bar303.pending_cut>=total303:advance303()
+		elif prompt303:bar303.answer(false)
 		else:bar303.ask_skip()
 	elif is_instance_valid(film_panel):finish()
 	elif archive and not book_page:library()

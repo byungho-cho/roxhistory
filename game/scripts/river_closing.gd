@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 func request_skip() -> void:
 	if done or app.modal:return
 	playback.set_suspended(true)
-	app.story_prompt("film","영상을 건너뛸까요?","해동도감에서 다시 볼 수 있습니다.",[
+	app.story_prompt("cinema","영상을 건너뛸까요?","해동도감에서 다시 볼 수 있습니다.",[
 		{"text":"계속 보기","action":app.close_modal},
 		{"text":"건너뛰기","action":confirm_skip,"primary":true}
 	],false,true,false,Vector2(510,270))

@@ -55,7 +55,7 @@ var motion_enabled: bool
 var hold_at_end:=false
 var held309:=false
 var next_after:=0
-var bar303:Control
+var bar303:StoryBar
 var visual_age := 0.0
 var pressed_time := 0.0
 var suspended := false
@@ -133,6 +133,7 @@ func add_skip_control(parent: Control, app: Node, skip_action: Callable, button_
 		skip.add_theme_stylebox_override(state, style)
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		skip.add_theme_color_override(state, Color(1.0, 1.0, 1.0, .78))
+	skip.add_theme_font_override("font",FigmaArt.BODY)
 	skip.add_theme_font_size_override("font_size", 23)
 
 
@@ -265,14 +266,15 @@ func set_scrubbing(active: bool) -> void:
 
 
 func seek_replay(seconds: float) -> void:
+	if bar303:bar303.pending_cut=-1.
 	if hold_at_end and not suspended and not ended and not is_instance_valid(first_control_shade):
 		held309=false
-		if is_instance_valid(skip):skip.show()
 		if not video.is_playing():video.play()
 	if ended or suspended or not video.is_playing():
 		return
 	# Theora only accepts positions before the end of the stream.
 	var target := clampf(seconds, 0.0, maxf(0.0, duration() - .05))
+	if is_instance_valid(skip):skip.show()
 	video.stream_position = target
 	caption_index = cues.size() - 1
 	while caption_index >= 0 and float(cues[caption_index].reveal_start) > target:
@@ -290,6 +292,7 @@ func seek_replay(seconds: float) -> void:
 
 
 func toggle_user_pause() -> void:
+	if bar303 and bar303.pending_cut>=0.:return
 	if (fast and fast.pointer != HoldArea.NONE) or suspended or scrubbing or ended or pause_target.disabled or not video.is_playing():
 		return
 	user_paused = not user_paused
@@ -313,7 +316,7 @@ func duration() -> float:
 
 
 func tick(delta: float, presentable := true) -> void:
-	if hold_at_end and not ended and not suspended and not scrubbing and video.is_playing() and video.stream_position>=picture_duration-.042:
+	if hold_at_end and not ended and not suspended and not scrubbing and bar303.pending_cut<0. and video.is_playing() and video.stream_position>=picture_duration-.042:
 		_hold309()
 	if held309:
 		fast.enabled=presentable and not suspended and not scrubbing and not ended
@@ -323,7 +326,7 @@ func tick(delta: float, presentable := true) -> void:
 	if bar303:bar303.update_time(video.stream_position/duration(),delta if not suspended else 0.)
 	var available := not suspended and not scrubbing and not ended and video.is_playing()
 	pause_target.disabled = not (presentable and available)
-	var playing := available and not user_paused
+	var playing := available and not user_paused and bar303.pending_cut<0.
 	fast.enabled = presentable and available
 	if presentable and available:
 		_update_caption(maxf(0.0, video.stream_position))
@@ -431,13 +434,25 @@ func _tap_forward() -> void:
 	if held309:
 		_on_video_finished()
 		return
-	var target:=StoryBar.next_cut(sections,video.stream_position)
-	if target>=0.:
-		seek_replay(target)
-	elif hold_at_end:
-		_hold309()
-	else:
+	user_paused=false
+	pause_target.show_play=false
+	if bar303.pending_cut<0.:
+		var at:=video.stream_position
+		var cut:=StoryBar.next_cut(sections,at)
+		bar303.pending_cut=cut if cut>=0. else picture_duration
+		_stop_audio()
+		_sync_player()
+		video.stream_position=StoryBar.read_frame(at,bar303.pending_cut)
+		if caption_index>=0:_reveal_current_caption()
+		if cut<0. and is_instance_valid(skip):skip.hide()
+		return
+	var target:float=bar303.pending_cut
+	bar303.pending_cut=-1.
+	if target>=picture_duration:
+		held309=true
 		_on_video_finished()
+	else:
+		seek_replay(target)
 
 func _reveal_current_caption() -> void:
 	revealed_caption = caption_index
@@ -467,7 +482,7 @@ func _set_speed(rate: float) -> void:
 
 
 func _sync_player() -> void:
-	var externally_paused := suspended or scrubbing or user_paused or ended or held309
+	var externally_paused := suspended or scrubbing or user_paused or ended or held309 or (bar303!=null and bar303.pending_cut>=0.)
 	video.paused = externally_paused
 	if (suspended or scrubbing or ended) and is_instance_valid(fast):
 		fast.enabled = false

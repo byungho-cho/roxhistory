@@ -62,7 +62,8 @@ func fit(bounds:Rect2):
 		skip_button.size=Vector2(160,72)
 		var ink:=button_text_ink_bounds(skip_button,skip_button.get_theme_font("font"),skip_button.get_theme_font_size("font_size"))
 		var safe:=bounds.grow(-SKIP_MARGIN*factor)
-		skip_button.position=Vector2(safe.end.x-ink.end.x*factor,safe.position.y-ink.position.y*factor)
+		# Compensate for the font’s transparent top row and baseline snapping.
+		skip_button.position=Vector2(safe.end.x-ink.end.x*factor,safe.position.y-(ink.position.y+1.25)*factor)
 		caption_line=Vector2(safe.position.x,safe.position.y+ink.size.y*.5*factor)
 	size=Vector2(bounds.size.x/factor-180.,60.)
 	# Include the diamond on scaled canvases.
@@ -163,7 +164,8 @@ signal speed_changed(rate:float)
 var elapsed:=0.
 var rate:=1.
 var skip_button:Button
-var dialog:ColorRect
+var dialog:Control
+var host:Node
 var closing_action:Callable
 var freeze_action:Callable
 var message:String
@@ -176,7 +178,7 @@ func _process(dt):
 		refit_requested.emit()
 	if next_button and next_button.pointer!=HoldArea.NONE:
 		elapsed+=dt
-		if elapsed>=.35 and rate==1.:
+		if elapsed>=.35 and rate==1. and pending_cut<0.:
 			rate=2.
 			speed_changed.emit(rate)
 
@@ -192,9 +194,17 @@ func cancel_hold():
 	if next_button:next_button.clear_hold()
 	pointer=-1
 
+# Each timeline uses -1 for normal playback and the pending cut (or duration) while reading.
+var pending_cut:=-1.0
+
+static func read_frame(current:float,boundary:float,complete:float=-1.)->float:
+	# Leave the transition out of the held frame on baked video tracks.
+	var frame:=complete if complete>=0. else boundary-.72
+	return maxf(current,minf(frame,boundary-.05))
+
 static func next_cut(points:Array,at:float)->float:
 	for point in points:
-		if float(point)>at+.12:return float(point)
+		if float(point)>at+.001:return float(point)
 	return -1.
 
 const OPENINGS={
@@ -226,14 +236,17 @@ static func button_text_ink_bounds(button:Button,font:Font,px:int)->Rect2:
 		cursor+=font.get_char_size(character.unicode_at(0),px).x
 	return box if has_ink else Rect2(start-Vector2(0,font.get_ascent(px)),Vector2(width,font.get_height(px)))
 
-func add_skip(close:Callable,freeze:Callable,detail:String):
+func add_skip(app:Node,close:Callable,freeze:Callable,detail:String):
+	host=app
 	closing_action=close
 	freeze_action=freeze
 	message=detail
 	skip_button=DemoButton.new()
 	skip_button.name="StorySkip"
 	skip_button.text="건너뛰기"
+	skip_button.add_theme_font_override("font",FigmaArt.BODY)
 	skip_button.flat=true
+
 	skip_button.alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	for state in ["normal","hover","pressed","disabled","focus"]:
 		skip_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
@@ -243,61 +256,29 @@ func add_skip(close:Callable,freeze:Callable,detail:String):
 	skip_button.add_theme_color_override("font_outline_color",Color("211708"))
 	skip_button.add_theme_constant_override("outline_size",6)
 	get_parent().add_child(skip_button)
+	skip_button.set_meta("prompt_still",true)
+	skip_button.set_process(false)
 	skip_button.pressed.connect(ask_skip)
 	fit(screen_bounds(get_parent_control().size))
 
 func ask_skip():
 	if is_instance_valid(dialog) or not closing_action.is_valid():return
 	cancel_hold()
-	dialog=ColorRect.new()
-	dialog.color=Color(0,0,0,.64)
+	dialog=Control.new()
 	dialog.name="ConfirmFilmSkip"
 	dialog.z_index=100
+	dialog.mouse_filter=MOUSE_FILTER_STOP
 	get_parent().add_child(dialog)
 	dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	freeze_action.call(true)
-	var box=PanelContainer.new()
-	dialog.add_child(box)
-	var style=StyleBoxFlat.new()
-	style.bg_color=Color("132729")
-	style.border_color=Color("d8b670")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(14)
-	style.content_margin_left=24
-	style.content_margin_right=24
-	style.content_margin_top=20
-	style.content_margin_bottom=20
-	box.add_theme_stylebox_override("panel",style)
-	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	box.grow_horizontal=Control.GROW_DIRECTION_BOTH
-	box.grow_vertical=Control.GROW_DIRECTION_BOTH
-	var rows=VBoxContainer.new()
-	rows.add_theme_constant_override("separation",16)
-	box.add_child(rows)
-	for line in ["영상을 건너뛸까요?",message]:
-		var label=Label.new()
-		label.text=line
-		label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_color_override("font_color",Color("ffdf9d") if rows.get_child_count()==0 else Color("fff6de"))
-		label.add_theme_font_size_override("font_size",27 if rows.get_child_count()==0 else 19)
-		rows.add_child(label)
-	var buttons=HBoxContainer.new()
-	buttons.add_theme_constant_override("separation",16)
-	rows.add_child(buttons)
-	for yes in [false,true]:
-		var choice=DemoButton.new()
-		choice.text="건너뛰기" if yes else "계속 보기"
-		choice.name="Confirm" if yes else "Cancel"
-		choice.custom_minimum_size=Vector2(174,56)
-		choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		choice.add_theme_font_size_override("font_size",21)
-		var color=style.duplicate()
-		color.bg_color=Color("714321") if yes else Color("244744")
-		color.content_margin_top=6
-		color.content_margin_bottom=6
-		choice.add_theme_stylebox_override("normal",color)
-		buttons.add_child(choice)
-		choice.pressed.connect(answer.bind(yes))
+	var shade=ColorRect.new()
+	shade.name="ModalBackdrop"
+	dialog.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	host.audio.cue("prompt_page")
+	preload("res://scripts/story_dialog.gd").new().open(host,"cinema","영상을 건너뛸까요?",message,[
+		{"text":"계속 보기","action":answer.bind(false)},
+		{"text":"건너뛰기","action":answer.bind(true)}],answer.bind(false),dialog)
 
 func answer(yes:bool):
 	if not is_instance_valid(dialog):return

@@ -67,9 +67,9 @@ func request_skip() -> void:
 	var detail := "사냥터의 ‘이야기 다시보기’에서 다시 볼 수 있습니다."
 	if chapter_number == 2 and not Record.watched(app.model.state):
 		detail = "지금 건너뛰면 첫 완주 보상을 받지 못합니다.\n사냥터에서 다시 볼 수 있습니다."
-	app.story_prompt("film","제%d장 영상을 건너뛸까요?" % chapter_number, detail, [
-		{"text":"취소","action":app.close_modal},
-		{"text":"확인","action":finish.bind(false),"primary":true}
+	app.story_prompt("cinema","제%d장 영상을 건너뛸까요?" % chapter_number, detail, [
+		{"text":"계속 보기","action":app.close_modal},
+		{"text":"건너뛰기","action":finish.bind(false),"primary":true}
 	],false,true,false,Vector2(510,270))
 
 func finish(completed: bool) -> void:
