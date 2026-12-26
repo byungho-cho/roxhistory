@@ -48,7 +48,10 @@ func refresh()->void:
 	var keys:=OwnedBuildingUpgrades.keys(app.model)
 	if app.model.chief_level()>0:keys.append("chief")
 	var eligible: Array[String] = []
+	var guided:bool=FirstQuests.on_path(app.model.state) and not app.review_all_menus
+	var step:=FirstQuests.current(app.model.state) if guided else -1
 	for key in keys:
+		if guided and (step!=5 or key!="chief"):continue
 		var reason: String = app.building_workflow.upgrade_block_reason(app.model.chief_level()+1) if key=="chief" else app.building_workflow.owned_upgrade_reason(key)
 		if reason.is_empty():eligible.append(key)
 	for key in signs.keys():

@@ -298,7 +298,7 @@ func draw_timer()->void:
 			status="창고 가득"
 			right="곡식 사용"
 	elif timed:
-		var remaining:=ceili(maxf(0,duration-float(cycle.elapsed)))
+		var remaining:=FarmProduction.seconds_left(cycle) if first_sowing and FirstQuests.on_path(model.state) else ceili(maxf(0,duration-float(cycle.elapsed)))
 		status+=" %d%%"%mini(99,floori(ratio*100))
 		right="%02d:%02d"%[remaining/60,remaining%60]
 	elif stock>0:

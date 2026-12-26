@@ -69,7 +69,7 @@ func layer(parent:Control,rect:Rect2)->Control:
 
 func _ready()->void:
 	name="FirstHutBook"
-	z_index=44
+	z_index=47
 	mouse_filter=MOUSE_FILTER_IGNORE
 	hide()
 	shade=ColorRect.new()
@@ -181,6 +181,8 @@ func paint_book()->void:
 	var note:="건물을 선택하면 용도와 필요한 자원을 볼 수 있어요."
 	if app.model.state.get("guided_intro",false) and FirstQuests.current(app.model.state)==3:
 		note="움집을 한 채 지으면 첫 주민을 맞이할 수 있어요."
+	elif FirstQuests.recommended(app.model.state)=="farm":
+		note="농장을 짓고 주민을 배정하면 첫 곡식을 거둘 수 있어요."
 	if clock<hint_until:note=hint
 	if visible_kinds.is_empty():note="표시할 건물이 없어요. 전체를 눌러 보세요."
 	words(c,note,Vector2(321,428),544,16,GOLD if clock<hint_until else Color("e5ddbf"))
@@ -226,7 +228,7 @@ func paint_detail()->void:
 	var k:=selected
 	if not prices.has(k):return
 	if k!="hut":
-		c.draw_rect(Rect2(0,0,280,420),Color("092224c7"))
+		panel(c,Rect2(0,0,280,420),Color("092224"),EDGE,12,1)
 		var tint:Color=Color("fcbd68") if k in ["farm","hearth","wood_store"] else Color("84ccbf")
 		for j in 16:c.draw_circle(Vector2(140,112),108.-j*5,Color(tint,.038),true,-1,true)
 		c.draw_set_transform(Vector2(140,181),0,Vector2(1,.22))
@@ -244,7 +246,7 @@ func paint_detail()->void:
 		var x:=49.+99.*i
 		panel(c,Rect2(x,296,84,38),Color("110f0fc4"),Color("795636"),12)
 		fit(c,DemoArt.icon(key),Rect2(x+9,301,28,28))
-		words(c,str(prices[k].get(key,0)),Vector2(x+38,322),42,18,IVORY)
+		words(c,str(prices[k].get(key,0)),Vector2(x+38,322),42,18,IVORY if app.model.state.get(key,0)>=prices[k].get(key,0) else Color("ff9b83"))
 	var reason:String=reasons[k]
 	if not reason.is_empty():
 		panel(c,Rect2(14,350,252,54),Color("081a1dde"),Color("99784e"),10)
@@ -279,7 +281,7 @@ func refresh()->void:
 			card.position=Vector2(5.+140.*(j%4),5.+160.*floorf(j/4.))
 			visible_kinds.append(k)
 	if not visible_kinds.is_empty() and selected not in visible_kinds:selected=visible_kinds[0]
-	picture.visible=not visible_kinds.is_empty()
+	picture.visible=not visible_kinds.is_empty() and selected=="hut"
 	action.visible=not visible_kinds.is_empty() and reasons[selected].is_empty()
 	action.accessibility_name=BuildingWorkflow.building_name(selected)+" 터 고르기"
 	detail.visible=not visible_kinds.is_empty()
@@ -294,7 +296,7 @@ func on_visibility()->void:
 		app.audio.cue("construction_open" if visible else "construction_close")
 	if visible:
 		still=app.reduced_ui_motion()
-		selected="hut"
+		selected="farm" if FirstQuests.recommended(app.model.state)=="farm" else "hut"
 		selected_filter=""
 		clock=0.
 		hint_until=0.
@@ -409,6 +411,12 @@ func select_kind(kind:String)->void:
 			hint=reason
 			hint_until=clock+2.4
 			refresh()
+		return
+	if not app.model.building_requirement(kind).is_empty():
+		hint="부족한 재료를 마을에서 먼저 모아 주세요."
+		hint_until=clock+2.4
+		app.build_warning()
+		refresh()
 		return
 	app.cancel_build_preview()
 	app.build_kind=kind

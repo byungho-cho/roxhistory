@@ -198,7 +198,7 @@ func _refresh()->void:
 			row.add_child(mark)
 		_paint_row(i)
 	if _finished():
-		_label(summary,"모두 완료",Rect2(144,9,132,48),20,Village.GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+		_label(summary,"보상 수령 완료" if FirstQuests.on_path(app.model.state) else "모두 완료",Rect2(144,9,132,48),20,Village.GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
 	elif unpaid>0:
 		app.picture(summary,VillageHudArt.REWARD,Rect2(117,11,42,44))
 		_label(summary,"받을 보상  %d"%unpaid,Rect2(167,9,145,48),20,Village.GOLD)
@@ -276,10 +276,11 @@ func _banner()->void:
 	frame.add_theme_stylebox_override("panel",Village.plate(Color.TRANSPARENT,Color("c3a66a96"),12))
 	details.add_child(frame)
 	var finale:=_finished() and selected==entries.size()-1
+	var road:=finale and FirstQuests.on_path(app.model.state)
 	_label(details,"이야기  %02d"%(selected+1),Rect2(32,28,142,36),21,Village.GOLD)
 	_rule(details,Rect2(154,47,69,1),Color("e4bc7688"))
-	_label(details,"첫 여정 완료" if finale else FirstQuests.TITLES[selected],Rect2(30,66,530,66),42,Color("ffde93") if finale else Color("fff4d6"))
-	var line:=_label(details,"여덟 가지 임무로 마을의 기틀을 다졌어요." if finale else FirstQuests.OBJECTIVES[selected],Rect2(32,142,620,43),23,Color("ffffff"))
+	_label(details,("첫 사냥 준비" if FirstQuests.hunt_ready(app.model.state) else "첫 수확") if road else "첫 여정 완료" if finale else FirstQuests.TITLES[selected],Rect2(30,66,530,66),42,Color("ffde93") if finale else Color("fff4d6"))
+	var line:=_label(details,("마을의 사냥 메뉴에서 초원으로 떠나세요." if FirstQuests.hunt_ready(app.model.state) else "첫 곡식이 마을에 들어오면 사냥이 열려요.") if road else "여덟 가지 임무로 마을의 기틀을 다졌어요." if finale else FirstQuests.OBJECTIVES[selected],Rect2(32,142,620,43),23,Color("ffffff"))
 	line.add_theme_color_override("font_shadow_color",Color("101b19"))
 	line.add_theme_constant_override("shadow_offset_y",2)
 	line.add_theme_constant_override("shadow_offset_x",1)
@@ -301,7 +302,9 @@ func _detail()->void:
 	var left:String={"locked":"잠김","paid":"완료","pending":"완료","now":"진행 중"}[st]
 	var help:String=GUIDE[selected]
 	if ready:help="임무를 마쳤어요. 보상을 받으세요."
-	elif st=="now" and selected==7 and _farm_key()!="":help="주민 추가를 눌러 일할 주민을 고르세요."
+	elif st=="now" and selected==7 and _farm_key()!="":help="농장에서 일할 주민을 골라 주세요."
+	elif st=="now" and selected==5 and app.model.state.has("chief_upgrade"):help="촌장집을 확장하고 있어요."
+	elif st=="now" and selected in [3,6] and app.model.pending_construction_count("hut" if selected==3 else "farm")>0:help="공사가 끝나면 다음 임무로 이어져요."
 	elif paid:help="진행 중인 임무는 ‘%s’입니다."%FirstQuests.TITLES[FirstQuests.current(app.model.state)] if FirstQuests.current(app.model.state)>=0 else "보상을 받았어요."
 	elif locked:
 		var req:=maxi(0,FirstQuests.current(app.model.state))
@@ -328,7 +331,7 @@ func _detail()->void:
 	if selected==7 and st=="now" and _farm_key()!="":action.text="농장으로 가기"
 	if paid and _finished() and selected==entries.size()-1:
 		action.disabled=false
-		action.text="마을로 돌아가기"
+		action.text=("사냥 위치 보기" if FirstQuests.hunt_ready(app.model.state) else "농장 위치 보기") if FirstQuests.on_path(app.model.state) else "마을로 돌아가기"
 	elif paid and not _finished():
 		action.disabled=false
 		action.text="현재 임무 보기" if FirstQuests.current(app.model.state)>=0 else "남은 보상 보기"
@@ -346,6 +349,7 @@ func _act()->void:
 	if st=="paid":
 		if _finished():
 			app.close_modal()
+			if FirstQuests.on_path(app.model.state):app.guide_current_quest()
 		else:
 			_select(_first())
 			list.scroll_vertical=STEP*clampi(selected-2,0,maxi(0,entries.size()-5))

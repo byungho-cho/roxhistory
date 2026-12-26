@@ -32,6 +32,9 @@ var reward_sample := false
 var sample_ids: Array[int] = []
 var hold_cancelled := false
 var hold_fired := false
+var path_visible:=false
+var next_line:Label
+var path_tick:=0.
 var current := -2
 var width := 0.0
 var body_height := 0.0
@@ -136,8 +139,11 @@ func refresh(immediate := false) -> void:
 	update_badge()
 	if busy: return
 	ids.reverse()
-	var visible_ids := ids.slice(0,3)
-	if current != active or shown_ids != visible_ids:
+	var guide:bool=not app.review_all_menus and not sample_active() and FirstQuests.on_path(app.model.state)
+	var visible_ids := ids.slice(0,0 if guide else 3)
+	if current != active or shown_ids != visible_ids or path_visible!=guide:
+		path_visible=guide
+		path_tick=0.
 		var old_height := body_target
 		current = active
 		shown_ids = visible_ids
@@ -168,7 +174,16 @@ func draw_body() -> void:
 	skin.corner_radius_top_right = 0
 	skin.border_width_top = 0
 	var y := 7.0
-	if current >= 0:
+	if path_visible:
+		instruction=caption(detail,"",Rect2(16,5,width-32,26),16,Color("fff9d2"))
+		next_line=caption(detail,"",Rect2(16,34,width-32,22),13,Color("cbdad6"))
+		next_line.name="NextQuestPreview"
+		for i in 3:
+			var segment:=paint(detail,Rect2(16+94*i,63,90,3),Color("466160"),Color.TRANSPARENT,1)
+			segment.name="Chapter"+str(i)
+		y=73.
+		path_copy()
+	elif current >= 0:
 		var description := caption(detail,FirstQuests.OBJECTIVES[current],Rect2(17,y,width-34,22),14)
 		instruction = description
 		if current in [0,1,2,3] and app.model.state.get("guided_intro",false):
@@ -177,7 +192,7 @@ func draw_body() -> void:
 		description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		if VillageHudArt.font().get_string_size(description.text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x>width-34:description.size.y=44
 		y += description.size.y+6
-	if current >= 0 and current+1 < FirstQuests.IDS.size():
+	if not path_visible and current >= 0 and current+1 < FirstQuests.IDS.size():
 		var next := paint(detail,Rect2(15,y,width-30,22),Color.TRANSPARENT,Color.TRANSPARENT,0)
 		next.name = "NextQuestPreview"
 		caption(next,"다음 ·",Rect2(3,0,37,22),11,Color("b8c9bdd9"))
@@ -248,6 +263,7 @@ func claim(index: int) -> void:
 		for id in shown_ids:
 			if id not in matching:continue
 			origins.append(rows[id].get_node("Award").get_global_rect().get_center())
+	if origins.is_empty():origins.append(badge.get_global_rect().get_center())
 	busy = true
 	var preview := sample_active()
 	var committed := QuestRewards.take(app,index)
@@ -290,7 +306,7 @@ func finish_claim() -> void:
 var summary_progress:=-1.0
 func sync_summary()->void:
 	if not is_instance_valid(app.chrome) or app.map_transition_active:return
-	var guided:bool=app.chrome.fixed_resources() or (is_instance_valid(app.tutorial) and app.tutorial.active())
+	var guided:bool=path_visible or app.chrome.fixed_resources() or (is_instance_valid(app.tutorial) and app.tutorial.active())
 	var amount:float=1. if guided or reward_sample or busy else app.chrome.detail_amount()
 	if summary_progress==amount:return
 	if not app.chrome.guide_only and app.chrome.hud_reveal>=1.:
@@ -304,15 +320,12 @@ func sync_summary()->void:
 
 func _process(delta: float) -> void:
 	sync_summary()
-	if current==3 and is_instance_valid(instruction) and app.screen=="play" and app.model.state.get("guided_intro",false) and is_instance_valid(app.build_side) and is_instance_valid(app.build_preview):
-		var text:="‘건설’에서 움집을 지어 보세요."
-		if app.model.pending_construction_count("hut")>0:text="움집을 짓고 있어요."
-		elif app.choosing_plot and app.build_kind=="hut":
-			text="빈 땅을 눌러 자리를 정하세요."
-			if app.build_preview.active():
-				text="자리를 옮겨 보세요." if not app.build_preview.block_reason().is_empty() else "파란 체크로 건설을 시작하세요."
-		elif (app.build_side.visible or app.first_book.visible):text="움집의 터를 골라 주세요." if app.first_book.hut.visible else "전체에서 움집을 찾아보세요."
-		explain_step(3,text)
+	if app.screen=="play" and not busy and not app.world_map_open:
+		path_tick-=delta
+		if path_tick<=0.:
+			path_tick=.16
+			if path_visible!=(not app.review_all_menus and not sample_active() and FirstQuests.on_path(app.model.state)):refresh()
+			if path_visible:path_copy()
 	if not app.quest_preview_enabled or not is_visible_in_tree() or app.world_map_open:
 		hold_cancelled = true
 		hide_sample()
@@ -380,3 +393,81 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) == 0:
 			hold_id = -2
 		get_viewport().set_input_as_handled()
+
+
+# A single compact active objective. Claims are still available from the badge and journal.
+const ROAD_TITLES:=["나무 채집","석재 채집","촌장집 짓기","첫 움집 짓기","주민 맞이","촌장집 2단계","첫 농장 짓기","농부 배정","첫 수확","첫 사냥"]
+const ROUTE:=["첫 터전","첫 이웃","첫 수확"]
+func path_copy()->void:
+	if not path_visible or not is_instance_valid(instruction) or not is_instance_valid(next_line):return
+	var s:Dictionary=app.model.state
+	var load_step:=FirstQuests.first_load(s) if current<0 else ""
+	var idx:=current if current>=0 else (9 if load_step=="stored" else 8)
+	var phase:=0 if idx<3 else (1 if idx<6 else 2)
+	var heading:String=ROAD_TITLES[idx]
+	if idx==8 and load_step=="carry":heading="첫 곡식 운반"
+	if title.text!=heading:
+		title.text=heading
+		update_badge()
+	var follow:=idx+1
+	while follow<8 and FirstQuests.IDS[follow] in s.get("quests_done",[]):follow+=1
+	var info:String="다음  ·  "+ROAD_TITLES[follow] if follow<10 else "1-1  ·  초원"
+	if idx==2:info="보상 수령 후 가방 해금"
+	if idx==5 and follow==8:info="다음  ·  첫 곡식 입고"
+	if idx==8:info="첫 곡식 입고 후 사냥 해금"
+	var seq:=idx+1 if phase==0 else (idx-2 if phase==1 else idx-5)
+	next_line.text="%s  %d/%d    ·    %s"%[ROUTE[phase],seq,4 if phase==2 else 3,info]
+	for i in 3:
+		var tone:=Color("f3c36d") if phase==i else (Color("80cbb4") if phase>i else Color("49625f"))
+		var style:StyleBoxFlat=detail.get_node("Chapter"+str(i)).get_theme_stylebox("panel")
+		if style.bg_color!=tone:style.bg_color=tone
+	if idx<3:
+		if instruction.text.is_empty():instruction.text=["표시된 나무를 눌러 주세요.","표시된 바위를 눌러 주세요.","아래 ‘건설’을 눌러 주세요."][idx]
+		return
+	if not is_instance_valid(app.build_preview) or not is_instance_valid(app.first_book):return
+	var line:=""
+	match idx:
+		3,6:
+			var kind:="hut" if idx==3 else "farm"
+			var noun:="움집" if idx==3 else "농장"
+			var cost:Dictionary=app.model.building_cost(kind,1)
+			if app.model.pending_construction_count(kind)>0:line=noun+"을 짓고 있어요."
+			elif not app.model.builder_available():line="진행 중인 공사가 끝나면 지어요."
+			elif int(s.wood)<cost.wood:line="나무를 눌러 목재를 모아 주세요."
+			elif int(s.stone)<cost.stone:line="바위를 눌러 석재를 모아 주세요."
+			elif app.choosing_plot and app.build_kind==kind:
+				line="빈 땅을 눌러 터를 정해 주세요."
+				if app.build_preview.active():line="파란 체크로 공사를 시작해요." if app.build_preview.block_reason().is_empty() else "빈 땅으로 터를 옮겨 주세요."
+			elif app.first_book.visible:line="‘터 고르기’를 눌러 주세요." if app.first_book.selected==kind else noun+"을 선택해 주세요."
+			elif not app.menu_expanded:line="오른쪽 아래 메뉴를 펼쳐 주세요."
+			else:line="‘건설’에서 "+noun+"을 지어 보세요."
+		4:
+			if app.family.phase=="ask":line="‘함께하기’로 주민을 맞이해요."
+			elif not app.family.phase.is_empty():line="이웃이 새집으로 가고 있어요."
+			else:line="‘주민 맞이하기’를 눌러 주세요." if app.model.family_available() else "첫 이웃이 찾아오고 있어요."
+		5:
+			var cost:Dictionary=app.model.chief_upgrade_cost()
+			if s.has("chief_upgrade"):line="촌장집 확장 중   ·   %d초 남음"%ceili(app.model.chief_upgrade_remaining())
+			elif app.modal and is_instance_valid(app.overlay) and app.overlay==app.building_workflow.confirmation_overlay:line="재료를 확인하고 ‘업그레이드’를 눌러요."
+			elif not app.model.builder_available():line="진행 중인 공사가 끝나면 올려요."
+			elif int(s.wood)<cost.wood:line="나무를 눌러 목재를 모아 주세요."
+			elif int(s.stone)<cost.stone:line="바위를 눌러 석재를 모아 주세요."
+			elif is_instance_valid(app.building_menu) and app.building_menu.visible and app.building_menu.selected_key=="chief":line="위쪽 화살표로 단계를 올려요."
+			else:line="촌장집을 눌러 마을을 넓혀요."
+		7:
+			if app.modal and is_instance_valid(app.overlay) and app.overlay.name=="FirstFarmer":line="‘농부로 배정하기’를 눌러 주세요."
+			elif app.building_menu.visible and app.building_menu.selected_key==FirstQuests.field_key(s):line="농장 위 주민 표시를 눌러 주세요."
+			else:line="농장을 눌러 일할 주민을 골라요."
+		8:
+			var key:=FirstQuests.field_key(s)
+			var cycle:Dictionary=s.get("farm_cycles",{}).get(key,{})
+			if load_step=="carry":line="첫 곡식을 나르고 있어요."
+			elif key.is_empty():line="건설에서 농장을 지어 주세요."
+			elif app.model.lookup_building(key).get("data",{}).has("upgrade"):line="농장 공사 후 재배를 이어가요."
+			elif ResidentJobs.new(app.model).assigned_to(key).is_empty():line="농장에 주민을 다시 배정해요."
+			elif load_step=="ready":line="농부가 첫 곡식을 거두고 있어요."
+			elif not cycle.is_empty():line=("씨앗을 심고 있어요" if load_step=="prepare" else "곡식이 자라고 있어요")+"  ·  %d초"%FarmProduction.seconds_left(cycle)
+			else:line="농장에서 씨앗을 준비해요."
+		9:
+			line="한결과 함께 첫 사냥을 떠나요." if app.menu_expanded else "메뉴를 펼치고 ‘사냥’을 눌러요."
+	explain_step(current,line)

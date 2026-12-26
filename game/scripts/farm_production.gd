@@ -3,6 +3,16 @@ extends RefCounted
 ## Active simulation time only. No offline catch-up or implicit transport policy.
 const PREPARATION:=60.0
 const GROWTH:=600.0
+const FIRST_PREP:=6.0
+const FIRST_GROW:=18.0
+static func pace(cycle:Dictionary)->float:
+	if not cycle.get("first_sowing",false):return 1.0
+	return PREPARATION/FIRST_PREP if cycle.phase=="prepare" else GROWTH/FIRST_GROW
+
+static func seconds_left(cycle:Dictionary)->int:
+	var duration:=PREPARATION if cycle.phase=="prepare" else GROWTH
+	return ceili(maxf(0.,duration-float(cycle.elapsed))/pace(cycle)-0.00001)
+
 const YIELDS:=[5,10,24,40]
 const CUTS:=[1,2,3,4]
 static func fresh()->Dictionary:
@@ -29,7 +39,8 @@ static func tick(model:GameState,seconds:float)->bool:
 		if cycle.phase=="prepare" and ResidentJobs.new(model).assigned_to(key).is_empty():continue
 		if cycle.phase not in ["prepare","grow"]:continue
 		var previous_phase:String=cycle.phase
-		cycle.elapsed=minf(float(cycle.elapsed)+seconds,PREPARATION if cycle.phase=="prepare" else GROWTH)
+		var rate:=pace(cycle) if FirstQuests.on_path(model.state) else 1.
+		cycle.elapsed=minf(float(cycle.elapsed)+seconds*rate,PREPARATION if cycle.phase=="prepare" else GROWTH)
 		if cycle.phase=="prepare" and cycle.elapsed>=PREPARATION:
 			cycle.phase="grow";cycle.elapsed=0.0;cycle.cycle_level=clampi(int(farm.get("level",1)),1,YIELDS.size());cycle.cuts=0
 		elif cycle.phase=="grow" and cycle.elapsed>=GROWTH:cycle.phase="ready"

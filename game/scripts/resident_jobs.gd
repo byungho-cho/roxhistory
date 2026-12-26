@@ -64,7 +64,7 @@ func assign(id:String,job:String,building:String="")->bool:
 	if not next.has("resident_jobs"):next.resident_jobs={}
 	next.resident_jobs[id]=item
 	# Persist only with the first guided assignment. Existing farmers never opt in retroactively.
-	if job=="farmer" and next.get("guided_intro",false) and not next.get("tutorial_skipped",false) and FirstQuests.current(model.state)==7:
+	if job=="farmer" and FirstQuests.on_path(next) and "first_farmer" not in next.get("quests_done",[]):
 		var cycle:=FarmProduction.entry(model,building)
 		if cycle.phase=="prepare":
 			if not next.has("farm_cycles"):next.farm_cycles={}

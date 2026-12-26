@@ -355,7 +355,7 @@ func update_quest()->void:
 		var pending:=FirstQuests.pending(model.state).size()
 		quest_reward_count.text=str(pending)
 		quest_reward_count.get_parent().visible=pending>0
-		quest_reward_count.get_parent().get_parent().visible=not world_map_open and not (is_instance_valid(tutorial) and tutorial.focused) and not model.state.get("quests_done",[]).is_empty()
+		quest_reward_count.get_parent().get_parent().visible=not world_map_open and not (is_instance_valid(tutorial) and tutorial.focused) and (pending>0 if FirstQuests.on_path(model.state) and not review_all_menus else not model.state.get("quests_done",[]).is_empty())
 
 
 func has_pending_rewards()->bool:
@@ -2160,6 +2160,9 @@ func toggle_review_menus(value:bool)->void:
 	review_all_menus=value
 	if screen=="play":
 		tutorial.sync_controls()
+		var signs:=stage.get_node_or_null('BuildingUpgradeSigns')
+		if signs:signs.dirty=true
+		quest_hud.refresh(true)
 		menu_expanded=true
 		apply_menu_state()
 
@@ -2171,14 +2174,9 @@ func menu_stage()->int:
 	if clear.get("ch1-10",false) or int(state.get("hunt_cleared",0))>=10:return 6
 	if clear.get("ch1-05",false) or state.get("hunt_ch1_intro_hand_axe",false):return 5
 	if clear.get("ch1-03",false) or HeroGrowth.owns(state,"uram"):return 4
-	if state.get("hunt_ch1_intro_seen",false) or not clear.is_empty():return 3
-	if model.chief_level()<1:return 1
-	if FirstQuests.current(state)!=-1 or state.get("farm_cycles",{}).is_empty():return 2
-	for plot in state.farm_cycles.values():
-		if plot.get("first_sowing",false):return 2
-	for job in state.get("resident_jobs",{}).values():
-		if job.get("cargo",{}).has("first_plot"):return 2
-	return 3
+	if not FirstQuests.on_path(state):return 3
+	if FirstQuests.current(state) in [0,1,2]:return 1
+	return 3 if FirstQuests.hunt_ready(state) else 2
 
 const MENU_AT:={"건설":1,"가방":2,"사냥":3,"영웅":4,"도감":5,"제작":6}
 func apply_menu_state(animated:bool=false)->void:
@@ -2287,7 +2285,7 @@ func show_pending_quest_guide()->void:
 		var body := "화면을 눌러 %s %d개를 받으세요.\n%s" % [FirstQuests.INTRO_RESOURCES[current], FirstQuests.INTRO_AMOUNT, [
 			"이제 표시된 바위를 눌러 석재를 모아 볼까요?",
 			"아래의 ‘건설’을 눌러 촌장집을 지어 보세요.",
-			"이제 ‘건설’로 움집을 짓거나 ‘사냥’에 나갈 수 있어요."
+			"가방이 열려요. 이제 ‘건설’에서 움집을 지어 보세요."
 		][current]]
 		show_character_guide(FirstQuests.INTRO_SUCCESSES[current],body,claim_intro_reward.bind(current),true,current)
 		return
@@ -2320,6 +2318,8 @@ func _process(delta: float) -> void:
 			preload("res://scripts/river160.gd").new().setup(self,action_row.get_node("HuntButton"))
 	if screen=="play" and is_instance_valid(stage) and stage.has_node("FolioEntry"):
 		if is_instance_valid(action_row) and not menu_animating and last_menu_stage!=menu_stage():
+			if last_menu_stage==2 and menu_stage()==3 and FirstQuests.on_path(model.state):
+				menu_expanded=true
 			apply_menu_state()
 		if last_menu_stage==4 and not hero_invite_seen and not modal and not world_map_open and not map_transition_active and not village_entry_active() and menu_expanded and not choosing_plot and is_instance_valid(action_row):
 			var grow:=action_row.get_node_or_null("HeroLevelUpButton") as Control
@@ -2497,7 +2497,8 @@ func construction_menu()->void:
 			start_first_chief_placement()
 		if choosing_plot:audio.cue("action_click")
 		return
-	if model.state.get("guided_intro",false) and not model.state.get("tutorial_skipped",false) and FirstQuests.current(model.state)==3 and model.built_count()==0 and model.pending_construction_count("hut")==0:
+	var next_build:=FirstQuests.recommended(model.state)
+	if not review_all_menus and not next_build.is_empty() and model.pending_construction_count(next_build)==0:
 		close_craft_menu()
 		first_book.toggle_animated()
 		return
@@ -2825,6 +2826,47 @@ func focus_objective() -> void:
 	guide_current_quest()
 
 func guide_current_quest() -> void:
+	if screen=="play" and not modal and not world_map_open and not map_transition_active and not review_all_menus and FirstQuests.on_path(model.state):
+		var step:=FirstQuests.current(model.state)
+		if choosing_plot or not task.is_empty():return
+		if step in [3,5,6] and model.builder_available():
+			var price:=model.chief_upgrade_cost() if step==5 else model.building_cost(FirstQuests.recommended(model.state),1)
+			for material in ["wood","stone"]:
+				if model.state[material]>=price.get(material,0):continue
+				var nearest:=Vector2.INF
+				for node in world.resource_layout_view():
+					if node.kind!=material or world.exhausted(node):continue
+					var spot:=DemoConfig.point(node.position)
+					if world.player.position.distance_squared_to(spot)<world.player.position.distance_squared_to(nearest):nearest=spot
+				if nearest.is_finite():world.player.guide_to(nearest)
+				return
+		if step in [3,6]:
+			var kind:=FirstQuests.recommended(model.state)
+			for job in model.construction_jobs():
+				if job.kind==kind:
+					world.player.guide_to(DemoConfig.point(job.position))
+					return
+			if model.builder_available() and model.building_requirement(kind).is_empty():
+				if not first_book.visible:construction_menu()
+				return
+		if step==4:
+			if model.family_available():family.focus_visitors()
+			else:world.player.guide_to(model.home_position(0))
+			return
+		if step==5 and (model.state.has("chief_upgrade") or model.can_upgrade_chief()):
+			world.player.guide_to(model.building_position("chief"))
+			tutorial.invite_chief()
+			return
+		if step in [7,-1]:
+			if step<0 and FirstQuests.hunt_ready(model.state):
+				menu_expanded=true
+				apply_menu_state()
+				tutorial.hunt_invite_done=false
+				tutorial.hunt_invite_clock=0.
+				return
+			var key:=FirstQuests.field_key(model.state)
+			if not key.is_empty():world.player.guide_to(model.building_position(key))
+			return
 	var point:=world.objectives.focus_point()
 	var screen_point: Vector2=world.get_global_transform_with_canvas()*point
 	if not Rect2(Vector2(80,90),Vector2(w-160,h-190)).has_point(screen_point): world.player.guide_to(point+Vector2(0,-35))
@@ -3272,6 +3314,7 @@ func display_error(message: String) -> void:
 	story_prompt("save","저장 확인",message+"\n저장 공간을 확인한 뒤 다시 시도해 주세요.",[{"text":"확인","action":close_modal}])
 
 func open_hunt() -> void:
+	if menu_stage()<MENU_AT["사냥"]:return
 	if hunt_preparing or screen!="play" or modal or world_map_open or map_transition_active or village_entry_active() or tutorial.active():
 		return
 	cancel_task()

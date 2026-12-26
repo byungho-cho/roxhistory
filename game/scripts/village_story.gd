@@ -120,21 +120,21 @@ func _ready()->void:
 	var top:=17.
 	FigmaArt.text(panel_group,"길잡이",Rect2(tx+20,top,66,line_h),18,FigmaArt.BODY,GOLD,false)
 	var current:=maxi(village_step,0)+1
-	var segment:="첫 마을   %d / 3" % current if village_step<3 else "첫 이웃   %d / 2"%(village_step-2)
-	if village_step==5:segment="마을 성장   1 / 2"
+	var segment:="첫 터전   %d / 3" % current if village_step<3 else "첫 이웃   %d / 3"%(village_step-2)
+	if village_step==5:segment="첫 이웃   3 / 3"
 	FigmaArt.text(panel_group,segment,Rect2(pw-149,top,123,line_h),16,FigmaArt.BODY,Color("ffdf9e"))
 	var title:=FigmaArt.text(panel_group,heading,Rect2(tx,45,pw-tx-25,41),30,FigmaArt.TITLE,PAPER,false)
 	title.add_theme_constant_override("shadow_offset_y",2)
 	title.add_theme_color_override("font_shadow_color",Color("000a0dcf"))
 	text_labels.append(title)
 	message=[
-		"빛나는 나무를 누르면\n자동으로 이동해 목재를 모아요.",
-		"이번엔 바위를 눌러\n석재를 모아 볼까요?",
-		"아래 ‘건설’을 눌러\n촌장집을 지어 보세요.",
-		"이제 주민이 머물 움집을\n지어 볼까요?",
-		"움집이 완성됐어요.\n첫 주민을 만나 볼까요?",
-		"촌장집을 2단계로 올리면\n움집을 한 채 더 지을 수 있어요.",
-		"마을 경계가 넓어졌어요.\n이제 건설에서 농장을 지어 볼까요?"
+		"마을을 세우려면 나무가 필요해요.\n빛나는 나무부터 살펴볼까요?",
+		"집을 튼튼하게 받쳐 줄\n돌도 모아 와요.",
+		"재료가 다 모였어요.\n첫 건물은 촌장집이에요.",
+		"보상을 받으면 가방이 열려요.\n이제 이웃이 지낼 움집을 지어요.",
+		"빈집인 줄 어떻게 알았을까요?\n첫 손님을 맞으러 가요.",
+		"함께 먹을 식량도 필요하겠죠?\n촌장집을 2단계로 넓혀 봐요.",
+		"이제 농장을 지어 봐요.\n첫 곡식이 들어오면 사냥을 떠나요."
 	][village_step+1]
 	text_scroll=ScrollContainer.new()
 	text_scroll.position=Vector2(tx,86)
@@ -157,7 +157,7 @@ func _ready()->void:
 	ink.add_theme_constant_override("line_separation",2)
 	ink.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
 	var copy:=message
-	for keyword in [["빛나는 나무","목재"],["바위","석재"],["‘건설’","촌장집"],["주민","움집"],["움집","첫 주민"],["촌장집","2단계","움집"],["마을 경계","건설","농장"]][village_step+1]:
+	for keyword in [["빛나는 나무"],["돌"],["촌장집"],["가방","움집"],["첫 손님"],["촌장집","2단계"],["농장","첫 곡식","사냥"]][village_step+1]:
 		copy=copy.replace(keyword,"[color=#ffcf59]"+keyword+"[/color]")
 	ink.text=copy
 	text_scroll.add_child(ink)
@@ -305,6 +305,7 @@ func _process(delta:float)->void:
 	if not calm:mark.queue_redraw()
 
 func gem(p:Control,at:Vector2,r:float,c:Color,squash:=1.)->void:
+	if r<.1:return
 	p.draw_colored_polygon(PackedVector2Array([at-Vector2(r,0),at-Vector2(0,r*squash),at+Vector2(r,0),at+Vector2(0,r*squash)]),c)
 
 func draw_shadow()->void:

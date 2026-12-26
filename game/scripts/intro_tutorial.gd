@@ -55,6 +55,7 @@ func sync_controls()->void:
 				entry.hide()
 	if focus==focused and build==build_only:return
 	var was_focused:=focused
+	if was_focused and not focus and guided:app.menu_expanded=true
 	focused=focus
 	build_only=build
 	if focused and not was_focused:
@@ -88,7 +89,7 @@ func sync_controls()->void:
 		reveal.tween_property(app.quest_hud,"position:y",normal_quest_y,.28)
 		reveal.tween_method(app.chrome.reveal_standard_hud,0.,1.,.48)
 	else:app.quest_hud.position.y=normal_quest_y
-	if not app.model.state.get("quests_done",[]).is_empty():restore_controls.append(app.stage.get_node("QuestRewardEntry"))
+	if not FirstQuests.pending(app.model.state).is_empty() or app.review_all_menus:restore_controls.append(app.stage.get_node("QuestRewardEntry"))
 	restore_controls.append(app.action_row)
 	for c in restore_controls:
 		if not is_instance_valid(c):continue
@@ -100,7 +101,64 @@ func sync_controls()->void:
 	app.update_debug_shortcut()
 	begin_village()
 
+# One visual beat per live unlock. Re-entering a village only establishes a baseline.
+var last_unlock:=-1
+var pending_unlock:=""
+var reveal_delay:=0.
+var reveal_age:=-1.
+var reveal_button:Control
+
+func tick_menu_reveal(dt:float)->void:
+	if app.screen!="play" or not app.application_active or not is_instance_valid(app.action_row):return
+	if app.review_all_menus or not FirstQuests.on_path(app.model.state):
+		last_unlock=-1
+		pending_unlock=""
+		reveal_age=-1.
+		return
+	var stage:int=app.last_menu_stage
+	if last_unlock>0 and stage==last_unlock+1 and stage in [2,3]:
+		pending_unlock="가방" if stage==2 else "사냥"
+		reveal_delay=0.
+	last_unlock=stage
+	if reveal_age>=0.:
+		reveal_age+=dt
+		if reveal_age>=1.14:reveal_age=-1.
+	if pending_unlock.is_empty() or focused or app.modal or app.world_map_open or app.menu_animating or not app.menu_expanded or app.first_book.visible or app.choosing_plot:return
+	for button in app.action_row.get_children():
+		if button.get_meta("chapter_menu","")!=pending_unlock or not button.is_visible_in_tree():continue
+		reveal_delay+=dt
+		if reveal_delay<(.86 if stage==2 else .62):return
+		reveal_button=button
+		reveal_age=0.
+		pending_unlock=""
+		app.audio.cue("unlock_once")
+		if not app.reduced_ui_motion():
+			var art:Control=button.get_node("ActionVisual")
+			var rest:=art.position.y
+			var pop:=art.create_tween().set_trans(Tween.TRANS_SINE)
+			pop.tween_property(art,"position:y",rest-6.,.21).set_ease(Tween.EASE_OUT)
+			pop.tween_property(art,"position:y",rest,.31).set_ease(Tween.EASE_IN_OUT)
+		break
+
+func draw_menu_reveal()->void:
+	if reveal_age<0. or app.screen!="play" or app.modal or app.world_map_open or not is_instance_valid(reveal_button) or not reveal_button.is_visible_in_tree():return
+	var rect:=reveal_button.get_global_rect()
+	var center:=rect.get_center()-Vector2(0,rect.size.y*.12)
+	var quiet:bool=app.reduced_ui_motion()
+	var fade:=smoothstep(0.,.14,reveal_age)*(1.-smoothstep(.55,1.14,reveal_age))
+	var r:=rect.size.x*.50
+	if quiet:
+		ripple(center,r,fade*.62,1.)
+		return
+	var phase:=smoothstep(0.,.86,reveal_age)
+	ripple(center,r*(.83+.39*phase),fade*.80,1.)
+	for i in 8:
+		var angle:=i*TAU/8.+.25
+		var p:=center+Vector2.from_angle(angle)*r*(.82+.48*phase)
+		glint(p,fade*(3.+i%3),.94*fade)
+
 func _process(delta: float) -> void:
+	tick_menu_reveal(delta)
 	tick_field(delta)
 	if not crop_note.is_inside_tree():add_child(crop_note)
 	crop_note.follow(self,app,delta)
@@ -355,8 +413,12 @@ func move_view(point:Vector2,level:float,seconds:float)->void:
 		return
 	var start:=hero.camera.get_screen_center_position()
 	hero.hold_tutorial_camera(start,false)
+	# Allow more travel time on long pans and avoid a second zoom on tiny reframes.
+	var travel:=start.distance_to(point)*hero.camera.zoom.x
+	if travel<9. and absf(hero.zoom_factor-level)<.025:return
 	lens=create_tween()
-	lens.tween_method(blend_view.bind(start,point,hero.zoom_factor,level),0.,1.,seconds)
+	var duration:=maxf(seconds,minf(1.48,.58+travel*.0012))
+	lens.tween_method(blend_view.bind(start,point,hero.zoom_factor,level),0.,1.,duration)
 
 func blend_view(k:float,a:Vector2,b:Vector2,z:float,dest:float)->void:
 	if app.screen!="play" or not is_instance_valid(app.world) or not app.world.player.manual_camera:
@@ -476,6 +538,9 @@ func track_fx(dt:float)->void:
 	if hint.key!=focus_key:
 		focus_key=hint.key
 		focus_time=0.
+	if not reduced and (step<2 or focus_key=="plot") and lens and lens.is_running():
+		focus_time=0.
+		return
 	focus_time+=dt
 	last_focus=hint.p
 	var delay:=.36 if focus_key=="plot" else .04
@@ -561,11 +626,11 @@ func draw_front_hand():
 	var b=app.build_preview.cost_display.confirm_button
 	var rect=b.get_global_rect()
 	var side=1. if rect.end.x<app.w-76 else -1.
-	var k=0. if reduced else 4.*(1.+sin(focus_time*4.))
+	var k=0. if reduced else 3.*(1.+sin(focus_time*3.6))
 	var tip=rect.get_center()+Vector2(side,-1.)*(rect.size.x*.28+k)
 	var length=minf(85.,tip.y-3.)
 	guide_hand.draw_set_transform(tip,0.,Vector2(side,1.))
-	guide_hand.draw_texture_rect(HAND,Rect2(-HAND_TIP*length,Vector2.ONE*length),false)
+	guide_hand.draw_texture_rect(HAND,Rect2(-HAND_TIP*length,Vector2.ONE*length),false,Color(1,1,1,1. if reduced else smoothstep(.04,.27,focus_time)))
 
 func draw_prompt(step:int)->void:
 	var hint:=next_hint(step)
@@ -645,6 +710,7 @@ func draw_progress(step:int,done:bool,site:Vector2,progress:float,age_done:float
 	draw_set_transform(Vector2.ZERO)
 
 func _draw()->void:
+	draw_menu_reveal()
 	draw_chief_step()
 	draw_farm_step()
 	if exit_clock>=0.:draw_village()
@@ -721,7 +787,7 @@ func begin_village()->void:
 		art.position.y+=15.
 		art.modulate.a=.16
 		var tween:=art.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		var delay:float=.17+i*.055
+		var delay:float=.08+i*.034
 		tween.tween_property(art,"position:y",y,.44).set_trans(Tween.TRANS_BACK).set_delay(delay)
 		tween.tween_property(art,"modulate:a",1.,.25).set_delay(delay)
 
@@ -978,7 +1044,7 @@ func draw_arrival()->void:
 	var quiet:bool=app.reduced_ui_motion()
 	if home_hint.is_finite() and app.choosing_plot and not app.build_preview.active():
 		var q:=tf*home_hint
-		var a:=1. if quiet else smoothstep(.49,.89,home_clock)
+		var a:=1. if quiet else smoothstep(.83,1.16,home_clock)
 		if a<=.01 or q.y<124. or q.y>app.h-109. or q.x<85. or q.x>app.w-85.:return
 		var phase:=.42 if quiet else fposmod(home_clock*.69,1.)
 		var c:=Color(1.,.81,.22,.14*a)
@@ -1005,11 +1071,12 @@ func draw_arrival()->void:
 		draw_progress(3,done,point,ratio,home_glow,last_job_age,quiet)
 	elif guest_clock>0. and app.family.bubble.is_visible_in_tree() and not app.world.visitors.is_empty():
 		var q:Vector2=tf*app.world.visitors[0].position
-		var f:=.55 if quiet else fposmod(guest_clock*.67,1.)
+		if not quiet and lens and lens.is_running():return
+		var f:=.55 if quiet else fposmod(guest_clock*.58,1.)
 		ripple(q,36.,.89,.44)
 		if not quiet:ripple(q,36.+20.*f,.8*(1.-f),.44)
 		var pt:Vector2=app.family.bubble.get_global_rect().get_center()+Vector2(76 if app.family.invitation.visible else 92,-5)
-		draw_texture_rect(HAND,Rect2(pt-HAND_TIP*55.+Vector2(0,-5.*sin(PI*f)),Vector2.ONE*55.),false)
+		draw_texture_rect(HAND,Rect2(pt-HAND_TIP*55.+Vector2(0,0. if quiet else -5.*sin(PI*f)),Vector2.ONE*55.),false)
 
 # A quiet invitation after the welcome. No state change or input capture.
 var chief_time:=-1.
@@ -1081,7 +1148,7 @@ func invite_farm()->void:
 	phase_farm("offer")
 
 func farm_guided()->bool:
-	return app.screen=="play" and is_instance_valid(app.world) and app.model.state.get("guided_intro",false) and not app.model.state.get("tutorial_skipped",false)
+	return app.screen=="play" and is_instance_valid(app.world) and not app.review_all_menus and app.model.state.get("guided_intro",false) and not app.model.state.get("tutorial_skipped",false)
 
 func pick_field()->Vector2:
 	var h:Vector2=app.model.building_position("chief")
@@ -1138,7 +1205,7 @@ func tick_field(dt:float)->void:
 	if farm_step not in [6,7] and not just_assigned:
 		phase_farm("")
 		return
-	if app.modal or app.world_map_open or app.village_entry_active() or not app.task.is_empty():
+	if app.modal or app.first_book.visible or app.world_map_open or app.village_entry_active() or not app.task.is_empty():
 		phase_farm("")
 		return
 	beat_time+=dt
@@ -1211,7 +1278,7 @@ func mark_target(box:Rect2,a:float)->void:
 func draw_farm_step()->void:
 	if farm_mode in ["","check","work"] or app.modal or app.screen!="play" or app.world_map_open or not app.application_active:return
 	var t:=beat_time
-	var a:=1. if farm_quiet else smoothstep(.22,.52,t)
+	var a:=1. if farm_quiet else (smoothstep(.78,1.12,t) if farm_mode=="site" else smoothstep(.28,.66,t))
 	if farm_mode not in ["done","site"]:a*=1.-smoothstep(8.,8.6,t)
 	if a<.001:return
 	var wave:=.45 if farm_quiet else .5+.5*sin(t*4.)
@@ -1371,7 +1438,7 @@ func farmer_card()->void:
 	art.line(c,Vector2(367,46),Vector2(440,46),Color("bb8d4c"))
 	art.diamond(c,Vector2(451,46),4.,gold)
 	art.diamond(c,Vector2(463,46),4.,gold)
-	c.draw_string(FigmaArt.BODY,Vector2(482,52),"마을 성장   2 / 2",HORIZONTAL_ALIGNMENT_LEFT,126,16,gold)
+	c.draw_string(FigmaArt.BODY,Vector2(482,52),"첫 수확   2 / 4",HORIZONTAL_ALIGNMENT_LEFT,126,16,gold)
 	c.draw_string(FigmaArt.TITLE,Vector2(272,98),"농부를 배정할까요?",HORIZONTAL_ALIGNMENT_LEFT,360,29,cream)
 	art.panel(c,Rect2(273,118,335,72),Color("123939"),Color("42625a"),12)
 	art.fit(c,preload("res://assets/ui/construction-side-v006/menu-farm.png"),Rect2(279,120,86,65))
@@ -1414,17 +1481,8 @@ func first_hunt_invitation(dt:float)->void:
 		hunt_invite.hide()
 	if hunt_invite_done:return
 	hunt_invite.hide()
-	if not farm_guided() or not app.application_active or FirstQuests.current(app.model.state)!=-1:return
-	if app.model.state.get("first_combat_controls_learned",false) or app.model.state.get("hunt_ch1_intro_seen",false) or int(app.model.state.get("hunt_cleared",0))>0:
-		hunt_invite_done=true
-		return
-	if not first_delivery.unobstructed() or first_delivery.step!="" or crop_note.visible or not app.chrome.story_receipts.is_empty():return
-	var farms:Dictionary=app.model.state.get("farm_cycles",{})
-	if farms.is_empty():return
-	for c in farms.values():
-		if c.get("first_sowing",false):return
-	for j in app.model.state.get("resident_jobs",{}).values():
-		if j.get("cargo",{}).has("first_plot"):return
+	if not farm_guided() or not app.application_active or not FirstQuests.on_path(app.model.state):return
+	if not FirstQuests.hunt_ready(app.model.state) or not first_delivery.unobstructed() or first_delivery.step!="" or crop_note.visible or not app.chrome.story_receipts.is_empty() or app.menu_animating or not app.menu_expanded:return
 	if not is_instance_valid(hunt_entry):hunt_entry=app.action_row.get_node_or_null("HuntButton")
 	if not is_instance_valid(hunt_entry) or not hunt_entry.is_visible_in_tree() or hunt_entry.disabled:return
 	hunt_invite_delay+=dt

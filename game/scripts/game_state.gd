@@ -103,7 +103,7 @@ func can_upgrade_chief() -> bool:
 	return state.wood>=cost.wood and state.stone>=cost.stone
 
 func chief_upgrade_duration(target_level:int) -> float:
-	return BuildingRules.duration(target_level,"chief")
+	return building_duration(target_level,"chief")
 
 func upgrade_chief(now:float=-1.0) -> bool:
 	if busy or not can_upgrade_chief():return false
@@ -112,6 +112,8 @@ func upgrade_chief(now:float=-1.0) -> bool:
 	busy=true
 	var next:=state.duplicate(true)
 	var job:=BuildingRules.new_job("chief",chief_level(),now,debug_fast_build)
+	job.clock_duration=chief_upgrade_duration(chief_level()+1)
+	job.finishes_at=now+job.clock_duration
 	next.wood-=job.cost.wood;next.stone-=job.cost.stone
 	next.chief_upgrade=job
 	var ok:=commit(next)
@@ -688,7 +690,9 @@ func building_cost(kind:String,target:int=1)->Dictionary:
 	return BuildingRules.cost(kind,target)
 
 func building_duration(target:int,kind := "")->float:
-	return BuildingRules.DEVELOPMENT_DURATION if debug_fast_build else BuildingRules.duration(target,kind)
+	if debug_fast_build:return BuildingRules.DEVELOPMENT_DURATION
+	if kind=="chief" and target==2 and chief_level()==1 and FirstQuests.on_path(state) and FirstQuests.current(state)==5:return 12.
+	return BuildingRules.duration(target,kind)
 
 func facilities()->Array:
 	return state.get("facilities",[]).duplicate(true)

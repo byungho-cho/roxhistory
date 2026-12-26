@@ -82,3 +82,32 @@ static func valid(state:Dictionary)->bool:
 	for id in state.get("quests_claimed",[]):
 		if id not in state.get("quests_done",[]):return false
 	return true
+
+
+# Presentation after the eight saved quests. No new claims or save migration.
+static func on_path(s:Dictionary)->bool:
+	return s.get("guided_intro",false) and not s.get("tutorial_skipped",false) and not s.get("hunt_ch1_intro_seen",false) and s.get("hunt_ch1_completed",{}).is_empty() and int(s.get("hunt_cleared",0))==0 and not s.get("first_combat_controls_learned",false)
+
+static func first_load(s:Dictionary)->String:
+	for item in s.get("resident_jobs",{}).values():
+		if item.get("cargo",{}).has("first_plot"):return "carry"
+	for cycle in s.get("farm_cycles",{}).values():
+		if cycle.get("first_sowing",false):return str(cycle.phase)
+	return "assign" if s.get("farm_cycles",{}).is_empty() else "stored"
+
+static func hunt_ready(s:Dictionary)->bool:
+	return current(s)<0 and first_load(s)=="stored"
+
+static func field_key(s:Dictionary)->String:
+	for uid in s.get("farm_cycles",{}):
+		if s.farm_cycles[uid].get("first_sowing",false):return uid
+	for item in s.get("facilities",[]):
+		if item.kind=="farm":return "farm:"+str(item.uid)
+	return ""
+
+static func recommended(s:Dictionary)->String:
+	if not on_path(s):return ""
+	match current(s):
+		3:return "hut"
+		6:return "farm"
+	return ""
