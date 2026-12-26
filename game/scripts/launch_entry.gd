@@ -2,6 +2,7 @@ extends Node
 ## Keep this entry free of game/battle/codex dependencies.
 const BACKEND := "res://scenes/game.tscn"
 const TITLE_END := 4.8
+var tap=preload("res://scripts/film_tap.gd").new()
 var movie: VideoStreamPlayer
 var poster: TextureRect
 var updates
@@ -37,6 +38,12 @@ func _ready() -> void:
 	prefs.load("user://tests/preferences.cfg" if "--test-ui" in OS.get_cmdline_user_args() else "user://preferences.cfg")
 	movie.volume_db=-2.0 if prefs.get_value("app","sound",true) else -80.0
 	movie.play()
+	video_layer.add_child(tap)
+	tap.offset_bottom=-110.
+	tap.pressed.connect(func():
+		if not handed_off and not failed and application_active and not brush_seen:
+			tap.show_play=not tap.show_play
+			movie.paused=tap.show_play)
 	_start_loading.call_deferred()
 
 func _start_loading() -> void:
@@ -82,6 +89,8 @@ func _process(_delta:float) -> void:
 	handed_off=true
 	var app=scene.instantiate()
 	app.early_opening=movie
+	app.opening_user_paused=tap.show_play
+	tap.queue_free()
 	app.early_video_layer=self
 	app.early_launch=true
 	app.application_active=application_active
@@ -105,13 +114,6 @@ func _hold_title()->void:
 	movie.paused=true;movie.hide()
 	if movie.stream_position>TITLE_END:movie.stream_position=TITLE_END
 
-func _input(event:InputEvent)->void:
-	if handed_off or failed or not application_active:return
-	var pressed:bool=(event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed)
-	if pressed and movie.stream_position<4.0:
-		movie.stream_position=4.0
-		get_viewport().set_input_as_handled()
-
 func _notification(what:int)->void:
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and not handed_off:
 		if backend_requested:ResourceLoader.load_threaded_get(BACKEND)
@@ -120,7 +122,7 @@ func _notification(what:int)->void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		application_active=false;movie.paused=true
 	elif what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]:
-		application_active=true;movie.paused=brush_seen
+		application_active=true;movie.paused=brush_seen or tap.show_play
 
 func _fail()->void:
 	failed=true;movie.paused=true

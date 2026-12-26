@@ -44,6 +44,7 @@ static func backdrop(parent,period,scene_mode,box):
 	return t
 var site=0
 var t=0.
+var title_anchor:=Vector2(52.,59.)
 var caption_baseline:=612.0
 var duration=12.
 var plates
@@ -266,7 +267,7 @@ func _draw():
 	cartography(1.-smoothstep(0.,.46,reveal))
 	collection(smoothstep(.45,1.,reveal))
 	var title=TITLES[site]
-	lettering(title,Vector2(1210-BRUSH.get_string_size(title,0,-1,53).x,68),53,BRUSH,CREAM,false,1)
+	lettering(title,title_anchor+Vector2(0,(BRUSH.get_ascent(53)-BRUSH.get_descent(53))*.5),53,BRUSH,CREAM,false,1)
 	for cue in CUES[site]:
 		var last=cue==CUES[site].back()
 		if t<cue[0] or (not last and t>=cue[1]) or cue==CUES[site][0]:continue

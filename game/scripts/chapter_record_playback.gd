@@ -75,78 +75,17 @@ var stems: Array[AudioStreamPlayer] = []
 var brush_progress := 0.0
 
 
-class PauseTarget extends DemoButton:
-	var show_play := false:
-		set(value):
-			show_play = value
-			accessibility_name = "재생" if value else "일시정지"
-			queue_redraw()
+const PauseTarget = preload("res://scripts/film_tap.gd")
 
-	func _draw() -> void:
-		if not show_play:
-			return
-		var center := size * 0.5
-		var radius := clampf(minf(size.x, size.y) * 0.105, 28.0, 78.0)
-		draw_circle(center, radius, Color(0.09, 0.06, 0.035, 0.52), true, -1.0, true)
-		draw_arc(center, radius - 1.5, 0.0, TAU, 72, Color(1.0, 0.92, 0.75, 0.62), 2.0, true)
-		var triangle := PackedVector2Array([Vector2(-0.22, -0.40), Vector2(0.45, 0), Vector2(-0.22, 0.40)])
-		for i in triangle.size():
-			triangle[i] = center + triangle[i] * radius
-		draw_colored_polygon(triangle, Color(1.0, 0.95, 0.83, 0.88))
+const HoldArea = StoryBar.HoldArea
 
-
-class HoldArea extends Control:
-	signal released(tap: bool)
-	const NONE := -2
-	const MOUSE := -1
-	var pointer := NONE
-	var enabled := false
-	var arrows: Control
-
-	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventScreenTouch:
-			if enabled and event.pressed and not event.canceled and pointer == NONE:
-				pointer = event.index
-			accept_event()
-		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-			if enabled and event.pressed and pointer == NONE:
-				pointer = MOUSE
-			accept_event()
-
-	func _input(event: InputEvent) -> void:
-		if pointer == NONE:
-			return
-		if event is InputEventScreenTouch and event.index == pointer and (event.canceled or not event.pressed):
-			clear_hold(not event.canceled and _inside(event.position))
-			get_viewport().set_input_as_handled()
-		elif event is InputEventMouseButton and pointer == MOUSE and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-			clear_hold(_inside(event.position))
-			get_viewport().set_input_as_handled()
-		elif event is InputEventScreenDrag and event.index == pointer and not _inside(event.position):
-			clear_hold()
-		elif event is InputEventMouseMotion and pointer == MOUSE:
-			if event.button_mask & MOUSE_BUTTON_MASK_LEFT == 0 or not _inside(event.position):
-				clear_hold()
-
-	func _inside(point: Vector2) -> bool:
-		return Rect2(Vector2.ZERO, size).has_point(get_global_transform_with_canvas().affine_inverse() * point)
-
-	func _notification(what: int) -> void:
-		if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
-			clear_hold()
-
-	func clear_hold(tap := false) -> void:
-		var was_pressed := pointer != NONE
-		pointer = NONE
-		if was_pressed:
-			released.emit(tap)
-
-
+var sections:Array
 var picture_duration := DURATION
 
 func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := false) -> void:
 	video = video_player
 	hold_at_end=chapter>=5
+	sections=StoryBar.ENDINGS[chapter] if finale else StoryBar.OPENINGS[chapter]
 	next_after=Time.get_ticks_msec()+240
 	motion_enabled = not app.reduced_ui_motion()
 	hint_claim = app.claim_chapter_record_hold_hint
@@ -174,8 +113,6 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := f
 	pause_target.accessibility_name = "일시정지"
 	pause_target.focus_mode = Control.FOCUS_NONE
 	pause_target.disabled = true
-	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		pause_target.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	pause_target.pressed.connect(toggle_user_pause)
 	video.add_child(pause_target)
 	pause_target.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -186,7 +123,7 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := f
 func add_skip_control(parent: Control, app: Node, skip_action: Callable, button_size: Vector2) -> void:
 	skip = app.button(parent, "건너뛰기", skip_action)
 	skip.name = "ChapterRecordSkip"
-	if hold_at_end:skip.hide()
+	skip.text="건너뛰기"
 	skip.custom_minimum_size = Vector2.ZERO
 	skip.size = button_size
 	skip.set_process(false)
@@ -202,7 +139,7 @@ func add_skip_control(parent: Control, app: Node, skip_action: Callable, button_
 func add_fast_forward(parent: Control, app: Node, right: Rect2, edge_inset := -1.0, align_bottom := false) -> void:
 	fast = HoldArea.new()
 	fast.name = "ChapterRecordFastForward"
-	fast.accessibility_name = "마지막 장면 또는 다음 화면" if hold_at_end else "길게 눌러 2배속"
+	fast.accessibility_name = "다음 구간, 길게 눌러 2배속"
 	fast.mouse_filter = Control.MOUSE_FILTER_STOP
 	parent.add_child(fast)
 	fast.position = right.position
@@ -297,8 +234,9 @@ func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) ->
 	fast.position = controls.end - texture_ink_bounds(fast.arrows.get_child(0)).end
 	if bar303:
 		bar303.fit(screen_safe)
-		fast.size=Vector2(102,78)*bar303.scale
-		fast.position=bar303.position+Vector2(bar303.size.x,-9)*bar303.scale
+		pause_target.offset_bottom=minf(0.,bar303.position.y-46.*bar303.scale.y-picture.end.y)
+		fast.size=Vector2(108,minf(98.,(screen_safe.end.y-bar303.position.y)/bar303.scale.y+19.))*bar303.scale
+		fast.position=bar303.position+Vector2(bar303.size.x,-19)*bar303.scale
 	hint.position = Vector2(controls.end.x - hint.size.x, fast.position.y - hint.size.y * .35)
 	var caption_bounds := picture.intersection(screen_safe)
 	if not caption_bounds.has_area():
@@ -359,7 +297,7 @@ func seek_replay(seconds: float) -> void:
 
 
 func toggle_user_pause() -> void:
-	if suspended or scrubbing or ended or pause_target.disabled or not video.is_playing():
+	if (fast and fast.pointer != HoldArea.NONE) or suspended or scrubbing or ended or pause_target.disabled or not video.is_playing():
 		return
 	user_paused = not user_paused
 	pause_target.show_play = user_paused
@@ -398,11 +336,11 @@ func tick(delta: float, presentable := true) -> void:
 		_update_caption(maxf(0.0, video.stream_position))
 	_update_first_forward()
 	if not playing:
-		if not hold_at_end and fast.enabled and fast.pointer != HoldArea.NONE:
+		if fast.enabled and fast.pointer != HoldArea.NONE:
 			pressed_time += delta
 		return
 	var seconds := maxf(0.0, video.stream_position)
-	if fast.enabled and not hold_at_end:
+	if fast.enabled:
 		_animate_controls(delta)
 	_sync_audio(seconds)
 
@@ -495,52 +433,18 @@ func _release_fast(tap: bool) -> void:
 
 
 func _tap_forward() -> void:
-	if hold_at_end:
-		if Time.get_ticks_msec()<next_after:return
-		if held309:_on_video_finished()
-		else:_hold309()
+	if ended or suspended or Time.get_ticks_msec()<next_after:return
+	next_after=Time.get_ticks_msec()+200
+	if held309:
+		_on_video_finished()
 		return
-	var seconds := video.stream_position
-	if seconds < title_ends:
-		if seconds < title_full_reveal:
-			# Start at the completed calligraphy within the same title sequence.
-			video.stream_position = title_full_reveal
-			_stop_audio()
-			_sync_audio(title_full_reveal, true)
-			_sync_player()
-		return
-	if is_instance_valid(first_control_shade):
-		_update_caption(seconds)
-		if caption.visible and caption.visible_characters < caption.text_length + caption.speaker_length:
-			_reveal_current_caption()
-			_update_first_forward()
-		return
-	if user_paused:
-		if caption.visible and caption.visible_characters < caption.text_length + caption.speaker_length:
-			_reveal_current_caption()
-		return
-	_update_caption(seconds)
-	var next := caption_index + 1
-	if next < cues.size() and seconds >= float(cues[next].voice_start):
-		# Narration can start just before the caption's normal reveal frame.
-		caption_index = next
-		_show_cue(cues[next])
-		next += 1
-	if caption_index >= 0 and revealed_caption != caption_index and seconds < _caption_reveal_end(cues[caption_index]):
-		_reveal_current_caption()
-		return
-	if next >= cues.size():
-		return
-	var cue: Dictionary = cues[next]
-	# Keep the first syllable, which is authored slightly before visible text.
-	var target := minf(float(cue.voice_start), float(cue.reveal_start))
-	video.stream_position = target
-	caption_index = next
-	_show_cue(cue)
-	caption.hide()
-	_stop_audio()
-	_sync_audio(target, true)
-
+	var target:=StoryBar.next_cut(sections,video.stream_position)
+	if target>=0.:
+		seek_replay(target)
+	elif hold_at_end:
+		_hold309()
+	else:
+		_on_video_finished()
 
 func _reveal_current_caption() -> void:
 	revealed_caption = caption_index
@@ -616,6 +520,7 @@ func _natural_end()->void:
 
 func _hold309() -> void:
 	if held309 or ended:return
+	fast.clear_hold()
 	held309=true
 	next_after=Time.get_ticks_msec()+300
 	if video.is_playing() and video.stream_position<picture_duration-.08:

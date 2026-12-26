@@ -948,8 +948,8 @@ func _enter_player(stream: VideoStream) -> void:
 	study_controls.hide()
 	app.clear_children(canvas)
 	replay_backdrop = _cinema_backdrop(canvas)
-	var close := _hit(canvas,"RelicReplayClose","재생 닫기",Rect2(1395,53,64,64),_request_record_skip)
-	_text(close,"×",Rect2(0,0,64,64),43,IVORY,true,CENTER)
+	var close := _hit(canvas,"RelicReplayClose","건너뛰기",Rect2(1279,53,180,64),_request_record_skip)
+	_text(close,"건너뛰기",Rect2(0,0,180,64),32,IVORY,true,CENTER)
 	_paper(_chapter_title(chapter) if chapter > 0 else RECORD_TITLE,Rect2(212,53,900,64),40,IVORY)
 	_surface(canvas,Rect2(208,121,1256,710),"ba975b","604828",Color.TRANSPARENT,4)
 	var frame := ColorRect.new()
@@ -1132,7 +1132,8 @@ func _close_record(under_card := false) -> void:
 
 func back_from_page() -> void:
 	if is_instance_valid(yeol_screen):
-		_finish_yeol(false)
+		if is_instance_valid(yeol_bar.dialog):yeol_bar.answer(false)
+		else:yeol_bar.ask_skip()
 		return
 	if has_meta("popup_detail"):
 		queue_free()
@@ -1294,6 +1295,19 @@ var yeol_screen: ColorRect
 var yeol_film: Node2D
 var yeol_audio: AudioStreamPlayer
 var yeol_age := 0.0
+var yeol_bar
+var yeol_tap
+func _next_yeol():
+	var target := preload("res://scripts/story_bar303.gd").next_cut([2.,4.,6.] if is_sejong else [3.,6.,9.],yeol_age)
+	if target<0. or (not is_sejong and target>=yeol_film.END):
+		_finish_yeol(true)
+		return
+	yeol_age=target
+	yeol_audio.seek(target)
+
+func _pause_yeol(active):
+	yeol_audio.stream_paused=active or yeol_tap.show_play or not app.application_active or app.modal
+
 var is_sejong := false
 var old_music_db := 0.0
 
@@ -1322,11 +1336,13 @@ func play_yeol(sejong: bool, founding := false) -> void:
 	yeol_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	yeol_film = preload("res://scripts/yeol203/sequence.gd").new() if sejong else load("res://scripts/yeol203/%s/opening.gd" % ("Oath" if founding else "Trinity")).new()
 	yeol_screen.add_child(yeol_film)
-	var skip: DemoButton = app.button(yeol_screen,"건너뛰기",_finish_yeol.bind(true))
-	skip.name = "YeolSkip"
-	skip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	skip.size = Vector2(136,48)
-	skip.position = size - skip.size - Vector2(36,24)
+	yeol_tap=preload("res://scripts/film_tap.gd").new()
+	yeol_screen.add_child(yeol_tap)
+	yeol_tap.pressed.connect(func():yeol_tap.show_play=not yeol_tap.show_play)
+	yeol_bar=preload("res://scripts/story_bar303.gd").new()
+	yeol_bar.setup(yeol_screen,app.reduced_ui_motion(),_next_yeol)
+	yeol_bar.add_skip(_finish_yeol.bind(true),_pause_yeol,"해동열전에서 다시 볼 수 있습니다.")
+	yeol_bar.speed_changed.connect(func(rate):yeol_audio.pitch_scale=rate)
 	yeol_audio = AudioStreamPlayer.new()
 	yeol_audio.bus = &"SFX"
 	yeol_audio.stream = preload("res://assets/yeol203/Sejong-02.wav") if sejong else load("res://assets/links211/{0}/{0}_intro.wav".format(["Oath" if founding else "Trinity"]))
@@ -1343,9 +1359,12 @@ func _tick_yeol(delta: float) -> void:
 	var fit := minf(size.x/dims.x,size.y/dims.y)
 	yeol_film.scale = Vector2.ONE*fit
 	yeol_film.position = (size - dims*fit)*.5
-	yeol_audio.stream_paused = not app.application_active or app.modal
+	yeol_bar.fit(preload("res://scripts/story_bar303.gd").screen_bounds(size))
+	yeol_tap.reserve_footer(yeol_bar)
+	_pause_yeol(is_instance_valid(yeol_bar.dialog))
 	if yeol_audio.stream_paused: return
-	yeol_age += delta
+	yeol_age += delta*yeol_bar.rate
+	yeol_bar.update_time(yeol_age/(8.0 if is_sejong else yeol_film.END),delta)
 	if is_sejong:
 		yeol_film.frame(yeol_age)
 	else:

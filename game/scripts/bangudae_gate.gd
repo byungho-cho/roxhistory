@@ -57,6 +57,14 @@ var bar=StoryBar.new()
 var held:=false
 var guarded_until:=0
 
+var tap=preload("res://scripts/film_tap.gd").new()
+func toggle_movie():
+	if closing or held or bar.pointer!=-1 or not app.application_active or is_instance_valid(app.overlay):return
+	bar.cancel_hold()
+	tap.show_play=not tap.show_play
+	movie.paused=tap.show_play
+	mix.stream_paused=tap.show_play or movie.stream_position<=0.
+
 func _ready():
 	name="BangudaeGate"
 	color=Color("07090d")
@@ -68,9 +76,15 @@ func _ready():
 	mix.bus=&"SFX"
 	add_child(movie)
 	add_child(mix)
+	add_child(tap)
+	tap.pressed.connect(toggle_movie)
 	resized.connect(fit)
 	bar.setup(self,app.reduced_ui_motion(),skip,replay_only)
 	bar.seek_to.connect(seek)
+	bar.speed_changed.connect(func(rate):
+		movie.speed_scale=rate
+		mix.pitch_scale=rate)
+	bar.add_skip(finish.bind(true),freeze,"해동도감에서 다시 볼 수 있습니다.")
 	guarded_until=Time.get_ticks_msec()+300
 	fit()
 	begin.call_deferred()
@@ -79,7 +93,9 @@ func fit():
 	var frame:=StoryBar.picture_rect(size)
 	movie.size=frame.size
 	movie.position=frame.position
-	if bar.is_inside_tree():bar.fit(StoryBar.screen_bounds(size))
+	if bar.is_inside_tree():
+		bar.fit(StoryBar.screen_bounds(size))
+		tap.reserve_footer(bar)
 
 func begin():
 	if closing or not is_inside_tree():return
@@ -103,6 +119,7 @@ func ended():
 	else:finish(false)
 
 func hold():
+	tap.show_play=false
 	held=true
 	guarded_until=Time.get_ticks_msec()+350
 	mix.stop()
@@ -111,14 +128,25 @@ func hold():
 		movie.paused=true
 	bar.update_time(1.,0.)
 
+var confirming=false
+func freeze(active):
+	confirming=active
+	movie.paused=held or active or tap.show_play
+	mix.stream_paused=movie.paused
+
 func skip():
 	if closing or not movie.stream or Time.get_ticks_msec()<guarded_until:return
 	if not app.application_active or is_instance_valid(app.overlay):return
-	if held:finish(true)
-	else:hold()
+	if held:finish(true);return
+	var at=StoryBar.next_cut([9.5,15.25,22.25,31.,38.75,44.5,53.25,59.75,66.25],movie.stream_position)
+	if at<0.:hold()
+	else:jump(at/spec.length)
 
 func seek(value:float):
 	if closing or not replay_only or not movie.stream or not app.application_active or is_instance_valid(app.overlay):return
+	jump(value)
+
+func jump(value):
 	if value>=.999:
 		hold()
 		return
@@ -126,14 +154,15 @@ func seek(value:float):
 	previous=clampf(value,0.,1.)*spec.length
 	stalled=0.
 	if not movie.is_playing():movie.play()
-	movie.paused=false
+	movie.paused=tap.show_play
 	movie.stream_position=previous
 	mix.play(previous)
+	mix.stream_paused=tap.show_play
 	bar.update_time(value,0.)
 
 func _process(dt):
 	if closing or held or not movie.stream:return
-	var suspended=not app.application_active or is_instance_valid(app.overlay)
+	var suspended=confirming or tap.show_play or not app.application_active or is_instance_valid(app.overlay)
 	movie.paused=suspended
 	mix.stream_paused=suspended or movie.stream_position<=0.
 	if suspended:return

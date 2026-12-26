@@ -42,8 +42,36 @@ var guard303=0
 var total303=0.
 var line303=-1
 var auto_paused303=false
+var rate303=1.
+var prompt303=false
+func freeze303(active):
+	prompt303=active
+	if active and not paused:
+		pause_movie()
+		tap303.show_play=false
+	elif not active and paused and not tap303.show_play:pause_movie()
+
+func change_speed303(speed):
+	rate303=speed
+	if is_instance_valid(film):film.speed_scale=speed
+	for audio in [stem,birds,card_voice]:
+		if is_instance_valid(audio):audio.pitch_scale=speed
+
+var tap303
+func tap_movie():
+	if closed or busy or held303 or not app.application_active or auto_paused303:return
+	if bar303 and bar303.pointer!=-1:return
+	pause_movie()
+
 
 func controls():
+	rate303=1.
+	prompt303=false
+	tap303=preload("res://scripts/film_tap.gd").new()
+	film_panel.add_child(tap303)
+	tap303.pressed.connect(tap_movie)
+	tap303.offset_bottom=-100.
+
 	paused=false
 	auto_paused303=false
 	held303=false
@@ -57,6 +85,8 @@ func controls():
 		bar303=Bar303.new()
 		bar303.setup(film_panel,app.reduced_ui_motion(),advance303,archive and not live and not sequence_mode and not standalone)
 		bar303.seek_to.connect(seek303)
+		bar303.speed_changed.connect(change_speed303)
+		bar303.add_skip(finish.bind(false),freeze303,"해동도감에서 다시 볼 수 있습니다." if movie_id==4 else "해동여지도에서 다시 볼 수 있습니다.")
 		return
 	pause_button=Transport.new()
 	skip_button=Transport.new()
@@ -477,6 +507,8 @@ func fit_movie():
 		else:bg.material.set_shader_parameter("aspect",sz.aspect())
 		if bar303:
 			bar303.fit(bounds)
+			tap303.reserve_footer(bar303)
+			paper.title_anchor=(bar303.caption_line-paper.position)/fac
 			paper.caption_baseline=(bar303.caption_bottom()-paper.position.y)/fac
 			paper.queue_redraw()
 		else:Transport.arrange(pause_button,skip_button,Rect2(paper.position,paper.size*fac),false)
@@ -485,7 +517,9 @@ func fit_movie():
 	var frame=Bar303.picture_rect(sz,Vector2(1280,720),clip in ["origin303","end1","end2","end3","end4"])
 	film.size=frame.size
 	film.position=frame.position
-	if bar303:bar303.fit(bounds)
+	if bar303:
+		bar303.fit(bounds)
+		tap303.reserve_footer(bar303)
 	else:Transport.arrange(pause_button,skip_button,bounds.intersection(Rect2(film.position,film.size)),clip.begins_with("end"))
 
 func sync_card303():
@@ -501,13 +535,26 @@ func sync_card303():
 		card_voice.play(at)
 
 func advance303():
-	if not bar303 or paused or Time.get_ticks_msec()<guard303:return
-	if held303:finish(true)
-	else:hold303()
+	if not bar303 or prompt303 or not app.application_active or Time.get_ticks_msec()<guard303:return
+	if held303:finish(true);return
+	var points=[]
+	if is_instance_valid(paper):
+		if movie_id==4:points=[3.1,5.4,8.9,11.2,13.7]
+		else:
+			for cue in INK.CUES[movie_id].slice(1):points.append(cue[0])
+	elif clip=="gojoseon":points=[1.,7.125,13.,17.875,24.875,31.292,35.958,41.125,44.792]
+	elif clip=="origin303":points=Bar303.OPENINGS[1]
+	elif clip.begins_with("end"):points=Bar303.ENDINGS[int(clip.right(1))]
+	var at=Bar303.next_cut(points,loading if is_instance_valid(paper) else film.stream_position)
+	guard303=Time.get_ticks_msec()+200
+	if at<0.:hold303()
+	else:jump303(at/total303)
 
 func hold303():
 	if held303 or not bar303:return
+	bar303.cancel_hold()
 	held303=true
+	tap303.show_play=false
 	guard303=Time.get_ticks_msec()+300
 	loading=total303
 	stem.stop()
@@ -523,6 +570,9 @@ func hold303():
 
 func seek303(value):
 	if not bar303 or not archive or live or sequence_mode or standalone or paused or not app.application_active:return
+	jump303(value)
+
+func jump303(value):
 	if value>=1.:
 		hold303()
 		return
@@ -540,13 +590,18 @@ func seek303(value):
 		film.paused=false
 	if stem.stream:stem.play(loading)
 	bar303.update_time(value,0.)
+	if paused:
+		if is_instance_valid(film):film.paused=true
+		for audio in [stem,birds,card_voice]:
+			if is_instance_valid(audio):audio.stream_paused=true
 
 func pause_movie():
 	paused=not paused
+	if is_instance_valid(tap303):tap303.show_play=paused
 	if not bar303:
 		pause_button.set_paused(paused)
 		skip_button.set_paused(paused)
-	if bar303:bar303.pointer=-1
+	if bar303:bar303.cancel_hold()
 	if is_instance_valid(film):film.paused=paused or held303
 	if is_instance_valid(birds):birds.stream_paused=paused
 	if is_instance_valid(card_voice):card_voice.stream_paused=paused
@@ -574,7 +629,7 @@ func _process(delta):
 		if held303:return
 	if not paused:
 		if is_instance_valid(paper):
-			loading+=delta
+			loading+=delta*rate303
 			if stem.playing and loading>.45 and absf(stem.get_playback_position()-loading)>.19:stem.seek(loading)
 			if movie_id==4:
 				sync_card303()
@@ -589,7 +644,7 @@ func _process(delta):
 			return
 		if stem.playing and loading>.45 and absf(stem.get_playback_position()-film.stream_position)>.18:
 			stem.seek(film.stream_position)
-		loading+=delta
+		loading+=delta*rate303
 		if loading>1.2 and (not film.is_playing() or (loading>4. and film.stream_position<=0.)):
 			failed=true
 			finish()
@@ -647,7 +702,9 @@ func finish(natural=false):
 func back():
 	if layer162!="":return
 	focused162=false
-	if is_instance_valid(film_panel) and bar303:advance303()
+	if is_instance_valid(film_panel) and bar303:
+		if prompt303:bar303.answer(false)
+		else:bar303.ask_skip()
 	elif is_instance_valid(film_panel):finish()
 	elif archive and not book_page:library()
 	elif book_page:

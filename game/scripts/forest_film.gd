@@ -64,7 +64,10 @@ func _process(delta: float) -> void:
 func request_skip() -> void:
 	if closing or app.modal: return
 	playback.set_suspended(true)
-	app.story_prompt("film","%s 시청을 종료할까요?" % preload("res://scripts/dawn158.gd").TITLES[chapter_number-1], "사냥터의 ‘이야기 다시보기’에서 다시 볼 수 있어요.", [
+	var detail := "사냥터의 ‘이야기 다시보기’에서 다시 볼 수 있습니다."
+	if chapter_number == 2 and not Record.watched(app.model.state):
+		detail = "지금 건너뛰면 첫 완주 보상을 받지 못합니다.\n사냥터에서 다시 볼 수 있습니다."
+	app.story_prompt("film","제%d장 영상을 건너뛸까요?" % chapter_number, detail, [
 		{"text":"취소","action":app.close_modal},
 		{"text":"확인","action":finish.bind(false),"primary":true}
 	],false,true,false,Vector2(510,270))
