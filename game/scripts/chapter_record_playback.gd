@@ -9,6 +9,10 @@ static func video_path(chapter: int) -> String:
 	return "res://assets/video/%s/chapter%d_visual.ogv" % [FOLDERS[chapter - 1], chapter]
 
 
+static func chapter_mix_path(chapter: int) -> String:
+	if chapter == 6:return SIX_MIX
+	return "res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, "mix" if chapter==5 else "voice"]
+
 const SIX_MIX := "res://intro168/chapter6_mix.ogg"
 const DURATION := 134.0
 const HOLD_SECONDS := .35
@@ -150,7 +154,7 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := f
 		if ResourceLoader.exists(SIX_MIX):stem.stream=load(SIX_MIX)
 		elif FileAccess.file_exists(SIX_MIX):stem.stream=AudioStreamOggVorbis.load_from_file(SIX_MIX)
 	else:
-		stem.stream=load("res://assets/video/chapter-five/closing_mix.ogg") if finale else load("res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, "mix" if chapter==5 else "voice"])
+		stem.stream=load("res://assets/video/chapter-five/closing_mix.ogg") if finale else load(chapter_mix_path(chapter))
 	stem.bus = &"SFX"
 	video.add_child(stem)
 	if stem.stream:stems.append(stem)

@@ -49,10 +49,10 @@ const HUNT_AUTOMATION := preload("res://scripts/hunt_automation.gd")
 const HUNT_POWER_LOCK := preload("res://scripts/hunt_power_lock.gd")
 var hunt_auto := HUNT_AUTOMATION.new()
 var hunt_power_ui: HUNT_POWER_LOCK
-const INTRO_VIDEO_PATH := "res://assets/video/d0070/intro-visual.ogv"
+const INTRO_VIDEO_PATH := "res://tests/fixtures/d0070/intro-visual.ogv"
 const IntroStems := preload("res://scripts/intro_audio_timeline.gd")
-const INTRO_BGM_PATHS := ["res://assets/audio/d0070/intro-bgm-01.wav","res://assets/audio/d0070/intro-bgm-02.wav"]
-const INTRO_SFX_PATH := "res://assets/audio/d0070/intro-sfx.wav"
+const INTRO_BGM_PATHS := ["res://tests/fixtures/d0070/intro-bgm-01.wav","res://tests/fixtures/d0070/intro-bgm-02.wav"]
+const INTRO_SFX_PATH := "res://tests/fixtures/d0070/intro-sfx.wav"
 var hunt
 var hunt_preparing := false
 const HUNT_GUEST := preload("res://scripts/hunt_guest_actor.gd")
@@ -1126,6 +1126,8 @@ func enter_opening_destination() -> void:
 
 
 func prepare_intro() -> void:
+	# The standalone pre-HD intro is available only in the legacy test fixture.
+	if not hunt_intro_pending and not ResourceLoader.exists(INTRO_VIDEO_PATH):return
 	var path := HUNT_CHAPTER_ONE.INTRO_VIDEO_PATH if hunt_intro_pending else INTRO_VIDEO_PATH
 	intro_stream = load(path) as VideoStream if ResourceLoader.exists(path, "VideoStream") else null
 	intro_preparing = true

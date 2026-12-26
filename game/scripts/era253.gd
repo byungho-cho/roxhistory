@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+const Opening303=preload("res://scripts/chapter_record_playback.gd")
 const DIR="res://assets/era253/"
 const TITLES=["선사시대","고조선","삼국과 가야"]
 const SPANS=["1~4장","5~8장","9~16장"]
@@ -48,8 +49,10 @@ func controls():
 	held303=false
 	line303=-1
 	guard303=Time.get_ticks_msec()+240
-	if (is_instance_valid(paper) and movie_id!=3) or (not is_instance_valid(paper) and clip in ["end1","end2","end3","end4"]):
-		total303=paper.duration if is_instance_valid(paper) else [14.5,34.,31.,41.75][int(clip.right(1))-1]
+	if (is_instance_valid(paper) and movie_id!=3) or (not is_instance_valid(paper) and clip in ["origin303","end1","end2","end3","end4"]):
+		if is_instance_valid(paper):total303=paper.duration
+		elif clip=="origin303":total303=Opening303.chapter_timeline(1).picture_duration
+		else:total303=[14.5,34.,31.,41.75][int(clip.right(1))-1]
 		bar303=Bar303.new()
 		bar303.setup(film_panel,app.reduced_ui_motion(),advance303,archive and not sequence_mode and not standalone)
 		bar303.seek_to.connect(seek303)
@@ -389,14 +392,17 @@ func play(index,fresh=false):
 	stem=AudioStreamPlayer.new()
 	stem.bus=&"SFX"
 	film_panel.add_child(stem)
-	clip=sequence.pop_front() if index==4 else ""
-	var file=Dawn.DIR+clip if index==4 else DIR+["01_jeongok","02_dongsam","03_amsa"][index]
-	var snd=file+("_mix.ogg" if index==4 else "_sfx.ogg")
-	if clip=="title_gate":
-		file=DIR+"gate"
-		snd=file+".ogg"
+	clip=sequence.pop_front()
+	var file=Dawn.DIR+clip+".ogv"
+	var snd=Dawn.DIR+clip+"_mix.ogg"
+	if clip=="origin303":
+		file=Opening303.video_path(1)
+		snd=Opening303.chapter_mix_path(1)
+	elif clip=="title_gate":
+		file=DIR+"gate.ogv"
+		snd=DIR+"gate.ogg"
 	if ResourceLoader.exists(snd):stem.stream=load(snd)
-	if ResourceLoader.exists(file+".ogv"):film.stream=load(file+".ogv")
+	if ResourceLoader.exists(file):film.stream=load(file)
 	controls()
 	fit_movie()
 	paused=false
