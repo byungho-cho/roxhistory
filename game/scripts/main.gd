@@ -360,6 +360,7 @@ func has_pending_rewards()->bool:
 	return false
 
 func _ready() -> void:
+	clear_first_story()
 	add_child(dawn158)
 	install_patch_overlay()
 	AudioServer.set_bus_layout(preload("res://default_bus_layout.tres"))
@@ -498,7 +499,7 @@ func refresh_viewport_metrics() -> void:
 	safe = Vector2(maxf(24.0, maxf(bounds.position.x, w - bounds.end.x)),
 		maxf(18.0, maxf(bounds.position.y, h - bounds.end.y)))
 
-func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapter_record_reward:=false) -> void:
+func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapter_record_reward:=false, replay_view:Control=null) -> void:
 	if next != screen and not from_chapter_record and (screen == "hunt_select" or (screen == "hunt" and is_instance_valid(hunt))):
 		if not remember_hunt_setup(): return
 	if next=="title":hunt_background_suppressed=false;hunt_background_age=0.
@@ -541,7 +542,8 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 	intro_music.clear()
 	# Keep the warmed stage attached: reparent would invoke _exit_tree on
 	# both the live Han rig and the sound bank without a new _ready.
-	var warmed: Control = prepared_record_hunt.get_parent() if next=="hunt" and from_chapter_record and is_instance_valid(prepared_record_hunt) else null
+	var pending = prepared_record_hunt if from_chapter_record else replay_view
+	var warmed: Control = pending.get_parent() if next=="hunt" and is_instance_valid(pending) else null
 	if warmed == null:prepared_record_hunt=null
 	clear_children(ui,warmed)
 	overlay = null
@@ -596,8 +598,8 @@ func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapt
 			stage.add_child(selection)
 			selection.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		"hunt":
-			if from_chapter_record and is_instance_valid(prepared_record_hunt):
-				hunt = prepared_record_hunt
+			if warmed != null:
+				hunt = pending
 				prepared_record_hunt = null
 				hunt.process_mode = Node.PROCESS_MODE_INHERIT
 				hunt.show()
@@ -1125,15 +1127,72 @@ func enter_opening_destination() -> void:
 	reveal_intro_destination()
 
 
+# Android's compressed APK entry is expensive to seek when Theora opens it.
+# Stream into one disposable file off the render thread during the mist.
+var story_copy: Thread
+var story_audio_pending := false
+var story_mix: Resource
+const STORY_TEMP := "user://first-story-preview.ogv"
+
+static func stage_first_story() -> bool:
+	var dir := DirAccess.open("user://")
+	if not dir or dir.get_space_left() < 256 * 1024 * 1024:return false
+	var src := FileAccess.open(HUNT_CHAPTER_ONE.INTRO_VIDEO_PATH, FileAccess.READ)
+	if not src:return false
+	var dest := FileAccess.open(STORY_TEMP, FileAccess.WRITE)
+	if not dest:return false
+	var left := src.get_length()
+	if left <= 0:return false
+	while left > 0:
+		var count := mini(left, 1024 * 1024)
+		var block := src.get_buffer(count)
+		if block.size() != count or not dest.store_buffer(block):return false
+		left -= count
+	dest.flush()
+	return dest.get_error() == OK and dest.get_length() == src.get_length()
+
+func clear_first_story() -> void:
+	story_mix = null
+	if story_copy != null or not OS.has_feature("android"):return
+	if FileAccess.file_exists(STORY_TEMP):DirAccess.remove_absolute(ProjectSettings.globalize_path(STORY_TEMP))
+
 func prepare_intro() -> void:
-	# The standalone pre-HD intro is available only in the legacy test fixture.
 	if not hunt_intro_pending and not ResourceLoader.exists(INTRO_VIDEO_PATH):return
 	var path := HUNT_CHAPTER_ONE.INTRO_VIDEO_PATH if hunt_intro_pending else INTRO_VIDEO_PATH
-	intro_stream = load(path) as VideoStream if ResourceLoader.exists(path, "VideoStream") else null
+	if story_copy != null:
+		while story_copy != null and story_copy.is_alive():
+			await get_tree().process_frame
+		if story_copy == null:return
+		var staged := bool(story_copy.wait_to_finish())
+		story_copy = null
+		var mix_path := CHAPTER_RECORD_PLAYBACK.chapter_mix_path(1)
+		if story_audio_pending:
+			while ResourceLoader.load_threaded_get_status(mix_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				await get_tree().process_frame
+			story_mix = ResourceLoader.load_threaded_get(mix_path)
+			story_audio_pending = false
+		if not hunt_intro_pending or not is_instance_valid(intro_cloud):
+			clear_first_story()
+			return
+		if staged and FileAccess.file_exists(STORY_TEMP):
+			var film := VideoStreamTheora.new()
+			film.file = STORY_TEMP
+			intro_stream = film
+		else:
+			intro_stream = load(path) as VideoStream
+	else:
+		intro_stream = load(path) as VideoStream if ResourceLoader.exists(path, "VideoStream") else null
 	intro_preparing = true
 	show_screen("intro")
+	story_mix = null
 
 func cover_intro(covered: Callable, thin_mist := false) -> void:
+	if OS.has_feature("android") and hunt_intro_pending and covered == prepare_intro and story_copy == null:
+		story_copy = Thread.new()
+		if story_copy.start(stage_first_story) != OK:
+			story_copy = null
+		else:
+			story_audio_pending = ResourceLoader.load_threaded_request(CHAPTER_RECORD_PLAYBACK.chapter_mix_path(1)) == OK
 	if not is_instance_valid(intro_cloud):
 		intro_cloud_layer = CanvasLayer.new()
 		intro_cloud_layer.layer = 90
@@ -1354,18 +1413,22 @@ func confirm_hunt_intro_skip() -> void:
 func _warm_chapter_record_hunt() -> void:
 	if intro_to_selection or screen != "intro" or not hunt_intro_pending or intro_leaving or is_instance_valid(prepared_record_hunt):
 		return
-	prepared_record_hunt = load(HUNT_SCREEN_PATH).new()
-	prepared_record_hunt.prepare_during_record = true
-	prepared_record_hunt.app = self
-	prepared_record_hunt.theme = ui.theme
-	prepared_record_hunt.hide()
-	prepared_record_hunt.process_mode = Node.PROCESS_MODE_DISABLED
+	prepared_record_hunt = _stage_hidden_hunt()
+
+func _stage_hidden_hunt() -> Control:
+	var pending = load(HUNT_SCREEN_PATH).new()
+	pending.prepare_during_record = true
+	pending.app = self
+	pending.theme = ui.theme
+	pending.hide()
+	pending.process_mode = Node.PROCESS_MODE_DISABLED
 	var future_stage := Control.new()
 	future_stage.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	ui.add_child(future_stage)
 	future_stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	future_stage.add_child(prepared_record_hunt)
-	prepared_record_hunt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	future_stage.add_child(pending)
+	pending.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return pending
 
 
 func _save_hunt_intro(completed: bool) -> bool:
@@ -1406,6 +1469,7 @@ func _finish_chapter_record_hunt() -> void:
 	hunt_record = null
 	intro_player = null
 	intro_stream = null
+	clear_first_story()
 	if intro_to_selection:
 		intro_to_selection=false
 		show_screen("hunt_select")
@@ -1429,6 +1493,7 @@ func leave_intro_under_cover(return_to_title := false) -> void:
 	intro_player = null
 	intro_music.clear()
 	intro_stream = null
+	clear_first_story()
 	if hunt_intro_pending:
 		hunt_intro_pending = false
 		if is_instance_valid(prepared_record_hunt):
@@ -3914,11 +3979,25 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 	return result
 
 
-func retry_hunt() -> void:
-	if screen != "hunt": return
-	if not remember_hunt_setup(): return
+func retry_hunt(direct := false) -> void:
+	if screen != "hunt" or not remember_hunt_setup():return
+	var replay: Control
+	if direct and not has_meta("stone_run"):
+		# Keep the result screen in charge of input until the new field is complete.
+		var previous = hunt
+		var route := hunt_stage
+		replay = _stage_hidden_hunt()
+		while replay.has_entry_work():
+			await get_tree().process_frame
+			if not is_instance_valid(replay) or not replay.is_inside_tree():return
+			if screen != "hunt" or hunt != previous or hunt_stage != route or modal or not application_active or hunt_auto.locked:
+				replay.get_parent().queue_free()
+				return
+			var deadline := Time.get_ticks_usec() + 6000
+			while replay.has_entry_work() and Time.get_ticks_usec() < deadline:
+				replay.advance_record_entry()
 	hunt = null
-	show_screen("hunt")
+	show_screen("hunt",false,false,false,replay)
 
 func close_hunt() -> void:
 	if has_meta("stone_run"):
@@ -4169,6 +4248,13 @@ func _quit_after_windows_cleanup() -> void:
 	queue_free()
 
 func _exit_tree() -> void:
+	if story_copy != null:
+		story_copy.wait_to_finish()
+		story_copy = null
+	if story_audio_pending:
+		ResourceLoader.load_threaded_get(CHAPTER_RECORD_PLAYBACK.chapter_mix_path(1))
+		story_audio_pending = false
+	clear_first_story()
 	performance_diagnostics.shutdown()
 	# Scene replacement and test teardown can bypass the normal quit path.
 	if hunt_preloader != null:

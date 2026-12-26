@@ -135,6 +135,8 @@ func _process(dt:float)->void:
 	if not reduced:queue_redraw()
 
 func glint(p:Vector2,r:float,power:float)->void:
+	# A subpixel star can collapse into coincident vertices near the ends of the fade.
+	if r < .25 or power <= 0.:return
 	draw_texture_rect(light,Rect2(p-Vector2.ONE*r*2.5,Vector2.ONE*r*5.),false,Color(1,1,.9,power*.7))
 	var star:=PackedVector2Array()
 	for i in 8:

@@ -440,7 +440,7 @@ func _job_tick(delta:float)->bool:
 		jobs.model.release_gather(resident_id)
 		job_kind=item.job;watch_point=Vector2.INF;job_route.clear();job_phase="idle";job_timer=0;farm_stand=Vector2.INF
 	var delivery_kind:=str(item.cargo.get("kind",job_kind))
-	if delivery_kind in ["wood","stone","grain"] and ResourceStorage.cargo_room(jobs.model,item.cargo)<=0:
+	if delivery_kind in ["wood","stone","grain"] and (ResourceStorage.room(jobs.model,delivery_kind) if item.cargo.is_empty() else ResourceStorage.cargo_room(jobs.model,item.cargo))<=0:
 		if not waiting_for_space or job_phase!="wait":_job_wait()
 		waiting_for_space=true
 		return true

@@ -418,6 +418,9 @@ var prepare_during_record := false
 var _entry_steps: Array[Callable] = []
 var _entry_actors: Node2D
 
+func has_entry_work() -> bool:
+	return not _entry_steps.is_empty()
+
 func advance_record_entry() -> void:
 	if not _entry_steps.is_empty():
 		var step: Callable = _entry_steps.pop_front()
@@ -2917,6 +2920,13 @@ func request_direct_replay(party: Array,cells: Array) -> void:
 		if not is_inside_tree() or app.hunt!=self:return
 		if app.modal or not app.application_active or app.hunt_auto.locked:break
 		if arrival_finished and settle_age>=.18 and not start_pending:
+			# A retry skips the normal VS warm-up. Stage the actors behind the shield.
+			if chapter_story_preview and frame < 32 and (not is_instance_valid(staged_squad) or staged_squad.huds.size() < staged_squad.ally_slots):
+				var deadline := Time.get_ticks_usec() + 6000
+				for step in 8:
+					_stage_combat_frame(true)
+					if not is_instance_valid(staged_squad) or staged_squad.huds.size() >= staged_squad.ally_slots or Time.get_ticks_usec() >= deadline:break
+				continue
 			if replay_ready(party,cells):
 				start_combat()
 				started=transition_elapsed>=0 or running

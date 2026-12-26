@@ -100,7 +100,7 @@ func retry_now():
 	if not old.replay_ready(team,spots):
 		app.retry_hunt()
 		return
-	app.retry_hunt()
+	await app.retry_hunt(true)
 	if is_instance_valid(app.hunt) and app.hunt!=old:app.hunt.request_direct_replay(team,spots)
 
 func update_summary():
@@ -593,7 +593,9 @@ func _leave(callback: Callable) -> void:
 		add_child(route_fade)
 		route_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		await route_fade.create_tween().tween_property(route_fade,"modulate:a",1.,.15).finished
-	if app.application_active and not app.modal and not app.hunt_auto.locked and app.hunt==get_parent():callback.call()
+	if app.application_active and not app.modal and not app.hunt_auto.locked and app.hunt==get_parent():
+		if callback==retry_now:await retry_now()
+		else:callback.call()
 	if not is_inside_tree():return
 	if is_instance_valid(route_fade):route_fade.queue_free()
 	if not app.hunt_preparing and app.hunt==get_parent():leaving=false

@@ -210,6 +210,10 @@ func run():
   if i==2 or i==4:
    hud.act("atlas_far")
    for tick in 36:await process_frame
+   for wait_step in 120:
+    if map.country_ready() and not map.overview.input_blocked():break
+    await process_frame
+   ck(map.country_ready() and not map.overview.input_blocked(),"atlas ready "+str(i))
    var dest=map.site_box(app.model.state.region).get_center()
    await snap("atlas_home"+str(i))
    if i==2:pinch(root,dest,40,97)

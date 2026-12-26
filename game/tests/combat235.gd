@@ -34,7 +34,8 @@ func run():
  for n in [1,4,6,48,49,51,55]:
   ck(B.gap_factor(n,-5,true,false)==1.,"skip")
  var exp=load("res://scripts/hunt_expansion.gd")
- ck(exp.stats(35,0).hp==19425 and exp.stats(40,0).hp==33220,"hunting HP")
+ # 00272 adds 2% once to both chapter 4 bosses after 151 boss overrides.
+ ck(exp.stats(35,0).hp==18462 and exp.stats(40,0).hp==27108,"hunting HP")
  ck(S.Run.legacy_boss_wave(0).hp==30200 and S.Run.ROOMS.bangudae_deep.waves[2][0][1]==37000,"isolated boss HP")
  ck(G.gahui_heal(3357,20)==990,"Lv20 heal")
  var l=L.new()

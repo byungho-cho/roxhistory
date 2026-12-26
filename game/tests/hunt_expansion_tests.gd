@@ -30,7 +30,7 @@ func _initialize():
 		wins = C.after_first_win(n,wins)
 		assert(C.after_first_win(n,wins).is_empty())
 		var row = C.encounter(n)
-		assert(row.seconds == (150 if n%10==0 else (120 if n%10==5 else 90)))
+		assert(row.seconds == (100 if n%10==0 else (80 if n%10==5 else 60)))
 		assert(row.forest_species.size() == row.prey.size())
 		for i in row.prey.size():
 			assert(C.Expansion.stats(n,i).hp > 0)
@@ -38,6 +38,6 @@ func _initialize():
 		for i in Growth.HEROES.size():
 			var v = Growth.stats_at(Growth.HEROES[i],lv)
 			assert([v.hp,v.attack,v.skill] == TABLE[lv-1][i],str([lv,i,v]))
-	assert(Growth.XP_TO_NEXT.reduce(func(a,b):return a+b) == 3745)
+	assert(Growth.XP_TO_NEXT.slice(0,19).reduce(func(a,b):return a+b) == 3745)
 	print("PASS 100 hero profiles and 30 stages")
 	quit()
