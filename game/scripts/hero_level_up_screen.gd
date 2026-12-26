@@ -95,7 +95,7 @@ const PREVIEW_SKILLS := {
 	],
 }
 const BACK := preload("res://assets/ui/combat-stone-00119/back.png")
-const SILVER_LOCK := preload(FINAL_ART+"lock-silver.png")
+const SILVER_LOCK := preload("res://assets/ui/s40800-relic-codex/lock-silver.png")
 const Readiness := preload("res://scripts/hunt_readiness_art.gd")
 
 var app
@@ -113,9 +113,8 @@ var screen_title: Label
 var hero_video: VideoStreamPlayer
 var hero_frame: TextureRect
 var hero_ground: TextureRect
+const ROSTER_GUTTER=13
 var roster_content: Control
-var roster_divider: Panel
-var roster_ramps:Array[Texture2D]=[]
 var motion_generation := 0
 var outgoing_scene: Control
 var slide: Tween
@@ -152,7 +151,6 @@ var role_name: Label
 var role_art: TextureRect
 var skills: Control
 var hero_details: Control
-var roster_roles: Array[TextureRect] = []
 var skill_art: Array[TextureRect] = []
 var skill_value: Array[Label] = []
 var skill_frame: Array[Panel] = []
@@ -246,7 +244,7 @@ func fit() -> void:
 	var viewport := Rect2(bleed, size / factor)
 	growth_panel.position = Vector2(viewport.position.x+maxf(57.,safe.x/factor),viewport.get_center().y-PANEL_HEIGHT*.5)
 	roster_frame.position=Vector2(viewport.end.x-maxf(48.,safe.x/factor)-ROSTER_WIDTH,growth_panel.position.y)
-	roster_scroll.position=roster_frame.position+Vector2(26,55)
+	roster_scroll.position=roster_frame.position+Vector2(26-ROSTER_GUTTER,51)
 
 	active_background.position = viewport.position
 	active_background.size = viewport.size
@@ -623,7 +621,7 @@ func make_hero_details() -> void:
 		apply_skill_outline(value)
 		skill_value.append(value)
 		if i == 1:
-			chain_lock = picture(content, "s40700-00124/lock-silver.png", Rect2(content.size.x - 23.0, 41.6, 19, 24))
+			chain_lock = app.picture(content, SILVER_LOCK, Rect2(content.size.x - 26.0, 41.6, 24, 24))
 		var frame := panel_at(card, bounds, Color.TRANSPARENT, Color("c6cdb1d1"), 1, radius)
 		frame.name = "SkillBorderOverlay"
 		skill_frame.append(frame)
@@ -633,29 +631,17 @@ func make_hero_details() -> void:
 		skill_trim.append(trim)
 
 func make_roster() -> void:
-	roster_ramps.assign([
-		make_ramp([Color("70604ae6"),Color("625744e6"),Color("39444ae6"),Color("263744e6")],[0.,.1,.55,1.]),
-		make_ramp([Color("3a5662e6"),Color("2e4856e6"),Color("172d3ae6")],[0.,.12,1.]),
-		make_ramp([Color("2e4047e6"),Color("293c45e6"),Color("1a2a32e6")],[0.,.15,1.])])
 	roster_frame=NinePatchRect.new();roster_frame.texture=preload(FINAL_ART+"panel-right-silver.png");roster_frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	place(board,roster_frame,Rect2(ROSTER_X,210.5,280,520));roster_frame.name="HeroRosterFrame"
 	roster_scroll=ScrollContainer.new();roster_scroll.name="HeroRoster";roster_scroll.clip_contents=true
 	roster_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;roster_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	place(board,roster_scroll,Rect2(ROSTER_X+26,265.5,228,348))
-	roster_content=Control.new();roster_content.mouse_filter=Control.MOUSE_FILTER_IGNORE;roster_content.custom_minimum_size=Vector2(228,364);roster_scroll.add_child(roster_content)
-	var foot:=action(roster_frame,Rect2(18,413,244,86),"AllHeroes",func():gallery.list_all())
+	place(board,roster_scroll,Rect2(ROSTER_X+26-ROSTER_GUTTER,261.5,228+ROSTER_GUTTER,356))
+	roster_content=Control.new();roster_content.mouse_filter=Control.MOUSE_FILTER_IGNORE;roster_content.custom_minimum_size=Vector2(228+ROSTER_GUTTER,364);roster_scroll.add_child(roster_content)
+	var foot:=action(roster_frame,Rect2(18,413,244,86),"AllHeroes",func():gallery.list_all(gallery.selected_rank))
 	roster_count=text_at(roster_frame,"",Rect2(10,10,260,46),23,Color("f3d899"),HORIZONTAL_ALIGNMENT_CENTER,true)
-	roster_divider=panel_at(roster_content,Rect2(0,228,228,2),Color("9bb4b082"))
 	for i in DATA.size():
 		var card:=action(roster_content,Rect2(0,0,102,102),"HeroCard"+str(i),choose.bind(i))
 		card.set_meta("semantic_text",DATA[i][0]);roster.append(card);navigable.append(i)
-		add_gradient(card,Rect2(1,1,100,100),roster_ramps[1],10.).name="CardGradient"
-		var portrait:TextureRect=app.picture(card,ROSTER_PORTRAITS[i],Rect2(4.5,4.5,93,93));portrait.name="Portrait"
-		var band:=panel_at(card,Rect2(4.5,70.5,93,27),Color("152a35e6"),Color.TRANSPARENT,0,5);band.name="NameBand"
-		text_at(band,DATA[i][0],Rect2(0,0,93,27),20,Color("f9e6c3"),HORIZONTAL_ALIGNMENT_CENTER,true)
-		panel_at(card,Rect2(7.5,7.5,26,26),Color("2e4856e6"),Color("a0b8b0a8"),1,5).name="RoleBadgeRim"
-		var badge:TextureRect=app.picture(card,Readiness.role_texture(DATA[i][3]),Rect2(9.5,9.5,22,22));badge.name="RoleBadge";roster_roles.append(badge)
-		var lock:TextureRect=app.picture(card,SILVER_LOCK,Rect2(72.8,9.5,17.4,22));locks.append(lock)
 		var mark=Control.new()
 		mark.name="Ascended"
 		mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -665,20 +651,9 @@ func make_roster() -> void:
 	swipe_card_hint=panel_at(roster_content,Rect2(0,0,102,102),Color.TRANSPARENT,GOLD,3,11);swipe_card_hint.hide()
 
 func layout_roster()->void:
-	var owned:Array[int]=[];var locked:Array[int]=[]
 	for i in roster.size():
-		if HeroGrowth.owns(app.model.state,HeroGrowth.HEROES[i]):owned.append(i)
-		else:locked.append(i)
-	var owned_end:=ceili(owned.size()/2.)*110.-8. if not owned.is_empty() else 0.
-	roster_divider.visible=not owned.is_empty() and not locked.is_empty();roster_divider.position.y=owned_end+11.
-	var bottom:=0.
-	for group in [owned,locked]:
-		var top:=owned_end+22. if group==locked and not owned.is_empty() else 0.
-		for j in group.size():
-			roster[group[j]].position=Vector2((j%2)*126.,top+floori(j/2.)*110.)
-			bottom=maxf(bottom,roster[group[j]].position.y+102.)
-	gallery.rare_layer.position.y=bottom+25.
-	roster_content.custom_minimum_size=Vector2(228,bottom+25.+gallery.rows()*110.)
+		roster[i].position=Vector2(ROSTER_GUTTER+(i%2)*126.,floori(i/2.)*gallery.ROSTER_STEP+gallery.ROSTER_TOP)
+	roster_content.custom_minimum_size=Vector2(228+ROSTER_GUTTER,gallery.ROSTER_TOP+(gallery.rows()-1)*gallery.ROSTER_STEP+gallery.ROSTER_SIDE+1)
 
 func refresh() -> void:
 	var state: Dictionary = app.model.state
@@ -687,20 +662,8 @@ func refresh() -> void:
 		var active:bool = i == selected and gallery.current<0
 		var emblem=roster[i].get_node_or_null("Ascended")
 		if emblem:emblem.visible=unlocked and HeroGrowth.has_breakthrough(state,HeroGrowth.HEROES[i])
-		var card := roster[i]
-		card.get_node("Portrait").modulate.a = 1.0 if unlocked else 0.48 if i >= 3 else 0.75
 		locks[i].visible = not unlocked
-		var edge := style(Color.TRANSPARENT, Color("eac676f2") if active else Color("aec0b8ba") if unlocked else Color("7f9290ba"), 3 if active else 1, 11)
-		var shade:ColorRect=card.get_node("CardGradient")
-		var lip:=3. if active else 1.
-		shade.position=Vector2.ONE*lip;shade.size=Vector2.ONE*(102.-2.*lip)
-		shade.material.set_shader_parameter("rect_size",shade.size);shade.material.set_shader_parameter("radius",11.-lip)
-		shade.material.set_shader_parameter("ramp",roster_ramps[0 if active else 1 if unlocked else 2])
-		if active:
-			edge.shadow_color = Color("f6a345b2")
-			edge.shadow_size = 0
-		for button_state in ["normal", "hover", "pressed", "disabled"]:
-			card.add_theme_stylebox_override(button_state, edge)
+		roster[i].get_node("ActiveEdge").visible=active
 	layout_roster()
 	previous.disabled = navigable.size() < 2
 	forward.disabled = previous.disabled
@@ -741,7 +704,7 @@ func refresh() -> void:
 	var owned_count:=0
 	for key in HeroGrowth.HEROES:
 		if HeroGrowth.owns(state,key):owned_count+=1
-	roster_count.text="보유 영웅   %d / %d"%[owned_count+gallery.bonus_owned(),HeroGrowth.HEROES.size()+gallery.RARE.size()]
+	roster_count.text="보유 영웅   %d / %d"%[owned_count+gallery.bonus_owned(),HeroGrowth.HEROES.size()+gallery.HISTORICAL.size()]
 
 	var hero: Array = DATA[selected]
 	hero_name.text = hero[0]
@@ -960,8 +923,11 @@ func _input(event: InputEvent) -> void:
 		clear_transition_tap()
 		return
 	if gallery and gallery.sheet:
+		if gallery.grid_input(event):
+			get_viewport().set_input_as_handled()
+			return
 		if event.is_action_pressed("ui_cancel"):
-			gallery.dismiss()
+			gallery.back()
 			get_viewport().set_input_as_handled()
 		return
 	if gallery and gallery.take(event):
