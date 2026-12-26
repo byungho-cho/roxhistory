@@ -106,7 +106,7 @@ func retry_now():
 func update_summary():
 	var text:=""
 	var hint:=""
-	var time_text:="%.2f초"%clock
+	var time_text:="%.2f초"%clock if clock>=0 else "전투 완료"
 	if won:
 		record_broken=previous_stars>0 and stars>previous_stars and saved_stars==stars
 		var goal:=""
@@ -123,8 +123,7 @@ func update_summary():
 			hint="숨은 길을 발견했습니다"
 		elif reward.has("joined"):hint=("가희" if reward.joined=="gahui" else "바우")+" 합류"
 		elif reward.get("show_closing",false):
-			var remaining:String=app.chapter_six_lock()
-			hint="제6장 해금  ·  사냥터에서 이야기 보기" if remaining.is_empty() else remaining.replace("필요 조건","제6장")
+			hint=app.chapter_six_hint()
 		elif rank_after>rank_before:hint="자동 전투 숙련도 상승   ·   Lv.%d"%rank_after
 		elif not goal.is_empty():hint=goal
 		elif progression_advanced:hint="다음 전장 해금" if app.next_hunt_stage_id()>=0 else "전장 첫 승리"
@@ -278,7 +277,13 @@ func build_actions() -> void:
 	var repeat:bool=won and quick and next
 	var edit:bool=not won and quick
 	var a := result_button(result_actions,("한 번 더" if repeat else "전장 선택") if won else ("편성 변경" if edit and app.hunt._free_formation() else ("다시 준비" if edit else "마을로")),0,false,(retry_now if repeat else app.close_hunt) if won else (app.retry_hunt if edit else app.leave_hunt_result_to_village))
-	var b := result_button(result_actions,"다음 전장" if won else ("재도전" if edit else "다시 준비"),CTA_WIDTH+16.,true,app.prepare_next_hunt if won else (retry_now if edit else app.retry_hunt))
+	var bridge:bool=won and story_number==50 and reward.get("show_closing",false) and not app.hunt.chapter_record_entry
+	var text_b:="다음 전장" if won else ("재도전" if edit else "다시 준비")
+	var action_b:Callable=app.prepare_next_hunt if won else (retry_now if edit else app.retry_hunt)
+	if bridge:
+		text_b="6-1 보기" if app.hunt_stage_is_unlocked(151) else ("마을로" if app.model.chief_level()<5 else "월드맵")
+		action_b=app.continue_after_river
+	var b := result_button(result_actions,text_b,CTA_WIDTH+16.,true,action_b)
 	a.name = ("ResultRepeat" if repeat else "ResultStageSelect") if won else ("ResultChange" if edit else "ResultLeave")
 	b.name = "ResultNextStage" if won else "ResultRetry"
 	if repeat:
@@ -298,7 +303,8 @@ func build_actions() -> void:
 		item.size = Vector2(CTA_WIDTH,40)
 		var skin := item.get_child(0) as TextureRect
 		skin.size = item.size
-	if won and app.next_hunt_stage_id() < 0:
+	if bridge:b.name="ResultRiverRoute"
+	elif won and app.next_hunt_stage_id() < 0:
 		b.hide()
 
 func make_title() -> void:

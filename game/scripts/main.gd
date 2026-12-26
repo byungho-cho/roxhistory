@@ -3643,13 +3643,20 @@ func chapter_one_story_completions() -> Dictionary:
 	return HUNT_CHAPTER_ONE.completion_view(int(model.state.get("hunt_cleared", 0)), raw if raw is Dictionary else {})
 
 
+func chapter_six_hint()->String:
+	if chapter_six_lock().is_empty():return "제6장 해금  ·  단군왕검"
+	if model.chief_level()<5:return "마을에서 촌장집을 Lv.5로 올려 주세요"
+	if int(model.state.get("river_neighbor",0)) not in [1,2]:return "월드맵에서 이웃 마을 한 곳과 합류하세요"
+	if not model.state.get("river_integrated",false):return "월드맵에서 강나루 마을을 통합하세요"
+	return "사냥터에서 5-10을 클리어하세요"
+
 func chapter_six_lock(_assuming_acceptance:=false)->String:
 	if chapter_one_story_completions().get("ch6-01",false) or int(model.state.get("hunt_entered_chapter",1))>=6:return ""
 	var missing:=PackedStringArray()
 	if not chapter_one_story_completions().get("ch5-10",false):missing.append("5-10 승리")
 	if model.chief_level()<5:missing.append("촌장집 Lv.5 완공")
 	if int(model.state.get("river_neighbor",0)) not in [1,2]:missing.append("이웃 마을 합류")
-	elif not model.state.get("river_integrated",false) and not model.state.get("ch6_preview_accepted",false):
+	elif not model.state.get("river_integrated",false):
 		missing.append("강나루 마을 통합")
 	return "" if missing.is_empty() else "필요 조건  ·  "+" / ".join(missing)
 
@@ -3673,6 +3680,23 @@ func prepare_next_hunt() -> void:
 	var next := next_hunt_stage_id()
 	if next >= 0:
 		_prepare_hunt_stage(next)
+
+func continue_after_river()->void:
+	if screen!="hunt" or hunt_stage!=150 or not is_instance_valid(hunt) or not hunt.result_shown or hunt.rules.outcome!="win":return
+	if not chapter_one_story_completions().get("ch5-10",false):return
+	if hunt_stage_is_unlocked(151):
+		if not remember_hunt_setup():return
+		hunt=null
+		hunt_stage=151
+		hunt_prey_id=_hunt_lead_species(151)
+		show_screen("hunt_select")
+		return
+	leave_hunt_result_to_village()
+	if screen!="play" or model.chief_level()<5:return
+	var village_view:=stage
+	await get_tree().process_frame
+	if is_instance_valid(village_view) and stage==village_view and not world_map_open and can_switch_map():
+		toggle_world_map()
 
 func leave_hunt_result_to_village() -> void:
 	if screen == "hunt":

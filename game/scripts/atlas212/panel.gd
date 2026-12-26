@@ -113,6 +113,8 @@ func back():
 
 func open_page(next):
  forecast=orders.forecast(target) if next=="confirm" else {}
+ if not forecast.is_empty() and not forecast.victory:
+  forecast.win_level=orders.next_win_level(target)
  page=next
  buttons.clear()
  if is_instance_valid(app.world_map):
@@ -1104,7 +1106,7 @@ func landmark_sheet():
  if ferry:hint=NAMES[int(app.model.state.river_neighbor)]+"에서 이어진 길"
  elif allied:
   hint="강나루까지 길이 열렸습니다"
-  if not orders.integrated() and not app.model.state.get("ch6_preview_accepted",false):
+  if not orders.integrated() and app.chapter_six_lock()!="":
    hint="길게 눌러 제6장 조건 확인"
  if not land_note():tx(hint,1076,461,17,PAPER,1,1)
  if ferry and enabled() and not orders.integrated() and orders.phase()=="idle":
@@ -1144,7 +1146,11 @@ func confirmation():
   jewel(939,324,3.5,accent)
   tx("승리 예상" if win else "패배 예상",952,331,19,accent)
   tx("예상 손실  %d명"%forecast.lost,1214,331,18,PAPER,1,2)
-  tx((("첫 통합   " if target==3 else "첫 합류   ")+supply_text(target)) if win else "한결의 레벨과 장비를 확인하세요",1076,362,17,GOLD if win else DIM,1,1)
+  var note="한결의 레벨과 장비를 확인하세요"
+  if win:note=("첫 통합   " if target==3 else "첫 합류   ")+supply_text(target)
+  elif forecast.get("win_level",0)>0:
+   note="한결 Lv.%d → Lv.%d부터 승리 예상"%[HeroGrowth.read(app.model.state,"han").level,forecast.win_level]
+  tx(note,1076,362,17,GOLD if win else PAPER,1,1)
  row(410,"출정 비용","출발 후 잔량",GOLD)
  var enough=true
  for i in 3:
@@ -2083,7 +2089,7 @@ func chapter_card():
  line(x+59,y+264,x+737,y+264,Color("a7936555"))
  jewel(640,y+264,3,GOLD)
  if missing!="":
-  tx(missing,640,y+311,21,GOLD,1,1)
+  tx(app.chapter_six_hint(),640,y+311,21,GOLD,1,1)
   button("fold","월드맵으로",506,y+347,268,63,false)
  else:
   var tale="두 마을의 곡식이 한 배에 실렸습니다." if done else "기존에 열린 제6장으로 이어집니다."

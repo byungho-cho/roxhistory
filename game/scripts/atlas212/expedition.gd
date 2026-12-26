@@ -17,7 +17,7 @@ static func valid(d:Variant)->bool:
 	var mode=d.get("phase","idle")
 	if mode=="idle":return true
 	if mode not in ["out","ready","fight","won","back","failed","complete"]:return false
-	if not BuildingRules.valid_number(d.get("target"),1,3,true) or d.get("size")!=SIZE or d.get("origin") not in ["jeongok","amsa"]:return false
+	if not BuildingRules.valid_number(d.get("target"),1,3,true) or d.get("size")!=SIZE or d.get("origin") not in VillageBounds.ORIGINS:return false
 	for key in ["home","goal"]:
 		if not d.get(key) is Array or d[key].size()!=2:return false
 		for v in d[key]:
@@ -179,8 +179,9 @@ func send(now:float,target:int,home:Vector2,goal:Vector2,serial:int)->bool:
 	return write(d,next)
 
 # Shared between scouting and the real combat snapshot. No RNG or save writes.
-func set_combat_stats(d:Dictionary)->void:
-	var han:=HeroGrowth.equipped(model.state,"han",HeroGrowth.read(model.state,"han").level)
+func set_combat_stats(d:Dictionary,preview_level:int=0)->void:
+	var level_now:int=preview_level if preview_level>0 else int(HeroGrowth.read(model.state,"han").level)
+	var han:=HeroGrowth.equipped(model.state,"han",level_now)
 	var foe:=Catalog.Expansion.stats(41,0)
 	d.command=han
 	d.foe=foe
@@ -198,6 +199,16 @@ func forecast(target:int)->Dictionary:
 	var outcome:=fight(d,INF)
 	return {"victory":outcome.left>0,"lost":SIZE-outcome.left,"left":outcome.left,
 		"right":outcome.right,"turns":outcome.turn}
+
+# Calculated only when opening a losing forecast. Use the same troops, gear and combat rules.
+func next_win_level(target:int)->int:
+	if target<1 or target>rules.defenders.size() or not rules.approved or not has_leader():return 0
+	var current:=int(HeroGrowth.read(model.state,"han").level)
+	for lv in range(current+1,HeroGrowth.cap(model.state,"han")+1):
+		var d:={"start":0.0,"size":SIZE,"enemy":int(rules.defenders[target-1])}
+		set_combat_stats(d,lv)
+		if fight(d,INF).left>0:return lv
+	return 0
 
 func begin(now:float)->bool:
 	if phase()!="ready":return false
