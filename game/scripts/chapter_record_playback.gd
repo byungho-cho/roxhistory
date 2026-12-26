@@ -214,6 +214,9 @@ static func button_text_ink_bounds(button:Button,font:Font,px:int)->Rect2:
 		cursor+=font.get_char_size(character.unicode_at(0),px).x
 	return box if has_ink else Rect2(start-Vector2(0,font.get_ascent(px)),Vector2(width,font.get_height(px)))
 
+func _refit_first(source_size:Vector2,speaker:Control):
+	if is_instance_valid(speaker):layout_first(bar303.get_parent_control().size,source_size,speaker)
+
 func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) -> void:
 	if view_size.x <= 0.0 or view_size.y <= 0.0:
 		return
@@ -233,6 +236,8 @@ func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) ->
 	skip.position = Vector2(controls.end.x-ink.end.x,controls.position.y-ink.position.y)
 	fast.position = controls.end - texture_ink_bounds(fast.arrows.get_child(0)).end
 	if bar303:
+		if not bar303.refit_requested.has_connections():
+			bar303.refit_requested.connect(_refit_first.bind(source_size,speaker))
 		bar303.fit(screen_safe)
 		pause_target.offset_bottom=minf(0.,bar303.position.y-46.*bar303.scale.y-picture.end.y)
 		fast.size=Vector2(108,minf(98.,(screen_safe.end.y-bar303.position.y)/bar303.scale.y+19.))*bar303.scale

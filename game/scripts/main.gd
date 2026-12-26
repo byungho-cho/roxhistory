@@ -846,6 +846,7 @@ func title_screen() -> void:
 	opening_reveal.hide()
 	opening_bar=FilmBar.new()
 	opening_bar.setup(stage,reduced_ui_motion(),next_opening)
+	opening_bar.refit_requested.connect(fit_opening_skip)
 	opening_bar.speed_changed.connect(func(speed):opening.speed_scale=speed)
 	opening_bar.add_skip(finish_opening,freeze_title,"다음 실행 때 다시 볼 수 있습니다.")
 	fit_opening_skip()
@@ -1342,6 +1343,7 @@ func intro_screen() -> void:
 	else:
 		intro_bar=FilmBar.new()
 		intro_bar.setup(stage,reduced_ui_motion(),next_intro_section)
+		intro_bar.refit_requested.connect(fit_intro_video)
 		intro_bar.speed_changed.connect(intro_rate)
 		intro_bar.add_skip(finish_intro,freeze_intro,"도입 영상을 마치고 게임을 시작합니다.")
 		intro_player.loop=false

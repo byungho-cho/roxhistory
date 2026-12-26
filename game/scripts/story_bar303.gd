@@ -47,8 +47,12 @@ func setup(parent:Control,low:bool,action:Callable=Callable(),seekable:=false):
 		next_button.released.connect(_release.bind(action))
 		add_child(next_button)
 
+signal refit_requested
+var output_size:=Vector2i.ZERO
+
 func fit(bounds:Rect2):
 	if not bounds.has_area():return
+	if is_inside_tree():output_size=get_window().size
 	var factor=minf(bounds.size.x/1280.,bounds.size.y/720.)
 	scale=Vector2.ONE*factor
 	caption_line=bounds.position+Vector2(52.,59.)*factor
@@ -162,6 +166,10 @@ var message:String
 var caption_line:=Vector2.ZERO
 
 func _process(dt):
+	# A resolution-only change may leave the logical Control size unchanged.
+	if output_size!=Vector2i.ZERO and output_size!=get_window().size:
+		output_size=get_window().size
+		refit_requested.emit()
 	if next_button and next_button.pointer!=HoldArea.NONE:
 		elapsed+=dt
 		if elapsed>=.35 and rate==1.:

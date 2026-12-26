@@ -84,6 +84,7 @@ func controls():
 		else:total303=[21.,40.5,38.,48.75][int(clip.right(1))-1]
 		bar303=Bar303.new()
 		bar303.setup(film_panel,app.reduced_ui_motion(),advance303,archive and not live and not sequence_mode and not standalone)
+		bar303.refit_requested.connect(fit_movie)
 		bar303.seek_to.connect(seek303)
 		bar303.speed_changed.connect(change_speed303)
 		bar303.add_skip(finish.bind(false),freeze303,"해동도감에서 다시 볼 수 있습니다." if movie_id==4 else "해동여지도에서 다시 볼 수 있습니다.")

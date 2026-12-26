@@ -80,6 +80,7 @@ func _ready():
 	tap.pressed.connect(toggle_movie)
 	resized.connect(fit)
 	bar.setup(self,app.reduced_ui_motion(),skip,replay_only)
+	bar.refit_requested.connect(fit)
 	bar.seek_to.connect(seek)
 	bar.speed_changed.connect(func(rate):
 		movie.speed_scale=rate
