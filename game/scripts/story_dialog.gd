@@ -1,4 +1,5 @@
 extends Control
+const Trim=preload("res://scripts/popup_trim.gd")
 ## Screen-local parchment replacement. The host owns all actions and dismissal.
 const V = preload("res://scripts/village_ui.gd")
 const FIRST = "res://tutorial_art/first-light.png"
@@ -9,6 +10,9 @@ const HOME = ["122726","284941","c79b61","ffdc93","dfece3"]
 const WILD = ["101e33","234460","83abc5","abdef9","dce9f9"]
 const BOOK = ["2a1d1b","573a2c","c79558","f7cf86","f5e6cf"]
 const CONTEXT = {
+ "diagnostic":["설정  ·  진단 기록",VILLAGE,HOME],
+ "restart":["해동록  ·  다시 시작",FIRST,HOME],
+ "leave":["해동록  ·  여정 마치기",VILLAGE,HOME],
  "exit":["마을  ·  여정 마치기",VILLAGE,HOME],
  "new":["마을  ·  새 여정",VILLAGE,HOME],
  "save":["마을  ·  진행 상황","res://assets/ui/forest-selection-preview/forest.webp",HOME],
@@ -144,7 +148,7 @@ func decorate(id:String,extent:Vector2,heading:String,callback:Callable=Callable
   volume.mouse_filter=Control.MOUSE_FILTER_IGNORE
   add_child(volume)
  if id!="patch":
-  caption(self,info[0],Rect2(53,15,320,26),15,accent)
+  caption(self,info[0],Rect2(53,18,320,26),15,accent)
   var l:=caption(self,heading,Rect2(31,39,extent.x-64,48),29,Color("fff4d9"),850)
   while l.get_minimum_size().x>extent.x*.79 and l.get_theme_font_size("font_size")>21:
    l.add_theme_font_size_override("font_size",l.get_theme_font_size("font_size")-1)
@@ -152,9 +156,11 @@ func decorate(id:String,extent:Vector2,heading:String,callback:Callable=Callable
  else:
   line_at=0.
   mat.set_shader_parameter("intensity",.42)
+ if id not in ["exit","leave"]:
+  Trim.rim(self,"midnight" if id in ["cinema","intro","film"] else "story")
  if callback.is_valid():
   close_button=HudButtons.create_modal_close(self,callback,title_id,1.,54.)
-  V.close(close_button,22.)
+  Trim.cross(close_button,25.)
  resized.connect(reflow)
  reflow()
 
@@ -170,7 +176,7 @@ func jewel(p:Vector2,r:float,c:Color)->void:
  draw_colored_polygon(PackedVector2Array([p+Vector2(-r,0),p+Vector2(0,-r),p+Vector2(r,0),p+Vector2(0,r)]),c)
 
 func _draw()->void:
- if kind.is_empty():return
+ if kind.is_empty() or kind in ["exit","leave"]:return
  var bounds:=Rect2(Vector2.ZERO,size)
  var base:=V.plate(bg,rim,16,14)
  base.set_border_width_all(2)
@@ -179,9 +185,9 @@ func _draw()->void:
  for i in 102:
   draw_rect(Rect2(8,10+i,size.x-16,1),Color(high,.68*pow(1.-i/102.,1.6)))
  if line_at>0:
-  jewel(Vector2(38,29),7,rim)
-  jewel(Vector2(38,29),4,bg)
-  jewel(Vector2(38,29),2.5,accent)
+  jewel(Vector2(38,31),7,rim)
+  jewel(Vector2(38,31),4,bg)
+  jewel(Vector2(38,31),2.5,accent)
   draw_line(Vector2(32,line_at),Vector2(size.x-32,line_at),Color(rim,.46),1.,true)
   draw_line(Vector2(32,line_at),Vector2(110,line_at),accent,1.5,true)
   jewel(Vector2(112,line_at),3.,accent)
@@ -189,18 +195,16 @@ func _draw()->void:
   jewel(Vector2(x,size.y-19),3.,rim)
 
 func style_action(b:Button,alternate:bool,warning:=false)->void:
- V.action(b,alternate)
+ var alt:="blue" if kind in ["cinema","intro","film"] else "ink" if kind in ["record","museum"] else "teal"
+ Trim.face(b,"red" if warning else alt if alternate else "gold")
  feedback(b,not alternate)
- if alternate or warning:
-  var tone:=high.lerp(bg,.35) if alternate else Color("8f3929")
-  for state in ["normal","hover","pressed","focus"]:
-   var fill:=tone.lightened(.09) if state=="hover" else tone.darkened(.17) if state=="pressed" else tone
-   b.add_theme_stylebox_override(state,V.plate(fill,Color(ink,.42) if alternate else Color("efa46c"),9,2))
-  for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:b.add_theme_color_override(key,Color("fff4dd"))
  b.add_theme_font_size_override("font_size",18)
  b.add_theme_font_override("font",font(800))
 
 func open(app,id:String,heading:String,message:String,actions:Array,dismiss:Callable,local_layer:Control=null)->ScrollContainer:
+ if id=="leave":
+  heading="여정을 마칠까요?"
+  message="해동록을 종료합니다."
  var detail:=""
  match id:
   "intro":
@@ -220,13 +224,19 @@ func open(app,id:String,heading:String,message:String,actions:Array,dismiss:Call
     heading="이웃 마을과 합류할까요?"
     message="합류하면 강나루까지 길이 열립니다."
   "gate":message="신당을 완공하면 반구대 돌문이 열립니다."
- var extended:=not detail.is_empty() or id in ["save","six_unlock"]
+ var extended:=not detail.is_empty() or message.contains("\n") or id in ["save","six_unlock","diagnostic","neighbor","river_union"]
  var width:=560.
  var height:=294. if extended else 250.
  var container:Control=local_layer if local_layer else app.overlay
  container.set_meta("prompt_card",true)
  container.add_child(self)
  decorate(id,Vector2(width,height),heading,dismiss)
+ if id in ["exit","leave"]:
+  panorama.hide()
+  var shell=Trim.layer(self,Rect2(Vector2.ZERO,size),"frame","leave")
+  move_child(shell,0)
+  var mark=Trim.layer(self,Rect2(29,22,18,18),"mark")
+  mark.draw.connect(func():mark.gem(Vector2(9,9),5.))
  var shade:=container.get_node("ModalBackdrop") as ColorRect
  shade.color=Color("040a12aa")
  var reader:=ScrollContainer.new()
@@ -259,11 +269,14 @@ func open(app,id:String,heading:String,message:String,actions:Array,dismiss:Call
   var label_text:String=a.text
   if i==1:
    label_text={"record":"건너뛰기","film":"시청 종료","neighbor":"합류하기","exit":"게임 종료"}.get(id,label_text)
-  var b:Button=app.button(bar,label_text,commit_action.bind(app,a.action,i==1 and id!="exit",container),false,"","")
+  var b:Button=app.button(bar,label_text,commit_action.bind(app,a.action,i==1 and id not in ["exit","leave"],container),false,"","")
   b.name="Action%d"%i
   b.disabled=a.get("disabled",false)
   b.custom_minimum_size=Vector2(241,52)
-  style_action(b,i==0 and actions.size()>1,id=="new" and i==1)
+  if id in ["exit","leave"]:Trim.paint_button(b,"red" if i==1 else "teal",19)
+  elif id in ["cinema","film","intro"] and message.contains("보상") and actions.size()==2:
+   style_action(b,label_text!="계속 보기")
+  else:style_action(b,i==0 and actions.size()>1,id in ["new","leave"] and i==1)
  container.resized.connect(fit.bind(container,app))
  fit(container,app)
  introduce(self)

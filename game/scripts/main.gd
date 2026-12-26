@@ -439,7 +439,8 @@ func relayout() -> void:
 	var history_scroll := 0
 	var history_after_update := false
 	if not history_version.is_empty():
-		history_scroll = overlay.get_node("UpdateNotesPanel").scroll.scroll_vertical
+		var reading := overlay.find_child("UpdateHistoryScroll",true,false) as ScrollContainer
+		if reading:history_scroll = reading.scroll_vertical
 		history_after_update = overlay.get_meta("update_history_after_update",false)
 	var guide_pages:Array[Dictionary]=[]
 	var guide_actions:Array[Callable]=[]
@@ -472,8 +473,8 @@ func relayout() -> void:
 		overlay.completions=guide_actions
 	elif not history_version.is_empty():
 		show_version_notes(history_version,history_after_update)
-		var history = overlay.get_node("UpdateNotesPanel")
-		history.scroll.set_deferred("scroll_vertical",history_scroll)
+		var history := overlay.find_child("UpdateHistoryScroll",true,false) as ScrollContainer
+		if history:history.set_deferred("scroll_vertical",history_scroll)
 
 func clear_children(node: Node, keep:Node=null) -> void:
 	for child in node.get_children():
@@ -3101,7 +3102,7 @@ func export_performance_logs()->void:
 			show_error("다운로드 폴더에 저장하지 못했습니다. 최신 APK와 Android 10 이상이 필요합니다.")
 			return
 		destination="다운로드/"+zip.get_file()
-	show_modal("진단 기록 저장 완료",destination,[{"text":"확인","action":show_development_settings}])
+	story_prompt("diagnostic","진단 기록 저장 완료",destination,[{"text":"확인","action":show_development_settings}])
 
 func set_performance_diagnostics(enabled:bool)->void:
 	var previous:=PerformanceDiagnostics.enabled(settings)
@@ -3187,6 +3188,10 @@ func show_about() -> void:
 func story_prompt(kind:String,title:String,body:String,actions:Array,compact:=false,preserve_work:=false,brief:=false,panel_size:=Vector2.ZERO,confirmation:=false)->ScrollContainer:
 	return show_modal(title,body,actions,compact,preserve_work,brief,panel_size,confirmation,false,"popup_open","",kind)
 
+func modal_depth() -> int:
+	if screen in ["hunt","hunt_select"]:return 3100
+	return 80 if screen=="play" else 50
+
 func _open_modal_layer(dismiss: Callable, compact: bool, preserve_work: bool, opening_cue: String, story_kind: String) -> void:
 	if is_instance_valid(region_selection):region_selection.cancel_input()
 	if gestures: gestures.clear()
@@ -3206,7 +3211,7 @@ func _open_modal_layer(dismiss: Callable, compact: bool, preserve_work: bool, op
 		if not opening_cue.is_empty():audio.cue(opening_cue)
 	else:
 		audio.cue("prompt_warn" if story_kind in ["intro","new","save"] else "prompt_page" if story_kind in ["museum","record"] else "prompt_open")
-	overlay = Control.new();overlay.z_index=50
+	overlay = Control.new();overlay.z_index=modal_depth()
 	overlay.set_meta("fade_modal",true)
 	overlay.modulate.a = 0.0
 	ui.add_child(overlay)
@@ -3309,7 +3314,7 @@ func show_character_guide(title:String,body:String,after:Callable=Callable(),pla
 		overlay.village_step=village_step
 	else:
 		overlay=CharacterGuide.new(self,title,body)
-	overlay.z_index=50;ui.add_child(overlay);sync_audio()
+	overlay.z_index=modal_depth();ui.add_child(overlay);sync_audio()
 	if after.is_valid():overlay.completions.append(after)
 	if play_sound:
 		if village_step==-2:audio.cue("guide_open")
@@ -3342,7 +3347,7 @@ func retire_modal(closing: Control) -> void:
 	if closing.has_meta("story_exit") and not reduced_ui_motion():
 		closing.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_DISABLED
 		closing.set_process(false)
-		closing.z_index=49
+		closing.z_index=modal_depth()-1
 		var farewell:=closing.create_tween().set_parallel(true)
 		farewell.tween_property(closing,"modulate:a",0.,.16).set_delay(.08)
 		farewell.tween_property(closing.layout,"position:y",closing.layout.position.y+14.,.16).set_delay(.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -3354,7 +3359,7 @@ func retire_modal(closing: Control) -> void:
 		if fade_in.is_valid():fade_in.kill()
 		closing.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 		closing.process_mode = Node.PROCESS_MODE_DISABLED
-		closing.z_index = 49
+		closing.z_index = modal_depth()-1
 		var fade := closing.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		if closing.has_meta("prompt_card") and not reduced_ui_motion():
 			var target:=closing.get_node_or_null("StoryPanel")
@@ -4178,8 +4183,8 @@ func go_back() -> void:
 	elif screen == "region": show_screen("chapter")
 	elif screen == "chapter": show_screen("title")
 	else:
-		var quit_notice := show_modal("여정을 나갈까요?","앱을 종료합니다.",[{"text":"돌아가기","action":close_modal},{"text":"종료","action":_quit_after_windows_cleanup}],false,false,false,Vector2(410,232),true)
-		quit_notice.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		story_prompt("leave","여정을 나갈까요?","앱을 종료합니다.",[
+			{"text":"돌아가기","action":close_modal},{"text":"종료","action":_quit_after_windows_cleanup,"primary":true}])
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(windows_idle_layer):
@@ -4246,29 +4251,34 @@ func show_windows_idle_notice(message: String) -> void:
 		holder.mouse_filter = Control.MOUSE_FILTER_STOP
 		windows_idle_layer.add_child(holder)
 		holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var shade:=ColorRect.new()
+		shade.color=Color("040c11a8")
+		shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		windows_idle_layer.add_child(shade)
+		windows_idle_layer.move_child(shade,0)
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var panel := PanelContainer.new()
-		var paper := QuestRewards.paper_style()
-		paper.set_content_margin_all(0)
-		panel.add_theme_stylebox_override("panel",paper)
 		holder.add_child(panel)
-		var padding := MarginContainer.new()
-		for side in ["top","bottom","left","right"]:
-			padding.add_theme_constant_override("margin_"+side,SharedPopupArt.INSET)
-		panel.add_child(padding)
+		Skin201.frame(panel,28,true)
 		var content := VBoxContainer.new()
-		content.custom_minimum_size.x = 320
-		content.add_theme_constant_override("separation",14)
-		padding.add_child(content)
-		windows_idle_label = label(content,"",18,Color("49321e"))
+		content.custom_minimum_size.x = 424
+		content.add_theme_constant_override("separation",15)
+		panel.add_child(content)
+		var title:=label(content,"자동 종료 안내",24,Skin201.GOLD)
+		title.add_theme_font_override("font",VillageHudArt.font())
+		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		windows_idle_label=paragraph(content,"",18,Skin201.IVORY)
 		windows_idle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var buttons := HBoxContainer.new()
-		buttons.alignment = BoxContainer.ALIGNMENT_END
 		buttons.add_theme_constant_override("separation",12)
 		content.add_child(buttons)
-		var cancel := button(buttons,"취소",func(): reset_windows_idle(Time.get_ticks_msec()),false,"","")
-		cancel.custom_minimum_size = Vector2(110,42)
-		windows_idle_confirm = button(buttons,"확인",confirm_windows_idle_exit,true,"","")
-		windows_idle_confirm.custom_minimum_size = cancel.custom_minimum_size
+		var cancel := button(buttons,"계속하기",func(): reset_windows_idle(Time.get_ticks_msec()),false,"","")
+		windows_idle_confirm = button(buttons,"저장 후 종료",confirm_windows_idle_exit,true,"","")
+		for b in [cancel,windows_idle_confirm]:
+			b.custom_minimum_size=Vector2(170,49)
+			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			Skin201.action(b,b!=cancel)
+			b.add_theme_font_size_override("font_size",18)
 	if windows_idle_label.text != message: windows_idle_label.text = message
 
 func _go_to_title_from_village() -> void:
@@ -4279,7 +4289,7 @@ func _go_to_title_from_village() -> void:
 	title_restart_requested = true
 	if not _restart_application_for_update():
 		title_restart_requested = false
-		show_modal("다시 시작","게임을 다시 열지 못했습니다. 한 번 더 눌러 주세요.",[{"text":"확인","action":close_modal}])
+		story_prompt("restart","다시 시작","게임을 다시 열지 못했습니다. 한 번 더 눌러 주세요.",[{"text":"확인","action":close_modal}])
 
 func _restart_application_for_update() -> bool:
 	if screen in ["hunt","hunt_select"] and not remember_hunt_setup(): return false

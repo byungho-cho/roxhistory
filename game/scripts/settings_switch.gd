@@ -1,7 +1,6 @@
 class_name SettingsSwitch
 extends DemoButton
 
-const ON_KNOB := preload("res://assets/ui/d0052/switch-knob-on.svg")
 const OFF_KNOB := preload("res://assets/ui/d0052/switch-knob-off.svg")
 var knob: TextureRect
 var enabled_state := false
@@ -22,11 +21,12 @@ func _ready() -> void:
 
 func show_state(enabled: bool) -> void:
 	enabled_state = enabled
-	text = "ON" if enabled else "OFF"
+	text = "켜짐" if enabled else "꺼짐"
+	accessibility_name = str(get_meta("setting_title",""))+" "+text
 	alignment = HORIZONTAL_ALIGNMENT_LEFT if enabled else HORIZONTAL_ALIGNMENT_RIGHT
 	var skin := StyleBoxFlat.new()
-	skin.bg_color = Color("a3dd26") if enabled else Color("202225")
-	skin.border_color = Color("659419") if enabled else Color("45484b")
+	skin.bg_color = Color("976528") if enabled else Color("112223")
+	skin.border_color = Color("ffdb95") if enabled else Color("64817d")
 	skin.shadow_color = Color(0,0,0,.16)
 	skin.shadow_size = 2
 	skin.shadow_offset = Vector2(0,1)
@@ -38,9 +38,10 @@ func show_state(enabled: bool) -> void:
 	skin.content_margin_right = 18
 	for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
 		add_theme_stylebox_override(state,skin)
-		add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("1f2d08") if enabled else Color("fff4dd"))
+		add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("fff4dd") if enabled else Color("c2d2ca"))
 	if not is_instance_valid(knob): return
-	knob.texture = ON_KNOB if enabled else OFF_KNOB
+	knob.texture = OFF_KNOB
+	knob.self_modulate = Color("fff2c9") if enabled else Color("aebfb9")
 	position_knob()
 
 func position_knob() -> void:

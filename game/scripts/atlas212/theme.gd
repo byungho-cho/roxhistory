@@ -1,4 +1,5 @@
 extends Node2D
+const Trim=preload("res://scripts/popup_trim.gd")
 var regular=FontVariation.new()
 var bold=FontVariation.new()
 var buttons={}
@@ -121,6 +122,7 @@ func row(y,label,val,col=PAPER):
  tx(val,1219,y,20,col,1,2)
 func sheet(title,cat,y,end=588):
  box(900,y,352,end-y,Color("0d1925fc"),Color("c9a26a"),16,true)
+ box(904,y+4,344,end-y-8,Color.TRANSPARENT,Color("c9a26a60"),13)
  bevel(905,y+5,342,99,11,Color("223b4c"),Color("101d29"),Color.TRANSPARENT)
  line(922,y+5,1230,y+5,Color("ffe8b154"))
  jewel(919,y+36,3.4,GOLD)
@@ -132,12 +134,8 @@ func sheet(title,cat,y,end=588):
   var a=1243
   var cy=y+12
   buttons["fold"]=Rect2(a-34,cy-34,68,68)
-  draw_circle(Vector2(a,cy+2),25,Color("261909"),true,-1,true)
-  draw_circle(Vector2(a,cy),24,Color("d9ae68"),true,-1,true)
-  draw_circle(Vector2(a,cy),21.5,Color("142434") if pressed!="fold" else Color("815d36"),true,-1,true)
-  draw_arc(Vector2(a,cy),18,0,TAU,50,Color("926b3f"),1,true)
-  line(a-7,cy-7,a+7,cy+7,PAPER,3)
-  line(a-7,cy+7,a+7,cy-7,PAPER,3)
+  var radius=24 if pressed=="fold" else 26
+  draw_texture_rect(Trim.CROSS,Rect2(a-radius,cy-radius,radius*2,radius*2),false)
 func banner_glyph(n,p,team):
  var main=Color("125b84") if team else Color("a83424")
  var fold=Color("0d3f62") if team else Color("812115")

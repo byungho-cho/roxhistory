@@ -1,4 +1,5 @@
 extends Control
+const Trim=preload("res://scripts/popup_trim.gd")
 const Tempo := preload("res://scripts/combat_action_tempo.gd")
 const HeroPortraits := preload("res://scripts/hero_portrait_art.gd")
 
@@ -2248,13 +2249,14 @@ func _open_battle_pause(with_cue:bool) -> void:
 	pause_actions.position = size*.5
 	pause_actions.scale = canvas.scale
 	exit_shade.size = size
+	Trim.layer(pause_actions,Rect2(-192,-190,384,350),"frame","battle")
 	app.picture(pause_actions,preload("res://assets/ui/d0090/pause_emblem.svg"),Rect2(-45,-160,90,90))
 	caption(pause_actions,"전투 일시정지",Rect2(-220,-58,440,42),32,Color("f5deb2"))
 	pause_continue = make_button(pause_actions,"",Rect2(-143,6,286,45.5),resume_battle)
 	pause_continue.name = "ContinueBattle"
 	pause_continue.accessibility_name = "전투 재개"
 	clear_button_art(pause_continue)
-	app.picture(pause_continue,preload("res://assets/ui/d0090/pause_resume_plate.svg"),Rect2(0,0,286,45.5))
+	Trim.face(pause_continue,"gold")
 	caption(pause_continue,"전투 재개",Rect2(0,0,286,45.5),22,Color("382719"))
 	pause_end = preload("res://scripts/battle_exit_slider.gd").new()
 	pause_end.name = "ExitBattleSlider"

@@ -1,4 +1,5 @@
 extends Control
+const Trim=preload("res://scripts/popup_trim.gd")
 
 const LIGHT:=preload("res://scripts/first_guide.gdshader")
 const LAND:=preload("res://scripts/guide_scenery.gdshader")
@@ -184,17 +185,7 @@ func make_choice(skip:bool,rect:Rect2)->void:
 	book.add_child(key)
 	var bounds:=Rect2(Vector2.ZERO,key.size)
 	if skip:
-		var metal:=StyleBoxFlat.new()
-		metal.bg_color=Color("20353a")
-		metal.set_border_width_all(1)
-		metal.border_color=Color("bd9c66")
-		metal.set_corner_radius_all(6)
-		metal.shadow_size=3
-		metal.shadow_color=Color("0413189c")
-		metal.shadow_offset=Vector2(0,3)
-		key.draw.connect(func():
-			key.draw_style_box(metal,bounds.grow(-2))
-			key.draw_rect(bounds.grow(-6),Color("e5c9883d"),false,1,true))
+		Trim.face(key,"teal",false)
 		caption(key,key.accessibility_name,bounds,21,FigmaArt.BODY,Color("f1deb6"))
 	else:
 		var action:TextureRect=app.picture(key,GOLD_KEY,bounds)

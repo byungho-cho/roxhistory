@@ -122,7 +122,7 @@ class Opening extends Control:
 			draw_line(Vector2(SPINE, bounds.position.y),Vector2(SPINE, bounds.end.y),Color(0.30,0.17,0.10,depth*.45),2.0,true)
 
 
-func open_motion(owner: Control, target_canvas: Control, index: int, shade: ColorRect) -> void:
+func open_motion(owner: Control, target_canvas: Control, index: int, shade: ColorRect, completed: Callable) -> void:
 	var opening := Opening.new()
 	opening.name = "HaedongBookOpening"
 	opening.size = DESIGN
@@ -160,7 +160,11 @@ func open_motion(owner: Control, target_canvas: Control, index: int, shade: Colo
 		opening.rotation_progress = t
 		opening.queue_redraw()
 	,0.0,1.0,.64)
-	await travel.finished
-	target_canvas.reparent(owner,false)
-	opening.hide()
-	opening.queue_free()
+	# Closing during the book lift frees opening and its bound tween together.
+	travel.tween_callback(func():
+		if not is_instance_valid(owner) or owner.is_queued_for_deletion():return
+		target_canvas.reparent(owner,false)
+		opening.hide()
+		opening.queue_free()
+		if completed.is_valid():completed.call()
+	)

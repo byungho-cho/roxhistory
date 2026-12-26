@@ -1,5 +1,7 @@
 class_name DevelopmentSettings
 extends RefCounted
+const Trim=preload("res://scripts/popup_trim.gd")
+const FieldUI=preload("res://scripts/field_skin.gd")
 
 # Add future options here; rows share the same scrollable list and touch sizes.
 static func entries(app:Node)->Array[Dictionary]:
@@ -55,9 +57,18 @@ static func entries(app:Node)->Array[Dictionary]:
 	return rows
 
 static func open(app:Node)->void:
-	var scroll:ScrollContainer=app.show_modal("개발 설정","",[
-		{"text":"돌아가기","action":app.show_game_settings}],false,true,false,Vector2(920,590))
-	preload("res://scripts/game_settings_menu.gd").detail_header(app,scroll,"DevelopmentBack")
+	var ui:=FieldUI.new(app)
+	ui.begin("개발 설정",518.,app.show_game_settings,"ModalClose","DevelopmentBack")
+	var scroll:=DevelopmentSettingsScroll.new()
+	ui.panel.add_child(scroll)
+	scroll.position=Vector2(33,166)
+	scroll.size=Vector2(654,304)
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	var bar:=scroll.get_v_scroll_bar()
+	bar.custom_minimum_size.x=6
+	bar.add_theme_stylebox_override("scroll",FieldUI.V.plate(ui.tile,ui.tile,4))
+	for st in ["grabber","grabber_highlight","grabber_pressed"]:
+		bar.add_theme_stylebox_override(st,FieldUI.V.plate(ui.edge,ui.edge,4))
 	scroll.name="DevelopmentSettingsScroll"
 	scroll.follow_focus=true
 	populate(app,scroll,entries(app))
@@ -65,19 +76,26 @@ static func open(app:Node)->void:
 	tabs.name="DevTabs"
 	tabs.add_theme_constant_override("separation",10)
 	scroll.get_parent().add_child(tabs)
-	scroll.get_parent().move_child(tabs,scroll.get_index())
+	tabs.position=Vector2(33,101)
+	tabs.size=Vector2(654,50)
 	for i in 3:
 		var tab:Button=app.button(tabs,["마을·건설","성능·진단","초기화"][i],show_tab.bind(scroll,tabs,i),false,"","debug_click")
 		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		tab.custom_minimum_size=Vector2(140,48)
 		tab.add_theme_font_size_override("font_size",20)
+		tab.add_theme_font_override("font",FieldUI.Ink.typeface(730))
 	show_tab(scroll,tabs,0)
 	var padding:=Control.new();padding.custom_minimum_size=Vector2(1,8)
 	scroll.get_node("SettingsList").add_child(padding)
 
 static func show_tab(scroll,tabs,index):
 	for tab in tabs.get_children():
-		SharedPopupArt.button_style(tab,"wood","gold" if tab.get_index()==index else "blue")
+		var active:bool=tab.get_index()==index
+		for st in ["normal","hover","pressed","focus"]:
+			var fill:=Color("5b4827" if active else "223735")
+			tab.add_theme_stylebox_override(st,FieldUI.V.plate(fill.lightened(.07) if st=="hover" else fill.darkened(.1) if st=="pressed" else fill,Color("ebc37c" if active else "506562"),9))
+		for st in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+			tab.add_theme_color_override(st,Color("ffe0a4" if active else "d3e1da"))
 	for row in scroll.get_node("SettingsList").get_children():
 		var key=str(row.name)
 		var group=1 if key.begins_with("Performance") else (2 if key.contains("Reset") else 0)
@@ -95,7 +113,7 @@ static func populate(app:Node,scroll:ScrollContainer,settings:Array[Dictionary])
 		panel.custom_minimum_size.y=56
 		panel.name=setting.id+"Row"
 		var style:=StyleBoxFlat.new()
-		style.bg_color=Color("7c54241a")
+		style.bg_color=Color("213635")
 		style.set_corner_radius_all(8)
 		style.set_content_margin_all(6)
 		style.content_margin_top = 1
@@ -105,7 +123,8 @@ static func populate(app:Node,scroll:ScrollContainer,settings:Array[Dictionary])
 		var row:=HBoxContainer.new()
 		row.add_theme_constant_override("separation",12)
 		panel.add_child(row)
-		var title:Label=app.label(row,setting.title,19)
+		var title:Label=app.label(row,setting.title,19,Color("fff2cd"))
+		title.add_theme_font_override("font",FieldUI.Ink.typeface(640))
 		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -113,6 +132,7 @@ static func populate(app:Node,scroll:ScrollContainer,settings:Array[Dictionary])
 			var toggle:=SettingsSwitch.new()
 			toggle.name=setting.id+"Toggle"
 			toggle.compact=false
+			toggle.set_meta("setting_title",setting.title)
 			row.add_child(toggle)
 			toggle.show_state(setting.value)
 			toggle.pressed.connect(func():
@@ -129,4 +149,5 @@ static func populate(app:Node,scroll:ScrollContainer,settings:Array[Dictionary])
 			action.disabled=setting.get("disabled",false)
 			action.add_theme_font_size_override("font_size",18)
 			var destructive: bool = setting.id in ["ResetHeroGrowth","ResetProgress","FullReset","PerformanceDelete"]
-			SharedPopupArt.button_style(action,"wood","red" if destructive else "gold")
+			action.add_theme_font_override("font",FieldUI.Ink.typeface(720))
+			Trim.face(action,"red" if destructive else "gold")

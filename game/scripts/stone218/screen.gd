@@ -1,4 +1,5 @@
 extends RefCounted
+const Trim=preload("res://scripts/popup_trim.gd")
 const Run = preload("res://scripts/stone218/run.gd")
 const HERO_NAMES := {"han":"한결","uram":"우람","saebom":"새봄","gahui":"가희","bau":"바우"}
 
@@ -471,9 +472,16 @@ static func _frame(scroll:ScrollContainer)->void:
 	if x:
 		var old=x.find_child("Icon",true,false)
 		if old:old.hide()
-		x.draw.connect(close_mark.bind(x))
+		Trim.cross(x,21.)
 	title.add_theme_font_size_override("font_size",26)
 	p.draw.connect(shell.bind(p))
+	Trim.rim(p,"small")
+	var row=p.find_child("ModalActions",true,false)
+	if row:
+		for action in row.get_children():
+			if action is Button:
+				Trim.face(action,"blue" if action.text=="취소" else "red" if action.text=="바꾸고 입장" else "gold")
+				action.add_theme_font_size_override("font_size",18)
 	p.queue_redraw()
 
 static func open(app)->void:
@@ -885,7 +893,10 @@ static func summary(app,run,won,elapsed,end_hp=-1,living=-1):
 		var primary=i==actions.size()-1
 		b.size=Vector2(222 if primary else 150,58)
 		b.position=Vector2((103 if actions.size()==3 else 187)+i*166,442)
-		b.draw.connect(button70.bind(b,primary))
+		b.text=b.accessibility_name
+		b.add_theme_font_override("font",weight(b,795))
+		b.add_theme_font_size_override("font_size",21 if primary else 19)
+		Trim.face(b,"gold" if primary else "blue",primary)
 		b.pressed.connect(route71.bind(app,scene,b.name,run))
 		b.disabled=true
 		b.modulate.a=0.

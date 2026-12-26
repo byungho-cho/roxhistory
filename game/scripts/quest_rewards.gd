@@ -327,8 +327,6 @@ static func fill_cards(app:Node, cards:VBoxContainer) -> void:
 		claim.offset_top = 16
 		claim.offset_bottom = 78
 		Skin201.action(claim,true)
-		for state in ["normal","hover","pressed"]:
-			claim.add_theme_stylebox_override(state,Skin201.plate(Color("1a2621") if state=="normal" else Color("39483b"),Color("dfae5d"),10,2))
 		claim.set_meta("sample_context",in_sample(app))
 		claim.set_meta("semantic_text",FirstQuests.title(index)+" 보상 받기")
 

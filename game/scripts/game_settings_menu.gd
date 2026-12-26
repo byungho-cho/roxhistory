@@ -1,4 +1,5 @@
 extends RefCounted
+const Trim=preload("res://scripts/popup_trim.gd")
 
 const BUG := preload("res://assets/ui/settings-v141/development.svg")
 
@@ -7,10 +8,12 @@ const Field=preload("res://scripts/field_skin.gd")
 static func open(app: Node) -> void:
 	var ui:=Field.new(app)
 	ui.begin("게임 설정",518.,Callable(),"SettingsClose")
+	if not ui.hunt:
+		ui.panel.get_node("SettingsClose").accessibility_name="닫기"
 	if OS.is_debug_build() or app.test_mode or ProjectSettings.get_setting("roxhistory/development/settings_entry",false):
 		icon_button(app,ui.panel,BUG,"DevelopmentSettings",app.show_development_settings,"debug_click")
 		var dev:Control=ui.panel.get_node("DevelopmentSettings")
-		dev.position=Vector2(587,10)
+		dev.position=Vector2(583,10)
 		dev.size=Vector2(72,72)
 		dev.accessibility_name="개발 설정"
 		var bug=dev.get_node("Icon")
@@ -28,10 +31,20 @@ static func open(app: Node) -> void:
 		var row:=ui.hit(ui.panel,"Entry"+item[2],item[0],Rect2(30,y,660,76),item[3])
 		for key in ["normal","hover","pressed"]:
 			row.add_theme_stylebox_override(key, Field.V.plate(ui.tile.lightened(.08) if key!="normal" else ui.tile,Color(ui.edge,.35),10))
-		ui.channel_icon(row,item[2],Vector2(40,38))
-		ui.label(row,item[0],Rect2(82,6,530,35),21,ui.text)
-		ui.label(row,item[1],Rect2(82,40,530,28),16,ui.soft,false,500)
-		row.draw.connect(func():Field.glyph(row,Vector2(622,38),"next",ui.edge,.9))
+		if not ui.hunt:
+			var tile=Trim.layer(row,Rect2(Vector2.ZERO,row.size),"row")
+			tile.source=row
+			for sig in [row.button_down,row.button_up,row.mouse_entered,row.mouse_exited]:sig.connect(tile.queue_redraw)
+			var glyphs:=Control.new()
+			glyphs.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			row.add_child(glyphs)
+			glyphs.draw.connect(func():
+				Field.glyph(glyphs,Vector2(42,38),item[2],ui.bright,1.)
+				Field.glyph(glyphs,Vector2(624,38),"next",ui.edge,.9))
+		else:ui.channel_icon(row,item[2],Vector2(40,38))
+		ui.label(row,item[0],Rect2(82 if ui.hunt else 101,6,500,35),21,ui.text)
+		ui.label(row,item[1],Rect2(82 if ui.hunt else 101,40,500,28),16,ui.soft,false,500)
+		if ui.hunt:row.draw.connect(func():Field.glyph(row,Vector2(622,38),"next",ui.edge,.9))
 		y+=84.
 	var footer := Control.new()
 	footer.position=Vector2(31,445)
@@ -62,7 +75,8 @@ static func open(app: Node) -> void:
 	home.name = "SettingsStartScreen"
 	home.accessibility_name = "시작 화면"
 	home.custom_minimum_size = Vector2(137, SharedPopupArt.WOOD_ACTION_HEIGHT)
-	Field.V.action(home)
+	if ui.hunt:Field.V.action(home)
+	else:Trim.paint_button(home,"gold",18)
 	_anchor_footer_item(notes, 0.0, 0.0, 172.0, 48.0)
 	_anchor_footer_item(home, 1.0, -137.0, 0.0, SharedPopupArt.WOOD_ACTION_HEIGHT)
 

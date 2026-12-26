@@ -1,4 +1,5 @@
 extends Control
+const Trim=preload("res://scripts/popup_trim.gd")
 const W=preload("res://scripts/workshop_skin.gd")
 const V=preload("res://scripts/village_ui.gd")
 
@@ -265,13 +266,16 @@ func draw_confirmation():
 	var full:=Rect2(-canvas.position/canvas.scale.x,size/canvas.scale.x)
 	box(full,Color("061316be"))
 	hit("Dim",full,cancel_selection)
-	var panel:=W.frame(canvas,Rect2(333,214,614,292))
+	var panel=Trim.layer(canvas,Rect2(333,214,614,292),"frame","plain")
 	panel.mouse_filter=MOUSE_FILTER_STOP
 	art("dismantle",Rect2(600,226,80,80))
 	W.label(canvas,"%s 유물 %d개를 분해할까요?"%[pending.scope,total(pending.items)],Rect2(360,306,560,48),26)
 	W.label(canvas,"분해한 유물은 되돌릴 수 없어요",Rect2(360,358,560,38),18,W.DIM)
-	key("취소",Rect2(373,418,257,58),cancel_selection)
-	key("분해하기",Rect2(650,418,257,58),execute.bind(pending.items),true,true)
+	prize_key("취소",Rect2(373,418,257,58),cancel_selection)
+	hit("분해하기",Rect2(650,418,257,58),execute.bind(pending.items))
+	var commit:=canvas.get_child(-1) as Button
+	commit.text="분해하기"
+	Trim.paint_button(commit,"red",22)
 	hit("닫기",Rect2(904,192,64,64),cancel_selection)
 	V.close(canvas.get_node("닫기"),26.)
 
@@ -340,7 +344,7 @@ func shards():
 		sprite.hframes=4
 		sprite.frame=i%4
 		sprite.scale=Vector2.ONE*.35
-		sprite.position=Vector2(463,355)
+		sprite.position=Vector2(640,313)
 		sprite.modulate=BLUE if reward=="handaxe" else GOLD
 		canvas.add_child(sprite)
 		var t:=sprite.create_tween().set_parallel()
@@ -361,23 +365,40 @@ func codex():
 func draw_reward():
 	var relic:=reward not in ["video","forest"] and result.is_empty()
 	var color:String=Rules.COLORS.get(reward,"universal")
-	art("popup-panel",Rect2(320,139,640,442),true)
-	txt({"forest":"해동실록 2장","video":"해동실록 1장","handaxe":"전장  1-5","chopper":"전장  1-10"}[reward],Rect2(353,154,202,37),18,INK,false)
-	art("stage-accent",Rect2(353,193,85,4),true)
-	if result.is_empty():
-		art("ribbon-new-discovery" if relic else "ribbon-first-reward",Rect2(859,140,70,82))
-		txt("신규\n발견" if relic else "최초\n보상",Rect2(860,148,68,57),16,Color("222b36"))
-	txt(("구석기 시대 유물" if relic else "첫 완주 보상") if result.is_empty() else "분해 완료",Rect2(370,185,540,75),41)
-	art("reward-card",Rect2(352,270,576,182),true)
-	art("relic-"+reward if relic else "ore-"+color,Rect2(384,284,155,149))
-	txt(Rules.LABEL[reward] if relic else Rules.LABEL[color]+" 광석  ×%d"%result.get(color,20),Rect2(564,293,345,62),30,GOLD if color=="orange" else BLUE,false)
-	txt(("돌을 깨뜨려 날을 만든 도구" if relic else "가방에 넣었어요") if message=="" or not result.is_empty() else "저장 실패 · 다시 시도해 주세요",Rect2(564,361,355,47),19,MUTED,false)
-	if relic and app.menu_stage()<6:
-		button("도감 보기",Rect2(352,485,279,54),codex)
-		button("계속",Rect2(646,485,282,54),back,true,"button-primary")
-		return
-	if relic:
-		button("도감 보기",Rect2(352,485,186,54),codex)
-		button("바로 분해",Rect2(547,485,186,54),execute.bind({reward:1}),true,"quick-dismantle-button")
-	else:button("가방 보기",Rect2(352,485,279,54),app.inventory_summary)
-	button("계속",Rect2(742 if relic else 646,485,186 if relic else 282,54),back,true,"button-primary")
+	var origin:String={"forest":"해동실록 2장","video":"해동실록 1장","handaxe":"전장 1-5","chopper":"전장 1-10"}.get(reward,"해동도감")
+	var first:=result.is_empty()
+	var heading:="유물 발견" if relic else "첫 완주 보상" if first else "분해 완료"
+	var tone:=Trim.GOLD if not relic or reward=="chopper" else Trim.SKY
+	var style:="relic" if relic else "video"
+	var frame=Trim.layer(canvas,Rect2(297,79,686,562),"frame",style)
+	frame.mouse_filter=MOUSE_FILTER_STOP
+	Trim.label(canvas,origin+("   ·   구석기 시대" if relic else ""),Rect2(350,99,580,33),19,Trim.GOLD)
+	Trim.label(canvas,heading,Rect2(350,126,580,53),36,Trim.IVORY,890)
+	var halo=Trim.layer(canvas,Rect2(414,188,452,250),"halo","chopper" if relic and reward=="chopper" else style)
+	var img:=art("relic-"+reward if relic else "ore-"+color,Rect2(559,232,162,162))
+	img.pivot_offset=img.size*.5
+	if not app.reduced_ui_motion():
+		halo.sparkle()
+		var pop=img.create_tween()
+		pop.tween_property(img,"scale",Vector2.ONE*1.055,.22).from(Vector2.ONE*.76).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		pop.tween_property(img,"scale",Vector2.ONE,.14)
+	var item:String=Rules.LABEL[reward] if relic else Rules.LABEL[color]+" 광석  ×%d"%result.get(color,20)
+	Trim.label(canvas,item,Rect2(332,414,616,53),31,tone,850)
+	var failed:=message!="" and first
+	var desc:="가방에 넣었어요"
+	if relic:desc="자르고 찍는 데 쓰던 도구" if reward=="handaxe" else "날을 만들어 찍는 데 쓰던 도구"
+	if failed:desc="저장 실패 · 다시 시도해 주세요"
+	Trim.label(canvas,desc,Rect2(332,469,616,40),21,Color("ffaf94") if failed else Trim.MUTE,600)
+	if relic and app.menu_stage()>=6:
+		prize_key("도감 보기",Rect2(333,534,194,72),codex)
+		prize_key("바로 분해",Rect2(543,534,194,72),execute.bind({reward:1}))
+		prize_key("계속",Rect2(753,534,194,72),back,true)
+	else:
+		prize_key("도감 보기" if relic else "가방 보기",Rect2(333,534,298,72),codex if relic else app.inventory_summary)
+		prize_key("계속",Rect2(649,534,298,72),back,true)
+
+func prize_key(title:String,r:Rect2,action:Callable,primary:=false):
+	hit(title,r,action)
+	var b:=canvas.get_child(-1) as Button
+	b.text=title
+	Trim.paint_button(b,"gold" if primary else "teal",23)

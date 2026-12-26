@@ -413,10 +413,11 @@ func build_footer() -> void:
 		style.set_corner_radius_all(13)
 		frame.add_theme_stylebox_override("panel", style)
 		slot.add_child(frame)
-		var face := picture(frame, null, Rect2(2,2,86,86))
+		var face := picture(frame, null, Rect2(7,1,76,76))
+		face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		var stripe := ColorRect.new()
 		stripe.name = "HuntPartyNameStripe"
-		stripe.color = Color(0.0,0.0,0.0,.64)
+		stripe.color = Color(0.02,0.04,0.06,.90)
 		stripe.position = Vector2(2,64)
 		stripe.size = Vector2(86,24)
 		stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE

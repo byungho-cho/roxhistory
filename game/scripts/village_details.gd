@@ -1,4 +1,5 @@
 extends RefCounted
+const Trim=preload("res://scripts/popup_trim.gd")
 const FieldUI=preload("res://scripts/field_skin.gd")
 const V=FieldUI.V
 const W=FieldUI.W
@@ -210,7 +211,4 @@ static func confirm(app:Node,title:String,summary:String,detail:String,verb:Stri
 		btn.text=caption
 		btn.add_theme_font_override("font",FieldUI.Ink.typeface(710))
 		btn.add_theme_font_size_override("font_size",22)
-		for st in ["normal","hover","pressed","focus"]:
-			var fill:=Color("8b3729") if i else ui.tile
-			btn.add_theme_stylebox_override(st,V.plate(fill.darkened(.22) if st=="pressed" else fill.lightened(.07) if st=="hover" else fill,Color("e59773") if i else ui.edge,10))
-			btn.add_theme_color_override("font_color" if st=="normal" else "font_"+st+"_color",ui.text)
+		Trim.face(btn,"red" if i else "blue" if ui.hunt else "teal")

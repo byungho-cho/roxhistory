@@ -1,4 +1,5 @@
 extends RefCounted
+const Trim=preload("res://scripts/popup_trim.gd")
 const V=preload("res://scripts/village_ui.gd")
 const W=preload("res://scripts/workshop_skin.gd")
 const Serif=preload("res://assets/ui/hunt-prep-02e/NotoSerifKR-Bold.ttf")
@@ -59,20 +60,11 @@ static func metal(parent:Control,r:Rect2,u:=1.,divider:=0.)->Control:
 		if divider>0:
 			p.draw_line(Vector2(25*u,divider),Vector2(p.size.x-25*u,divider),Color("839ebd99"),u,true)
 	)
+	Trim.rim(p,"steel",u)
 	return p
 
 static func cross(b:Button,rad:float):
-	b.draw.connect(func():
-		var c:=b.size*.5
-		var r:=rad*(.91 if b.button_pressed else 1.)
-		b.draw_circle(c+Vector2(0,2),r+2,Color("071125bb"),true,-1,true)
-		b.draw_circle(c,r,Color("294361") if b.is_hovered() else Color("11253d"),true,-1,true)
-		b.draw_arc(c,r,0,TAU,80,STEEL,r*.085,true)
-		b.draw_arc(c,r,-2.82,-.4,42,Color("e3f3ff"),r*.075,true)
-		b.draw_arc(c,r*.84,0,TAU,72,Color("a9cae380"),r*.04,true)
-		for d in [Vector2(.315,.315),Vector2(.315,-.315)]:
-			b.draw_line(c+d*r,c-d*r,WHITE,r*.12,true)
-			for j in [1,-1]:b.draw_circle(c+d*r*j,.06*r,WHITE,true,-1,true))
+	Trim.cross(b,rad)
 
 static func glyph(o:Control,c:Vector2,i:String,t:Color,k:=1.):
 	o.draw_set_transform(c,0,Vector2.ONE*k)
@@ -158,8 +150,8 @@ func begin(title:String,height:float,back:Callable=Callable(),id:="ModalClose",b
 		panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 		metal(panel,Rect2(Vector2.ZERO,dims),1.,86.)
 	else:
-		V.frame(panel,0,true)
-		W.rule(panel,29,86,662)
+		panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+		Trim.layer(panel,Rect2(Vector2.ZERO,dims),"frame","settings")
 	var t:=label(panel,title,Rect2(102,12,516,66),31,text,true)
 	t.add_theme_font_override("font",Ink.typeface(790))
 	var ornament:=Control.new()
@@ -181,8 +173,11 @@ func begin(title:String,height:float,back:Callable=Callable(),id:="ModalClose",b
 
 func primary(title:String,cb:Callable,y:float,key:="SettingsDone",w:=158.):
 	var r:=Rect2(688-w,y,w,53)
-	W.action(panel,r,title,true,true,19)
-	hit(panel,key,title,r,cb)
+	var act:=hit(panel,key,title,r,cb)
+	act.text=title
+	act.add_theme_font_override("font",Ink.typeface(800))
+	act.add_theme_font_size_override("font_size",19)
+	Trim.face(act,"gold")
 
 func channel_icon(ctrl:Control,s:String,center:Vector2):
 	ctrl.draw.connect(func():

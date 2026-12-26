@@ -1,4 +1,5 @@
 extends Control
+const Trim=preload("res://scripts/popup_trim.gd")
 var ui
 var cards=[]
 var labels=["일섬","일격"]
@@ -133,6 +134,7 @@ func show_info(i):
  ui.place(self,panel,Rect2(835-w/2.,cards[i].position.y-h-20,w,h))
  box(panel,Rect2(0,0,w,h),Color("0e202bf9"),Color("e2bd79"),2,15,9)
  ui.add_gradient(panel,Rect2(4,4,w-8,h-8),ui.make_ramp([Color("254953"),Color("112c36"),Color("0c212c")],[0.,.5,1.]),12.)
+ Trim.rim(panel,"clip",.94)
  text(panel,labels[i],24,6,210,51,28,ivory,0)
  text(panel,"일반 스킬" if i==0 else "궁극기",211,10,140,44,21,gold)
  text(panel,"소모  %d SP"%(i+2),361,10,161,44,22,ivory,2)
@@ -519,7 +521,7 @@ func list_all(rank=0):
   if j==sort_mode:box(b,Rect2(0,0,168,54),Color("25434b"),Color("b5935c"),1,8)
   text(b,["이름별","시대별"][j],0,0,168,54,24,ivory if j==sort_mode else Color("a2bbbf"))
  var close=ui.action(head,Rect2(1494,22,130,64),"Return",dismiss)
- plate(close)
+ Trim.face(close,"teal",false)
  text(close,"닫기",0,0,130,64,26,ivory)
  listing=arr.filter(func(k):return not rank or rank_of(k)==rank)
  listing.sort_custom(func(a,b):

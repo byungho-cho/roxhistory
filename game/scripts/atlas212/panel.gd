@@ -481,7 +481,13 @@ func pick(at):
    inspect(i)
    return
 
+# Do not let cached expedition controls hover over a new dialog for .25s.
+var last_modal:=false
 func _process(dt):
+ if app.modal!=last_modal:
+  last_modal=app.modal
+  throttle=0.
+  queue_redraw()
  if home_camera(dt):
   if orders.phase()=="fight":orders.advance(Time.get_unix_time_from_system())
   queue_redraw()

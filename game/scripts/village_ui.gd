@@ -1,4 +1,5 @@
 extends RefCounted
+const Trim=preload("res://scripts/popup_trim.gd")
 ## Village panels share one brass edge, layered ink surface and tactile controls.
 const INK:=Color("122322fc")
 const TOP:=Color("192c2bf8")
@@ -76,31 +77,10 @@ static func frame(p:Control, inset:=0, warm:=false)->void:
 	var style:=plate(INK,BRASS,17,10)
 	style.set_content_margin_all(inset)
 	p.add_theme_stylebox_override("panel",style)
-	var line:=Edge.new()
-	line.amber=warm
-	p.add_child(line)
-	line.size=p.size
-	p.resized.connect(func():
-		line.size=p.size
-		line.queue_redraw())
-	p.queue_redraw()
+	Trim.rim(p,"jade" if inset==0 else "small")
 
 static func close(b:Button, radius:=26.0)->void:
-	for child in b.get_children():
-		if child is CanvasItem:child.hide()
-	b.accessibility_name="닫기"
-	b.draw.connect(func():
-		var center:=b.size*.5
-		var r:=radius*(.92 if b.button_pressed else 1.)
-		b.draw_circle(center+Vector2(0,2),r+3,Color("080c0dac"),true,-1,true)
-		b.draw_circle(center,r+1,Color("1f1d17"),true,-1,true)
-		b.draw_circle(center,r,Color("394846") if b.is_hovered() else Color("18292a"),true,-1,true)
-		b.draw_arc(center,r,0.,TAU,80,Color("bc8a50"),2.4,true)
-		b.draw_arc(center,r,-2.9,-.3,40,Color("fce1a0"),2.,true)
-		b.draw_arc(center,r-4,0.,TAU,80,Color("caa4688a"),1.,true)
-		for d in [Vector2(.32,.32),Vector2(-.32,.32)]:
-			b.draw_line(center-r*d,center+r*d,IVORY,3.,true)
-			for j in [-1,1]:b.draw_circle(center+r*d*j,1.5,IVORY,true,-1,true))
+	Trim.cross(b,radius)
 
 static func corner(panel:Control,b:Button)->void:
 	var old:=b.get_parent()
@@ -141,29 +121,9 @@ static func header_text(t:Label)->void:
 	SharedPopupArt.update_header_title(t)
 
 static func action(b:Button, alternative:=false)->void:
-	var fill:=Color("314555") if alternative else Color("e7a547")
-	var ink:=IVORY if alternative else Color("37200f")
-	for state in ["normal","hover","pressed","focus","disabled"]:
-		var base:=fill.lightened(.09) if state=="hover" else fill.darkened(.14) if state=="pressed" else fill
-		var s:=plate(Color("293736") if state=="disabled" else base, Color("536360") if state=="disabled" else Color("859ca7") if alternative else Color("ffdc88"),9,2)
-		s.border_width_top=2
-		b.add_theme_stylebox_override(state,s)
-	for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:b.add_theme_color_override(key,ink)
-	b.add_theme_color_override("font_disabled_color",Color("b9c6bd"))
+	Trim.face(b,"teal" if alternative else "gold",not b.text.is_empty())
 	b.add_theme_font_override("font",VillageHudArt.font())
 	b.add_theme_font_size_override("font_size",15)
-	b.draw.connect(func():
-		if b.disabled or b.get_meta("lacks_material",false):return
-		var bounds:=Rect2(Vector2.ZERO,b.size).grow(-4)
-		for i in 12:
-			var frac:=i/12.
-			var tone:=Color(1.,.94,.67,(1.-frac)*.27) if not alternative else Color(.64,.94,1.,(1.-frac)*.13)
-			var w:=7.-minf(4.,i)
-			b.draw_rect(Rect2(w,2.+frac*(b.size.y-4.)*.65,b.size.x-w*2.,(b.size.y-4.)*.65/12.),tone)
-		b.draw_style_box(plate(Color.TRANSPARENT,Color("d5efef30") if alternative else Color("90461366"),6),bounds)
-		b.draw_line(Vector2(10,3),Vector2(b.size.x-10,3),Color("fff6c57c"),1.0,true)
-		b.draw_line(Vector2(9,b.size.y-2),b.size-Vector2(9,2),Color("35180455"),2.,true))
-
 
 static func map_material()->ShaderMaterial:
 	var m:=ShaderMaterial.new()

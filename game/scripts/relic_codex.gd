@@ -263,7 +263,11 @@ func _open_study_book(index: int, direction := 0) -> void:
 	elif outgoing != null:
 		await _slide_open_book(outgoing, direction if direction != 0 else (-1 if index < previous else 1))
 	else:
-		await study.open_motion(self,canvas,index,study_shade)
+		study.open_motion(self,canvas,index,study_shade,_finish_study_open)
+		return
+	_finish_study_open()
+
+func _finish_study_open() -> void:
 	move_child(study_controls, -1)
 	_fit()
 	animating = false

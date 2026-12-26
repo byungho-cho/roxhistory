@@ -1,5 +1,6 @@
 class_name BuildingWorkflow
 extends Node
+const Trim=preload("res://scripts/popup_trim.gd")
 const Skin201=preload("res://scripts/village_ui.gd")
 ## Persisted building work is independent of hero movement, map and app visibility.
 var app:Node
@@ -314,80 +315,60 @@ func request_cancel(key:String,upgrade:bool)->void:
 	cancellation_confirmation=cancellation_token(key,upgrade)
 	var label_name=building_name(str(job.get("kind",key.split(":")[0])))
 	var question=label_name+(" 업그레이드를 취소할까요?" if upgrade else " 공사를 취소할까요?")
-	var content: ScrollContainer = app.show_modal(question,"",[],false,true,false,Vector2(536,324),false,false,"popup_open","m")
+	app._open_modal_layer(app.close_modal,false,true,"popup_open","")
 	cancellation_overlay=app.overlay
-	var heading_node=app.overlay.find_child("ModalTitle",true,false)
-	heading_node.set_meta("village_center",true)
-	heading_node.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	heading_node.add_theme_font_size_override("font_size",24)
-	heading_node.offset_left=42.
-	SharedPopupArt.update_header_title(heading_node)
-	var close_icon=app.overlay.find_child("ModalClose",true,false)
-	if close_icon:
-		for item in close_icon.get_children():
-			if item is CanvasItem:item.hide()
-		var disc=Control.new()
-		disc.size=Vector2(76,76)
-		disc.scale=Vector2.ONE*.59
-		disc.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		close_icon.add_child(disc)
-		disc.position=(close_icon.custom_minimum_size-disc.size*disc.scale)*.5
-		preload("res://scripts/story_medal.gd").attach(disc,false)
-	var layout := VBoxContainer.new()
-	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	layout.add_theme_constant_override("separation",12)
-	content.add_child(layout)
-	var intro := RichTextLabel.new()
-	intro.bbcode_enabled = true
-	intro.fit_content = true
-	intro.text = "[center]사용한 재료의 [color=#a52b22][b]90%[/b][/color]를 돌려드려요.[/center]"
-	intro.add_theme_color_override("default_color",Color("493220"))
-	layout.add_child(intro)
-	var table := GridContainer.new()
-	table.columns = 3
-	table.add_theme_constant_override("h_separation",16)
-	table.add_theme_constant_override("v_separation",8)
-	var inset=PanelContainer.new()
-	var tone=StyleBoxFlat.new()
-	tone.set_corner_radius_all(9)
-	tone.bg_color=Color("90532113")
-	tone.set_border_width_all(1)
-	tone.border_color=Color("965c2244")
-	tone.set_content_margin_all(10)
-	inset.add_theme_stylebox_override("panel",tone)
-	layout.add_child(inset)
-	inset.add_child(table)
-	for index in 3:
-		var heading: Label = app.label(table,["재료","사용량","돌려받는 양"][index],15,Color("125951") if index==2 else Color("493220"))
-		if index:heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		heading.add_theme_font_override("font",FigmaArt.BODY)
-	var returned := BuildingRules.cancellation_refund(job.cost)
-	for material in ["wood","stone"]:
-		var kind := HBoxContainer.new()
-		table.add_child(kind)
-		var icon: TextureRect = app.picture(kind,DemoArt.icon(material),Rect2(0,0,26,26))
-		icon.custom_minimum_size = Vector2(26,26)
-		app.label(kind,"목재" if material=="wood" else "석재",16,Color("493220"))
-		app.label(table,"%d개"%int(job.cost[material]),16,Color("493220")).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-		var amount: Label = app.label(table,"%d개"%int(returned[material]),16,Color("125951"))
-		var highlight=StyleBoxFlat.new()
-		highlight.bg_color=Color("14776b15")
-		highlight.set_corner_radius_all(5)
-		highlight.content_margin_right=6
-		amount.add_theme_stylebox_override("normal",highlight)
-		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-		amount.add_theme_font_override("font",FigmaArt.BODY)
-	var actions := app.overlay.find_child("ModalActions",true,false) as HBoxContainer
-	actions.alignment=BoxContainer.ALIGNMENT_CENTER
-	actions.get_parent().show()
+	var panel=Trim.layer(app.overlay,Rect2(0,0,562,376),"frame","cancel")
+	panel.mouse_filter=Control.MOUSE_FILTER_STOP
+	var fit:=func():
+		var room:Vector2=app.overlay.size-app.safe*2.-Vector2(52,52)
+		var k:=clampf(minf(room.x/562.,room.y/376.),.1,1.)
+		panel.pivot_offset=panel.size*.5
+		panel.position=((app.overlay.size-panel.size)*.5).round()
+		panel.scale=Vector2.ONE*k
+	app.overlay.resized.connect(fit)
+	fit.call()
+	var close=HudButtons.create_modal_close(panel,app.close_modal,"ModalClose",1.,56.)
+	close.position=Vector2(522,-15)
+	Trim.cross(close)
+	var title=Trim.label(panel,question,Rect2(38,21,486,53),25,Trim.IVORY,850)
+	title.name="ModalTitle"
+	while title.get_minimum_size().x>484 and title.get_theme_font_size("font_size")>18:
+		title.add_theme_font_size_override("font_size",title.get_theme_font_size("font_size")-1)
+	var intro=RichTextLabel.new()
+	intro.fit_content=true
+	intro.bbcode_enabled=true
+	intro.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	intro.position=Vector2(21,100)
+	intro.size=Vector2(520,38)
+	intro.add_theme_font_override("normal_font",Trim.INK.typeface(650))
+	intro.add_theme_font_size_override("normal_font_size",19)
+	intro.text="[center]사용한 재료의 [color=#ffda8f]90%[/color]를 돌려받아요[/center]"
+	panel.add_child(intro)
+	var returned:=BuildingRules.cancellation_refund(job.cost)
+	for i in 3:
+		Trim.label(panel,["재료","사용량","돌려받는 양"][i],Rect2([56,190,378][i],146,[105,132,125][i],34),16,Trim.GOLD if i==2 else Trim.MUTE,700,HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in 2:
+		var material=["wood","stone"][i]
+		var y=183+i*46
+		app.picture(panel,DemoArt.icon(material),Rect2(53,y+3,35,35))
+		Trim.label(panel,["목재","석재"][i],Rect2(95,y,86,41),19,Trim.IVORY,700,HORIZONTAL_ALIGNMENT_LEFT)
+		Trim.label(panel,"%d개"%int(job.cost[material]),Rect2(186,y,136,41),19,Trim.MUTE,650,HORIZONTAL_ALIGNMENT_RIGHT)
+		Trim.label(panel,"%d개"%int(returned[material]),Rect2(376,y,127,41),21,Trim.GOLD,850,HORIZONTAL_ALIGNMENT_RIGHT)
+	var actions:=HBoxContainer.new()
+	actions.name="ModalActions"
+	actions.add_theme_constant_override("separation",16)
+	actions.position=Vector2(34,293)
+	actions.size=Vector2(494,54)
+	panel.add_child(actions)
 	cancel_action(actions,"공사 계속",app.close_modal,false)
 	cancel_action(actions,"공사 취소",confirm_cancel.bind(key,upgrade),true)
+	if not app.reduced_ui_motion():preload("res://scripts/story_dialog.gd").introduce(panel)
 
-func cancel_action(parent: Control, title: String, callback: Callable, ruby: bool) -> void:
-	var control: Button = app.button(parent,title,callback)
-	control.custom_minimum_size = Vector2(176,44)
-	SharedPopupArt.button_style(control,"stone","red" if ruby else "gold")
+func cancel_action(parent:Control,title:String,callback:Callable,ruby:bool)->void:
+	var control:Button=app.button(parent,title,callback)
+	control.custom_minimum_size=Vector2(0,54)
+	control.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	Trim.paint_button(control,"red" if ruby else "gold")
 
 func cancellation_job(key: String, upgrade: bool) -> Dictionary:
 	if not upgrade: return construction_job(key)

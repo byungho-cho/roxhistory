@@ -1,4 +1,5 @@
 extends Control
+const Trim=preload("res://scripts/popup_trim.gd")
 const Luxe=preload("res://scripts/hunt_jewels.gd")
 const Field=preload("res://scripts/field_skin.gd")
 
@@ -772,6 +773,7 @@ func open_rules() -> void:
 	ink.unit=1.8
 	ink.size=panel.size
 	panel.add_child(ink)
+	Trim.rim(panel,"steel",1.65)
 	var close:=action(panel,Rect2(1197,-45,126,126),app.close_modal)
 	close.name="HuntRulesClose"
 	close.accessibility_name="사냥 규칙 닫기"

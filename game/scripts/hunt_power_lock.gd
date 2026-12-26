@@ -1,4 +1,5 @@
 extends Control
+const Trim=preload("res://scripts/popup_trim.gd")
 
 const ViewportLayout := preload("res://scripts/runtime_viewport_layout.gd")
 const Automation := preload("res://scripts/hunt_automation.gd")
@@ -187,7 +188,8 @@ func _build_settings() -> void:
 	_confirm=_button(plate,"ConfirmHuntPowerLock",Rect2(24,373,492,51),_confirm_settings)
 	_confirm.add_theme_font_size_override("font_size",18)
 	for st in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:_confirm.add_theme_color_override(st,Color("37200d"))
-	_confirm.add_theme_color_override("font_disabled_color",Color("ffe1bb"))
+	_confirm_plate.hide()
+	Trim.face(_confirm,"gold")
 
 func draw_mode(b:Button,i:int):
 	var on:=selected_mode==i

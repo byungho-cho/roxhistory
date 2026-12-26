@@ -1,5 +1,6 @@
 class_name CharacterGuide
 extends Control
+const Trim=preload("res://scripts/popup_trim.gd")
 
 const ViewportLayout = preload("res://scripts/runtime_viewport_layout.gd")
 ## U10400: reusable dynamic text, independent artwork and modal input ownership.
@@ -55,6 +56,7 @@ func _ready()->void:
 	panel_group=Control.new();panel_group.name="PanelGroup";panel_group.size=DESIGN_SIZE;panel_group.mouse_filter=Control.MOUSE_FILTER_IGNORE;layout.add_child(panel_group)
 	var panel:=picture(panel_group,preload("res://assets/ui/village-guidance/guide-panel.svg"),PANEL_FRAME)
 	panel.name="CreamPanel"
+	if not timed_art:Trim.rim(panel,"small",1.15)
 	if timed_art:
 		# Tuck only this panel's left stroke under the foreground silhouette.
 		var shader:=Shader.new()
