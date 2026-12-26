@@ -125,6 +125,21 @@ func check_dispatch() -> void:
 	cache.finish_pending()
 	ck(cache.drains==5 and cache.requests==5 and cache.state("c.gd")==Preloader.State.MISSING and cache.held.is_empty(),"exit drains stale imports and cancels deferred work")
 
+func check_shutdown() -> void:
+	var cache := FrameQueue.new()
+	cache.set_paths(PackedStringArray(["one","two","three"]),PackedStringArray(["later"]),true)
+	cache.begin_shutdown()
+	cache.prioritize_results(false)
+	cache.set_paths(PackedStringArray(["unexpected"]))
+	cache.pump()
+	ck(cache.requests==2 and cache.drains==0 and cache.queue.is_empty() and cache.deferred.is_empty() and not cache.request("unexpected"),"shutdown defers unfinished workers and rejects new work")
+	cache.released=true
+	await frames(2)
+	cache.pump()
+	await process_frame
+	cache.pump()
+	ck(cache.in_flight.is_empty() and cache.drains==2,"shutdown collects each completed worker once")
+
 func check_optional_frames() -> void:
 	var cache := FrameQueue.new()
 	var effects := PackedStringArray()
@@ -150,6 +165,7 @@ func run() -> void:
 		quit(90)
 		return
 	check_dispatch()
+	await check_shutdown()
 	await check_optional_frames()
 	app = load("res://scenes/game.tscn").instantiate()
 	root.add_child(app)
@@ -167,7 +183,8 @@ func run() -> void:
 	var prep_paths:PackedStringArray = app.hunt_preparation_paths(0)
 	ck(not s.entry_finished and app.hunt_preloader.wanted.has(FOREST),"selector constructor queued actual resources while entry animation is still running")
 	ck(includes_all(prep_paths,app.HUNT_PREP_MODELS.han) and not prep_paths.has(app.HUNT_PREP_MODELS.uram[0]) and not prep_paths.has(app.HUNT_PREP_MODELS.saebom[0]) and prep_paths.has(FOREST) and not prep_paths.has(ADULT) and not prep_paths.has(JUVENILE),"cold 1-1 queues only Han and only its actual prey")
-	ck(app.hunt_preloader.optional.size()==71,"first 1-1 warms only Han's 71 optional frames")
+	var result_media := Preloader.result_assets(app.reduced_ui_motion())
+	ck(app.hunt_preloader.optional.size()==71+result_media.size() and Array(result_media).all(func(path):return app.hunt_preloader.optional.has(path)) and Array(app.hunt_effect_paths.han).all(func(path):return app.hunt_preloader.optional.has(path)),"first 1-1 warms Han's 71 frames and optional results")
 	ck(unique(prep_paths) and Array(prep_paths).all(func(path):return not path.contains("success") and not path.contains("failure") and not path.contains("meshy6k")),"first-open manifest deduplicates and excludes result media or generic models")
 	await finish_intro(s)
 	var possible_wait := pending_any(prep_paths)
@@ -197,7 +214,7 @@ func run() -> void:
 	await finish_intro(s)
 	press(button_pos("HuntStage2"))
 	ck(app.hunt_stage==2 and app.hunt_preloader.wanted.has(STAG) and app.hunt_preloader.wanted.has(FOREST) and not app.hunt_preloader.wanted.has(JUVENILE),"touching unlocked 1-3 warms only that catalog prey pair")
-	ck(app.hunt_preloader.optional.size()==130,"first 1-3 includes Uram's 59 frames before his arrival")
+	ck(app.hunt_preloader.optional.size()==130+result_media.size() and Array(result_media).all(func(path):return app.hunt_preloader.optional.has(path)) and Array(app.hunt_effect_paths.uram).all(func(path):return app.hunt_preloader.optional.has(path)),"first 1-3 adds Uram's 59 frames before his arrival")
 	prep_paths = app.hunt_preparation_paths(3) # Current 1-4 roster contains the duplicate flower deer.
 	ck(app.hunt_preparation_paths(2).count(STAG)==1 and prep_paths.count(FOREST)==1,"repeated prey appearances still request each actual resource once")
 	press(button_pos("PrepareHunt"))

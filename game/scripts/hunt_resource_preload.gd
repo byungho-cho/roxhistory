@@ -22,6 +22,12 @@ class AssetJob:
 var asset_jobs: Dictionary = {}
 var deferred: Dictionary = {}
 var background := false
+var shutting_down := false
+
+func begin_shutdown() -> void:
+	shutting_down = true
+	deferred.clear()
+	queue.clear()
 
 func finish_pending() -> void:
 	deferred.clear()
@@ -55,6 +61,7 @@ static func result_assets(reduced:bool)->PackedStringArray:
 
 # Direct entry and retry may skip the stage preparation queue.
 func prioritize_results(reduced:bool, relic: String = "")->void:
+	if shutting_down:return
 	var paths := result_assets(reduced)
 	# First manual clears open the discovery card on the payout frame.
 	# Use the optional stage queue so these textures never block entry.
@@ -69,6 +76,7 @@ func prioritize_results(reduced:bool, relic: String = "")->void:
 		queue.append(path)
 
 func set_paths(paths: PackedStringArray, effects := PackedStringArray(), idle := false) -> void:
+	if shutting_down:return
 	background = idle
 	deferred.clear()
 	wanted.clear()
@@ -119,6 +127,7 @@ func state(path: String) -> State:
 
 
 func request(path: String, retry := false) -> bool:
+	if shutting_down:return false
 	var current := state(path)
 	if current == State.READY or current == State.PENDING:return true
 	if current == State.FAILED and not retry:return false

@@ -2307,6 +2307,7 @@ func first_construction_locked()->bool:
 	return not model.state.get("tutorial_skipped",false) and model.chief_level()==0 and model.pending_construction_count("chief")==0 and FirstQuests.current(model.state) in [0,1]
 
 func _process(delta: float) -> void:
+	if quit_in_progress:return
 	if is_instance_valid(era_view):return
 	if screen=="play" and is_instance_valid(world):
 		tick_era()
@@ -4155,7 +4156,10 @@ func resume_from_title() -> void:
 	start_or_continue()
 
 
+var quit_in_progress := false
+
 func save_and_quit_windows() -> bool:
+	if quit_in_progress:return true
 	if screen in ["hunt","hunt_select"] and not remember_hunt_setup(): return false
 	if is_instance_valid(world) and not model.save_position(world.player.position): return false
 	windows_unfocused_since = -1
@@ -4163,9 +4167,18 @@ func save_and_quit_windows() -> bool:
 	return true
 
 func _quit_after_windows_cleanup() -> void:
-	hunt_preloader.finish_pending()
-	map_preloader.finish_pending()
+	if quit_in_progress:return
+	quit_in_progress = true
 	var tree := get_tree()
+	process_mode = Node.PROCESS_MODE_DISABLED
+	hunt_preloader.begin_shutdown()
+	map_preloader.begin_shutdown()
+	# Scene imports can need the render thread. Keep frames flowing until
+	# both queues have collected their completed jobs, even when unfocused.
+	while not hunt_preloader.in_flight.is_empty() or not map_preloader.in_flight.is_empty():
+		await tree.process_frame
+		hunt_preloader.pump()
+		map_preloader.pump()
 	if not OS.has_feature("windows"):
 		tree.quit()
 		return
@@ -4185,6 +4198,7 @@ func _exit_tree() -> void:
 	intro_preload_paths.clear()
 
 func _notification(what: int) -> void:
+	if quit_in_progress:return
 	if what==NOTIFICATION_OS_MEMORY_WARNING and screen=="play" and not hunt_preparing:
 		# Release optional idle cache under OS pressure; the next click uses the
 		# ordinary bounded loader. Never build scene nodes in a worker thread.
