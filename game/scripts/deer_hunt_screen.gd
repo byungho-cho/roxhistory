@@ -651,7 +651,6 @@ func _prime_combat_materials() -> void:
 			preload("res://scripts/han_basic_v6/ground.gdshader"),
 			preload("res://scripts/han137/frost.gdshader"),
 			preload("res://scripts/han137/hail_ground.gdshader"),
-			preload("res://scripts/han137/hail_frost.gdshader"),
 			preload("res://scripts/han137/split.gdshader"),
 		])
 	if 1 in prep_ally_indices or "uram" in chapter_story_encounter.get("party",[]):

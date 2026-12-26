@@ -71,7 +71,7 @@ func prepare():
  spirit.fade_start=3.4;spirit.fade_seconds=.6
  add_child(flash);flash.add_child(band);flash.add_child(shards)
  band.size=Vector2(660,200);band.position=Vector2(0,-100)
- var m=ShaderMaterial.new();m.shader=load("res://scripts/han137/hail_frost.gdshader");m.set_shader_parameter("frost",true);band.material=m
+ var m=ShaderMaterial.new();m.shader=load("res://scripts/han137/frost.gdshader");m.set_shader_parameter("frost",true);band.material=m
  var g1=Gradient.new();g1.offsets=PackedFloat32Array([0.,.2,.5,1.]);g1.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.74),Color(1,1,1,.24),Color.TRANSPARENT])
  tex.gradient=g1;tex.fill=GradientTexture2D.FILL_RADIAL;tex.fill_from=Vector2(.5,.5);tex.fill_to=Vector2(1,.5)
  var rng=RandomNumberGenerator.new();rng.seed=304
