@@ -3749,6 +3749,10 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := fa
 		amount = hp_before - 1
 		if amount == 0:return
 	target.hp=maxi(0,hp_before-amount)
+	if target.hp<hp_before and target.hp>0 and src>=0 and src<ally_slots and target.has("animal_view"):
+		var impulse:=5.6 if move_kind=="attack" else 9.
+		if _armored_target(j) and elapsed>=break_until:impulse*=.4
+		target.animal_view.receive(_effect_clock(),Vector2(units[src].feet).direction_to(target.feet),impulse)
 	if target.hp<hp_before and src>=0 and src<ally_slots and j>=ally_slots and stone.is_empty() and _parry_feedback_enabled():
 		if _armored_target(j):
 			if (elapsed<break_until or break_locked) and move_kind in ["skill","chain","han_chain_splash"]:break_cast=true
@@ -4850,6 +4854,20 @@ func _squad_hp_anchor(u: Dictionary) -> Vector2:
 		height+=35.
 	var top := 50.
 	var chapter_five := int(story_encounter.get("number",0)) >= 41
+	if story_encounter.get("number",0) in range(11,41):
+		if u.slot==1:
+			x-=34.
+			if units.size()>ally_slots+1:
+				height-=25.
+				x+=9.
+		if u.has("wild_plate") and units.size()>ally_slots+1:
+			match u.animal_view.d.id:
+				"Marten","Weasel","ForestFox":
+					height=68.
+					x+=45.
+				_:
+					height=112. if u.animal_view.d.id=="BlackBear" else 99.
+					x+=24.
 	if u.slot >= ally_slots and chapter_five and units.size() > ally_slots+1:
 		# Chapter 5 foot soldiers share wildlife slot IDs; use their actual stature.
 		height = 122.
@@ -4872,7 +4890,7 @@ func _squad_hp_anchor(u: Dictionary) -> Vector2:
 			if dy<=0. or dy>=130.:continue
 			var dx := float(u.feet.x-other.feet.x)
 			x += clampf(80.-absf(dx),0.,54.)*clampf(dx/24.,-1.,1.)*smoothstep(22.,53.,dy)*(1.-smoothstep(85.,130.,dy))
-	return Vector2(u.feet.x+x,maxf(top,u.feet.y-height-5.))+u.get("visual_offset",Vector2.ZERO)
+	return Vector2(u.feet.x+x,maxf(top,u.feet.y-height-5.))+u.get("wild_plate",u.get("visual_offset",Vector2.ZERO))
 
 func status_pose(u:Dictionary,kind:String,age:float)->Vector3:
 	var names:Array=[]
