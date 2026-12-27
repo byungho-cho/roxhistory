@@ -684,6 +684,8 @@ var landscape
 var selection
 var nation
 var grade_badge
+var base_name_size
+var base_level_color
 var founder_level=0
 var current=-1
 var reset_visible=false
@@ -706,11 +708,23 @@ func show_motion(k):
  if not landscape:
   landscape=ui.app.picture(ui.world_view,null,Rect2())
   landscape.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  nation=text(ui.growth_panel,"",28,89,224,29,19,gold,0)
+  base_level_color=ui.level_text.get_theme_color("font_color")
+  base_name_size=ui.hero_name.get_theme_font_size("font_size")
+  nation=text(ui.growth_panel,"",28,89,224,29,20,gold,0)
   grade_badge=preload("res://scripts/portrait_fx/grade_badge.gd").new()
   grade_badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
   ui.place(ui.growth_panel,grade_badge,Rect2(269,25,76,68))
-  selection=box(rare_layer,Rect2(0,0,102,102),Color.TRANSPARENT,Color("fff2af"),4,12)
+  # A selection cue distinct from the gold rarity rim. Stay inside the left scroll gutter.
+  selection=box(rare_layer,Rect2(0,0,ROSTER_SIDE,ROSTER_SIDE),Color.TRANSPARENT,Color("fff4be"),4,11)
+  var marker=Polygon2D.new()
+  marker.position=Vector2(0,ROSTER_SIDE*.48)
+  marker.polygon=PackedVector2Array([Vector2(-11,-15),Vector2(10,0),Vector2(-11,15),Vector2(-7,0)])
+  marker.color=Color("39220e")
+  selection.add_child(marker)
+  var inset=Polygon2D.new()
+  inset.polygon=PackedVector2Array([Vector2(-8,-10),Vector2(7,0),Vector2(-8,10),Vector2(-5,0)])
+  inset.vertex_colors=PackedColorArray([Color("ffdf76"),Color("ffffed"),Color("db831b"),Color("ffcf51")])
+  marker.add_child(inset)
   selection.mouse_filter=Control.MOUSE_FILTER_IGNORE
  if actor:
   ui.world_view.remove_child(actor)
@@ -754,6 +768,9 @@ func leave_motion():
  ui.forward.show()
  ui.role_art.show()
  ui.role_name.show()
+ ui.hero_name.add_theme_font_size_override("font_size",base_name_size)
+ ui.level_text.add_theme_color_override("font_color",base_level_color)
+ for arrow in ui.growth_arrows:arrow.show()
  ui.debug_growth_reset.visible=reset_visible
  ui.refresh()
  ui.show_nav_hints()
@@ -769,7 +786,14 @@ func sync_motion():
   founder_level=level
  ui.hero_name.text=HISTORICAL[current][0]
  ui.role_name.hide()
- grade_badge.set_grade(rank_of(current),tier(current))
+ var grade=rank_of(current)
+ grade_badge.set_grade(grade,tier(current))
+ var name_size=base_name_size
+ while name_size>28 and ui.bold.get_string_size(ui.hero_name.text,HORIZONTAL_ALIGNMENT_LEFT,-1,name_size).x>232:
+  name_size-=1
+ ui.hero_name.add_theme_font_size_override("font_size",name_size)
+ nation.add_theme_color_override("font_color",LIGHT[grade])
+ ui.level_text.add_theme_color_override("font_color",LIGHT[grade])
  nation.text=actor.profile[2]
  ui.level_text.text=("Lv. %d"%founder_level) if founder_owned else "Lv. —"
  ui.xp_text.text="— XP"
@@ -777,7 +801,9 @@ func sync_motion():
  ui.xp_fill.hide()
  for i in 3:
   ui.growth_stat_names[i].text=["체력","공격","스킬"][i]
-  ui.before_text[i].text="—"
+  ui.growth_arrows[i].hide()
+  ui.before_text[i].text=""
+  ui.after_text[i].add_theme_color_override("font_color",Color("cad9df"))
   ui.after_text[i].text="—"
  ui.meat_icon.show()
  ui.meat_text.text="보유 %d"%int(ui.app.model.state.get("meat",0))

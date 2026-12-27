@@ -135,6 +135,7 @@ var status_plate:Panel
 var cta_label:Label
 var xp_fill: Panel
 var before_text: Array[Label] = []
+var growth_arrows: Array[Label] = []
 var growth_stat_names: Array[Label] = []
 var after_text: Array[Label] = []
 var upgrade: Button
@@ -519,7 +520,7 @@ func make_growth() -> void:
 		var y:=191.+48*i
 		growth_stat_names.append(text_at(growth_panel,["체력","공격","스킬"][i],Rect2(26,y,120,30),19,Color("dfe7d8")))
 		before_text.append(text_at(growth_panel,"",Rect2(158,y,62,30),21,Color("f7ebd3"),HORIZONTAL_ALIGNMENT_RIGHT,true))
-		text_at(growth_panel,"→",Rect2(230,y,30,30),18,Color("a8bdb8"),HORIZONTAL_ALIGNMENT_CENTER)
+		growth_arrows.append(text_at(growth_panel,"→",Rect2(230,y,30,30),18,Color("a8bdb8"),HORIZONTAL_ALIGNMENT_CENTER))
 		after_text.append(text_at(growth_panel,"",Rect2(267,y,70,30),21,Color("c1e0a3"),HORIZONTAL_ALIGNMENT_RIGHT,true))
 		panel_at(growth_panel,Rect2(26,y+38,311,1),Color("b7c9ca40"))
 	meat_icon=app.picture(growth_panel,DemoArt.icon("meat"),Rect2(26,342,37,35))
