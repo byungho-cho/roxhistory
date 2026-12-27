@@ -683,7 +683,7 @@ var actor
 var landscape
 var selection
 var nation
-var diamond
+var grade_badge
 var founder_level=0
 var current=-1
 var reset_visible=false
@@ -707,9 +707,9 @@ func show_motion(k):
   landscape=ui.app.picture(ui.world_view,null,Rect2())
   landscape.mouse_filter=Control.MOUSE_FILTER_IGNORE
   nation=text(ui.growth_panel,"",28,89,224,29,19,gold,0)
-  diamond=box(ui.growth_panel,Rect2(275,29,64,63),gold,gold,2,11)
-  diamond.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  text(diamond,"",0,0,64,63,22,gold).name="Tier"
+  grade_badge=preload("res://scripts/portrait_fx/grade_badge.gd").new()
+  grade_badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  ui.place(ui.growth_panel,grade_badge,Rect2(269,25,76,68))
   selection=box(rare_layer,Rect2(0,0,102,102),Color.TRANSPARENT,Color("fff2af"),4,12)
   selection.mouse_filter=Control.MOUSE_FILTER_IGNORE
  if actor:
@@ -726,7 +726,7 @@ func show_motion(k):
  else:actor.configure(HISTORICAL[k][1])
  if actor.active==1:play_touch(k)
  landscape.texture=load(ROOT+"scene%d.res"%HISTORICAL[k][2])
- for c in [nation,diamond,selection,landscape]:c.show()
+ for c in [nation,grade_badge,selection,landscape]:c.show()
  selection.position=added[k].position
  ui.active_scene.hide()
  if is_instance_valid(ui.hero_video):ui.hero_video.paused=true
@@ -748,7 +748,7 @@ func leave_motion():
  ui.world_view.remove_child(actor)
  actor.queue_free()
  actor=null
- for c in [nation,diamond,selection,landscape]:c.hide()
+ for c in [nation,grade_badge,selection,landscape]:c.hide()
  ui.active_scene.show()
  ui.previous.show()
  ui.forward.show()
@@ -769,13 +769,7 @@ func sync_motion():
   founder_level=level
  ui.hero_name.text=HISTORICAL[current][0]
  ui.role_name.hide()
- var grade=rank_of(current)
- var badge=diamond.get_theme_stylebox("panel")
- badge.bg_color=SHADES[grade]
- badge.border_color=EDGES[grade]
- var label=diamond.get_node("Tier")
- label.text=tier(current)
- label.add_theme_color_override("font_color",LIGHT[grade])
+ grade_badge.set_grade(rank_of(current),tier(current))
  nation.text=actor.profile[2]
  ui.level_text.text=("Lv. %d"%founder_level) if founder_owned else "Lv. —"
  ui.xp_text.text="— XP"
