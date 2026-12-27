@@ -3718,6 +3718,32 @@ static func gap_factor(n:int, gap:int, outgoing:bool, opened:bool)->float:
 	var cap:=(0.15 if n%10==0 else 0.20) if outgoing else 0.10
 	return 1.0 + signi(gap)*steps*cap*(1.0 if outgoing else -1.0)/3.0
 
+const HuntImpact180=preload("res://scripts/hunt_impact180.gd")
+var impact180:Node2D
+
+func _accent180(j:int,src:int,action:String)->void:
+	if effect_level!=0 or (story_encounter.is_empty() and stone.is_empty()):return
+	if j<ally_slots or j>=units.size() or src<0 or src>=ally_slots:return
+	var u:Dictionary=units[j]
+	if not is_instance_valid(u.get("actor")) or not is_instance_valid(u.actor.preview):return
+	var rank:=HuntImpact180.tier(story_encounter,stone,j-ally_slots)
+	var dir:=Vector2(units[src].feet).direction_to(u.feet)
+	if dir.is_zero_approx():dir=Vector2.RIGHT
+	var species:Array=story_encounter.get("forest_species",[])
+	var id:String=species[j-ally_slots] if j-ally_slots<species.size() else u.id
+	var human:=id in ["Captain","Chief","Spearman","Shield","Archer"]
+	var height:=42. if human else (31. if rank>0 else 22.)
+	var point:=Vector2(u.feet)-Vector2(0,height)
+	if not human:
+		var candidate:=_ranged_impact_anchor(u,point)
+		if candidate.is_finite() and candidate.distance_to(u.feet)<66. and candidate.y<u.feet.y-8.:point=candidate
+	point-=dir*(17. if rank>0 and not human else 7.)
+	if action=="guard":point=Vector2(units[src].feet).lerp(u.feet,.38)-Vector2(0,29)
+	if not is_instance_valid(impact180):
+		impact180=HuntImpact180.new()
+		add_child(impact180)
+	impact180.hit(j,u.actor.preview,point,u.feet,dir,action,src,rank)
+
 func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := false, shatter := false, break_locked := false, move_kind:="skill", src:=-1) -> void:
 	var target:=units[j]
 	if not stone.is_empty():
@@ -3749,6 +3775,8 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := fa
 		amount = hp_before - 1
 		if amount == 0:return
 	target.hp=maxi(0,hp_before-amount)
+	if target.hp<hp_before and j>=ally_slots and src>=0 and src<ally_slots:
+		_accent180(j,src,"finish" if target.hp==0 else ("basic" if move_kind=="attack" else "heavy"))
 	if target.hp<hp_before and target.hp>0 and src>=0 and src<ally_slots and target.has("animal_view"):
 		var impulse:=5.6 if move_kind=="attack" else 9.
 		if _armored_target(j) and elapsed>=break_until:impulse*=.4
@@ -3812,6 +3840,7 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if i == 1 and key == "attack" and approved_shield_mesh != null and uram_res072 == null:
 		approved_bash_event = {"point": _deer_tip(target), "forward": (units[i].feet as Vector2).direction_to(target.feet), "at": elapsed}
 	if j==1 and _valid_guard(i,key,target):
+		_accent180(i,j,"guard")
 		if wildlife_audio != null and i >= ally_slots: wildlife_audio.cancel(i)
 		if key == "skill" and units[i].has("charge_fx"):
 			units[i].charge_fx.clear()

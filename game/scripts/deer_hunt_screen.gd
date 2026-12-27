@@ -2848,10 +2848,18 @@ func move_hunter(index: int) -> void:
 	_refresh_quick_deploy()
 	app.audio.cue("deploy")
 
+var solo_impact180:Node2D
 func _show_hunt_hp_loss(victim:int,before:int,after:int)->void:
 	var ally := victim != RULES.PREY_VICTIM
 	if ally and victim not in range(hunters.size()): return
 	if not ally and not is_instance_valid(deer): return
+	if not ally and before>after and chapter_one_solo and not is_instance_valid(chapter_story_battle) and app.battle_effect_level()==0 and not hunters.is_empty():
+		if not is_instance_valid(solo_impact180):
+			solo_impact180=preload("res://scripts/hunt_impact180.gd").new()
+			deer.get_parent().add_child(solo_impact180)
+		var feet:=deer.position+ordinary_prey_visual_offset
+		var dir:=hunters[0].position.direction_to(feet)
+		solo_impact180.hit(0,deer,feet-Vector2(0,24)-dir*8.,feet,dir,"basic" if pose=="auto_thrust" else "heavy",0,0)
 	if _uses_approved_han_hunt():
 		var actor: Node2D = hunters[victim] if ally else deer
 		var ring := _field_ring(actor, victim)
