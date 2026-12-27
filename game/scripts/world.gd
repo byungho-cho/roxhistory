@@ -695,6 +695,8 @@ func placement_requirement(kind:String,at:Vector2,ignore_key:String="")->String:
 			elif found.collection=="homes":body=get_node_or_null("HomeCollision"+str(found.index))
 			else:body=get_node_or_null(("Outpost_" if found.collection=="outposts" else "Facility_")+str(found.data.uid))
 			if body!=null:excluded.append(body.get_rid())
+	if kind=="chief" and ignore_key.is_empty() and model.chief_level()==0 and Geometry2D.is_point_in_polygon(player.position,VillageLayout.corners(kind,at)):
+		excluded.append(player.get_rid())
 	for animal in animals:
 		if is_instance_valid(animal.footprint_body):excluded.append(animal.footprint_body.get_rid())
 	query.exclude=excluded

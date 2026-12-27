@@ -194,6 +194,7 @@ func paint_tile(c:Control,k:String)->void:
 	var locked:bool=locks.get(k,false)
 	panel(c,r,Color("604021") if active else Color("173b40"),GOLD if active else Color("45605a"),11,2 if active else 1,3)
 	panel(c,r.grow(-5),Color("422c19") if active else Color("113239"),Color("b7823f") if active else Color("25484b"),8)
+	if k==guide_kind:panel(c,r.grow(-2),Color.TRANSPARENT,Color("ffdb72"),10,3)
 	var ctr:=Vector2(63.5,80.)
 	var pulse:=0. if still else sin(clock*2.5)
 	for j in 17:
@@ -252,6 +253,8 @@ func paint_detail()->void:
 		panel(c,Rect2(14,350,252,54),Color("081a1dde"),Color("99784e"),10)
 		if locks[k]:fit(c,LOCK,Rect2(21,363,23,27))
 		words(c,reason,Vector2(46 if locks[k] else 20,383),209 if locks[k] else 240,15,IVORY)
+	if k==guide_kind and action.visible:
+		panel(c,action.get_rect().grow(4),Color.TRANSPARENT,Color(1.,.85,.37,.88 if still else .68+.31*sin(clock*4.)),12,3)
 	if not still and k=="hut":
 		for j in 10:
 			var t:=fposmod(clock*.52+j*.37,1.)
@@ -289,14 +292,23 @@ func refresh()->void:
 	detail.queue_redraw()
 	for card in entries.values():card.queue_redraw()
 
+var guide_kind:=""
+func open_for(kind:String)->void:
+	show()
+	selected_filter=""
+	guide_kind=kind if KINDS.has(kind) else ""
+	if guide_kind!="":selected=guide_kind
+	refresh()
+
 func on_visibility()->void:
 	cancel_pointer()
 	if app.screen=="play" and is_visible_in_tree()==visible:
 		app.popup_sound_revision+=1
 		app.audio.cue("construction_open" if visible else "construction_close")
 	if visible:
+		guide_kind=""
 		still=app.reduced_ui_motion()
-		selected="farm" if FirstQuests.recommended(app.model.state)=="farm" else "hut"
+		selected="hut"
 		selected_filter=""
 		clock=0.
 		hint_until=0.

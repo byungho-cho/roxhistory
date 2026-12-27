@@ -2306,7 +2306,7 @@ func _guide_notice()->void:
 		if not id.is_empty():notice_focus307=id
 	if notice_focus307=="" and notice_text307=="":return
 	if not is_instance_valid(build_side) or not is_instance_valid(building_menu):return
-	if not application_active or modal or world_map_open or choosing_plot or map_transition_active or village_entry_active() or not is_instance_valid(tutorial) or tutorial.active() or is_instance_valid(gate) or model.busy or task!="" or build_side.visible or building_menu.visible or model.era_phase() in ["cards","intro","wave"]:return
+	if not application_active or modal or world_map_open or choosing_plot or map_transition_active or village_entry_active() or (is_instance_valid(first_book) and first_book.visible) or not is_instance_valid(tutorial) or tutorial.active() or is_instance_valid(gate) or model.busy or task!="" or build_side.visible or building_menu.visible or model.era_phase() in ["cards","intro","wave"]:return
 	if notice_focus307!="":
 		var resolved:=VillageNotifications.destination(model,notice_focus307)
 		if resolved=="pending":return
@@ -2520,12 +2520,9 @@ func construction_menu()->void:
 			start_first_chief_placement()
 		if choosing_plot:audio.cue("action_click")
 		return
-	var next_build:=FirstQuests.recommended(model.state)
-	if not review_all_menus and not next_build.is_empty() and model.pending_construction_count(next_build)==0:
-		close_craft_menu()
-		first_book.toggle_animated()
-		return
-	build_side.toggle_animated()
+	close_craft_menu()
+	if first_book.visible:first_book.hide()
+	else:first_book.open_for("" if review_all_menus else FirstQuests.recommended(model.state))
 
 func start_first_chief_placement()->void:
 	if screen!="play" or not is_instance_valid(world) or model.chief_level()>0 or model.pending_construction_count("chief")>0:return
@@ -2574,7 +2571,14 @@ func confirm_build_preview()->void:
 		show_build_shortage()
 		return
 	if not can_build_selected(): return
+	var exit:=Vector2.INF
+	if build_kind=="chief" and Geometry2D.is_point_in_polygon(world.player.position,VillageLayout.corners("chief",at)):
+		exit=chief_plot_exit(at)
+		if not exit.is_finite():
+			toast("한결이 비켜설 공간을 확보해 주세요.")
+			return
 	if model.begin_construction(build_kind,at):
+		if exit.is_finite():navigation.start("move","",exit,0,[],true)
 		var guided_hut:bool=build_kind=="hut" and model.state.get("guided_intro",false) and FirstQuests.current(model.state)==3
 		if not guided_hut and not tutorial.active() and not reduced_ui_motion():
 			build_preview.cost_display.close_after_commit(world.get_global_transform_with_canvas()*at)
@@ -2587,6 +2591,38 @@ func confirm_build_preview()->void:
 		if guided_hut:tutorial.house_started(at)
 		elif not tutorial.active() and not get_viewport().get_visible_rect().has_point(world.get_global_transform_with_canvas()*at):toast("건설을 시작했어요")
 	else:toast("건설 조건이 변경되었어요. 다시 확인해 주세요")
+
+# Only the first chief site can be placed over the starting hero.
+func chief_plot_exit(at:Vector2)->Vector2:
+	var hero:DemoPlayer=world.player
+	var center:=at+VillageLayout.offset_for("chief")
+	var radius:=32.*VillageLayout.lot_span("chief")
+	var exits:Array[Vector2]=[]
+	for extra in [52.,96.,144.]:
+		for side in [-1.,1.]:
+			for i in 13:
+				var x:float=(radius+extra)*i/12.
+				exits.append(center+Vector2(side*x,(radius+extra-x)*.5))
+	exits.sort_custom(func(a,b):return hero.position.distance_squared_to(a)<hero.position.distance_squared_to(b))
+	var clear_x:=clampf(124./maxf(.1,hero.camera.zoom.x),196.,280.)
+	var shore:=VillageBounds.shoreline(DemoWorld.RIVER_POLYGON)
+	var resources:=world.resource_layout_view()
+	# Prefer the sides clear of the progress indicator, retaining front exits at boundaries.
+	var preferred:=exits.filter(func(pt):return absf(pt.x-center.x)>=clear_x)
+	for point in preferred+exits:
+		if Geometry2D.is_point_in_polygon(point,shore):continue
+		var occupied:=false
+		for node in resources:
+			if not world.exhausted(node) and point.distance_squared_to(DemoConfig.point(node.position))<52.*52.:
+				occupied=true
+				break
+		if occupied:continue
+		if not world.playable_rect().grow(-24).has_point(point) or not VillageLayout.ground_ok(point):continue
+		var pose:=hero.transform
+		pose.origin=point
+		if hero.test_move(pose,Vector2.ZERO,null,.08,true):continue
+		if not navigation.plan_route(point,[]).is_empty():return point
+	return Vector2.INF
 
 func start_building_move(key:String)->bool:
 	if not relocating_key.is_empty() or choosing_plot or modal or not application_active or world_map_open:return false
@@ -2848,51 +2884,75 @@ func focus_objective() -> void:
 		quest_details();return
 	guide_current_quest()
 
+func guide_gather(kind:String)->void:
+	if ResourceStorage.room(model,kind)<=0:
+		toast("저장 공간이 가득 찼어요.")
+		return
+	var nearest:=Vector2.INF
+	for node in model.nodes():
+		if node.kind!=kind or not model.can_gather_active_node(node,"hero"):continue
+		var spot:=DemoConfig.point(node.position)
+		if world.player.position.distance_squared_to(spot)>=world.player.position.distance_squared_to(nearest):continue
+		if navigation.plan_route(world.gather_stand(spot,kind,true),[]).is_empty():continue
+		nearest=spot
+	if nearest.is_finite():tutorial.track_point(nearest-Vector2(0,64 if kind=="wood" else 28))
+	else:toast("채집할 자원이 다시 생기면 모을 수 있어요.")
+
 func guide_current_quest() -> void:
-	if screen=="play" and not modal and not world_map_open and not map_transition_active and not review_all_menus and FirstQuests.on_path(model.state):
-		var step:=FirstQuests.current(model.state)
-		if choosing_plot or not task.is_empty():return
-		if step in [3,5,6] and model.builder_available():
-			var price:=model.chief_upgrade_cost() if step==5 else model.building_cost(FirstQuests.recommended(model.state),1)
-			for material in ["wood","stone"]:
-				if model.state[material]>=price.get(material,0):continue
-				var nearest:=Vector2.INF
-				for node in world.resource_layout_view():
-					if node.kind!=material or world.exhausted(node):continue
-					var spot:=DemoConfig.point(node.position)
-					if world.player.position.distance_squared_to(spot)<world.player.position.distance_squared_to(nearest):nearest=spot
-				if nearest.is_finite():world.player.guide_to(nearest)
-				return
-		if step in [3,6]:
-			var kind:=FirstQuests.recommended(model.state)
-			for job in model.construction_jobs():
-				if job.kind==kind:
-					world.player.guide_to(DemoConfig.point(job.position))
+	if screen!="play" or modal or world_map_open or map_transition_active or choosing_plot or not application_active:return
+	if not task.is_empty():return
+	if building_menu.visible:building_menu.close()
+	var step:=FirstQuests.current(model.state)
+	if step<0:
+		if FirstQuests.on_path(model.state) and FirstQuests.hunt_ready(model.state):
+			menu_expanded=true
+			apply_menu_state()
+			tutorial.hunt_invite_done=false
+			tutorial.hunt_invite_clock=0.
+		else:track_village_guide(FirstQuests.display(model.state))
+		return
+	var id:String=FirstQuests.IDS[step]
+	if id in ["hero_wood","hero_stone"]:
+		if tutorial.active():
+			for node in model.nodes():
+				if node.id==tutorial.target_id:
+					tutorial.frame_site(DemoConfig.point(node.position)-Vector2(0,66 if step==0 else 32))
 					return
-			if model.builder_available() and model.building_requirement(kind).is_empty():
-				if not first_book.visible:construction_menu()
+			tutorial.retry_in=0.
+		else:guide_gather(FirstQuests.INTRO_KINDS[step])
+		return
+	if id in ["first_home","first_farm","chief_built","chief_upgrade"]:
+		var kind:String={"first_home":"hut","first_farm":"farm"}.get(id,"chief")
+		for job in model.construction_jobs():
+			if job.kind==kind:
+				tutorial.track_point(DemoConfig.point(job.position))
 				return
-		if step==4:
-			if model.family_available():family.focus_visitors()
-			else:world.player.guide_to(model.home_position(0))
-			return
-		if step==5 and (model.state.has("chief_upgrade") or model.can_upgrade_chief()):
-			world.player.guide_to(model.building_position("chief"))
-			tutorial.invite_chief()
-			return
-		if step in [7,-1]:
-			if step<0 and FirstQuests.hunt_ready(model.state):
+		if not model.state.has("chief_upgrade") and model.builder_available():
+			var price:=model.chief_upgrade_cost() if id=="chief_upgrade" else model.building_cost(kind,1)
+			for material in ["wood","stone"]:
+				if model.state[material]<price.get(material,0):
+					guide_gather(material)
+					return
+		match id:
+			"chief_built":
 				menu_expanded=true
 				apply_menu_state()
-				tutorial.hunt_invite_done=false
-				tutorial.hunt_invite_clock=0.
-				return
-			var key:=FirstQuests.field_key(model.state)
-			if not key.is_empty():world.player.guide_to(model.building_position(key))
-			return
-	var point:=world.objectives.focus_point()
-	var screen_point: Vector2=world.get_global_transform_with_canvas()*point
-	if not Rect2(Vector2(80,90),Vector2(w-160,h-190)).has_point(screen_point): world.player.guide_to(point+Vector2(0,-35))
+				tutorial.track_control(build_button)
+			"chief_upgrade":
+				tutorial.track_site("chief")
+			_:guide_action({"action":"build","key":kind})
+	elif id=="first_resident":
+		if model.family_available():
+			family.focus_visitors()
+			if family.first_neighbor():
+				family.request()
+			else:tutorial.track_control(family.bubble)
+		else:
+			tutorial.track_point(model.home_position(0))
+			toast("새 이웃이 도착하면 맞이해 주세요.")
+	elif id=="first_farmer":
+		var key:=FirstQuests.field_key(model.state)
+		if not key.is_empty() and not tutorial.offer_farmer(key):resident_panel.show_building(key)
 
 func track_village_guide(index:int)->void:
 	if screen!="play" or modal or world_map_open or map_transition_active or choosing_plot or not application_active:return
@@ -2919,29 +2979,15 @@ func guide_action(go:Dictionary)->void:
 		"visit":family.focus_visitors()
 		"era":
 			if model.era_ready() and model.era_phase() in ["cards","intro"]:show_era(model.era_phase())
-		"site":building_menu.show_key(kind,true)
+		"site":tutorial.track_site(kind)
 		"job":
 			for job in model.construction_jobs():
-				if job.uid==kind:world.player.guide_to(DemoConfig.point(job.position));return
-		"gather":
-			var nearest:=Vector2.INF
-			for node in world.resource_layout_view():
-				if node.kind!=kind or world.exhausted(node):continue
-				var spot:=DemoConfig.point(node.position)
-				if world.player.position.distance_squared_to(spot)<world.player.position.distance_squared_to(nearest):nearest=spot
-			if nearest.is_finite():world.player.guide_to(nearest)
-			else:toast("채집할 자원이 다시 생기면 모을 수 있어요.")
-	if go.action!="build":return
-	if not build_side.visible:construction_menu()
-	if not build_side.visible:return
-	build_side.set_filter("")
-	var card:Control=build_side.entries[kind]
-	build_side.scroll_offset=card.get_rect().get_center().x*build_side.content.scale.x-build_side.clip.size.x*.5
-	build_side.layout_scroll()
-	if not reduced_ui_motion():
-		var flash:=card.create_tween().set_loops(2)
-		flash.tween_property(card,"modulate",Color(1.35,1.23,.86),.21)
-		flash.tween_property(card,"modulate",Color.WHITE,.25)
+				if job.uid==kind:tutorial.track_point(DemoConfig.point(job.position));return
+		"gather":guide_gather(kind)
+		"build":
+			if model.chief_level()==0 or first_construction_locked():return
+			close_craft_menu()
+			first_book.open_for(kind)
 
 func quest_details() -> void:
 	QuestScreen.new(self).open()

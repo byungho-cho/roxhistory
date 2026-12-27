@@ -167,6 +167,7 @@ func _process(delta: float) -> void:
 	first_delivery.update_run(delta)
 	first_hunt_invitation(delta)
 	if first_delivery.visible and first_delivery.step!="cut":crop_note.hide()
+	tick_tracking(delta)
 	tick_chief_step(delta)
 	sync_controls()
 	if is_instance_valid(app.world) and is_instance_valid(app.world.feedback):
@@ -697,6 +698,10 @@ func draw_progress(step:int,done:bool,site:Vector2,progress:float,age_done:float
 	var alpha:=1. if quiet else smoothstep(0.,.19,work_age)*(1.-smoothstep(.76,1.,k))
 	if alpha<.01:return
 	var w:=188. if step>=2 and not done else 158.
+	if step==2:
+		var hero:Vector2=app.world.get_global_transform_with_canvas()*app.world.player.position
+		if absf(hero.x-p.x)<w*.5+24. and hero.y>p.y-26. and hero.y<p.y+116.:
+			p.y=maxf(app.safe.y+44.,site.y-142.)
 	var loc:=p-Vector2(w*.5,21)
 	draw_set_transform(loc,0.,Vector2.ONE)
 	jewel.bg_color=Color(.036,.14,.16,.96*alpha)
@@ -720,7 +725,57 @@ func draw_progress(step:int,done:bool,site:Vector2,progress:float,age_done:float
 		glint(Vector2(41+105*progress,29.5),4.,alpha)
 	draw_set_transform(Vector2.ZERO)
 
+var tracked_point:=Vector2.INF
+var tracked_control:Control
+var track_left:=0.
+var tracked_site:=""
+
+func track_control(button:Control)->void:
+	tracked_point=Vector2.INF
+	tracked_control=button
+	tracked_site=""
+	track_left=5.
+
+func track_point(point:Vector2)->void:
+	track_control(null)
+	if lens:lens.kill()
+	tracked_point=point
+	app.world.player.hold_tutorial_camera(point,not app.reduced_ui_motion())
+
+func track_site(key:String)->void:
+	if app.model.lookup_building(key).is_empty():return
+	track_point(app.model.building_position(key)-Vector2(0,42))
+	tracked_site=key
+
+func tick_tracking(delta:float)->void:
+	if track_left<=0.:return
+	if app.screen!="play" or app.modal or app.world_map_open or app.choosing_plot or app.first_book.visible or not app.task.is_empty():
+		track_left=0.
+		return
+	if not tracked_site.is_empty() and (app.gestures.pinching or app.gestures.mouse_dragging or not app.gestures.touches.is_empty()):
+		track_left=0.
+		return
+	track_left-=delta
+	if tracked_site=="" or track_left>4.42:return
+	var key:=tracked_site
+	tracked_site=""
+	if not app.world.player.manual_camera or app.building_menu.visible or app.model.lookup_building(key).is_empty():
+		track_left=0.
+		return
+	if app.building_menu.show_key(key):
+		track_control(app.building_menu.upgrade_button)
+
+func draw_tracking()->void:
+	if track_left<=0. or app.screen!="play" or app.modal or not app.application_active:return
+	var a:=minf(1.,track_left*3.)*(.85 if app.reduced_ui_motion() else .73+.25*sin(track_left*5.))
+	if is_instance_valid(tracked_control) and tracked_control.is_visible_in_tree():
+		mark_target(tracked_control.get_global_rect().grow(-3),a)
+	elif tracked_point.is_finite():
+		var at:Vector2=app.world.get_global_transform_with_canvas()*tracked_point
+		ripple(at,38.,a,1.)
+
 func _draw()->void:
+	draw_tracking()
 	draw_menu_reveal()
 	draw_chief_step()
 	draw_farm_step()
