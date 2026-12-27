@@ -254,10 +254,10 @@ func deal():
   button("plain","정면 승부",535,601,210,56,false,21)
   if state.loss>0:say("매복 피해    전투력 −%d%%"%state.loss,640,696,20,PINK)
   else:say("전술 카드 12종 중 3장",640,695,18,DIM)
-func actor(key,frame,p,k,dir,tint):
+func actor(key,frame,p,k,dir,tint,lean=0.):
  var clip=F.data[key]
  var v=clip[clampi(int(frame),0,clip.size()-1)]
- draw_set_transform(p,0.,Vector2(dir*k,k))
+ draw_set_transform(p,lean,Vector2(dir*k,k))
  draw_texture_rect_region(units[int(v[9])],Rect2(Vector2(v[4],v[5]),Vector2(v[2],v[3])),Rect2(v[0],v[1],v[2],v[3]),tint)
  draw_set_transform(Vector2.ZERO)
 func flash(p,t,strength):
@@ -355,15 +355,82 @@ func dust(p,t,dir,amount):
   var z=p+Vector2(x,-3.-sin(f*PI*.77)*(4.+j%3*6.))
   draw_circle(z,(2.+j%3+f*8.)*amount,Color(.96,.83,.55,.34*(1.-f)),true,-1,true)
 
+# Snapshot the visible files on impact. Only poses change here, never the march.
+var relief=[{},{}]
+var last_paired=0
+func plan_relief(side,remaining):
+ var slots=relief[side]
+ slots.clear()
+ var prior={}
+ for unit in previous_units:
+  if unit[1]==side:prior[unit[2]]=unit
+ if prior.size()<=remaining:return
+ # The last four positions are the reserve. Move them into the second
+ # rank while that rank fills an opening on the corresponding flank.
+ var occupied={}
+ for j in range(remaining,prior.size()):
+  if j<5 or remaining<2:
+   fading.append(prior[j])
+   continue
+  var best=-1
+  var cost=INF
+  for lane in range(1,mini(remaining,5)):
+   if occupied.has(lane):continue
+   var next=lane+4
+   var via=next if next<remaining else lane
+   var d=absf(DEPTH[via]-DEPTH[j])
+   if lane>=last_paired:d+=128.
+   if j==next:d-=42.
+   if d<cost:
+    best=lane
+    cost=d
+  if best==-1:
+   fading.append(prior[j])
+   continue
+  occupied[best]=true
+  fading.append(prior[best])
+  var second=best+4
+  if second<remaining:
+   slots[best]=prior[second][0]
+   slots[second]=prior[j][0]
+  else:
+   slots[best]=prior[j][0]
+
+func relieve(unit,from,t,dr):
+ var front=unit[2]<=4
+ var delay=(.057 if front else .11)+.011*(unit[2]%3)
+ var duration=.37 if front else .425
+ if t>=delay+duration:return
+ var u=clampf((t-delay)/duration,0.,1.)
+ var s=u*u*(3.-2.*u)
+ var dest=unit[0]
+ var p=from.lerp(dest,s)
+ var step=sin(PI*u)
+ # Follow the outside of the fallen soldier, then plant before the thrust.
+ var lane=signf(DEPTH[unit[2]])
+ p.y+=lane*step*(8. if front else 4.)
+ if not minimal:p.y-=absf(sin(2.*PI*u))*2.2
+ unit[0]=p
+ unit[7]=0.
+ unit[4]="Patrol"
+ unit[5]=fposmod(4.+s*52.,60.)
+ if u>.82:
+  unit[4]="Guard" if front else "Sentry"
+  unit[5]=smoothstep(.82,1.,u)*7. if front else 0.
+ if not minimal and u>.2:
+  dust(p,t-delay-.12,-dr,.58)
+
 func on_contact(strong):
  if strong:last_cast=clock
  meets.clear()
  fading.clear()
  var live=mini(state.foes+state.last_hit,state.allies+state.last_loss)
+ last_paired=live
+ plan_relief(0,state.allies)
+ plan_relief(1,state.foes)
  for obj in previous_units:
   var side=obj[1]
   var j=obj[2]
-  if j>=(state.foes if side else state.allies):fading.append(obj)
   if side==0 and j>0 and j<mini(live,5):
    meets.append(Vector2(640+sin(j*17.)*7.,obj[0].y-42.))
  var style=(state.turn-1)%4
@@ -434,7 +501,7 @@ func field_motion():
    elif phase=="reinforce" and side and j>=total-(1 if state.block else 4):
     off+=570.*(1.-smoothstep(0.,1.6,elapsed))
     key="Patrol";f=fposmod(clock*58+j*14,60.)
-   elif (active or phase in ["fall","warning","cast"]) and rank<2 and j<mini(state.foes,state.allies):
+   elif (active or phase in ["fall","warning","cast"]) and rank<2 and (j<mini(state.foes,state.allies) or (t<.29 and j<last_paired)):
     var rel=t-delay
     var recover=1.-smoothstep(.015,.27,rel)
     var counter=smoothstep(.005,.09,rel)*(1.-smoothstep(.09,.34,rel))
@@ -459,13 +526,22 @@ func field_motion():
    if chief and not side:
     key="HanBasicB" if b else "HanBasicA"
     f=frame
-   roster.append([p,side,j,k,key,f,1.,retreat])
+   var unit=[p,side,j,k,key,f,1.,retreat]
+   if relief[side].has(j):relieve(unit,relief[side][j],t,dr)
+   roster.append(unit)
  previous_units=roster.duplicate()
- if t<.24:
+ if t<.34:
   for old in fading:
    var ghost=old.duplicate()
-   ghost[6]=1.-smoothstep(0.,.22,t)
-   ghost[0].x+=(1 if old[1] else -1)*19.*(1.-ghost[6])
+   ghost[6]=1.-smoothstep(.075,.32,t)
+   var knock=smoothstep(0.,.21,t)
+   var fallen=old[0]+Vector2((1 if old[1] else -1)*(8. if minimal else 23.)*knock,14.*knock*knock)
+   ghost[0]=fallen
+   if old[2]>0:
+    ghost[4]="Stagger"
+    ghost[5]=minf(21.,t*80.)
+    ghost[7]=1.
+    if not minimal:dust(fallen,t-.065,1 if old[1] else -1,.92)
    roster.append(ghost)
  roster.sort_custom(func(a,b):return a[0].y<b[0].y)
  for unit in roster:
@@ -486,7 +562,10 @@ func field_motion():
   draw_set_transform(Vector2.ZERO)
   if unit[7]>0. or (chief and since<.24):dust(p,since,1 if side else -1,1.2 if chief else .63)
   if chief and not side and opacity==1.:blade_glow(p,k,unit[5],b,carry or strong)
-  actor(unit[4],unit[5],p,k,1 if chief or side else -1,pale)
+  var lean=0.
+  if opacity<1. and not chief and not minimal:
+   lean=(1 if side else -1)*.94*smoothstep(.09,.32,t)
+  actor(unit[4],unit[5],p,k,1 if chief or side else -1,pale,lean)
  if post:
   sparks(Vector2(640,318),elapsed,1.8,CY if state.parry else PINK)
   if elapsed<.35 and state.parry:
