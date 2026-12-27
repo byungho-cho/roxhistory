@@ -125,7 +125,7 @@ func add_skip_control(parent: Control, app: Node, skip_action: Callable, button_
 	skip.name = "ChapterRecordSkip"
 	skip.text="건너뛰기"
 	skip.custom_minimum_size = Vector2.ZERO
-	skip.size = button_size
+	skip.size = button_size.max(Vector2(194,100))
 	skip.set_process(false)
 	skip.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var style := StyleBoxEmpty.new()

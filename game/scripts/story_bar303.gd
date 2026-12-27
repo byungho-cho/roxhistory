@@ -61,7 +61,7 @@ func fit(bounds:Rect2):
 	caption_line=bounds.position+Vector2(52.,59.)*factor
 	if is_instance_valid(skip_button):
 		skip_button.scale=scale
-		skip_button.size=Vector2(160,72)
+		skip_button.size=Vector2(204,104)
 		var ink:=button_text_ink_bounds(skip_button,skip_button.get_theme_font("font"),skip_button.get_theme_font_size("font_size"))
 		var safe:=bounds.grow(-SKIP_MARGIN*factor)
 		# Compensate for the font’s transparent top row and baseline snapping.

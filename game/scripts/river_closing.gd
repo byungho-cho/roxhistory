@@ -66,7 +66,7 @@ func _process(delta: float) -> void:
 	playback.set_suspended(app.modal or not app.application_active)
 	playback.tick(delta)
 	if not done:creation_note.visible=playback.held309
-	if playback.suspended or playback.user_paused or playback.held309 or done:return
+	if done or playback.suspended or playback.user_paused or playback.held309 or playback.bar303.pending_cut>=0.:return
 	stalled = stalled + delta if last_position == video.stream_position else 0.
 	last_position = video.stream_position
 	if not video.is_playing() or stalled > 3.:finish(false)

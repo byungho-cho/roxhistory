@@ -11,13 +11,40 @@ func _ready():
 	accessibility_name = "일시정지"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-# Leave the whole transport strip and a gap above it outside the pause target.
+# Map both protected strips from the transport canvas into the video.
+# The two canvases have different origins on letterboxed and replay layouts.
+const EDGE_PIXELS:=120.
+var footer:Control
+var resume_center:=Vector2.ZERO
+
 func reserve_footer(bar:Control):
-	# Replay bars can be siblings of a scaled, clipped video frame.
-	var local := get_parent_control().get_global_transform_with_canvas().affine_inverse() * bar.get_global_transform_with_canvas()
-	var limit := (local * Vector2(0,-88)).y
-	offset_bottom = clampf(limit - get_parent_control().size.y, -get_parent_control().size.y, 0.)
-	pointer = -1
+	footer=bar
+	var parent:=get_parent_control()
+	var into_parent:=parent.get_global_transform_with_canvas().affine_inverse()
+	var view:=get_viewport_rect()
+	var px:=maxf(.001,get_viewport().get_screen_transform().y.length())
+	var pad:=EDGE_PIXELS/px
+	var bar_xf:=bar.get_global_transform_with_canvas()
+	var top:=view.position.y+pad
+	var bottom:=minf(view.end.y-pad,(bar_xf*Vector2(0,-132)).y)
+	var skip:Control=bar.skip_button
+	if not is_instance_valid(skip):skip=bar.get_parent_control().get_node_or_null("ChapterRecordSkip")
+	if is_instance_valid(skip):
+		top=maxf(top,(skip.get_global_transform_with_canvas()*skip.size).y+12.)
+	var start:=clampf((into_parent*Vector2(0,top)).y,0.,parent.size.y)
+	var stop:=clampf((into_parent*Vector2(0,bottom)).y,start,parent.size.y)
+	offset_top=start
+	offset_bottom=stop-parent.size.y
+	resume_center=get_global_transform_with_canvas().affine_inverse()*view.get_center()
+	pointer=-1
+	queue_redraw()
+
+func _can_toggle(at:Vector2)->bool:
+	if not Rect2(Vector2.ZERO,size).has_point(at):return false
+	if not is_instance_valid(footer):return true
+	if footer.pointer!=-1 or footer.pending_cut>=0.:return false
+	if is_instance_valid(footer.next_button) and footer.next_button.pointer!=footer.next_button.NONE:return false
+	return true
 
 func _gui_input(event:InputEvent):
 	var mouse := event is InputEventMouseButton or event is InputEventMouseMotion
@@ -28,13 +55,13 @@ func _gui_input(event:InputEvent):
 	if event is InputEventMouseMotion or event is InputEventScreenDrag:
 		if pointer==id and origin.distance_to(event.position)>14.:dragged=true
 	elif event.pressed:
-		if pointer==-1 and not disabled:
+		if pointer==-1 and not disabled and _can_toggle(event.position):
 			pointer=id
 			origin=event.position
 			dragged=false
 	elif pointer==id:
 		pointer=-1
-		if not disabled and not dragged and not event.canceled and origin.distance_to(event.position)<=14. and Rect2(Vector2.ZERO,size).has_point(event.position):
+		if not disabled and not dragged and not event.canceled and origin.distance_to(event.position)<=14. and _can_toggle(event.position):
 			pressed.emit()
 
 func _notification(what:int):
@@ -50,7 +77,7 @@ var show_play := false:
 func _draw() -> void:
 	if not show_play:
 		return
-	var center := size * 0.5
+	var center := resume_center if is_instance_valid(footer) else size * 0.5
 	var radius := clampf(minf(size.x, size.y) * 0.105, 28.0, 78.0)
 	draw_circle(center, radius, Color(0.09, 0.06, 0.035, 0.52), true, -1.0, true)
 	draw_arc(center, radius - 1.5, 0.0, TAU, 72, Color(1.0, 0.92, 0.75, 0.62), 2.0, true)
