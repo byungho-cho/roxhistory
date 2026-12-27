@@ -2,6 +2,7 @@ extends Control
 
 signal pressed
 var disabled := false
+var allow_read_pause := false
 var pointer := -1
 var origin := Vector2.ZERO
 var dragged := false
@@ -42,7 +43,7 @@ func reserve_footer(bar:Control):
 func _can_toggle(at:Vector2)->bool:
 	if not Rect2(Vector2.ZERO,size).has_point(at):return false
 	if not is_instance_valid(footer):return true
-	if footer.pointer!=-1 or footer.pending_cut>=0.:return false
+	if footer.pointer!=-1 or (footer.pending_cut>=0. and not allow_read_pause):return false
 	if is_instance_valid(footer.next_button) and footer.next_button.pointer!=footer.next_button.NONE:return false
 	return true
 
