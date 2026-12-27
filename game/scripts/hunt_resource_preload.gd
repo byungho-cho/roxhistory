@@ -13,7 +13,7 @@ var observed_progress: Dictionary = {}
 # Keep one owner for each asset job until its worker is joined. A worker
 # writes only its own result. No scene or loader-state access from that thread.
 class AssetJob:
-	var task: int
+	var task: int = -1
 	var result: Resource
 
 	func read(path: String) -> void:
@@ -189,6 +189,13 @@ func _exists(path: String) -> bool:
 
 
 func _request(path: String) -> Error:
+	# Dummy TextureStorage cannot initialize RIDs concurrently with drawing.
+	# Keep the normal queue and retry lifecycle, but join no worker in headless QA.
+	if DisplayServer.get_name()=="headless":
+		var local_job := AssetJob.new()
+		local_job.read(path)
+		asset_jobs[path] = local_job
+		return OK
 	# The skeleton scene imports an animation library. Let Godot
 	# join that dependency graph on exit, not a blocking custom worker.
 	# Own speculative script work until the pool has finished, even on early exit.
@@ -204,6 +211,7 @@ func _request(path: String) -> Error:
 func _status(path: String) -> int:
 	if asset_jobs.has(path):
 		var job: AssetJob = asset_jobs[path]
+		if job.task<0:return ResourceLoader.THREAD_LOAD_LOADED if job.result!=null else ResourceLoader.THREAD_LOAD_FAILED
 		return ResourceLoader.THREAD_LOAD_LOADED if WorkerThreadPool.is_task_completed(job.task) else ResourceLoader.THREAD_LOAD_IN_PROGRESS
 	var progress: Array = []
 	var result := ResourceLoader.load_threaded_get_status(path, progress)
@@ -228,7 +236,7 @@ func progress() -> float:
 func _collect(path: String) -> Resource:
 	if asset_jobs.has(path):
 		var job: AssetJob = asset_jobs[path]
-		var err := WorkerThreadPool.wait_for_task_completion(job.task)
+		var err := OK if job.task<0 else WorkerThreadPool.wait_for_task_completion(job.task)
 		asset_jobs.erase(path)
 		return job.result if err == OK else null
 	return ResourceLoader.load_threaded_get(path)

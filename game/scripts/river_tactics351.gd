@@ -125,10 +125,15 @@ func consider(b,i:int)->void:
 	match id:
 		"Spearman":
 			wall=find_shield(b,i,false)
-			if wall<0:return
-			pos=side_goal(b,i,chosen)
-			if pos.distance_to(u.feet)<25.:return
-			action="flank"
+			if b._asadal():
+				chosen=other(b,i,false)
+				if chosen<0:return
+				action="turn"
+			else:
+				if wall<0:return
+				pos=side_goal(b,i,chosen)
+				if pos.distance_to(u.feet)<25.:return
+				action="flank"
 		"Shield":
 			if slot!=47:return
 			wall=find_shield(b,i,false)

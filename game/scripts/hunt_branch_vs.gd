@@ -181,12 +181,18 @@ func present(time:float, cover_to_exit:bool=false)->void:
 func _request_title_page(index:int)->void:
 	if index<0 or title_pages.has(index) or title_requests.has(index):return
 	var path:=V31_DIR+"title-fx-%d.png"%index
+	if DisplayServer.get_name()=="headless":
+		if ResourceLoader.exists(path,"Texture2D"):
+			var page:=ResourceLoader.load(path,"Texture2D") as Texture2D
+			if page!=null:title_pages[index]=page
+		return
 	if ResourceLoader.exists(path,"Texture2D") and ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
 		title_requests[index]=path
 
 func _title_page(index:int)->Texture2D:
 	if title_pages.has(index):return title_pages[index]
 	_request_title_page(index)
+	if title_pages.has(index):return title_pages[index]
 	if not title_requests.has(index):return null
 	var path:String=title_requests[index]
 	var status:=ResourceLoader.load_threaded_get_status(path)

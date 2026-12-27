@@ -9,7 +9,7 @@ const WILD := {
 	"Shield":preload("res://assets/ui/chapters541/Shield.png"),
 	"Captain":preload("res://assets/ui/chapters541/Captain.png"),
 	"Chief":preload("res://assets/ui/chapters541/Chief.png"),
-	"Archer":preload("res://assets/ui/chapters541/Spearman.png"),
+	"Archer":preload("res://scripts/asadal_archer180.res"),
 	"Spearman":preload("res://assets/ui/chapters541/Spearman.png"),
 	"Weasel":preload("res://assets/ui/wildlife198/Weasel.png"),
 	"RedFox":preload("res://assets/ui/wildlife198/RedFox.png"),
@@ -143,7 +143,7 @@ func _rim(c:Control,v:Vector2,r:float,hot:bool)->void:
 func _unit(parent:Control,entry:Dictionary,i:int,n:int,animate:bool,next_stage:int)->void:
 	var solo:=n==1
 	var species:String=entry.species
-	var animal_name:String=NAMES.get(species,Catalog.Expansion.NAMES.get(species,""))
+	var animal_name:String="단군왕검" if next_stage==60 else "성문 수비대장" if next_stage==55 else NAMES.get(species,Catalog.Expansion.NAMES.get(species,""))
 	var card:=Panel.new()
 	card.name="EnemyCard%d"%i
 	card.mouse_filter=MOUSE_FILTER_IGNORE
@@ -160,7 +160,7 @@ func _unit(parent:Control,entry:Dictionary,i:int,n:int,animate:bool,next_stage:i
 	var clip:=_pill(card,Rect2(0,0,r*2,r*2),Color("261e1b") if entry.parry else Color("102327"),Color.TRANSPARENT,int(r))
 	clip.name="PortraitMask"
 	clip.clip_children=CanvasItem.CLIP_CHILDREN_AND_DRAW
-	_picture(clip,PORTRAITS.get(species,WILD.get(species)),Rect2(0,0,2*r,2*r)).name="Portrait_"+entry.species
+	_picture(clip,preload("res://folio295/Dangun.res") if next_stage==60 else preload("res://scripts/gate181.res") if next_stage==55 else PORTRAITS.get(species,WILD.get(species)),Rect2(0,0,2*r,2*r)).name="Portrait_"+entry.species
 	if solo:
 		var info:String="연속 돌진" if entry.species=="adult" else "돌진"
 		if int(next_stage)>10:
@@ -228,6 +228,17 @@ func present(number:int,animate:=false)->void:
 		else:_cache_final_pose()
 
 func _hint(number:int,entries:Array[Dictionary])->String:
+	match number:
+		56:return "두 궁병이 번갈아 조준합니다. 금빛 조준선을 살피세요."
+		57:return "창병의 돌진을 막은 뒤 후열 궁병의 조준에 대비하세요."
+		58:return "창병을 쓰러뜨리면 두 궁병의 보호가 풀립니다."
+		59:return "돌진과 조준이 최대 세 번 이어집니다. 방패를 아껴 두세요."
+		60:return "천둥을 막고 반격하세요. 첫 승리 시 단군왕검 획득."
+		55:return "세 번의 강타를 방패로 막고 연계기로 반격하세요."
+		51:return "창병의 돌진을 막고 연계기를 이어 가세요."
+		52:return "조준 사격에 맞춰 우람의 방패로 패링하세요."
+		53:return "원거리 영웅으로 창병 뒤의 궁병을 노리세요."
+		54:return "창병의 돌진 뒤에는 궁병의 조준을 살피세요."
 	for unit in entries:
 		if unit.species=="Archer":return "원거리 영웅은 방패병 너머의 궁병을 노릴 수 있습니다."
 	if number<=10:return HINTS[number-1]

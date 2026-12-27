@@ -23,6 +23,7 @@ static func badge(lv:int)->StyleBoxFlat:
   badges[lv]=style
  return badges[lv]
 static func paint(c,at,data,n):
+ if n<1 or n>Catalog.ALL_KEYS.size():return
  var count=stars(data,n)
  if count<=0 and (n not in M.BOSSES or not data.get(Catalog.CLEARS_KEY,{}).get(Catalog.ALL_KEYS[n-1],false)):return
  var origin=at.round()
@@ -42,7 +43,7 @@ static func paint(c,at,data,n):
   c.draw_style_box(style,Rect2(center-Vector2(37,9),Vector2(74,18)))
   c.draw_string(font,center+Vector2(-37,5),"AUTO Lv.%d"%lv,HORIZONTAL_ALIGNMENT_CENTER,74,12,color)
 static func scope(c,centers:Array,data:Dictionary,chapter:int):
- if centers.size()!=10:return
+ if centers.size()!=10 or chapter<1 or (chapter-1)*10+5>Catalog.ALL_KEYS.size():return
  var base=(chapter-1)*10
  var mid=M.effective(data,base+5)
  var last=M.effective(data,base+10)
@@ -50,7 +51,7 @@ static func scope(c,centers:Array,data:Dictionary,chapter:int):
  if not Catalog.is_unlocked(6,data.get(Catalog.CLEARS_KEY,{})) and int(data.get("hunt_cleared",0))<5:return
  if not data.get(Catalog.CLEARS_KEY,{}).get(Catalog.ALL_KEYS[base+4],false):return
  var y=roundf(centers[0].y)+31.
- if not data.get(Catalog.CLEARS_KEY,{}).get(Catalog.ALL_KEYS[base+9],false):last=0
+ if base+10>Catalog.ALL_KEYS.size() or not data.get(Catalog.CLEARS_KEY,{}).get(Catalog.ALL_KEYS[base+9],false):last=0
  var joined=last>0 and last==mid
  for section in 2:
   var rank=mid if section==0 else last

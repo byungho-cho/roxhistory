@@ -477,7 +477,7 @@ func _entry_field() -> void:
 		if bool(chapter_story_encounter.get("free_replay",false)):
 			chapter_one_solo=prep_ally_count==1
 			battle_toggles_unlocked=ChapterOneCatalog.is_unlocked(4,completed)
-	if stone_run.is_empty() and chapter_story_number in range(1,51):
+	if stone_run.is_empty() and chapter_story_number in range(1,ChapterOneCatalog.ALL_KEYS.size()+1):
 		battle_toggles_unlocked=app.hunt_auto_available(app.hunt_stage)
 	# A replay, including a solo replay, uses the same freely selected campaign roster.
 	var completed: Dictionary = app.chapter_one_story_completions()
@@ -999,12 +999,16 @@ func _build_chapter_preparation_foes(parent: Node2D) -> void:
 			if presentation.FOREST.has(animal):
 				var layer_view=presentation.new()
 				actor.add_child(layer_view)
+				layer_view.configure_story(chapter_story_number if stone_run.is_empty() else 0,animal)
 				layer_view.setup(actor,actor,animal,0)
 				layer_view.hide()
 				actor.set_meta("expansion_view",layer_view)
 		actor.name = "ChapterPrepFoe%d" % i
-		var bow=chapter_story_encounter.get("forest_species",[]).find("Archer")==i
-		actor.set_meta("chapter_prep_slot", 1 if bow else int(ENEMY_FRONT_FILL[i]))
+		var kinds:Array=chapter_story_encounter.get("forest_species",[])
+		var bow=i<kinds.size() and kinds[i]=="Archer"
+		var bow_slot=1
+		if bow and kinds.count("Archer")==2:bow_slot=0 if kinds.find("Archer")==i else 2
+		actor.set_meta("chapter_prep_slot", bow_slot if bow else int(ENEMY_FRONT_FILL[i]))
 		chapter_prep_foes.append(actor)
 		var tag := layer(battlefield)
 		tag.name = "ChapterPrepEnemyMelee%d" % i
@@ -1541,6 +1545,8 @@ func _presented_prey_is_boar() -> bool:
 
 func _presented_prey_name() -> String:
 	if Stone.modern(stone_run) and chapter_story_encounter.forest_species[0]=="forest":return "꽃사슴"
+	if chapter_story_number==60:return "단군왕검"
+	if chapter_story_number==55:return "성문 수비대장"
 	if chapter_story_number>10:return ChapterOneCatalog.Expansion.NAMES[chapter_story_encounter.forest_species[0]]
 	match _presented_prey_species():
 		ChapterOneCatalog.JUVENILE:return "어린 수퇘지"
@@ -1553,6 +1559,9 @@ func _portrait_for_prey() -> Texture2D:
 	if chapter_story_number>10:
 		var kind:String=chapter_story_encounter.forest_species[0]
 		if kind=="forest":return APPROVED_DEER
+		if chapter_story_number==60 and kind=="Chief":return preload("res://folio295/Dangun.res")
+		if chapter_story_number==55 and kind=="Captain":return preload("res://scripts/gate181.res")
+		if kind=="Archer":return preload("res://scripts/asadal_archer180.res")
 		if kind in ["Weasel","RedFox","ForestFox","Marten","BlackBear","BrownBear","Wolf","Tiger","Lynx"]:
 			return load("res://assets/ui/wildlife198/"+kind+".png")
 		if kind not in ["adult","juvenile"]:return load("res://assets/ui/chapters541/"+kind+".png")
@@ -1568,7 +1577,7 @@ func _preparation_power_ratings() -> Array[int]:
 		prey_power=0
 		for data in Stone.wave_data(stone_run):prey_power+=int(data[1])+10*int(data[2])
 		return [rules.hunter_hp*int(RULES.SKILLS.thrust.damage),prey_power]
-	if chapter_story_number in range(1,51) and stone_run.is_empty():
+	if chapter_story_number in range(1,ChapterOneCatalog.ALL_KEYS.size()+1) and stone_run.is_empty():
 		var allies:=0
 		for i in prep_ally_indices:
 			if i>=0 and i<story_party_stats.size():allies+=ChapterOneCatalog.Early.rating(story_party_stats[i])
@@ -1906,7 +1915,7 @@ func toggle_control(parent: Control, rect: Rect2, label: String, asset: String, 
 	return button
 
 func _auto_scope153()->bool:
-	return stone_run.is_empty() and not chapter_record_entry and battle_toggles_unlocked and chapter_story_number in range(1,51)
+	return stone_run.is_empty() and not chapter_record_entry and battle_toggles_unlocked and chapter_story_number in range(1,ChapterOneCatalog.ALL_KEYS.size()+1)
 
 func used_auto153()->bool:
 	return auto_admitted or rules.auto_enabled or (is_instance_valid(chapter_story_battle) and AutoMastery.is_assisted(chapter_story_battle))
@@ -2987,7 +2996,7 @@ func start_combat(automatic := false) -> void:
 			app.toast("예고 기록 저장에 실패했어요. 다시 출전해 주세요.")
 			return
 	if is_instance_valid(prep_auto153):prep_auto153.hide()
-	if automatic and stone_run.is_empty() and chapter_story_number in range(1,51):_admit_auto()
+	if automatic and stone_run.is_empty() and chapter_story_number in range(1,ChapterOneCatalog.ALL_KEYS.size()+1):_admit_auto()
 	# Android opens the Theora decoder on stream assignment. Do this before
 	# the VS animation, without starting the movie or its result audio.
 	if OS.get_name() == "Android" and stone_run.is_empty() and not app.reduced_ui_motion():
@@ -6250,9 +6259,12 @@ func show_result() -> void:
 		chapter_closing.app=app
 		add_child(chapter_closing)
 		chapter_closing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		await chapter_closing.return_to_result
+		# A closed window or a discarded battle also removes the movie.
+		# Release the continuation in both cases, but only show results on finish.
+		await chapter_closing.tree_exited
+		var finished_movie:bool=chapter_closing.done
 		chapter_closing=null
-		if not is_inside_tree() or app.hunt!=self:return
+		if not finished_movie or not is_inside_tree() or is_queued_for_deletion() or app.hunt!=self:return
 		app.sync_audio()
 	var result := preload("res://scripts/hunt_result.gd").new()
 	result.app = app

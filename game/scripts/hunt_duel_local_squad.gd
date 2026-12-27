@@ -13,7 +13,7 @@ var assist_due := ASSIST_INTERVAL
 var assist_slot := 0
 var assist_count := 0
 # Received damage under intact guard. One table per encounter, shared by all parties.
-const GUARD_TAKEN := {5:.72, 10:.59, 15:.30, 20:.34, 25:.24, 30:.24, 35:.60, 40:.55, 45:.60, 50:.55}
+const GUARD_TAKEN := {5:.72, 10:.59, 15:.30, 20:.34, 25:.24, 30:.24, 35:.60, 40:.55, 45:.60, 50:.55, 55:.62, 60:.60}
 const EarlyCurve = preload("res://scripts/hunt_early_curve.gd")
 var easy_boss := false
 var retry_charge := false
@@ -57,7 +57,7 @@ func _armor_multiplier() -> float:
 		if _exhausted(): value=maxf(value,boss_guard+.08)
 		if elapsed < partial_until: return value + (1.0-value)*EarlyCurve.WEAKEN
 		return value*.8 if elapsed < brace_until else value
-	if stone.is_empty() and int(story_encounter.number) in [35,40,45,50]:
+	if stone.is_empty() and int(story_encounter.number) in [35,40,45,50,55,60]:
 		if _exhausted():return minf(1.,boss_guard+.12)
 		return value*.80 if elapsed < brace_until else value
 	if _exhausted():
@@ -710,8 +710,9 @@ func configure_story_encounter(row: Dictionary) -> bool:
 	if easy_boss:
 		boss_guard = EarlyCurve.GUARD[stage_number]
 	# Count opportunities per encounter, never per enemy. Keep authored lessons untouched.
-	if stage_number>=5 and _scheduled_charge_stage():
-
+	if _asadal():
+		charge_interval = next_charge
+	elif stage_number>=5 and _scheduled_charge_stage():
 		charge_interval = minf(next_charge,SkillCharge.remaining_seconds(_story_opening_charge(1),3.)+2.)
 		next_charge = charge_interval
 	chain_window = ChainWindow.new(row.get("parry_roles",ChainWindow.DEFAULT_ROLES))
@@ -726,7 +727,27 @@ func configure_story_encounter(row: Dictionary) -> bool:
 func story_allows(i: int, move: String) -> bool:
 	return move in ["skill", "chain"] and i in range(ally_slots) and i < units.size() and units[i].hp > 0 and not bool(units[i].get("story_dormant",false))
 
+func _asadal()->bool:
+	var n:=int(story_encounter.get("number",0))
+	return stone.is_empty() and n>=51 and n<=60
+
 func _field_charge_source()->int:
+	# Alternate lines. Fall back to a living unit if the announced attacker falls.
+	if _asadal() and story_encounter.number in range(56,60):
+		var turns:Array=[[0,1],[0,2],[1,2],[0,2,1]][story_encounter.number-56]
+		for offset in turns.size():
+			var j:int=ally_slots+turns[(charge_count+offset)%turns.size()]
+			if j<units.size() and units[j].hp>0:return j
+		for j in range(ally_slots,units.size()):
+			if units[j].hp>0:return j
+		return -1
+	if _asadal():
+		var rear:int=line21.rear
+		if charge_count>0 and rear>=ally_slots and units[rear].hp>0:return rear
+		for j in range(ally_slots,units.size()):
+			if units[j].hp>0 and j!=rear:return j
+		if rear>=ally_slots and units[rear].hp>0:return rear
+		return -1
 	var best:=-1
 	var score:=-1
 	for j in range(ally_slots,units.size()):
@@ -1277,7 +1298,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 			u.tusk_fx = sweep
 		var role := RolePlate.Roles.hero_role(id) if ally else "enemy-melee"
 		var displayed_level := int(_campaign_ally_stats(i).get("level",1)) if ally else int(u.get("level",1))
-		if not ally and story_encounter.get("forest_species",[]).find("Archer")==i-ally_slots:role="enemy-ranged"
+		if not ally and story_encounter.get("forest_species",[]).slice(i-ally_slots,i-ally_slots+1)==["Archer"]:role="enemy-ranged"
 		u.focus_role=role
 		# Focus is evaluated before the campaign swaps the animation keys.
 		if id=="saebom" and not story_encounter.is_empty():
@@ -1297,7 +1318,7 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 	followup=preload("res://scripts/hunt_followup_00133.gd").new(self)
 	_setup_opening_lanes()
 	line21.setup(self)
-	if stone.is_empty() and int(story_encounter.get("number",0)) in range(42,51):
+	if stone.is_empty() and int(story_encounter.get("number",0)) in range(42,61):
 		river351=preload("res://scripts/river_tactics351.gd").new()
 		add_child(river351)
 	for i in ally_slots:
@@ -1953,7 +1974,7 @@ func _charge_defender(i:int)->int:
 func _charge_preview_target(i:int)->int:
 	if i<ally_slots or not stone.is_empty() or next_charge-battle_elapsed()>1.55:return -1
 	var stage:=int(story_encounter.get("number",0))
-	if stage<41 or stage>50 or charge_count>=int(story_encounter.get("charges",3)):return -1
+	if stage<41 or stage>60 or charge_count>=int(story_encounter.get("charges",3)):return -1
 	if not _story_enemy_can_use_skill(units[i]):return -1
 	return _charge_defender(i)
 
@@ -1964,7 +1985,7 @@ func _taunt_credit(i:int)->bool:
 
 func _credit_next_guard(enemy:Dictionary)->void:
 	var stage:=int(story_encounter.get("number",0))
-	if stage<41 or stage>50 or not stone.is_empty() or enemy.hp<=0 or not _scheduled_charge_stage():return
+	if stage<41 or stage>60 or not stone.is_empty() or enemy.hp<=0 or not _scheduled_charge_stage():return
 	units[1].parry_credit=charge_count if _pending_uram_skill()>=ally_slots else charge_count+1
 
 func _default_target(i:int)->int:
@@ -2169,19 +2190,20 @@ func _begin(i:int,key:String,target:int)->void:
 	u.next = elapsed + (dur+HanBasicClock.BASIC_RECOVERY if i == 0 and key == "attack" and story_han_view != null else FrontlineActions.recurring_attack_period(dur))
 	if key=="attack" and (i==2 or (i==ally_slots and story_encounter.get("party",[])==["saebom"] and units.size()==4)):u.next=elapsed+float(u.actor.duration)+(.40 if i==2 else .44)
 	if i==1 and key=="attack" and uram_res072!=null: u.next=elapsed+float(u.actor.duration)+.40
-	if i>=ally_slots and key=="attack" and charge_count==0 and not stag_practice and _scheduled_charge_stage() and _story_enemy_can_use_skill(u):
+	if i>=ally_slots and key=="attack" and (charge_count==0 or (_asadal() and charge_count<int(story_encounter.charges))) and not stag_practice and _scheduled_charge_stage() and _story_enemy_can_use_skill(u):
 		u.next = minf(u.next,elapsed+maxf(0.,next_charge-battle_elapsed()))
 	if i >= ally_slots and key == "skill" and _scheduled_charge_stage():
 		u.special_used=true
 		charge_count += 1
 		# Normal fights measure between starts. Boss cooldown begins in _play.
 		if not _scheduled_boss() and charge_count < int(story_encounter.get("charges",3)):
-			charge_interval = charge_rng.randf_range(14., 18.)
+			charge_interval = charge_rng.randf_range(story_encounter.schedule[1],story_encounter.schedule[2]) if _asadal() else charge_rng.randf_range(14., 18.)
 			next_charge = battle_elapsed() + charge_interval
 	if wildlife_audio != null and i >= ally_slots:
 		var chapter := int(story_encounter.get("chapter",1))
 		var final_boss := int(story_encounter.get("number",0)) in [10,20,30,40,50] and i==ally_slots
-		wildlife_audio.begin(i, u.id, key, chapter if final_boss else 0)
+		var kit:String=_sound_role183(i)
+		wildlife_audio.begin(i, kit, key, chapter if final_boss else 0)
 
 	if i < ally_slots and key in ["attack","skill","chain"]:
 		u.next=elapsed+Tempo.period(float(u.actor.duration),float(u.next)-elapsed,_action_rate(u))
@@ -3185,7 +3207,7 @@ var field_quota_started:=false
 func _step(dt:float)->void:
 	if not field_quota_started:
 		field_quota_started=true
-		if int(story_encounter.get("number",0))>=5 and _scheduled_charge_stage():
+		if int(story_encounter.get("number",0))>=5 and _scheduled_charge_stage() and not _asadal():
 			# Preloaded encounter must still equal the catalogue until combat starts.
 			story_encounter.charges=int(story_encounter.get("charges",3))+1
 	if easy_boss and units.size()>ally_slots and units[1].id=="uram" and not ended:
@@ -3220,7 +3242,7 @@ func _step_inner(dt:float)->void:
 	for i in units.size():
 		if demonstrating and not story_demo.advances(i):continue
 		var u:=units[i];u.age+=dt*_action_rate(u)
-		if i==line21.rear and line21.phase==1:continue
+		if line21.advancing(i):continue
 		# Snap accumulated step error at authored Gahui events (21 frames for the single).
 		if u.id == "gahui" and u.move in ["attack","skill","chain"]:
 			if absf(u.age-u.actor.duration) < .000001: u.age=u.actor.duration
@@ -3237,6 +3259,9 @@ func _step_inner(dt:float)->void:
 				if chain_ready: _request("chain", i, false, true, true)
 				elif u.sp + .000001 >= 2.0: _request("skill", i, false, false, true)
 		if not demonstrating and _opening_step(i,dt):continue
+		if line21.bow183 and i==line21.second and not u.has("stagger183"):
+			u.stagger183=true
+			u.next=maxf(elapsed,float(u.next))+.38
 		var target:=_target(i)
 		if target<0:continue
 		var ours:Vector2=u.feet
@@ -3246,7 +3271,7 @@ func _step_inner(dt:float)->void:
 				if u.victim < 0 or units[int(u.victim)].hp <= 0:
 					wildlife_audio.cancel(i)
 				else:
-					wildlife_audio.advance(i, float(u.contact) - float(u.age))
+					wildlife_audio.advance(i, float(u.contact) - float(u.age), float(u.contact))
 			if story_encounter.is_empty() and i==2 and u.move=="skill" and float(u.get("bom_hop",0.))>0.:
 				var hop:=float(u.bom_hop)*SaebomMelee.saebom_hop_envelope(float(u.age)/maxf(.01,float(u.actor.duration)))
 				var candidate:Vector2=u.bom_origin+u.bom_dir*hop
@@ -3298,7 +3323,7 @@ func _step_inner(dt:float)->void:
 		var first_boar_charge := i == ally_slots and int(story_encounter.get("number", 0)) == 5 and _story_teaching_first_charge()
 		# A charge can launch from regular reach without first filling a melee formation slot.
 		var formation_aggro:=ordinary_enemy and not first_boar_charge and not taunt_walk and target==1 and _within_uram_aggro(i)
-		if i>=ally_slots and charge_count==0 and 0.<next_charge-battle_elapsed() and next_charge-battle_elapsed()<1.55 and elapsed>=u.next and not stag_practice and _scheduled_charge_stage() and _story_enemy_can_use_skill(u):
+		if i>=ally_slots and (charge_count==0 or (_asadal() and charge_count<int(story_encounter.charges))) and 0.<next_charge-battle_elapsed() and next_charge-battle_elapsed()<1.55 and elapsed>=u.next and not stag_practice and _scheduled_charge_stage() and _story_enemy_can_use_skill(u):
 			if u.move!="idle":_play(u,"idle")
 			continue
 		var arrival_pending:bool=not _enemy_slot_ready(i,target) if formation_aggro else ours.distance_to(theirs)>_gap(i)+2.0
@@ -3892,7 +3917,7 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := fa
 		last_defeated_prey = j
 		target.story_death_at = elapsed
 		target.story_death_point = target.feet
-		story_contact_audio.emit("enemy_death",4)
+		if not _asadal() or story_encounter.number!=60:story_contact_audio.emit("enemy_death",4)
 	var anchor: Vector2
 	if story_encounter.is_empty():
 		anchor = aim.bone_point(target.actor, "head")
@@ -4044,9 +4069,9 @@ func _damage(i:int,j:int,amount:int,key:String,stone_impact:=Vector2.INF)->void:
 	if i==1 and key=="attack" and uram_basic_v6!=null:
 		uram_basic_v6.shatter(j, int(units[i].get("uram_combo_hit",1))-1)
 	hits.append({"from":i,"target":j,"type":key,"result":"hit","hp":target.hp})
-	var approved_wildlife := i >= ally_slots and wildlife_audio != null and WildlifeAudio.replaces(units[i].id, key)
+	var approved_wildlife := i >= ally_slots and wildlife_audio != null and WildlifeAudio.replaces(_sound_role183(i), key)
 	if approved_wildlife:
-		wildlife_audio.contact(i, units[i].id, key)
+		wildlife_audio.contact(i, _sound_role183(i), key)
 	if not story_encounter.is_empty():
 		var source := ["han","uram","bom","gahui","bau"][i] as String if i < ally_slots else "boar" if units[i].id in ["juvenile","adult"] else "deer"
 		if key in ["attack","skill","chain"]:
@@ -4200,6 +4225,8 @@ func setup_chapter_charge_fx(ring: Texture2D) -> void:
 		u.charge_fx = charge
 
 func _pose_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
+	# The founder casts from a planted stance. No animal windup, tusks or leap.
+	if u.has("animal_view") and u.animal_view.king183:return
 	if u.move != "skill" or int(u.victim) < 0: return
 	var target: Vector2 = units[int(u.victim)].feet
 	var toward := target - (u.feet as Vector2)
@@ -4236,6 +4263,8 @@ func _sample_retouch_deer(u: Dictionary, view: HybridCharacter) -> void:
 
 
 func _sample_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
+	# The founder casts from a planted stance. No animal windup, tusks or leap.
+	if u.has("animal_view") and u.animal_view.king183:return
 	var charge: BoarChargeView = u.charge_fx
 	if ended or u.move != "skill" or int(u.victim) < 0:
 		charge.advance_tail(elapsed)
@@ -4547,9 +4576,17 @@ func _prepare_wildlife(i:int, u:Dictionary) -> void:
 		var grade := 0 if Stone.modern(stone) and i>ally_slots else 2 if story_encounter.number%10==0 else (1 if story_encounter.number%10==5 else 0)
 		var view := WildlifeView.new()
 		add_child(view)
+		view.configure_story(int(story_encounter.get("number",0)) if stone.is_empty() else 0,species)
 		view.setup(u.actor.preview,u.actor.preview,species,grade)
 		u.animal_view=view
 	u.animal_view.restore()
+
+func _sound_role183(i:int)->String:
+	if _asadal() and i>=ally_slots:
+		if story_encounter.number==60:return "Trial183"
+		if line21.is_bow(i):return "Bow183"
+		if story_encounter.number in [57,58,59]:return "Spear183"
+	return units[i].id
 
 func _emit_pose_audio() -> void:
 	for index in mini(ally_slots,units.size()):
@@ -4971,10 +5008,12 @@ func _squad_hp_anchor(u: Dictionary) -> Vector2:
 			40:
 				height+=26.
 				x-=54.
+			55,60:
+				return Vector2(minf(u.feet.x+177.,get_viewport_rect().size.x-73.),maxf(100.,u.feet.y-124.))
 			45,50:
 				height+=35.
 				x-=38.
-	elif u.slot>=ally_slots and story_encounter.get("number",0) in [45,50]:
+	elif u.slot>=ally_slots and story_encounter.get("number",0) in [45,50,55,60]:
 		height+=35.
 	var top := 50.
 	var chapter_five := int(story_encounter.get("number",0)) >= 41
@@ -5104,7 +5143,8 @@ func _shows_charge_clock(i:int, u:Dictionary)->bool:
 func _paint_charge_clock(at:Vector2)->void:
 	var left := maxf(0., next_charge - battle_elapsed())
 	var seconds := ceili(left - .000001)
-	var action := "강타" if story_encounter.get("number",0) in [45,50] else "돌진"
+	var action := "천둥" if story_encounter.get("number",0)==60 else "강타" if story_encounter.get("number",0) in [45,50,55,60] else "돌진"
+	if _asadal() and line21.active and line21.is_bow(_field_charge_source()):action="조준"
 	var text := action+" %d초" % seconds if seconds > 0 else action+" 대기"
 	var tint := Color("ffcc60") if seconds > 3 else Color("fff195")
 	var size := 14 if seconds > 3 else 16
@@ -5117,6 +5157,13 @@ func _paint_charge_clock(at:Vector2)->void:
 	bars_paint.draw_rect(damage_numbers.charge_rect,Color("180f0a") if seconds>3 else Color("701c0c"))
 	bars_paint.draw_string_outline(font,pos,text,HORIZONTAL_ALIGNMENT_CENTER,width,size,3,Color("211f23"))
 	bars_paint.draw_string(font,pos,text,HORIZONTAL_ALIGNMENT_CENTER,width,size,tint)
+	if story_encounter.get("number",0) in range(56,61):
+		var total:int=story_encounter.charges
+		for j in total:
+			var loc:=at+Vector2(27.6+(j-(total-1)*.5)*11.,25.)
+			var chip:=PackedVector2Array([loc+Vector2.UP*3.,loc+Vector2.RIGHT*3.,loc+Vector2.DOWN*3.,loc+Vector2.LEFT*3.])
+			bars_paint.draw_circle(loc,4.1,Color("2b1712"),true,-1.,true)
+			bars_paint.draw_colored_polygon(chip,Color("886958") if j<charge_count else (tint if j==charge_count else Color("cc934a")))
 
 func _paint_rally_silver_wings()->void:
 	if campaign_saebom != null:

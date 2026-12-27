@@ -309,7 +309,7 @@ func _gui_input(event: InputEvent) -> void:
 	if Rect2(-214,589,189,69).has_point(point) and (not _can_view_intro() or not get_parent().app.hunt_auto_available(Catalog.route_id(chapter*10+selected))):return
 	if Rect2(-4,589,219,69).has_point(point) and not _can_view_intro():return
 	for j in stones.size():
-		if stones[j].has_point(point) and not get_parent().app.hunt_stage_is_unlocked(Catalog.route_id(chapter*10+j+1)):return
+		if stones[j].has_point(point) and (chapter*10+j>=Catalog.ALL_KEYS.size() or not get_parent().app.hunt_stage_is_unlocked(Catalog.route_id(chapter*10+j+1))):return
 	if chapter in [1,2,3] and point.y>=105 and point.y<485 and not (panel.visible and panel.get_global_rect().has_point(get_global_mouse_position() if mouse else get_global_transform()*event.position)):
 		var on_stone:=false
 		for stone in stones:
@@ -334,7 +334,7 @@ func _gui_input(event: InputEvent) -> void:
 		if not get_parent().app.hunt_stage_is_unlocked(Catalog.route_id(chapter*10+selected)):return
 		_choose(selected)
 		if chapter==5:
-			_prepare_six.call_deferred()
+			_prepare_six.call_deferred(Catalog.route_id(chapter*10+selected))
 		else:get_parent().app.prepare_selected_hunt()
 	elif _can_view_intro() and Rect2(-214,589,189,69).has_point(point) and get_parent().app.hunt_auto_available(Catalog.route_id(chapter*10+selected)):
 		_choose(selected)
@@ -445,8 +445,8 @@ func _draw() -> void:
 		ink.a=.91*tint.a
 		draw_colored_polygon(PackedVector2Array([Vector2(-half-8,line),Vector2(-half,line-16),Vector2(half,line-16),Vector2(half+8,line),Vector2(half,line+16),Vector2(-half,line+16)]),ink)
 		_text(message,0,line,19,tint,0)
-	if chapter==5:x=-.5*Meadow.STONE_WIDTHS[0]*unit
-	for j in mini(10,Catalog.ALL_KEYS.size()-chapter*10):
+	# Keep future stones outside the catalogue until their battles exist.
+	for j in 10:
 		var boss := j==4 or j==9
 		var width:float = Meadow.STONE_WIDTHS[j]*unit
 		var height := (112. if j==9 else 79. if j==4 else 75.)*unit
@@ -455,7 +455,7 @@ func _draw() -> void:
 		var cx := rect.get_center().x
 		x += width+Meadow.STONE_GAP*unit
 		_shade(Vector2(cx,534),Vector2(width*1.32,width*.22))
-		var available:bool=get_parent().app.hunt_stage_is_unlocked(Catalog.route_id(chapter*10+j+1))
+		var available:bool=chapter*10+j<Catalog.ALL_KEYS.size() and get_parent().app.hunt_stage_is_unlocked(Catalog.route_id(chapter*10+j+1))
 		var chosen:bool=j+1==selected and _can_view_intro() and available
 		draw_texture_rect(Luxe.rock(j+1,chosen,available),rect,false)
 		if j+1==progress_slot and not chosen and available and _can_view_intro():
@@ -488,8 +488,8 @@ func _play_entry()->void:
 	film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-func _prepare_six()->void:
+func _prepare_six(route:int)->void:
 	if not is_inside_tree() or chapter!=5:return
 	var owner_app=get_parent().app
-	if owner_app.screen=="hunt_select" and owner_app.hunt_stage==151 and owner_app.application_active:
+	if owner_app.screen=="hunt_select" and owner_app.hunt_stage==route and owner_app.application_active:
 		owner_app.prepare_selected_hunt()

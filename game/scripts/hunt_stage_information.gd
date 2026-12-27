@@ -17,6 +17,9 @@ const ART := {
 	"silver":preload("res://assets/ui/hunt-stage-information/final/portrait_rim_silver.png"),
 	"gold":preload("res://assets/ui/hunt-stage-information/final/portrait_rim_gold.png")}
 const PORTRAITS := {
+	"King183":preload("res://folio295/Dangun.res"),
+	"Gate181":preload("res://scripts/gate181.res"),
+	"Archer":preload("res://scripts/asadal_archer180.res"),
 	"forest":preload("res://assets/ui/hunt-stage-information/final/flower_deer.png"),
 	"stag":preload("res://assets/ui/hunt-stage-information/final/stag.png"),
 	"juvenile":preload("res://assets/ui/hunt-stage-information/final/young_boar.png"),
@@ -170,9 +173,9 @@ func present(number:int,animate:=false)->void:
 		card.set_meta("entry",entry)
 		var black:=StyleBoxFlat.new();black.bg_color=Color.BLACK;black.set_corner_radius_all(30)
 		card.add_theme_stylebox_override("panel",black)
-		_portrait(card,entry.species,width,height)
+		_portrait(card,"King183" if number==60 else "Gate181" if number==55 else entry.species,width,height)
 		var names:={"forest":"꽃사슴","stag":"숫사슴","juvenile":"어린 수퇘지","adult":"큰 멧돼지"}
-		var who:String=names.get(entry.species,Catalog.Expansion.NAMES.get(entry.species,""))
+		var who:String="단군왕검" if number==60 else "성문 수비대장" if number==55 else names.get(entry.species,Catalog.Expansion.NAMES.get(entry.species,""))
 		if solo:
 			_picture(card,ART.gold if entry.parry else ART.silver,Rect2(0,0,width,height),true).name="PortraitRim"
 			var name_label:=_label(next,who,Rect2(576,192,604,97),66,false,true)

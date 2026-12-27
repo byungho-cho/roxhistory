@@ -3,7 +3,7 @@ extends RefCounted
 const TITLES = preload("res://scripts/dawn158.gd").TITLES
 const PRIZES = {15:"scraper",20:"burin",25:"pottery",30:"mill",35:"spindle",40:"needle"}
 const NAMES = {"Shield":"방패병","Captain":"도끼 대장","Chief":"부족장","Archer":"궁병","Spearman":"창병","Weasel":"족제비","RedFox":"붉은여우","juvenile":"어린 수퇘지","adult":"큰 멧돼지","Wolf":"회색 늑대","ForestFox":"숲여우","Lynx":"스라소니","Tiger":"백두산 호랑이","Marten":"담비","BlackBear":"반달가슴곰","BrownBear":"불곰"}
-const WINDOWS = {45:[14,15,19],50:[13,13,17],15:[20,26,35],20:[18,24,34],25:[20,26,36],30:[18,24,35],35:[20,26,36],40:[20,25,37]}
+const WINDOWS = {60:[12,13,14,14],55:[12,12,15],45:[14,15,19],50:[13,13,17],15:[20,26,35],20:[18,24,34],25:[20,26,36],30:[18,24,35],35:[20,26,36],40:[20,25,37]}
 # Level, base meat, artwork, final HP, final basic, explicit special.
 const CH5_FIRST := [12,13,13,14,14,13,14,14,15,13]
 const CH5_LIMIT := [1,1,2,2,2,2,2,2,2,3]
@@ -49,8 +49,17 @@ const DATA = [
 	[19,1120,["Shield","Shield","Archer"],[17500,17500,11000],[56,56,66],[123,123,140]],
 	[19,1160,["Shield","Shield","Archer"],[17000,17000,10800],[60,60,71],[131,131,150]],
 	[20,1275,["Chief"],[66000],[85],[330]],
-	# CH6-1 review balance from 6848:28.
-	[20,1020,["Spearman"],[30000],[68],[142]],
+	# Asadal approach. Only playable stages belong to the save catalogue.
+	[20,1020,["Spearman"],[21200],[68],[142]],
+	[20,1050,["Archer"],[21400],[72],[158]],
+	[21,1090,["Spearman","Archer"],[16200,15600],[73,78],[158,170]],
+	[21,1130,["Spearman","Spearman","Archer"],[6100,7400,14900],[75,75,80],[165,165,180]],
+	[22,1310,["Captain"],[73000],[100],[325]],
+	[22,1190,["Archer","Archer"],[19800,15800],[86,86],[192,192]],
+	[22,1240,["Spearman","Spearman","Archer"],[4900,13200,15800],[83,83,89],[180,180,205]],
+	[23,1290,["Spearman","Archer","Archer"],[13400,14400,13400],[88,95,95],[195,218,218]],
+	[23,1340,["Spearman","Spearman","Archer"],[11900,16500,16200],[93,93,102],[206,206,230]],
+	[23,1580,["Chief"],[101000],[128],[460]],
 ]
 
 static func caption(n:int)->String:
@@ -67,12 +76,21 @@ static func encounter(n:int)->Dictionary:
 	var dangerous: Array=[]
 	for i in types.size():
 		var kind:String=types[i]
-		var special:=boss or kind in ["Spearman","Shield"] or kind=="juvenile" or (kind=="RedFox" and n in [12,13,14,19]) or kind=="Lynx" or (kind=="BlackBear" and n!=36)
+		var special:=boss or (chapter==6 and kind=="Archer") or kind in ["Spearman","Shield"] or kind=="juvenile" or (kind=="RedFox" and n in [12,13,14,19]) or kind=="Lynx" or (kind=="BlackBear" and n!=36)
 		if special:dangerous.append(i)
 		roles.append("adult" if boss else ("juvenile" if special else "forest"))
 	var schedule:Array=WINDOWS.get(n,[20,20,30])
 	var limit := (3 if slot==10 else 2) if boss else (1 if n==26 else dangerous.size())
-	if n==51:schedule=[12,18,24]
+	if n in range(56,60):
+		schedule=[[12,12,13],[13,12,13],[12,13,14],[12,12,13]][n-56]
+		limit=3 if n==59 else 2
+	elif n==60:
+		limit=4
+	elif n==55:
+		limit=3
+	elif chapter==6:
+		schedule=[12,14,18] if slot<=2 else ([12,12,12] if slot==3 else [13,14,16])
+		limit=1 if slot<=2 else 2
 	if chapter==5:
 		limit=CH5_LIMIT[slot-1]
 		if not boss:schedule=[CH5_FIRST[slot-1],20,30]

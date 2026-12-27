@@ -121,6 +121,7 @@ func update_summary():
 		if record_broken:text="최고 기록 경신   ·   별 %d개 → %d개"%[previous_stars,stars]
 		if reward.get("discovery",false):
 			hint="숨은 길을 발견했습니다"
+		elif reward.get("joined","")=="dangun":hint="단군왕검 획득"
 		elif reward.has("joined"):hint=("가희" if reward.joined=="gahui" else "바우")+" 합류"
 		elif reward.get("show_closing",false):
 			hint=app.chapter_six_hint()
@@ -510,7 +511,10 @@ func update_reveal() -> void:
 		if is_instance_valid(coin_count):
 			coin_count.modulate.a=smoothstep(2.30,2.52,elapsed)
 
+var award183
+var award_started183=false
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(award183):return
 	if leaving or is_instance_valid(level_panel) or not is_visible_in_tree() or not app.application_active:
 		return
 	var pointer: int
@@ -539,6 +543,9 @@ func _input(event: InputEvent) -> void:
 
 
 func skip_presentation() -> void:
+	if reward.get("joined","")=="dangun" and not award_started183:
+		elapsed=3.12
+		return
 	presentation_skipped = true
 	accent.stop()
 	app.audio.stop_hunt_result_bgm()
@@ -566,6 +573,13 @@ func _process(delta: float) -> void:
 	if not app.application_active: return
 	var animating:=elapsed<5.5 or (is_instance_valid(result_video) and result_video.is_playing())
 	elapsed+=delta
+	if not award_started183 and won and reward.get("joined","")=="dangun" and elapsed>=3.12:
+		award_started183=true
+		award183=preload("res://scripts/award183.gd").new()
+		award183.app=app
+		award183.reduced=reduced_motion
+		plate.add_child(award183)
+		award183.size=plate.size
 	if animating:
 		update_reveal()
 	# The approved end pose remains still. No legacy six-second glint restart.

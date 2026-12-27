@@ -3,7 +3,7 @@ extends Control
 const Ink = preload("res://scripts/hunt_guide_ink.gd")
 const KEY := "boss_manual_wins_158"
 # One stage key per boss. Keep 45 and 50 compatible with existing saves.
-const BOSSES := [5, 10, 15, 20, 25, 30, 35, 40, 45, 50]
+const BOSSES := [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]
 var rank := 1
 var counts := [0,0,0]
 var hold := 0.
@@ -36,7 +36,7 @@ static func source(data:Dictionary,n:int)->int:
 	return best
 static func effective(data:Dictionary,n:int)->int:
 	var boss=source(data,n)
-	return level(read(data,boss)) if boss>0 else (1 if n>=1 and n<=50 else 0)
+	return level(read(data,boss)) if boss>0 else (1 if n>=1 and n<=60 else 0)
 # Preserve historical bests without inferring past direct clears.
 const MANUAL_STARS := "hunt_manual_best_153"
 const PAYOUT_TEXT := ["", "×1", "×1.5", "×2"]
@@ -64,7 +64,7 @@ static func earn(data:Dictionary, n:int, stars:int, assisted:bool) -> bool:
 
 # The timed roll is only for an admitted automatic entry, never a live assist toggle.
 static func odds(n:int, tier:int)->int:
-	if n<1 or n>50 or tier not in [1,2,3]:return 0
+	if n<1 or n>60 or tier not in [1,2,3]:return 0
 	return [0,50,80,100][tier] if n in BOSSES else [0,80,90,100][tier]
 
 static func duration(n:int, tier:int)->int:

@@ -27,6 +27,21 @@ const RIVER = {
 	"Captain":[[[265,309,359],[369,413,470]],[480,603,684],[840,923]],
 	"Chief":[[[265,309,359],[369,413,470],[480,526,572]],[600,723,804],[960,1043]]
 }
+var king183:=false
+var king_skin:Skeleton3D
+var king_staff:=-1
+var king_hand:=-1
+var king_dt:=0.
+var king_distance:=0.
+var king_heading:=0.
+var king_turn_valid:=false
+var king_walk_end:=-INF
+var king_end_phase:=0.
+
+var trial_fx
+var archer183:=false
+var gate181:=false
+var gate_fx
 var guard_art
 var guard_checked:=false
 var swing_index := -1
@@ -83,18 +98,24 @@ func quad(prog,z):
 	panel.hide()
 	return panel
 
+# Both preparation and live combat must resolve the same model before setup.
+func configure_story(number:int,species:String)->void:
+	king183=number==60 and species=="Chief"
+	gate181=number==55 and species=="Captain"
+	archer183=number>=51 and number<=60 and species=="Archer"
+
 func setup(v,rig,id,grade,solo=false):
 	var tint
 	z_index=0 if solo else 3
 	if FOREST.has(id):
 		var spec=FOREST[id]
 		tint=Color(spec[3])
-		var scene=load("res://roles25/Archer.scn" if id=="Archer" else "res://assets/animals/forest164/"+id+".glb").instantiate()
+		var scene=load("res://scripts/King183.scn" if king183 else "res://scripts/Guard181.scn" if gate181 else "res://roles25/Archer.scn" if id=="Archer" else "res://assets/animals/forest164/"+id+".glb").instantiate()
 		holder=Node3D.new()
 		rig.pivot.get_parent().add_child(holder)
 		holder.add_child(scene)
 		if RIVER.has(id):scene.position.y=.95
-		holder.scale=Vector3.ONE*spec[0]
+		holder.scale=Vector3.ONE*(1.31 if king183 else 1.31 if gate181 else .96 if archer183 else spec[0])
 		player=scene.find_child("AnimationPlayer",true,false)
 		player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		if not RIVER.has(id):
@@ -109,7 +130,15 @@ func setup(v,rig,id,grade,solo=false):
 				mountain_vfx=preload("mountain.gd").new()
 				add_child(mountain_vfx)
 				mountain_vfx.z_index=582
-		if id in ["Chief","Captain"]:
+		if king183:
+			king_skin=scene.find_children("*","Skeleton3D",true,false)[0]
+			king_staff=king_skin.find_bone("Staff")
+			king_hand=king_skin.find_bone("RHand")
+			trial_fx=preload("trial183.gd").new()
+			add_child(trial_fx)
+			trial_fx.z_index=571
+			player.play("Trial")
+		elif id in ["Chief","Captain"]:
 			mountain_vfx=preload("mountain.gd").new()
 			add_child(mountain_vfx)
 			mountain_vfx.z_index=582
@@ -118,7 +147,7 @@ func setup(v,rig,id,grade,solo=false):
 				chief_wave=preload("chief_wave.gd").new()
 				add_child(chief_wave)
 				chief_wave.attach(scene)
-			if id=="Captain":mountain_vfx.modulate=Color(.38,.86,1.)
+			if id=="Captain":mountain_vfx.modulate=Color(1.,.78,.43) if gate181 else Color(.38,.86,1.)
 		if id in ["BrownBear","Captain"]:
 			wind_light=preload("wind_light.gd").new()
 			add_child(wind_light)
@@ -225,6 +254,9 @@ func parried(clock,feet,away):
 	recoil_at=clock
 	boss_skid=false
 	skid_entry=Vector2.ZERO
+	if king183:
+		skid=Vector2.ZERO
+		return
 	var distance=82.+13.*d.grade
 	if guard_art!=null:distance=guard_art.kit[5]
 	if (d.grade>0 or guard_art!=null) and away.length_squared()>.0001:
@@ -1011,6 +1043,40 @@ func forest_pose(method,age,clock,contact,dist,direction,b):
 		index=3 if age<contact-.14 else 4
 		phase=age/maxf(.01,contact-.14) if index==3 else (age-contact+.14)/.56
 	if direction.length_squared()>.01:holder.rotation.y=b._ground_heading(d.rig.camera,-direction)
+	if king183:
+		var f:=fposmod(clock*60.,119.)
+		# Project stride on the actual camera plane, independently of screen and zoom.
+		var yaw:float=holder.rotation.y
+		if index==1 and dist<45. and dist>.001 and b!=null:
+			var travel:Vector2=d.v.position-d.last
+			yaw=b._ground_heading(d.rig.camera,travel)
+			holder.rotation.y=yaw
+			var origin2:Vector2=b._project_actor_point(d.v,holder.global_position)
+			var front2:Vector2=b._project_actor_point(d.v,holder.to_global(Vector3.BACK))
+			if is_equal_approx(walk_start,clock):king_distance=0.
+			king_distance+=dist/maxf(1.,front2.distance_to(origin2))
+			king_end_phase=fposmod(king_distance/.953,1.)
+			king_walk_end=clock
+			f=540.+36.*king_end_phase
+		elif index==2:
+			if age<swing_age:swing_index=(swing_index+1)%3
+			f=120.+maxi(swing_index,0)*70.+minf(66.,60.*age)
+		elif index in [3,4]:f=330.+minf(145.,age*60.)
+		elif index==6:f=480.+minf(59.,age*60.)
+		elif index==5:f=498.+minf(14.,age*60.)
+		elif clock-king_walk_end<.12 and king_end_phase>.75:
+			f=540.+36.*lerpf(king_end_phase,1.,smoothstep(0.,.12,clock-king_walk_end))
+		if king_turn_valid and index==0 and direction.is_equal_approx(Vector2(100,0)):
+			yaw=king_heading
+		if king_turn_valid and index!=1:
+			yaw=rotate_toward(king_heading,yaw,6.5*king_dt)
+		king_heading=yaw
+		king_turn_valid=true
+		holder.rotation.y=yaw
+		swing_age=age if index==2 else INF
+		player.seek(f/60.,true)
+		d.rig.pivot.hide()
+		return
 	if RIVER.has(d.id):
 		var ranges:Array=RIVER[d.id]
 		var frame:=180.+fposmod(clock,1.4)*60.
@@ -1035,10 +1101,15 @@ var stand_in=false
 func squad(b,u):
 	if not guard_checked:
 		guard_checked=true
-		if RIVER.has(d.id) and int(b.story_encounter.get("number",0)) in range(41,51) and b.stone.is_empty():
+		if not king183 and RIVER.has(d.id) and int(b.story_encounter.get("number",0)) in range(41,60) and b.stone.is_empty():
 			var brush=preload("river_guard.gd").new()
 			if brush.bind(holder,d.id,int(u.slot)):
 				guard_art=brush
+				if gate181:
+					brush.color=Color("ffba46")
+					gate_fx=preload("gate_fx181.gd").new()
+					add_child(gate_fx)
+					gate_fx.z_index=572
 				add_child(brush)
 			else:brush.free()
 	var clock=b._effect_clock()
@@ -1052,7 +1123,7 @@ func squad(b,u):
 		if defender>=0:dst=b.units[defender].feet
 	if d.id=="Archer" and b.line21.active:
 		stand_in=true
-		throw_frame=b.line21.draw_throw(u.feet,dst,u.age,u.get("visual_contact",.3),u.actor.duration,u.move)
+		throw_frame=b.line21.shot(u.slot).draw_throw(u.feet,dst,u.age,u.get("visual_contact",.3),u.actor.duration,u.move)
 
 	var off=Vector2.ZERO
 	var age=clock-recoil_at
@@ -1063,7 +1134,7 @@ func squad(b,u):
 		if tap>last_struck:
 			last_struck=tap
 			impact_accents=clock
-	if age<2.8 and not b.ended and not (method in ["attack","skill"]):
+	if age<(1.4 if king183 else 2.8) and not b.ended and not (method in ["attack","skill"]):
 		off=(skid_entry+skid*_slide_fraction(age))*(guard_art.backstep(age) if guard_art!=null else (1.-smoothstep(1.83,2.8,age)))
 		method="brace" if age<1.4 else ("idle" if age<1.83 else "walk")
 	if DRIVE.has(d.id):
@@ -1098,7 +1169,13 @@ func squad(b,u):
 	# Keep the solo guard's brow clear of the timer and leave an arrow lane.
 	if guard_art!=null:
 		var lift:=Vector2.ZERO
-		if b.story_encounter.number==41:
+		if b._asadal():
+			if d.id=="Archer":lift=Vector2(0.,-23. if archer183 else -55.)
+			elif b.units.size()==b.ally_slots+1:lift=Vector2(-12.,-29.)
+			elif b.line21.rear>=b.ally_slots and b.units[b.line21.rear].hp>0:
+				var delta_rear:Vector2=b.units[b.line21.rear].feet-u.feet
+				if delta_rear.x>105. and delta_rear.x<210.:lift.x=-27.
+		elif b.story_encounter.number==41:
 			lift=Vector2(-12.,-29.)
 		elif d.id=="Archer":
 			lift.y=-8.
@@ -1142,6 +1219,7 @@ func squad(b,u):
 func sample(clock,method,age,contact,dst,fx,b=null):
 	var dt=maxf(0.,clock-last_clock)
 	last_clock=clock
+	king_dt=dt
 	enabled_fx=fx
 	if dust_age<2.8 or clock-recoil_at<2.8:
 		dust_age=clock-recoil_at
@@ -1188,6 +1266,14 @@ func sample(clock,method,age,contact,dst,fx,b=null):
 	d.light.hide()
 	d.ring.hide()
 	d.arc.hide()
+	if king183:
+		if fx and b!=null and not gone and king_staff>=0 and king_hand>=0:
+			var grip:=king_skin.get_bone_global_pose(king_staff)
+			var palm:=king_skin.get_bone_global_pose(king_hand)
+			trial_fx.crown=b._project_actor_point(d.v,king_skin.to_global(grip*Vector3(0,.88,0)))
+			trial_fx.hand=b._project_actor_point(d.v,king_skin.to_global(palm*Vector3(0,.07,0)))
+		trial_fx.sync(b,feet,dst,method,clock,age,contact,fx and not gone,swing_index)
+		return
 	if mountain_vfx!=null:
 		mountain_vfx.sample(method if fx else "",age,contact,feet,dst,clock-impact_at,impact_point)
 	if wind_light!=null:
@@ -1211,6 +1297,7 @@ func sample(clock,method,age,contact,dst,fx,b=null):
 				var local:=mountain_skin.get_bone_global_pose(idx)
 				var pos:Vector2=b._project_actor_point(d.v,mountain_skin.to_global(local.origin))
 				if pos.distance_squared_to(feet)<14400.:contact_tip=pos
+	if gate_fx!=null:gate_fx.sync(b,d.v,guard_art,method,age,contact,dst,fx and not gone)
 	if guard_art!=null:guard_art.sample(b,d.v,clock,method,age,contact,dst,fx and not gone)
 	if fx:effects(clock,method,age,contact,dst,feet)
 
@@ -1309,6 +1396,7 @@ func forest_arc(origin_point,target,delta,big):
 	arc.show()
 
 func death(age,drop,b=null):
+	if king183:trial_fx.hide()
 	if wind_light!=null:wind_light.hide()
 	if chief_wave!=null:chief_wave.hide()
 	if not gone:

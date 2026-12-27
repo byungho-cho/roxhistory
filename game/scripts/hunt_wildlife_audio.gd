@@ -18,6 +18,7 @@ var enabled := false
 var paused := false
 
 static func replaces(species: String, move: String) -> bool:
+	if species in ["Trial183","Bow183","Spear183"]:return move in ["attack","skill"]
 	return (move == "attack" and species in ["forest", "juvenile", "adult"]) or (
 		move == "skill" and CHARGE_SPLIT.has(species))
 
@@ -71,6 +72,13 @@ func update(audible: bool, held: bool) -> void:
 const WARNINGS := {2:"wolf",3:"tiger",4:"bear_v2"}
 
 func begin(attacker: int, species: String, move: String, boss_chapter := 0) -> void:
+	if species in ["Trial183","Bow183","Spear183"]:
+		var voice:=_track(attacker)
+		voice.lead.stop()
+		voice.species=species
+		voice.move=move
+		voice.started=false
+		return
 	if move=="skill" and WARNINGS.has(boss_chapter):
 		var boss := _track(attacker)
 		boss.lead.stop()
@@ -93,8 +101,25 @@ func begin(attacker: int, species: String, move: String, boss_chapter := 0) -> v
 	if move == "skill": _play_lead(attacker, track)
 
 
-func advance(attacker: int, seconds_to_contact: float) -> void:
+var cue_frame183={}
+func _separate183(cue:String)->bool:
+	var frame:=Engine.get_process_frames()
+	if int(cue_frame183.get(cue,-1))==frame:return false
+	cue_frame183[cue]=frame
+	return true
+
+func advance(attacker: int, seconds_to_contact: float, duration:float=0.) -> void:
 	var track: Dictionary = tracks.get(attacker, {})
+	if not track.is_empty() and track.species in ["Trial183","Bow183","Spear183"]:
+		if not track.started and track.move in ["attack","skill"] and seconds_to_contact<=(duration*.5 if track.species=="Bow183" and duration>0. else .33 if track.move=="skill" else .14):
+			track.started=true
+			if enabled and not paused:
+				if not _separate183(str(track.species)+":"+str(track.move)+":release"):return
+				track.lead.stream=preload("res://scripts/string183.res") if track.species=="Bow183" else preload("res://scripts/retouch170/rise.wav") if track.move=="skill" else preload("res://scripts/retouch170/swing.wav")
+				track.lead.volume_db=-13. if track.move=="attack" else -9.
+				track.lead.play()
+				played.emit(attacker,track.species,track.move,"release")
+		return
 	if not track.is_empty() and track.move == "attack" and not track.started and seconds_to_contact <= ADULT_BASIC_SPLIT:
 		_play_lead(attacker, track)
 
@@ -120,6 +145,13 @@ func contact(attacker: int, species: String, move: String) -> void:
 	if not replaces(species, move): return
 	if not enabled or paused: return
 	var track := _track(attacker)
+	if species in ["Trial183","Bow183","Spear183"]:
+		if not _separate183(str(species)+":"+str(move)+":impact"):return
+		track.impact.stream=preload("res://scripts/shaft183.res") if species=="Bow183" else preload("res://scripts/thunder183.res") if move=="skill" and species=="Trial183" else preload("res://scripts/retouch170/weight.wav")
+		track.impact.volume_db=-13. if move=="attack" else -8.
+		track.impact.play()
+		played.emit(attacker,species,move,"impact")
+		return
 	track.impact.stream = fragments["%s:%s" % [species, move]].impact
 	track.impact.play()
 	played.emit(attacker, species, move, "impact")

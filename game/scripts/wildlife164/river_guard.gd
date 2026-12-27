@@ -8,6 +8,7 @@ const KIT = {
 	"Captain":["Axe",.64,.78,.138,.121,18.,"50e4ff"],
 	"Chief":["Mace",.674,.62,.172,.144,14.,"ff6325"]
 }
+var unit_slot:=-1
 var role:String
 var rig:Skeleton3D
 var kit:Array
@@ -39,6 +40,7 @@ var heavy:=false
 func bind(scene:Node,kind:String,slot:int)->bool:
 	var skins=scene.find_children("*","Skeleton3D",true,false)
 	if skins.is_empty():return false
+	unit_slot=slot
 	role=kind
 	rig=skins[0]
 	kit=KIT[kind]
@@ -131,12 +133,13 @@ func sample(b,actor,clock:float,action:String,time:float,contact:float,to:Vector
 	shine=smoothstep(-lead-.145,-lead,beat)*(1.-smoothstep(-lead,.02,beat))
 	weight=smoothstep(-lead,-.018,beat)*(1.-smoothstep(.015,.153,beat))
 	if archery:
-		if not b.line21.active or not b.line21.airborne:
+		var arrow_view=b.line21.shot(unit_slot)
+		if not b.line21.active or not arrow_view.airborne:
 			hide()
 			return
 		arrow=true
-		point=b.line21.tip
-		axis=b.line21.dir
+		point=arrow_view.tip
+		axis=arrow_view.dir
 		weight=.88
 		shine=.0
 	else:

@@ -3822,7 +3822,7 @@ func begin_hunt_power_lock(mode: int, count: int) -> void:
 	next["hunt_auto_settings"] = plans
 	if model.commit(next):
 		hunt_power_ui.close_settings()
-		if chapter_one_story_number(hunt_stage) in range(1,51):
+		if chapter_one_story_number(hunt_stage) in range(1,HUNT_CHAPTER_ONE.ALL_KEYS.size()+1):
 			var destination:=hunt_stage
 			await _prepare_hunt_stage(destination)
 			if screen!="hunt" or hunt_stage!=destination or not is_instance_valid(hunt) or hunt.running:return
@@ -3893,6 +3893,7 @@ func _hunt_auto_entry_issue(target: int) -> String:
 	if not hunt_stage_is_unlocked(target):
 		return "자동 입장 가능한 사냥터가 없습니다."
 	if chapter_one_story_number(target) in range(1,51) and not hunt_auto_available(target):return "1-5 승리 후 자동사냥이 열립니다."
+	if chapter_one_story_number(target)>50 and not hunt_auto_available(target):return "첫 승리 후 자동사냥이 열립니다."
 	if _hunt_auto_is_uncleared_boss(target):
 		return "첫 보스전은 직접 시작해 주세요."
 	return HUNT_AUTOMATION.admission_issue(model.state, _hunt_auto_stage_key(target))
@@ -3977,8 +3978,12 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: 
 	_queue_hunt_resources(paths)
 	var retried: Dictionary = {}
 	var wait_age := 0.0
+	var overlay_age := 0.0
 	var succeeded := false
 	while is_instance_valid(origin_view) and _hunt_request_current(origin_view,origin_screen,origin_stage,selected_stage):
+		# Include time spent importing resources in the loading indicator delay.
+		var tick := Time.get_ticks_msec()
+		var was_active := application_active
 		if application_active:
 			hunt_preloader.pump()
 			var pending := false
@@ -4000,10 +4005,11 @@ func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: 
 				succeeded = true
 				break
 			if wait_age >= HUNT_PREP_WAIT_SECONDS:break
-			if wait_age>=HUNT_LOADING_SHOW_DELAY:show_hunt_loading()
+			if overlay_age>=HUNT_LOADING_SHOW_DELAY:show_hunt_loading()
 		var frame_start := Time.get_ticks_msec()
 		await get_tree().process_frame
 		if application_active:wait_age += minf(.25,float(Time.get_ticks_msec()-frame_start)*.001)
+		if was_active and application_active:overlay_age += float(Time.get_ticks_msec()-tick)*.001
 	close_hunt_loading()
 	hunt_preparing = false
 	if not is_instance_valid(origin_view) or not _hunt_request_current(origin_view,origin_screen,origin_stage,selected_stage):
@@ -4052,7 +4058,7 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 	var mastery_changed:=false
 	var mark_changed:=false
 	var helped:bool=battle != null and battle.used_auto153()
-	if battle != null and story in range(1,51) and not battle.chapter_record_entry:
+	if battle != null and story in range(1,HUNT_CHAPTER_ONE.ALL_KEYS.size()+1) and not battle.chapter_record_entry:
 		mark_changed=AUTO153.mark(next,HUNT_CHAPTER_ONE.ALL_KEYS[story-1],stars,helped)
 		if story in AUTO153.BOSSES and is_instance_valid(battle.chapter_story_battle):
 			mastery_changed=AUTO153.earn(next,story,stars,helped)
@@ -4067,8 +4073,8 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 			var verified := hunt_recruitment_clears().duplicate()
 			verified[HUNT_CHAPTER_ONE.ALL_KEYS[story-1]] = true
 			next[HUNT_CHAPTER_ONE.CLEARS_KEY] = verified
-			if story in [20,30]:
-				var hero:String="gahui" if story==20 else "bau"
+			if story in [20,30] or (story==60 and battle!=null and not battle.chapter_record_entry):
+				var hero:String="dangun" if story==60 else "gahui" if story==20 else "bau"
 				var owned:Array=next.get(HUNT_CHAPTER_ONE.RECRUITS_KEY,[]).duplicate()
 				if hero not in owned:
 					owned.append(hero)
