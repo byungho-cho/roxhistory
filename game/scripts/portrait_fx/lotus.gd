@@ -54,9 +54,6 @@ func _draw():
  var a=smoothstep(0.,.52,t)*(1.-smoothstep(2.15,3.64,t))
  if not front:
   draw_rect(Rect2(-2200,-1100,5680,2920),Color(Color("051e2d") if sky else Color("24071b"),a*.47))
-  haze(Vector2(641,562),Vector2(248,36),Color("201027"),.74)
-  haze(Vector2(593,573),Vector2(79,14),Color.BLACK,.98)
-  haze(Vector2(697,570),Vector2(77,15),Color.BLACK,.98)
   haze(Vector2(632,312),Vector2(321,349),Color("53edd4") if sky else fire,.35*a)
  if a<.001:return
  if sky:lotus(a)

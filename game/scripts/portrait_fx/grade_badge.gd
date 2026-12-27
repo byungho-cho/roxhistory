@@ -8,11 +8,24 @@ const FINISHES = [
 	["8c9daa", "f2f6ff", "425363", "17232d", "f5f7ff"]
 ]
 var grade := 0
+var glint:Tween
+var shine_at:=-1.
 
 func set_grade(value: int, title: String) -> void:
 	if grade == value:return
 	grade = value
+	if glint:glint.kill()
+	shine_at=-1.
 	accessibility_name = title
+	queue_redraw()
+
+func illuminate():
+	if glint:glint.kill()
+	glint=create_tween()
+	glint.tween_method(sweep,0.,1.,.58).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+
+func sweep(t: float):
+	shine_at=t
 	queue_redraw()
 
 func plate(inset: float, top: Color, bottom: Color) -> void:
@@ -67,6 +80,12 @@ func _draw() -> void:
 		2: guardian(shine,edge,metal,shadow)
 		3: leaf(shine,edge,metal,shadow)
 	draw_set_transform(Vector2.ZERO)
+	if shine_at>0. and shine_at<1.:
+		var pos := Vector2(12.+52.*shine_at,2.)
+		var a := sin(shine_at*PI)
+		draw_line(pos-Vector2(10,0),pos+Vector2(10,0),Color(shine,a),2.,true)
+		draw_line(pos-Vector2(0,6),pos+Vector2(0,6),Color(Color.WHITE,a),1.6,true)
+		if a>.01:jewel(pos,Vector2(3,5)*a,Color.WHITE,shine)
 
 # A crest occupies the full enamel field. Keep each silhouette legible at 40 px.
 func shape(coords: Array, color: Color) -> void:

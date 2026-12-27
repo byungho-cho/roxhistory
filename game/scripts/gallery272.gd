@@ -1,4 +1,8 @@
 extends Control
+const Decor=preload("res://scripts/portrait_fx/ornament.gd")
+const AIR=[Color("ffcf87"),Color("ffd8a4"),Color("ffca8a"),Color("c1e7da"),Color("e1eaff")]
+var paper
+var seal
 const Trim=preload("res://scripts/popup_trim.gd")
 var ui
 var cards=[]
@@ -32,6 +36,7 @@ func build(screen):
  rare_layer=Control.new()
  rare_layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
  ui.roster_content.add_child(rare_layer)
+ ui.place(ui.roster_frame,Decor.new(Decor.Part.TITLE,gold),Rect2(0,0,280,58))
  for j in ui.roster.size():
   var base=ui.roster[j]
   decorate(base,-1-j,102)
@@ -324,7 +329,7 @@ func play_touch(k):
  var row=HISTORICAL[k]
  var key=row[1] if row[3]==1 else {2:"elite",3:"normal"}.get(row[3],"")
  var track=TOUCH_AUDIO.get(key)
- if row[3]==2 and current==k and actor is Still and actor.sound:track=[actor.sound,-2.]
+ if current==k and actor is Still and actor.sound:track=[actor.sound,-2. if row[3]==2 else -3.]
  var player=ui.touch_voice
  if not track or not track[0]:
   player.stop()
@@ -365,7 +370,7 @@ func fit_sheet():
  veil.size=bounds.size+Vector2(2,2)
 func begin():
  dismiss()
- choose(-1)
+ if current<0:choose(-1)
  ui.stop_hold()
  ui.reset_swipe()
  sheet=Control.new()
@@ -446,7 +451,7 @@ func decorate(b,k,side):
  b.accessibility_name=title+" · "+label+" · "+tier(k)
  b.set_process(false)
  if not ramps.has(rank):
-  ramps[rank]=ui.make_ramp([SHADES[rank],LIGHT[rank],SHADES[rank]],[0.,.63,1.])
+  ramps[rank]=ui.make_ramp([SHADES[rank].darkened(.38),LIGHT[rank].darkened(.24),SHADES[rank].darkened(.56)],[0.,.55,1.])
  box(b,Rect2(0,0,side,side),Color("343537"),Color.TRANSPARENT,0,10)
  var gap=9 if big else 7
  var bar=32 if big else 22
@@ -461,8 +466,10 @@ func decorate(b,k,side):
  var tag_y=-th/3.0
  var inset=th+tag_y-field.position.y
  var width=field.size.x-inset
+ ui.place(field,Decor.new(Decor.Part.PORTRAIT,rim),Rect2(Vector2.ZERO,field.size))
  var pic=ui.app.picture(field,portrait(k),Rect2(inset*.5,inset,width,width))
  pic.name="Portrait"
+ pic.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var frost=Control.new()
@@ -512,11 +519,15 @@ func decorate(b,k,side):
  caption.add_theme_constant_override("shadow_offset_y",1)
 
  if k!=0 or not bonus_owned():
+  box(b,Rect2(side-n-gap-2,gap-2,n+4,n+4),Color("051420de"),Color(rim,.65),1,10).name="LockSeat"
   var lock=ui.app.picture(b,ui.SILVER_LOCK,Rect2(side-n-gap,gap,n,n))
   lock.name="SilverLock"
+  var seat=b.get_node("LockSeat")
+  lock.visibility_changed.connect(func():seat.visible=lock.visible)
   lock.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
   lock.mouse_filter=Control.MOUSE_FILTER_IGNORE
   if k<0:lock.visible=not HeroGrowth.owns(ui.app.model.state,HeroGrowth.HEROES[-1-k])
+  seat.visible=lock.visible
  b.button_down.connect(func():b.modulate=Color(1.18,1.14,1.07))
  b.button_up.connect(func():b.modulate=Color.WHITE)
 func back():
@@ -708,9 +719,16 @@ func show_motion(k):
  if not landscape:
   landscape=ui.app.picture(ui.world_view,null,Rect2())
   landscape.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  landscape.material=ShaderMaterial.new()
+  landscape.material.shader=preload("res://scripts/portrait_fx/atmosphere.gdshader")
+  paper=Decor.new(Decor.Part.RECORD,gold)
+  ui.place(ui.growth_panel,paper,Rect2(0,0,363,520))
+  ui.growth_panel.move_child(paper,1)
+  seal=Decor.new(Decor.Part.SEAL,gold)
+  ui.place(ui.status_plate,seal,Rect2(0,0,311,68))
   base_level_color=ui.level_text.get_theme_color("font_color")
   base_name_size=ui.hero_name.get_theme_font_size("font_size")
-  nation=text(ui.growth_panel,"",28,89,224,29,20,gold,0)
+  nation=text(ui.growth_panel,"",28,86,224,29,20,gold,0)
   grade_badge=preload("res://scripts/portrait_fx/grade_badge.gd").new()
   grade_badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
   ui.place(ui.growth_panel,grade_badge,Rect2(269,25,76,68))
@@ -739,8 +757,9 @@ func show_motion(k):
  if actor is Still:actor.configure(HISTORICAL[k][1],figure(k),ERA[era_for(k)])
  else:actor.configure(HISTORICAL[k][1])
  if actor.active==1:play_touch(k)
+ landscape.material.set_shader_parameter("air",AIR[era_for(k)])
  landscape.texture=load(ROOT+"scene%d.res"%HISTORICAL[k][2])
- for c in [nation,grade_badge,selection,landscape]:c.show()
+ for c in [nation,grade_badge,selection,landscape,paper,seal]:c.show()
  selection.position=added[k].position
  ui.active_scene.hide()
  if is_instance_valid(ui.hero_video):ui.hero_video.paused=true
@@ -753,6 +772,8 @@ func fit_motion():
  var dim=landscape.texture.get_size()
  landscape.size=dim*maxf(rect.size.x/dim.x,rect.size.y/dim.y)
  landscape.position=rect.position+(rect.size-landscape.size)*Vector2(actor.profile[3],.5)
+ landscape.material.set_shader_parameter("focus_uv",(rect.get_center()-landscape.position)/landscape.size)
+ landscape.material.set_shader_parameter("visible_uv",rect.size/landscape.size)
 
 func leave_motion():
  if current<0:return
@@ -762,7 +783,7 @@ func leave_motion():
  ui.world_view.remove_child(actor)
  actor.queue_free()
  actor=null
- for c in [nation,grade_badge,selection,landscape]:c.hide()
+ for c in [nation,grade_badge,selection,landscape,paper,seal]:c.hide()
  ui.active_scene.show()
  ui.previous.show()
  ui.forward.show()
@@ -771,6 +792,7 @@ func leave_motion():
  ui.hero_name.add_theme_font_size_override("font_size",base_name_size)
  ui.level_text.add_theme_color_override("font_color",base_level_color)
  for arrow in ui.growth_arrows:arrow.show()
+ for stat in ui.growth_stat_names:stat.position.x=26
  ui.debug_growth_reset.visible=reset_visible
  ui.refresh()
  ui.show_nav_hints()
@@ -787,7 +809,13 @@ func sync_motion():
  ui.hero_name.text=HISTORICAL[current][0]
  ui.role_name.hide()
  var grade=rank_of(current)
+ var change_grade=grade_badge.grade!=grade
  grade_badge.set_grade(grade,tier(current))
+ if change_grade and not ui.app.settings.get_value("app","reduce_motion",false):grade_badge.illuminate()
+ paper.accent=EDGES[grade]
+ paper.queue_redraw()
+ seal.accent=EDGES[grade]
+ seal.queue_redraw()
  var name_size=base_name_size
  while name_size>28 and ui.bold.get_string_size(ui.hero_name.text,HORIZONTAL_ALIGNMENT_LEFT,-1,name_size).x>232:
   name_size-=1
@@ -801,6 +829,7 @@ func sync_motion():
  ui.xp_fill.hide()
  for i in 3:
   ui.growth_stat_names[i].text=["체력","공격","스킬"][i]
+  ui.growth_stat_names[i].position.x=69
   ui.growth_arrows[i].hide()
   ui.before_text[i].text=""
   ui.after_text[i].add_theme_color_override("font_color",Color("cad9df"))
@@ -820,21 +849,24 @@ func sync_motion():
   ui.skill_art[i].texture=null
   var c=cards[i]
   skin(c,i)
-  var col=Color("8fc6d67a" if i==0 else "efc77e7a")
-  for r in [12,17]:
-   var d=box(c,Rect2(66-r,44-r,2*r,2*r),Color.TRANSPARENT,col,1,4)
-   d.pivot_offset=d.size*.5
-   d.rotation=PI*.25
-  box(c,Rect2(63,41,6,6),col,col,1,3)
+  var col=Color("91d5e3" if i==0 else "eeca88")
+  ui.place(c,Decor.new(Decor.Part.SOCKET,col,i),Rect2(0,0,132,83))
 
 func trigger_actor():
  if actor.active==0:
+  if actor is Still and actor.sound and ui.touch_voice.playing and ui.touch_voice.stream==actor.sound:return
   actor.act()
   play_touch(current)
 
 func motion_pointer(index,point,pressed):
  if pressed:
-  if actor_pointer==-99 and not ui.growth_panel.get_global_rect().has_point(point) and ui.is_swipe_origin(point) and ui.is_hero_action_point(point):
+  if actor_pointer!=-99 or ui.growth_panel.get_global_rect().has_point(point) or not ui.is_swipe_origin(point):return false
+  var on_hero=ui.is_hero_action_point(point)
+  if actor is Still:
+   var pic=actor.get_node("Portrait")
+   var local=pic.get_global_transform().affine_inverse()*point
+   on_hero=on_hero or pic.get_rect().has_point(local)
+  if on_hero and not cards[0].get_global_rect().has_point(point) and not cards[1].get_global_rect().has_point(point):
    actor_pointer=index
    actor_down=point
    return true
