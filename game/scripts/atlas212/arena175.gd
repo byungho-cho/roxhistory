@@ -14,6 +14,13 @@ const MINT=Color("9cebdd")
 const CY=Color("49d9fc")
 const PINK=Color("ff8666")
 const DARK=Color("071722")
+const MOON=preload("res://scripts/stone218/moon665.res")
+const Camp=preload("res://scripts/atlas212/campaign176.gd")
+const Post5=preload("res://scripts/atlas212/post176_1.res")
+const Post10=preload("res://scripts/atlas212/post176_2.res")
+var cues=0
+var detail=""
+var caption176=""
 var ground
 var units=[]
 var w
@@ -27,13 +34,21 @@ var place=""
 var finger=-99
 var picked=""
 var event=""
-var intro=""
 var state
 func _ready():
  texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  ground=load("res://scripts/atlas212/ground175.res")
  for j in 2:units.append(load("res://scripts/atlas212/leader_%d.res"%j))
 func sound(k,_level=-11.):
+ if k in ["turn","paper"]:
+  var fx=AudioStreamPlayer.new()
+  fx.bus=&"SFX"
+  fx.stream=preload("res://scripts/stone218/paper665.res") if k=="paper" else preload("res://scripts/stone218/turn665.res")
+  fx.volume_db=_level
+  add_child(fx)
+  fx.finished.connect(fx.queue_free)
+  fx.play()
+  return
  get_parent().app.audio.cue("field_"+("troops" if k=="formation" else k))
 func say(text,x,y,size=24,col=PAPER,font=DO,stroke=4):
  var q=Vector2(x-font.get_string_size(text,0,-1,size).x*.5,y).round()
@@ -60,8 +75,13 @@ func reset(v,title):
  minimal=get_parent().app.reduced_ui_motion()
  state=w.s
  place=title
- intro="전술 선택" if state.order=="" else Rules.CARDS.get(state.order,["정면 승부"])[0]
+ var i=state.site
+ caption176=("중간 보스" if i==5 else ("최종 보스" if i==10 else "암사동 원정"))+"   ·   %02d / 10"%i if w.q.has_method("finish176") else "마을 출정"
+ detail=Camp.TIPS[i] if w.q.has_method("finish176") else "마을 수비대"
  match state.mode:
+  "reveal":
+   picked=state.hand[state.slot]
+   go("pick")
   "hand":go("trap" if state.loss>0 else "hand")
   "finish":go("result")
   _:go(state.mode)
@@ -78,19 +98,19 @@ func go(k):
  buttons.clear()
  if k=="result":
   if not w.settle(Time.get_unix_time_from_system()):failed();return
-  sound("oath" if w.s.outcome!="loss" else "break")
+  sound("oath" if w.s.outcome!="loss" and not state.get("invalidated",false) else "break")
  if k in ["aid","trap"]:sound("call")
- if k=="hand":sound("draft")
+ if k in ["hand","pick"]:cues=0
  if k=="line" and not showcast:sound("boots",-15)
  if k=="duel":sound("bind")
  if k=="prompt":sound("formation")
  queue_redraw()
 func act(k):
  if phase=="result" and k=="done":leave();return
- if phase=="hand" and w.tactic(k):
-  intro=Rules.CARDS.get(k,["정면 승부"])[0]
-  picked=k
-  sound("bind")
+ if phase=="hand" and k in ["seal0","seal1","seal2"]:
+  if not w.pick_slot(int(k.right(1))):failed();return
+  picked=state.hand[state.slot]
+  sound("paper",-10.)
   go("pick")
  elif phase=="aid" and w.counter(k):
   sound("rally")
@@ -131,8 +151,15 @@ func _process(dt):
   return
  elapsed+=dt
  clock+=dt
+ if phase=="hand" and cues<3 and elapsed>=cues*.095:
+  sound("paper",-12.)
+  cues+=1
+ if phase=="pick" and cues<3 and elapsed>=[.62,2.,2.1][cues]:
+  sound("turn",-7. if cues==0 else -15.)
+  cues+=1
  if phase=="trap" and elapsed>2.7:go("hand")
- elif phase=="pick" and elapsed>.70:
+ elif phase=="pick" and elapsed>=4.16:
+  if not w.apply_pick():failed();return
   if state.mode=="duel":go("duel")
   elif state.mode=="finish":go("result")
   else:go("prompt")
@@ -200,24 +227,17 @@ func art175(k,r,c):
  for j in 18:
   var h=Vector2(sin(j*31.16+clock*.2)*112.,177.-fposmod(j*7.7+18*clock,135.))
   draw_circle(h,1.+(j%3)*.43,Color(c,.6),true,-1,true)
-func card(k,x,y,title,tag,summary,c,n,idx):
- var high=phase=="pick" and k==picked
- var allowed=k!="peace" or w.q.model.state.grain>=20
- var appear=smoothstep(.09*idx,.09*idx+.48,elapsed) if phase=="hand" else 1.
- var sx=clampf(absf(appear-.45)*1.82,.028,1.)
- if phase=="hand" and appear>.96 and allowed:buttons[k]=Rect2(x-139,y,278,389)
- y+=6 if k==pressed else 0
- draw_set_transform(Vector2(x,y),0.,Vector2(sx,1))
+func card(k,org,sz,angle,a,high):
+ var title=a[0]
+ var tag=a[1]
+ var summary=a[2]
+ var n=a[3]
+ var c=Color(a[5])
+ draw_set_transform(org,angle,sz)
  bevel(-143,6,286,399,19,Color("0d0f15ca"),Color("080813bc"),Color("120f0b5e"),4.)
  bevel(-141,-2,282,395,17,c.lightened(.25),Color("6c481e"),Color("402a15"),2)
  bevel(-137,2,274,387,14,Color("1c3544"),Color("091924"),Color("fff1b9") if high else GOLD,1.4)
  var r=Rect2(-131,10,262,199)
- if appear<.45:
-  bevel(-129,12,258,366,10,Color("194957"),Color("08151f"),GOLD,1.5)
-  for j in 4:draw_arc(Vector2(0,192),62+j*8,0,TAU,52,Color(GOLD,.6),1.4,true)
-  img(SHIELD,0,192,115)
-  draw_set_transform(Vector2.ZERO)
-  return
  art175(k,r,c)
  band(-131,115,262,106,Color("10223400"),Color("102332"))
  band(-131,9,262,56,Color("08121ab9"),Color("08121a00"))
@@ -230,8 +250,7 @@ func card(k,x,y,title,tag,summary,c,n,idx):
  say(summary,0,292,22,c)
  say(n,0,324,19,DIM)
  bevel(-116,343,232,34,6,Color(c,.21),Color(c,.05),Color(c,.53))
- say(Rules.CARDS[k][4] if allowed else "곡식 부족",0,367,19,c if allowed else PINK)
- if not allowed:bevel(-137,2,274,387,14,Color("08142070"),Color("08142033"),DIM)
+ say(a[4],0,367,19,c)
  if high:
   for j in 12:
    var f=fposmod(j*.33+elapsed,1.)
@@ -239,21 +258,86 @@ func card(k,x,y,title,tag,summary,c,n,idx):
    draw_circle(at,3.,Color(c,.65),true,-1,true)
  if high:bevel(-144,-5,288,401,20,Color("fff7bc2a"),Color("ffb70015"),Color("ffe693"),3)
  draw_set_transform(Vector2.ZERO)
-func deal():
- draw_rect(canvas_area(),Color("05121be0"))
- ribbon(place+"    ·    전술 선택",83)
- say("한결 부대  %d명     대     수비대  %d명"%[state.allies,state.foes],640,122,21,DIM)
- for i in 3:
+func sealed(i,hot,side):
+ var t=elapsed
+ var open=phase=="pick"
+ var appear=1. if open else smoothstep(.095*i,.095*i+.38,t)
+ var move=smoothstep(.035,.495,t) if open else 0.
+ var turn=0.
+ if open:
+  var lag=0. if hot else (1.39 if side==0 else 1.48)
+  turn=smoothstep(.61+lag,(1.17 if hot else 1.04)+lag,t)
+ var lift=sin(PI*move)
+ var x=lerpf(320.+i*320.,640. if hot else (318. if side==0 else 962.),move)+(1-i)*112*(1.-appear)
+ var y=169.+(1.-appear)*36.+(-16.*move-16.*lift if hot else 13.*move+16.*lift)
+ var btn="seal"+str(i)
+ var down=pressed==btn and not open
+ if not open:
+  y+=sin(clock*2.2+.28*i)*1.9+(4. if down else 0.)
+  if t>=.58:buttons[btn]=Rect2(x-141,y,282,393)
+ var zoom=(.89+.11*appear)*(1.+.065*move+.035*lift if hot else 1.-.118*move-.10*lift)
+ if down:zoom*=.97
+ var sx=maxf(.014,absf(cos(turn*PI)))
+ var angle=(i-1)*(.067*(1.-appear)+(.05 if hot else -.025)*lift)
+ if hot:
+  for j in range(7,0,-1):
+   var r=41+j*16
+   draw_circle(Vector2(x,y+194),r*1.68,Color(GOLD,.029*move*(1.-turn)),true,-1,true)
+ var sz=Vector2(zoom*sx,zoom)
+ var org=Vector2(x,y+196)-Vector2(0.,196.*zoom).rotated(angle)
+ if turn<.5:
+  draw_set_transform(org,angle,sz)
+  bevel(-143,6,286,399,16,Color("01071399"),Color("000000a8"),Color("100f19"),2.)
+  bevel(-141,0,282,393,13,Color("2d2423"),Color("091229"),GOLD if down or hot else Color("bf965d"),2.)
+  bevel(-137,4,274,385,11,Color("091229"),Color("091229"),Color("fbd998"),1.)
+  draw_texture_rect(MOON,Rect2(-134,7,268,379),false)
+  var glow=(.06 if down else .0)+.45*turn+.10*float(hot)*move
+  if glow>0.:bevel(-137,4,274,385,10,Color(GOLD,glow),Color(GOLD,glow*.4),GOLD)
+  var a=fposmod(t*.42-i*.07,1.)*760.-370.
+  for j in range(-4,5):
+   var u=a+j*5.
+   var ya=clampf((u-130.)*3.,10.,382.)
+   var yb=clampf((u+130.)*3.,10.,382.)
+   if yb>ya:draw_line(Vector2(u-ya/3.,ya),Vector2(u-yb/3.,yb),Color(GOLD,.078*(1.-absf(j)*.2)),5.,true)
+  draw_set_transform(Vector2.ZERO)
+ else:
   var k=state.hand[i]
-  var h=phase=="pick" and picked==k
-  var y=164+(1.-smoothstep(i*.085,.43+i*.085,elapsed))*610 if phase=="hand" else 164+(-18 if h else 630 if picked!="plain" else 0)*smoothstep(.1,.69,elapsed)
-  var x=320+320*i
-  var a=Rules.CARDS[k]
-  card(k,x,y,a[0],a[1],a[2],Color(a[5]),a[3],i)
- if phase=="hand":
-  button("plain","정면 승부",535,601,210,56,false,21)
-  if state.loss>0:say("매복 피해    전투력 −%d%%"%state.loss,640,696,20,PINK)
-  else:say("전술 카드 12종 중 3장",640,695,18,DIM)
+  var a=Rules.card(state,k)
+  card(k,org,sz,angle,a,hot)
+ if not hot and open:
+  draw_set_transform(org,angle,sz)
+  bevel(-144,-2,288,402,16,Color("031222",.48*move),Color("041421",.56*move),Color("18222e",.45*move))
+  draw_set_transform(Vector2.ZERO)
+ if hot and t>.88:
+  var wave=clampf((t-.88)/.91,0.,1.)
+  var f=sin(PI*wave)
+  for j in 30:
+   var dir=Vector2.from_angle(j*2.4)
+   var p=Vector2(x,y+200)+dir*Vector2(163,224)/maxf(absf(dir.x),absf(dir.y))*(.21+wave*.98)
+   jewel(p.x,p.y,1.+j%4,Color(GOLD,f))
+  if wave<.44:
+   draw_line(Vector2(x,y-8),Vector2(x,y+420),Color(GOLD,.65*(1-wave/.44)),7.,true)
+func deal():
+ draw_rect(canvas_area(),Color("05121be4"))
+ ribbon(place+"    ·    전술 뽑기",77)
+ say(caption176,640,33,17,MINT)
+ say("한결 Lv.%d   %d명     /     수비대 %d명      ·      "%[state.level,state.allies,state.foes]+detail,640,125,21,PAPER)
+ var idx=state.get("slot",-1)
+ var side=0
+ for i in 3:
+  if i==idx:continue
+  sealed(i,false,side)
+  side+=1
+ if idx>=0:sealed(idx,true,1)
+ if phase=="hand" or elapsed<.89:
+  say("카드 한 장을 골라 뒤집으세요" if phase=="hand" else "전술을 확인합니다",640,628,30,GOLD)
+  var tip="교섭 카드가 나오면 곡식 20을 사용합니다" if w.q.model.state.grain>=20 or idx>=0 else "곡식이 부족해 교섭 카드는 제외됩니다"
+  say(("매복 피해 −%d%%    ·    "%state.loss if state.loss else "")+tip,640,670,20,DIM)
+ else:
+  var data=Rules.card(state,picked)
+  say(data[0],640,632,34,GOLD)
+  say(("선택한 한 장만 적용됩니다" if elapsed>=2.20 else data[6])+("    ·    곡식 −20" if picked=="peace" else ""),640,675,21,PAPER)
+ if phase=="pick" and elapsed>3.82:draw_rect(canvas_area(),Color(DARK,smoothstep(3.82,4.16,elapsed)*.9))
 func actor(key,frame,p,k,dir,tint,lean=0.):
  var clip=F.data[key]
  var v=clip[clampi(int(frame),0,clip.size()-1)]
@@ -271,13 +355,15 @@ func flash(p,t,strength):
 func canvas_area():
  var space=get_viewport_rect()
  return get_global_transform_with_canvas().affine_inverse()*space.grow(2.)
+func outpost():
+ return Post5 if state.site==5 else (Post10 if state.site==10 else TOWN)
 func field():
  var area=canvas_area()
  var size=Vector2(1610,1140)*maxf(1.,maxf(area.size.x/1580.,area.size.y/1080.))
  draw_texture_rect(ground,Rect2(Vector2(655,390)-size*.5,size),false,Color("f0e1ba"))
  draw_rect(Rect2(area.position,Vector2(area.size.x,-area.position.y)),Color("031623f5"))
  draw_rect(Rect2(area.position.x,720,area.size.x,area.end.y-720),Color("041622e9"))
- img(TOWN,1042,151,293)
+ img(outpost(),1042,151,293)
  band(area.position.x,0,area.size.x,218,Color("031623f5"),Color("06192300"))
  band(area.position.x,510,area.size.x,210,Color("07182400"),Color("041622e9"))
  field_motion()
@@ -611,9 +697,23 @@ func top():
   if spirit>0:box(x+137,89,138*spirit/100.,10,c,Color.TRANSPARENT,3)
   say(str(spirit),x+301,103,18)
  ribbon(place,70)
- say(intro,640,108,20,GOLD)
+ say(caption176+"   ·   "+str(state.turn+1)+"합" if phase=="line" else caption176,640,108,20,GOLD)
+ if phase=="line":
+  var hint=""
+  if state.site==5 and state.turn<2:
+   hint="목책 돌파" if state.effect in ["treaty","breach","siege","fire"] else "목책 방어   ·   피해 45% 감소"
+  if state.site==10 and state.turn<5 and not state.aid and state.effect!="alert":
+   hint="해안 증원 차단" if state.effect in ["treaty","breach","siege","scout"] else "해안 증원까지   %d합"%(5-state.turn)
+  if state.get("shore",false) and state.block and state.turn<=7:hint="방어진   ·   받는 피해 −40%%    %d합"%(8-state.turn)
+  if state.get("rush",false) and state.turn<=7:hint="역습   ·   공격력 +45%%    %d합"%(8-state.turn)
+  if state.turn%4==2 and not state.skill and state.power==100:hint="다음 합에 돌격하면 강타 반격"
+  if state.turn%4==3 and not state.skill:hint="적 강타 임박   ·   지금 돌격!" if state.power==100 else ("적 강타 무효" if state.effect=="scout" and state.turn==3 else "적 강타 임박")
+  if state.get("timed",false) and state.cast==state.turn:hint="강타 반격 성공"+("   ·   매복 피해 절반 회복" if state.has("rallied") else "")
+  if hint!="":
+   bevel(454,127,372,42,10,Color("071e30f0"),Color("0d202df0"),Color("a78a58"))
+   say(hint,640,156,21,MINT if "성공" in hint or "차단" in hint else GOLD)
  if state.order in Rules.CARDS and phase=="line":
-  var z=Rules.CARDS[state.order]
+  var z=Rules.card(state,state.order)
   var cap=Color(z[5])
   bevel(45,585,277,90,11,Color("142935f6"),Color("061720fe"),cap,1.)
   say(z[0],184,623,24,cap)
@@ -634,10 +734,12 @@ func reaction():
    flash(Vector2(265+i*17,475-i%4*74),elapsed-.61-i*.047,.55)
   notice("적의 매복!","이번 전투력   %d  →  %d     (−%d%%)"%[state.before,state.after,state.loss],PINK)
  elif phase=="prompt":
-  if state.effect=="ambush":notice("기습 성공","수비대가 진형을 갖추기 전에 돌격한다!",MINT)
+  if state.effect=="breach":notice("기습 성공","첫 두 합 선제 돌파   ·   받는 피해 75% 감소",MINT)
+  elif state.effect=="treaty":notice("교섭 성공","적 사기 −28   ·   "+("목책 무력화" if state.site==5 else "해안 증원 차단"),MINT)
+  elif state.effect=="ambush":notice("기습 성공","수비대가 진형을 갖추기 전에 돌격한다!",MINT)
   elif state.effect=="standard":notice("정면 승부","한결의 지휘에 맞춰 진격한다")
   elif state.effect in Rules.CARDS:
-   var card_data=Rules.CARDS[state.order]
+   var card_data=Rules.card(state,state.order)
    notice(card_data[0],"매복 피해 해제   ·   전투력 %d 복귀"%state.before if state.order=="scout" and w.s.get("prior_loss",0)>0 else card_data[6],Color(card_data[5]))
   else:notice("적에게 발각됐다!" if state.order=="raid" else "교섭 결렬","적이 이웃 마을에 지원을 요청했다",PINK)
  elif phase=="duel":
@@ -653,13 +755,14 @@ func reaction():
   draw_rect(canvas_area(),Color("08111d96"))
   bevel(274,179,732,378,22,Color("40252a"),Color("0a1c29"),GOLD,2.)
   crest(HORN,Vector2(640,182),51,GOLD)
-  say("적 지원군 출현",640,300,56,PINK,BR)
-  say("이웃 마을에서 적 4명이 달려오고 있다!",640,352,26)
+  say("해안 증원" if state.get("shore",false) else "적 지원군 출현",640,300,56,PINK,BR)
+  say("바닷길로 적 2명이 상륙합니다" if state.get("shore",false) else "이웃 마을에서 적 4명이 달려옵니다",640,352,26)
   button("cut","길목 차단",326,403,294,64,true,23)
   button("push","배수의 진",658,403,294,64,false,23)
-  say("3명 저지 · 적 1명 합류",473,511,20,MINT)
-  say("적 4명 합류 · 기력 완충",805,511,20,GOLD)
- elif phase=="reinforce":notice("길목 차단" if state.block else "배수의 진","적 지원군 3명 저지    ·    1명 합류" if state.block else "적 4명 합류    ·    한결의 기력이 가득 찼다")
+  if state.get("shore",false) and not state.skill:say("배수의 진을 선택하면 돌격 기력도 가득 찹니다",640,543,17,DIM)
+  say("적 1명 · 3합 피해 −40%" if state.get("shore",false) else "3명 저지 · 적 1명 합류",473,511,20,MINT)
+  say("적 2명 · 3합 공격 +45%" if state.get("shore",false) else "적 4명 합류 · 기력 완충",805,511,20,GOLD)
+ elif phase=="reinforce":notice("길목 차단" if state.block else "배수의 진",("적 1명 합류   ·   세 합 동안 받는 피해 −40%" if state.get("shore",false) else "적 1명만 합류합니다") if state.block else ("적 2명 합류   ·   세 합 동안 공격 +45%" if state.get("shore",false) else "적 4명 합류   ·   한결의 기력이 가득 찼다"))
  elif phase=="cast":
   var opening=smoothstep(0.,.16,elapsed)*(1.-smoothstep(.93,1.25,elapsed))
   band(-2000,225,5280,254,Color("082135",.94*opening),Color("082135",.91*opening))
@@ -684,19 +787,22 @@ func reaction():
    buttons["skill"]=Rect2(558,544,164,155)
   say("선봉 돌격   ·   사용 완료" if state.skill else ("선봉 돌격   ·   지금 터치!" if hot else "기력   %d / 100"%state.power),640,691,22,GOLD if hot else PAPER)
 func result():
- var loss=state.outcome=="loss"
+ var loss=state.outcome=="loss" or state.get("invalidated",false)
  var peace=state.outcome=="peace"
  var c=PINK if loss else GOLD
  draw_rect(canvas_area(),Color("04121bb5"))
  bevel(331,145,618,424,22,Color("3a2526fa") if loss else Color("123b43fa"),Color("061523fb"),c,2)
  bevel(340,154,600,406,16,Color.TRANSPARENT,Color.TRANSPARENT,Color(c,.41))
- img(TOWN,640,163,213)
+ img(outpost(),640,163,213)
  say("퇴각" if loss else ("무혈입성" if peace else "승리"),640,323,75,c,BR,6)
- ribbon(place+"   ·   "+("점령 실패" if loss else "전투 승리"),376,c)
+ ribbon(place+"   ·   "+("점령 실패" if loss else ("통합 완료" if w.q.has_method("finish176") else "전투 승리")),376,c)
  var desc="수비대가 스스로 문을 열었습니다" if peace else ("아군 사기가 무너졌습니다" if loss and state.allies>0 else ("다시 병력을 모아야 합니다" if loss else ("적군이 무기를 내려놓았습니다" if state.foes else "적 수비대를 격파했습니다")))
+ if loss and not state.get("invalidated",false):
+  desc="정찰대로 매복을 막거나 강타에 맞춰 돌격하세요" if state.has("rallied") or state.loss>0 else ("화공이나 보급 차단으로 목책을 무너뜨리세요" if state.site==5 else ("정찰대나 보급 차단으로 상륙을 막아 보세요" if state.site==10 else "강타 직전에 선봉 돌격을 사용해 보세요"))
+ if state.get("invalidated",false):desc="후방 거점을 먼저 되찾아야 합니다"
  say(desc,640,423,22,DIM)
  line(388,453,892,453,LINE)
- say("귀환  %d명      손실  %d명"%[state.allies,state.cap-state.allies],640,506,25,c)
+ say("귀환  %d명      손실  %d명"%( [state.allies,10-state.allies] )+("      %s  +%d"%[Camp.NAMES[state.site],state.reward] if state.get("reward",0) else ""),640,506,25,c)
  button("done","귀환 확인",520,595,240,64,true,24)
 func _draw():
  if w==null:return
@@ -712,6 +818,8 @@ func _draw():
 
 func status_text():
  var n=state.turn
+ if state.effect=="treaty":return "교섭 성공"
+ if state.effect=="breach":return "선제 돌파"
  match state.order:
   "medic":return "구호 완료" if state.has("healed") else "7합 이내 부상병 구호"
   "volley":return "일제 사격 완료" if n>=1 else "화살비 준비"

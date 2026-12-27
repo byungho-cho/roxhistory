@@ -1,0 +1,52 @@
+shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D land:source_color,filter_linear,repeat_disable;
+uniform vec2 centre;
+uniform float zoom;
+uniform float claim;
+uniform float feather;
+uniform vec2 focus;
+uniform vec2 origin;
+uniform float veil;
+uniform float light;
+uniform float total;
+uniform vec2 viewport=vec2(1280.,720.);
+float reach(vec2 p,vec2 a, vec2 b) {
+ vec2 v=b-a;
+ return length(p-a-v*clamp(dot(p-a,v)/max(dot(v,v),0.01),0.,1.));
+}
+void fragment(){
+ vec2 at=UV*viewport-viewport*.5;
+ vec2 w=at/zoom+centre;
+ vec2 pix=(w-vec2(640.,360.))*vec2(1672./2560.,941./1440.)+vec2(1054.,603.);
+ float x=pix.x<844.?pix.x*800./844.:(pix.x<1171.?800.+(pix.x-844.)*470./327.:1270.+(pix.x-1171.)*402./501.);
+ vec2 uv=vec2(x/1672.,pix.y/941.);
+ vec3 c=texture(land,uv).rgb;
+ c=mix(c,vec3(.047,.157,.149),.055);
+ float sea=smoothstep(.02,.23,c.b-c.r);
+ float l=dot(c,vec3(.25,.60,.15));
+ vec3 muted=mix(c,vec3(l),.12)*vec3(.89,.94,.94);
+ float dist=length(w-origin);
+ float path=reach(w,origin,mix(origin,focus,claim));
+ float edge=min(dist-37.,min(path-30.,length(w-mix(origin,focus,claim))-mix(24.,46.,claim)));
+ edge+=2.2*sin(w.x*.33+w.y*.1)+2.0*sin(w.y*.36-w.x*.205)+1.2*sin(w.x*.6+sin(w.y*.31)*2.);
+ float land_mask=1.-smoothstep(.095,.36,c.b-c.r);
+ float zone=(1.-smoothstep(-.8,.8,edge))*land_mask;
+ float halo=1.-smoothstep(.25,6.,abs(edge));
+ float rim=1.-smoothstep(.45/zoom,1.6/zoom,abs(edge));
+ vec3 dyed=mix(muted,vec3(.025,.53,.85)*(.38+l),.58*zone);
+ dyed=mix(dyed,vec3(.1,.41,.65),.33*halo);
+ dyed=mix(dyed,vec3(.6,.97,.96),rim*.94);
+ vec2 u=UV-.5;
+ float border=smoothstep(.25,.67,length(u));
+ float fog=smoothstep(110.,390.,dist)*(.76+.24*sin(w.x*.036+1.4*cos(w.y*.048)))*.18;
+ vec3 art=mix(dyed,vec3(.44,.58,.62),fog*(1.-sea*.9));
+ art*=1.-.22*border;
+ float dim=1.-smoothstep(.0,.22,UV.y);
+ dim=max(dim,smoothstep(.80,1.,UV.y));
+ art=mix(art,vec3(.018,.068,.096),dim*.69);
+ vec3 final_col=mix(c,art,light);
+ float cloud=1.-smoothstep(.0,1.,abs(length(u)-feather)*2.7);
+ final_col=mix(final_col,vec3(.95,.94,.83),cloud*veil);
+ COLOR=vec4(final_col,total);
+}

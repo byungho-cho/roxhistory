@@ -87,6 +87,35 @@ func selecting():
  return page=="pick"
 
 var arena175
+var returning176=false
+func use_route176():
+ return app.world_map_open and app.model.state.region=="amsa" and enabled() and (orders.phase()=="idle" or orders.integrated()) and (orders.testing() or app.model.era_phase()=="done")
+
+func show176():
+ var order=preload("res://scripts/atlas212/campaign176.gd").new(app.model)
+ if not order.can_enter() or arena175:return
+ open_page("")
+ app.world_map.clear_input()
+ arena175=preload("res://scripts/atlas212/map176.gd").new()
+ arena175.orders=order
+ arena175.z_index=5
+ add_child(arena175)
+ queue_redraw()
+
+func start176(order):
+ if order.phase()!="ready" or not arena175 or arena175.phase!="route":return
+ var war=preload("res://scripts/atlas212/tactics175.gd").new(order)
+ if war.s.is_empty() and not war.init():
+  arena175.command("교전 정보를 저장하지 못했습니다")
+  return
+ var label=arena175.names[int(order.record().target)]
+ end_tactics()
+ returning176=true
+ arena175=load("res://scripts/atlas212/arena175.gd").new()
+ arena175.z_index=5
+ add_child(arena175)
+ arena175.reset(war,label)
+
 func end_tactics():
  if not arena175:return
  arena175.hide()
@@ -99,6 +128,9 @@ func end_tactics():
  throttle=0.
  app.world_map.clear_input()
  if orders.phase()=="back":track_route()
+ if returning176:
+  returning176=false
+  if app.world_map_open and app.screen=="play":show176()
  queue_redraw()
 
 func blocking():
@@ -107,7 +139,7 @@ func blocking():
 
 func back():
  if arena175:
-  if arena175.phase=="result":end_tactics()
+  if arena175.phase in ["result","route"]:end_tactics()
   return true
  if pending_six and joining>0.:
   joining=.001
@@ -489,6 +521,9 @@ func town(n,p,z,home,friendly=false,site=-1):
  n.draw_set_transform(Vector2.ZERO)
 
 func inspect(i):
+ if use_route176():
+  show176()
+  return
  target=i
  ticket=int(orders.record().get("serial",0))
  open_page("confirm" if orders.phase()=="idle" and orders.standby()>=10 else "form")
@@ -505,6 +540,7 @@ var last_modal:=false
 func _process(dt):
  if arena175:
   if not app.world_map_open or app.screen!="play":end_tactics()
+  else:layout()
   return
  if app.modal!=last_modal:
   last_modal=app.modal
@@ -556,6 +592,8 @@ func _process(dt):
  if throttle>0 and orders.phase()!="fight":return
  var now=Time.get_unix_time_from_system()
  var map=app.world_map_open
+ if app.model.state.get("amsa_march176",{}).get("phase") in ["out","back"]:
+  preload("res://scripts/atlas212/campaign176.gd").new(app.model).advance(now)
  var active=orders.phase() in ["out","back","fight"]
  throttle=.033 if map and (active or joining>0. or now-result_at<1. or orders.phase()=="ready") else .25
  if orders.phase()=="fight":sample_exchange(now,map)
@@ -783,10 +821,14 @@ func _input(e):
 func act(k):
  var map=app.world_map
  var now=Time.get_unix_time_from_system()
+ if k in ["form","pick","river","send"] and use_route176():
+  show176()
+  return
  if k in ["send","pick","river"] and orders.missing()!="":
   app.toast(orders.missing())
   return
  match k:
+  "amsa176":show176()
   "pact_end":joining=.001
   "detail","det":toggle_squad()
   "locate":locate_unit()
@@ -829,6 +871,9 @@ func act(k):
    elif not orders.recruit(now,10 if k=="free" else training_count,k=="paid"):app.toast("양성 조건과 곡식을 확인해 주세요.")
    else:
     app.audio.cue("field_draft")
+    if k=="free" and use_route176():
+     show176()
+     return
     open_page("form" if app.world_map_open and k=="free" else ("train" if k=="paid" else ""))
   "form":open_page("form")
   "pick":
@@ -961,6 +1006,12 @@ func _draw():
   if state=="fight":return
   button("zoom_home_button","본마을",1060,foot,190,59,false)
   button("atlas_far","전도 보기",30,foot,190,59,false)
+  if use_route176():
+   button("train_button","훈련소",284,foot,186,59,orders.standby()<March.SIZE)
+   button("amsa176","암사동 원정",516,foot,248,59,true)
+   if joining<=0. and app.world_map.known():
+    button("chapter_info","제6장  ·  단군왕검" if app.chapter_six_lock()=="" else "제6장 안내",799,foot,225,59,app.chapter_six_lock()=="",19)
+   return
   if app.world_map.known():
    if joining<=0. and enabled() and (orders.integrated() or state=="idle"):
     button("chapter_info","제6장  ·  단군왕검" if app.chapter_six_lock()=="" else "제6장 안내",799,foot,225,59,app.chapter_six_lock()=="",19)

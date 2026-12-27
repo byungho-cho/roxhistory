@@ -150,6 +150,7 @@ func missing()->String:
 	return ""
 
 func send(now:float,target:int,home:Vector2,goal:Vector2,serial:int)->bool:
+	if model.state.get("amsa_march176",{}).get("phase","idle")!="idle":return false
 	if not unlocked() or phase()!="idle" or missing()!="":return false
 	if integrated() or (target!=3 if base_index()!=0 else target not in [1,2]):return false
 	if serial!=int(record().get("serial",0)):return false
