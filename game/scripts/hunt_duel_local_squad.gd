@@ -247,6 +247,8 @@ func _guide_link() -> void:
 				if can_press:
 					hot = valid
 					message = ("실전 연습  ·  지금 패링!" if stag_practice else "지금 패링!") if hot else "패링 준비"
+				elif units[1].get("parry_credit",-1)==charge_count and _pending_uram_skill()==source and units[1].sp+.000001>=1.:
+					message = "도발 연계  ·  패링 준비"
 				elif units[1].sp+.000001<3.:
 					# Avoid a split-second SP warning when the gauge will fill before the window.
 					var recharge := SkillCharge.remaining_seconds(units[1].sp, 3.)
@@ -256,7 +258,10 @@ func _guide_link() -> void:
 			message = guard_note
 	if not enabled and not chain_window.active() and input_seconds < team_focus.notice_until and (message.is_empty() or message.begins_with("AUTO")):
 		message = team_focus.notice
-	if message.is_empty() and not chain_window.active() and not enabled and _suggest_taunt():
+	if not enabled and not chain_window.active() and river351!=null and river351.watching(river351.owner_slot) and units[1].hp>0 and units[1].sp+.000001>=2. and _free_to_cast(1) and _taunt_target_for_uram()==river351.owner_slot:
+		var name_352:String={"hangyeol":"한결","han":"한결","saebom":"새봄","bau":"바우","gahui":"가희"}.get(str(units[river351.mark].id),"아군")
+		message = name_352+" 피격 위기  ·  우람 도발"
+	elif message.is_empty() and not chain_window.active() and not enabled and _suggest_taunt():
 		message = "우람으로 먼저 도발하세요" if units[1].sp + .000001 >= 2. else "도발 2 SP   ·   패링 3 SP"
 	if boss_guard < 1. and units[ally_slots].hp > 0:
 		if message.is_empty() and not chain_window.active() and not enabled:
@@ -503,6 +508,7 @@ const FrontlineActions = preload("res://scripts/hunt_production_frontline_action
 const Presenter = preload("res://scripts/duel_motion_presenter.gd")
 const HUD = preload("res://scripts/duel_skill_hud.gd")
 const UramCounterWave=preload("res://scripts/duel_uram_counter_wave.gd")
+var river351
 var line21=preload("res://scripts/formation_line.gd").new()
 
 var team_focus=preload("res://scripts/team_focus.gd").new()
@@ -1291,6 +1297,9 @@ func setup(dust_draw:Callable=Callable(),gong:Callable=Callable(), heavy:Callabl
 	followup=preload("res://scripts/hunt_followup_00133.gd").new(self)
 	_setup_opening_lanes()
 	line21.setup(self)
+	if stone.is_empty() and int(story_encounter.get("number",0)) in range(42,51):
+		river351=preload("res://scripts/river_tactics351.gd").new()
+		add_child(river351)
 	for i in ally_slots:
 		if i>=huds.size():_add_skill_hud(i)
 		var hud:HUD=huds[i]
@@ -1551,7 +1560,7 @@ func _role_ready(role:StringName)->bool:
 	var index:=_role_index(role)
 	if index<0:return false
 	var u:=units[index]
-	return story_allows(index,chain_window.skills[role]) and u.sp+.000001>=3. and not u.has("han_boss_knockdown") and float(u.get("uram_splash_stun_until",0.))<=elapsed
+	return story_allows(index,chain_window.skills[role]) and (u.sp+.000001>=3. or _taunt_credit(index)) and not u.has("han_boss_knockdown") and float(u.get("uram_splash_stun_until",0.))<=elapsed
 
 func _guard_contact(defender:Dictionary,attacker:int,blocked:bool)->void:
 	if not chain_window.active() or chain_window.guard_confirmed or attacker!=guard_source_slot:return
@@ -1627,6 +1636,9 @@ func _request(key:String,i:int,tutorial:=false,automatic:=false,within_step:=fal
 
 func _cast(key:String,i:int,tutorial:bool)->bool:
 	var cost:=2 if key=="skill" else 3
+	var credit:bool=key=="chain" and not tutorial and _taunt_credit(i)
+	# A successful taunt counts toward this one correctly timed guard only.
+	if credit:cost=1
 	if units[i].has("han_boss_knockdown") or (i == 0 and is_finite(han_entry_draw_at) and story_han_view != null and not story_han_view.hunt137 and elapsed < han_entry_draw_at + HanHuntGrip.DURATION):
 		return false
 	var demonstrated:bool=tutorial and story_demo_active() and story_demo.accepts_request(i)
@@ -1634,7 +1646,8 @@ func _cast(key:String,i:int,tutorial:bool)->bool:
 	var target:=_default_target(i)
 	if not tutorial and not chain_window.active() and team_focus.accepts(self,i,units[i].focus_role,key):target=team_focus.slot
 	if target<0:return false
-	units[i].sp-=float(cost)
+	units[i].sp=maxf(0.,units[i].sp-float(cost))
+	if credit:units[i].erase("parry_credit")
 	skill_started.emit(str(units[i].id), key, cost)
 	if units[i].id=="saebom" and not story_encounter.is_empty():
 		# Use the existing animation keys for both manual practice and regular combat.
@@ -1682,18 +1695,39 @@ func _taunt_target_for_uram()->int:
 	if aiming >= ally_slots and aiming<units.size():
 		var aim:Vector2=units[aiming].feet
 		if not ground.is_equal_approx(aim):forward=ground.direction_to(aim)
+	# When several enemies are in the cone, take the nearest incoming
+	# parry opportunity in time, then use the existing ordinary priorities.
+	var limit:=_enemy_reach(URAM_TAUNT_RANGE)+.0001
+	var urgent:=-1
+	var soonest:=INF
+	for j in range(ally_slots,units.size()):
+		var candidate:=units[j]
+		if candidate.hp<=0 or candidate.get("story_dormant",false):continue
+		var windup:bool=candidate.move=="skill" and float(candidate.contact)>float(candidate.age)
+		if windup:
+			if _charge_defender(j)!=1:continue
+		elif candidate.move not in ["idle","walk","run"] or _charge_preview_target(j)!=1:continue
+		var delta:Vector2=candidate.feet-ground
+		if delta.length()>=limit or delta.normalized().dot(forward)<URAM_TAUNT_MIN_DOT:continue
+		var delay:=float(candidate.contact)-float(candidate.age) if windup else INF
+		if urgent<0 or delay<soonest:
+			urgent=j
+			soonest=delay
+	if urgent>=0:return urgent
 	var selected:=-1
-	var distance := _enemy_reach(URAM_TAUNT_RANGE) + .0001
+	var distance := limit
 	var fallback:=-1
 	var fallback_gap:=distance
 	for j in range(ally_slots,units.size()):
 		var enemy:=units[j]
-		if int(enemy.hp)<=0:continue
+		if int(enemy.hp)<=0 or enemy.get("story_dormant",false):continue
 		var committed:bool=enemy.move in ["attack","skill","chain","counter"] and float(enemy.contact)>=0.0
 		var current:int=int(enemy.victim) if committed else _target(j)
 		var offset:Vector2=enemy.feet-ground
 		var gap:=offset.length()
-		if gap>=distance or offset.normalized().dot(forward)<URAM_TAUNT_MIN_DOT:continue
+		if offset.normalized().dot(forward)<URAM_TAUNT_MIN_DOT:continue
+		if river351!=null and river351.watching(j) and gap<=_enemy_reach(URAM_TAUNT_RANGE):return j
+		if gap>=distance:continue
 		if current==1:
 			if gap<fallback_gap:
 				fallback=j
@@ -1730,12 +1764,14 @@ func _resolve_uram_taunt()->void:
 	var enemy:=units[target]
 	enemy.uram_taunted_until=elapsed+URAM_TAUNT_SECONDS
 	uram.uram_taunt_guard_until=elapsed+URAM_TAUNT_SECONDS
-	_play(enemy, "walk" if (enemy.feet as Vector2).distance_to(ground) > _gap(target) + 2.0 else "idle")
+	if not (enemy.move=="skill" and enemy.contact>=0. and _charge_defender(target)==1):
+		_play(enemy, "walk" if (enemy.feet as Vector2).distance_to(ground) > _gap(target) + 2.0 else "idle")
 	enemy.victim=1
 	enemy.next=maxf(float(enemy.next),elapsed+.18)
 	var hit_power=int(_campaign_ally_stats(1).attack)
 	_subtract_hp_and_show(target,line21.resolve(self,1,target,hit_power,"taunt") if line21.active else hit_power,-1,false,false,false,"skill", 1)
 	if enemy.hp <= 0: _play(enemy, "death")
+	else:_credit_next_guard(enemy)
 	hits.append({"from":1,"target":target,"type":"taunt","result":"redirected","hp":enemy.hp})
 
 
@@ -1756,13 +1792,17 @@ func _resolve_uram_spirit_taunt() -> void:
 	if enemy.hp <= 0:
 		_play(enemy, "death")
 		return
-	_play(enemy, "idle")
-	enemy.contact = -1.0
+	var charging:bool=enemy.move=="skill" and enemy.contact>=0. and _charge_defender(index)==1
+	if not charging:
+		_play(enemy, "idle")
+		enemy.contact = -1.0
+	enemy.victim=1
+	_credit_next_guard(enemy)
 	enemy.uram_spirit_taunt_hit = elapsed
 	story_contact_audio.emit("campaign_uram_alert",2)
 	enemy.uram_spirit_taunt_scale = cast.scale
 	enemy.uram_spirit_turn_from = enemy.actor.preview.pivot.rotation.y
-	enemy.uram_spirit_taunt_start = elapsed + UramRes072.TAUNT_SETTLE
+	enemy.uram_spirit_taunt_start = elapsed if charging else elapsed + UramRes072.TAUNT_SETTLE
 	enemy.uram_taunted_until = float(enemy.uram_spirit_taunt_start) + UramRes072.TAUNT_SECONDS
 	enemy.next = maxf(float(enemy.next), float(enemy.uram_spirit_taunt_start))
 	# The target lock and the existing five-second damage reduction have separate durations.
@@ -1889,7 +1929,47 @@ func _target(i:int)->int:
 		return team_focus.slot
 	return _default_target(i)
 
+# Only combat actions with a real charge block belong here. Tank labels and
+# combo membership alone do not guarantee a guard. SP is checked at input.
+const CHARGE_PARRY_MOVES := {&"uram": "chain"}
+
+func _charge_defender(i:int)->int:
+	if i<ally_slots or i>=units.size() or not _scheduled_charge_stage():return -1
+	var choice:=-1
+	var priority:=-1
+	for k in ally_slots:
+		var member:=units[k]
+		var action:String=CHARGE_PARRY_MOVES.get(StringName(member.id),"")
+		if action.is_empty() or not story_allows(k,action):continue
+		# A second active defender takes precedence over a stunned one.
+		# Ties preserve the engagement, then use deployment order.
+		var mobile:bool=not member.has("han_boss_knockdown") and float(member.get("uram_splash_stun_until",0.))<=elapsed
+		var rank:=(2 if mobile else 0)+(1 if k==int(units[i].victim) else 0)
+		if rank>priority:
+			choice=k
+			priority=rank
+	return choice
+
+func _charge_preview_target(i:int)->int:
+	if i<ally_slots or not stone.is_empty() or next_charge-battle_elapsed()>1.55:return -1
+	var stage:=int(story_encounter.get("number",0))
+	if stage<41 or stage>50 or charge_count>=int(story_encounter.get("charges",3)):return -1
+	if not _story_enemy_can_use_skill(units[i]):return -1
+	return _charge_defender(i)
+
+func _taunt_credit(i:int)->bool:
+	if i!=1 or not units[1].has("parry_credit") or units[1].hp<=0 or units[1].sp+.000001<1.:return false
+	var src:=_squad_guard_candidate()
+	return src>=ally_slots and units[1].parry_credit==charge_count and units[src].move=="skill"
+
+func _credit_next_guard(enemy:Dictionary)->void:
+	var stage:=int(story_encounter.get("number",0))
+	if stage<41 or stage>50 or not stone.is_empty() or enemy.hp<=0 or not _scheduled_charge_stage():return
+	units[1].parry_credit=charge_count if _pending_uram_skill()>=ally_slots else charge_count+1
+
 func _default_target(i:int)->int:
+	var guard_target:=_charge_preview_target(i)
+	if guard_target>=0:return guard_target
 	if line21.active and i<ally_slots:
 		var front:int=line21.front(self,i)
 		if front>=0:return front
@@ -1918,8 +1998,9 @@ func _default_target(i:int)->int:
 	return best
 
 func _begin(i:int,key:String,target:int)->void:
-	if key=="skill" and i>=ally_slots and _scheduled_charge_stage() and units[1].id=="uram" and units[1].hp>0:
-		target = 1
+	if key=="skill" and i>=ally_slots:
+		var defender:=_charge_defender(i)
+		if defender>=0:target=defender
 	if i == 2 and followup != null:
 		if key == "attack": followup.first_attack()
 	if i==1 and key=="counter" and uram_res072!=null:
@@ -1957,10 +2038,13 @@ func _begin(i:int,key:String,target:int)->void:
 			u.actor.play("chain")
 			u.actor.duration = committed_duration
 	u.victim=target
+	if river351!=null and i>=ally_slots:river351.begin(self,i,key,target)
 	if i>=ally_slots and rear_support!=null:
 		if line21.active and units[i].get("rear_protected",false):
 			if key=="attack":units[i].shot_count=int(units[i].get("shot_count",0))+1
-		else:rear_support.remember(i,target)
+		# One opportunistic strike must not replace the ongoing frontline engagement.
+		elif river351==null or i!=river351.owner_slot or river351.done or not is_finite(river351.committed):
+			rear_support.remember(i,target)
 	if i >= ally_slots and key=="skill":u.uram_threat_at=elapsed
 	if key=="attack" and target==1:story_uram_opening_targets.erase(i)
 	var dur:float=u.actor.duration
@@ -2134,13 +2218,13 @@ func _local_enemy_target(i:int)->int:
 		if line21.active and units[i].get("rear_protected",false) and guard>=0 and int(units[i].get("shot_count",0))%2==1:
 			for k in ally_slots:
 				if units[k].hp>0 and units[k].focus_role=="ally-tank" and units[i].feet.distance_to(units[k].feet)<=units[i].feet.distance_to(units[guard].feet)*1.2:return k
-		if guard>=0:return guard
+		if guard>=0 and not units[guard].get("story_dormant",false):return guard
 	var feet:Vector2=units[i].feet
 	var best:=-1
 	var highest:=-INF
 	for ally in ([1,0,2,3,4] if ally_slots == 5 else [1,0,2]):
 		var candidate:=units[ally]
-		if candidate.hp<=0:continue
+		if candidate.hp<=0 or candidate.get("story_dormant",false):continue
 		var distance:=feet.distance_to(candidate.feet)
 		var weight:=float(AGGRO_ROLE_WEIGHTS.get(candidate.id,1.)) if distance<=_enemy_reach(AGGRO_ROLE_RADIUS) else 1.
 		var score:=weight/maxf(AGGRO_MIN_DISTANCE,distance)
@@ -3117,6 +3201,7 @@ func _step_inner(dt:float)->void:
 	if not story_outcome.is_empty():return
 	elapsed+=dt
 	line21.step(self,dt)
+	if river351!=null:river351.pulse(self)
 	strike_cues.clear()
 	if guest_support!=null:guest_support.advance(self)
 	if not carried_shots.is_empty():_advance_launched()
@@ -3147,7 +3232,7 @@ func _step_inner(dt:float)->void:
 		if i < ally_slots and not demonstrating:
 			u.sp = SkillCharge.advance(u.sp, dt)
 			if not practicing and not _uses_skill_assist() and auto_skills and _free_to_cast(i) and not (chain_window.active() and chain_window.order.has(StringName(u.id))):
-				var chain_ready: bool = u.sp + .000001 >= 3.0 and story_allows(i, "chain")
+				var chain_ready: bool = (u.sp + .000001 >= 3.0 or _taunt_credit(i)) and story_allows(i, "chain")
 				if i == 1: chain_ready = chain_ready and _squad_guard_candidate() >= 0
 				if chain_ready: _request("chain", i, false, true, true)
 				elif u.sp + .000001 >= 2.0: _request("skill", i, false, false, true)
@@ -3203,6 +3288,12 @@ func _step_inner(dt:float)->void:
 		if line21.active and i<ally_slots and not line21.long_range(self,i) and line21.front(self,i)<0 and line21.phase!=2:continue
 		if not line21.active and i==2 and rear_support!=null and rear_support.enabled() and rear_support.position_step(target,dt):continue
 		var ordinary_enemy:=i >= ally_slots
+		if ordinary_enemy and river351!=null:
+			var order:int=river351.advance(self,i,dt)
+			if order == -2:continue
+			if order>=0:
+				target=order
+				theirs=units[target].feet
 		var taunt_walk:=i >= ally_slots and target==1 and _story_uram_tank() and float(u.get("uram_taunted_until",0.))>elapsed
 		var first_boar_charge := i == ally_slots and int(story_encounter.get("number", 0)) == 5 and _story_teaching_first_charge()
 		# A charge can launch from regular reach without first filling a melee formation slot.
@@ -3212,6 +3303,7 @@ func _step_inner(dt:float)->void:
 			continue
 		var arrival_pending:bool=not _enemy_slot_ready(i,target) if formation_aggro else ours.distance_to(theirs)>_gap(i)+2.0
 		if ordinary_enemy and story_encounter.has("schedule"):arrival_pending=ours.distance_to(theirs)>_gap(i)+8.
+		if arrival_pending and _charge_preview_target(i)>=0 and _enemy_skill_turn(i,u):arrival_pending=false
 		if arrival_pending and i == ally_slots and u.id == "juvenile" and story_encounter.get("number",0) == 6:
 			arrival_pending = ours.distance_to(theirs) > _gap(i) + 8.
 		# A preferred lane is a movement goal, not an attack prerequisite.
@@ -3777,6 +3869,8 @@ func _subtract_hp_and_show(j: int, amount: int, han_cut_index := -1, large := fa
 	target.hp=maxi(0,hp_before-amount)
 	if target.hp<hp_before and j>=ally_slots and src>=0 and src<ally_slots:
 		_accent180(j,src,"finish" if target.hp==0 else ("basic" if move_kind=="attack" else "heavy"))
+	if river351!=null and j>=ally_slots and src>=0 and src<ally_slots:
+		river351.incoming(self,j,src,hp_before-int(target.hp))
 	if target.hp<hp_before and target.hp>0 and src>=0 and src<ally_slots and target.has("animal_view"):
 		var impulse:=5.6 if move_kind=="attack" else 9.
 		if _armored_target(j) and elapsed>=break_until:impulse*=.4
@@ -4856,6 +4950,7 @@ func _sync_skill_huds(dt:float)->void:
 			cue.update_ack(input_seconds,ended or effect_level==2 or u.hp<=0 or input_paused)
 			context["precision"]=true
 			context["quiet_auto"]=auto_skills
+		if _taunt_credit(i):context["guard_credit"]=true
 		huds[i].sync(u.sp,u.hp,MAX_HP if story_encounter.is_empty() else u.max_hp,u.hp>0,_free_to_cast(i) and skill_allowed and not _reserve_practice_guard(i),dt,can_input,context)
 		if not skill_allowed:huds[i].badge.hide()
 

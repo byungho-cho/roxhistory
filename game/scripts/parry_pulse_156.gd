@@ -175,6 +175,8 @@ func _sparks(origin: Vector2, seconds: float, armor: bool) -> void:
 		var span := (60.+fmod(k*73.21,137.))*(1. if armor else .76)
 		var tip := origin+d*(8.+q*span)+Vector2(0.,(95.*t-47.)*t)
 		var side := d.orthogonal()*(1.+fmod(k*.82,1.85))*(1.-t)
+		# Drop subpixel tails before the two flank vertices round to the same point.
+		if side.length_squared()<.0025:continue
 		var tail := d*(5.+(34.+fmod(k*11.,45.))*pow(1.-t,5.))
 		var fill := Color("80c4d1" if armor and k%3!=0 else "eaae57",1.-t*t)
 		var mid := tip-tail*.22

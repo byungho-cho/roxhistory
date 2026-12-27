@@ -27,10 +27,13 @@ const RIVER = {
 	"Captain":[[[265,309,359],[369,413,470]],[480,603,684],[840,923]],
 	"Chief":[[[265,309,359],[369,413,470],[480,526,572]],[600,723,804],[960,1043]]
 }
+var guard_art
+var guard_checked:=false
 var swing_index := -1
 var swing_age := INF
 const FOREST = {
-	"Archer":[.89,82.,.92,"ffc48a"],
+	# Rear archer uses a different preview rig. Match projected standing height to the front line.
+	"Archer":[1.335,82.,.92,"ffc48a"],
 	"Shield":[.94,82.,.98,"ffca77"],
 	"Captain":[1.08,87.,1.11,"55daff"],
 	"Chief":[1.18,90.,1.24,"ff712f"],
@@ -159,6 +162,7 @@ func _shade():
 	for k in range(1,10):d.shade.draw_circle(Vector2.ZERO,k*(3.6+1.15*d.grade),Color(.18,.065,.02,.028))
 
 func _slide_fraction(age:float) -> float:
+	if guard_art!=null:return guard_art.retreat(age)
 	if BEATS.has(d.id):
 		var flight:=clampf(age/.44,0.,1.)
 		return .90*(1.-(1.-flight)*(1.-.48*flight))+.10*smoothstep(.37,.62,age)
@@ -222,7 +226,8 @@ func parried(clock,feet,away):
 	boss_skid=false
 	skid_entry=Vector2.ZERO
 	var distance=82.+13.*d.grade
-	if d.grade>0 and away.length_squared()>.0001:
+	if guard_art!=null:distance=guard_art.kit[5]
+	if (d.grade>0 or guard_art!=null) and away.length_squared()>.0001:
 		# The charge advances only the rendered feet. Recoil starts at the last
 		# rendered contact and ends at the usual offset from the simulation anchor.
 		var axis=away.normalized()
@@ -440,6 +445,9 @@ var impact_dir:=Vector2.ZERO
 var impact_size:=0.
 
 func receive(clock:float,dir:Vector2,strength:float)->void:
+	if guard_art!=null:
+		guard_art.struck(clock,dir,strength)
+		return
 	if not DRIVE.has(d.id) or clock-impact_accents<.094:return
 	impact_dir=dir
 	impact_accents=clock
@@ -1017,15 +1025,31 @@ func forest_pose(method,age,clock,contact,dist,direction,b):
 		elif index==6:frame=lerpf(ranges[2][0],ranges[2][1],clampf(phase,0.,1.))
 		if not player.is_playing():player.play("Guard")
 		if throw_frame>=0.:frame=throw_frame
+		if guard_art!=null:guard_art.clear_pose()
 		player.seek(frame/60.,true)
+		if guard_art!=null:guard_art.pose(clock,method,age,contact,swing_index)
 		d.rig.pivot.hide()
 		return
 var throw_frame=-1.
 var stand_in=false
 func squad(b,u):
+	if not guard_checked:
+		guard_checked=true
+		if RIVER.has(d.id) and int(b.story_encounter.get("number",0)) in range(41,51) and b.stone.is_empty():
+			var brush=preload("river_guard.gd").new()
+			if brush.bind(holder,d.id,int(u.slot)):
+				guard_art=brush
+				add_child(brush)
+			else:brush.free()
 	var clock=b._effect_clock()
 	var victim=int(u.victim)
 	var dst=b.units[victim].feet if victim>=0 else u.feet-Vector2(100,0)
+	if u.move=="idle" and b.river351!=null and b.river351.watching(int(u.slot)):
+		var order=b.river351
+		dst=Vector2(dst).lerp(b.units[order.mark].feet,smoothstep(.02,.38,b.elapsed-order.began))
+	elif u.move=="idle":
+		var defender:int=b._charge_preview_target(int(u.slot))
+		if defender>=0:dst=b.units[defender].feet
 	if d.id=="Archer" and b.line21.active:
 		stand_in=true
 		throw_frame=b.line21.draw_throw(u.feet,dst,u.age,u.get("visual_contact",.3),u.actor.duration,u.move)
@@ -1040,7 +1064,7 @@ func squad(b,u):
 			last_struck=tap
 			impact_accents=clock
 	if age<2.8 and not b.ended and not (method in ["attack","skill"]):
-		off=(skid_entry+skid*_slide_fraction(age))*(1.-smoothstep(1.83,2.8,age))
+		off=(skid_entry+skid*_slide_fraction(age))*(guard_art.backstep(age) if guard_art!=null else (1.-smoothstep(1.83,2.8,age)))
 		method="brace" if age<1.4 else ("idle" if age<1.83 else "walk")
 	if DRIVE.has(d.id):
 		var active:bool=age>=2.8 and not b.ended and method in ["walk","run","idle","attack","hit"]
@@ -1071,6 +1095,29 @@ func squad(b,u):
 	ground_offset=Vector2.ZERO
 	if DRIVE.has(d.id) and d.id!="Tiger" and age>=2.8 and method in ["idle","attack","hit"]:
 		ground_offset=off-crowd
+	# Keep the solo guard's brow clear of the timer and leave an arrow lane.
+	if guard_art!=null:
+		var lift:=Vector2.ZERO
+		if b.story_encounter.number==41:
+			lift=Vector2(-12.,-29.)
+		elif d.id=="Archer":
+			lift.y=-8.
+		elif b.story_encounter.number in [48,49] and d.id=="Shield":
+			# Keep the front countdown out of the archer's lane even after changing cover.
+			var rear:int=b.line21.rear
+			if rear>=0 and b.units[rear].hp>0 and b.line21.phase==0:
+				var gap:Vector2=b.units[rear].feet-u.feet
+				var near:=smoothstep(42.,100.,gap.x)*(1.-smoothstep(85.,124.,absf(gap.y)))
+				lift=Vector2(-39.,-12.)*near
+		elif b.story_encounter.number in [42,43,44,46] and d.id=="Shield":
+			# Offset this plate only if an upper spear closes across its left edge.
+			for index in range(b.ally_slots,b.units.size()):
+				var other=b.units[index]
+				if other.slot==u.slot or other.hp<=0:continue
+				var gap:Vector2=other.feet-u.feet
+				var near:=smoothstep(8.,40.,-gap.x)*(1.-smoothstep(66.,96.,-gap.x))
+				lift.x=maxf(lift.x,26.*near*smoothstep(50.,85.,-gap.y)*(1.-smoothstep(115.,149.,-gap.y)))
+		u.wild_plate=off+lift
 	u.visual_offset=off
 	d.v.position+=off
 	u.ring.position+=off-ground_offset
@@ -1164,6 +1211,7 @@ func sample(clock,method,age,contact,dst,fx,b=null):
 				var local:=mountain_skin.get_bone_global_pose(idx)
 				var pos:Vector2=b._project_actor_point(d.v,mountain_skin.to_global(local.origin))
 				if pos.distance_squared_to(feet)<14400.:contact_tip=pos
+	if guard_art!=null:guard_art.sample(b,d.v,clock,method,age,contact,dst,fx and not gone)
 	if fx:effects(clock,method,age,contact,dst,feet)
 
 func effects(clock,method,time,contact,dst,feet):
@@ -1188,6 +1236,8 @@ func effects(clock,method,time,contact,dst,feet):
 					d.arc.material.set_shader_parameter("power",fade)
 					d.arc.material.set_shader_parameter("phase",t)
 					d.arc.show()
+			elif guard_art!=null:
+				pass # weapon path and projectile are rendered by river_guard
 			elif d.id=="BrownBear" and not skill and time<contact*.81:
 				forest_arc(source,dst,time-contact*53./85.,false)
 			else:forest_arc(source,dst,delta,skill)

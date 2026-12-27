@@ -113,7 +113,8 @@ func draw_throw(from,to,age,contact,duration,method):
  var key=guide[i]
  if i>=30 and i<60:
   airborne=true
-  var start=from+Vector2(-39,-67)
+  # The nock is at shoulder height, below the upper limb of the drawn bow.
+  var start=from+Vector2(-43,-41)
   var end=to-Vector2(0,38)
   var height=start.distance_to(end)*.16
   tip=start.lerp(end,key[1])-Vector2(0,height*key[2])

@@ -423,7 +423,7 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	var normal_open:bool=context.get("normal_unlocked",true) and not unavailable and living
 	var ultimate_open:bool=context.get("ultimate_unlocked",chain_allowed) and chain_allowed and not unavailable and living
 	var ordinary:=living and sp+.000001>=normal_threshold
-	var linked:=chain_allowed and living and sp+.000001>=chain_threshold
+	var linked:bool=chain_allowed and living and (sp+.000001>=chain_threshold or context.get("guard_credit",false))
 	var visual_delta:=0. if context.get("paused",false) else maxf(delta,0.)/last_charge_rate
 	normal_pop_age+=visual_delta;ultimate_pop_age+=visual_delta
 	if not ordinary or not normal_open:normal_pop_age=INF
@@ -449,6 +449,7 @@ func sync(sp:float,health:int,max_health:int,living:bool,input_available:bool,de
 	var normal_progress:=clampf((sp-normal_charge_origin)/(normal_threshold-normal_charge_origin),0.,1.) if normal_open else 0.
 	var ultimate_progress:=clampf((sp-ultimate_charge_origin)/(chain_threshold-ultimate_charge_origin),0.,1.) if ultimate_open else 0.
 	_reveal(badge_glow,normal_progress);_reveal(badge_art,normal_progress)
+	if context.get("guard_credit",false) and ultimate_open:ultimate_progress=1.0
 	_reveal(chain_glow,ultimate_progress);_reveal(chain_art,ultimate_progress)
 	_reveal(normal_dark,normal_progress);_reveal(ultimate_dark,ultimate_progress)
 	_reveal(normal_off,normal_progress);_reveal(ultimate_off,ultimate_progress)
