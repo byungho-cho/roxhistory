@@ -1,0 +1,520 @@
+extends "res://scripts/atlas212/theme.gd"
+const F=preload("res://scripts/atlas212/leader_frames.json")
+const PRE=preload("res://era_art/pre.png")
+const HAN2=preload("res://assets/ui/hunt-integrated-00117/han_normal_v3_chest.png")
+const SK=preload("res://assets/ui/hunt-integrated-00117/han-ultimate.png")
+const BOSS=preload("res://assets/ui/chapters541/Chief.png")
+const TOWN=preload("res://scripts/atlas212/settlement.png")
+const DO=preload("res://assets/fonts/DoHyeon-Regular.ttf")
+const BR=preload("res://assets/fonts/NanumBrushScript-Regular.ttf")
+const SKY=preload("res://assets/ui/hero-level-up/background-landscape-reconstructed.png")
+const HORN=preload("res://assets/ui/hunt-result/icon-horn.png")
+const LANCE=preload("res://assets/ui/hunting-match/png/power/stone-spear.png")
+const MINT=Color("9cebdd")
+const CY=Color("49d9fc")
+const PINK=Color("ff8666")
+const DARK=Color("071722")
+var ground
+var units=[]
+var w
+var phase="hand"
+var clock=0.
+var elapsed=0.
+var beat=0.
+var hit=-5.
+var effect=-5.
+var showcast=false
+var place=""
+var finger=-99
+var picked=""
+var event=""
+var intro=""
+var state
+func _ready():
+ texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ ground=load("res://scripts/atlas212/ground175.res")
+ for j in 2:units.append(load("res://scripts/atlas212/leader_%d.res"%j))
+func sound(k,_level=-11.):
+ get_parent().app.audio.cue("field_"+("troops" if k=="formation" else k))
+func say(text,x,y,size=24,col=PAPER,font=DO,stroke=4):
+ var q=Vector2(x-font.get_string_size(text,0,-1,size).x*.5,y).round()
+ if stroke>0:draw_string_outline(font,q,text,0,-1,size,stroke,Color("08111ac4"))
+ draw_string(font,q,text,0,-1,size,col)
+func band(x,y,width,height,c,d):
+ draw_polygon(PackedVector2Array([Vector2(x,y),Vector2(x+width,y),Vector2(x+width,y+height),Vector2(x,y+height)]),PackedColorArray([c,c,d,d]))
+func hem(p,r,c):
+ draw_circle(p,r+3,Color("251807"),true,-1,true)
+ draw_circle(p,r+2,c,true,-1,true)
+ draw_circle(p,r,Color("0c1e29"),true,-1,true)
+func crest(tex,p,r,c):
+ hem(p,r,c)
+ img(tex,p.x,p.y,r*1.85)
+ draw_arc(p,r,0,TAU,52,c,1.5,true)
+func ribbon(title,y,a=GOLD):
+ var half=DO.get_string_size(title,0,-1,30).x*.5+28
+ for d in [-1,1]:
+  line(640+d*half,y-11,640+d*(half+114),y-11,a,1)
+  jewel(640+d*half,y-11,4,a)
+ say(title,640,y,30,PAPER)
+func reset(v,title):
+ w=v
+ state=w.s
+ place=title
+ intro="전술 선택" if state.order=="" else Rules.CARDS.get(state.order,["정면 승부"])[0]
+ match state.mode:
+  "hand":go("trap" if state.loss>0 else "hand")
+  "finish":go("result")
+  _:go(state.mode)
+func leave():
+ get_parent().end_tactics()
+func failed():
+ get_parent().app.toast("전투를 저장하지 못했습니다. 교전 시작을 다시 눌러 주세요.")
+ leave()
+func go(k):
+ phase=k
+ elapsed=0.
+ pressed=""
+ buttons.clear()
+ if k=="result":
+  if not w.settle(Time.get_unix_time_from_system()):failed();return
+  sound("oath" if w.s.outcome!="loss" else "break")
+ if k in ["aid","trap"]:sound("call")
+ if k=="hand":sound("draft")
+ if k=="line":sound("boots",-15)
+ if k=="duel":sound("bind")
+ if k=="prompt":sound("formation")
+ queue_redraw()
+func act(k):
+ if phase=="result" and k=="done":leave();return
+ if phase=="hand" and w.tactic(k):
+  intro=Rules.CARDS.get(k,["정면 승부"])[0]
+  picked=k
+  sound("bind")
+  go("pick")
+ elif phase=="aid" and w.counter(k):
+  sound("rally")
+  go("reinforce")
+ elif phase=="duel" and k=="guard":
+  if not w.parry(elapsed/2.35):failed();return
+  sound("break" if state.parry else "clash_b")
+  go("duel_end")
+ elif phase=="line" and k=="skill" and w.skill():
+  effect=clock
+  showcast=true
+  sound("rally_b")
+  go("cast")
+ elif k!="":failed()
+func pointer(e):
+ if not (e is InputEventScreenTouch or e is InputEventMouseButton) or e.device==InputEvent.DEVICE_ID_EMULATION:return
+ if e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT:return
+ var idx=e.index if e is InputEventScreenTouch else -1
+ var p=to_local(e.position)
+ var k=""
+ for id in buttons:
+  if buttons[id].has_point(p):k=id
+ if e.pressed:
+  if finger!=-99:return
+  finger=idx
+  pressed=k
+  if k=="guard":act(k)
+ elif idx==finger:
+  finger=-99
+  if k!="" and k==pressed and not e.canceled:act(k)
+  pressed=""
+func _process(dt):
+ if not is_visible_in_tree() or w==null:return
+ var app=get_parent().app
+ if not app.application_active or app.modal:
+  pressed=""
+  finger=-99
+  return
+ elapsed+=dt
+ clock+=dt
+ if phase=="trap" and elapsed>2.7:go("hand")
+ elif phase=="pick" and elapsed>.70:
+  if state.mode=="duel":go("duel")
+  elif state.mode=="finish":go("result")
+  else:go("prompt")
+ elif phase=="duel" and elapsed>2.35:
+  if not w.parry(1.):failed();return
+  go("duel_end")
+ elif phase=="duel_end" and elapsed>1.7:go("line")
+ elif phase=="prompt" and elapsed>1.65:go("line")
+ elif phase=="reinforce" and elapsed>1.75:go("line")
+ elif phase=="cast" and elapsed>1.25:
+  beat=.27
+  go("line")
+ elif phase=="line":
+  beat+=dt
+  if beat>=.64:
+   beat-=.64
+   var strong=showcast
+   showcast=false
+   if not w.exchange():failed();return
+   hit=clock
+   sound("break" if strong or state.turn%4==0 else ("clash" if state.turn%2 else "clash_b"),-12.)
+   if state.mode=="aid":go("warning")
+   if state.mode=="finish":go("fall")
+ elif phase=="warning" and elapsed>.8:go("aid")
+ elif phase=="fall" and elapsed>.87:go("result")
+ queue_redraw()
+const Rules=preload("res://scripts/atlas212/tactics175.gd")
+const WOODS=preload("res://assets/ui/forest-selection-preview/forest.webp")
+const BANK=preload("res://assets/ui/forest-selection-preview/Ch05.png")
+const BOW=preload("res://assets/ui/s40000/hunt-bow-stone-v001.png")
+const SHACK=preload("res://scripts/dawn210/art/outpost.png")
+const STORE=preload("res://scripts/dawn210/art/granary.png")
+const FLAME=preload("res://assets/ui/hunt-integrated-00117/bau-ultimate.png")
+const URAM=preload("res://assets/ui/hunt-integrated-00117/uram_normal_v3_chest.png")
+const SAE=preload("res://assets/ui/hunt-integrated-00117/saebom_normal_v3_chest.png")
+const GAH=preload("res://assets/ui/hunt-integrated-00117/gahui_normal_v3_chest.png")
+const AXE=preload("res://assets/ui/s40000/craft-axe-v001.png")
+const SIGN=preload("res://assets/ui/hunt-integrated-00117/saebom-general.png")
+func scene_slice(tex,r,col):
+ var sw=tex.get_height()*r.size.x/r.size.y
+ draw_texture_rect_region(tex,r,Rect2((tex.get_width()-sw)*.5,0,sw,tex.get_height()),col)
+func art175(k,r,c):
+ var tone=Color("8b8baf") if k in ["scout","raid","trap"] else (Color("ef8552") if k in ["fire","last","duel"] else Color("cfdbda"))
+ scene_slice(WOODS if k in ["trap","raid","medic","fire"] else (BANK if k in ["scout","siege","horn","volley"] else SKY),r,tone)
+ if k=="peace":
+  draw_texture_rect_region(PRE,r,Rect2(Vector2.ZERO,Vector2(PRE.get_width(),PRE.get_height()*.51)))
+  return
+ for j in range(9,0,-1):draw_circle(Vector2(0,106),j*10,Color(c,.042),true,-1,true)
+ for j in 15:
+  var a=j*2.4+clock*.13
+  draw_line(Vector2(34,0).rotated(a)+Vector2(0,108),Vector2(85,0).rotated(a)+Vector2(0,108),Color(c,.16),2,true)
+ match k:
+  "raid":img(HAN2,0,113,199)
+  "duel":img(BOSS,0,113,198)
+  "volley":img(BOW,0,109,164)
+  "scout":img(SAE,0,113,197)
+  "medic":img(GAH,0,110,196)
+  "shield":img(URAM,-6,110,192);img(SHIELD,65,143,118)
+  "siege":img(STORE,0,122,201)
+  "trap":img(SHACK,0,112,166)
+  "horn":img(HORN,0,108,165)
+  "last":img(AXE,0,111,167)
+  "fire":img(FLAME,0,111,180)
+ for j in 18:
+  var h=Vector2(sin(j*31.16+clock*.2)*112.,177.-fposmod(j*7.7+18*clock,135.))
+  draw_circle(h,1.+(j%3)*.43,Color(c,.6),true,-1,true)
+func card(k,x,y,title,tag,summary,c,n,idx):
+ var high=phase=="pick" and k==picked
+ var allowed=k!="peace" or w.q.model.state.grain>=20
+ var appear=smoothstep(.09*idx,.09*idx+.48,elapsed) if phase=="hand" else 1.
+ var sx=clampf(absf(appear-.45)*1.82,.028,1.)
+ if phase=="hand" and appear>.96 and allowed:buttons[k]=Rect2(x-139,y,278,389)
+ y+=6 if k==pressed else 0
+ draw_set_transform(Vector2(x,y),0.,Vector2(sx,1))
+ bevel(-143,6,286,399,19,Color("0d0f15ca"),Color("080813bc"),Color("120f0b5e"),4.)
+ bevel(-141,-2,282,395,17,c.lightened(.25),Color("6c481e"),Color("402a15"),2)
+ bevel(-137,2,274,387,14,Color("1c3544"),Color("091924"),Color("fff1b9") if high else GOLD,1.4)
+ var r=Rect2(-131,10,262,199)
+ if appear<.45:
+  bevel(-129,12,258,366,10,Color("194957"),Color("08151f"),GOLD,1.5)
+  for j in 4:draw_arc(Vector2(0,192),62+j*8,0,TAU,52,Color(GOLD,.6),1.4,true)
+  img(SHIELD,0,192,115)
+  draw_set_transform(Vector2.ZERO)
+  return
+ art175(k,r,c)
+ band(-131,115,262,106,Color("10223400"),Color("102332"))
+ band(-131,9,262,56,Color("08121ab9"),Color("08121a00"))
+ bevel(-125,17,70,30,5,Color("15232dfb"),Color("0d1c27"),c)
+ say(tag,-90,39,18,c)
+ say(title,0,240,38,PAPER)
+ line(-110,257,-10,257,c)
+ line(10,257,110,257,c)
+ jewel(0,257,5,c)
+ say(summary,0,292,22,c)
+ say(n,0,324,19,DIM)
+ bevel(-116,343,232,34,6,Color(c,.21),Color(c,.05),Color(c,.53))
+ say(Rules.CARDS[k][4] if allowed else "곡식 부족",0,367,19,c if allowed else PINK)
+ if not allowed:bevel(-137,2,274,387,14,Color("08142070"),Color("08142033"),DIM)
+ if high:
+  for j in 12:
+   var f=fposmod(j*.33+elapsed,1.)
+   var at=Vector2(139.*(-1 if j%2 else 1),398.-397.*f)
+   draw_circle(at,3.,Color(c,.65),true,-1,true)
+ if high:bevel(-144,-5,288,401,20,Color("fff7bc2a"),Color("ffb70015"),Color("ffe693"),3)
+ draw_set_transform(Vector2.ZERO)
+func deal():
+ draw_rect(canvas_area(),Color("05121be0"))
+ ribbon(place+"    ·    전술 선택",83)
+ say("한결 부대  %d명     대     수비대  %d명"%[state.allies,state.foes],640,122,21,DIM)
+ for i in 3:
+  var k=state.hand[i]
+  var h=phase=="pick" and picked==k
+  var y=164+(1.-smoothstep(i*.085,.43+i*.085,elapsed))*610 if phase=="hand" else 164+(-18 if h else 630 if picked!="plain" else 0)*smoothstep(.1,.69,elapsed)
+  var x=320+320*i
+  var a=Rules.CARDS[k]
+  card(k,x,y,a[0],a[1],a[2],Color(a[5]),a[3],i)
+ if phase=="hand":
+  button("plain","정면 승부",535,601,210,56,false,21)
+  if state.loss>0:say("매복 피해    전투력 −%d%%"%state.loss,640,696,20,PINK)
+  else:say("전술 카드 12종 중 3장",640,695,18,DIM)
+func actor(key,frame,p,k,dir,tint):
+ var clip=F.data[key]
+ var v=clip[clampi(int(frame),0,clip.size()-1)]
+ draw_set_transform(p,0.,Vector2(dir*k,k))
+ draw_texture_rect_region(units[int(v[9])],Rect2(Vector2(v[4],v[5]),Vector2(v[2],v[3])),Rect2(v[0],v[1],v[2],v[3]),tint)
+ draw_set_transform(Vector2.ZERO)
+func flash(p,t,strength):
+ if t<0. or t>.42:return
+ var u=t/.42
+ for i in 14:
+  var dir=Vector2.from_angle(i*2.4)
+  var h=strength*(25+fposmod(i*17.,53.))
+  draw_line(p+dir*h*(.1+u*.69),p+dir*h*(.45+u*.52),Color(GOLD if i%2 else PAPER,1.-u),3*(1.-u)+.5,true)
+ draw_circle(p,(1.-u)*22*strength,Color(1.,.87,.47,.65*(1.-u)),true,-1,true)
+func canvas_area():
+ var space=get_viewport_rect()
+ return get_global_transform_with_canvas().affine_inverse()*space.grow(2.)
+func field():
+ var area=canvas_area()
+ var size=Vector2(1610,1140)*maxf(1.,maxf(area.size.x/1580.,area.size.y/1080.))
+ draw_texture_rect(ground,Rect2(Vector2(655,390)-size*.5,size),false,Color("f0e1ba"))
+ draw_rect(Rect2(area.position,Vector2(area.size.x,-area.position.y)),Color("031623f5"))
+ draw_rect(Rect2(area.position.x,720,area.size.x,area.end.y-720),Color("041622e9"))
+ img(TOWN,1042,151,293)
+ band(area.position.x,0,area.size.x,218,Color("031623f5"),Color("06192300"))
+ band(area.position.x,510,area.size.x,210,Color("07182400"),Color("041622e9"))
+ var clash=phase in ["line","fall","cast","warning","duel_end","aid","reinforce","result"]
+ var dual=phase in ["duel","duel_end"]
+ var u=clampf(beat/.64,0.,1.)
+ var forward=smoothstep(0.,.95,elapsed) if state.turn==0 and phase=="line" and state.order!="duel" else (1. if clash else 0.)
+ var since=clock-hit
+ var active=phase=="line"
+ var lift=smoothstep(.46,.98,u) if active else 0.
+ var kick=(1.-smoothstep(0.,.26,since)) if since>=0. else 0.
+ var troop=[]
+ for side in 2:
+  var count=state.foes if side else state.allies
+  var dr=-1 if side else 1
+  var ink=CY if side==0 else PINK
+  var columns=[0,1,-1,2,-2,1,-1,2,-2,0,1,-1,0,2]
+  for j in range(count):
+   var row=columns[j]
+   var leader=j==0
+   var rank=0 if leader else (1 if j<5 else (2 if j<9 else 3))
+   var step=(1.+sin(clock*5.+j))*.5
+   var away=abs(row)*6.+rank*73.
+   var offset=lerpf(170.,64.,forward)+away-(lift*14.+kick*9.)+step*2.
+   if dual:
+    var attack=1. if phase=="duel_end" else smoothstep(.3,1.43,elapsed)
+    offset=(133.-65.*attack) if leader else 210.+away
+    if phase=="duel_end":offset=lerpf(offset,83.+away,smoothstep(.83,1.65,elapsed))
+   if phase=="reinforce" and side==1 and j>=count-(1 if state.block else 4):offset+=570.*(1.-smoothstep(.0,1.6,elapsed))
+   var p=Vector2(640-dr*offset,398+row*62+rank*6.)
+   troop.append([p,side,j,ink,dr,rank])
+ troop.sort_custom(func(a,b):return a[0].y<b[0].y)
+ for obj in troop:
+  var p=obj[0]
+  var side=obj[1]
+  var j=obj[2]
+  var dr=obj[4]
+  var chief=j==0
+  var k=(1.48 if dual else 1.24) if chief else .84
+  var pale=Color.WHITE if chief else (Color("c7f2ff") if side==0 else Color("ffb695"))
+  draw_set_transform(p,0.,Vector2(k,.33*k))
+  draw_circle(Vector2.ZERO,37.,Color("13120d78"),true,-1,true)
+  draw_arc(Vector2.ZERO,36.,0,TAU,44,obj[3],3.,true)
+  if chief:draw_arc(Vector2.ZERO,42.,0,TAU,44,Color(obj[3],.62),2.5,true)
+  draw_set_transform(Vector2.ZERO)
+  if chief and not side:
+   var frame=fposmod(clock*20,10.)
+   if active:frame=u*53 if state.turn%2==0 else 53+u*27
+   if dual:frame=18.+smoothstep(.1,1.65,elapsed)*35.
+   actor("HanBasicB" if state.turn%4>=2 else "HanBasicA",frame,p,k,1,pale)
+  else:
+   var goin=active and state.turn==0 and state.order!="duel" and u<.8 or (phase=="reinforce" and side and j>=state.foes-(1 if state.block else 4))
+   var atk=active and obj[5]<2 or dual and chief
+   var key="Patrol" if goin else ("Guard" if atk else "Sentry")
+   var f=fposmod(clock*57+j*18,60 if goin else 84)
+   if key=="Guard":f=clampf((elapsed/1.65 if dual else u)*40.,0.,40.) if state.turn%2==0 else 40.+u*30.
+   if phase=="duel_end" and chief and state.parry:key="Stagger";f=minf(70.,elapsed*48.)
+   actor(key,f,p,k,-dr,pale)
+ if since<.64:
+  flash(Vector2(640,336),since,1.5)
+  for i in [-2,-1,1,2]:flash(Vector2(640+i*14,360+i*61),since-.05*abs(i),.57)
+  if state.last_hit>0:say("−%d"%state.last_hit,782,282-since*60,36,GOLD)
+  if state.last_loss>0:say("−%d"%state.last_loss,490,282-since*60,36,PINK)
+ if clock-effect<1.93:
+  var f=(clock-effect)/1.93
+  for i in 3:draw_arc(Vector2(592,373),68+f*173+i*10,-2.+f*7.,1.+f*7.,65,Color(CY,.8*(1.-f)),4+i*4,true)
+ if phase=="duel_end":flash(Vector2(640,320),elapsed,2.2)
+func top():
+ for j in 2:
+  var mirror=-1 if j else 1
+  var c=PINK if j else CY
+  var count=state.foes if j else state.allies
+  var spirit=state.spirit if j else state.morale
+  var x=902 if j else 43
+  bevel(x,33,340,86,14,Color("112b36f8"),Color("071523fc"),Color(c,.85),1.6)
+  crest(BOSS if j else HAN,Vector2(x+44,76),37,c)
+  say("수비대" if j else "한결",x+126,71,25)
+  say("%d명"%count,x+287,72,29,c)
+  tx("사기",x+92,102,16,DIM)
+  box(x+137,89,138,10,Color("33454d"),Color.TRANSPARENT,3)
+  if spirit>0:box(x+137,89,138*spirit/100.,10,c,Color.TRANSPARENT,3)
+  say(str(spirit),x+301,103,18)
+ ribbon(place,70)
+ say(intro,640,108,20,GOLD)
+ if state.order in Rules.CARDS and phase=="line":
+  var z=Rules.CARDS[state.order]
+  var cap=Color(z[5])
+  bevel(45,585,277,90,11,Color("142935f6"),Color("061720fe"),cap,1.)
+  say(z[0],184,623,24,cap)
+  say(status_text(),184,657,19,PAPER)
+ if state.loss>0:say("매복 피해   −%d%%"%state.loss,210,151,20,PINK)
+func notice(title,detail,col=GOLD):
+ band(canvas_area().position.x,523,canvas_area().size.x,197,Color("09162200"),Color("061521ea"))
+ say(title,640,614,49,col,BR,6)
+ say(detail,640,664,24,PAPER)
+func reaction():
+ if phase=="trap":
+  for i in 20:
+   var f=clampf((elapsed-i*.047)/.6,0.,1.)
+   if f>0. and f<1.:
+    var p=Vector2(880-i*14,121).lerp(Vector2(265+i*17,475-i%4*74),f)
+    draw_line(p,p+Vector2(50,-32),Color("ffca73"),3,true)
+    draw_line(p,p+Vector2(39,-32),Color("422514"),2,true)
+   flash(Vector2(265+i*17,475-i%4*74),elapsed-.61-i*.047,.55)
+  notice("적의 매복!","이번 전투력   %d  →  %d     (−%d%%)"%[state.before,state.after,state.loss],PINK)
+ elif phase=="prompt":
+  if state.effect=="ambush":notice("기습 성공","수비대가 진형을 갖추기 전에 돌격한다!",MINT)
+  elif state.effect=="standard":notice("정면 승부","한결의 지휘에 맞춰 진격한다")
+  elif state.effect in Rules.CARDS:
+   var card_data=Rules.CARDS[state.order]
+   notice(card_data[0],"매복 피해 해제   ·   전투력 %d 복귀"%state.before if state.order=="scout" and w.s.get("prior_loss",0)>0 else card_data[6],Color(card_data[5]))
+  else:notice("적에게 발각됐다!" if state.order=="raid" else "교섭 결렬","적이 이웃 마을에 지원을 요청했다",PINK)
+ elif phase=="duel":
+  say("적장이 공격하는 순간, 패링!",640,528,27)
+  bevel(412,553,456,30,9,Color("162735"),DARK,GOLD)
+  box(420+.55*440,558,.24*440,20,Color("67d4cd"),Color.TRANSPARENT,4)
+  var px=420.+440.*minf(1.,elapsed/2.35)
+  line(px,549,px,588,PAPER,5)
+  button("guard","패링",535,605,210,65,true,25)
+ elif phase=="duel_end":
+  notice("일기토 승리" if state.parry else "일기토 패배","적 사기 −30    ·    아군 공격 강화" if state.parry else "아군 사기 −25    ·    적 지원 요청",MINT if state.parry else PINK)
+ elif phase=="aid":
+  draw_rect(canvas_area(),Color("08111d96"))
+  bevel(274,179,732,378,22,Color("40252a"),Color("0a1c29"),GOLD,2.)
+  crest(HORN,Vector2(640,182),51,GOLD)
+  say("적 지원군 출현",640,300,56,PINK,BR)
+  say("이웃 마을에서 적 4명이 달려오고 있다!",640,352,26)
+  button("cut","길목 차단",326,403,294,64,true,23)
+  button("push","배수의 진",658,403,294,64,false,23)
+  say("3명 저지 · 적 1명 합류",473,511,20,MINT)
+  say("적 4명 합류 · 기력 완충",805,511,20,GOLD)
+ elif phase=="reinforce":notice("길목 차단" if state.block else "배수의 진","적 지원군 3명 저지    ·    1명 합류" if state.block else "적 4명 합류    ·    한결의 기력이 가득 찼다")
+ elif phase=="cast":
+  band(canvas_area().position.x,225,canvas_area().size.x,254,Color("082135ed"),Color("082135e8"))
+  img(HAN2,415,350,244)
+  say("한결",766,306,28,MINT)
+  say("선봉 돌격",766,407,86,GOLD,BR)
+ elif phase=="line":
+  var hot=state.power==100 and not state.skill
+  var p=Vector2(640,603)
+  hem(p,49,GOLD if hot else DIM)
+  img(SK,640,603,91)
+  if not hot:draw_circle(p,47,Color("05111e99"),true,-1,true)
+  if state.power>0:draw_arc(p,52,-PI*.5,TAU*state.power/100.-PI*.5,72,GOLD if hot else CY,5.,true)
+  if hot:
+   draw_arc(p,55+6*sin(clock*5.),0,TAU,64,Color(GOLD,.6),2,true)
+   buttons["skill"]=Rect2(558,544,164,155)
+  say("선봉 돌격   ·   사용 완료" if state.skill else ("선봉 돌격   ·   지금 터치!" if hot else "기력   %d / 100"%state.power),640,691,22,GOLD if hot else PAPER)
+func result():
+ var loss=state.outcome=="loss"
+ var peace=state.outcome=="peace"
+ var c=PINK if loss else GOLD
+ draw_rect(canvas_area(),Color("04121bb5"))
+ bevel(331,145,618,424,22,Color("3a2526fa") if loss else Color("123b43fa"),Color("061523fb"),c,2)
+ bevel(340,154,600,406,16,Color.TRANSPARENT,Color.TRANSPARENT,Color(c,.41))
+ img(TOWN,640,163,213)
+ say("퇴각" if loss else ("무혈입성" if peace else "승리"),640,323,75,c,BR,6)
+ ribbon(place+"   ·   "+("점령 실패" if loss else "전투 승리"),376,c)
+ var desc="수비대가 스스로 문을 열었습니다" if peace else ("아군 사기가 무너졌습니다" if loss and state.allies>0 else ("다시 병력을 모아야 합니다" if loss else ("적군이 무기를 내려놓았습니다" if state.foes else "적 수비대를 격파했습니다")))
+ say(desc,640,423,22,DIM)
+ line(388,453,892,453,LINE)
+ say("귀환  %d명      손실  %d명"%[state.allies,state.cap-state.allies],640,506,25,c)
+ button("done","귀환 확인",520,595,240,64,true,24)
+func _draw():
+ if w==null:return
+ draw_rect(canvas_area(),DARK)
+ buttons.clear()
+ field()
+ if phase in ["hand","pick"]:deal()
+ else:
+  tactic_fx()
+  top()
+  reaction()
+  if phase=="result":result()
+
+func status_text():
+ var n=state.turn
+ match state.order:
+  "medic":return "구호 완료" if state.has("healed") else "7합 이내 부상병 구호"
+  "volley":return "일제 사격 완료" if n>=1 else "화살비 준비"
+  "fire","shield":return ("남은 효과  %d합"%(5-n)) if n<5 else "효과 종료"
+  "trap":return "길목 진입 대기" if n<2 else ("함정 발동" if n<5 else "함정 해제")
+  "horn":return "진군 중" if n<6 else "효과 종료"
+  "last":return "전열 유지" if state.allies>5 else "공격력 +70%"
+  "scout":return "적 특수 공격 저지" if n>=4 else "적의 움직임 감시 중"
+  "siege":return "적 특수 공격 약화"
+  "duel":return "공격 강화" if state.parry else "적 지원군 경계"
+  _:return "기습 성공" if state.effect=="ambush" else ("지원군 도착" if state.aid else "지원군 경계")
+func tactic_fx():
+ if phase not in ["line","fall","cast","prompt"]:return
+ var k=state.order
+ var t=state.turn
+ var f=clock-hit
+ if k=="fire" and t>0 and t<=5:
+  for j in 5:
+   var origin=Vector2(770+26.*sin(j*14.),311+j*60.)
+   var glow=1.-smoothstep(.35,.65,f) if t==5 else 1.
+   draw_set_transform(origin,0.,Vector2(1.,.38))
+   for z in 4:draw_circle(Vector2.ZERO,61.-z*9,Color(1.,.25,.02,.10*glow),true,-1,true)
+   draw_set_transform(Vector2.ZERO)
+   for a in 9:
+    var q=origin+Vector2((a-4.)*10,6*sin(a*14.+j))
+    var height=16.+20.*(.5+.5*sin(a*11.+clock*12.+j))
+    var dir=Vector2(10.*cos(clock*7.+a),-height)
+    draw_line(q,q+dir*.68,Color(1.,.25,.01,.43*glow),10.,true)
+    draw_line(q,q+dir,Color(1.,.66,.03,.72*glow),3.,true)
+    draw_line(q,q+dir*.42,Color(1.,.95,.4,glow),4.,true)
+  for i in 64:
+   var u=fposmod(i*.317+clock*(1.15+i%4*.08),1.)
+   var p=Vector2(729+fposmod(i*73.2,161.)+10.*sin(clock*6.+i),308+i%5*58-76*u)
+   var c=Color("ffbd37") if i%2==0 else Color("ff5525")
+   draw_circle(p,4+9*(1.-u),Color(c,.32*(1.-u)),true,-1,true)
+   draw_line(p,p+Vector2(1,-12*(1.-u)),Color(c,.90*(1.-u)),3.,true)
+ if k=="volley" and t==0 and phase=="line":
+  for i in 16:
+   var frac=clampf((elapsed-.012*i)/.44,0.,1.)
+   var end=Vector2(727+fposmod(i*74.,155.),283+i%5*58)
+   var p=Vector2(267,295+i%5*46).lerp(end,frac)-Vector2(0,140*sin(frac*PI))
+   draw_line(p,p+Vector2(-48,27*cos(frac*PI)),GOLD,3,true)
+   flash(end,elapsed-.46-i*.012,.5)
+ if k=="shield" and t<5 and phase=="line":
+  for i in 5:
+   var h=Vector2(600,260+i*60)
+   draw_arc(h,38,-1.21,1.21,32,Color(CY,.29),13,true)
+   draw_arc(h,37,-1.21,1.21,32,Color(CY,.84),3,true)
+ if k=="trap" and t>=2 and t<5:
+  for j in 3:
+   var p=Vector2(772,305+j*84)
+   draw_set_transform(p,0.,Vector2(1.,.4))
+   draw_arc(Vector2.ZERO,65+6.*sin(clock*5.),0,TAU,48,Color("d3a4ff"),4,true)
+   draw_set_transform(Vector2.ZERO)
+ if k=="medic" and state.has("healed") and t==state.healed:
+  say("부상병 구호  +1.5명분",360,203-f*44,25,MINT)
+  for j in 12:
+   var p=Vector2(348+fposmod(j*51.,228.),260+j%5*62-f*85)
+   draw_line(p-Vector2(8,0),p+Vector2(8,0),MINT,4,true)
+   draw_line(p-Vector2(0,8),p+Vector2(0,8),MINT,4,true)
+ if k=="scout" and t==4:say("특수 공격 차단",430,196,27,MINT)
+ if k=="last" and state.allies<=5:
+  for i in 4:draw_arc(Vector2(539,397),95.+i*15.,0,TAU,49,Color(PINK,.23),3,true)
+ if k=="siege" and t>0 and t%4==0:say("보급 차단",820,215,26,GOLD)
+ if k=="horn" and t<6:
+  draw_arc(Vector2(441,375),140+fposmod(clock*69,75),-1.3,1.3,48,Color(GOLD,.6),3.,true)

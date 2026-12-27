@@ -164,6 +164,7 @@ func send(now:float,target:int,home:Vector2,goal:Vector2,serial:int)->bool:
 	d.serial=serial+1
 	d.phase="out"
 	d.erase("victory")
+	d.erase("tactics175")
 	d.origin=next.region
 	d.target=target
 	d.depart=now
@@ -211,7 +212,7 @@ func next_win_level(target:int)->int:
 	return 0
 
 func begin(now:float)->bool:
-	if phase()!="ready":return false
+	if phase()!="ready" or record().has("tactics175"):return false
 	var d:=record().duplicate(true)
 	d.phase="fight"
 	d.start=now+(0. if d.get("cut_seen",false) else CUT_SECONDS)

@@ -86,10 +86,29 @@ func training_selected():
 func selecting():
  return page=="pick"
 
+var arena175
+func end_tactics():
+ if not arena175:return
+ arena175.hide()
+ arena175.set_process(false)
+ arena175.queue_free()
+ arena175=null
+ pointers.clear()
+ pressed=""
+ captured=false
+ throttle=0.
+ app.world_map.clear_input()
+ if orders.phase()=="back":track_route()
+ queue_redraw()
+
 func blocking():
+ if arena175:return true
  return (pending_six and joining>0.) or page!="" or home_pan>=0. or (orders.phase()=="fight" and app.world_map_open and not home_request)
 
 func back():
+ if arena175:
+  if arena175.phase=="result":end_tactics()
+  return true
  if pending_six and joining>0.:
   joining=.001
   return true
@@ -484,6 +503,9 @@ func pick(at):
 # Do not let cached expedition controls hover over a new dialog for .25s.
 var last_modal:=false
 func _process(dt):
+ if arena175:
+  if not app.world_map_open or app.screen!="play":end_tactics()
+  return
  if app.modal!=last_modal:
   last_modal=app.modal
   throttle=0.
@@ -686,6 +708,11 @@ func end_frame():
  draw_set_transform_matrix(pose_frame)
 
 func _input(e):
+ if arena175:
+  if e is InputEventMouse or e is InputEventScreenTouch or e is InputEventScreenDrag:
+   get_viewport().set_input_as_handled()
+   if app.application_active and not app.modal:arena175.pointer(e)
+  return
  if home_pan>=0.:
   if e is InputEventMouse or e is InputEventScreenTouch or e is InputEventScreenDrag:get_viewport().set_input_as_handled()
   return
@@ -817,15 +844,19 @@ func act(k):
     rank_step()
    else:app.toast("출정에 필요한 병력과 보유 자원을 확인해 주세요.")
   "begin":
-   if orders.begin(now):
-    reset_field_zoom()
-    map.clear_input()
-    if orders.record().start>now:
-     map.zoom=clampf(map.zoom,1.,FIELD_MAX)
-     map.center=(map.location(int(orders.record().target))-Vector2.ONE*.5)*map.span()+Vector2(0,(219./FIELD_DEFAULT-85./map.zoom)*scale.x)
-    map.clamp_camera()
-    map.queue_redraw()
-    open_page("")
+   if orders.phase()!="ready" or arena175:return
+   var war=preload("res://scripts/atlas212/tactics175.gd").new(orders)
+   if war.s.is_empty() and not war.init():
+    app.toast("출정 정보를 저장하지 못했습니다.")
+    return
+   reset_field_zoom()
+   map.clear_input()
+   open_page("")
+   arena175=load("res://scripts/atlas212/arena175.gd").new()
+   add_child(arena175)
+   arena175.z_index=5
+   arena175.reset(war,NAMES[int(orders.record().target)])
+   queue_redraw()
   "skip":orders.skip(now)
   "return":
    if orders.recall(now):
@@ -856,6 +887,7 @@ func _draw():
  unit_tap_area=Rect2()
  buttons.clear()
  for light in floor_lights:light.hide()
+ if arena175:return
  if app.map_transition_active:
   return
  if not shown or app.modal or app.screen!="play":return
@@ -946,7 +978,7 @@ func _draw():
      info("훈련소에서 첫 보병 10명을 받으세요" if orders.level()>0 else "본마을에 훈련소를 먼저 지으세요")
     button("train_button","훈련소",284,foot,186,59,not enough and orders.level()>0)
     button("form","부대 편성",516,foot,248,59,enough)
-   "ready":button("begin","교전 시작",510,foot,260,59)
+   "ready":button("begin","교전 계속" if d.has("tactics175") else "교전 시작",510,foot,260,59)
    "won":
     button("return","귀환   "+clock_label(d.back),505,foot,270,59)
    "failed":
@@ -1150,7 +1182,7 @@ func confirmation():
   var accent=JADE if win else RED
   bevel(923,301,306,76,8,Color("203949") if win else Color("462f30"),Color("112432"),Color("455e66"))
   jewel(939,324,3.5,accent)
-  tx("승리 예상" if win else "패배 예상",952,331,19,accent)
+  tx("기본 전력 우세" if win else "기본 전력 열세",952,331,19,accent)
   tx("예상 손실  %d명"%forecast.lost,1214,331,18,PAPER,1,2)
   var note="한결의 레벨과 장비를 확인하세요"
   if win:note=("첫 통합   " if target==3 else "첫 합류   ")+supply_text(target)
