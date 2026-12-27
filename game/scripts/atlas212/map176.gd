@@ -191,6 +191,8 @@ func _draw():
  var urgent=guarded and left<3600
  var red=Color("ff8d6d")
  var blue=Color("87e6f6")
+ var bounds=get_global_transform_with_canvas().affine_inverse()*get_viewport_rect().grow(2.)
+ band174(bounds.position.x,bounds.position.y,bounds.size.x,140.-bounds.position.y,Color("071824fa"),Color("07182400"))
  for i in range(1,11):
   var p=PackedVector2Array()
   for j in 25:p.append(pos(segment(i,j/24.)))
@@ -221,6 +223,13 @@ func _draw():
   var b=j==0 or j==5 or j==10
   var w=77 if key or b else 46
   var q=Color("ffc15e") if j==0 else (blue if j<=n else red)
+  if j==next:
+   var beacon=p+Vector2(0,-64.)
+   if rid==2 and j==7:beacon=p+Vector2(-51,-32)
+   if rid==2 and j==8:beacon=p+Vector2(47,-34)
+   draw_circle(beacon,14,Color("12202a"),true,-1,true)
+   draw_arc(beacon,13.,0,TAU,30,GOLD,1.7,true)
+   draw_colored_polygon(PackedVector2Array([beacon+Vector2(-8,-4),beacon+Vector2(8,-4),beacon+Vector2(0,6)]),GOLD)
   if key:
    draw_arc(p,48.+sin(age*3)*4.,0,TAU,54,q,2,true)
    draw_circle(p,46,Color(q,.17),true,-1,true)
@@ -230,31 +239,36 @@ func _draw():
   if b or key:
    var dx=-114 if j in [5,6,7] else (109 if j in [2,9,10] else 0)
    if j==4:dx=-129
-   if j==3:dx=107
+   if j==3:dx=121
    var pp=p+Vector2(dx,0 if dx!=0 else 26)
-   if j==2:pp.y+=22
+   if j==2:pp.y+=28
+   if j==3:pp.y-=34
    if j==4:pp.y+=4
    if j==5:pp.y+=14
    if j==0:pp=p+Vector2(-107,6) if rid==1 else (p+Vector2(105,0) if rid==2 else p+Vector2(-103,9))
    if rid==1 and j==1:pp=p+Vector2(-112,-5)
+   if rid==1 and j==2:pp=p+Vector2(114,-31)
    if rid==1 and j==4:pp=p+Vector2(103,6)
    if rid==1 and j==6:pp=p+Vector2(-103,9)
    if rid==2:
     if j in [1,2,3]:pp=p+Vector2(109,0)
     if j==4:pp=p+Vector2(99,0)
-    if j==5:pp=p+Vector2(97,7)
-    if j==6:pp=p+Vector2(110,-25)
+    if j==5:pp=p+Vector2(97,20)
+    if j==6:pp=p+Vector2(113,-32)
     if j in [7,8,9]:pp=p+Vector2(-100,6)
     if j==10:pp=p+Vector2(109,29)
    plate(names[j],pp,j==next)
-   if j==5 or j==10:label("중간 보스" if j==5 else "최종 보스",pp-Vector2(0,27),18,GOLD)
+   if j in [5,10]:
+    var badge=pp-Vector2(0,33)
+    bevel(badge.x-49,badge.y-13,98,26,6,Color("301d1bf5"),Color("23171ced"),Color("be8f5e"))
+    label("중간 보스" if j==5 else "최종 보스",badge+Vector2(0,6),17,GOLD)
   else:
    draw_circle(p+Vector2(0,7),12,Color("13222c"),true,-1,true)
    label(str(j),p+Vector2(0,13),17,q)
- band174(0,0,1280,121,Color("071824f5"),Color("07182400"))
  label("해동여지도",Vector2(127,62),33)
  label(names[0]+" 원정",Vector2(289,60),21,GOLD)
- label(["강변과 들녘","협곡과 고갯길","해안과 뱃길"][rid]+"  ·  10개 마을",Vector2(1110,58),20,DIM)
+ var area=["강변과 들녘","협곡과 고갯길","해안과 뱃길"][rid]
+ label(area+"   ·   "+("다음 거점 "+names[next] if next>=0 else "10개 마을 통합"),Vector2(1210,58),20,GOLD,2)
  var x=804
  bevel(x,128,413,423,15,Color("163846fa"),Color("071925fd"),GOLD,1.7)
  bevel(x+7,135,399,409,10,Color.TRANSPARENT,Color.TRANSPARENT,Color("cfad6f66"))
@@ -267,20 +281,25 @@ func _draw():
   var i=next
   var trip=orders.record()
   var mode=orders.phase()
-  if mode!="idle":i=int(trip.target)
+  if mode in ["out","ready"]:i=int(trip.target)
   label(names[i],Vector2(841,277),29,PAPER,0)
   tx("권장 Lv.%d"%Camp.RECOMMEND[i],1184,276,20,GOLD,1,2)
   tx(orders.tips(i),842,311,18,DIM)
   line(840,327,1180,327,LINE)
   tx("보병 %d / 10"%orders.standby(),842,361,20,PAPER)
   tx("곡식 %d"%orders.model.state.grain,1184,361,20,PAPER,1,2)
-  var message="정찰 "+time_text(wait) if wait else ("방어 잔여 "+time_text(left) if d.armed else "출정 준비")
-  tx(message,842,400,18,red if urgent else MINT174)
+  var message="정찰 중" if wait else ("방어 잔여" if d.armed else ("원정 진행" if mode!="idle" else "출정 준비"))
+  var ink=red if urgent else (GOLD if wait else MINT174)
+  tx(message,842,400,19,ink)
+  if wait or d.armed:tx(time_text(wait if wait else left),1061,400,22,PAPER,1,2)
   if d.armed:button("repair","정비",1081,372,101,39,false,17)
   if mode=="ready":button("begin","교전 계속" if trip.has("tactics175") else "교전 시작",841,438,340,65,true,22)
-  elif mode in ["out","back"]:label(("이동 중   " if mode=="out" else "귀환 중   ")+time_text(int(trip.arrive)-stamp),Vector2(1010,481),24,GOLD)
+  elif mode in ["out","back"]:
+   var lead="출정 중" if mode=="out" else "귀환 중"
+   var number=int(trip.get("size",0)) if mode=="out" else int(trip.left)
+   label("%s   ·   %d명     %s"%[lead,number,time_text(int(trip.arrive)-stamp)],Vector2(1010,481),23,GOLD)
   elif orders.standby()<10:button("train","훈련소",841,438,340,65,true,22)
-  elif wait:label("정찰 중",Vector2(1010,481),25,GOLD)
+  elif wait:label("정찰이 끝나면 출정할 수 있어요",Vector2(1010,481),22,GOLD)
   else:
    button("start","출정하기",841,425,340,61,true,22)
    var cost=orders.rules.cost
@@ -288,7 +307,9 @@ func _draw():
  else:
   img(art[0],x+207,300,146)
   label("모든 마을 통합",Vector2(x+207,438),36,GOLD)
-  label("이웃 마을의 위협이 사라졌습니다",Vector2(x+207,493),22,PAPER)
+  if orders.phase()=="back":
+   label("귀환 중   ·   %d명     "%int(orders.record().left)+time_text(int(orders.record().arrive)-stamp),Vector2(x+207,493),23,GOLD)
+  else:label("이웃 마을의 위협이 사라졌습니다",Vector2(x+207,493),22,PAPER)
  button("exit","지역 지도로",892,562,241,55,false,21)
  if flash>0.:bevel(x,128,413,423,15,Color.TRANSPARENT,Color.TRANSPARENT,Color(GOLD,flash),4)
  bevel(250,634,780,65,16,Color("183545f9"),Color("081924f9"),Color("c0965c"),1.5)

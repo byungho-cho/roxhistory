@@ -1355,7 +1355,7 @@ static func active66(run,battle):
 		rows.append([key,note,alpha])
 	return rows
 
-const BACK665=preload("res://scripts/stone218/moon665.res")
+const BACK665=preload("res://scripts/stone218/hae_cave.res")
 const SLIP665=preload("res://scripts/stone218/paper665.res")
 const TURN665=preload("res://scripts/stone218/turn665.res")
 const FOIL665="""

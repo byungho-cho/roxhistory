@@ -14,7 +14,7 @@ const MINT=Color("9cebdd")
 const CY=Color("49d9fc")
 const PINK=Color("ff8666")
 const DARK=Color("071722")
-const MOON=preload("res://scripts/stone218/moon665.res")
+const ROUTE_BACK=preload("res://scripts/atlas212/hae_route.res")
 const Camp=preload("res://scripts/atlas212/campaign176.gd")
 const Post5=preload("res://scripts/atlas212/post176_1.res")
 const Post10=preload("res://scripts/atlas212/post176_2.res")
@@ -43,7 +43,12 @@ var finger=-99
 var picked=""
 var event=""
 var state
+const Impact=preload("res://scripts/atlas212/impact179.gd")
+var fx179=Impact.new()
+var finish179=false
+var struck179=1
 func _ready():
+ fx179.setup(self)
  texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  ground=load("res://scripts/atlas212/ground175.res")
  for j in 2:units.append(load("res://scripts/atlas212/leader_%d.res"%j))
@@ -105,7 +110,9 @@ func failed():
  get_parent().app.toast("전투를 저장하지 못했습니다. 교전 시작을 다시 눌러 주세요.")
  leave()
 func go(k):
- if k=="duel_end":guard_time=elapsed
+ if k=="duel_end":
+  guard_time=elapsed
+  if state.parry:fx179.start(clock,"guard",Vector2(640,320),false)
  phase=k
  elapsed=0.
  pressed=""
@@ -192,10 +199,15 @@ func _process(dt):
    beat-=.64
    var strong=showcast
    showcast=false
+   var prior_life=state.life
    if not w.exchange():failed();return
+   struck179=1 if strong or state.life>=prior_life or state.last_hit>maxi(0,state.last_loss) else (0 if state.last_loss>state.last_hit else state.turn%2)
+   finish179=state.mode=="finish" and state.outcome=="victory" and state.foes==0
    on_contact(strong)
+   if finish179 or strong or (state.mode=="finish" and state.outcome=="victory"):
+    fx179.start(clock,"finish" if finish179 else "rush",clash_point,finish179 or state.mode=="finish")
    hit=clock
-   sound("break" if strong or state.turn%4==0 else ("clash" if state.turn%2 else "clash_b"),-12.)
+   sound("break" if finish179 or strong or state.turn%4==0 else ("clash" if state.turn%2 else "clash_b"),-12.)
    if state.mode=="aid":go("warning")
    if state.mode=="finish":go("fall")
  elif phase=="warning" and elapsed>.8:go("aid")
@@ -274,7 +286,12 @@ func card(k,org,sz,angle,a,high):
    var f=fposmod(j*.33+elapsed,1.)
    var at=Vector2(139.*(-1 if j%2 else 1),398.-397.*f)
    draw_circle(at,3.,Color(c,.65),true,-1,true)
- if high:bevel(-144,-5,288,401,20,Color("fff7bc2a"),Color("ffb70015"),Color("ffe693"),3)
+ if high:
+  var halo=.5 if minimal else .5+.5*cos(elapsed*4.)
+  bevel(-147,-8,294,407,22,Color.TRANSPARENT,Color.TRANSPARENT,Color(GOLD,.14+halo*.15),6)
+  bevel(-144,-5,288,401,20,Color("fff7bc0a"),Color("ffb7000a"),Color("ffe693"),3)
+  bevel(34,17,91,30,5,Color("ffdf91"),Color("d79a45"),Color("ffebac"))
+  say("선택",79,39,19,Color("39210f"),DO,0)
  draw_set_transform(Vector2.ZERO)
 func sealed(i,hot,side):
  var t=elapsed
@@ -308,7 +325,7 @@ func sealed(i,hot,side):
   bevel(-143,6,286,399,16,Color("01071399"),Color("000000a8"),Color("100f19"),2.)
   bevel(-141,0,282,393,13,Color("2d2423"),Color("091229"),GOLD if down or hot else Color("bf965d"),2.)
   bevel(-137,4,274,385,11,Color("091229"),Color("091229"),Color("fbd998"),1.)
-  draw_texture_rect(MOON,Rect2(-134,7,268,379),false)
+  draw_texture_rect(ROUTE_BACK,Rect2(-134,7,268,379),false)
   var glow=(.06 if down else .0)+.45*turn+.10*float(hot)*move
   if glow>0.:bevel(-137,4,274,385,10,Color(GOLD,glow),Color(GOLD,glow*.4),GOLD)
   var a=fposmod(t*.42-i*.07,1.)*760.-370.
@@ -324,7 +341,7 @@ func sealed(i,hot,side):
   card(k,org,sz,angle,a,hot)
  if not hot and open:
   draw_set_transform(org,angle,sz)
-  bevel(-144,-2,288,402,16,Color("031222",.48*move),Color("041421",.56*move),Color("18222e",.45*move))
+  bevel(-144,-2,288,402,16,Color("061020",.56*move),Color("041421",.68*move),Color("18222e",.45*move))
   draw_set_transform(Vector2.ZERO)
  if hot and t>.88:
   var wave=clampf((t-.88)/.91,0.,1.)
@@ -356,9 +373,10 @@ func deal():
   say(data[0],640,632,34,GOLD)
   say(("선택한 한 장만 적용됩니다" if elapsed>=2.20 else data[6])+("    ·    곡식 −20" if picked=="peace" else ""),640,675,21,PAPER)
  if phase=="pick" and elapsed>3.82:draw_rect(canvas_area(),Color(DARK,smoothstep(3.82,4.16,elapsed)*.9))
-func actor(key,frame,p,k,dir,tint,lean=0.):
+func actor(key,frame,p,k,dir,tint,lean=0.,light=0.):
  var clip=F.data[key]
  var v=clip[clampi(int(frame),0,clip.size()-1)]
+ if light>0.01:fx179.bleach(units[int(v[9])],v,p,k,dir,lean,light)
  draw_set_transform(p,lean,Vector2(dir*k,k))
  draw_texture_rect_region(units[int(v[9])],Rect2(Vector2(v[4],v[5]),Vector2(v[2],v[3])),Rect2(v[0],v[1],v[2],v[3]),tint)
  draw_set_transform(Vector2.ZERO)
@@ -382,7 +400,7 @@ func field():
  var area=canvas_area()
  var size=Vector2(1290,860)*maxf(1.,maxf(area.size.x/1280.,area.size.y/844.))
  var coast=state.get("land",0)==2
- draw_texture_rect(ground,Rect2(Vector2(640,313 if coast else 410)-size*.5,size),false,Color("f9f3de"))
+ draw_texture_rect(ground,Rect2(fx179.kick+Vector2(640,313 if coast else 410)-size*.5,size),false,Color("f9f3de"))
  if state.has("land"):
   match state.land:
    1:
@@ -396,7 +414,7 @@ func field():
     img(Willow,1244,426,188)
  draw_rect(Rect2(area.position,Vector2(area.size.x,-area.position.y)),Color("031623f5"))
  draw_rect(Rect2(area.position.x,720,area.size.x,area.end.y-720),Color("041622e9"))
- img(outpost(),1042,151,293)
+ img(outpost(),1042+fx179.kick.x,151+fx179.kick.y,293)
  band(area.position.x,0,area.size.x,218,Color("031623f5"),Color("06192300"))
  band(area.position.x,510,area.size.x,210,Color("07182400"),Color("041622e9"))
  field_motion()
@@ -518,17 +536,20 @@ func plan_relief(side,remaining):
  # rank while that rank fills an opening on the corresponding flank.
  var occupied={}
  for j in range(remaining,prior.size()):
+  if not prior.has(j):continue
   if j<5 or remaining<2:
    fading.append(prior[j])
    continue
   var best=-1
   var cost=INF
   for lane in range(1,mini(remaining,5)):
-   if occupied.has(lane):continue
+   if occupied.has(lane) or not prior.has(lane):continue
    var next=lane+4
    var via=next if next<remaining else lane
    var d=absf(DEPTH[via]-DEPTH[j])
-   if lane>=last_paired:d+=128.
+   # Keep relief on the same flank wherever a lane is available.
+   if DEPTH[j]*DEPTH[via]<0:d+=220.
+   if lane>=last_paired:d+=88.
    if j==next:d-=42.
    if d<cost:
     best=lane
@@ -547,27 +568,32 @@ func plan_relief(side,remaining):
 
 func relieve(unit,from,t,dr):
  var front=unit[2]<=4
- var delay=(.057 if front else .11)+.011*(unit[2]%3)
- var duration=.37 if front else .425
+ var lane=signf(DEPTH[unit[2]])
+ var stagger=.012*((unit[2]+unit[1]*2)%4)
+ var delay=(.069 if front else .136)+stagger
+ var duration=.365 if front else .403
  if t>=delay+duration:return
  var u=clampf((t-delay)/duration,0.,1.)
- var s=u*u*(3.-2.*u)
  var dest=unit[0]
+ var length=from.distance_to(dest)
+ # Each half-stride settles at foot contact. Lock the last footprint before raising the weapon.
+ var s=.5*smoothstep(.0,.45,u)+.5*smoothstep(.47,.91,u)
  var p=from.lerp(dest,s)
- var step=sin(PI*u)
- # Follow the outside of the fallen soldier, then plant before the thrust.
- var lane=signf(DEPTH[unit[2]])
- p.y+=lane*step*(8. if front else 4.)
- if not minimal:p.y-=absf(sin(2.*PI*u))*2.2
+ var lift=absf(sin(2.*PI*minf(u/.91,1.)))
+ var arc=sin(PI*s)
+ var outer=lane if absf(dest.y-from.y)<80. else signf(dest.y-from.y)
+ p.y+=outer*arc*(10. if front else 6.)
+ if not minimal:
+  p.y-=lift*minf(3.2,length*.033)
+  if absf(dest.y-from.y)>80.:p.x-=dr*arc*15.
+  if u>.46:dust(from.lerp(dest,.5)+Vector2(0,outer*(10. if front else 6.)),t-delay-duration*.46,-dr,.46)
  unit[0]=p
  unit[7]=0.
  unit[4]="Patrol"
- unit[5]=fposmod(4.+s*52.,60.)
- if u>.82:
+ unit[5]=fposmod(4.+minf(u/.91,1.)*53.,60.)
+ if u>.9:
   unit[4]="Guard" if front else "Sentry"
-  unit[5]=smoothstep(.82,1.,u)*7. if front else 0.
- if not minimal and u>.2:
-  dust(p,t-delay-.12,-dr,.58)
+  unit[5]=smoothstep(.9,1.,u)*6. if front else 0.
 
 func on_contact(strong):
  if strong:last_cast=clock
@@ -581,17 +607,20 @@ func on_contact(strong):
   var side=obj[1]
   var j=obj[2]
   if side==0 and j>0 and j<mini(live,5):
-   meets.append(Vector2(640+sin(j*17.)*7.,obj[0].y-42.))
+   meets.append(Vector2(640+sin(j*17.)*7.,obj[0].y-21.))
  var style=(state.turn-1)%4
- clash_point=Vector2(640+(16 if style%2==0 else 24),398+[ -78,-23,-83,-47 ][style])
+ clash_point=Vector2(640+(32 if strong or finish179 else (22 if struck179 else -12)),398+[-78,-23,-83,-47][style])
 
 func field_motion():
  var dual=phase in ["duel","duel_end"]
  var active=phase=="line"
  var post=phase=="duel_end"
- var t=clock-hit
+ var raw=clock-hit
+ var last=finish179 and phase=="fall" and not minimal
+ var t=Impact.finish_age(raw) if last else raw
  var strong=clock-last_cast<.5
- var since=elapsed if post else t
+ var parry179=post and state.parry and not minimal
+ var since=(Impact.age(elapsed,.078) if parry179 else elapsed) if post else t
  var advance=1.
  if phase in ["pick","hand","trap"]:advance=0.
  elif phase=="prompt":advance=.54*smoothstep(.38,1.65,elapsed)
@@ -606,6 +635,9 @@ func field_motion():
  var phase_u=state.turn-1+u
  if not active:phase_u=state.turn-1+clampf(t/.64,0.,.51)
  if carry:phase_u=state.turn-.47+.47*clampf((beat-.27)/.37,0.,1.)
+ if last:phase_u=state.turn-1+minf(t/.64,.45)
+ elif active and state.turn>0 and t<.32 and not minimal and not carry:
+  phase_u=state.turn-1+Impact.age(beat,.078 if strong else .044)/.64
  var b=floori((phase_u+.48)*.5)%2!=0
  var frame=swing(phase_u)
  if state.turn==0 and phase in ["trap","hand","pick","prompt"]:frame=0.;b=false
@@ -614,7 +646,7 @@ func field_motion():
  if dual:
   b=false
   frame=16.*smoothstep(.44,1.3,duel_clock)
-  if post:frame=lerpf(frame,19.,smoothstep(0.,.08,elapsed))+61.*smoothstep(.09,1.08,elapsed)
+  if post:frame=lerpf(frame,19.,smoothstep(0.,.08,since))+61.*smoothstep(.09,1.08,since)
  for side in 2:
   var total=state.foes if side else state.allies
   var dr=-1 if side else 1
@@ -622,11 +654,15 @@ func field_motion():
    var chief=j==0
    var rank=0 if chief else (1 if j<5 else (2 if j<9 else (3 if j<12 else 4)))
    var row=ROWS[j]
-   var delay=0. if chief else (.018*j if rank==1 else .018*(j%4))
+   var delay=0. if chief else .018*((j*3+state.turn+int(beat>.32))%5)+.005*side
+   var hold=0. if minimal or last else ((.078 if strong else .044) if chief else .025)
+   var lag=0. if chief else .01152*((j*3+state.turn)%5)+.0032*side
+   var age=Impact.age(maxf(0.,t-lag),hold)
    var local_advance=clampf(advance-.32*delay*sin(advance*PI),0.,1.)
    var wind=sin(clock*3.4+j*2.7+side*.8)
    var v=clampf(u-delay,0.,1.)
    var prep=smoothstep(.17,.58,v)-smoothstep(.61,.95,v)
+   var reach=15. if chief else (12.+float((j*5+side)%7))
    var thrust=smoothstep(.57,.99,v)
    var off=(74. if chief else 86.+(rank-1)*77.+abs(row)*3.)
    var rest=168.+rank*69.+abs(row)*6.
@@ -644,24 +680,26 @@ func field_motion():
      if post:
       var lost=side==int(state.parry)
       if lost:
-       retreat=(54. if not minimal else 16.)*smoothstep(.0,.18,elapsed)*(1.-smoothstep(.48,1.49,elapsed))
-       if side:key="Stagger";f=minf(70.,elapsed*51.)
+       retreat=(39. if not minimal else 12.)*smoothstep(0.,.18,since)*(1.-smoothstep(.48,1.49,elapsed))
+       if side:key="Stagger";f=minf(70.,since*51.)
       elif side:f=lerpf(f,70.,smoothstep(.0,.73,elapsed))
-   elif phase=="reinforce" and side and j>=total-(1 if state.block else 4):
-    off+=570.*(1.-smoothstep(0.,1.6,elapsed))
-    key="Patrol";f=fposmod(clock*58+j*14,60.)
+   elif phase=="reinforce" and side and j>=total-state.get("reinforced",1 if state.block else (2 if state.get("shore",false) or state.get("locals",false) else 4)):
+    var join_t=clampf((elapsed-.066*(total-1-j))/1.47,0.,1.)
+    off+=570.*(1.-smoothstep(0.,1.,join_t))
+    if join_t<.96:
+     key="Patrol";f=fposmod(join_t*185.+j*14,60.)
    elif (active or phase in ["fall","warning","cast"]) and rank<2 and (j<mini(state.foes,state.allies) or (t<.29 and j<last_paired)):
-    var rel=t-delay
+    var rel=age
     var recover=1.-smoothstep(.015,.27,rel)
     var counter=smoothstep(.005,.09,rel)*(1.-smoothstep(.09,.34,rel))
-    var is_struck=side if strong else side==state.turn%2
-    var push=32. if strong and side else (13. if is_struck else 5.)
+    var is_struck=side==struck179
+    var push=(24. if strong else (9. if chief else 5.)) if is_struck else 2.
     if minimal:push*=.3
     if state.turn>0:
      retreat=push*counter
-     off-=(19. if chief else 15.)*recover
+     off-=(19. if chief else reach)*recover
     if active:
-     off+=prep*(9. if chief else 5.)-thrust*(19. if chief else 15.)
+     off+=prep*(9. if chief else reach*.34)-thrust*(19. if chief else reach)
      if carry and chief and not side:off+=14.*(1.-thrust)
     key="Guard"
     f=40.+30.*smoothstep(.02,.27,rel) if rel<.28 and state.turn>0 else 0.
@@ -670,63 +708,117 @@ func field_motion():
    elif advance>0. and advance<1.:
     key="Patrol";f=fposmod(clock*56+j*14,60.)
    elif rank>1 and active:
-    off+=wind*2.
+    off+=wind*1.6
+    if not minimal:
+     var brace=smoothstep(.05,.15,age)*(1.-smoothstep(.15,.46,age))
+     off+=brace*(3.3 if side==struck179 else -2.1)
    var p=Vector2(640-dr*(off+retreat),398+DEPTH[j])
+   if phase=="fall" and state.outcome=="victory" and side and state.spirit<=0 and not minimal:
+    var yield_t=smoothstep(.10+lag,.46+lag,raw)
+    p.x+=yield_t*(19.+3.*j)
+    if raw>.11+lag:
+     key="Stagger";f=minf(39.,(raw-.11-lag)*92.)
+   if last and chief and not side:p.x+=19.*smoothstep(0.,.108,t)*(1.-smoothstep(.18,.61,t))
+   if carry and chief and not side and not minimal:
+    p.x+=18.*smoothstep(.44,.635,beat)
    if chief and not side:
     key="HanBasicB" if b else "HanBasicA"
     f=frame
    var unit=[p,side,j,k,key,f,1.,retreat]
-   if relief[side].has(j):relieve(unit,relief[side][j],t,dr)
+   if relief[side].has(j) and t<.59:relieve(unit,relief[side][j],t,dr)
    roster.append(unit)
  previous_units=roster.duplicate()
- if t<.34:
+ if t<(.61 if last else .32):
   for old in fading:
    var ghost=old.duplicate()
-   ghost[6]=1.-smoothstep(.075,.32,t)
-   var knock=smoothstep(0.,.21,t)
-   var fallen=old[0]+Vector2((1 if old[1] else -1)*(8. if minimal else 23.)*knock,14.*knock*knock)
+   var age=Impact.age(t,0. if last or minimal else .03)
+   ghost[6]=1.-smoothstep(.31,.605,age) if last else 1.-smoothstep(.092,.295,age)
+   var knock=smoothstep(0.,.26 if last else .21,age)
+   var span=7. if minimal else (38. if last else (22. if strong else 11.))
+   var fallen=old[0]+Vector2((1 if old[1] else -1)*span*knock,10.*knock*knock-(16. if last else 4.)*sin(knock*PI))
    ghost[0]=fallen
-   if old[2]>0:
+   if (old[2]>0 or (last and old[1])) and (not last or t>.002):
     ghost[4]="Stagger"
-    ghost[5]=minf(21.,t*80.)
+    ghost[5]=minf(40.,age*94.)
     ghost[7]=1.
     if not minimal:dust(fallen,t-.065,1 if old[1] else -1,.92)
    roster.append(ghost)
- roster.sort_custom(func(a,b):return a[0].y<b[0].y)
+ roster.sort_custom(func(a,b):
+  if a[0].y!=b[0].y:return a[0].y<b[0].y
+  if a[6]!=b[6]:return a[6]<b[6]
+  if a[2]!=b[2]:return a[2]>b[2]
+  return a[1]<b[1])
  for unit in roster:
-  var p=unit[0]
+  var p=unit[0]+fx179.kick
   var side=unit[1]
   var j=unit[2]
   var k=unit[3]
   var opacity=unit[6]
   var chief=j==0
   var ink=PINK if side else CY
-  var pale=Color.WHITE if chief else (Color("c7f2ff") if side==0 else Color("ffb695"))
+  var pale=Color(1.,1.,1.,1.) if chief else (Color("c7f2ff") if side==0 else Color("ffb695"))
   pale.a=opacity
-  draw_set_transform(p,0.,Vector2(k,.33*k))
+  var floor_pos=p
+  if last and side and chief:
+   floor_pos.y=398.+fx179.kick.y
+   floor_pos.x+=24.*smoothstep(.15,.39,t)
+   if t>.25:
+    dust(floor_pos,t-.25,1,1.67)
+    dust(floor_pos,t-.25,-1,1.12)
+  draw_set_transform(floor_pos,0.,Vector2(k,.33*k))
   draw_circle(Vector2.ZERO,40.,Color(.09,.07,.04,.25*opacity),true,-1,true)
   draw_circle(Vector2.ZERO,28.,Color(.05,.05,.04,.34*opacity),true,-1,true)
-  draw_arc(Vector2.ZERO,36.,0,TAU,40,Color(ink,opacity*(.93 if chief else .63)),2.6,true)
-  if chief:draw_arc(Vector2.ZERO,42.,0,TAU,40,Color(ink,.56*opacity),2.,true)
+  var rim=opacity*(1.-smoothstep(.085,.305,t)) if last and side else opacity
+  draw_arc(Vector2.ZERO,36.,0,TAU,40,Color(ink,rim*(.93 if chief else .63)),2.6,true)
+  if chief:draw_arc(Vector2.ZERO,42.,0,TAU,40,Color(ink,.56*rim),2.,true)
   draw_set_transform(Vector2.ZERO)
   if unit[7]>0. or (chief and since<.24):dust(p,since,1 if side else -1,1.2 if chief else .63)
   if chief and not side and opacity==1.:blade_glow(p,k,unit[5],b,carry or strong)
   var lean=0.
+  var bright=0.
+  if not minimal:
+   if parry179 and chief and side:bright=.82*(1.-smoothstep(.035,.135,elapsed))
+   if raw<.19 and not dual and (side==struck179 or opacity<1.):
+    var delay=0. if chief else .01152*((j*3+state.turn)%5)+.0032*side
+    var u179=raw-delay
+    if u179>=0. and (chief or (j<mini(last_paired,5) and (strong or j==1+state.turn%4)) or unit[4]=="Stagger"):
+     bright=(.68 if strong or last else (.38 if chief else .30))*(1.-smoothstep(.018,.117 if last else .081,u179))
+   if unit[4]=="Stagger" and last and side:lean=1.28*smoothstep(.041,.34,t)
+   elif not dual and unit[4]=="Guard" and unit[7]>0.:lean=(1. if side else -1.)*.007*unit[7]
   if opacity<1. and not chief and not minimal:
    lean=(1 if side else -1)*.94*smoothstep(.09,.32,t)
-  actor(unit[4],unit[5],p,k,1 if chief or side else -1,pale,lean)
+  actor(unit[4],unit[5],p,k,1 if chief or side else -1,pale,lean,bright*opacity)
  if post:
   sparks(Vector2(640,318),elapsed,1.8,CY if state.parry else PINK)
   if elapsed<.35 and state.parry:
    var a=elapsed/.35
    draw_arc(Vector2(584,315),53.+29.*a,-1.2,1.2,35,Color(CY,1.-a),5.-4.*a,true)
- if t<.64:
-  sparks(clash_point,t,1.48 if strong else 1.05,CY if strong else GOLD)
-  for i in meets.size():sparks(meets[i],t-.018*(i+1),.58,GOLD)
-  var alpha=1.-smoothstep(.4,.61,t)
-  var y=186.-41.*(1.-pow(1.-t/.64,3.))
-  if state.last_hit>0:say("−%d"%state.last_hit,823,y,36,Color(GOLD,alpha))
-  if state.last_loss>0:say("−%d"%state.last_loss,457,y,36,Color(PINK,alpha))
+ if raw<.64:
+  if not minimal and raw<.20:
+   var fade=1.-raw/.20
+   var extent=(46. if strong else 29.)*(1.-fade*fade)
+   var col=CY if strong else GOLD
+   for dir in [Vector2(.78,-.63),Vector2(.55,.83)]:
+    draw_line(clash_point-dir*extent,clash_point+dir*extent,Color(col,.25*fade),8.*fade+1.,true)
+    draw_line(clash_point-dir*extent,clash_point+dir*extent,Color(PAPER,fade),3.*fade+.5,true)
+  sparks(clash_point,raw,1.26 if strong else 1.0,CY if strong else GOLD)
+  for i in meets.size():sparks(meets[i],raw-.01152*(((i+1)*3+state.turn)%5),.43+.045*(i%3),GOLD)
+  var alpha=smoothstep(0.,.041,raw)*(1.-smoothstep(.37,.56,raw))
+  var y=345.-51.*(1.-pow(1.-raw/.64,3.))
+  var pop=0. if minimal else (1.-smoothstep(.04,.19,raw))
+  for side in 2:
+   var count=state.last_hit if side else state.last_loss
+   if count<=0 or alpha<=.02:continue
+   var before=(state.foes if side else state.allies)+count
+   var spread=152 if before<=5 else (234 if before<=9 else (300 if before<=12 else 362))
+   var x=640+((spread+18) if side else -(spread+18))
+   var size=roundi((45 if (last or strong) and side else 34)+pop*9)
+   var col=Color(GOLD if side else PINK,alpha)
+   var words="−%d"%count
+   var origin=Vector2(x-DO.get_string_size(words,0,-1,size).x*.5,y).round()
+   draw_string_outline(DO,origin,words,0,-1,size,6,Color(INK,alpha))
+   draw_string(DO,origin,words,0,-1,size,col)
+ if not minimal:fx179.burst(self,clock)
  if carry or strong:
   var charge=smoothstep(.33,.64,beat) if carry else 1.
   var dt=maxf(0.,clock-last_cast) if strong else 0.
@@ -744,6 +836,17 @@ func field_motion():
      var w=(1.-z)*energy
      draw_line(start,next,Color(CY,.43*w),w*10.+.7,true)
      draw_line(start,next,Color(PAPER,.95*w),w*2.+.4,true)
+func status_meter(title,count,blocked,row,action="차단"):
+ var y=131+row*60
+ var remaining=count-state.turn
+ var accent=MINT if blocked else (PINK if remaining==1 else GOLD)
+ bevel(946,y,252,56,9,Color("102635f5"),Color("071726eb"),accent,1.4)
+ say(title,1019,y+31,21,PAPER)
+ say(action if blocked else str(remaining)+"합",1137,y+31,21,accent)
+ var step=209./count
+ for j in count:
+  var fill=accent if j<remaining and not blocked else Color("425767")
+  box(967+j*step,y+41,step-4,5,fill,Color.TRANSPARENT,2)
 func top():
  for j in 2:
   var mirror=-1 if j else 1
@@ -763,15 +866,6 @@ func top():
  say(caption176+"   ·   "+str(state.turn+1)+"합" if phase=="line" else caption176,640,108,20,GOLD)
  if phase=="line":
   var hint=""
-  if state.get("cliff",false) and state.turn<3:
-   hint="낙석 회피" if Rules.defended(state) or state.effect in ["trap","shield"] else "낙석까지   %d합"%(3-state.turn)
-  if state.get("tide",false) and state.turn<3:
-   hint="풍랑 회피" if Rules.defended(state) else "풍랑까지   %d합"%(3-state.turn)
-  if state.get("village",false) and state.turn<2:
-   hint="목책 돌파" if state.effect=="fire" or Rules.defended(state) else "목책 방어   ·   피해 45% 감소"
-  if state.site in [5,10] and state.land!=1 and not state.aid and state.effect!="alert" and (state.turn>=2 or state.land==2):
-   var name178="주민 지원" if state.village else "해안 증원"
-   hint=name178+" 차단" if Rules.defended(state) else name178+"까지   %d합"%((4 if state.site==5 else 5)-state.turn)
   if state.get("shore",false) and state.block and state.turn<=7:hint="방어진   ·   받는 피해 −40%%    %d합"%(8-state.turn)
   if state.get("rush",false):
    var left=(8 if state.site==10 else 7)-state.turn
@@ -779,6 +873,23 @@ func top():
   if state.turn%4==2 and not state.skill and state.power==100:hint="다음 합에 돌격하면 강타 반격"
   if state.turn%4==3 and not state.skill:hint="적 강타 임박   ·   지금 돌격!" if state.power==100 else ("적 강타 무효" if state.effect=="scout" and state.turn==3 else "적 강타 임박")
   if state.get("timed",false) and state.cast==state.turn:hint="강타 반격 성공"+("   ·   매복 피해 절반 회복" if state.has("rallied") else "")
+  # Show terrain and relief separately from the command window.
+  var guarded=Rules.defended(state)
+  var local_guard=state.get("village",false)
+  var has_wall=state.site==5 or local_guard
+  if has_wall and state.turn<2:
+   var broken=guarded or state.effect=="fire"
+   status_meter("목책" if broken else "목책 −45%",2,broken,0,"돌파")
+  var row=1 if has_wall and state.turn<2 else 0
+  if state.effect=="alert" and state.turn<3 and not state.aid:
+   status_meter("적 지원",3,false,row)
+  elif state.get("cliff",false) and state.turn<3:
+   status_meter("낙석",3,guarded or state.effect in ["trap","shield"],row,"회피")
+  elif state.get("tide",false) and state.turn<3:
+   status_meter("풍랑",3,guarded,row,"회피")
+  elif not state.aid and (local_guard or state.get("shoreline",false)):
+   var due=4 if state.site==5 else 5
+   if state.turn<due:status_meter("주민 지원" if local_guard else "해안 증원",due,guarded,row)
   if hint!="":
    bevel(454,118,372,40,10,Color("071e30f0"),Color("0d202df0"),Color("a78a58"))
    say(hint,640,145,21,MINT if "성공" in hint or "차단" in hint else GOLD)
@@ -883,6 +994,7 @@ func result():
  button("done","귀환 확인",520,595,240,64,true,24)
 func _draw():
  if w==null:return
+ fx179.step(self,clock,minimal)
  draw_rect(canvas_area(),DARK)
  buttons.clear()
  field()

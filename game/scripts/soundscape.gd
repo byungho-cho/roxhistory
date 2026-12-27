@@ -415,6 +415,8 @@ func cue(key: String) -> void:
 		voice.pitch_scale=site.w
 		voice.volume_db-=1.5
 	if key in ["field_clash","field_boots","field_troops"]:voice.pitch_scale=[1.,.94,1.05,.98][rotate_index(key,4)]
+	if key=="field_clash_b":voice.pitch_scale=[.97,1.026,.935,1.01][rotate_index(key,4)]
+	if key=="field_break":voice.pitch_scale=[.946,1.019,.985][rotate_index(key,3)]
 	if key in ["leaf_next","leaf_back","hero_shift"]:
 		voice.pitch_scale=[1.0,1.065,.967,1.024][rotate_index(key,4)]
 	voice.play()
