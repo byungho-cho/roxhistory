@@ -43,8 +43,13 @@ func _ready():
 	mist.fill_from=Vector2(.5,.5)
 	mist.fill_to=Vector2(1,.5)
 
+func _exit_tree() -> void:
+	clear()
+
 func clear():
-	for p in voices:p.stop()
+	for p in voices:
+		p.stop()
+		p.stream=null
 	pages.clear()
 	poses=[]
 	mode="idle"
@@ -106,8 +111,8 @@ func step(dt:float):
 		frame=t if bear or t<=36 else t+24
 	elif bear:
 		# A small shoulder dip precedes the stand. Only the original repeat segment is used.
-		frame=120-t if t<21 else 40+t-21
-	else:frame=61+t
+		frame=120-roundi(24.*t/20.) if t<21 else 35+t-21
+	else:frame=63+t
 	if not contacts[0] and frame>=(16 if bear else 11):
 		puff=0.
 		contacts[0]=true
@@ -115,7 +120,7 @@ func step(dt:float):
 	if not contacts[1] and frame>=(49 if bear else 74) and (mode=="entry" or not bear or t>=21):
 		contacts[1]=true
 		roar=0.
-		repeat_in=10.-(30. if bear else 13.)/24.
+		repeat_in=10.-(35. if bear else 11.)/24.
 		sound(3 if bear else 1,-1.)
 	if bear and not contacts[2] and frame>=88 and (mode=="entry" or t>=21):
 		down=0.

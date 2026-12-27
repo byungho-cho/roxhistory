@@ -123,3 +123,11 @@ func contact(attacker: int, species: String, move: String) -> void:
 	track.impact.stream = fragments["%s:%s" % [species, move]].impact
 	track.impact.play()
 	played.emit(attacker, species, move, "impact")
+
+func _exit_tree() -> void:
+	enabled = false
+	for track: Dictionary in tracks.values():
+		for voice: AudioStreamPlayer in [track.lead, track.impact]:
+			voice.stop()
+			voice.stream = null
+	tracks.clear()

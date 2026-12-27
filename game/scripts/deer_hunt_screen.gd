@@ -995,6 +995,7 @@ func _build_chapter_preparation_foes(parent: Node2D) -> void:
 		if chapter_story_number>10:
 			var animal:String=chapter_story_encounter.forest_species[i]
 			var presentation=preload("res://scripts/wildlife164/presentation.gd")
+			if chapter_story_number==15 and animal=="adult":animal="Boar"
 			if presentation.FOREST.has(animal):
 				var layer_view=presentation.new()
 				actor.add_child(layer_view)

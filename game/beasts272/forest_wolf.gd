@@ -38,6 +38,7 @@ func _ready():
 
 func reset(first:=false,still:=false):
 	voice.stop()
+	voice.stream=null
 	voice.stream_paused=false
 	reduced=still
 	mode="entry" if first and not still else "idle"
@@ -87,7 +88,7 @@ func advance(dt:float):
 			song=0.
 			emit_fx(1)
 		if phase<.8:frame=154-mini(17,floori(phase*22.5))
-		else:frame=mini(154,84+floori((phase-.8)*24.))
+		else:frame=mini(154,88+floori((phase-.8)*24.))
 		if frame==154 and phase>1.:
 			phase=0.
 			mode="idle"
@@ -144,3 +145,7 @@ func paint(c:Control,edge:float):
 			var power:=amount*sin(PI*t)
 			c.draw_texture_rect(mist,Rect2(p-Vector2(5,5),Vector2(10,10)),false,Color(.63,.94,1.,.36*power))
 			c.draw_circle(p,1.35,Color(.86,1.,1.,power),true,-1,true)
+
+func _exit_tree() -> void:
+	voice.stop()
+	voice.stream=null

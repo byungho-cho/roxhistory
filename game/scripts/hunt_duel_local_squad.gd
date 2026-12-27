@@ -4091,6 +4091,9 @@ func _pose_chapter_charge(u: Dictionary, view: HybridCharacter) -> void:
 		if grade>0:boss_fx.pose(view,contact-age,grade)
 	var lunge := smoothstep(contact - .09, contact, age) * (1.0 - smoothstep(contact, contact + .16, age))
 	var reach := maxf(0.0, toward.length() - _campaign_standoff() * (85.0 / 160.0))
+	if u.has("animal_view") and u.animal_view.BEATS.has(u.animal_view.d.id):
+		view.position+=u.animal_view.charge_path(self,view,toward,age,contact,reach)
+		return
 	view.position += toward.normalized() * (reach * lunge - minf(72.0, toward.length()) * retreat)
 
 func _sample_retouch_deer(u: Dictionary, view: HybridCharacter) -> void:
@@ -4413,6 +4416,7 @@ func _prepare_wildlife(i:int, u:Dictionary) -> void:
 		var forest:Array = story_encounter.get("forest_species",[])
 		if i-ally_slots < forest.size() and WildlifeView.FOREST.has(forest[i-ally_slots]):
 			species = forest[i-ally_slots]
+		if story_encounter.number==15 and species=="adult":species="Boar"
 		var grade := 0 if Stone.modern(stone) and i>ally_slots else 2 if story_encounter.number%10==0 else (1 if story_encounter.number%10==5 else 0)
 		var view := WildlifeView.new()
 		add_child(view)

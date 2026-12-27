@@ -94,10 +94,14 @@ func setup(v,rig,id,grade,solo=false):
 		holder.scale=Vector3.ONE*spec[0]
 		player=scene.find_child("AnimationPlayer",true,false)
 		player.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		if MOUNTAIN.has(id):
-			for anim in player.get_animation_list():
-				if anim!="RESET":reel=anim;break
+		if not RIVER.has(id):
+			if id in TIMELINE:
+				for anim in player.get_animation_list():
+					if anim!="RESET":reel=anim;break
 			mountain_skin=scene.find_children("*","Skeleton3D",true,false)[0]
+			for joint in ["neck","neck1","neck2","head"]:
+				neck_index=mountain_skin.find_bone(joint)
+				if neck_index>=0:break
 			if id=="BrownBear":
 				mountain_vfx=preload("mountain.gd").new()
 				add_child(mountain_vfx)
@@ -148,6 +152,9 @@ func _shade():
 	for k in range(1,10):d.shade.draw_circle(Vector2.ZERO,k*(3.6+1.15*d.grade),Color(.18,.065,.02,.028))
 
 func _slide_fraction(age:float) -> float:
+	if BEATS.has(d.id):
+		var flight:=clampf(age/.44,0.,1.)
+		return .90*(1.-(1.-flight)*(1.-.48*flight))+.10*smoothstep(.37,.62,age)
 	return 1.-pow(1.-clampf(age/.667,0.,1.),3.)
 
 func _draw_boss_skid():
@@ -266,15 +273,278 @@ func pose(d,key,t,strength=1.):
 			var pos=Vector3(x[0],x[2],-x[1]).lerp(Vector3(y[0],y[2],-y[1]),weight)
 			sk.set_bone_global_pose(ix,Transform3D(Basis(rot)*sk.get_bone_global_rest(ix).basis,pos))
 
+# Contact frames in the existing authored clips. Preserve the simulation clock.
+# Columns: strike, release, start of release before impact, turn rate (rad/s), recoil strength.
+const BEATS={
+	"Weasel":[16.,11.,.16,7.5,1.],
+	"RedFox":[30.,6.,.12,6.8,.94],
+	"Boar":[34.,36.,.37,4.6,.65],
+	"Wolf":[40.,30.,.34,5.4,.77],
+	"ForestFox":[32.,20.,.31,6.9,.96],
+	"Lynx":[30.,26.,.36,6.4,.86],
+	"Tiger":[30.,26.,.37,5.,.72],
+	"Marten":[32.,32.,.3,7.,1.],
+	"BlackBear":[29.,24.,.39,4.7,.66],
+	"BrownBear":[85.,24.,.40,4.,.55]
+}
+var neck_index:=-1
+var last_pose_clock:=-1.
+var last_clip_index:=-1
+var last_struck:=-INF
+var impact_accents:=-INF
+var turn_initialized:=false
+var blend_seconds:=.1
+var last_action_age:=-1.
+var base_neck:=Transform3D.IDENTITY
+var neck_applied:=false
+
+func _split_phase(age:float,contact:float,end:float,peak:float)->float:
+	if age<=contact:return peak*clampf(age/maxf(contact,.001),0.,1.)
+	return lerpf(peak,1.,clampf((age-contact)/maxf(.001,end-contact),0.,1.))
+
+
+# Animal telegraphs use the authored stride or a short, planted hop.
+# The fight still owns contact time, range and damage.
+const HEAVY_STEPS = ["BrownBear", "BlackBear"]
+var step_pixels := 0.0
+var step_started := false
+var planted_pose: Array[Transform3D]=[]
+
+func _step_time(contact:float) -> float:
+	return minf(.72 if d.id in HEAVY_STEPS else .48, contact*.46)
+
+func _retreat_phase(age:float,contact:float) -> float:
+	var t := clampf(age/maxf(.01,_step_time(contact)),0.,1.)
+	if d.id in HEAVY_STEPS:
+		# Trapezoidal speed with a brief ease at the two planted ends.
+		if t<.12:return t*t/.2112
+		if t>.88:return 1.-(1.-t)*(1.-t)/.2112
+		return (t-.06)/.88
+	return smoothstep(.22,.88,t)
+
+func _flight(t:float) -> float:
+	var q:=clampf((t-.22)/.66,0.,1.)
+	return 4.*q*(1.-q)
+
+func charge_path(b,view,toward:Vector2,age:float,contact:float,reach:float) -> Vector2:
+	var forward:=toward.normalized()
+	var bear:bool=d.id in HEAVY_STEPS
+	var heavy:bool=d.id=="BrownBear"
+	if not step_started:
+		step_started=true
+		if bear:
+			# One reverse cycle. Project the stance-foot travel into this camera.
+			var yaw:float=b._ground_heading(view.camera,forward)
+			var along:=Vector3(sin(yaw),0.,cos(yaw))
+			var unit_px:float=b._project_actor_point(view,along).distance_to(b._project_actor_point(view,Vector3.ZERO))
+			step_pixels=clampf(unit_px*(1.05 if heavy else .89),12.,58.)
+		else:
+			step_pixels=56. if d.grade>0 else 38.
+	var release:=.25 if bear else .29
+	var back:=minf(step_pixels,toward.length())*_retreat_phase(age,contact)
+	var plant:=smoothstep(contact-release,contact,age)
+	var follow:=smoothstep(contact-.14,contact,age)
+	# Keep the hands down through the strike instead of bouncing back on contact.
+	var settle:=1.-smoothstep(contact+(.31 if heavy else .05),contact+(.67 if heavy else .28),age)
+	var drive:=minf(reach,5. if heavy else 24.)*follow*settle
+	return forward*(drive-back*(1.-plant))
+
+# Keep both planted wrists fixed while the chest settles between the shoulders.
+# Solve arm and forearm as rigid segments. Preserve the original elbow plane.
+func _bear_plant(drop:float,pin:float) -> void:
+	var sk:=mountain_skin
+	for ix in sk.get_bone_count():planted_pose.append(sk.get_bone_pose(ix))
+	var root_bone:=sk.find_bone("back")
+	var hips:=sk.find_bone("hips")
+	var old_hips:=sk.get_bone_global_pose(hips)
+	var chest:=sk.get_bone_global_pose(root_bone)
+	var offset:=Vector3.DOWN*drop
+	chest.origin+=offset
+	sk.set_bone_global_pose(root_bone,chest)
+	sk.set_bone_global_pose(hips,old_hips)
+	for side in [".L",".R"]:
+		var a:=sk.find_bone("arm"+side)
+		var e:=sk.find_bone("fore"+side)
+		var p:=sk.find_bone("mitt"+side)
+		var arm:=sk.get_bone_global_pose(a)
+		var elbow:=sk.get_bone_global_pose(e)
+		var hand:=sk.get_bone_global_pose(p)
+		var upper:=elbow.origin-arm.origin
+		var lower:=hand.origin-elbow.origin
+		var target:=hand.origin-offset
+		# Flat part of the authored slam, in BrownBear skeleton space.
+		if pin>0.:
+			target.y=lerpf(target.y,.123,pin)
+			target.z=lerpf(target.z,.556,pin)
+		var axis:=(target-arm.origin).normalized()
+		var pole:=upper.slide(axis)
+		if pole.length_squared()<.000001:continue
+		var span:=clampf(target.distance_to(arm.origin),absf(upper.length()-lower.length())+.00001,upper.length()+lower.length()-.00001)
+		var reach:=(upper.length_squared()-lower.length_squared()+span*span)/(2.*span)
+		var bend:=sqrt(maxf(0.,upper.length_squared()-reach*reach))
+		var hinge:=arm.origin+axis*reach+pole.normalized()*bend
+		arm.basis=Basis(Quaternion(upper.normalized(),(hinge-arm.origin).normalized()))*arm.basis
+		elbow.basis=Basis(Quaternion(lower.normalized(),(target-hinge).normalized()))*elbow.basis
+		elbow.origin=hinge
+		hand.origin=arm.origin+axis*span
+		sk.set_bone_global_pose(a,arm)
+		sk.set_bone_global_pose(e,elbow)
+		sk.set_bone_global_pose(p,hand)
+
+# Crouch the limbs in flight, with a short lead for the near leg.
+func _fold_legs(t:float) -> void:
+	if t<=.22 or t>=.88:return
+	var sk:=mountain_skin
+	for ix in sk.get_bone_count():planted_pose.append(sk.get_bone_pose(ix))
+	var cat:bool=d.id=="Tiger" or d.id=="Lynx"
+	for side in [".L",".R"]:
+		var onset:=.22 if side==".L" else .26
+		var amount:=smoothstep(onset,.54,t)*(1.-smoothstep(.54,.88,t))
+		var keys:=["arm","fore","thigh","shin"] if cat else ["frontUpr","frontLwr","rearLeg","rearLwr"]
+		for j in 4:
+			var name:String=keys[j]+side
+			if j==2 and not cat:name+="_01"
+			var i:=sk.find_bone(name)
+			if i<0:continue
+			var pose:=sk.get_bone_global_pose(i)
+			pose.basis=Basis(Vector3.RIGHT,float([.27,-.14,-.28,.17][j])*amount)*pose.basis
+			sk.set_bone_global_pose(i,pose)
+
+func _body_weight(method:String,age:float,contact:float) -> void:
+	var lift:=0.
+	if method=="skill" and d.id not in HEAVY_STEPS:
+		var t:=age/maxf(.01,_step_time(contact))
+		if d.id in ["Wolf","Tiger","Lynx"]:_fold_legs(t)
+		lift=_flight(t)*(.335 if d.grade>0 else .245)
+	if method=="brace":
+		var t:=clampf(age/.44,0.,1.)
+		lift=4.*t*(1.-t)*(.13 if d.id in HEAVY_STEPS else .32)
+	holder.position.y=lift
+	d.shade.scale=Vector2.ONE*(1.-lift*.6)
+	if d.id!="BrownBear" or method not in ["attack","skill"]:return
+	var land:=age-contact-(.205 if method=="attack" else 0.)
+	var depth:=.048 if method=="attack" else .074
+	var load:=smoothstep(.0,.075,land)*(1.-smoothstep(.105,.305,land))
+	var pin:=smoothstep(.012,.045,land)*(1.-smoothstep(.27,.31,land)) if method=="skill" else 0.
+	if load>.0001 or pin>0.:_bear_plant(depth*load,pin)
+
+func _animal_pose(method:String,age:float,clock:float,contact:float,dist:float,direction:Vector2,b)->void:
+	if method!="skill":step_started=false
+	var beat:Array=BEATS[d.id]
+	var dt:=clampf(clock-last_pose_clock,0.,.08334) if last_pose_clock>=0. else 0.
+	last_pose_clock=clock
+	if b!=null and method!="settle":
+		var heading:float=d.rig.pivot.rotation.y
+		if method in ["skill","attack"] and direction.length_squared()>.01:
+			heading=b._ground_heading(d.rig.camera,-direction)
+		if not turn_initialized:
+			holder.rotation.y=heading
+			turn_initialized=true
+		elif dt>0.:
+			holder.rotation.y=rotate_toward(holder.rotation.y,heading,float(beat[3])*dt)
+	var index:=0
+	var phase:=0.
+	var timeline:bool=d.id in TIMELINE
+	var change:bool=method!=previous_move or (method in ["attack","skill"] and age+.01<last_action_age)
+	last_action_age=age
+	var hit_at:=maxf(contact,.01)
+	var wind:float=minf(beat[2],hit_at*.72)
+	if method=="walk":
+		index=1
+		if dt>0. and dist<45.:
+			d.step=fposmod(d.step+dist/float(FOREST[d.id][1]),1.)
+		phase=d.step
+	elif method=="settle":
+		index=5
+		phase=age/.736
+	elif method=="brace":
+		index=6
+		phase=age/1.33
+	elif method=="attack" or (method=="skill" and d.id=="Marten"):
+		index=2
+	elif method=="skill":
+		index=3 if age<hit_at-wind else 4
+		if index==3:
+			var step_end:=_step_time(hit_at)
+			if d.id in HEAVY_STEPS and age<step_end:
+				index=1
+				phase=1.-_retreat_phase(age,hit_at)
+			else:
+				var start:=step_end if d.id in HEAVY_STEPS else 0.
+				phase=maxf(0.,age-start)/maxf(.001,hit_at-wind-start)
+	if change or index!=last_clip_index:
+		blend_from.clear()
+		if previous_move!="":
+			for bone in mountain_skin.get_bone_count():
+				blend_from.append(mountain_skin.get_bone_pose(bone))
+		blend_clock=clock
+		blend_seconds=.11 if d.grade>0 else .085
+		if index==4:blend_seconds=minf(.055,wind*.5)
+		if index in [5,6]:blend_seconds=.066
+		if index==2:blend_seconds=minf(.09,hit_at*.4)
+		if method=="hit":impact_accents=clock
+		previous_move=method
+		last_clip_index=index
+	if not planted_pose.is_empty():
+		for ix in planted_pose.size():mountain_skin.set_bone_pose(ix,planted_pose[ix])
+		planted_pose.clear()
+	if neck_applied:
+		mountain_skin.set_bone_pose(neck_index,base_neck)
+		neck_applied=false
+	var seq:Array=[]
+	var span:=0.
+	if timeline:
+		seq=MOUNTAIN.get(d.id,SEGMENTS)[index]
+		span=seq[1]
+		if not player.is_playing():player.play(reel,0.)
+	else:
+		var clip:String=clips[index]
+		if player.current_animation!=clip:player.play(clip,0.)
+		span=player.current_animation_length*60.
+	if index==0:
+		var cycle:=3. if timeline else maxf(1.,span/60.)
+		phase=fposmod(clock,cycle)/cycle
+	elif index==2:
+		phase=_split_phase(age,hit_at,duration,beat[0]/span)
+	elif index==4:
+		phase=_split_phase(age-hit_at+wind,wind,duration-hit_at+wind,beat[1]/span)
+	if d.id=="Tiger" and method=="walk" and index==1 and clock-recoil_at>=1.83 and clock-recoil_at<2.8:
+		seq=[582,57]
+		span=57.
+		phase=(clock-recoil_at-1.83)/.97
+	var at:float=((float(seq[0]) if timeline else 0.)+span*clampf(phase,0.,1.))/60.
+	player.seek(at,true)
+	if not blend_from.is_empty():
+		var weight:=smoothstep(0.,blend_seconds,clock-blend_clock)
+		if weight>=1.:blend_from.clear()
+		else:
+			for bone in blend_from.size():
+				mountain_skin.set_bone_pose(bone,blend_from[bone].interpolate_with(mountain_skin.get_bone_pose(bone),weight))
+	_body_weight(method,age,hit_at)
+	# A localized flinch on a confirmed hit. Never restart a committed cast.
+	if neck_index>=0 and method in ["hit","idle","walk","attack"]:
+		var t:float=clock-impact_accents
+		if t>=0. and t<.23:
+			var pulse:=smoothstep(0.,.046,t)*(1.-smoothstep(.046,.23,t))
+			if index==2:pulse*=.34*smoothstep(.0,.18,absf(age-hit_at))
+			base_neck=mountain_skin.get_bone_pose(neck_index)
+			var neck=mountain_skin.get_bone_global_pose(neck_index)
+			var axis:Vector3=mountain_skin.global_basis.inverse()*holder.global_basis.x
+			neck.basis=Basis(axis.normalized(),-pulse*.14*float(beat[4]))*neck.basis
+			mountain_skin.set_bone_global_pose(neck_index,neck)
+			neck_applied=true
+	d.rig.pivot.hide()
+
 func forest_pose(method,age,clock,contact,dist,direction,b):
+	if BEATS.has(d.id):
+		_animal_pose(method,age,clock,contact,dist,direction,b)
+		return
 	var spec=FOREST[d.id]
 	var index=0
 	var phase=fposmod(clock,2.6)/2.6
 	if method=="walk":
 		index=1
-		if d.id in ["Wolf","RedFox","ForestFox"] and clock-walk_start<.06:
-			d.step=.026
-		elif dist<45.:d.step=fposmod(d.step+dist/spec[1],1.)
+		if dist<45.:d.step=fposmod(d.step+dist/spec[1],1.)
 		phase=d.step
 	elif method=="settle":
 		index=5
@@ -306,52 +576,6 @@ func forest_pose(method,age,clock,contact,dist,direction,b):
 		player.seek(frame/60.,true)
 		d.rig.pivot.hide()
 		return
-	if d.id=="ForestFox":
-		if index==0: phase=fposmod(clock,3.)/3.
-		elif index==2: phase=.366*age/maxf(.01,contact)
-		elif index in [3,4]:
-			index=3 if age<contact-.333 else 4
-			phase=age/maxf(.01,contact-.333) if index==3 else (age-contact+.333)/1.433
-	if d.id in TIMELINE:
-		if index==0:phase=fposmod(clock,3.)/3.
-		elif index==2:phase=.337*age/maxf(.01,contact)
-		elif index in [3,4]:
-			index=3 if age<contact-.4 else 4
-			phase=age/maxf(.01,contact-.4) if index==3 else (age-contact+.4)/1.483
-		var seq=SEGMENTS[index]
-		if MOUNTAIN.has(d.id):
-			if d.id=="Marten" and index in [3,4]:index=2
-			seq=MOUNTAIN[d.id][index]
-			if index==2:
-				var hit={"Marten":32.,"BlackBear":28.,"BrownBear":85.}[d.id]
-				var end=maxf(contact+.01,duration)
-				phase=(hit*age/maxf(contact,.01) if age<=contact else hit+(seq[1]-hit)*(age-contact)/(end-contact))/seq[1]
-			elif index==4:
-				phase=(age-contact+.4)/.4*24./89. if age<=contact else (24.+65.*(age-contact)/maxf(.01,duration-contact))/89.
-			if previous_move!=method:
-				blend_from.clear()
-				if previous_move!="" and method in ["walk","idle","brace","attack","skill"]:
-					for bone in mountain_skin.get_bone_count():blend_from.append(mountain_skin.get_bone_pose(bone))
-				previous_move=method
-				blend_clock=clock
-		if d.id=="Tiger" and method=="walk" and clock-recoil_at>=1.83 and clock-recoil_at<2.8:
-			seq=[582,57]
-			phase=(clock-recoil_at-1.83)/.97
-		if not player.is_playing():player.play(reel if reel!="" else ("Lynx" if d.id=="Lynx" else "Baekdu"))
-		player.seek((seq[0]+seq[1]*clampf(phase,0.,1.))/60.,true)
-		if not blend_from.is_empty():
-			var weight=smoothstep(0.,.095,clock-blend_clock)
-			if weight>=1.:blend_from.clear()
-			else:
-				for bone in blend_from.size():
-					mountain_skin.set_bone_pose(bone,blend_from[bone].interpolate_with(mountain_skin.get_bone_pose(bone),weight))
-		d.rig.pivot.hide()
-		return
-	var clip=clips[index]
-	if player.current_animation!=clip:player.play(clip,.08 if index in [0,1,3] else 0.)
-	player.seek(clampf(phase,0.,.999)*player.current_animation_length,true)
-	d.rig.pivot.hide()
-
 var throw_frame=-1.
 var stand_in=false
 func squad(b,u):
@@ -365,7 +589,12 @@ func squad(b,u):
 	var off=Vector2.ZERO
 	var age=clock-recoil_at
 	var method=u.move
-	if MOUNTAIN.has(d.id) or RIVER.has(d.id):duration=u.actor.duration
+	if player!=null:duration=u.actor.duration
+	if BEATS.has(d.id):
+		var tap:float=u.get("tap_at",-INF)
+		if tap>last_struck:
+			last_struck=tap
+			impact_accents=clock
 	if age<2.8 and not b.ended and not (method in ["attack","skill"]):
 		off=(skid_entry+skid*_slide_fraction(age))*(1.-smoothstep(1.83,2.8,age))
 		method="brace" if age<1.4 else ("idle" if age<1.83 else "walk")

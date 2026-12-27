@@ -288,7 +288,80 @@ func plate(b):
  box(b,r.grow(-6),Color.TRANSPARENT,Color("ecc98255"),1,8)
  b.button_down.connect(func():b.modulate=Color(1.28,1.19,1.08))
  b.button_up.connect(func():b.modulate=Color.WHITE)
+# Stable historical art IDs only. Never add gallery entries to the playable party.
+const TOUCH_AUDIO={
+ "Dangun": [preload("res://assets/audio/touch326/Dangun.ogg"), -11.9],
+ "Jumong": [preload("res://assets/audio/touch326/Jumong.ogg"), -11.0],
+ "Onjo": [preload("res://assets/audio/touch326/Onjo.ogg"), -12.5],
+ "Hyeokgeose": [preload("res://assets/audio/touch326/Hyeokgeose.ogg"), -11.9],
+ "Suro": [preload("res://assets/audio/touch326/Suro.ogg"), -12.3],
+ "Jinheung": [preload("res://assets/audio/touch326/Jinheung.ogg"), -12.2],
+ "Seondeok": [preload("res://assets/audio/touch326/Seondeok.ogg"), -10.9],
+ "KimYusin": [preload("res://assets/audio/touch326/KimYusin.ogg"), -9.7],
+ "Gwanggaeto": [preload("res://assets/audio/touch326/Gwanggaeto.ogg"), -11.3],
+ "EuljiMundeok": [preload("res://assets/audio/touch326/EuljiMundeok.ogg"), -11.5],
+ "Yeon": [preload("res://assets/audio/touch326/Yeon.ogg"), -9.9],
+ "Geunchogo": [preload("res://assets/audio/touch326/Geunchogo.ogg"), -10.7],
+ "Munmu": [preload("res://assets/audio/touch326/Munmu.ogg"), -10.3],
+ "Wonhyo": [preload("res://assets/audio/touch326/Wonhyo.ogg"), -10.3],
+ "JangBogo": [preload("res://assets/audio/touch326/JangBogo.ogg"), -9.5],
+ "DaeJoyoung": [preload("res://assets/audio/touch326/DaeJoyoung.ogg"), -13.6],
+ "WangGeon": [preload("res://assets/audio/touch326/WangGeon.ogg"), -10.6],
+ "GangGamchan": [preload("res://assets/audio/touch326/GangGamchan.ogg"), -10.3],
+ "Gongmin": [preload("res://assets/audio/touch326/Gongmin.ogg"), -13.1],
+ "ChoeYeong": [preload("res://assets/audio/touch326/ChoeYeong.ogg"), -10.1],
+ "KimYunhu": [preload("res://assets/audio/touch326/KimYunhu.ogg"), -9.4],
+ "YiSeonggye": [preload("res://assets/audio/touch326/YiSeonggye.ogg"), -12.0],
+ "Sejong": [preload("res://assets/audio/touch326/Sejong.ogg"), -11.4],
+ "YiSunsin": [preload("res://assets/audio/touch326/YiSunsin.ogg"), -9.2],
+ "HeoJun": [preload("res://assets/audio/touch326/HeoJun.ogg"), -7.5],
+ "Jeongjo": [preload("res://assets/audio/touch326/Jeongjo.ogg"), -13.1],
+ "JeonBongjun": [preload("res://assets/audio/touch326/JeonBongjun.ogg"), -11.4],
+ "elite": [preload("res://assets/audio/touch326/elite.ogg"), -3.8],
+ "normal": [preload("res://assets/audio/touch326/normal.ogg"), -5.7],
+}
+var art_pointer=-99
+var art_start=Vector2.ZERO
+var displayed=-1
+
+func play_touch(k):
+ var row=HISTORICAL[k]
+ var key=row[1] if row[3]==1 else {2:"elite",3:"normal"}.get(row[3],"")
+ var track=TOUCH_AUDIO.get(key)
+ var player=ui.touch_voice
+ if not track or not track[0]:
+  player.stop()
+  push_error("Missing level-up touch sound: "+str(row[1]))
+  return
+ if player.playing and player.stream==track[0]:return
+ player.stop()
+ player.stream=track[0]
+ player.volume_db=track[1]
+ player.stream_paused=false
+ player.play()
+
+func touch_art(e):
+ if e.device==InputEvent.DEVICE_ID_EMULATION:return false
+ var mouse=e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT
+ if not mouse and not e is InputEventScreenTouch:return false
+ var ptr=-1 if mouse else e.index
+ var bounds=sheet.get_node("Portrait").get_global_rect()
+ if e.pressed:
+  if art_pointer!=-99 or not bounds.has_point(e.position):return false
+  art_pointer=ptr
+  art_start=e.position
+ elif ptr==art_pointer:
+  art_pointer=-99
+  if (mouse or not e.canceled) and bounds.has_point(e.position) and art_start.distance_to(e.position)<ui.SWIPE_SLOP*ui.board.scale.x:
+   play_touch(displayed)
+ else:return false
+ return true
+
 func dismiss():
+ art_pointer=-99
+ displayed=-1
+ ui.touch_voice.stop()
+ ui.auto_voice_pending=false
  grid_pointer=-10
  if is_instance_valid(grid):scroll_y=grid.scroll_vertical
  grid=null
@@ -590,6 +663,7 @@ var grid_moved=false
 func card_contains(card,point):
  return card.get_rect().has_point(point) or card.get_node("EraTag").get_rect().has_point(point-card.position)
 func grid_input(e):
+ if displayed>=0:return touch_art(e)
  if not is_instance_valid(grid) or not sheet or not sheet.has_node("Grid"):return false
  if e.device==InputEvent.DEVICE_ID_EMULATION:return false
  var mouse=e is InputEventMouseButton or e is InputEventMouseMotion
@@ -648,6 +722,8 @@ func show_art(k,via_grid=false):
  bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
  fit_sheet()
  var p=ui.app.picture(sheet,figure(k),Rect2(455,49,760,711))
+ p.name="Portrait"
+ displayed=k
  p.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  p.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var edge=EDGES[rank_of(k)]
@@ -678,7 +754,7 @@ var actor_down=Vector2.ZERO
 
 func show_motion(k):
  if current==k:
-  actor.act()
+  trigger_actor()
   return
  ui.stop_hold()
  ui.reset_swipe()
@@ -707,6 +783,7 @@ func show_motion(k):
  actor=Motion.new()
  ui.world_view.add_child(actor)
  actor.configure(HISTORICAL[k][1])
+ if actor.active==1:play_touch(k)
  landscape.texture=load(ROOT+"scene%d.res"%HISTORICAL[k][2])
  for c in [nation,diamond,selection,landscape]:c.show()
  selection.position=added[k].position
@@ -724,6 +801,7 @@ func fit_motion():
 
 func leave_motion():
  if current<0:return
+ ui.touch_voice.stop()
  current=-1
  actor_pointer=-99
  ui.world_view.remove_child(actor)
@@ -780,6 +858,11 @@ func sync_motion():
    d.rotation=PI*.25
   box(c,Rect2(63,41,6,6),col,col,1,3)
 
+func trigger_actor():
+ if actor.active==0:
+  actor.act()
+  play_touch(current)
+
 func motion_pointer(index,point,pressed):
  if pressed:
   if actor_pointer==-99 and not ui.growth_panel.get_global_rect().has_point(point) and ui.is_swipe_origin(point) and ui.is_hero_action_point(point):
@@ -788,6 +871,6 @@ func motion_pointer(index,point,pressed):
    return true
  elif actor_pointer==index:
   actor_pointer=-99
-  if point.distance_to(actor_down)<ui.SWIPE_SLOP*ui.board.scale.x:actor.act()
+  if point.distance_to(actor_down)<ui.SWIPE_SLOP*ui.board.scale.x:trigger_actor()
   return true
  return false
