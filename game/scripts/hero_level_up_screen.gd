@@ -1184,7 +1184,7 @@ func hero_video_can_play() -> bool:
 
 func _process(delta: float) -> void:
 	var can_play := hero_motion_can_play()
-	touch_voice.stream_paused = not (can_play or (gallery.displayed >= 0 and app.application_active and is_visible_in_tree() and not app.modal))
+	touch_voice.stream_paused = not can_play
 	if gallery.current>=0:
 		gallery.actor.pause_playback(not can_play)
 		if not can_play:gallery.actor_pointer=-99

@@ -320,14 +320,11 @@ const TOUCH_AUDIO={
  "elite": [preload("res://assets/audio/touch326/elite.ogg"), -3.8],
  "normal": [preload("res://assets/audio/touch326/normal.ogg"), -5.7],
 }
-var art_pointer=-99
-var art_start=Vector2.ZERO
-var displayed=-1
-
 func play_touch(k):
  var row=HISTORICAL[k]
  var key=row[1] if row[3]==1 else {2:"elite",3:"normal"}.get(row[3],"")
  var track=TOUCH_AUDIO.get(key)
+ if row[3]==2 and current==k and actor is Still and actor.sound:track=[actor.sound,-2.]
  var player=ui.touch_voice
  if not track or not track[0]:
   player.stop()
@@ -340,26 +337,7 @@ func play_touch(k):
  player.stream_paused=false
  player.play()
 
-func touch_art(e):
- if e.device==InputEvent.DEVICE_ID_EMULATION:return false
- var mouse=e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT
- if not mouse and not e is InputEventScreenTouch:return false
- var ptr=-1 if mouse else e.index
- var bounds=sheet.get_node("Portrait").get_global_rect()
- if e.pressed:
-  if art_pointer!=-99 or not bounds.has_point(e.position):return false
-  art_pointer=ptr
-  art_start=e.position
- elif ptr==art_pointer:
-  art_pointer=-99
-  if (mouse or not e.canceled) and bounds.has_point(e.position) and art_start.distance_to(e.position)<ui.SWIPE_SLOP*ui.board.scale.x:
-   play_touch(displayed)
- else:return false
- return true
-
 func dismiss():
- art_pointer=-99
- displayed=-1
  ui.touch_voice.stop()
  ui.auto_voice_pending=false
  grid_pointer=-10
@@ -385,11 +363,6 @@ func fit_sheet():
  var veil=sheet.get_node("Veil")
  veil.position=bounds.position-Vector2.ONE
  veil.size=bounds.size+Vector2(2,2)
- if sheet.has_node("Scene"):
-  var scene=sheet.get_node("Scene")
-  var dim=scene.texture.get_size()
-  scene.size=dim*maxf(bounds.size.x/dim.x,bounds.size.y/dim.y)
-  scene.position=bounds.position+(bounds.size-scene.size)*Vector2(sheet.get_meta("offset"),.5)
 func begin():
  dismiss()
  choose(-1)
@@ -428,7 +401,6 @@ func ribbon_for(fabric,variant):
 const ROOT="res://folio272/"
 const ART="res://folio275/"
 var selected_rank=0
-var from_grid=false
 var listing=[]
 var ramps={}
 func rows():return ceili((HISTORICAL.size()+ui.DATA.size())/2.)
@@ -548,8 +520,7 @@ func decorate(b,k,side):
  b.button_down.connect(func():b.modulate=Color(1.18,1.14,1.07))
  b.button_up.connect(func():b.modulate=Color.WHITE)
 func back():
- if from_grid and sheet and sheet.has_node("Scene"):list_all(selected_rank)
- else:dismiss()
+ dismiss()
 func top_button(label,rect,key,cb):
  var b=ui.action(sheet,rect,key,cb)
  plate(b)
@@ -567,7 +538,6 @@ func name_for(k):return ui.DATA[-1-k][0] if k<0 else HISTORICAL[k][0]
 func era_for(k):return -1 if k<0 else HISTORICAL[k][2]
 func list_all(rank=0):
  begin()
- from_grid=false
  if selected_rank!=rank:scroll_y=0
  selected_rank=rank
  sheet.get_node("Veil").color=Color("091d25")
@@ -663,7 +633,6 @@ var grid_moved=false
 func card_contains(card,point):
  return card.get_rect().has_point(point) or card.get_node("EraTag").get_rect().has_point(point-card.position)
 func grid_input(e):
- if displayed>=0:return touch_art(e)
  if not is_instance_valid(grid) or not sheet or not sheet.has_node("Grid"):return false
  if e.device==InputEvent.DEVICE_ID_EMULATION:return false
  var mouse=e is InputEventMouseButton or e is InputEventMouseMotion
@@ -703,43 +672,12 @@ func pick(k):
   ui.choose(-1-k)
   ui.roster_scroll.scroll_vertical=0
  else:show_art(k,true)
-func step(k,amount):
- var choices=listing.filter(func(i):return i>=0) if from_grid else range(HISTORICAL.size())
- show_art(choices[posmod(choices.find(k)+amount,choices.size())],from_grid)
-func show_art(k,via_grid=false):
- var row=HISTORICAL[k]
- if Motion.PROFILES.has(row[1]):
-  dismiss()
-  show_motion(k)
-  ui.roster_scroll.scroll_vertical=maxi(0,int(added[k].position.y)-ROSTER_STEP-ROSTER_TOP)
-  return
- begin()
- from_grid=via_grid
- var era=row[2]
- sheet.set_meta("offset",.5 if k==0 else [.12,.5,.88][(k-1)%3])
- var bg=ui.app.picture(sheet,load(ROOT+"scene%d.res"%era),Rect2())
- bg.name="Scene"
- bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
- fit_sheet()
- var p=ui.app.picture(sheet,figure(k),Rect2(455,49,760,711))
- p.name="Portrait"
- displayed=k
- p.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
- p.mouse_filter=Control.MOUSE_FILTER_IGNORE
- var edge=EDGES[rank_of(k)]
- box(sheet,Rect2(567,784,536,115),Color("0b202af9"),edge,2,16,10)
- text(sheet,ERA[era]+"   ·   "+RANK[rank_of(k)]+"   ·   "+("보유" if k==0 and bonus_owned() else "미리보기"),578,790,514,38,22,edge)
- text(sheet,row[0],578,825,514,63,38,ivory)
- top_button("목록" if from_grid else "닫기",Rect2(1412,51,158,69),"Return",back)
- for dir in [-1,1]:
-  var b=ui.action(sheet,Rect2(835+dir*352-44,799,88,88),"Prev" if dir<0 else "Next",step.bind(k,dir))
-  plate(b)
-  var arrow=Line2D.new()
-  arrow.points=PackedVector2Array([Vector2(44-dir*6,30),Vector2(44+dir*8,44),Vector2(44-dir*6,58)])
-  arrow.width=5
-  arrow.default_color=ivory
-  b.add_child(arrow)
-# Rare heroes are display-only until the roster has real recruitment and growth data.
+func show_art(k,_via_grid=false):
+ if sheet:dismiss()
+ show_motion(k)
+ ui.roster_scroll.scroll_vertical=maxi(0,int(added[k].position.y)-ROSTER_STEP-ROSTER_TOP)
+
+const Still=preload("res://scripts/portrait_fx/still.gd")
 const Motion=preload("res://rare289/actor.gd")
 var actor
 var landscape
@@ -769,7 +707,9 @@ func show_motion(k):
   landscape=ui.app.picture(ui.world_view,null,Rect2())
   landscape.mouse_filter=Control.MOUSE_FILTER_IGNORE
   nation=text(ui.growth_panel,"",28,89,224,29,19,gold,0)
-  diamond=text(ui.growth_panel,"◆",277,27,60,42,25,gold)
+  diamond=box(ui.growth_panel,Rect2(275,29,64,63),gold,gold,2,11)
+  diamond.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  text(diamond,"",0,0,64,63,22,gold).name="Tier"
   selection=box(rare_layer,Rect2(0,0,102,102),Color.TRANSPARENT,Color("fff2af"),4,12)
   selection.mouse_filter=Control.MOUSE_FILTER_IGNORE
  if actor:
@@ -780,9 +720,10 @@ func show_motion(k):
  ui.debug_growth_reset.hide()
  current=k
  founder_level=int(HeroGrowth.read(ui.app.model.state,"dangun").level) if k==0 else 0
- actor=Motion.new()
+ actor=Motion.new() if Motion.PROFILES.has(HISTORICAL[k][1]) else Still.new()
  ui.world_view.add_child(actor)
- actor.configure(HISTORICAL[k][1])
+ if actor is Still:actor.configure(HISTORICAL[k][1],figure(k),ERA[era_for(k)])
+ else:actor.configure(HISTORICAL[k][1])
  if actor.active==1:play_touch(k)
  landscape.texture=load(ROOT+"scene%d.res"%HISTORICAL[k][2])
  for c in [nation,diamond,selection,landscape]:c.show()
@@ -812,6 +753,7 @@ func leave_motion():
  ui.previous.show()
  ui.forward.show()
  ui.role_art.show()
+ ui.role_name.show()
  ui.debug_growth_reset.visible=reset_visible
  ui.refresh()
  ui.show_nav_hints()
@@ -826,7 +768,14 @@ func sync_motion():
   if level>founder_level:actor.act()
   founder_level=level
  ui.hero_name.text=HISTORICAL[current][0]
- ui.role_name.text=tier(current)
+ ui.role_name.hide()
+ var grade=rank_of(current)
+ var badge=diamond.get_theme_stylebox("panel")
+ badge.bg_color=SHADES[grade]
+ badge.border_color=EDGES[grade]
+ var label=diamond.get_node("Tier")
+ label.text=tier(current)
+ label.add_theme_color_override("font_color",LIGHT[grade])
  nation.text=actor.profile[2]
  ui.level_text.text=("Lv. %d"%founder_level) if founder_owned else "Lv. —"
  ui.xp_text.text="— XP"
