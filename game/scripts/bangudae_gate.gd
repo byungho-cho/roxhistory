@@ -59,7 +59,11 @@ var guarded_until:=0
 
 var tap=preload("res://scripts/film_tap.gd").new()
 func toggle_movie():
-	if closing or held or bar.pending_cut>=0. or bar.pointer!=-1 or not app.application_active or is_instance_valid(app.overlay):return
+	if closing or held or confirming or bar.pointer!=-1 or not app.application_active or is_instance_valid(app.overlay):return
+	if bar.pending_cut>=0.:
+		if tap.show_play:jump(bar.pending_cut/spec.length)
+		else:tap.show_play=true
+		return
 	bar.cancel_hold()
 	tap.show_play=not tap.show_play
 	movie.paused=tap.show_play
@@ -138,7 +142,7 @@ func freeze(active):
 	mix.stream_paused=movie.paused
 
 func skip():
-	if closing or not movie.stream or Time.get_ticks_msec()<guarded_until:return
+	if closing or not movie.stream or (bar.pending_cut<0. and Time.get_ticks_msec()<guarded_until):return
 	if not app.application_active or is_instance_valid(app.overlay):return
 	if held:finish(true);return
 	guarded_until=Time.get_ticks_msec()+200
@@ -160,6 +164,7 @@ func seek(value:float):
 	jump(value)
 
 func jump(value):
+	if bar.pending_cut>=0.:tap.show_play=false
 	bar.pending_cut=-1.
 	if value>=.999:
 		hold()
@@ -177,6 +182,9 @@ func jump(value):
 
 func _process(dt):
 	if closing or held or not movie.stream:return
+	if not confirming and app.application_active and not is_instance_valid(app.overlay) and bar.read_elapsed(dt,tap):
+		jump(bar.pending_cut/spec.length)
+		return
 	var suspended=confirming or bar.pending_cut>=0. or tap.show_play or not app.application_active or is_instance_valid(app.overlay)
 	movie.paused=suspended
 	mix.stream_paused=suspended or movie.stream_position<=0.

@@ -44,11 +44,9 @@ var line303=-1
 var auto_paused303=false
 var rate303=1.
 var prompt303=false
-const DONGSAM_READ_SECONDS := 1.0
-var read_left303 := 0.0
 
-func reading_dongsam() -> bool:
-	return is_instance_valid(bar303) and bar303.pending_cut>=0. and tap303.allow_read_pause
+func reading303() -> bool:
+	return is_instance_valid(bar303) and bar303.pending_cut>=0.
 
 func freeze303(active):
 	prompt303=active
@@ -68,13 +66,12 @@ var tap303
 func tap_movie():
 	if closed or busy or held303 or not app.application_active or auto_paused303:return
 	if bar303 and bar303.pointer!=-1:return
-	if reading_dongsam():
+	if reading303():
 		if prompt303:return
 		# Keep the completed caption silent when the user pauses during the reading interval.
 		if tap303.show_play:jump303(bar303.pending_cut/total303)
 		else:tap303.show_play=true
 		return
-	if bar303 and bar303.pending_cut>=0.:return
 	pause_movie()
 
 
@@ -82,7 +79,6 @@ func controls():
 	rate303=1.
 	prompt303=false
 	tap303=preload("res://scripts/film_tap.gd").new()
-	tap303.allow_read_pause=is_instance_valid(paper) and movie_id==REGIONS.find("dongsam")
 	film_panel.add_child(tap303)
 	tap303.pressed.connect(tap_movie)
 	tap303.offset_bottom=-100.
@@ -552,7 +548,7 @@ func sync_card303():
 
 func advance303():
 	if not bar303 or prompt303 or not app.application_active:return
-	if Time.get_ticks_msec()<guard303 and not reading_dongsam():return
+	if Time.get_ticks_msec()<guard303 and not reading303():return
 	if held303:finish(true);return
 	var points=[]
 	if is_instance_valid(paper):
@@ -571,7 +567,6 @@ func advance303():
 		return
 	var cut=Bar303.next_cut(points,pos)
 	bar303.pending_cut=total303 if cut<0. else cut
-	if reading_dongsam():read_left303=DONGSAM_READ_SECONDS
 	var complete:float=-1.
 	if is_instance_valid(paper) and movie_id<3:
 		for cue in INK.CUES[movie_id]:
@@ -671,10 +666,8 @@ func _process(delta):
 		if paused:pause_movie()
 	if bar303:
 		if paused:
-			if reading_dongsam() and app.application_active and not prompt303 and not tap303.show_play and bar303.pointer==-1 and tap303.pointer==-1:
-				read_left303-=delta
-				if read_left303<=0. or is_zero_approx(read_left303):
-					jump303(bar303.pending_cut/total303)
+			if app.application_active and not prompt303 and bar303.read_elapsed(delta,tap303):
+				jump303(bar303.pending_cut/total303)
 			return
 		if not held303 and is_instance_valid(film) and film.stream_position>=total303-.042:hold303()
 		if bar303.pointer==-1:

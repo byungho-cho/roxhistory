@@ -204,7 +204,20 @@ func cancel_hold():
 	pointer=-1
 
 # Each timeline uses -1 for normal playback and the pending cut (or duration) while reading.
-var pending_cut:=-1.0
+const READ_SECONDS := 1.0
+var read_left := 0.0
+var pending_cut := -1.0:
+	set(value):
+		pending_cut=value
+		read_left=READ_SECONDS if value>=0. else 0.
+
+func read_elapsed(delta:float, surface:Control)->bool:
+	if pending_cut<0. or pointer!=-1 or is_instance_valid(dialog):return false
+	if surface.show_play or surface.pointer!=-1:return false
+	if is_instance_valid(next_button) and next_button.pointer!=HoldArea.NONE:return false
+	read_left-=delta
+	return read_left<=0. or is_zero_approx(read_left)
+
 
 static func read_frame(current:float,boundary:float,complete:float=-1.)->float:
 	# Leave the transition out of the held frame on baked video tracks.

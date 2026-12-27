@@ -1358,7 +1358,8 @@ func play_yeol(sejong: bool, founding := false) -> void:
 	yeol_tap=preload("res://scripts/film_tap.gd").new()
 	yeol_screen.add_child(yeol_tap)
 	yeol_tap.pressed.connect(func():
-		if yeol_bar.pending_cut<0.:yeol_tap.show_play=not yeol_tap.show_play)
+		if yeol_bar.pending_cut>=0. and yeol_tap.show_play:_next_yeol()
+		else:yeol_tap.show_play=not yeol_tap.show_play)
 	yeol_bar=preload("res://scripts/story_bar303.gd").new()
 	yeol_bar.setup(yeol_screen,app.reduced_ui_motion(),_next_yeol)
 	yeol_bar.add_skip(app,_finish_yeol.bind(true),_pause_yeol,"해동열전에서 다시 볼 수 있습니다.")
@@ -1381,6 +1382,9 @@ func _tick_yeol(delta: float) -> void:
 	yeol_film.position = (size - dims*fit)*.5
 	yeol_bar.fit(preload("res://scripts/story_bar303.gd").screen_bounds(size))
 	yeol_tap.reserve_footer(yeol_bar)
+	if app.application_active and not app.modal and yeol_bar.read_elapsed(delta,yeol_tap):
+		_next_yeol()
+		return
 	_pause_yeol(is_instance_valid(yeol_bar.dialog))
 	if yeol_audio.stream_paused: return
 	yeol_age += delta*yeol_bar.rate

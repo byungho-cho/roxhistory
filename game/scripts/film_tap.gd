@@ -2,7 +2,6 @@ extends Control
 
 signal pressed
 var disabled := false
-var allow_read_pause := false
 var pointer := -1
 var origin := Vector2.ZERO
 var dragged := false
@@ -34,16 +33,16 @@ func reserve_footer(bar:Control):
 		top=maxf(top,(skip.get_global_transform_with_canvas()*skip.size).y+12.)
 	var start:=clampf((into_parent*Vector2(0,top)).y,0.,parent.size.y)
 	var stop:=clampf((into_parent*Vector2(0,bottom)).y,start,parent.size.y)
+	if not is_equal_approx(offset_top,start) or not is_equal_approx(offset_bottom,stop-parent.size.y):pointer=-1
 	offset_top=start
 	offset_bottom=stop-parent.size.y
 	resume_center=get_global_transform_with_canvas().affine_inverse()*view.get_center()
-	pointer=-1
 	queue_redraw()
 
 func _can_toggle(at:Vector2)->bool:
 	if not Rect2(Vector2.ZERO,size).has_point(at):return false
 	if not is_instance_valid(footer):return true
-	if footer.pointer!=-1 or (footer.pending_cut>=0. and not allow_read_pause):return false
+	if footer.pointer!=-1:return false
 	if is_instance_valid(footer.next_button) and footer.next_button.pointer!=footer.next_button.NONE:return false
 	return true
 

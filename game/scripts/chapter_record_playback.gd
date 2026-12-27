@@ -292,8 +292,10 @@ func seek_replay(seconds: float) -> void:
 
 
 func toggle_user_pause() -> void:
-	if bar303 and bar303.pending_cut>=0.:return
 	if (fast and fast.pointer != HoldArea.NONE) or suspended or scrubbing or ended or pause_target.disabled or not video.is_playing():
+		return
+	if user_paused and bar303 and bar303.pending_cut>=0.:
+		_resume_read()
 		return
 	user_paused = not user_paused
 	pause_target.show_play = user_paused
@@ -316,6 +318,9 @@ func duration() -> float:
 
 
 func tick(delta: float, presentable := true) -> void:
+	if presentable and not suspended and not ended and not scrubbing and not user_paused and fast and fast.pointer==HoldArea.NONE and bar303.read_elapsed(delta,pause_target):
+		_resume_read()
+		return
 	if hold_at_end and not ended and not suspended and not scrubbing and bar303.pending_cut<0. and video.is_playing() and video.stream_position>=picture_duration-.042:
 		_hold309()
 	if held309:
@@ -429,7 +434,7 @@ func _release_fast(tap: bool) -> void:
 
 
 func _tap_forward() -> void:
-	if ended or suspended or Time.get_ticks_msec()<next_after:return
+	if ended or suspended or (bar303.pending_cut<0. and Time.get_ticks_msec()<next_after):return
 	next_after=Time.get_ticks_msec()+200
 	if held309:
 		_on_video_finished()
@@ -446,10 +451,15 @@ func _tap_forward() -> void:
 		if caption_index>=0:_reveal_current_caption()
 		if cut<0. and is_instance_valid(skip):skip.hide()
 		return
+	_resume_read(true)
+
+func _resume_read(explicit_next:=false) -> void:
+	user_paused=false
+	pause_target.show_play=false
 	var target:float=bar303.pending_cut
 	bar303.pending_cut=-1.
 	if target>=picture_duration:
-		held309=true
+		held309=explicit_next
 		_on_video_finished()
 	else:
 		seek_replay(target)
