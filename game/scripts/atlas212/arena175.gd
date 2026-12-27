@@ -22,7 +22,6 @@ var clock=0.
 var elapsed=0.
 var beat=0.
 var hit=-5.
-var effect=-5.
 var showcast=false
 var place=""
 var finger=-99
@@ -58,6 +57,7 @@ func ribbon(title,y,a=GOLD):
  say(title,640,y,30,PAPER)
 func reset(v,title):
  w=v
+ minimal=get_parent().app.reduced_ui_motion()
  state=w.s
  place=title
  intro="전술 선택" if state.order=="" else Rules.CARDS.get(state.order,["정면 승부"])[0]
@@ -71,6 +71,7 @@ func failed():
  get_parent().app.toast("전투를 저장하지 못했습니다. 교전 시작을 다시 눌러 주세요.")
  leave()
 func go(k):
+ if k=="duel_end":guard_time=elapsed
  phase=k
  elapsed=0.
  pressed=""
@@ -80,7 +81,7 @@ func go(k):
   sound("oath" if w.s.outcome!="loss" else "break")
  if k in ["aid","trap"]:sound("call")
  if k=="hand":sound("draft")
- if k=="line":sound("boots",-15)
+ if k=="line" and not showcast:sound("boots",-15)
  if k=="duel":sound("bind")
  if k=="prompt":sound("formation")
  queue_redraw()
@@ -99,7 +100,7 @@ func act(k):
   sound("break" if state.parry else "clash_b")
   go("duel_end")
  elif phase=="line" and k=="skill" and w.skill():
-  effect=clock
+  paused_frame=swing(state.turn-1+beat/.64)
   showcast=true
   sound("rally_b")
   go("cast")
@@ -151,6 +152,7 @@ func _process(dt):
    var strong=showcast
    showcast=false
    if not w.exchange():failed();return
+   on_contact(strong)
    hit=clock
    sound("break" if strong or state.turn%4==0 else ("clash" if state.turn%2 else "clash_b"),-12.)
    if state.mode=="aid":go("warning")
@@ -278,70 +280,242 @@ func field():
  img(TOWN,1042,151,293)
  band(area.position.x,0,area.size.x,218,Color("031623f5"),Color("06192300"))
  band(area.position.x,510,area.size.x,210,Color("07182400"),Color("041622e9"))
- var clash=phase in ["line","fall","cast","warning","duel_end","aid","reinforce","result"]
- var dual=phase in ["duel","duel_end"]
- var u=clampf(beat/.64,0.,1.)
- var forward=smoothstep(0.,.95,elapsed) if state.turn==0 and phase=="line" and state.order!="duel" else (1. if clash else 0.)
- var since=clock-hit
- var active=phase=="line"
- var lift=smoothstep(.46,.98,u) if active else 0.
- var kick=(1.-smoothstep(0.,.26,since)) if since>=0. else 0.
- var troop=[]
- for side in 2:
-  var count=state.foes if side else state.allies
-  var dr=-1 if side else 1
-  var ink=CY if side==0 else PINK
-  var columns=[0,1,-1,2,-2,1,-1,2,-2,0,1,-1,0,2]
-  for j in range(count):
-   var row=columns[j]
-   var leader=j==0
-   var rank=0 if leader else (1 if j<5 else (2 if j<9 else 3))
-   var step=(1.+sin(clock*5.+j))*.5
-   var away=abs(row)*6.+rank*73.
-   var offset=lerpf(170.,64.,forward)+away-(lift*14.+kick*9.)+step*2.
-   if dual:
-    var attack=1. if phase=="duel_end" else smoothstep(.3,1.43,elapsed)
-    offset=(133.-65.*attack) if leader else 210.+away
-    if phase=="duel_end":offset=lerpf(offset,83.+away,smoothstep(.83,1.65,elapsed))
-   if phase=="reinforce" and side==1 and j>=count-(1 if state.block else 4):offset+=570.*(1.-smoothstep(.0,1.6,elapsed))
-   var p=Vector2(640-dr*offset,398+row*62+rank*6.)
-   troop.append([p,side,j,ink,dr,rank])
- troop.sort_custom(func(a,b):return a[0].y<b[0].y)
- for obj in troop:
-  var p=obj[0]
+ field_motion()
+
+# Attack frames are indexed in leader_frames.json. Each two-hit clip reaches
+# full extension on frames 19 and 55. Keep simulation time independent of art.
+const ROWS=[0,1,-1,2,-2,1,-1,2,-2,0,1,-1,0,2]
+const DEPTH=[0,102,-110,165,-172,64,-66,132,-135,0,101,-103,3,155]
+const SWEEPS=[
+ [Vector2(23,-83),Vector2(47,-94),Vector2(70,-96),Vector2(86,-86),Vector2(87,-65),Vector2(61,-36),Vector2(12,-15),Vector2(-31,-7)],
+ [Vector2(-5,-73),Vector2(23,-44),Vector2(57,-29),Vector2(78,-16),Vector2(84,-9),Vector2(79,-8),Vector2(71,-11),Vector2(60,-17)],
+ [Vector2(17,-134),Vector2(32,-142),Vector2(55,-139),Vector2(78,-113),Vector2(86,-69),Vector2(67,-19),Vector2(26,16),Vector2(-16,30)],
+ [Vector2(-8,-18),Vector2(25,-15),Vector2(59,-18),Vector2(82,-27),Vector2(90,-40),Vector2(86,-52),Vector2(77,-60),Vector2(65,-67)]
+]
+var last_cast=-8.
+var meets=[]
+var fading=[]
+var previous_units=[]
+var clash_point=Vector2(640,330)
+var guard_time=0.
+var paused_frame=0.
+var minimal=false
+
+func swing(phase_u):
+ # A slight hold at the point of contact, then recovery and acceleration.
+ var u=fposmod(phase_u,2.)
+ if u<.1:return lerpf(19.,20.,u*10.)
+ if u<.86:return lerpf(20.,50.,(u-.1)/.76)
+ if u<1.:return lerpf(50.,55.,(u-.86)/.14)
+ if u<1.1:return lerpf(55.,56.,(u-1.)*10.)
+ if u<1.52:return lerpf(56.,80.,smoothstep(1.1,1.52,u))
+ if u<1.85:return 15.*smoothstep(1.52,1.85,u)
+ return lerpf(15.,19.,(u-1.85)/.15)
+
+func blade_glow(origin,k,frame,b,strong):
+ if minimal:return
+ var low=frame>40
+ var phase_f=frame-(51. if low else 15.)
+ if phase_f<.1 or phase_f>10.:return
+ var trace=SWEEPS[int(b)*2+int(low)]
+ var tint=Color("7df5ff") if not strong else Color("ffd772")
+ var last=trace[0]
+ for j in range(1,mini(8,ceili(phase_f)+1)):
+  var end=last.lerp(trace[j],clampf(phase_f-j+1.,0.,1.))
+  var alpha=(1.-smoothstep(.1,4.8,phase_f-j))*minf(1.,phase_f*.55)
+  if alpha>.01:
+   var a=origin+last*k
+   var z=origin+end*k
+   var width=(8. if strong else 5.)*alpha
+   draw_line(a,z,Color(tint,alpha*.24),width*2.2,true)
+   draw_line(a,z,Color(tint,alpha*.78),width,true)
+   draw_line(a,z,Color(PAPER,alpha),1.6,true)
+   draw_circle(a,width*.48,Color(tint,.62*alpha),true,-1,true)
+  last=end
+
+func sparks(at,age,force,c):
+ if age<0. or age>.36:return
+ var t=age/.36
+ var f=(1.-t)*(1.-t)
+ var n=4 if minimal else (15 if force>1. else 7)
+ for i in n:
+  var dir=Vector2.from_angle(2.4*i+at.y)
+  var d=(23.+fmod(i*17.,34.))*force
+  var v=at+dir*d*(1.-f)+Vector2.DOWN*t*t*21.
+  draw_line(v-dir*d*.35*f,v,Color(c if i%3 else PAPER,f),(.65+1.8*f)*minf(force,1.2),true)
+ if t<.39:
+  draw_circle(at,force*22.*f,Color(c,.36*f),true,-1,true)
+  draw_circle(at,force*10.*f,Color(PAPER,f),true,-1,true)
+
+func dust(p,t,dir,amount):
+ if t<0 or t>.34 or minimal:return
+ var f=t/.34
+ for j in 5:
+  var x=dir*(6.+f*(18.+j*7.))
+  var z=p+Vector2(x,-3.-sin(f*PI*.77)*(4.+j%3*6.))
+  draw_circle(z,(2.+j%3+f*8.)*amount,Color(.96,.83,.55,.34*(1.-f)),true,-1,true)
+
+func on_contact(strong):
+ if strong:last_cast=clock
+ meets.clear()
+ fading.clear()
+ var live=mini(state.foes+state.last_hit,state.allies+state.last_loss)
+ for obj in previous_units:
   var side=obj[1]
   var j=obj[2]
-  var dr=obj[4]
+  if j>=(state.foes if side else state.allies):fading.append(obj)
+  if side==0 and j>0 and j<mini(live,5):
+   meets.append(Vector2(640+sin(j*17.)*7.,obj[0].y-42.))
+ var style=(state.turn-1)%4
+ clash_point=Vector2(640+(16 if style%2==0 else 24),398+[ -78,-23,-83,-47 ][style])
+
+func field_motion():
+ var dual=phase in ["duel","duel_end"]
+ var active=phase=="line"
+ var post=phase=="duel_end"
+ var t=clock-hit
+ var strong=clock-last_cast<.5
+ var since=elapsed if post else t
+ var advance=1.
+ if phase in ["pick","hand","trap"]:advance=0.
+ elif phase=="prompt":advance=.54*smoothstep(.38,1.65,elapsed)
+ elif active and state.turn==0 and state.order!="duel":advance=.54+.46*smoothstep(0.,.49,elapsed)
+ var duel_in=smoothstep(0.,.34,elapsed) if not post else 1.
+ var duel_out=smoothstep(.72,1.69,elapsed) if post else 0.
+ var duel_clock=guard_time if post else elapsed
+ var roster=[]
+ var carry=active and showcast
+ var u=beat/.64
+ var cast_intro=smoothstep(0.,.30,elapsed) if phase=="cast" else 0.
+ var phase_u=state.turn-1+u
+ if not active:phase_u=state.turn-1+clampf(t/.64,0.,.51)
+ if carry:phase_u=state.turn-.47+.47*clampf((beat-.27)/.37,0.,1.)
+ var b=floori((phase_u+.48)*.5)%2!=0
+ var frame=swing(phase_u)
+ if state.turn==0 and phase in ["trap","hand","pick","prompt"]:frame=0.;b=false
+ if state.turn==0 and active and u<.53:frame=0.;b=false
+ if phase=="cast":frame=lerpf(paused_frame,0.,cast_intro)
+ if dual:
+  b=false
+  frame=16.*smoothstep(.44,1.3,duel_clock)
+  if post:frame=lerpf(frame,19.,smoothstep(0.,.08,elapsed))+61.*smoothstep(.09,1.08,elapsed)
+ for side in 2:
+  var total=state.foes if side else state.allies
+  var dr=-1 if side else 1
+  for j in total:
+   var chief=j==0
+   var rank=0 if chief else (1 if j<5 else (2 if j<9 else (3 if j<12 else 4)))
+   var row=ROWS[j]
+   var delay=0. if chief else (.018*j if rank==1 else .018*(j%4))
+   var local_advance=clampf(advance-.32*delay*sin(advance*PI),0.,1.)
+   var wind=sin(clock*3.4+j*2.7+side*.8)
+   var v=clampf(u-delay,0.,1.)
+   var prep=smoothstep(.17,.58,v)-smoothstep(.61,.95,v)
+   var thrust=smoothstep(.57,.99,v)
+   var off=(74. if chief else 86.+(rank-1)*77.+abs(row)*3.)
+   var rest=168.+rank*69.+abs(row)*6.
+   off=lerpf(rest,off,local_advance)
+   var key="Sentry"
+   var f=fposmod(clock*39+j*19+side*13,84.)
+   var k=1.24 if chief else .84
+   var retreat=0.
+   if dual:
+    k+=.18*duel_in*(1.-duel_out) if chief else 0.
+    off=lerpf(off,lerpf(rest,(146.-83.*smoothstep(.55,1.52,duel_clock)) if chief else rest+22.,duel_in),1.-duel_out)
+    if chief:
+     f=40.*smoothstep(.86,1.56,duel_clock)
+     key="Guard"
+     if post:
+      var lost=side==int(state.parry)
+      if lost:
+       retreat=(54. if not minimal else 16.)*smoothstep(.0,.18,elapsed)*(1.-smoothstep(.48,1.49,elapsed))
+       if side:key="Stagger";f=minf(70.,elapsed*51.)
+      elif side:f=lerpf(f,70.,smoothstep(.0,.73,elapsed))
+   elif phase=="reinforce" and side and j>=total-(1 if state.block else 4):
+    off+=570.*(1.-smoothstep(0.,1.6,elapsed))
+    key="Patrol";f=fposmod(clock*58+j*14,60.)
+   elif (active or phase in ["fall","warning","cast"]) and rank<2 and j<mini(state.foes,state.allies):
+    var rel=t-delay
+    var recover=1.-smoothstep(.015,.27,rel)
+    var counter=smoothstep(.005,.09,rel)*(1.-smoothstep(.09,.34,rel))
+    var is_struck=side if strong else side==state.turn%2
+    var push=32. if strong and side else (13. if is_struck else 5.)
+    if minimal:push*=.3
+    if state.turn>0:
+     retreat=push*counter
+     off-=(19. if chief else 15.)*recover
+    if active:
+     off+=prep*(9. if chief else 5.)-thrust*(19. if chief else 15.)
+     if carry and chief and not side:off+=14.*(1.-thrust)
+    key="Guard"
+    f=40.+30.*smoothstep(.02,.27,rel) if rel<.28 and state.turn>0 else 0.
+    if active and v>.46:f=40.*smoothstep(.46,.98,v)
+    if active and state.turn==0 and u<.44 and state.order!="duel":key="Patrol";f=fposmod(clock*56+j*14,60.)
+   elif advance>0. and advance<1.:
+    key="Patrol";f=fposmod(clock*56+j*14,60.)
+   elif rank>1 and active:
+    off+=wind*2.
+   var p=Vector2(640-dr*(off+retreat),398+DEPTH[j])
+   if chief and not side:
+    key="HanBasicB" if b else "HanBasicA"
+    f=frame
+   roster.append([p,side,j,k,key,f,1.,retreat])
+ previous_units=roster.duplicate()
+ if t<.24:
+  for old in fading:
+   var ghost=old.duplicate()
+   ghost[6]=1.-smoothstep(0.,.22,t)
+   ghost[0].x+=(1 if old[1] else -1)*19.*(1.-ghost[6])
+   roster.append(ghost)
+ roster.sort_custom(func(a,b):return a[0].y<b[0].y)
+ for unit in roster:
+  var p=unit[0]
+  var side=unit[1]
+  var j=unit[2]
+  var k=unit[3]
+  var opacity=unit[6]
   var chief=j==0
-  var k=(1.48 if dual else 1.24) if chief else .84
+  var ink=PINK if side else CY
   var pale=Color.WHITE if chief else (Color("c7f2ff") if side==0 else Color("ffb695"))
+  pale.a=opacity
   draw_set_transform(p,0.,Vector2(k,.33*k))
-  draw_circle(Vector2.ZERO,37.,Color("13120d78"),true,-1,true)
-  draw_arc(Vector2.ZERO,36.,0,TAU,44,obj[3],3.,true)
-  if chief:draw_arc(Vector2.ZERO,42.,0,TAU,44,Color(obj[3],.62),2.5,true)
+  draw_circle(Vector2.ZERO,40.,Color(.09,.07,.04,.25*opacity),true,-1,true)
+  draw_circle(Vector2.ZERO,28.,Color(.05,.05,.04,.34*opacity),true,-1,true)
+  draw_arc(Vector2.ZERO,36.,0,TAU,40,Color(ink,opacity*(.93 if chief else .63)),2.6,true)
+  if chief:draw_arc(Vector2.ZERO,42.,0,TAU,40,Color(ink,.56*opacity),2.,true)
   draw_set_transform(Vector2.ZERO)
-  if chief and not side:
-   var frame=fposmod(clock*20,10.)
-   if active:frame=u*53 if state.turn%2==0 else 53+u*27
-   if dual:frame=18.+smoothstep(.1,1.65,elapsed)*35.
-   actor("HanBasicB" if state.turn%4>=2 else "HanBasicA",frame,p,k,1,pale)
-  else:
-   var goin=active and state.turn==0 and state.order!="duel" and u<.8 or (phase=="reinforce" and side and j>=state.foes-(1 if state.block else 4))
-   var atk=active and obj[5]<2 or dual and chief
-   var key="Patrol" if goin else ("Guard" if atk else "Sentry")
-   var f=fposmod(clock*57+j*18,60 if goin else 84)
-   if key=="Guard":f=clampf((elapsed/1.65 if dual else u)*40.,0.,40.) if state.turn%2==0 else 40.+u*30.
-   if phase=="duel_end" and chief and state.parry:key="Stagger";f=minf(70.,elapsed*48.)
-   actor(key,f,p,k,-dr,pale)
- if since<.64:
-  flash(Vector2(640,336),since,1.5)
-  for i in [-2,-1,1,2]:flash(Vector2(640+i*14,360+i*61),since-.05*abs(i),.57)
-  if state.last_hit>0:say("−%d"%state.last_hit,782,282-since*60,36,GOLD)
-  if state.last_loss>0:say("−%d"%state.last_loss,490,282-since*60,36,PINK)
- if clock-effect<1.93:
-  var f=(clock-effect)/1.93
-  for i in 3:draw_arc(Vector2(592,373),68+f*173+i*10,-2.+f*7.,1.+f*7.,65,Color(CY,.8*(1.-f)),4+i*4,true)
- if phase=="duel_end":flash(Vector2(640,320),elapsed,2.2)
+  if unit[7]>0. or (chief and since<.24):dust(p,since,1 if side else -1,1.2 if chief else .63)
+  if chief and not side and opacity==1.:blade_glow(p,k,unit[5],b,carry or strong)
+  actor(unit[4],unit[5],p,k,1 if chief or side else -1,pale)
+ if post:
+  sparks(Vector2(640,318),elapsed,1.8,CY if state.parry else PINK)
+  if elapsed<.35 and state.parry:
+   var a=elapsed/.35
+   draw_arc(Vector2(584,315),53.+29.*a,-1.2,1.2,35,Color(CY,1.-a),5.-4.*a,true)
+ if t<.64:
+  sparks(clash_point,t,1.48 if strong else 1.05,CY if strong else GOLD)
+  for i in meets.size():sparks(meets[i],t-.018*(i+1),.58,GOLD)
+  var alpha=1.-smoothstep(.4,.61,t)
+  var y=186.-41.*(1.-pow(1.-t/.64,3.))
+  if state.last_hit>0:say("−%d"%state.last_hit,823,y,36,Color(GOLD,alpha))
+  if state.last_loss>0:say("−%d"%state.last_loss,457,y,36,Color(PINK,alpha))
+ if carry or strong:
+  var charge=smoothstep(.33,.64,beat) if carry else 1.
+  var dt=maxf(0.,clock-last_cast) if strong else 0.
+  var energy=charge*(1.-smoothstep(.01,.37,dt))
+  if not minimal and energy>.002:
+   var center=Vector2(564.+charge*118.+dt*402.,343.)
+   for i in 3:
+    var d=Vector2(1.,-.22+.065*i)
+    var end=center+Vector2(-i*24,16*i)
+    var length=(125.+charge*71.-i*19.)*(1.-smoothstep(.02,.40,dt))
+    for n in 12:
+     var z=n/12.
+     var start=end-d*length*z+Vector2.DOWN*z*z*16.
+     var next=end-d*length*(z+.09)+Vector2.DOWN*(z+.09)*(z+.09)*16.
+     var w=(1.-z)*energy
+     draw_line(start,next,Color(CY,.43*w),w*10.+.7,true)
+     draw_line(start,next,Color(PAPER,.95*w),w*2.+.4,true)
 func top():
  for j in 2:
   var mirror=-1 if j else 1
@@ -408,10 +582,17 @@ func reaction():
   say("적 4명 합류 · 기력 완충",805,511,20,GOLD)
  elif phase=="reinforce":notice("길목 차단" if state.block else "배수의 진","적 지원군 3명 저지    ·    1명 합류" if state.block else "적 4명 합류    ·    한결의 기력이 가득 찼다")
  elif phase=="cast":
-  band(canvas_area().position.x,225,canvas_area().size.x,254,Color("082135ed"),Color("082135e8"))
-  img(HAN2,415,350,244)
-  say("한결",766,306,28,MINT)
-  say("선봉 돌격",766,407,86,GOLD,BR)
+  var opening=smoothstep(0.,.16,elapsed)*(1.-smoothstep(.93,1.25,elapsed))
+  band(-2000,225,5280,254,Color("082135",.94*opening),Color("082135",.91*opening))
+  var shift=(1.-opening)*(0. if minimal else 64.)
+  var portrait=HAN2.get_size()
+  var side=portrait*244./maxf(portrait.x,portrait.y)
+  draw_texture_rect(HAN2,Rect2(Vector2(415.-shift,350.)-side*.5,side),false,Color(Color.WHITE,opening))
+  say("한결",766.+shift,306,28,Color(MINT,opening),DO,0)
+  say("선봉 돌격",766.+shift,407,86,Color(GOLD,opening),BR,0)
+  for dir in [-1,1]:
+   var y=352+dir*125
+   draw_line(Vector2(640-615*opening,y),Vector2(640+615*opening,y),Color(GOLD,.82*opening),1.5,true)
  elif phase=="line":
   var hot=state.power==100 and not state.skill
   var p=Vector2(640,603)
