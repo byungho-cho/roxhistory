@@ -257,6 +257,7 @@ func open(app,id:String,heading:String,message:String,actions:Array,dismiss:Call
   var detail_label:=caption(column,detail,Rect2(),19,Color("ffb092") if id=="new" else Color("ffdc92") if id=="intro" else accent,750)
   detail_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
   if id in ["new","intro"]:column.move_child(detail_label,0)
+ set_process_input(id in ["cinema","intro","record","film"])
  var bar:=HBoxContainer.new()
  bar.name="ModalActions"
  bar.position=Vector2(32,height-81)
@@ -354,6 +355,47 @@ static func feedback(b:Button,strong:bool)->void:
   f.chain().tween_callback(shine.hide)
  b.button_down.connect(press)
  if b is DemoButton:b.prompt_contact.connect(press)
+
+# Film controls may also read raw pointer releases. Capture a dialog button
+# before the underlying player, using the visible button's canvas coordinates.
+var film_button:Button
+var film_pointer:=-3
+
+func _input(event:InputEvent)->void:
+ if not is_visible_in_tree() or not has_node("ModalActions"):return
+ var mouse:bool=event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT
+ if not mouse and not event is InputEventScreenTouch:return
+ var id:int=-1 if mouse else event.index
+ if event.pressed and not event.canceled:
+  if film_button and film_pointer!=id:
+   get_viewport().set_input_as_handled()
+   return
+  for button in [close_button]+$ModalActions.get_children():
+   if not is_instance_valid(button) or not button.is_visible_in_tree() or button.disabled:continue
+   var point:Vector2=button.get_global_transform_with_canvas().affine_inverse()*event.position
+   if not Rect2(Vector2.ZERO,button.size).has_point(point):continue
+   get_viewport().set_input_as_handled()
+   film_button=button
+   film_pointer=id
+   button.set_pressed_no_signal(true)
+   button.prompt_contact.emit()
+   return
+ elif film_button and film_pointer==id:
+  get_viewport().set_input_as_handled()
+  var button:=film_button
+  release_film_button()
+  var point:Vector2=button.get_global_transform_with_canvas().affine_inverse()*event.position
+  if not event.canceled and not button.disabled and Rect2(Vector2.ZERO,button.size).grow(4.).has_point(point):
+   button.pressed.emit()
+
+func release_film_button():
+ if is_instance_valid(film_button):film_button.set_pressed_no_signal(false)
+ film_button=null
+ film_pointer=-3
+
+func _notification(what:int):
+ if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_VISIBILITY_CHANGED,NOTIFICATION_APPLICATION_PAUSED]:
+  release_film_button()
 
 func commit_action(host,action:Callable,confirm:bool,layer:Control)->void:
  if confirm:

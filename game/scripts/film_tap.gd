@@ -13,7 +13,11 @@ func _ready():
 
 # Leave the whole transport strip and a gap above it outside the pause target.
 func reserve_footer(bar:Control):
-	offset_bottom = minf(0.0,bar.position.y - 46.0 * bar.scale.y - get_parent_control().size.y)
+	# Replay bars can be siblings of a scaled, clipped video frame.
+	var local := get_parent_control().get_global_transform_with_canvas().affine_inverse() * bar.get_global_transform_with_canvas()
+	var limit := (local * Vector2(0,-88)).y
+	offset_bottom = clampf(limit - get_parent_control().size.y, -get_parent_control().size.y, 0.)
+	pointer = -1
 
 func _gui_input(event:InputEvent):
 	var mouse := event is InputEventMouseButton or event is InputEventMouseMotion

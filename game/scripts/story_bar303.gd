@@ -29,13 +29,15 @@ var fraction:=0.
 var age:=0.
 var reduced:=false
 var pointer:=-1
+var allow_seek:=false
 var next_button:HoldArea
 signal seek_to(value:float)
 
 func setup(parent:Control,low:bool,action:Callable=Callable(),seekable:=false):
 	name="StoryProgress303"
 	reduced=low
-	mouse_filter=MOUSE_FILTER_STOP if seekable else MOUSE_FILTER_IGNORE
+	mouse_filter=MOUSE_FILTER_STOP
+	allow_seek=seekable
 	if seekable:
 		mouse_default_cursor_shape=CURSOR_POINTING_HAND
 		accessibility_name="재생 위치 이동"
@@ -72,8 +74,12 @@ func fit(bounds:Rect2):
 	var inset:float = MIN_BOTTOM_PX/maxf(.01,pixels_per_unit)+MARK_RADIUS*factor
 	position=Vector2(bounds.position.x+64.*factor,bounds.end.y-inset-LINE_Y*factor)
 	if next_button:
-		next_button.position=Vector2(size.x+2,-19)
-		next_button.size=Vector2(107,minf(98.,49.+inset/factor))
+		fit_next(next_button)
+
+func fit_next(button:Control):
+	var local := button.get_parent_control().get_global_transform_with_canvas().affine_inverse() * get_global_transform_with_canvas()
+	button.position=local * Vector2(size.x,-44)
+	button.size=Vector2(116.,minf(148.,(get_parent_control().size.y-position.y)/scale.y+44.)) * local.get_scale()
 
 func update_time(value:float,delta:float):
 	fraction=clampf(value,0.,1.)
@@ -81,9 +87,12 @@ func update_time(value:float,delta:float):
 	queue_redraw()
 
 func _has_point(point:Vector2)->bool:
-	return Rect2(0,-18,size.x,96).has_point(point)
+	return Rect2(0,-44,size.x,148).has_point(point)
 
 func _gui_input(event):
+	if not allow_seek:
+		accept_event()
+		return
 	var mouse=event is InputEventMouseButton or event is InputEventMouseMotion
 	if not mouse and not (event is InputEventScreenTouch or event is InputEventScreenDrag):return
 	var id=-2 if mouse else event.index

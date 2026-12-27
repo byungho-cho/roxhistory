@@ -163,8 +163,9 @@ func add_fast_forward(parent: Control, app: Node, right: Rect2, edge_inset := -1
 	if edge_inset>=0.:
 		bar303.position=Vector2(212,820)
 		bar303.size=Vector2(1148,60)
-		fast.position=Vector2(1362,822)
-		fast.size=Vector2(98,60)
+		fast.position=Vector2(1362,800)
+		fast.size=Vector2(112,100)
+		pause_target.reserve_footer(bar303)
 	fast.arrows.modulate.a = .76
 	fast.released.connect(_release_fast)
 	hint = app.label(parent, "길게 눌러 2배속", 16, Color("ecd09b"))
@@ -227,9 +228,8 @@ func layout_first(view_size: Vector2, source_size: Vector2, speaker: Control) ->
 		if not bar303.refit_requested.has_connections():
 			bar303.refit_requested.connect(_refit_first.bind(source_size,speaker))
 		bar303.fit(screen_safe)
-		pause_target.offset_bottom=minf(0.,bar303.position.y-46.*bar303.scale.y-picture.end.y)
-		fast.size=Vector2(108,minf(98.,(screen_safe.end.y-bar303.position.y)/bar303.scale.y+19.))*bar303.scale
-		fast.position=bar303.position+Vector2(bar303.size.x,-19)*bar303.scale
+		pause_target.reserve_footer(bar303)
+		bar303.fit_next(fast)
 	hint.position = Vector2(controls.end.x - hint.size.x, fast.position.y - hint.size.y * .35)
 	var caption_bounds := picture.intersection(screen_safe)
 	if not caption_bounds.has_area():
