@@ -11,9 +11,12 @@ const Hearth=preload("res://assets/chief-retouch/l2.png")
 const House=preload("res://scripts/dawn210/art/hut_a.png")
 const Lookout=preload("res://scripts/dawn210/art/outpost.png")
 const old=Vector2(640,360)
-const names=["암사동","강 건너 마을","산들 마을","강나루","바위골 마을","전곡리","들녘 마을","솔숲 마을","물안개 마을","해오름 마을","동삼동"]
+var names=[]
+var rid=0
+var advance_key=0
+var arrive_anim=0.
 const Camp=preload("res://scripts/atlas212/campaign176.gd")
-var pts=Camp.route()
+var pts=[]
 var art=[]
 var view=Vector2(746,358)
 var z=1.22
@@ -29,7 +32,15 @@ var finger=-99
 var bg
 func _ready():
  var pieces=[preload("res://scripts/atlas212/post176_0.res"),preload("res://scripts/atlas212/post176_1.res"),preload("res://scripts/atlas212/post176_2.res")]
- art=[Hearth,pieces[0],pieces[1],pieces[2],Lookout,pieces[1],House,Hearth,House,Lookout,pieces[2]]
+ rid=orders.region_id()
+ names=Camp.STOPS[rid]
+ pts=Camp.route(rid)
+ var pier=preload("res://scripts/atlas212/towns178_0.res")
+ var watch=preload("res://scripts/atlas212/towns178_1.res")
+ var boats=preload("res://scripts/atlas212/towns178_2.res")
+ art=[[pieces[0],House,watch,pier,Lookout,pieces[1],House,Hearth,House,boats,pieces[2]],
+  [pieces[1],watch,Lookout,pier,Hearth,pieces[0],House,watch,Hearth,Lookout,pieces[2]],
+  [pieces[2],boats,pier,House,Lookout,pieces[1],watch,boats,House,Hearth,pieces[0]]][rid]
  refresh()
  bg=ColorRect.new()
  bg.show_behind_parent=true
@@ -61,13 +72,16 @@ func refresh():
  stamp=int(Time.get_unix_time_from_system())
  orders.advance(stamp)
  f=orders.front()
+ if f.d.last!=advance_key:
+  advance_key=f.d.last
+  arrive_anim=age
  if not f.sync(stamp).is_empty():
   if not orders.clock(stamp):
    f=orders.front()
    command("거점 정보를 저장할 수 없습니다")
  if age>=until:
   note="방어 실패  ·  최전방 거점을 되찾으세요" if f.d.alarm=="lost" else ("방어 성공  ·  최전방을 지켜냈습니다" if f.d.alarm=="held" else "정찰이 끝나면 24시간 안에 정비하거나 다음 마을을 통합하세요")
-  if f.target()<0:note="암사동 원정 완료  ·  10개 마을 통합"
+  if f.target()<0:note=names[0]+" 원정 완료  ·  10개 마을 통합"
  queue_redraw()
 func pos(v):
  return (v-view)*z+old
@@ -99,9 +113,9 @@ func segment(i,u):
  var a=pts[i-1]
  var b=pts[i]
  var mid=(a+b)*.5+Vector2(-1,1)*8.
- if i==1:mid=Vector2(572,246)
- if i==6:mid=Vector2(423,257)
- if i==9:mid=Vector2(618,428)
+ if rid==0 and i==1:mid=Vector2(572,246)
+ if rid==0 and i==6:mid=Vector2(423,257)
+ if rid==0 and i==9:mid=Vector2(618,428)
  return a.lerp(mid,u).lerp(mid.lerp(b,u),u)
 func plate(title,p,hot=false):
  var span=DO.get_string_size(title,0,-1,21).x+32
@@ -181,6 +195,12 @@ func _draw():
   var p=PackedVector2Array()
   for j in 25:p.append(pos(segment(i,j/24.)))
   if i<=n:
+   if i==n:
+    var k=smoothstep(0.,1.,age-arrive_anim)
+    if k<1.:
+     p=p.slice(0,maxi(2,ceili(k*25)))
+     draw_circle(p[-1],14.,GOLD,true,-1,true)
+     draw_arc(p[-1],29.+k*18,0,TAU,45,Color(GOLD,1.-k),4.,true)
    draw_polyline(p,Color("0567a343"),55.,true)
    draw_polyline(p,Color("064d6a"),7.,true)
    draw_polyline(p,Color("90e3ff"),3.,true)
@@ -189,6 +209,9 @@ func _draw():
    for j in range(0,24,4):draw_line(p[j],p[j+2],GOLD if i==next else DIM,2.5,true)
    if i==next:
     var u=fposmod(age*.52,1.)
+    var trip178=orders.record()
+    if orders.phase()=="out":
+     u=clampf((Time.get_unix_time_from_system()-trip178.depart)/(trip178.arrive-trip178.depart),0.,1.)
     var loc=pos(segment(i,1.-u if urgent else u))
     draw_circle(loc,8,Color("130f0cd9"),true,-1,true)
     draw_circle(loc,5,red if urgent else GOLD,true,-1,true)
@@ -212,6 +235,17 @@ func _draw():
    if j==2:pp.y+=22
    if j==4:pp.y+=4
    if j==5:pp.y+=14
+   if j==0:pp=p+Vector2(-107,6) if rid==1 else (p+Vector2(105,0) if rid==2 else p+Vector2(-103,9))
+   if rid==1 and j==1:pp=p+Vector2(-112,-5)
+   if rid==1 and j==4:pp=p+Vector2(103,6)
+   if rid==1 and j==6:pp=p+Vector2(-103,9)
+   if rid==2:
+    if j in [1,2,3]:pp=p+Vector2(109,0)
+    if j==4:pp=p+Vector2(99,0)
+    if j==5:pp=p+Vector2(97,7)
+    if j==6:pp=p+Vector2(110,-25)
+    if j in [7,8,9]:pp=p+Vector2(-100,6)
+    if j==10:pp=p+Vector2(109,29)
    plate(names[j],pp,j==next)
    if j==5 or j==10:label("중간 보스" if j==5 else "최종 보스",pp-Vector2(0,27),18,GOLD)
   else:
@@ -219,8 +253,8 @@ func _draw():
    label(str(j),p+Vector2(0,13),17,q)
  band174(0,0,1280,121,Color("071824f5"),Color("07182400"))
  label("해동여지도",Vector2(127,62),33)
- label("암사동 원정",Vector2(289,60),21,GOLD)
- label("암사동  ·  10개 마을",Vector2(1140,58),19,DIM)
+ label(names[0]+" 원정",Vector2(289,60),21,GOLD)
+ label(["강변과 들녘","협곡과 고갯길","해안과 뱃길"][rid]+"  ·  10개 마을",Vector2(1110,58),20,DIM)
  var x=804
  bevel(x,128,413,423,15,Color("163846fa"),Color("071925fd"),GOLD,1.7)
  bevel(x+7,135,399,409,10,Color.TRANSPARENT,Color.TRANSPARENT,Color("cfad6f66"))
@@ -236,7 +270,7 @@ func _draw():
   if mode!="idle":i=int(trip.target)
   label(names[i],Vector2(841,277),29,PAPER,0)
   tx("권장 Lv.%d"%Camp.RECOMMEND[i],1184,276,20,GOLD,1,2)
-  tx(Camp.TIPS[i],842,311,18,DIM)
+  tx(orders.tips(i),842,311,18,DIM)
   line(840,327,1180,327,LINE)
   tx("보병 %d / 10"%orders.standby(),842,361,20,PAPER)
   tx("곡식 %d"%orders.model.state.grain,1184,361,20,PAPER,1,2)
@@ -252,7 +286,7 @@ func _draw():
    var cost=orders.rules.cost
    label("곡식 %d   ·   목재 %d   ·   석재 %d"%[cost.grain,cost.wood,cost.stone],Vector2(1010,523),18,DIM)
  else:
-  img(Hearth,x+207,313,147)
+  img(art[0],x+207,300,146)
   label("모든 마을 통합",Vector2(x+207,438),36,GOLD)
   label("이웃 마을의 위협이 사라졌습니다",Vector2(x+207,493),22,PAPER)
  button("exit","지역 지도로",892,562,241,55,false,21)

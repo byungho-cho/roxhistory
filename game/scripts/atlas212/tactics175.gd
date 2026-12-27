@@ -9,6 +9,16 @@ static func deal(random,eligible=true):
  return hand
 var q
 var s={}
+const Route=preload("res://scripts/atlas212/campaign176.gd")
+static func zone(s,rid,i):
+ s.rid=rid
+ s.land=Route.LAND[rid][i]
+ s.cliff=(s.land==1 and i==5) or (rid==1 and i in [3,7])
+ s.tide=rid==2 and i in [3,7]
+ s.village=s.land==0 and i in [5,10]
+ s.shoreline=s.land==2 and i==10
+static func defended(s):
+ return s.effect in ["treaty","breach","siege","scout"] or (s.get("rid",0)==1 and s.effect=="volley")
 var rng=RandomNumberGenerator.new()
 func _init(order):
  q=order
@@ -21,6 +31,7 @@ func normalize():
  if not s.is_empty():
   if not s.has("site"):s.site=int(q.record().get("target",1))
   if not s.has("level"):s.level=int(HeroGrowth.read(q.model.state,"han").level)
+  if not s.has("rid") and q.has_method("region_id"):zone(s,q.region_id(),s.site)
   if s.mode=="hand":check_budget()
 
 # A previously saved hand can outlive the stock it was dealt against.
@@ -58,6 +69,7 @@ func init(seed_value=null):
  "morale":100,"spirit":100,"order":"","effect":"","outcome":"","parry":false,"block":false,"last_hit":0,"last_loss":0}
  s.site=int(t.target)
  s.level=int(t.get("level",HeroGrowth.read(q.model.state,"han").level))
+ if q.has_method("region_id"):zone(s,q.region_id(),s.site)
  s.cap=s.allies
  var surprise=rng.randi_range(1,100)
  s.loss=rng.randi_range(10,20) if surprise<=15 else 0
@@ -133,7 +145,12 @@ static func response(s,key):
  s.aid=true
  s.block=key=="cut"
  s.mode="line"
- var n=1 if s.block else (2 if s.get("shore",false) else 4)
+ var n=1 if s.block else (2 if s.get("shore",false) or s.get("locals",false) else 4)
+ if s.get("locals",false):
+  if s.block:s.spirit=maxi(1,s.spirit-12)
+  else:
+   s.rush=true
+   s.spirit=maxi(1,s.spirit-16)
  s.reinforced=n
  if s.get("shore",false) and not s.block:s.rush=true
  s.enemy+=s.u*n
@@ -163,8 +180,18 @@ static func calculate(s):
  if s.effect=="breach" and s.turn<=2:
   damage+=roundi(.50*s.u)
   taken=roundi(.25*taken)
- if s.get("site",0)==5 and s.turn<=2 and not s.effect in ["breach","fire","treaty","siege"]:
+ if (s.get("site",0)==5 or s.get("village",false)) and s.turn<=2 and not (s.effect=="fire" or defended(s)):
   damage=roundi(.55*damage)
+ var rid=s.get("rid",-1)
+ if s.get("cliff",false) and s.turn==3 and not defended(s) and s.effect not in ["shield","trap"]:
+  taken+=roundi(s.u*.29)
+  s.rocks=true
+ if s.get("tide",false) and s.turn==3 and not defended(s):
+  damage=roundi(.60*damage)
+  s.surge=true
+ if rid==1 and s.effect=="trap" and s.turn==3:damage+=roundi(.34*s.u)
+ if rid==2 and s.effect=="siege" and s.turn==1:s.spirit-=4
+ if rid==2 and s.effect=="breach" and s.turn==1:damage+=roundi(.30*s.u)
  if s.effect=="duel_win":damage=roundi(damage*1.14)
  match s.effect:
   "volley":
@@ -186,7 +213,9 @@ static func calculate(s):
    if s.allies<=5:damage=roundi(damage*1.70)
  if s.get("shore",false) and s.block and s.turn in [6,7,8]:
   taken=roundi(taken*.60)
- if s.has("rush") and s.turn in [6,7,8]:damage=roundi(1.45*damage)
+ if s.has("rush"):
+  var start=5 if s.get("locals",false) and s.site==5 else 6
+  if s.turn>=start and s.turn<start+3:damage=roundi((1.62 if s.get("locals",false) else 1.45)*damage)
  if s.skill and not s.has("cast"):
   damage+=roundi(.78*s.u)
   s.cast=s.turn
@@ -219,12 +248,22 @@ static func calculate(s):
  elif foe==0 or s.spirit<=0:s.outcome="victory"
  if s.outcome!="":s.mode="finish"
  elif s.turn==3 and s.effect=="alert" and not s.aid:s.mode="aid"
- elif s.get("site",0)==10 and s.turn==5 and not s.aid and not s.effect in ["siege","scout","treaty","breach"]:
+ elif s.get("village",false) and s.turn==(4 if s.site==5 else 5) and not s.aid and not defended(s):
+  s.mode="aid"
+  s.locals=true
+ elif s.get("shoreline",s.get("site",0)==10) and s.turn==5 and not s.aid and not defended(s):
   s.mode="aid"
   s.shore=true
 
 static func card(s,k):
  var a=CARDS[k].duplicate()
+ var rid=s.get("rid",-1)
+ if rid==1 and k=="volley":a=["고지 선점","선제","첫 합 화살비 · 1.25명분","목책·낙석·증원 차단","고갯길 확보","ffd687","궁수가 높은 곳을 먼저 차지했다"]
+ if rid==1 and k=="trap":a=["우회 기습","계략","3~5합 받는 피해 −70%","3합 추가 타격 · 사기 −8","낙석 회피","dab8ff","협곡 옆길에서 적의 배후를 친다"]
+ if rid==2 and k=="siege":a=["수송로 차단","교란","적 사기 −19","적 특수 공격 피해 −80%","풍랑·증원 차단","99e1ff","적의 보급선이 뱃길에서 막혔다"]
+ if rid==2 and k=="raid":
+  a[0]="야간 상륙"
+  a[6]="어둠을 타고 물길을 건넌다"
  if s.site in [5,10]:
   if k=="peace":
    a[0]="화친 교섭"
@@ -237,6 +276,9 @@ static func card(s,k):
    a[4]="목책 돌파" if s.site==5 else "상륙 차단"
   if s.site==5 and k in ["fire","siege"]:a[4]="목책 무력화"
   if s.site==10 and k in ["siege","scout"]:a[4]="해안 증원 차단"
+  var target="주민 지원 차단" if s.get("village",false) else ("낙석 차단" if s.site==5 else "상륙 차단")
+  if k in ["scout","siege","raid","peace"]:a[4]=("곡식 20  ·  " if k=="peace" else "")+target
+  if rid==2 and k=="raid":a[3]="첫 합 추가 타격 · 실패 시 증원"
  return a
 
 # Alliance supplies remain tied to ally()/integrate_river(), after return.

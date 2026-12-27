@@ -89,7 +89,7 @@ func selecting():
 var arena175
 var returning176=false
 func use_route176():
- return app.world_map_open and app.model.state.region=="amsa" and enabled() and (orders.phase()=="idle" or orders.integrated()) and (orders.testing() or app.model.era_phase()=="done")
+ return app.world_map_open and app.model.state.region in ["amsa","jeongok","dongsam"] and enabled() and (orders.phase()=="idle" or orders.integrated()) and (orders.testing() or app.model.era_phase()=="done")
 
 func show176():
  var order=preload("res://scripts/atlas212/campaign176.gd").new(app.model)
@@ -1008,7 +1008,7 @@ func _draw():
   button("atlas_far","전도 보기",30,foot,190,59,false)
   if use_route176():
    button("train_button","훈련소",284,foot,186,59,orders.standby()<March.SIZE)
-   button("amsa176","암사동 원정",516,foot,248,59,true)
+   button("amsa176",{"amsa":"암사동","jeongok":"전곡리","dongsam":"동삼동"}[app.model.state.region]+" 원정",516,foot,248,59,true)
    if joining<=0. and app.world_map.known():
     button("chapter_info","제6장  ·  단군왕검" if app.chapter_six_lock()=="" else "제6장 안내",799,foot,225,59,app.chapter_six_lock()=="",19)
    return

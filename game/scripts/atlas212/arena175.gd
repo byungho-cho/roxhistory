@@ -21,6 +21,14 @@ const Post10=preload("res://scripts/atlas212/post176_2.res")
 var cues=0
 var detail=""
 var caption176=""
+const PostA=preload("res://scripts/atlas212/post176_0.res")
+const Rock=preload("res://assets/environment/rock-v018.png")
+const Flotilla=preload("res://scripts/atlas212/towns178_2.res")
+const Jetty=preload("res://scripts/atlas212/towns178_0.res")
+const Tower=preload("res://scripts/atlas212/towns178_1.res")
+const Cliff=preload("res://scripts/atlas212/details178_1.res")
+const Willow=preload("res://scripts/atlas212/details178_0.res")
+const Pine=preload("res://scripts/atlas212/details178_2.res")
 var ground
 var units=[]
 var w
@@ -76,8 +84,14 @@ func reset(v,title):
  state=w.s
  place=title
  var i=state.site
- caption176=("중간 보스" if i==5 else ("최종 보스" if i==10 else "암사동 원정"))+"   ·   %02d / 10"%i if w.q.has_method("finish176") else "마을 출정"
- detail=Camp.TIPS[i] if w.q.has_method("finish176") else "마을 수비대"
+ if state.has("rid"):
+  var name178=Camp.HOMES[state.rid]+" 원정"
+  caption176=name178+"   ·   "+("중간 보스" if i==5 else ("최종 보스" if i==10 else "일반 거점"))+"   ·   %02d / 10"%i
+  detail=w.q.tips(i)
+  ground=load("res://scripts/atlas212/"+Camp.IDS[state.land]+"178.res")
+ else:
+  caption176="마을 출정"
+  detail="마을 수비대"
  match state.mode:
   "reveal":
    picked=state.hand[state.slot]
@@ -203,6 +217,10 @@ func scene_slice(tex,r,col):
  var sw=tex.get_height()*r.size.x/r.size.y
  draw_texture_rect_region(tex,r,Rect2((tex.get_width()-sw)*.5,0,sw,tex.get_height()),col)
 func art175(k,r,c):
+ if state.has("rid") and ((state.rid==1 and k in ["volley","trap"]) or (state.rid==2 and k in ["raid","siege"])):
+  scene_slice(WOODS if state.rid==1 else BANK,r,Color("dce1ee") if state.rid==1 else Color("738fc4"))
+  img({"volley":Tower,"trap":AXE,"raid":Flotilla,"siege":Jetty}[k],0,108,175)
+  return
  var tone=Color("8b8baf") if k in ["scout","raid","trap"] else (Color("ef8552") if k in ["fire","last","duel"] else Color("cfdbda"))
  scene_slice(WOODS if k in ["trap","raid","medic","fire"] else (BANK if k in ["scout","siege","horn","volley"] else SKY),r,tone)
  if k=="peace":
@@ -356,17 +374,62 @@ func canvas_area():
  var space=get_viewport_rect()
  return get_global_transform_with_canvas().affine_inverse()*space.grow(2.)
 func outpost():
- return Post5 if state.site==5 else (Post10 if state.site==10 else TOWN)
+ if state.has("rid"):
+  if state.site in [5,10]:return [PostA,Post5,Post10][state.land]
+  return [TOWN,Tower,Jetty][state.land]
+ return TOWN
 func field():
  var area=canvas_area()
- var size=Vector2(1610,1140)*maxf(1.,maxf(area.size.x/1580.,area.size.y/1080.))
- draw_texture_rect(ground,Rect2(Vector2(655,390)-size*.5,size),false,Color("f0e1ba"))
+ var size=Vector2(1290,860)*maxf(1.,maxf(area.size.x/1280.,area.size.y/844.))
+ var coast=state.get("land",0)==2
+ draw_texture_rect(ground,Rect2(Vector2(640,313 if coast else 410)-size*.5,size),false,Color("f9f3de"))
+ if state.has("land"):
+  match state.land:
+   1:
+    img(Cliff,144,152,316)
+    img(Cliff,1202,503,218)
+   2:
+    img(Pine,127,110,247)
+    img(Flotilla,1073+sin(clock*.9)*9,640+sin(clock*2.)*4,189)
+   0:
+    img(Willow,144,155,289)
+    img(Willow,1244,426,188)
  draw_rect(Rect2(area.position,Vector2(area.size.x,-area.position.y)),Color("031623f5"))
  draw_rect(Rect2(area.position.x,720,area.size.x,area.end.y-720),Color("041622e9"))
  img(outpost(),1042,151,293)
  band(area.position.x,0,area.size.x,218,Color("031623f5"),Color("06192300"))
  band(area.position.x,510,area.size.x,210,Color("07182400"),Color("041622e9"))
  field_motion()
+ if state.has("land") and phase in ["line","prompt","reinforce","fall"]:terrain178()
+
+func terrain178():
+ if not minimal:
+  for i in 19:
+   var p=Vector2(fposmod(131*i+clock*(22+i%5*11),1370)-45.,fposmod(83*i+clock*21.+sin(i+clock)*9.,780.))
+   var tint=[Color("ffe69080"),Color("ffab5477"),Color("d4f6ff90")][state.land]
+   draw_line(p,p+Vector2(3.+i%4,sin(i+clock*3)*3.),tint,2.,true)
+ if phase!="line":return
+ var age=clock-hit
+ if state.turn==2 and state.cliff and not Rules.defended(state) and state.effect not in ["shield","trap"]:
+  for i in 3:
+   var p=Vector2(483,261+i*68)
+   draw_set_transform(p,0.,Vector2(1,.45))
+   draw_circle(Vector2.ZERO,49,Color("ed471f40"))
+   draw_arc(Vector2.ZERO,48.,0,TAU,40,Color("ffba51"),3.,true)
+   draw_set_transform(Vector2.ZERO)
+   var a=smoothstep(.11+.07*i,.64,beat)
+   if a>0.:img(Rock,p.x+55*(1-a),p.y-310.*(1-a*a),64.*minf(a*5,1.))
+ if state.turn==3 and state.get("rocks",false):
+  for i in 3:
+   var p=Vector2(483,261+i*68)
+   dust(p,age,1,2.3)
+   sparks(p,age,.65,Color("ffd67a"))
+ if state.get("surge",false) and state.turn==3 and age<.62:
+  for i in 26:
+   var pt=Vector2(157.+i*22,572.-age*527.+sin(i*.42+age*11.)*16.)
+   draw_arc(pt,21,PI,TAU,16,Color(.6,.96,1.,.8*(1.-age/.62)),5.,true)
+ if state.turn<=2 and state.village and not Rules.defended(state) and state.effect!="fire":
+  img(Tower,1034,339,129)
 
 # Attack frames are indexed in leader_frames.json. Each two-hit clip reaches
 # full extension on frames 19 and 55. Keep simulation time independent of art.
@@ -700,18 +763,25 @@ func top():
  say(caption176+"   ·   "+str(state.turn+1)+"합" if phase=="line" else caption176,640,108,20,GOLD)
  if phase=="line":
   var hint=""
-  if state.site==5 and state.turn<2:
-   hint="목책 돌파" if state.effect in ["treaty","breach","siege","fire"] else "목책 방어   ·   피해 45% 감소"
-  if state.site==10 and state.turn<5 and not state.aid and state.effect!="alert":
-   hint="해안 증원 차단" if state.effect in ["treaty","breach","siege","scout"] else "해안 증원까지   %d합"%(5-state.turn)
+  if state.get("cliff",false) and state.turn<3:
+   hint="낙석 회피" if Rules.defended(state) or state.effect in ["trap","shield"] else "낙석까지   %d합"%(3-state.turn)
+  if state.get("tide",false) and state.turn<3:
+   hint="풍랑 회피" if Rules.defended(state) else "풍랑까지   %d합"%(3-state.turn)
+  if state.get("village",false) and state.turn<2:
+   hint="목책 돌파" if state.effect=="fire" or Rules.defended(state) else "목책 방어   ·   피해 45% 감소"
+  if state.site in [5,10] and state.land!=1 and not state.aid and state.effect!="alert" and (state.turn>=2 or state.land==2):
+   var name178="주민 지원" if state.village else "해안 증원"
+   hint=name178+" 차단" if Rules.defended(state) else name178+"까지   %d합"%((4 if state.site==5 else 5)-state.turn)
   if state.get("shore",false) and state.block and state.turn<=7:hint="방어진   ·   받는 피해 −40%%    %d합"%(8-state.turn)
-  if state.get("rush",false) and state.turn<=7:hint="역습   ·   공격력 +45%%    %d합"%(8-state.turn)
+  if state.get("rush",false):
+   var left=(8 if state.site==10 else 7)-state.turn
+   if left>0:hint="역습   ·   공격 +%d%%    %d합"%[62 if state.get("locals",false) else 45,left]
   if state.turn%4==2 and not state.skill and state.power==100:hint="다음 합에 돌격하면 강타 반격"
   if state.turn%4==3 and not state.skill:hint="적 강타 임박   ·   지금 돌격!" if state.power==100 else ("적 강타 무효" if state.effect=="scout" and state.turn==3 else "적 강타 임박")
   if state.get("timed",false) and state.cast==state.turn:hint="강타 반격 성공"+("   ·   매복 피해 절반 회복" if state.has("rallied") else "")
   if hint!="":
-   bevel(454,127,372,42,10,Color("071e30f0"),Color("0d202df0"),Color("a78a58"))
-   say(hint,640,156,21,MINT if "성공" in hint or "차단" in hint else GOLD)
+   bevel(454,118,372,40,10,Color("071e30f0"),Color("0d202df0"),Color("a78a58"))
+   say(hint,640,145,21,MINT if "성공" in hint or "차단" in hint else GOLD)
  if state.order in Rules.CARDS and phase=="line":
   var z=Rules.card(state,state.order)
   var cap=Color(z[5])
@@ -735,7 +805,7 @@ func reaction():
   notice("적의 매복!","이번 전투력   %d  →  %d     (−%d%%)"%[state.before,state.after,state.loss],PINK)
  elif phase=="prompt":
   if state.effect=="breach":notice("기습 성공","첫 두 합 선제 돌파   ·   받는 피해 75% 감소",MINT)
-  elif state.effect=="treaty":notice("교섭 성공","적 사기 −28   ·   "+("목책 무력화" if state.site==5 else "해안 증원 차단"),MINT)
+  elif state.effect=="treaty":notice("교섭 성공","적 사기 −28   ·   "+("주민 지원 차단" if state.get("village",false) else ("낙석 차단" if state.site==5 else "해안 증원 차단")),MINT)
   elif state.effect=="ambush":notice("기습 성공","수비대가 진형을 갖추기 전에 돌격한다!",MINT)
   elif state.effect=="standard":notice("정면 승부","한결의 지휘에 맞춰 진격한다")
   elif state.effect in Rules.CARDS:
@@ -755,14 +825,20 @@ func reaction():
   draw_rect(canvas_area(),Color("08111d96"))
   bevel(274,179,732,378,22,Color("40252a"),Color("0a1c29"),GOLD,2.)
   crest(HORN,Vector2(640,182),51,GOLD)
-  say("해안 증원" if state.get("shore",false) else "적 지원군 출현",640,300,56,PINK,BR)
-  say("바닷길로 적 2명이 상륙합니다" if state.get("shore",false) else "이웃 마을에서 적 4명이 달려옵니다",640,352,26)
+  var village=state.get("locals",false)
+  var coast=state.get("shore",false)
+  say("주민 지원병" if village else ("해안 증원" if coast else "적 지원군 출현"),640,300,56,PINK,BR)
+  say("목책 뒤에서 주민 2명이 합류합니다" if village else ("바닷길로 적 2명이 상륙합니다" if coast else "이웃 마을에서 적 4명이 달려옵니다"),640,352,26)
   button("cut","길목 차단",326,403,294,64,true,23)
   button("push","배수의 진",658,403,294,64,false,23)
-  if state.get("shore",false) and not state.skill:say("배수의 진을 선택하면 돌격 기력도 가득 찹니다",640,543,17,DIM)
-  say("적 1명 · 3합 피해 −40%" if state.get("shore",false) else "3명 저지 · 적 1명 합류",473,511,20,MINT)
-  say("적 2명 · 3합 공격 +45%" if state.get("shore",false) else "적 4명 합류 · 기력 완충",805,511,20,GOLD)
- elif phase=="reinforce":notice("길목 차단" if state.block else "배수의 진",("적 1명 합류   ·   세 합 동안 받는 피해 −40%" if state.get("shore",false) else "적 1명만 합류합니다") if state.block else ("적 2명 합류   ·   세 합 동안 공격 +45%" if state.get("shore",false) else "적 4명 합류   ·   한결의 기력이 가득 찼다"))
+  say("적 1명 · 적 사기 −7" if village else ("적 1명 · 3합 피해 −40%" if coast else "3명 저지 · 적 1명 합류"),473,510,20,MINT)
+  say("적 2명 · 3합 공격 +62%" if village else ("적 2명 · 3합 공격 +45%" if coast else "적 4명 합류 · 기력 완충"),805,510,20,GOLD)
+  if coast or village:say(("배수의 진  ·  적 사기 −6" if village else "배수의 진") + ("  ·  돌격 기력 완충" if not state.skill else ""),640,542,17,DIM)
+ elif phase=="reinforce":
+  var desc="적 %d명 합류"%state.get("reinforced",1)
+  if state.get("locals",false):desc+="   ·   "+("적 사기 −7" if state.block else "세 합 동안 공격 +62%")
+  if state.get("shore",false):desc+="   ·   "+("세 합 동안 피해 −40%" if state.block else "세 합 동안 공격 +45%")
+  notice("길목 차단" if state.block else "배수의 진",desc)
  elif phase=="cast":
   var opening=smoothstep(0.,.16,elapsed)*(1.-smoothstep(.93,1.25,elapsed))
   band(-2000,225,5280,254,Color("082135",.94*opening),Color("082135",.91*opening))
@@ -799,6 +875,7 @@ func result():
  var desc="수비대가 스스로 문을 열었습니다" if peace else ("아군 사기가 무너졌습니다" if loss and state.allies>0 else ("다시 병력을 모아야 합니다" if loss else ("적군이 무기를 내려놓았습니다" if state.foes else "적 수비대를 격파했습니다")))
  if loss and not state.get("invalidated",false):
   desc="정찰대로 매복을 막거나 강타에 맞춰 돌격하세요" if state.has("rallied") or state.loss>0 else ("화공이나 보급 차단으로 목책을 무너뜨리세요" if state.site==5 else ("정찰대나 보급 차단으로 상륙을 막아 보세요" if state.site==10 else "강타 직전에 선봉 돌격을 사용해 보세요"))
+ if loss and state.get("village",false):desc="정찰대나 보급 차단으로 주민 지원을 막아 보세요"
  if state.get("invalidated",false):desc="후방 거점을 먼저 되찾아야 합니다"
  say(desc,640,423,22,DIM)
  line(388,453,892,453,LINE)
