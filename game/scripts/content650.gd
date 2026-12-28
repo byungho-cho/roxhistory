@@ -2,7 +2,31 @@ extends CanvasLayer
 ## 00390. Never mount remote archives. The signed app supplies every allowed path and digest.
 const ROOT="user://chapters650/"
 const CDN="https://github.com/byungho-cho/roxhistory/releases/download/content-0.650.650/"
+const EXTRA_CDN="https://github.com/byungho-cho/roxhistory/releases/download/content-0.651.651/"
 const CHUNK=8388608
+const GOJOSEON=101
+const BANGUDAE=102
+const EXTRAS=[GOJOSEON,BANGUDAE]
+
+static func pack_ids():
+	return range(2,31)+EXTRAS
+
+static func caption(n:int)->String:
+	return data(n).title if n in EXTRAS else "제%d장"%n
+
+static func bundled(n:int)->bool:
+	if n not in EXTRAS:return false
+	var info=data(n)
+	for key in info.files:
+		if not ResourceLoader.exists(info.root+key):return false
+	return true
+
+static func extra_path(n:int,key:String)->String:
+	return data(n).root+key if bundled(n) else path(n,key)
+
+static func audio(file:String)->AudioStream:
+	if file.begins_with("res://") and ResourceLoader.exists(file):return load(file)
+	return AudioStreamOggVorbis.load_from_file(file) if FileAccess.file_exists(file) else null
 static var catalog:Dictionary={}
 static var valid:Dictionary={}
 var app
@@ -28,17 +52,19 @@ var job=""
 var resume_queue=false
 
 static func data(n:int)->Dictionary:
-	if catalog.is_empty():catalog=JSON.parse_string(FileAccess.get_file_as_string("res://data/content650.json"))
+	if catalog.is_empty():
+		catalog=JSON.parse_string(FileAccess.get_file_as_string("res://data/content650.json"))
+		catalog.merge(JSON.parse_string(FileAccess.get_file_as_string("res://data/extra_films.json")))
 	return catalog.get(str(n),{})
 
 static func folder(n:int)->String:
 	return ROOT+str(n)+"-"+str(data(n).sha).left(16)+"/"
 
 static func path(n:int,key:String)->String:
-	return folder(n)+key if n in range(2,31) and data(n).files.has(key) else ""
+	return folder(n)+key if n in pack_ids() and data(n).files.has(key) else ""
 
 static func ready_for(n:int)->bool:
-	return n==1 or valid.get(n,false)
+	return n==1 or valid.get(n,false) or bundled(n)
 
 static func video(file:String)->VideoStream:
 	if file.begins_with("res://") and ResourceLoader.exists(file):return load(file)
@@ -60,12 +86,12 @@ func _ready():
 	DirAccess.make_dir_recursive_absolute(ROOT)
 	data(1)
 	valid.clear()
-	for n in range(2,31):
-		if not data(n).is_empty() and DirAccess.dir_exists_absolute(folder(n)):queue.append(n)
+	for n in pack_ids():
+		if not ready_for(n) and not data(n).is_empty() and DirAccess.dir_exists_absolute(folder(n)):queue.append(n)
 	pump.call_deferred()
 
 func prefetch(n:int):
-	if n<2 or n>30 or n==current or ready_for(n) or queue.has(n):return
+	if not n in pack_ids() or n==current or ready_for(n) or queue.has(n):return
 	queue.append(n)
 	pump()
 
@@ -111,7 +137,8 @@ func download():
 	var end=mini(total,received+CHUNK)-1
 	request.download_file=temp(current)+".chunk"
 	request.body_size_limit=total
-	var code=request.request(base_url+item.name,["Range: bytes=%d-%d"%[received,end],"Accept-Encoding: identity"])
+	var endpoint=EXTRA_CDN if current in EXTRAS and base_url==CDN else base_url
+	var code=request.request(endpoint+item.name,["Range: bytes=%d-%d"%[received,end],"Accept-Encoding: identity"])
 	if code!=OK:finish(false,"네트워크 연결을 확인해 주세요.")
 
 func receive(result,code,headers,_body):
@@ -196,7 +223,7 @@ func _process(_dt):
 			n=current
 			var amount=received+(request.get_downloaded_bytes() if job=="network" else 0)
 			var total=int(data(n).size)
-			note.text="제%d장   %s   %d%%\n%.1f / %.1f MB   ·   남은 팩 %d개"%[current,"검증 중" if job in ["check","install"] else "다운로드",clampi(roundi(100.*amount/total),0,100),amount/1e6,total/1e6,queue.size()+1]
+			note.text="%s   %s   %d%%\n%.1f / %.1f MB   ·   남은 팩 %d개"%[caption(n),"검증 중" if job in ["check","install"] else "다운로드",clampi(roundi(100.*amount/total),0,100),amount/1e6,total/1e6,queue.size()+1]
 
 func finish(ok,reason=""):
 	var n=current
@@ -232,7 +259,7 @@ func ask(n:int,action:Callable=Callable(),everything=false):
 	callback=action
 	all=everything
 	var amount=0
-	for i in range(2,31):
+	for i in pack_ids():
 		if not ready_for(i) and (everything or i==n):amount+=maxi(0,int(data(i).size)-length_of(temp(i)))
 	popup=ColorRect.new()
 	popup.color=Color("020c14d9")
@@ -253,7 +280,7 @@ func ask(n:int,action:Callable=Callable(),everything=false):
 	var stack=VBoxContainer.new()
 	panel.add_child(stack)
 	stack.add_theme_constant_override("separation",18)
-	var title=app.label(stack,"전체 자료 받기" if all else "해동실록   ·   제%d장"%n,30,Color("f6cd80"))
+	var title=app.label(stack,"전체 자료 받기" if all else "해동실록   ·   "+caption(n),30,Color("f6cd80"))
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	note=app.label(stack,"%.1f MB를 받을까요?\n모바일 데이터가 사용될 수 있습니다."%(amount/1e6),21,Color("fff4e0"))
 	note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -270,7 +297,7 @@ func accept():
 	cancel.text="취소"
 	interactive=true
 	if all:
-		for i in range(2,31):prefetch(i)
+		for i in pack_ids():prefetch(i)
 	elif not ready_for(target) and current!=target:
 		queue.erase(target)
 		queue.push_front(target)

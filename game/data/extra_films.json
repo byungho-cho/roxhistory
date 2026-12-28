@@ -1,0 +1,36 @@
+{
+ "101": {
+  "title": "고조선 개막",
+  "root": "res://assets/dawn158/",
+  "files": {
+   "gojoseon.ogv": [
+    73035312,
+    "56f3cf1373da095c28bc21c9171d2b2648c9910083a329bf1bca0fbcc8abc741"
+   ],
+   "gojoseon_mix.ogg": [
+    666152,
+    "612e2ef2d4f02adb12c79992d1bc39f13d3aff4362b94514a0aa842f9a21a90c"
+   ]
+  },
+  "name": "gojoseon-c2260c1610d49f4b.bin",
+  "size": 73701464,
+  "sha": "c2260c1610d49f4b0b0d0f84c53c9aaa69eac0e7050852d266848e06fcc7a595"
+ },
+ "102": {
+  "title": "반구대 돌문 개방",
+  "root": "res://assets/video/bangudae/",
+  "files": {
+   "gate.ogv": [
+    57150339,
+    "20402ad3d5d8331562140d7d9ad411c62ad8991e7da654b3e8461573a854a981"
+   ],
+   "gate_mix.ogg": [
+    1195043,
+    "00d24ae5fa340ca49223541eab073ad4a3210b0eee89e340cd75e622eddd7df1"
+   ]
+  },
+  "name": "gate-4869cad463505aeb.bin",
+  "size": 58345382,
+  "sha": "4869cad463505aebc3adbe6b9bfcc5ec77bab85fe862489f8bd2fd3f3d76da58"
+ }
+}

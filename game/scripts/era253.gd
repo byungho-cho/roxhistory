@@ -329,6 +329,9 @@ func confirm162():
 	elif focused162 and viewed==1 and choosing:confirm_country()
 func confirm_country():
 	if busy or not focused162 or not choosing or intent or closed or viewed!=1 or not app.model.era_ready():return
+	if not app.packs.ready_for(app.packs.GOJOSEON):
+		app.packs.ask(app.packs.GOJOSEON,confirm_country)
+		return
 	intent=true
 	if not app.model.era_advance("intro"):
 		intent=false
@@ -388,6 +391,9 @@ func read_chapter(n:int):
 	b.disabled=not unlocked
 
 func revisit(ids):
+	if ids and ids[0]=="gojoseon" and not app.packs.ready_for(app.packs.GOJOSEON):
+		app.packs.ask(app.packs.GOJOSEON,revisit.bind(ids))
+		return
 	if ids and str(ids[0]).begins_with("end"):
 		var number=int(str(ids[0]).right(1))
 		if not app.packs.ready_for(number):
@@ -446,12 +452,14 @@ func play(index,fresh=false):
 	if clip=="origin303":
 		file=Opening303.video_path(1)
 		snd=Opening303.chapter_mix_path(1)
+	if clip=="gojoseon":
+		file=app.packs.extra_path(app.packs.GOJOSEON,"gojoseon.ogv")
+		snd=app.packs.extra_path(app.packs.GOJOSEON,"gojoseon_mix.ogg")
 	if clip.begins_with("end") and clip!="end1":
 		var chapter=int(clip.right(1))
 		file=Opening303.video_path(chapter,true)
 		snd=Opening303.chapter_mix_path(chapter,true)
-		if FileAccess.file_exists(snd):stem.stream=AudioStreamOggVorbis.load_from_file(snd)
-	elif ResourceLoader.exists(snd):stem.stream=load(snd)
+	stem.stream=app.packs.audio(snd)
 	film.stream=app.packs.video(file)
 	controls()
 	fit_movie()

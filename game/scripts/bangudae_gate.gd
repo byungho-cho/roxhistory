@@ -2,8 +2,8 @@ extends ColorRect
 
 # One entry per dungeon, not per room. Unlock/attempt policy stays with its owner.
 const ENTRIES := {
-	"bangudae":{"video":"res://assets/video/bangudae/gate.ogv",
-	"sound":"res://assets/video/bangudae/gate_mix.ogg",
+	"bangudae":{"video":"gate.ogv",
+	"sound":"gate_mix.ogg",
 	"seen":"bangudae_intro306_seen","length":81.375,"chapter":4,"title":"반구대 돌문 개방"}
 }
 var spec:Dictionary
@@ -28,6 +28,14 @@ static func replay(owner,id:String)->void:
 	launch(owner,id,true,Callable())
 
 static func launch(owner,id:String,readonly:bool,continuation:Callable)->void:
+	if not owner.packs.ready_for(owner.packs.BANGUDAE):
+		var previous=owner.model
+		var screen=owner.screen
+		owner.packs.ask(owner.packs.BANGUDAE,func():
+			if not is_instance_valid(owner) or owner.model!=previous or owner.screen!=screen:return
+			if readonly:replay(owner,id)
+			elif continuation.is_valid():enter(owner,id,GameState.gate_ready(owner.model.state),continuation,not owner.model.state.get("dungeon_run",{}).is_empty()))
+		return
 	var view=new()
 	view.app=owner
 	view.source_model=owner.model
@@ -104,11 +112,8 @@ func fit():
 
 func begin():
 	if closing or not is_inside_tree():return
-	if not ResourceLoader.exists(spec.video) or not ResourceLoader.exists(spec.sound):
-		finish(false)
-		return
-	movie.stream=load(spec.video)
-	mix.stream=load(spec.sound)
+	movie.stream=app.packs.video(app.packs.extra_path(app.packs.BANGUDAE,spec.video))
+	mix.stream=app.packs.audio(app.packs.extra_path(app.packs.BANGUDAE,spec.sound))
 	if not movie.stream or not mix.stream:
 		finish(false)
 		return

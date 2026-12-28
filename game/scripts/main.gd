@@ -226,6 +226,9 @@ var era_button:Button
 
 func show_era(mode:String,index:int=-1):
 	if modal or is_instance_valid(era_view):return
+	if mode=="intro" and not packs.ready_for(packs.GOJOSEON):
+		packs.ask(packs.GOJOSEON,show_era.bind(mode,index))
+		return
 	preload("res://scripts/era253.gd").new().open(self,mode,index)
 
 func tick_era():
