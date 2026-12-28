@@ -51,6 +51,7 @@ var final_scale:=1.
 func setup(host:Node)->void:
 	app=host
 	name="FirstGuide"
+	app.ayun.offer.call_deferred(self,"first_welcome")
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	calm=app.settings.get_value("app","reduce_motion",false)
@@ -200,6 +201,7 @@ func make_choice(skip:bool,rect:Rect2)->void:
 
 func select(skip:bool,key:ChoiceKey)->void:
 	if app.overlay!=get_parent() or app.tutorial_choice_made:return
+	app.ayun.clear()
 	chosen=key
 	elapsed=0.
 	if not calm:

@@ -24,6 +24,7 @@ static func show(a,i):
 	back.enable_art_feedback()
 	if not a.country_pick:
 		map.shortcut(e,true,a.library)
+		if not a.choosing:a.button(e,"HistoryAtlas","역사 탐방",Rect2(117,31,155,52),a.app.open_history,true,22)
 	map.preview_changed.connect(func(opacity):
 		var court=e.get_node_or_null("Court165")
 		if court:court.modulate.a=opacity)

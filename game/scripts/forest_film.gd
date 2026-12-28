@@ -18,18 +18,14 @@ func _ready() -> void:
 	color = Color.BLACK
 	z_index = 10
 	var source:=Playback.video_path(chapter_number)
-	if chapter_number!=6 or ResourceLoader.exists(source):
-		video.stream=load(source)
-	elif FileAccess.file_exists(source):
-		var movie:=VideoStreamTheora.new()
-		movie.file=source
-		video.stream=movie
+	video.stream=app.packs.video(source)
 	if not video.stream:
 		app.toast("영상을 열지 못했어요.")
 		queue_free()
 		return
 	get_parent().set_process(false)
 	get_parent().wildlife.pause(true)
+	if not app.test_mode and chapter_number<6:app.packs.prefetch(chapter_number+1)
 	app.sync_audio()
 	video.expand = true
 	video.mouse_filter = Control.MOUSE_FILTER_IGNORE

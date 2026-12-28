@@ -20,6 +20,7 @@ var instruction: Label
 func explain_step(index: int, line: String) -> void:
 	if current != index or not is_instance_valid(instruction) or instruction.text == line:return
 	instruction.text = line
+	if path_visible:app.ayun.guide_text(instruction,line)
 	instruction.add_theme_color_override("font_color",Color("fff9d2"))
 var rows: Dictionary = {}
 var shown_ids: Array[int] = []
@@ -444,7 +445,7 @@ func path_copy()->void:
 		var style:StyleBoxFlat=detail.get_node("Chapter"+str(i)).get_theme_stylebox("panel")
 		if style.bg_color!=tone:style.bg_color=tone
 	if idx<3:
-		if instruction.text.is_empty():instruction.text=["표시된 나무를 눌러 주세요.","표시된 바위를 눌러 주세요.","아래 ‘건설’을 눌러 주세요."][idx]
+		if instruction.text.is_empty():explain_step(current,["표시된 나무를 눌러 주세요.","표시된 바위를 눌러 주세요.","아래 ‘건설’을 눌러 주세요."][idx])
 		return
 	if not is_instance_valid(app.build_preview) or not is_instance_valid(app.first_book):return
 	var line:=""

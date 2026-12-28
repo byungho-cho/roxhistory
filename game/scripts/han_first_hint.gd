@@ -39,6 +39,7 @@ func _init()->void:
 
 func present_step(id:String,title:String,body:String,word:String,at:Vector2,button:=Rect2(),pushed:=false,sp:=-1.)->void:
 	if kind!=id:
+		if id=="village":get_tree().call_group("ayun650","offer",self,"first_hunt_invite")
 		kind=id
 		pulse=0.
 		heading.text=title

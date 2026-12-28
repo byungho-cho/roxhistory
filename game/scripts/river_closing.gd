@@ -1,8 +1,7 @@
 extends ColorRect
 signal return_to_result
 const Playback = preload("res://scripts/chapter_record_playback.gd")
-const VISUAL := "res://assets/video/chapter-five/closing_visual.ogv"
-const MIX := "res://assets/video/chapter-five/closing_mix.ogg"
+var chapter=5
 var app
 var video := VideoStreamPlayer.new()
 var playback: Playback
@@ -23,11 +22,11 @@ func _ready() -> void:
 
 func start() -> void:
 	if done or not is_inside_tree():return
-	if not ResourceLoader.exists(VISUAL) or not ResourceLoader.exists(MIX):
+	if not app.packs.ready_for(chapter):
 		finish(false)
 		return
-	video.stream = load(VISUAL)
-	if video.stream == null or load(MIX) == null:
+	video.stream = app.packs.video(Playback.video_path(chapter,true))
+	if video.stream == null:
 		finish(false)
 		return
 	speaker = app.button(self,"",toggle)
@@ -36,7 +35,7 @@ func start() -> void:
 	app.install_speaker_icon(speaker,true)
 	app.update_speaker_icon(speaker,app.settings.get_value("app","sound",true))
 	for state in ["normal","hover","pressed","focus"]:speaker.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	playback = Playback.new(video,app,5,true)
+	playback = Playback.new(video,app,chapter,true)
 	playback.add_skip_control(self,app,request_skip,Vector2(176,76))
 	playback.add_fast_forward(self,app,Rect2(0,0,152,76),0.,true)
 	playback.add_first_view_overlay(self)
@@ -65,7 +64,7 @@ func _process(delta: float) -> void:
 	if done or not playback:return
 	playback.set_suspended(app.modal or not app.application_active)
 	playback.tick(delta)
-	if not done:creation_note.visible=playback.held309
+	if not done:creation_note.visible=chapter==5 and playback.held309
 	if done or playback.suspended or playback.user_paused or playback.held309 or playback.bar303.pending_cut>=0.:return
 	stalled = stalled + delta if last_position == video.stream_position else 0.
 	last_position = video.stream_position

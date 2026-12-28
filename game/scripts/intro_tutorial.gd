@@ -1482,6 +1482,7 @@ func offer_farmer(key:String)->bool:
 	candidate.mouse_filter=MOUSE_FILTER_IGNORE
 	panel.add_child(candidate)
 	candidate.draw.connect(farmer_card)
+	app.ayun.offer(candidate,"first_farmer_offer")
 	var close:=DemoButton.new()
 	close.name="Later"
 	close.size=Vector2(50,50)
@@ -1554,6 +1555,7 @@ func confirm_farmer()->void:
 	field_key=farmer_key
 	just_assigned=true
 	phase_farm("done")
+	app.ayun.offer(self,"first_farmer_done")
 	move_view(app.model.building_position(farmer_key)-Vector2(0,81),1.55,1.18)
 
 # After the first delivery the invitation is optional. Never move the menu or seize input.

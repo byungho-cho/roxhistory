@@ -6257,6 +6257,7 @@ func show_result() -> void:
 		hunt_audio.update(false,true)
 		chapter_closing=preload("res://scripts/river_closing.gd").new()
 		chapter_closing.app=app
+		chapter_closing.chapter=ceili(app.chapter_one_story_number(app.hunt_stage)/10.)
 		add_child(chapter_closing)
 		chapter_closing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		# A closed window or a discarded battle also removes the movie.

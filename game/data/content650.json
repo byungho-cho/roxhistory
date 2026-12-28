@@ -1,0 +1,1297 @@
+{
+ "1": {
+  "files": {},
+  "duration": {
+   "opening": 146.666667,
+   "closing": 14.5
+  },
+  "relics": {}
+ },
+ "2": {
+  "files": {
+   "opening.ogv": [
+    66075048,
+    "b85466910cc16d2d30660e0a91d6293dff55f683113bddd17ec432147e2af21e"
+   ],
+   "opening.ogg": [
+    1418573,
+    "6ae363ba533529d2b1bdba42feef93d6b346aab051865e202196196faa7ba204"
+   ],
+   "closing.ogv": [
+    32800309,
+    "93a463f141197d1afcbc75b32f4678c31c973c7eb8a36aa02be03f2c4c41fc90"
+   ],
+   "closing.ogg": [
+    704908,
+    "d35999ce43ac5243d677e7eda1053f049aa7619d06fce3d4a58de168674f3aac"
+   ]
+  },
+  "duration": {
+   "opening": 111.875,
+   "closing": 34.0
+  },
+  "relics": {},
+  "size": 100998838,
+  "sha": "d807c392ce4efc6217f6c5916fb1387fae1880618c15b217e7e433872ed94c27",
+  "name": "chapter02.bin"
+ },
+ "3": {
+  "files": {
+   "opening.ogv": [
+    122037903,
+    "9aff60530794dda3869d0c5e466222dda3828e2a01496c878db61e2d40f08226"
+   ],
+   "opening.ogg": [
+    1358481,
+    "75e7f8fbe37c432fceb7d46cc74af92fe870bf5cadd54e156bce4f95e1edc8cb"
+   ],
+   "closing.ogv": [
+    45136539,
+    "6926afc8d7b5afda9b0d5a8222206c687cb120b7f132b8463fbbdbef8490df9f"
+   ],
+   "closing.ogg": [
+    615720,
+    "49850160ca044b44a4dcf70a0c0b5db263bc2af479d0e435173eb7baf1b0540d"
+   ]
+  },
+  "duration": {
+   "opening": 126.166667,
+   "closing": 31.0
+  },
+  "relics": {},
+  "size": 169148643,
+  "sha": "202d7b2d96061107ee837d5c8b158fcf4b4fdc2b4b4a876692611cc691c9b7a7",
+  "name": "chapter03.bin"
+ },
+ "4": {
+  "files": {
+   "opening.ogv": [
+    73953983,
+    "ea9ef224b5d184ff366dceaf34ce6c6acf14fb4f5d4124d830b709efc94a630b"
+   ],
+   "opening.ogg": [
+    1504590,
+    "2e5852ef3919251616a84f79891819f2d17b0fbc9d67270dfa8702defd715eed"
+   ],
+   "closing.ogv": [
+    64586356,
+    "2d877450003904cdb8cb2eb99a24e27a9a8b9d1b7520664836e2dcdd98457435"
+   ],
+   "closing.ogg": [
+    654439,
+    "6c1d57d836ef9fa42d7541585402071ccd5c7e5d165b8345f373e68f26cba2dc"
+   ]
+  },
+  "duration": {
+   "opening": 96.75,
+   "closing": 41.75
+  },
+  "relics": {},
+  "size": 140699368,
+  "sha": "aa1b18d461ded8eb2c0667428ec6e6422f8d822ef21ed070c7e471b04a3f79da",
+  "name": "chapter04.bin"
+ },
+ "5": {
+  "files": {
+   "opening.ogv": [
+    92875424,
+    "646dad15c87f0527b334d168cdecf8c65ad07983a52fbb3395e5353b8a93c08b"
+   ],
+   "opening.ogg": [
+    1180354,
+    "48d570d9e71e1eb3f140adf4162dbc516e58f8781cbd080ca4865666885e693e"
+   ],
+   "closing.ogv": [
+    13657265,
+    "93eb990aab9c4cee063087a906c357287cf376bf84f4d032a31f3229b4833c5b"
+   ],
+   "closing.ogg": [
+    471733,
+    "33facd13b945a6169cc33f32d271f21b6b0743b0107d24adadecdf66e9ec26c0"
+   ]
+  },
+  "duration": {
+   "opening": 109.5,
+   "closing": 32.25
+  },
+  "relics": {},
+  "size": 108184776,
+  "sha": "93448042cb2ff7bcad10252b29ee3a7242fb263b6bba54c9a988f897f31ae06e",
+  "name": "chapter05.bin"
+ },
+ "6": {
+  "files": {
+   "opening.ogv": [
+    26702656,
+    "047778c28d18f5df91b250f0f989c6bfc9b03ac26140edd3c36d9e4bce1b37b8"
+   ],
+   "opening.ogg": [
+    705777,
+    "cf8421aff96f08d202c665b10ee9b0899a05c747a3ba79724d87ed32037924d7"
+   ],
+   "closing.ogv": [
+    23181660,
+    "bf08bbe061d166f785d77f24481bc5ad5b34ae9c68caa68a40d7710f5715eec8"
+   ],
+   "closing.ogg": [
+    375595,
+    "ae7b1b559201f6d4cfd505b0cbc0cdced49022a7769af64d1a1746193690b023"
+   ],
+   "final_game_icon.png": [
+    289236,
+    "f3f5db96c6939ca7d99e371aacab133c503b2f1cce7d5baed3be7c323bda39d8"
+   ],
+   "final_reconstruction.png": [
+    312581,
+    "d845e16a1c3f020ccc9289d420bc4aec7d206c85cc579f1eea3620b0c4623398"
+   ],
+   "middle_game_icon.png": [
+    97840,
+    "27ae0809f5f5cf1b9a8c9f79e079d125aafb27f8ddfbf5617c2515060a4e3df3"
+   ],
+   "middle_reconstruction.png": [
+    105270,
+    "04d67d6c58198e094fd640608c5a9487c5e515b01942aac0c9e1df4bb97c258b"
+   ]
+  },
+  "duration": {
+   "opening": 89.791667,
+   "closing": 42.5
+  },
+  "relics": {
+   "middle": "비파형 동검",
+   "final": "거친무늬 거울"
+  },
+  "size": 51770615,
+  "sha": "07dba47d9c1737f4d04b60a658a402bd041b62bd0e14c02e3b6336b0e2a12355",
+  "name": "chapter06.bin"
+ },
+ "7": {
+  "files": {
+   "opening.ogv": [
+    31796628,
+    "0dca3fb5a0e6f4a55ca745e40da0bb1b80e6f876fc770858d62620c6b240ac15"
+   ],
+   "opening.ogg": [
+    559922,
+    "9d180d1e3dacd3e3f1ef9c309ca1f4a3aa704121c80ea01a12d33f5c86d9acc3"
+   ],
+   "closing.ogv": [
+    22856830,
+    "ab88784624654f4fc29e6eb580027fa6e4f1127d52b6a451c2bedbab3c1f0e6c"
+   ],
+   "closing.ogg": [
+    354454,
+    "116b2e42a1a16f07c2bc843156e792860b12410dfd5c763ba95d89580b6eba8c"
+   ],
+   "final_game_icon.png": [
+    84406,
+    "e6be1d6dcb64e1a1404a5f1084167107efd0dedc9b25bb12d5750777d0aacea5"
+   ],
+   "final_reconstruction.png": [
+    77715,
+    "515863a4e3a0fc7f151572d3526b75a92216f222458c70a2c51ee48cb020c3e3"
+   ],
+   "middle_game_icon.png": [
+    70211,
+    "33402427c11616ac07a3ab6b7dc684f0d8472ab3544ac195a43e6166beef8efb"
+   ],
+   "middle_reconstruction.png": [
+    69665,
+    "1e22536015cd833115661ec18fde707d8d5dc4c38b42be1e79f568026d1d5ff6"
+   ]
+  },
+  "duration": {
+   "opening": 72.333333,
+   "closing": 42.291667
+  },
+  "relics": {
+   "middle": "세형 동검",
+   "final": "명도전"
+  },
+  "size": 55869831,
+  "sha": "5a42ff152a4e2926217b24be697a8855728f0f14aff91ed72f682b24b87e822a",
+  "name": "chapter07.bin"
+ },
+ "8": {
+  "files": {
+   "opening.ogv": [
+    24282830,
+    "406a6578846b26bcd07c974e51a2f9b350fe808221802aa1c320460773324546"
+   ],
+   "opening.ogg": [
+    438454,
+    "8e7d7705c1428d26fc0a09a3639465a818c09d321170487a3990c18bc25cf43c"
+   ],
+   "closing.ogv": [
+    23085692,
+    "a980905724146751ad2a3ceee6265a065c02930b9897947bc83abc5cc337001e"
+   ],
+   "closing.ogg": [
+    407514,
+    "14b3e62e423e0bc5a693aae4a8c0bb9e807b10f0f1514b8b3e5b080f50d9300b"
+   ],
+   "final_game_icon.png": [
+    369541,
+    "230fe6d31bc1fc815378b6211dad0d5b8e867c17183c390ee179f9bad74c3987"
+   ],
+   "final_reconstruction.png": [
+    341148,
+    "f8ee4475d4e181bc40f678e65db5cecd3ab048c74e529d975d8042760b991f20"
+   ],
+   "middle_game_icon.png": [
+    194035,
+    "afb800d4e0fcde4c8b5a70d6d92aa43836013a6ef9fcf3b47de0f5315ca047b7"
+   ],
+   "middle_reconstruction.png": [
+    201616,
+    "59d8a6bae71a8ea783a6017477f043234598a252b98b3c45ced66da532e250ea"
+   ]
+  },
+  "duration": {
+   "opening": 61.208333,
+   "closing": 48.791667
+  },
+  "relics": {
+   "middle": "철제 도끼",
+   "final": "잔무늬 거울"
+  },
+  "size": 49320830,
+  "sha": "9bb3a175f7d147097e3a4a834d0d4e9938fab5a4fd4b3a464feb3ae3456fd39d",
+  "name": "chapter08.bin"
+ },
+ "9": {
+  "files": {
+   "opening.ogv": [
+    39183876,
+    "9f26ed7d56cc5560d73a8664c7188e1b33f6c2879f043a33678ae7c6a5dfa5ec"
+   ],
+   "opening.ogg": [
+    853263,
+    "7589b45c8f744e4913f47c47323fc18ea09ef3fd22d92b338a2bb04c3067ff71"
+   ],
+   "closing.ogv": [
+    8301126,
+    "ca8cf94a9086c04f48cc4956fbcc40a191e70e74b856bbe039192efe24e845f2"
+   ],
+   "closing.ogg": [
+    235290,
+    "428701cd70751424d4d901dc7622208f6e33d50f7f62a38b5312439a69b139ac"
+   ],
+   "final_game_icon.png": [
+    195906,
+    "d38da4e434fea4110e39a0b540fdccf3bf1fd7bfd4548dfb8146ed973f832021"
+   ],
+   "final_reconstruction.png": [
+    1220023,
+    "087bd96b6513ca16a0b30ab6f2bf35e95b8c7ea7e1b22449ce1512541b3f36fe"
+   ],
+   "middle_game_icon.png": [
+    183478,
+    "5aa6158e3686e4ade6db9bf15f875e3b40a5ea0f60f472a0a49ec2cf0d73c1b2"
+   ],
+   "middle_reconstruction.png": [
+    731122,
+    "202e4cd48e982857960e12053d1a627210565861b48c1dd6e280279474981c6c"
+   ]
+  },
+  "duration": {
+   "opening": 111.541667,
+   "closing": 29.75
+  },
+  "relics": {
+   "middle": "광개토대왕릉비 원석탁본",
+   "final": "고구려 제작 항아리(녹유소호)"
+  },
+  "size": 50904084,
+  "sha": "82563eb3ddb3952f4283f040da2983d4bab71754feb06de79724e4df3ae2d8c3",
+  "name": "chapter09.bin"
+ },
+ "10": {
+  "files": {
+   "opening.ogv": [
+    55305502,
+    "da4c8038a5556aa888a83e0ef8aced6174c43105517ac41c4d7886f4879ea4e7"
+   ],
+   "opening.ogg": [
+    1110637,
+    "7ba6f72972ae3b9fbdb116cba9e7a36c5c9217a440719cda69fb121e1781d54e"
+   ],
+   "closing.ogv": [
+    13708710,
+    "8dd66b84747fe6ba85dc64c3918ae6b77e3c0ebe1bcdcc39f4f528374ebf7b50"
+   ],
+   "closing.ogg": [
+    294671,
+    "fa45a99a6fee0fcad13ad50cb4ffa1e88dafd53d1bebe1542e7ed0ef0f753e71"
+   ],
+   "final_game_icon.png": [
+    144573,
+    "bbf94bbd8babb111787d3db7e78eb14cb43756060e1101a24e61346640b76b5e"
+   ],
+   "final_reconstruction.png": [
+    852113,
+    "7f48beeaa82a7472aa3a4aa3f4016c05112610cd93965ecc43f54113ef0cedee"
+   ],
+   "middle_game_icon.png": [
+    191949,
+    "19bb629e4cdbc98c0dcda6715e375d22ab130d7f92c2c6a133d3f8f9c0fce5fc"
+   ],
+   "middle_reconstruction.png": [
+    748367,
+    "c1e0bb32d533df30fa57b53d4ab91815448531bc40cb6e8169e604f8b451c79c"
+   ]
+  },
+  "duration": {
+   "opening": 115.291667,
+   "closing": 32.791667
+  },
+  "relics": {
+   "middle": "백제 세발접시",
+   "final": "청자 반구호"
+  },
+  "size": 72356522,
+  "sha": "94bc1468248ba0f8a7d3890815909a7763b2111720173af3506f65b25b10a48e",
+  "name": "chapter10.bin"
+ },
+ "11": {
+  "files": {
+   "opening.ogv": [
+    34761487,
+    "dd17b845165b7da5752a93a03f8788d53be272f753fbb2b61c713bc6a9586d57"
+   ],
+   "opening.ogg": [
+    785352,
+    "557789d8ed1155dd0a6a293afac6c6a88894a931e6305eeaf8fecf3fce2e92cd"
+   ],
+   "closing.ogv": [
+    15550788,
+    "2ff0d2e397e890ec4e2b6746210657e06d4751553bcb051972179de87a73e4f7"
+   ],
+   "closing.ogg": [
+    273902,
+    "4328002176dde1df8307d0e9c3b82af9ae60f77871e78b5504a7081c882ae4e1"
+   ],
+   "final_game_icon.png": [
+    165575,
+    "09738ddbd335d910e467a1869931d3665ac7354564deadb37c47a0c58bbfe63e"
+   ],
+   "final_reconstruction.png": [
+    505070,
+    "4a24d8e0f2492c09935ddd8349e9dff760157407eb59bc056b929b9afb4570fc"
+   ],
+   "middle_game_icon.png": [
+    251184,
+    "fc136c1b58881715eafcfbc7e325c903ca859975dee56deef1f9df3c61b982ca"
+   ],
+   "middle_reconstruction.png": [
+    1350120,
+    "eb342ca5aafa3abc3e5231670df22836d3d3819b1ea02b8edd48e6215391fa17"
+   ]
+  },
+  "duration": {
+   "opening": 93.208333,
+   "closing": 32.541667
+  },
+  "relics": {
+   "middle": "호우총 청동그릇",
+   "final": "천마총 금관"
+  },
+  "size": 53643478,
+  "sha": "0199a13b111c04c64bbb30bafcf888540b0910cd47f851628cf15798f5b3b867",
+  "name": "chapter11.bin"
+ },
+ "12": {
+  "files": {
+   "opening.ogv": [
+    44730557,
+    "df745e9c703f9c1ab54bce915def8917bb04c0b51a59c69f85861e80d56d33de"
+   ],
+   "opening.ogg": [
+    776106,
+    "052090850bc7177da3a38e04abadfa6b523357315b2f12af3511c5b0136a9782"
+   ],
+   "closing.ogv": [
+    18287769,
+    "59d66a9a3639a75628890cdeea6184eb4d3d285744ca4fc60638367dfc368922"
+   ],
+   "closing.ogg": [
+    383296,
+    "62cdb764e409fabfa1f63fd579ad7fdfb07c6e628da876bf25bb6ee6be6c692e"
+   ],
+   "final_game_icon.png": [
+    275134,
+    "ee45bcf5af9d4ef14102d55058714f1d52345e075ed5b172cdb938ec786e12b7"
+   ],
+   "final_reconstruction.png": [
+    1284748,
+    "cc0cb3269106de4d450d7f87f0c5d6b019978c0b43d0578994cb5113a12702d0"
+   ],
+   "middle_game_icon.png": [
+    120716,
+    "04df9d74bcee936dedfb2ccb0b1b7c959b5d40752e8b1cc51a936c67a4759bf0"
+   ],
+   "middle_reconstruction.png": [
+    497820,
+    "597635498fd9897425aaf85fd8f1cf2a3871c476feadee04026ff4a269a3e289"
+   ]
+  },
+  "duration": {
+   "opening": 85.458333,
+   "closing": 40.625
+  },
+  "relics": {
+   "middle": "덩이쇠(철정)",
+   "final": "화로모양 그릇 받침"
+  },
+  "size": 66356146,
+  "sha": "aa452df91fee3eb17c580d0ba6e5c48f7f0455765f94f1085c10c4ebd396f532",
+  "name": "chapter12.bin"
+ },
+ "13": {
+  "files": {
+   "opening.ogv": [
+    34848661,
+    "40a09b1286caa0bcc199a10f797e4ad27d4ac67b65eab7241e3e9945c08aa7bf"
+   ],
+   "opening.ogg": [
+    817293,
+    "cec5aeb242c73573d8253280d0a56ecca96038cf049acbcf820ea7dd16c8328f"
+   ],
+   "closing.ogv": [
+    10237622,
+    "7cf51f08a572aaaf5121b5290bcc9544c493fceb5ed4b0383d63981025e9daca"
+   ],
+   "closing.ogg": [
+    200419,
+    "d687d546900983757d6f8534ec9463282a5d8f6f8bf37cc7070b9995b850ef38"
+   ],
+   "final_game_icon.png": [
+    235471,
+    "1d3fe11dcefa83fca48428b485ee03197fc79d2d16b9d3208517b516e3442964"
+   ],
+   "final_reconstruction.png": [
+    1443780,
+    "089093a1468ca7383a0c0ec92e921ac947f0263b593a0824093bcbd26d7b039c"
+   ],
+   "middle_game_icon.png": [
+    164944,
+    "b1903276559e7f79425a583f9754121c662e2bc695be00b9d70be09c6843a7bb"
+   ],
+   "middle_reconstruction.png": [
+    1020548,
+    "b77e776d28a632b39d6b6ced4a8166ec3d118aea9c21551ef9a9b1cf23de67db"
+   ]
+  },
+  "duration": {
+   "opening": 98.125,
+   "closing": 25.958333
+  },
+  "relics": {
+   "middle": "북한산 신라 진흥왕 순수비",
+   "final": "무령왕릉 석수(진묘수)"
+  },
+  "size": 48968738,
+  "sha": "00d58d1252adac076a0233398b029058e44feac61324936c2685568ed2aa892e",
+  "name": "chapter13.bin"
+ },
+ "14": {
+  "files": {
+   "opening.ogv": [
+    28735868,
+    "ec469d3445f37fb2e52745458264c170b30876124c70a3ae28dc6381a602cfaf"
+   ],
+   "opening.ogg": [
+    861895,
+    "104442504d91230db3ecd024875e39306659c5c7c3c6a0a6a8d40e45af8ef2b6"
+   ],
+   "closing.ogv": [
+    11201993,
+    "88ce144abccae7eb248532fe86716591bae91b92034edb60c245d357104876d0"
+   ],
+   "closing.ogg": [
+    407420,
+    "5e881db04104e8d68ec5f1aaf293fa6301be4cbd924223316a13b586ff365f0e"
+   ],
+   "final_game_icon.png": [
+    257693,
+    "e6df86585e65c09760a545fdd010e335d695566c6f6d7b32c63a40191a4708e0"
+   ],
+   "final_reconstruction.png": [
+    969974,
+    "bc8ccea934c705d030186b95914c01e9f2cb274be4420fdf14e3ce6915148f20"
+   ],
+   "middle_game_icon.png": [
+    286846,
+    "990418b8b601208c145f0dfcd9cd57828155a15397fd9779bc4b12af1f710765"
+   ],
+   "middle_reconstruction.png": [
+    1043155,
+    "63f0928c1ea33788248f78fbaa656a3c9dd0eb6cb47cc92d78c8546b647d8416"
+   ]
+  },
+  "duration": {
+   "opening": 91.958333,
+   "closing": 41.458333
+  },
+  "relics": {
+   "middle": "비늘 갑옷(철제 찰갑)",
+   "final": "연가칠년명 금동불입상"
+  },
+  "size": 43764844,
+  "sha": "0f8613ffede1e0f35a4ea7dcd4fa28cdfc8af10f2aeaaedc3bfa56bc7c53befa",
+  "name": "chapter14.bin"
+ },
+ "15": {
+  "files": {
+   "opening.ogv": [
+    35871776,
+    "8a9725c879769bf754c42e379a0f18d0b9b6768494ffb27d726c819864058c00"
+   ],
+   "opening.ogg": [
+    592600,
+    "5cef28ea7aae2d79bae622404e3f98550da361a80fcf8831d4abd0474013b16e"
+   ],
+   "closing.ogv": [
+    29040558,
+    "699347dd6f20aa5d3ed498320cb7095ee62c7276ae8026c03bdf0428d717ee01"
+   ],
+   "closing.ogg": [
+    393242,
+    "27a44badb90c10551ff46635d1d37eeb8d6b83e817a7965370423e79dea9e277"
+   ],
+   "final_game_icon.png": [
+    274897,
+    "36fa3a109e1ff7eff1906a9f5a7855d036f1f833e50e96c9313b63987f1963fa"
+   ],
+   "final_reconstruction.png": [
+    1417769,
+    "46d2dcc630d7a5b2fe710c1e8ddbce8faa2f9424a0f16f0c8d203f1e34b8f8e1"
+   ],
+   "middle_game_icon.png": [
+    131571,
+    "b5f30c6b428c7a2541b39d5b3ff8336b078bfac3808746d58627bdc819d35bab"
+   ],
+   "middle_reconstruction.png": [
+    514013,
+    "1fd893acd0121310741b8da3b934156322e46272b130483d8b84484ae0db763b"
+   ]
+  },
+  "duration": {
+   "opening": 74.125,
+   "closing": 51.375
+  },
+  "relics": {
+   "middle": "백제 금동대향로",
+   "final": "부여 능산리사지 석조사리감(백제 창왕명)"
+  },
+  "size": 68236426,
+  "sha": "06bffdd40f5687083a32dc127a4544e87b4c55cda7dcff75da8799681d329764",
+  "name": "chapter15.bin"
+ },
+ "16": {
+  "files": {
+   "opening.ogv": [
+    27783047,
+    "a1e3dbe89388ce31734b3e21b107d7e897f808328cd5769e8d96e794e0c36330"
+   ],
+   "opening.ogg": [
+    584019,
+    "f437c3b30e367646f2f270107bb710d13de2173cd58d5d2fe0e4597a78f0d5ad"
+   ],
+   "closing.ogv": [
+    27336843,
+    "1a3e63157bef960b63c4dddef4737e75a025585ed4645369bfd3f0c41690fa92"
+   ],
+   "closing.ogg": [
+    416517,
+    "e020666541c4789b7771486c139dd62d5245656f5b9ca612f15920ab7e74d350"
+   ],
+   "final_game_icon.png": [
+    121438,
+    "d95f89d8a69ebba382ec86a5789f8d5e12adf7c32b248b32d5b8889f3206799e"
+   ],
+   "final_reconstruction.png": [
+    435390,
+    "47f48f3209df9d4c592abeafe06fd9981957def2b254234d5e30b8c5839e90a7"
+   ],
+   "middle_game_icon.png": [
+    216960,
+    "327ef26aca8add56afda2a099295ac7998a48b0e5dfbacb0eff5b32ad0ab1123"
+   ],
+   "middle_reconstruction.png": [
+    919163,
+    "dac6ab0551360a633fd791e958c999fcc9bdd911595f654283b2c58129d13793"
+   ]
+  },
+  "duration": {
+   "opening": 73.166667,
+   "closing": 56.375
+  },
+  "relics": {
+   "middle": "신라 문무왕릉비편",
+   "final": "금동초심지가위"
+  },
+  "size": 57813377,
+  "sha": "a477beb4686b897aa2258c1c495c1ce84d11b610ed12edd285afca9082838b4d",
+  "name": "chapter16.bin"
+ },
+ "17": {
+  "files": {
+   "opening.ogv": [
+    36822031,
+    "7bbc5e4ef0ee0df7e2c0917d293416812f5dba5b4873d48f003d61a27914609c"
+   ],
+   "opening.ogg": [
+    648878,
+    "d09ebe6eb8d9b2f86d946a43a25576f986c30e1611dd18125ccbe0e5843cffe7"
+   ],
+   "closing.ogv": [
+    26727465,
+    "af589633b6569e51b627d49d0fb4a90cfca657fd6bea902ca69cab4167c6e53d"
+   ],
+   "closing.ogg": [
+    359098,
+    "0e6448e7360b8236d515d7808db4f7a49f57673ce38b5fa82af3520ffcfd449b"
+   ],
+   "final_game_icon.png": [
+    139513,
+    "25b57a55761e94cf48b5c01e83501493c9714aec7fccbc7fe0c23e06acf3b6e9"
+   ],
+   "final_reconstruction.png": [
+    588643,
+    "6d7a8ed04a66c4d5cd043bb8c82438057c0ead818dcbc783067b45303195989b"
+   ],
+   "middle_game_icon.png": [
+    299944,
+    "c17823728deb33edb7e44182a975cea866576646c438a1054bc35b1c93c5988d"
+   ],
+   "middle_reconstruction.png": [
+    1323611,
+    "2a60b3d579a33c4123b4fd7e935d52c2db3b9fe9adc455ae8de15a16df6454de"
+   ]
+  },
+  "duration": {
+   "opening": 91.583333,
+   "closing": 40.25
+  },
+  "relics": {
+   "middle": "감은사지 서삼층석탑 금동 사리 외함",
+   "final": "금동용머리 한 쌍"
+  },
+  "size": 66909183,
+  "sha": "254fff9115a64c67abb53a319aec007b454d4db72070c312c0bb2395d90c543f",
+  "name": "chapter17.bin"
+ },
+ "18": {
+  "files": {
+   "opening.ogv": [
+    40525262,
+    "dbce51d18cd41ea675a054e1425ec8c291122db2bcb37b24989794315c45374c"
+   ],
+   "opening.ogg": [
+    689738,
+    "dee86596638c44f2690e1043749374ccef80eb0c5594388f7816b2a2ea9553cc"
+   ],
+   "closing.ogv": [
+    34739260,
+    "79f833ebd1e5bffca4e3bf484ae18317eb4277b199a90d27b88ca1fb5b76c9cf"
+   ],
+   "closing.ogg": [
+    472252,
+    "9e765e3d997fbb18c3dff69aa42d444a60c73112629d2861aa195c9074637d32"
+   ],
+   "final_game_icon.png": [
+    185249,
+    "acbe9f3282f25f3dbf9586cd1af7758b96e833da89bf0e6e71b6736f45507249"
+   ],
+   "final_reconstruction.png": [
+    865408,
+    "7d92710e8a51cd4ddb9d54903b17d922fc05437d11cde886f3b8afbb06ee5a9a"
+   ],
+   "middle_game_icon.png": [
+    309427,
+    "61285e15716a3a0a0b6b0287f5dfbf9c5cc80afbc0e9541104bd58544cc084b9"
+   ],
+   "middle_reconstruction.png": [
+    1697053,
+    "08e69825641fc0d4fbf02ebbe1abbd62168a518f36a428a956a3f6825293fd57"
+   ]
+  },
+  "duration": {
+   "opening": 75.708333,
+   "closing": 55.625
+  },
+  "relics": {
+   "middle": "발해 연꽃무늬 수막새",
+   "final": "발해 동 방울"
+  },
+  "size": 79483649,
+  "sha": "8107089458406012eb122c068021e55dd82258fa79af46bb997e6ae7ac9fc649",
+  "name": "chapter18.bin"
+ },
+ "19": {
+  "files": {
+   "opening.ogv": [
+    44664419,
+    "1bc8fbb7cf617187b63115f1566e610434b335f09cd13f42c61d6e6ab389f0d6"
+   ],
+   "opening.ogg": [
+    604104,
+    "71f2a9d2e1377f3e20eef3e7b3b70ee99f604875cba0ef72dd386c81f987eb71"
+   ],
+   "closing.ogv": [
+    39729701,
+    "ab0d7064a1ded867288b83a004a12b11c72f3d91fb0f4d9587f359e64724def3"
+   ],
+   "closing.ogg": [
+    440318,
+    "c97ac4f3a176e66c27e54718b88910a60c34780ecea009319ffe548192102509"
+   ],
+   "final_game_icon.png": [
+    123766,
+    "83d2a48e85994cb09829f5aacb49bc374065af8a2694c05f237789a16ebba84d"
+   ],
+   "final_reconstruction.png": [
+    600782,
+    "32950d48ff2dbbb986e5777e5f8e75ace032ca813a2d4d144c5c6f3ceea120e8"
+   ],
+   "middle_game_icon.png": [
+    235712,
+    "38bfa00c2dccecd19e24e03ee0e1ede27e72006c4effbd7e5cb10e0d253844ca"
+   ],
+   "middle_reconstruction.png": [
+    995616,
+    "d2532323fc992a68cef80662fbf4d2429be21cbff8892f3056eb4ad2fceab9c6"
+   ]
+  },
+  "duration": {
+   "opening": 70.625,
+   "closing": 52.291667
+  },
+  "relics": {
+   "middle": "성덕대왕신종",
+   "final": "갈항사 금동 사리병"
+  },
+  "size": 87394418,
+  "sha": "7ed37fa3146d255bee1de67d25601f19812ed13b7328476b011916d4f824d245",
+  "name": "chapter19.bin"
+ },
+ "20": {
+  "files": {
+   "opening.ogv": [
+    39580793,
+    "670b94d1fc5b15cc444543cb5cde713104748da30f04986514a36873466b2561"
+   ],
+   "opening.ogg": [
+    678501,
+    "3a615894a499c8e6cc61b66862d11129875ad0bef99b8e4c9a6240aa7a5e1265"
+   ],
+   "closing.ogv": [
+    21370057,
+    "3f872981ee3fc901fdb0d08723b4923241fd76f4ea610acb3d98281adb005536"
+   ],
+   "closing.ogg": [
+    324621,
+    "c47e1d7a3740c339d788cceecbb7cde86da25f0810f5162e8e5772f13e64c669"
+   ],
+   "final_game_icon.png": [
+    141110,
+    "f023b8361a0aefede5ced0eaf60b2dcf9b1073a936a1c6fcf14f45424ae7854e"
+   ],
+   "final_reconstruction.png": [
+    518654,
+    "dc6f6cc070e77011bb4dac7472535a963f3143b13ce1decd461e5cf7cd4a4a41"
+   ],
+   "middle_game_icon.png": [
+    181549,
+    "1e4522b4b089515ee6ac87f561b341eb562b4b169d1ec94693aefe00ef70ecd9"
+   ],
+   "middle_reconstruction.png": [
+    831965,
+    "506ce9ce16f1c2b3e465e68235f9ee1fed574b34da12f53ac68e59bdd85c6748"
+   ]
+  },
+  "duration": {
+   "opening": 74.666667,
+   "closing": 41.708333
+  },
+  "relics": {
+   "middle": "하동 쌍계사 진감선사탑비",
+   "final": "홍천 금동불입상"
+  },
+  "size": 63627250,
+  "sha": "130e99ab4424e98d6a5d145e042f8faefaa39479c2e24f137329c918bae7f5d9",
+  "name": "chapter20.bin"
+ },
+ "21": {
+  "files": {
+   "opening.ogv": [
+    23189801,
+    "03b6315076f34543e5a904d327863c93b861d66a439d8f2eb0cf0edf8dcb70ec"
+   ],
+   "opening.ogg": [
+    718968,
+    "6686b57d36c3f0cc8b2b3762ce67ac4ba29d069b2ebae330f01e871982a9073d"
+   ],
+   "closing.ogv": [
+    21196102,
+    "b0103b9758b30077ce90a35f6b31c3b1f5a2e43e636e8791df2d28457b9e117a"
+   ],
+   "closing.ogg": [
+    340616,
+    "c8462cc683b6819200664b875241265815d7bd8ead55108cf3723ab75b0952e2"
+   ],
+   "final_game_icon.png": [
+    208527,
+    "2c9e19e07d4caa1b1fc4a109f97f6b6b5e4cd4bb40df9fb9ac9a2f2819927a1b"
+   ],
+   "final_reconstruction.png": [
+    841863,
+    "61b7ad42a291f4df5e1a4f72e878931d989da2851ba294e7403f9e787bccb225"
+   ],
+   "middle_game_icon.png": [
+    113156,
+    "3baf3675325d0868eacb2b6905034f4061a7099aa58dacb0be9bcdb58b76645b"
+   ],
+   "middle_reconstruction.png": [
+    654481,
+    "7cd12101f863d5e97f005e58ed96fca396d4ed436498ea7f296dd576963b603b"
+   ]
+  },
+  "duration": {
+   "opening": 88.833333,
+   "closing": 38.791667
+  },
+  "relics": {
+   "middle": "초조본 대방광불화엄경 주본 권1",
+   "final": "성거산 천흥사명 동종"
+  },
+  "size": 47263514,
+  "sha": "47fe13e8e5029da73914127390203d47ebccccad36104e1ae489b6578b80d26d",
+  "name": "chapter21.bin"
+ },
+ "22": {
+  "files": {
+   "opening.ogv": [
+    28763316,
+    "1c5554c66ec767bbae580d638fceb5848e83d136552e9bebca5e1f657d5907e3"
+   ],
+   "opening.ogg": [
+    701385,
+    "da39ae3e52a065f9638f6adc72cc3b947972eda09dac227152bb4453ec919c50"
+   ],
+   "closing.ogv": [
+    24513935,
+    "d3a3e320dfb275c723997eebf4a3e8146ca07cb6c2b10296a4e2b58038cf63de"
+   ],
+   "closing.ogg": [
+    454360,
+    "edc625319e51646c513598dfb28ff8d1099bd43f44d85216aecc4e84d93834b1"
+   ],
+   "final_game_icon.png": [
+    109820,
+    "22a374057c9f6a64fcd463ba90456fad5a53f215df29a97afd8c38cf8d0fbf62"
+   ],
+   "final_reconstruction.png": [
+    414319,
+    "55572fbed5e0d9c6b7a16839a96493da4c652066a87c9d0c454bfe8d77908e14"
+   ],
+   "middle_game_icon.png": [
+    163131,
+    "f0785fc99271a2a425324585f92f0ef9812de60f769f161061bcee19470ccd03"
+   ],
+   "middle_reconstruction.png": [
+    874223,
+    "142f74923277cece6656cbdc6dce390b4cbbcb45e95bcecec36cfd3744e7e905"
+   ]
+  },
+  "duration": {
+   "opening": 77.583333,
+   "closing": 52.833333
+  },
+  "relics": {
+   "middle": "청자 ‘순화4년’명 항아리",
+   "final": "백자획화문완"
+  },
+  "size": 55994489,
+  "sha": "aa23745c6feb8f0f82335ad9aafe753a555e40fc8ecfae55f80bee30e52a0de3",
+  "name": "chapter22.bin"
+ },
+ "23": {
+  "files": {
+   "opening.ogv": [
+    20233405,
+    "30e7bc46baa6b0158c8da8ae216bf0c2d01148bec6b6ae39d5a9ef69722ace6b"
+   ],
+   "opening.ogg": [
+    653339,
+    "4c5e5e9ff4c04905e64beb26ef234970da31945f04aa724140d864a62f0465e9"
+   ],
+   "closing.ogv": [
+    17909570,
+    "4a1e670ea8c04060792df2d610307933e79f4f477a99ed27b5cd917ad180fa7f"
+   ],
+   "closing.ogg": [
+    455554,
+    "5b7273b13be1a5075ee05b31c86f1172c794b4b819d9d7f25b2604f53dedd980"
+   ],
+   "final_game_icon.png": [
+    141147,
+    "260ad902688322c1716490168ee0b28d374f1c5c0cba7cde56e7b15ddf77cbed"
+   ],
+   "final_reconstruction.png": [
+    479163,
+    "f49b990db372310c018f049d257343cc41bce787faaf76426138e4f7168cb9ed"
+   ],
+   "middle_game_icon.png": [
+    341197,
+    "4396f2bd6d9fa6bacd2c0938346ae2c425f08226b96d1b6ccfee135b32254058"
+   ],
+   "middle_reconstruction.png": [
+    1701768,
+    "5e5f26db0c4e717c5a9cf48c36474b8a901f11fc94b86ef1f48e9f73f9f2a7c6"
+   ]
+  },
+  "duration": {
+   "opening": 80.833333,
+   "closing": 47.583333
+  },
+  "relics": {
+   "middle": "‘고려국조’를 새긴 청동 거울",
+   "final": "청자 참외 모양 병"
+  },
+  "size": 41915143,
+  "sha": "52b4ac02a55ca761bb4d9d8ca7908fe0e92d2315d89d8e23145c72d3b2ebe14d",
+  "name": "chapter23.bin"
+ },
+ "24": {
+  "files": {
+   "opening.ogv": [
+    36907067,
+    "7c9a226562ead37e729a9b8452e93742c6141fa4353cb75cea37840f501821d6"
+   ],
+   "opening.ogg": [
+    776699,
+    "f5b6e59f4dd36c05ed9a1d252ea055ed717d5002189ea2749a3d4c593946d653"
+   ],
+   "closing.ogv": [
+    21320776,
+    "def8fc2a95a47f02a4d18e1b439871d3afc543d4cb0328b752e7f45b1c131e14"
+   ],
+   "closing.ogg": [
+    449486,
+    "2b05c14348ededdbf76cee6262fd7801b1b85e324d07409a237fea47b56fa2c4"
+   ],
+   "final_game_icon.png": [
+    175696,
+    "b3d07bfed2994a84122f05f0628f2c42d13d908528ecf0616f301d1ecab8d325"
+   ],
+   "final_reconstruction.png": [
+    1052061,
+    "bdb043205fa0c42c7712cdc589358dda162fba1fa762bcb2c2c9b040e35c2ea6"
+   ],
+   "middle_game_icon.png": [
+    134604,
+    "f8674f830d08af9f31da57484b3d74659206de02b5d38f2d4c22f38be3b6d822"
+   ],
+   "middle_reconstruction.png": [
+    601148,
+    "09d49ac25e58384e3603d11a9e5520dbd21f55e77d592030fc49227f0f463a77"
+   ]
+  },
+  "duration": {
+   "opening": 93.583333,
+   "closing": 45.333333
+  },
+  "relics": {
+   "middle": "청자 상감 구름 학무늬 매병",
+   "final": "청동 은입사 향완"
+  },
+  "size": 61417537,
+  "sha": "502438ac53611ac321f911f8da9337b2560ecf561450a6db78f4925e9cb68420",
+  "name": "chapter24.bin"
+ },
+ "25": {
+  "files": {
+   "opening.ogv": [
+    30606422,
+    "6353d6b4fd6c12208834181d53fd2b1a7b80d1d67156acc443e2f7321a4f6e25"
+   ],
+   "opening.ogg": [
+    722302,
+    "c35aa19b55b70423c811a152a1e80fcad70e21ede211c257aa443e6885962296"
+   ],
+   "closing.ogv": [
+    25397689,
+    "4ae3dbdcb105dde4d1aa83b222ae1c4a68a4fac34fd6aa4d4fd80c73ccc76c2e"
+   ],
+   "closing.ogg": [
+    431349,
+    "a4b6bcb2db0b986f2f8bcc9913397c687d86840a58d3a521e84b9ae28580a856"
+   ],
+   "final_game_icon.png": [
+    179074,
+    "4ee480392406df88f4005511628dd184a399126187ac5848fe53358610ea5827"
+   ],
+   "final_reconstruction.png": [
+    874903,
+    "d9ef8cb09f4293031b6f49ea9e91904bf9fd1170ad20414408ad1edc4e3f2586"
+   ],
+   "middle_game_icon.png": [
+    141476,
+    "d6764ffd128643c9b5e99b725a3b9728c0cd097bd7bbc6b27fdda7f979e9ae48"
+   ],
+   "middle_reconstruction.png": [
+    723334,
+    "ecf6197b832dc7f15abeb8915755d5abbd484f108a6c7c1034c92853154042b1"
+   ]
+  },
+  "duration": {
+   "opening": 87.333333,
+   "closing": 43.416667
+  },
+  "relics": {
+   "middle": "합천 해인사 대장경판",
+   "final": "청자 상감 국화·연꽃무늬 주전자"
+  },
+  "size": 59076549,
+  "sha": "56d54b973e4310d25c517a09b239c3eb1d6e21ca83a2cac97bbe4ccf6de0f484",
+  "name": "chapter25.bin"
+ },
+ "26": {
+  "files": {
+   "opening.ogv": [
+    26412642,
+    "2255702fa8580dcae84ea82386c754d8a33c2d6b13fc8163fd8231534cf11726"
+   ],
+   "opening.ogg": [
+    676127,
+    "3e9d302c38877394dde6d884230b1ca22ceb1abd1ab51d3d5ff8ba77f9eb3640"
+   ],
+   "closing.ogv": [
+    17756551,
+    "2eee9f490029529cafed53f050ebfd8cc1aefe23f6f2ba239eb53d5cec77ae96"
+   ],
+   "closing.ogg": [
+    327830,
+    "edcc88d4761c00f0d45aae999c1638b88a2078fed0d1bc522c631c7034441dc8"
+   ],
+   "final_game_icon.png": [
+    170828,
+    "f5f6ce1482e0652cfec03a22486ccdd460a3cce39cf2ec78df305151d4df965a"
+   ],
+   "final_reconstruction.png": [
+    908564,
+    "4301ebe112cc1e1b5a1ddd71d4a9e483a461b3f9720fa3121e89156fe38daf8a"
+   ],
+   "middle_game_icon.png": [
+    143134,
+    "0afcb7a6cb204e059b5ca34d6edc005af3aa7a13297ef23b5192bce63ee73aac"
+   ],
+   "middle_reconstruction.png": [
+    761472,
+    "c8ed4462eaa6529dc1dac9afcd1d0358c98bf7a85007955c081b43f7d0863818"
+   ]
+  },
+  "duration": {
+   "opening": 80.875,
+   "closing": 41.708333
+  },
+  "relics": {
+   "middle": "청자 상감 영모초화문 매병",
+   "final": "은제 용 모양 손잡이 잔"
+  },
+  "size": 47157148,
+  "sha": "133563d4e9e27812dcfc2ce7d0537137469cb5a8331cb35eb8b70f473c4f83d6",
+  "name": "chapter26.bin"
+ },
+ "27": {
+  "files": {
+   "opening.ogv": [
+    45033414,
+    "9a747eaa455b3db016a4acecdcba8eb951188591474cb470752e20a809572b28"
+   ],
+   "opening.ogg": [
+    760510,
+    "5e3be0173006f83c1d1b6fff5781ca3542b5f6791f16099da5756b9b066b69b7"
+   ],
+   "closing.ogv": [
+    28935120,
+    "86ebcaa7f00f3a5a57aec1c0af680ae0d7a3904a090026d6f1d3116e29af4a03"
+   ],
+   "closing.ogg": [
+    404010,
+    "9a87c749fac47a210444cb5db9834c9acb2e566e3bd9190aea825462983b18fb"
+   ],
+   "final_game_icon.png": [
+    90686,
+    "d9ab69bf53176eb9ec71973907487e2a6275278ffe9bef88623e55bda82dbfd7"
+   ],
+   "final_reconstruction.png": [
+    707259,
+    "5dd570e99ce1e4cdf35ffa7fe1b84b7d313e6269683db0bd99c115beebadfd11"
+   ],
+   "middle_game_icon.png": [
+    206617,
+    "3de0f465b1c38792a23ee016a2c2a79db404feffb69dc9811268dfd089be856a"
+   ],
+   "middle_reconstruction.png": [
+    1774106,
+    "7a4a846fa24b383d056e86b69df34eed156dbfa8652e7154df983c305f721fb1"
+   ]
+  },
+  "duration": {
+   "opening": 87.625,
+   "closing": 41.458333
+  },
+  "relics": {
+   "middle": "전(傳) 공민왕 천산에서의 수렵",
+   "final": "고려불화 수월관음도"
+  },
+  "size": 77911722,
+  "sha": "f3fd7620397c89e84c7ab2086ca6d2bc823afb81c1e6f63cc6da4a17578f3879",
+  "name": "chapter27.bin"
+ },
+ "28": {
+  "files": {
+   "opening.ogv": [
+    26498963,
+    "467dc6f65a925009217c68d64ab53356a2daccee4990218ede6d7e440f000542"
+   ],
+   "opening.ogg": [
+    628183,
+    "0a398b66403a99c95e96928524aabd119c6bfdf02fafb8e8134e454d4b3cfc45"
+   ],
+   "closing.ogv": [
+    30227655,
+    "a1fecb806771cbe7f9de97339e542928000f3894c5630d48302b2c5424823f02"
+   ],
+   "closing.ogg": [
+    427775,
+    "329f65afe75f84789b42ff27a351634224668da9e24ab93ed52ee21883db4ff0"
+   ],
+   "final_game_icon.png": [
+    166253,
+    "c79cb991cf58012fd70f8066d24084147d11f81255b6552e57847781adae9a26"
+   ],
+   "final_reconstruction.png": [
+    1061341,
+    "9cefaf38f2d0253394c38326cff4644a68d3decc6e2ed82e83fc1a90b7cf213c"
+   ],
+   "middle_game_icon.png": [
+    134190,
+    "55bb9b1d2943a98b59632ea924040c09581e6eef3d2db9076f154fa64db336f1"
+   ],
+   "middle_reconstruction.png": [
+    954242,
+    "18267bffc7e2b0de365b6eae350c8adde5c45f0c4bd44bfa7b1e2b53bd501bfb"
+   ]
+  },
+  "duration": {
+   "opening": 77.166667,
+   "closing": 53.5
+  },
+  "relics": {
+   "middle": "이성계 발원 사리기",
+   "final": "이성계 발원 은제 도금 사리감"
+  },
+  "size": 60098602,
+  "sha": "5dd5b86e8778213eb38e2a6e4079402952c899a6e475404668273c8c4e35ea41",
+  "name": "chapter28.bin"
+ },
+ "29": {
+  "files": {
+   "opening.ogv": [
+    29187108,
+    "acd070dfb3d38fb1811659de882af4f64bee8c14c8db9695307cc78eb658c404"
+   ],
+   "opening.ogg": [
+    567890,
+    "b021d3e5ebb2292b70c3fa61561e393f2761d1124efcce2e5bbcc22a6f424fae"
+   ],
+   "closing.ogv": [
+    18966752,
+    "708d62246ec2f716b7c0c433cea05030b83b7df5065a0862c7387c6ad1187179"
+   ],
+   "closing.ogg": [
+    414864,
+    "205fd81c0b1630989c52fb2c42a2d3faf8b9a6e90d1adb7a4a1e919994efeb08"
+   ],
+   "final_game_icon.png": [
+    143689,
+    "18912137842ddea735de56ce35589628f685db7083f3712e4dd2eec42d952b47"
+   ],
+   "final_reconstruction.png": [
+    1363348,
+    "08877c511b816ce2140651ad0edb87a2d70046751da9334ecb2ede3fee32f34d"
+   ],
+   "middle_game_icon.png": [
+    168511,
+    "e59a196a894b97fc462b2ad14c54e8d512a4783fa92811569f0920b6d39813f3"
+   ],
+   "middle_reconstruction.png": [
+    1428527,
+    "6ec7fe20d29542d5ea8fd0b6ab77546ed819c1fdcc4498cfe12e5d2f5a237aae"
+   ]
+  },
+  "duration": {
+   "opening": 71.416667,
+   "closing": 56.958333
+  },
+  "relics": {
+   "middle": "분청사기 상감 모란 무늬 납작병",
+   "final": "태조 어필각석"
+  },
+  "size": 52240689,
+  "sha": "e7f693dc109a2aabf84b1a474096c2b9b3d7c1521599260679814851c094e14f",
+  "name": "chapter29.bin"
+ },
+ "30": {
+  "files": {
+   "opening.ogv": [
+    22645088,
+    "f62e2ecfa27dd0f8528c087507c73a4bb4abd843b41f05d4fa41b653f04be0cf"
+   ],
+   "opening.ogg": [
+    633826,
+    "9ab6039640bf5bfe45a6d5a7627fd7375af12541f21b31c7b6c6e3ebacac628e"
+   ],
+   "closing.ogv": [
+    25076175,
+    "90774c1d8050c65715711c69115b0db47ff78c6ed9c9d73ab713582d6c081666"
+   ],
+   "closing.ogg": [
+    445376,
+    "d3cbca62c49fc2d7ed280d2ca183e53ce522e0679c79e12bef6c0044a40a47be"
+   ],
+   "final_game_icon.png": [
+    224677,
+    "18f22b2960204f78b36cda3a800ab1ea1c5a0016e66bb789d47b03e178349437"
+   ],
+   "final_reconstruction.png": [
+    1475942,
+    "8e4bae264cb7d249defcfdddd7dedd2724f59bce46eb6c029e8f6a1d989a02b3"
+   ],
+   "middle_game_icon.png": [
+    257567,
+    "32166a560df32a9a9e3385905329e21f6eb2a04fd3af18e93879c3e58a5eb97e"
+   ],
+   "middle_reconstruction.png": [
+    1302133,
+    "141f8a6cd4e542d1190e7c3735f19ebbb5af21f12e48fa8b7303c9e3d51984a9"
+   ]
+  },
+  "duration": {
+   "opening": 83.416667,
+   "closing": 53.875
+  },
+  "relics": {
+   "middle": "앙부일구(해시계)",
+   "final": "창경궁 자격루 항아리"
+  },
+  "size": 52060784,
+  "sha": "5ca0190cdb647abd8d420254f99fcb05ec66e65e3630b6fe63c95125542ae572",
+  "name": "chapter30.bin"
+ }
+}

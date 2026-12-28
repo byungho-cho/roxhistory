@@ -409,6 +409,8 @@ func _ready() -> void:
 	study_controls.add_child(book_navigation)
 	var close := QuestRewards.gold_button(app,study_controls,"HaedongStudyClose",STUDY_CLOSE_RECT,_leave_study)
 	QuestRewards.caption(app,close,"닫기",Rect2(Vector2.ZERO,STUDY_CLOSE_RECT.size),21,Color("4e321a"))
+	var history=QuestRewards.gold_button(app,study_controls,"HistoryAtlas",Rect2(989,879,230,47),app.open_history)
+	QuestRewards.caption(app,history,"역사 탐방",Rect2(0,0,230,47),22,Color("4e321a"))
 	var shelf=QuestRewards.gold_button(app,study_controls,"Atlas161",Rect2(1244,879,226,47),func():
 		if current_book<0 and not animating:app.show_era("book"))
 	QuestRewards.caption(app,shelf,"해동여지도",Rect2(0,0,226,47),22,Color("4e321a"))
@@ -680,6 +682,10 @@ func _save_book_position() -> void:
 	if current_book == 1: app.settings.set_value(PREFS, "relic_page", bogam_selected)
 	app.settings.save(app.prefs_path)
 
+static func history_art(key:String)->Texture2D:
+	if key=="handaxe":return preload(ART+"relic-handaxe.png")
+	return FigmaArt.texture("pottery")
+
 static func _relic_found(state: Dictionary, chapter_index: int, index: int) -> bool:
 	if chapter_index!=0 or index not in [0,1,2]:return false
 	if index==0 and state.get(HuntChapterOneCatalog.INTRO_HAND_AXE_KEY,false):return true
@@ -890,7 +896,10 @@ func _records() -> void:
 var skipped_ahead:=false
 func _play_record() -> void:
 	if animating or is_instance_valid(player) or not _can_play(): return
-	var stream := load(CHAPTER_RECORD_PLAYBACK.video_path(chapter+1)) as VideoStream
+	if not app.packs.ready_for(chapter+1):
+		app.packs.ask(chapter+1,_play_record)
+		return
+	var stream := app.packs.video(CHAPTER_RECORD_PLAYBACK.video_path(chapter+1)) as VideoStream
 	if stream == null:
 		app.toast("인트로를 불러오지 못했어요.")
 		return
@@ -1014,6 +1023,7 @@ func sync_record_playback() -> void:
 func _process(delta: float) -> void:
 	if is_instance_valid(study_controls) and study_controls.has_node("Atlas161"):
 		study_controls.get_node("Atlas161").visible=current_book<0 and not animating
+		study_controls.get_node("HistoryAtlas").visible=current_book<0 and not animating
 
 	if is_instance_valid(yeol_screen):
 		_tick_yeol(delta)

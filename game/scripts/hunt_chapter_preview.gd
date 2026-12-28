@@ -478,6 +478,9 @@ func _draw() -> void:
 func _play_entry()->void:
 	var app = get_parent().app
 	if chapter>5 or not _can_view_intro() or app.modal or app.hunt_preparing or has_node("ForestFilm"):return
+	if not app.packs.ready_for(chapter+1):
+		app.packs.ask(chapter+1,resume_film.bind(chapter))
+		return
 	replay.release_focus()
 	wildlife.activity()
 	var film = Film.new()
@@ -487,6 +490,9 @@ func _play_entry()->void:
 	add_child(film)
 	film.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+
+func resume_film(index):
+	if is_inside_tree() and index==chapter:_play_entry()
 
 func _prepare_six(route:int)->void:
 	if not is_inside_tree() or chapter!=5:return

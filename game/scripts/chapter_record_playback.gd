@@ -2,22 +2,15 @@ extends RefCounted
 
 const StoryBar := preload("res://scripts/story_bar303.gd")
 const Caption := preload("res://scripts/chapter_record_caption.gd")
-const FOLDERS := ["chapter-one", "chapter-two", "chapter-three", "chapter-four", "chapter-five"]
+const Packs=preload("res://scripts/content650.gd")
 static func video_path(chapter: int, closing:=false) -> String:
-	if chapter < 1 or chapter > 8:return ""
-	if chapter >= 6:return "res://intro168/chapter%d%s_visual.ogv" % [chapter, "_closing" if closing else ""]
-	if chapter == 5 and closing:return "res://assets/video/chapter-five/closing_visual.ogv"
-	if chapter == 1: return HuntChapterOneCatalog.INTRO_VIDEO_PATH
-	return "res://assets/video/%s/chapter%d_visual.ogv" % [FOLDERS[chapter - 1], chapter]
-
+	if chapter==1:return "res://assets/dawn158/end1.ogv" if closing else HuntChapterOneCatalog.INTRO_VIDEO_PATH
+	return Packs.path(chapter,"closing.ogv" if closing else "opening.ogv")
 
 static func chapter_mix_path(chapter: int, closing:=false) -> String:
-	if chapter < 1 or chapter > 8:return ""
-	if chapter >= 6:return "res://intro168/chapter%d%s_mix.ogg" % [chapter, "_closing" if closing else ""]
-	if chapter == 5 and closing:return "res://assets/video/chapter-five/closing_mix.ogg"
-	return "res://assets/video/%s/chapter%d_%s.ogg" % [FOLDERS[chapter - 1], chapter, "mix" if chapter==5 else "voice"]
+	if chapter==1:return "res://assets/dawn158/end1_mix.ogg" if closing else "res://assets/video/chapter-one/chapter1_voice.ogg"
+	return Packs.path(chapter,"closing.ogg" if closing else "opening.ogg")
 
-# Opening and closing durations in seconds, from the 24 fps masters.
 const INTRO168_TIMES := {
 	6: [80.75, 42.5],
 	7: [1519.0 / 24, 1015.0 / 24],
@@ -85,15 +78,20 @@ var picture_duration := DURATION
 func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := false) -> void:
 	video = video_player
 	hold_at_end=chapter>=5
-	sections=StoryBar.ENDINGS[chapter] if finale else StoryBar.OPENINGS[chapter]
+	sections=(StoryBar.ENDINGS if finale else StoryBar.OPENINGS).get(chapter,[])
 	next_after=Time.get_ticks_msec()+240
 	motion_enabled = not app.reduced_ui_motion()
 	hint_claim = app.claim_chapter_record_hold_hint
-	assert(chapter in [1,2,3,4,5] or INTRO168_TIMES.has(chapter))
+	assert(chapter>=1 and chapter<=30)
 	var timeline := chapter_timeline(chapter, finale)
 	if finale:timeline["title_ends"]=0.
 	cues = timeline.cues
 	picture_duration = float(timeline.picture_duration)
+	if sections.is_empty():sections=[picture_duration]
+	elif not finale and chapter in [6,7,8]:
+		var shift=picture_duration-INTRO168_TIMES[chapter][0]
+		sections=sections.duplicate()
+		for j in sections.size():sections[j]+=shift
 	title_full_reveal = float(timeline.get("title_full_reveal", 4.166667))
 	title_ends = float(timeline.get("title_ends", 7.0))
 	caption = Caption.new()
@@ -102,11 +100,13 @@ func _init(video_player: VideoStreamPlayer, app: Node, chapter := 1, finale := f
 	var stem := AudioStreamPlayer.new()
 	stem.name = "ChapterRecordVoice"
 	var mix:=chapter_mix_path(chapter,finale)
-	if ResourceLoader.exists(mix):stem.stream=load(mix)
+	if mix.begins_with("res://") and ResourceLoader.exists(mix):stem.stream=load(mix)
 	elif FileAccess.file_exists(mix):stem.stream=AudioStreamOggVorbis.load_from_file(mix)
 	stem.bus = &"SFX"
 	video.add_child(stem)
-	if stem.stream:stems.append(stem)
+	if stem.stream:
+		stems.append(stem)
+		if finale and chapter<=4:picture_duration=stem.stream.get_length()
 	video.finished.connect(_natural_end)
 	pause_target = PauseTarget.new()
 	pause_target.name = "ChapterRecordVideoToggle"
@@ -305,10 +305,7 @@ func toggle_user_pause() -> void:
 
 
 static func chapter_timeline(number: int, closing: bool = false) -> Dictionary:
-	if INTRO168_TIMES.has(number):return {"cues":[],"picture_duration":INTRO168_TIMES[number][int(closing)],"title_ends":0.,"title_full_reveal":0.}
-	if number == 5:
-		return {"cues": [], "picture_duration": 32.25 if closing else 109.5, "title_ends": 0., "title_full_reveal": 0.}
-	return {"cues":[],"picture_duration":[146.666667,111.875,126.166667,96.75][number-1],"title_ends":0.,"title_full_reveal":0.}
+	return {"cues":[],"picture_duration":Packs.data(number).duration["closing" if closing else "opening"],"title_ends":0.,"title_full_reveal":0.}
 
 func duration() -> float:
 	var stream_duration := video.get_stream_length()

@@ -145,6 +145,10 @@ func _ready() -> void:
 		elif REGIONS.has(key):offer_story(key))
 	if atlas_map:
 		markers.zoom_in_site.connect(atlas_map.fly_to)
+		var history=FigmaArt.button(ui_root,"gold",Rect2(117,31,155,52),"역사 탐방",app.open_history,app)
+		history.name="HistoryAtlas"
+		for label in history.find_children("*","Label",true,false):label.add_theme_font_size_override("font_size",23)
+		history.enable_art_feedback()
 		Atlas.shortcut(ui_root,true,func():app.show_era("book"))
 		Atlas.shortcut(ui_root,false,func():app.show_era("gallery"))
 		markers.repeat_site.connect(func(key):

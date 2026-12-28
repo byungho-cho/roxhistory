@@ -136,6 +136,7 @@ func _ready()->void:
 		"함께 먹을 식량도 필요하겠죠?\n촌장집을 2단계로 넓혀 봐요.",
 		"이제 농장을 지어 봐요.\n첫 곡식이 들어오면 사냥을 떠나요."
 	][village_step+1]
+	app.ayun.offer.call_deferred(self,app.ayun.STORIES[village_step+1])
 	text_scroll=ScrollContainer.new()
 	text_scroll.position=Vector2(tx,86)
 	text_scroll.size=Vector2(pw-tx-(34 if tall else 205),61)

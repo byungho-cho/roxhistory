@@ -30,6 +30,8 @@ func _init()->void:
 
 func present_step(id:String,title:String,body:String,word:String,at:Vector2,button:=Rect2(),pushed:=false,sp:=-1.)->void:
 	if kind!=id:
+		var cue={"deploy":"combat_deploy","auto":"combat_auto","ready":"combat_skill_ready","cast":"combat_skill_cast","route":"hunt_route"}.get(id,"")
+		if cue!="" and not "다시 도전" in body:get_tree().call_group("ayun650","offer",self,cue)
 		steady=kind in ["auto","ready"] and id in ["ready","cast"]
 		kind=id
 		pulse=0.

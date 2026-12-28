@@ -189,6 +189,16 @@ var modal := false
 const Dawn158=preload("res://scripts/dawn158.gd")
 var dawn158=Dawn158.new()
 var era_view
+var packs=preload("res://scripts/content650.gd").new()
+var ayun=preload("res://scripts/ayun650.gd").new()
+var history_view
+var history_state:Dictionary={}
+
+func open_history():
+	if is_instance_valid(history_view) or (modal and not is_instance_valid(era_view)):return
+	history_view=preload("res://scripts/haedong_history.gd").new()
+	history_view.open(self)
+
 var intro_to_selection=false
 
 func show_clips(ids:Array):
@@ -200,6 +210,11 @@ func show_clips(ids:Array):
 	return not screen158.clipped
 
 func recap158(n:int):
+	if not packs.ready_for(n):
+		if packs.failed!=n and not is_instance_valid(packs.popup):
+			packs.failed=n
+			packs.ask(n,recap158.bind(n))
+		return
 	if is_instance_valid(era_view):return
 	await show_clips(Dawn158.endings(n))
 	var key="end"+str(n)
@@ -357,6 +372,8 @@ func _ready() -> void:
 	install_patch_overlay()
 	AudioServer.set_bus_layout(preload("res://default_bus_layout.tres"))
 	if OS.has_feature("android"):Engine.max_fps=60
+	add_child(packs)
+	add_child(ayun)
 	gestures=WorldGestures.new(self);add_child(gestures)
 	get_tree().auto_accept_quit = false
 	get_tree().quit_on_go_back = false
@@ -494,6 +511,8 @@ func refresh_viewport_metrics() -> void:
 		maxf(18.0, maxf(bounds.position.y, h - bounds.end.y)))
 
 func show_screen(next: String,spread_hud:=false,from_chapter_record:=false,chapter_record_reward:=false, replay_view:Control=null) -> void:
+	if next!=screen:ayun.clear()
+	if next in ["intro","play"] and not test_mode and not packs.failed:packs.prefetch(2)
 	if next != screen and not from_chapter_record and (screen == "hunt_select" or (screen == "hunt" and is_instance_valid(hunt))):
 		if not remember_hunt_setup(): return
 	if next=="title":hunt_background_suppressed=false;hunt_background_age=0.
@@ -1664,6 +1683,7 @@ func start_region() -> void:
 	for id in ["opening","jeongok","amsa","dongsam"]:
 		if settings.get_value("era253",id,false):watched[id]=true
 	if model.start_new(settings.get_value("development","reset_debug_settings",{}),skip_tutorial,watched,not test_mode,region_selection.selected):
+		ayun.reset()
 		if settings.has_section("era253"):
 			settings.erase_section("era253")
 			settings.save(prefs_path)
@@ -2326,7 +2346,9 @@ func _process(delta: float) -> void:
 		if not guide_art_pending:
 			first_guide_art = null
 	if quit_in_progress:return
-	if is_instance_valid(era_view):return
+	# The staged village HUD yields a frame before the build menu and tutorial exist.
+	if screen=="play" and (not is_instance_valid(build_side) or not is_instance_valid(tutorial)):return
+	if is_instance_valid(era_view) or is_instance_valid(history_view):return
 	if screen=="play" and is_instance_valid(world):
 		tick_era()
 		if is_instance_valid(era_view):return
@@ -3443,7 +3465,7 @@ func sync_audio() -> void:
 		hunt_popup = is_instance_valid(hunt.exit_popup)
 	audio.configure(sound, application_active, screen == "play",
 		modal or hunt_popup, screen == "region", false, "" if closing_film or is_instance_valid(record_credits) else hunt_music, world_map_open)
-	if is_instance_valid(era_view) or closing_film or is_instance_valid(record_credits) or forest_film or screen in ["intro","title"]:
+	if is_instance_valid(history_view) or is_instance_valid(era_view) or closing_film or is_instance_valid(record_credits) or forest_film or screen in ["intro","title"]:
 		# Do not leave a title/region crossfade audible beneath the authored intro.
 		for player in audio.scene_music_players.values():player.stop()
 		audio.bgm.stop()
@@ -3958,6 +3980,10 @@ func _tick_hunt_power_auto() -> void:
 
 
 func _prepare_hunt_stage(selected_stage: int, automatic := false, party_change: Dictionary = {}) -> void:
+	var content_chapter=ceili(chapter_one_story_number(selected_stage)/10.)
+	if content_chapter>=2 and content_chapter<=6 and not packs.ready_for(content_chapter):
+		packs.ask(content_chapter,_prepare_hunt_stage.bind(selected_stage,automatic,party_change))
+		return
 	var origin_view := stage
 	var origin_screen := screen
 	var origin_stage := hunt_stage
@@ -4109,7 +4135,7 @@ func record_hunt_win(stars: int = 0, battle: Node = null) -> Dictionary:
 		elif relic!="":toast("%s 획득"%CraftRules.LABEL[relic],3.)
 	var result:Dictionary={"meat":meat_awarded} if meat_awarded > 0 else {}
 	if joined!="" and battle!=null:result.joined=joined
-	if story==50 and progress and battle!=null:result.show_closing=true
+	if story in [50,60] and progress and battle!=null:result.show_closing=true
 	if progress and story in [10,20,30,40] and battle!=null and next.has("dawn158_due"):
 		result.end158=story/10
 		if story==10:result.prize158=relic
@@ -4150,6 +4176,12 @@ func close_hunt() -> void:
 	show_screen("hunt_select")
 
 func go_back() -> void:
+	if is_instance_valid(packs.popup):
+		packs.close()
+		return
+	if is_instance_valid(history_view):
+		history_view.back()
+		return
 	if not modal and first_chief_placement():return
 	if is_instance_valid(era_view):
 		era_view.back()

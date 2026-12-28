@@ -155,6 +155,9 @@ func open(owner,mode:String,index:int):
 	if mode=="country_test161" and app.test_mode:
 		country_pick=true
 		atlas(2)
+	elif mode=="history":
+		sequence_mode=true
+		play(index)
 	elif mode=="sequence":
 		sequence_mode=true
 		play(4)
@@ -385,6 +388,11 @@ func read_chapter(n:int):
 	b.disabled=not unlocked
 
 func revisit(ids):
+	if ids and str(ids[0]).begins_with("end"):
+		var number=int(str(ids[0]).right(1))
+		if not app.packs.ready_for(number):
+			app.packs.ask(number,revisit.bind(ids))
+			return
 	archive=true
 	sequence=ids.duplicate()
 	play(4)
@@ -438,8 +446,13 @@ func play(index,fresh=false):
 	if clip=="origin303":
 		file=Opening303.video_path(1)
 		snd=Opening303.chapter_mix_path(1)
-	if ResourceLoader.exists(snd):stem.stream=load(snd)
-	if ResourceLoader.exists(file):film.stream=load(file)
+	if clip.begins_with("end") and clip!="end1":
+		var chapter=int(clip.right(1))
+		file=Opening303.video_path(chapter,true)
+		snd=Opening303.chapter_mix_path(chapter,true)
+		if FileAccess.file_exists(snd):stem.stream=AudioStreamOggVorbis.load_from_file(snd)
+	elif ResourceLoader.exists(snd):stem.stream=load(snd)
+	film.stream=app.packs.video(file)
 	controls()
 	fit_movie()
 	paused=false

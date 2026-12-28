@@ -221,6 +221,7 @@ func present(number:int,animate:=false)->void:
 	next.name="StageInformationContent"
 	content=next
 	shown_number=number
+	if number in [2,3,4]:get_tree().call_group("ayun650","offer",self,"meadow_ch1_%02d_tip"%number)
 	if composite!=null:
 		if animate:
 			composite.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE
